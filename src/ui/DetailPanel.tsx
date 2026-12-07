@@ -453,7 +453,7 @@ export function DetailPanel({
         type="button"
         onClick={() => setOpen(true)}
         style={{ top: top + 8 }}
-        className="fixed right-0 flex cursor-pointer flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background px-1.5 py-2 text-label text-muted-foreground shadow-sm hover:bg-muted/60"
+        className="fixed right-0 flex cursor-pointer flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background px-1.5 py-2 text-label text-muted-foreground hover:bg-muted/60"
         title="주문 상세 열기"
       >
         <PanelRightOpen className="size-4" />
@@ -469,7 +469,7 @@ export function DetailPanel({
       style={{ top, width }}
       className={cn(
         "fixed flex flex-col bg-background",
-        shell ? "right-5 bottom-3 overflow-hidden rounded-lg border" : "right-0 bottom-0 border-l shadow-[-4px_0_12px_-8px_rgb(0_0_0/0.25)]",
+        shell ? "right-5 bottom-3 overflow-hidden rounded-lg border" : "right-0 bottom-0 border-l",
       )}
       aria-label="주문 상세"
     >

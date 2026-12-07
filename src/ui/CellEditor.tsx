@@ -77,7 +77,7 @@ export function CellEditor({
         role="dialog"
         aria-label="값 고치기"
         style={{ left: pos.left, top: pos.top, width: WIDTH }}
-        className="fixed z-[10002] rounded-lg border bg-background p-3 shadow-lg"
+        className="fixed z-[10002] rounded-lg border bg-background p-3"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault()

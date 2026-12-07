@@ -100,7 +100,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
                   onClick={() => search.preset(p.key)}
                   className={cn(
                     "cursor-pointer rounded px-3 py-1 text-body font-medium text-muted-foreground hover:text-foreground",
-                    s.form.selectDate === p.key && "bg-background text-foreground shadow-xs",
+                    s.form.selectDate === p.key && "bg-background text-foreground ring-1 ring-border",
                   )}
                 >
                   {p.label}
@@ -159,7 +159,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
                     onClick={() => t.el.click()}
                     className={cn(
                       "cursor-pointer rounded px-2.5 py-0.5 text-table font-medium text-muted-foreground hover:text-foreground",
-                      t.active && "bg-background text-foreground shadow-xs",
+                      t.active && "bg-background text-foreground ring-1 ring-border",
                     )}
                   >
                     {t.label} <span className="tabular-nums text-subtle-foreground">{t.count}</span>
@@ -258,7 +258,7 @@ function Select({
 }) {
   const label = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? ""
   return (
-    <label className={cn("relative flex shrink-0 cursor-pointer items-center gap-2.5 bg-field px-3 py-2 hover:bg-input/60", className)}>
+    <label className={cn("relative flex shrink-0 cursor-pointer items-center gap-2.5 bg-field px-3 py-2 hover:bg-field-hover", className)}>
       <span className="text-body font-medium whitespace-nowrap text-muted-foreground">{label}</span>
       <ChevronDown className="size-5 text-muted-foreground" strokeWidth={1.75} />
       {/* 실제 고르기는 브라우저 기본 목록을 쓴다(키보드·검색 지원). 글자는 위에서 그린다. */}
@@ -276,7 +276,7 @@ function Select({
 function DateButton({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const ref = useRef<HTMLInputElement>(null)
   return (
-    <label className="relative flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-input/60">
+    <label className="relative flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-field-hover">
       <Calendar className="size-5 text-muted-foreground" strokeWidth={1.75} />
       <span className="text-body font-medium text-muted-foreground tabular-nums">{value ? value.replaceAll("-", ".") : "-"}</span>
       <input

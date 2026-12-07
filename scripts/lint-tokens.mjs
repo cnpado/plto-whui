@@ -15,6 +15,8 @@ const rules = [
   { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, why: "글자 단계(text-caption·label·table·body·title)" },
   { re: /\btext-\[\d+(?:\.\d+)?px\]/g, why: "임의 글자 크기 대신 글자 단계" },
   { re: /\btracking-\[[^\]]+\]/g, why: "자간은 글자 단계에 포함" },
+  { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[])/g, why: "그림자를 쓰지 않음(테두리로 구분)" },
+  { re: /(?<![-\w])shadow-\[(?!inset)[^\]]+\]/g, why: "그림자를 쓰지 않음(안쪽 선 표시만 inset 허용)" },
 ]
 
 function* files(dir) {

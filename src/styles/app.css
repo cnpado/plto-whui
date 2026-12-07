@@ -29,7 +29,8 @@
   --accent-foreground: #18181b;
   --border: #e4e4e7; /* zinc-200: 카드·구분선 */
   --input: #d4d4d8; /* zinc-300: 입력칸 테두리 */
-  --field: #e4e4e7; /* zinc-200: 면 입력칸 바탕(Figma) */
+  --field: #f4f4f5; /* zinc-100: 면 입력칸 바탕(입력 계열은 면, 테두리 없음) */
+  --field-hover: #e4e4e7; /* zinc-200 */
   --overlay: rgb(0 0 0 / 0.3);
 
   /* 동작 */
@@ -133,6 +134,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
   --color-overlay: var(--overlay);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);

@@ -144,7 +144,7 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
           <div className="fixed inset-0 left-16 z-[1029]" onPointerDown={() => setDrawer(null)} />
           <aside
             aria-label={shown.title}
-            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-[8px_0_24px_-12px_rgb(0_0_0/0.5)]"
+            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3"
           >
             <button
               type="button"
@@ -248,7 +248,7 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
     <button
       type="button"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-[1030] flex cursor-pointer items-center gap-1.5 rounded-full bg-sidebar px-3 py-1.5 text-label font-medium text-sidebar-active-foreground shadow-lg hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-[1030] flex cursor-pointer items-center gap-1.5 rounded-full bg-sidebar px-3 py-1.5 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
     >
       <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
     </button>

@@ -265,7 +265,7 @@ function EditableCell({
           type="button"
           aria-label="고치기"
           title="고치기 (더블클릭)"
-          className="ml-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded border bg-background text-muted-foreground shadow-sm group-hover/cell:inline-flex hover:bg-muted/60 hover:text-info-fg"
+          className="ml-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded border bg-background text-muted-foreground group-hover/cell:inline-flex hover:bg-muted/60 hover:text-info-fg"
           onClick={(e) => {
             e.stopPropagation()
             onEdit(e.currentTarget.parentElement!)

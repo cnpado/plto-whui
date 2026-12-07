@@ -115,7 +115,7 @@ function SaveDialog({
         role="dialog"
         aria-modal="true"
         aria-label="주문 정보 저장"
-        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg border bg-background shadow-xl"
+        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg border bg-background"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <header className="border-b px-5 py-4">
