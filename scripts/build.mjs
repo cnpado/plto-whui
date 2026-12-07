@@ -1,6 +1,6 @@
 // 빌드: Tailwind(CSS) → rem을 px로 바꾸고 @property 분리 → esbuild로 content.js 한 파일에 묶기 → dist/
 import { execFileSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
@@ -56,6 +56,19 @@ await esbuild.build({
   ],
   logLevel: "info",
 })
+
+// 5) Pretendard(가변 글꼴, 글자 범위별 조각). Shadow DOM 안의 @font-face는 무시되므로
+//    확장 CSS(content_scripts.css)로 문서에 등록한다. 조각은 쓰는 글자가 있을 때만 받는다.
+const fontSrc = join(root, "node_modules", "pretendard", "dist", "web", "variable")
+const fontOut = join(out, "fonts")
+mkdirSync(fontOut, { recursive: true })
+for (const f of readdirSync(join(fontSrc, "woff2-dynamic-subset"))) copyFileSync(join(fontSrc, "woff2-dynamic-subset", f), join(fontOut, f))
+copyFileSync(join(root, "node_modules", "pretendard", "dist", "LICENSE.txt"), join(fontOut, "LICENSE.txt"))
+const fontCss = readFileSync(join(fontSrc, "pretendardvariable-dynamic-subset.css"), "utf8").replace(
+  /url\(\.\/woff2-dynamic-subset\//g,
+  "url(chrome-extension://__MSG_@@extension_id__/fonts/",
+)
+writeFileSync(join(out, "fonts.css"), fontCss)
 
 copyFileSync(join(root, "src/manifest.json"), join(out, "manifest.json"))
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)

@@ -23,7 +23,7 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
   if (!store.size) {
     if (result?.kind === "ok")
       return (
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-emerald-50 px-3 text-emerald-800">
+        <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-success-bg px-3 text-success-fg">
           <CheckCircle2 className="size-4" /> 주문 {result.count}건을 저장했습니다. 주문 상태가 그사이 바뀐 건은 ERP가 반영하지 않습니다(로그에서 확인).
           <Button variant="ghost" size="xs" className="ml-auto h-7" onClick={() => setResult(null)}>
             닫기
@@ -54,17 +54,17 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
 
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 text-amber-900">
-        <span className="size-2 rounded-full bg-amber-500" />
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-warning-line bg-warning-bg px-3 text-warning-fg">
+        <span className="size-2 rounded-full bg-warning" />
         <span>
           저장하지 않은 수정 <b className="font-semibold">{store.cellCount()}</b>칸 · 주문 <b className="font-semibold">{store.size}</b>건
         </span>
-        {unsupported && <span className="text-red-700">· 저장할 수 없음: {unsupported}</span>}
+        {unsupported && <span className="text-destructive">· 저장할 수 없음: {unsupported}</span>}
         <div className="ml-auto flex items-center gap-2">
           <Button
             variant="ghost"
             size="xs"
-            className="h-7 text-amber-900 hover:bg-amber-100"
+            className="h-7 text-warning-fg hover:bg-warning-bg-hover"
             onClick={() => {
               if (window.confirm(`수정한 ${store.cellCount()}칸을 모두 되돌릴까요?`)) store.clear()
             }}
@@ -110,7 +110,7 @@ function SaveDialog({
   const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
 
   return (
-    <div className="fixed inset-0 z-[10003] flex items-center justify-center bg-black/30 p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[10003] flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
@@ -119,8 +119,8 @@ function SaveDialog({
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <header className="border-b px-5 py-4">
-          <h2 className="text-base font-semibold">주문 정보 저장</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h2 className="text-title font-semibold">주문 정보 저장</h2>
+          <p className="mt-1 text-label text-muted-foreground">
             주문 {drafts.length}건 · {store.cellCount()}칸을 ERP 「주문 정보 저장」과 같은 방식으로 저장합니다. 저장 후 목록을 다시 불러옵니다.
           </p>
         </header>
@@ -130,29 +130,29 @@ function SaveDialog({
               const errs = errorsOf(d.uniq)
               const blocked = errs.find((e) => e.key === null)
               return (
-                <li key={d.uniq} className={cn("rounded-md border", errs.length && "border-red-300")}>
-                  <div className="flex items-center gap-2 border-b bg-neutral-50 px-3 py-1.5 text-xs">
-                    <span className="font-medium text-neutral-800">{d.title}</span>
+                <li key={d.uniq} className={cn("rounded-md border", errs.length && "border-danger-line")}>
+                  <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-1.5 text-label">
+                    <span className="font-medium text-foreground">{d.title}</span>
                     {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음</span>}
                     <Button variant="ghost" size="xs" className="ml-auto h-6 text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
                       <Undo2 /> 이 주문 되돌리기
                     </Button>
                   </div>
-                  {blocked && <p className="px-3 pt-2 text-xs text-red-600">{blocked.message}</p>}
+                  {blocked && <p className="px-3 pt-2 text-label text-destructive">{blocked.message}</p>}
                   <dl className="px-3 py-2">
                     {(Object.entries(d.changes) as [EditKey, string][]).map(([k, v]) => {
                       const err = errs.find((e) => e.key === k)
                       const before = d.base[k] == null ? "" : String(d.base[k])
                       return (
-                        <div key={k} className="grid grid-cols-[96px_1fr] gap-2 py-1 text-[13px]">
-                          <dt className="text-xs text-muted-foreground">{EDIT_FIELDS[k].label}</dt>
+                        <div key={k} className="grid grid-cols-[96px_1fr] gap-2 py-1 text-table">
+                          <dt className="text-label text-muted-foreground">{EDIT_FIELDS[k].label}</dt>
                           <dd className="min-w-0">
                             <div className="flex items-start gap-1.5 [overflow-wrap:anywhere]">
-                              <span className="text-neutral-400 line-through">{before || "(비어 있음)"}</span>
-                              <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-neutral-400" />
+                              <span className="text-subtle-foreground line-through">{before || "(비어 있음)"}</span>
+                              <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-subtle-foreground" />
                               <span className="font-medium">{v || "(비어 있음)"}</span>
                             </div>
-                            {err && <p className="text-[11px] text-red-600">{err.message}</p>}
+                            {err && <p className="text-caption text-destructive">{err.message}</p>}
                           </dd>
                         </div>
                       )
@@ -165,11 +165,11 @@ function SaveDialog({
         </div>
         <footer className="flex items-center gap-2 border-t px-5 py-3">
           {errors.length > 0 ? (
-            <span className="inline-flex items-center gap-1 text-xs text-red-600">
+            <span className="inline-flex items-center gap-1 text-label text-destructive">
               <AlertTriangle className="size-3.5" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
             </span>
           ) : error ? (
-            <span className="inline-flex items-center gap-1 text-xs text-red-600">
+            <span className="inline-flex items-center gap-1 text-label text-destructive">
               <AlertTriangle className="size-3.5" /> {error}
             </span>
           ) : null}

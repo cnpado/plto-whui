@@ -8,10 +8,22 @@
   "content_scripts": [
     {
       "matches": ["https://app.playauto.io/*"],
+      "css": ["fonts.css"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://app.playauto.io/*"],
       "js": ["content.js"],
       "run_at": "document_idle",
       "world": "MAIN",
       "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["fonts/*.woff2"],
+      "matches": ["https://app.playauto.io/*"]
     }
   ]
 }

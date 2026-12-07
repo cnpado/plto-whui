@@ -4,27 +4,112 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Shadow DOM 안에서 쓰므로 테마 변수는 :host에 둔다. */
+/*
+ * 디자인 토큰. 규칙은 docs/design-tokens.md.
+ *
+ * - 색은 Figma 변수(Tailwind zinc·blue… hex)를 바탕으로 역할 이름을 붙인다. 화면 코드는 역할 이름만 쓴다
+ *   (bg-primary, text-muted-foreground, bg-warning-bg …). zinc-500 같은 팔레트 이름은 쓰지 않는다(npm run lint:tokens).
+ * - Shadow DOM 안에서 쓰므로 변수는 :host에 둔다.
+ */
 :host {
-  --radius: 0.5rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 0.5rem; /* 8px: 카드·창. 컨트롤은 rounded-md(6px) */
+
+  /* 바탕·글자 (zinc) */
+  --background: #ffffff;
+  --foreground: #18181b; /* zinc-900 */
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
+  --row-alt: #fafafa; /* zinc-50: 표의 짝수 묶음 행 */
+  --muted-foreground: #71717a; /* zinc-500: 보조 글자 */
+  --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·자리표시·비활성 */
+  --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
+  --accent-foreground: #18181b;
+  --border: #e4e4e7; /* zinc-200: 카드·구분선 */
+  --input: #d4d4d8; /* zinc-300: 입력칸 테두리 */
+  --field: #e4e4e7; /* zinc-200: 면 입력칸 바탕(Figma) */
+  --overlay: rgb(0 0 0 / 0.3);
+
+  /* 동작 */
+  --primary: #18181b; /* zinc-900: 화면의 주 동작 버튼, 선택된 탭 */
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --brand: #3b82f6; /* blue-500: 건수·선택·포커스 강조 */
+  --brand-foreground: #ffffff;
+  --ring: #3b82f6;
+  --destructive: #dc2626; /* red-600 */
+  --destructive-foreground: #ffffff;
+
+  /* 상태 색조. 셀 배지·점·안내 줄이 같이 쓴다.
+     <tone>: 점·채운 면 / -fg: 글자 / -bg: 옅은 면 / -bg-hover / -line: 테두리 */
+  --success: #10b981;
+  --success-fg: #047857;
+  --success-bg: #ecfdf5;
+  --success-bg-hover: #d1fae5;
+  --success-line: #a7f3d0;
+  --danger: #ef4444;
+  --danger-fg: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-bg-hover: #fee2e2;
+  --danger-line: #fecaca;
+  --warning: #f59e0b;
+  --warning-fg: #b45309;
+  --warning-bg: #fffbeb;
+  --warning-bg-hover: #fef3c7;
+  --warning-line: #fde68a;
+  --info: #3b82f6;
+  --info-fg: #1d4ed8;
+  --info-bg: #eff6ff;
+  --info-bg-hover: #dbeafe;
+  --info-line: #bfdbfe;
+  --violet: #8b5cf6;
+  --violet-fg: #6d28d9;
+  --violet-bg: #f5f3ff;
+  --violet-bg-hover: #ede9fe;
+  --violet-line: #ddd6fe;
+  --neutral: #d4d4d8;
+  --neutral-fg: #52525b;
+  --neutral-bg: #f4f4f5;
+  --neutral-bg-hover: #e4e4e7;
+  --neutral-line: #e4e4e7;
+
+  /* 저장하지 않은 수정 칸 */
+  --edited: #fef3c7; /* amber-100 */
+  --edited-foreground: #451a03; /* amber-950 */
+
+  /* 왼쪽 레일(어두운 면)과 ☰ 메뉴 */
+  --sidebar: #18181b; /* zinc-900 */
+  --sidebar-foreground: #a1a1aa; /* zinc-400 */
+  --sidebar-foreground-hover: #f4f4f5; /* zinc-100 */
+  --sidebar-active: #000000;
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-panel: #27272a; /* zinc-800: ☰ 메뉴 */
+  --sidebar-panel-active: #18181b;
+  --sidebar-border: #3f3f46; /* zinc-700 */
+  --sidebar-muted-foreground: #71717a;
+}
+
+@theme {
+  /* 글꼴: Pretendard(문서에 등록, fonts.css). 없으면 시스템 한글 글꼴. */
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+
+  /* 글자 단계. Tailwind 기본 크기(text-xs, text-sm …)는 끄고 역할 이름만 둔다. */
+  --text-*: initial;
+  --text-caption: 11px; /* 배지·보조 설명 */
+  --text-caption--line-height: 16px;
+  --text-label: 12px; /* 레일 글자, 작은 버튼, 표 머리칸 */
+  --text-label--line-height: 16px;
+  --text-table: 13px; /* 표 본문, 상세 패널 값 */
+  --text-table--line-height: 18px;
+  --text-body: 14px; /* 입력칸·버튼·메뉴 */
+  --text-body--line-height: 20px;
+  --text-body--letter-spacing: -0.01em;
+  --text-title: 16px; /* 화면 제목, 창 제목 */
+  --text-title--line-height: 24px;
+  --text-title--letter-spacing: -0.02em;
 }
 
 @theme inline {
@@ -32,24 +117,76 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-row-alt: var(--row-alt);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-overlay: var(--overlay);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
+  --color-success-bg: var(--success-bg);
+  --color-success-bg-hover: var(--success-bg-hover);
+  --color-success-line: var(--success-line);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-bg-hover: var(--danger-bg-hover);
+  --color-danger-line: var(--danger-line);
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-bg-hover: var(--warning-bg-hover);
+  --color-warning-line: var(--warning-line);
+  --color-info: var(--info);
+  --color-info-fg: var(--info-fg);
+  --color-info-bg: var(--info-bg);
+  --color-info-bg-hover: var(--info-bg-hover);
+  --color-info-line: var(--info-line);
+  --color-violet: var(--violet);
+  --color-violet-fg: var(--violet-fg);
+  --color-violet-bg: var(--violet-bg);
+  --color-violet-bg-hover: var(--violet-bg-hover);
+  --color-violet-line: var(--violet-line);
+  --color-neutral: var(--neutral);
+  --color-neutral-fg: var(--neutral-fg);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-bg-hover: var(--neutral-bg-hover);
+  --color-neutral-line: var(--neutral-line);
+
+  --color-edited: var(--edited);
+  --color-edited-foreground: var(--edited-foreground);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-foreground-hover: var(--sidebar-foreground-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-panel: var(--sidebar-panel);
+  --color-sidebar-panel-active: var(--sidebar-panel-active);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
 }
 
 @layer base {
@@ -59,9 +196,10 @@
   :host {
     all: initial;
     display: block;
-    font-family: "Nanum Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
-    font-size: 13px;
-    line-height: 1.4;
+    font-family: var(--font-sans);
+    font-size: var(--text-table);
+    line-height: var(--text-table--line-height);
     color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
   }
 }

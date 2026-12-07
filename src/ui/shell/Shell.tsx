@@ -116,7 +116,7 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
 
   return (
     <>
-      <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-zinc-900 px-2 py-3 select-none">
+      <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <button
             type="button"
@@ -144,18 +144,18 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
           <div className="fixed inset-0 left-16 z-[1029]" onPointerDown={() => setDrawer(null)} />
           <aside
             aria-label={shown.title}
-            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-zinc-800 px-5 py-3 shadow-[8px_0_24px_-12px_rgb(0_0_0/0.5)]"
+            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-[8px_0_24px_-12px_rgb(0_0_0/0.5)]"
           >
             <button
               type="button"
               aria-label="메뉴 닫기"
-              className="grid size-6 cursor-pointer place-items-center text-white/90 hover:text-white"
+              className="grid size-6 cursor-pointer place-items-center text-sidebar-foreground-hover hover:text-sidebar-active-foreground"
               onClick={() => setDrawer(null)}
             >
               <Menu className="size-5" />
             </button>
             <div className="flex min-h-0 flex-1 flex-col gap-6">
-              <p className="text-base leading-6 font-semibold tracking-[-0.02em] text-white">{shown.title}</p>
+              <p className="text-title font-semibold text-sidebar-active-foreground">{shown.title}</p>
               <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
                 {shown.items.map((it) => {
                   const on = it.state === state
@@ -169,13 +169,13 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
                           setDrawer(null)
                         }}
                         className={cn(
-                          "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm leading-5 font-semibold tracking-[-0.02em]",
-                          on ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-100",
+                          "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-body font-semibold",
+                          on ? "bg-sidebar-panel-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover",
                         )}
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
                         {it.badge && it.badge !== "0" && (
-                          <span className="rounded-full bg-blue-500 px-1.5 text-[11px] leading-4 text-white tabular-nums">{it.badge}</span>
+                          <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
                         )}
                       </button>
                     </li>
@@ -183,7 +183,7 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
                 })}
               </ul>
             </div>
-            <div className="flex flex-col gap-0.5 border-t border-zinc-700 pt-3">
+            <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
               {ACCOUNT.map(({ testId, label, icon: I }) => {
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null
@@ -195,7 +195,7 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
                       setDrawer(null)
                       el.click()
                     }}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-100"
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-table text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
                   >
                     <I className="size-4" /> {label}
                   </button>
@@ -207,7 +207,7 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
                   setDrawer(null)
                   onTurnOff()
                 }}
-                className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-zinc-500 hover:bg-zinc-900/60 hover:text-zinc-100"
+                className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-table text-sidebar-muted-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
               >
                 <Undo2 className="size-4" /> 원래 ERP 화면으로 보기
               </button>
@@ -232,11 +232,11 @@ function RailItem({ section: s, active, open, onClick, round }: { section: MenuS
         className={cn(
           "flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1",
           round ? "rounded-xl" : "rounded-lg",
-          active || open ? "bg-black text-white" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
+          active || open ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
         )}
       >
         <I className="size-5 shrink-0" strokeWidth={1.75} />
-        <span className="text-xs leading-4 font-semibold tracking-[-0.02em] whitespace-nowrap">{s.label}</span>
+        <span className="text-label font-semibold whitespace-nowrap">{s.label}</span>
       </button>
     </li>
   )
@@ -248,7 +248,7 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
     <button
       type="button"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-[1030] flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-black"
+      className="fixed bottom-3 left-3 z-[1030] flex cursor-pointer items-center gap-1.5 rounded-full bg-sidebar px-3 py-1.5 text-label font-medium text-sidebar-active-foreground shadow-lg hover:bg-sidebar-active"
     >
       <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
     </button>

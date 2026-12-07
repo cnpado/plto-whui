@@ -96,10 +96,10 @@ export function CellEditor({
             const changed = v !== req.originals[k]
             return (
               <label key={k} className="flex flex-col gap-1">
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 text-label text-muted-foreground">
                   {f.label}
-                  {f.required && <span className="text-red-600">*</span>}
-                  <span className={cn("ml-auto tabular-nums", bytesOf(v) > f.maxBytes && "text-red-600")}>
+                  {f.required && <span className="text-destructive">*</span>}
+                  <span className={cn("ml-auto tabular-nums", bytesOf(v) > f.maxBytes && "text-destructive")}>
                     {bytesOf(v)}/{f.maxBytes}
                   </span>
                 </span>
@@ -110,16 +110,16 @@ export function CellEditor({
                   aria-invalid={!!errors[k]}
                   spellCheck={false}
                   className={cn(
-                    "h-8 w-full rounded-md border bg-background px-2 text-[13px] outline-none",
-                    "focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20",
-                    changed && "border-amber-400 bg-amber-50",
-                    errors[k] && "border-red-500 bg-red-50 focus:border-red-500 focus:ring-red-500/20",
+                    "h-8 w-full rounded-md border bg-background px-2 text-table outline-none",
+                    "focus:border-ring focus:ring-2 focus:ring-ring/20",
+                    changed && "border-warning bg-warning-bg",
+                    errors[k] && "border-destructive bg-danger-bg focus:border-destructive focus:ring-destructive/20",
                   )}
                 />
                 {errors[k] ? (
-                  <span className="text-[11px] text-red-600">{errors[k]}</span>
+                  <span className="text-caption text-destructive">{errors[k]}</span>
                 ) : changed ? (
-                  <span className="truncate text-[11px] text-muted-foreground" title={req.originals[k]}>
+                  <span className="truncate text-caption text-muted-foreground" title={req.originals[k]}>
                     원래: {req.originals[k] || "(비어 있음)"}
                   </span>
                 ) : null}
@@ -128,12 +128,12 @@ export function CellEditor({
           })}
         </div>
         {req.bundleMates > 0 && req.keys.some((k) => EDIT_FIELDS[k].bundle) && (
-          <p className="mt-2 rounded bg-blue-50 px-2 py-1 text-[11px] text-blue-800">
+          <p className="mt-2 rounded bg-info-bg px-2 py-1 text-caption text-info-fg">
             같은 묶음의 주문 {req.bundleMates}건에도 같은 값이 들어갑니다.
           </p>
         )}
         <div className="mt-3 flex items-center gap-2">
-          <span className="text-[11px] text-muted-foreground">Enter 적용 · Esc 취소</span>
+          <span className="text-caption text-muted-foreground">Enter 적용 · Esc 취소</span>
           <Button variant="ghost" size="xs" className="ml-auto h-7" onClick={onCancel}>
             취소
           </Button>

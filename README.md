@@ -14,7 +14,9 @@ ERP 위쪽 헤더, 왼쪽 메뉴, 크롬 탭 줄을 숨기고 그 자리에 새 
   - 상태 탭·국내/해외 탭·도구 버튼은 ERP 원래 요소를 누릅니다. 원래 줄은 숨깁니다(`data-pa-ux-mirrored`).
 - 꺼짐/켜짐은 `localStorage` `pa-ux:shell`에 둡니다. 끄면 왼쪽 아래 「새 화면으로 보기」 버튼만 남습니다.
 - 메뉴가 아직 없거나 오류가 나면 틀을 띄우지 않고 ERP 화면을 그대로 둡니다(`<html data-pa-ux-shell="on">`일 때만 숨김 CSS가 적용됨).
-- 디자인에 없던 것: 레일의 「결제」, 드로어 아래 계정 항목, 국내/해외 탭, 도구 버튼. ERP 헤더의 알림·빠른 검색·AI 채팅 진입점은 지금 숨겨져 있습니다. 글꼴은 Wanted Sans를 넣지 않아 기존 글꼴을 씁니다.
+- 디자인에 없던 것: 레일의 「결제」, 드로어 아래 계정 항목, 국내/해외 탭, 도구 버튼. ERP 헤더의 알림·빠른 검색·AI 채팅 진입점은 지금 숨겨져 있습니다.
+
+색·글자(Pretendard)·크기 규칙은 [docs/design-tokens.md](docs/design-tokens.md)에 있습니다. 화면 코드는 역할 토큰만 쓰고 `npm run lint:tokens`로 검사합니다.
 
 이전 CSS 리스킨(P0/P1/B2)은 `main` 브랜치에 있습니다. 이 브랜치(`ux-overhaul`)는 빈 상태에서 새로 시작했습니다.
 
@@ -143,8 +145,9 @@ src/bridge/erp-search.ts  ERP 공용 검색바 어댑터(검색 폼·동작 버�
 src/ui/shell/Shell.tsx    왼쪽 레일, ☰ 메뉴(드로어)
 src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
 src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
-src/styles/app.css        Tailwind v4 + shadcn neutral 테마(:host)
-scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/
+src/styles/app.css        Tailwind v4 + 디자인 토큰(:host)
+scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Pretendard fonts/)
+scripts/lint-tokens.mjs   화면 코드가 디자인 토큰만 쓰는지 검사
 ```
 
 빌드 메모:

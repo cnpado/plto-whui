@@ -145,13 +145,13 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-9 border-b bg-neutral-50 px-2 text-xs font-semibold text-neutral-700 select-none",
+        "group/head sticky top-0 z-20 h-9 border-b bg-muted/60 px-2 text-label font-semibold text-foreground select-none",
         pinned && "z-30",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         lastPinned && "shadow-[inset_-1px_0_0_var(--color-border)]",
         isDragging && "opacity-40",
-        hint === "before" && "shadow-[inset_3px_0_0_var(--color-blue-600)]",
-        hint === "after" && "shadow-[inset_-3px_0_0_var(--color-blue-600)]",
+        hint === "before" && "shadow-[inset_3px_0_0_var(--color-brand)]",
+        hint === "after" && "shadow-[inset_-3px_0_0_var(--color-brand)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -174,11 +174,11 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
         >
           <span className="truncate">{label}</span>
-          {COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-neutral-400" aria-label="수정 가능" />}
+          {COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
           {erp.sort === "asc" ? (
-            <ArrowUp className="size-3.5 shrink-0 text-blue-700" />
+            <ArrowUp className="size-3.5 shrink-0 text-info-fg" />
           ) : erp.sort === "desc" ? (
-            <ArrowDown className="size-3.5 shrink-0 text-blue-700" />
+            <ArrowDown className="size-3.5 shrink-0 text-info-fg" />
           ) : (
             <ChevronsUpDown className="size-3 shrink-0 opacity-40" />
           )}
@@ -186,7 +186,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       ) : (
         <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey}>
           <span className="truncate">{label}</span>
-          {erp && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-neutral-400" aria-label="수정 가능" />}
+          {erp && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
         </span>
       )}
 
@@ -206,9 +206,9 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           onClick={(e) => e.stopPropagation()}
           className={cn(
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
-            "after:absolute after:inset-y-1.5 after:right-0 after:w-px after:bg-neutral-300",
-            "hover:after:w-0.5 hover:after:bg-blue-500 focus-visible:after:w-0.5 focus-visible:after:bg-blue-500",
-            resizing && "after:inset-y-0 after:w-0.5 after:bg-blue-600",
+            "after:absolute after:inset-y-1.5 after:right-0 after:w-px after:bg-input",
+            "hover:after:w-0.5 hover:after:bg-brand focus-visible:after:w-0.5 focus-visible:after:bg-brand",
+            resizing && "after:inset-y-0 after:w-0.5 after:bg-brand",
           )}
         />
       )}
@@ -245,7 +245,7 @@ function EditableCell({
     <div
       className={cn(
         "group/cell relative -mx-2 flex h-[34px] items-center px-2",
-        dirty && "bg-amber-100/80 shadow-[inset_2px_0_0_var(--color-amber-500)]",
+        dirty && "bg-edited shadow-[inset_2px_0_0_var(--color-warning)]",
       )}
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
       onDoubleClick={(e) => {
@@ -255,9 +255,9 @@ function EditableCell({
         onEdit(e.currentTarget)
       }}
     >
-      <div className="min-w-0 flex-1 truncate">{dirty ? <span className="text-amber-950">{editedText(store, row.entity, colKey)}</span> : children}</div>
+      <div className="min-w-0 flex-1 truncate">{dirty ? <span className="text-edited-foreground">{editedText(store, row.entity, colKey)}</span> : children}</div>
       {block ? (
-        <span className="ml-1 hidden shrink-0 text-neutral-400 group-hover/cell:inline-flex" title={block}>
+        <span className="ml-1 hidden shrink-0 text-subtle-foreground group-hover/cell:inline-flex" title={block}>
           <Lock className="size-3.5" />
         </span>
       ) : (
@@ -265,7 +265,7 @@ function EditableCell({
           type="button"
           aria-label="고치기"
           title="고치기 (더블클릭)"
-          className="ml-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded border bg-white text-neutral-600 shadow-sm group-hover/cell:inline-flex hover:bg-neutral-50 hover:text-blue-700"
+          className="ml-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded border bg-background text-muted-foreground shadow-sm group-hover/cell:inline-flex hover:bg-muted/60 hover:text-info-fg"
           onClick={(e) => {
             e.stopPropagation()
             onEdit(e.currentTarget.parentElement!)
@@ -430,7 +430,7 @@ export function OrderTable({
       <div className="flex h-10 shrink-0 items-center gap-3 border-b px-3">
         <span className="font-semibold">주문 {snap.totalItems.toLocaleString()}건</span>
         <span className="text-muted-foreground">이 페이지 {snap.rows.length.toLocaleString()}행</span>
-        <span className={cn("text-muted-foreground", snap.selectedCount > 0 && "font-medium text-blue-700")}>
+        <span className={cn("text-muted-foreground", snap.selectedCount > 0 && "font-medium text-info-fg")}>
           선택 {snap.selectedCount.toLocaleString()}
         </span>
         {snap.loading && (
@@ -439,7 +439,7 @@ export function OrderTable({
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <Badge variant="outline" className="text-[11px] text-muted-foreground">
+          <Badge variant="outline" className="text-caption text-muted-foreground">
             새 표 PoC
           </Badge>
           <Button variant="outline" size="xs" className="h-7 px-2.5" onClick={onShowOriginal}>
@@ -462,7 +462,7 @@ export function OrderTable({
           rowContextRef.current = false
         }}
       >
-        <Table className="table-fixed border-separate border-spacing-0 text-[13px]" style={{ width: tableWidth }}>
+        <Table className="table-fixed border-separate border-spacing-0 text-table" style={{ width: tableWidth }}>
           <TableHeader className="[&_tr]:border-b-0">
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id} className="hover:bg-transparent">
@@ -491,9 +491,9 @@ export function OrderTable({
                   data-active={active || undefined}
                   className={cn(
                     "cursor-default border-b-0",
-                    "[--row-bg:var(--color-white)] hover:[--row-bg:var(--color-neutral-100)]",
-                    bundleEven && "[--row-bg:var(--color-neutral-50)]",
-                    selected && "[--row-bg:var(--color-blue-50)] hover:[--row-bg:var(--color-blue-100)]",
+                    "[--row-bg:var(--color-background)] hover:[--row-bg:var(--color-muted)]",
+                    bundleEven && "[--row-bg:var(--color-row-alt)]",
+                    selected && "[--row-bg:var(--color-info-bg)] hover:[--row-bg:var(--color-info-bg-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onClick={() => {
@@ -509,9 +509,9 @@ export function OrderTable({
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     // 상세 패널에 보이는 행: 위아래 파란 선. 선택 막대·고정 경계선과 함께 그린다.
                     const shadows = [
-                      isSelect && selected && "inset 3px 0 0 var(--color-blue-600)",
+                      isSelect && selected && "inset 3px 0 0 var(--color-brand)",
                       lastPinned && "inset -1px 0 0 var(--color-border)",
-                      active && "inset 0 1px 0 var(--color-blue-500), inset 0 -1px 0 var(--color-blue-500)",
+                      active && "inset 0 1px 0 var(--color-brand), inset 0 -1px 0 var(--color-brand)",
                     ].filter(Boolean)
                     return (
                       <TableCell

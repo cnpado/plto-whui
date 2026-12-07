@@ -10,38 +10,38 @@ import { cleanText, parseTemplate, textOf, toneOf, type TEl, type TNode, type To
 type ToneKey = NonNullable<Tone>
 
 const toneText: Record<ToneKey, string> = {
-  success: "text-emerald-700",
-  danger: "text-red-600",
-  warning: "text-amber-700",
-  info: "text-blue-700",
-  violet: "text-violet-700",
-  muted: "text-neutral-500",
+  success: "text-success-fg",
+  danger: "text-danger-fg",
+  warning: "text-warning-fg",
+  info: "text-info-fg",
+  violet: "text-violet-fg",
+  muted: "text-muted-foreground",
 }
 
 const toneBadge: Record<ToneKey, string> = {
-  success: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  danger: "border-red-200 bg-red-50 text-red-700",
-  warning: "border-amber-200 bg-amber-50 text-amber-800",
-  info: "border-blue-200 bg-blue-50 text-blue-700",
-  violet: "border-violet-200 bg-violet-50 text-violet-700",
-  muted: "border-neutral-200 bg-neutral-100 text-neutral-600",
+  success: "border-success-line bg-success-bg text-success-fg",
+  danger: "border-danger-line bg-danger-bg text-danger-fg",
+  warning: "border-warning-line bg-warning-bg text-warning-fg",
+  info: "border-info-line bg-info-bg text-info-fg",
+  violet: "border-violet-line bg-violet-bg text-violet-fg",
+  muted: "border-neutral-line bg-neutral-bg text-neutral-fg",
 }
 
 const toneDot: Record<ToneKey, string> = {
-  success: "bg-emerald-500",
-  danger: "bg-red-500",
-  warning: "bg-amber-500",
-  info: "bg-blue-500",
-  violet: "bg-violet-500",
-  muted: "bg-neutral-300",
+  success: "bg-success",
+  danger: "bg-danger",
+  warning: "bg-warning",
+  info: "bg-info",
+  violet: "bg-violet",
+  muted: "bg-neutral",
 }
 
 const toneButton: Record<ToneKey, string> = {
-  success: "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
-  danger: "border-red-300 bg-red-50 text-red-700 hover:bg-red-100",
-  warning: "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100",
-  info: "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100",
-  violet: "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100",
+  success: "border-success-line bg-success-bg text-success-fg hover:bg-success-bg-hover",
+  danger: "border-danger-line bg-danger-bg text-danger-fg hover:bg-danger-bg-hover",
+  warning: "border-warning-line bg-warning-bg text-warning-fg hover:bg-warning-bg-hover",
+  info: "border-info-line bg-info-bg text-info-fg hover:bg-info-bg-hover",
+  violet: "border-violet-line bg-violet-bg text-violet-fg hover:bg-violet-bg-hover",
   muted: "",
 }
 
@@ -104,19 +104,19 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     const hasText = textOf(n.children).trim() !== "" || n.attrs["ng-bind"] !== undefined
     if (!hasText) {
       el = (
-        <Button key={key} variant="ghost" size="icon-xs" className="size-5 text-neutral-500" disabled={disabled} onClick={onClick} title={title ?? "열기"}>
+        <Button key={key} variant="ghost" size="icon-xs" className="size-5 text-muted-foreground" disabled={disabled} onClick={onClick} title={title ?? "열기"}>
           <ExternalLink />
         </Button>
       )
     } else if (n.tag === "a") {
       el = (
-        <button key={key} type="button" className="cursor-pointer text-blue-700 hover:underline disabled:opacity-50" disabled={disabled} onClick={onClick}>
+        <button key={key} type="button" className="cursor-pointer text-info-fg hover:underline disabled:opacity-50" disabled={disabled} onClick={onClick}>
           {children}
         </button>
       )
     } else {
       el = (
-        <Button key={key} variant="outline" size="xs" className={cn("h-6 px-2 text-xs shadow-none", tone && toneButton[tone])} disabled={disabled} onClick={onClick}>
+        <Button key={key} variant="outline" size="xs" className={cn("h-6 px-2 text-label shadow-none", tone && toneButton[tone])} disabled={disabled} onClick={onClick}>
           {children}
         </Button>
       )
@@ -127,7 +127,7 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     el = <span key={key} className={cn("inline-block size-2 rounded-full align-middle", toneDot[tone ?? "muted"])} />
   } else if (classes.includes("label") || classes.includes("badge")) {
     el = (
-      <Badge key={key} variant="outline" className={cn("h-5 rounded px-1.5 text-[11px] font-medium", tone && toneBadge[tone])}>
+      <Badge key={key} variant="outline" className={cn("h-5 rounded px-1.5 text-caption font-medium", tone && toneBadge[tone])}>
         {children}
       </Badge>
     )

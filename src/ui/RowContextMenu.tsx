@@ -30,14 +30,14 @@ function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
         return <ContextMenuSeparator key={key} />
       case "label":
         return (
-          <ContextMenuLabel key={key} className="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
+          <ContextMenuLabel key={key} className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">
             {e.text}
           </ContextMenuLabel>
         )
       case "sub":
         return (
           <ContextMenuSub key={key}>
-            <ContextMenuSubTrigger className="text-[13px]">{e.text}</ContextMenuSubTrigger>
+            <ContextMenuSubTrigger className="text-table">{e.text}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-48">{renderEntries(e.children, `${key}.`)}</ContextMenuSubContent>
           </ContextMenuSub>
         )
@@ -47,7 +47,7 @@ function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
             key={key}
             disabled={!e.enabled}
             title={e.tooltip}
-            className="text-[13px]"
+            className="text-table"
             onSelect={(ev) => {
               const native = ev as unknown as Event
               // 메뉴가 닫히고 포커스가 정리된 뒤 ERP 동작(대개 확인 창·모달)을 연다.
@@ -74,13 +74,13 @@ export function RowContextMenuContent({
   if (!menu) return null
   return (
     <ContextMenuContent className="z-[10000] w-60" onContextMenu={(e) => e.preventDefault()}>
-      <div className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">
+      <div className="px-2 pt-1.5 pb-1 text-label text-muted-foreground">
         선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용
-        {menu.offscreen > 0 && <span className="text-amber-700"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
+        {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
       </div>
       {menu.selected > 1 && (
         <ContextMenuItem
-          className="text-[13px]"
+          className="text-table"
           onSelect={(ev) => {
             // 메뉴를 닫지 않고, 이 행만 선택한 상태로 다시 구성한다.
             ev.preventDefault()
@@ -95,12 +95,12 @@ export function RowContextMenuContent({
         menu.entries.length ? (
           renderEntries(menu.entries)
         ) : (
-          <ContextMenuLabel className="text-xs font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
+          <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
       ) : (
         <>
-          <ContextMenuLabel className="text-xs font-normal text-muted-foreground">ERP 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
-          <ContextMenuItem className="text-[13px]" onSelect={onShowOriginal}>
+          <ContextMenuLabel className="text-label font-normal text-muted-foreground">ERP 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
+          <ContextMenuItem className="text-table" onSelect={onShowOriginal}>
             원래 표 보기
           </ContextMenuItem>
         </>

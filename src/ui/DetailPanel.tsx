@@ -119,7 +119,7 @@ function CopyButton({ text }: { text: string }) {
     <Button
       variant="ghost"
       size="icon-xs"
-      className="size-5 shrink-0 text-neutral-400 hover:text-neutral-700"
+      className="size-5 shrink-0 text-subtle-foreground hover:text-foreground"
       title="복사"
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
@@ -128,7 +128,7 @@ function CopyButton({ text }: { text: string }) {
         })
       }}
     >
-      {done ? <Check className="text-emerald-600" /> : <Copy />}
+      {done ? <Check className="text-success-fg" /> : <Copy />}
     </Button>
   )
 }
@@ -151,20 +151,20 @@ function FieldRow({ grid, row, field, edit }: { grid: ErpGrid; row: ErpRow; fiel
     <div
       className={cn(
         "group/field -mx-2 grid grid-cols-[84px_1fr] items-start gap-x-2 rounded px-2 py-[3px]",
-        keys && !block && "hover:bg-neutral-50",
-        dirty && "bg-amber-100/80 shadow-[inset_2px_0_0_var(--color-amber-500)] hover:bg-amber-100",
+        keys && !block && "hover:bg-muted/60",
+        dirty && "bg-edited shadow-[inset_2px_0_0_var(--color-warning)] hover:bg-warning-bg-hover",
       )}
       onDoubleClick={(e) => keys && !block && edit!.open(row, field.key, e.currentTarget)}
     >
-      <dt className="pt-px text-xs text-muted-foreground">{field.label ?? col.title}</dt>
+      <dt className="pt-px text-label text-muted-foreground">{field.label ?? col.title}</dt>
       <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
         <span className="min-w-0 flex-1">
           {dirty ? (
-            <span className="text-amber-950" title={`원래: ${keys!.map((k) => edit!.store.original(row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}>
+            <span className="text-edited-foreground" title={`원래: ${keys!.map((k) => edit!.store.original(row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}>
               {editedText(edit!.store, row.entity, field.key) || "(비어 있음)"}
             </span>
           ) : keys && keys.every((k) => !edit!.store.value(row.entity, k).trim()) ? (
-            <span className="text-neutral-400">-</span>
+            <span className="text-subtle-foreground">-</span>
           ) : (
             <CellContent grid={grid} row={row} col={col} />
           )}
@@ -172,14 +172,14 @@ function FieldRow({ grid, row, field, edit }: { grid: ErpGrid; row: ErpRow; fiel
         {field.copy && <CopyButton text={cleanText(grid.plainValue(row, col)).trim()} />}
         {keys &&
           (block ? (
-            <span className="hidden shrink-0 pt-0.5 text-neutral-400 group-hover/field:inline-flex" title={block}>
+            <span className="hidden shrink-0 pt-0.5 text-subtle-foreground group-hover/field:inline-flex" title={block}>
               <Lock className="size-3.5" />
             </span>
           ) : (
             <Button
               variant="ghost"
               size="icon-xs"
-              className="size-5 shrink-0 text-neutral-400 opacity-0 group-hover/field:opacity-100 hover:text-blue-700 focus-visible:opacity-100"
+              className="size-5 shrink-0 text-subtle-foreground opacity-0 group-hover/field:opacity-100 hover:text-info-fg focus-visible:opacity-100"
               title="고치기 (더블클릭)"
               onClick={(e) => edit!.open(row, field.key, e.currentTarget.closest(".group\\/field")!)}
             >
@@ -195,7 +195,7 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
   return (
     <section className="border-t px-4 py-3">
       <div className="mb-1.5 flex items-center gap-2">
-        <h3 className="text-xs font-semibold tracking-tight text-neutral-500">{title}</h3>
+        <h3 className="text-label font-semibold text-muted-foreground">{title}</h3>
         {aside && <div className="ml-auto flex items-center gap-1">{aside}</div>}
       </div>
       {children}
@@ -251,14 +251,14 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
       title={state.status === "done" ? `메모 ${state.memos.length}${open ? ` · 미완료 ${open}` : ""}` : "메모"}
       aside={
         <>
-          <Button variant="ghost" size="icon-xs" className="text-neutral-500" title="다시 불러오기" onClick={() => setNonce((n) => n + 1)}>
+          <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="다시 불러오기" onClick={() => setNonce((n) => n + 1)}>
             <RefreshCw className={cn(state.status === "loading" && "animate-spin")} />
           </Button>
           {memoTab && (
             <Button
               variant="outline"
               size="xs"
-              className="h-6 px-2 text-xs shadow-none"
+              className="h-6 px-2 text-label shadow-none"
               title="왼쪽 메모 탭에서 쓰기·완료 처리"
               onClick={(e) => grid.run(memoTab, row, e.nativeEvent)}
             >
@@ -287,42 +287,42 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
           rows={draft.includes("\n") ? 4 : 2}
           placeholder="새 메모 (Ctrl+Enter로 등록)"
           disabled={posting}
-          className="block w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-[13px] outline-none placeholder:text-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+          className="block w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-table outline-none placeholder:text-subtle-foreground focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:opacity-60"
         />
         <div className="mt-1.5 flex items-center gap-2">
-          {postError ? <span className="text-[11px] text-red-600">{postError}</span> : <span className="text-[11px] text-muted-foreground">등록하면 이 주문의 메모가 「미완료」가 됩니다.</span>}
+          {postError ? <span className="text-caption text-destructive">{postError}</span> : <span className="text-caption text-muted-foreground">등록하면 이 주문의 메모가 「미완료」가 됩니다.</span>}
           <Button type="submit" size="xs" className="ml-auto h-7 px-3" disabled={!draft.trim() || posting}>
             {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
           </Button>
         </div>
       </form>
       {state.status === "loading" && (
-        <div className="flex items-center gap-1.5 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 py-2 text-label text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> 불러오는 중
         </div>
       )}
-      {state.status === "error" && <div className="py-2 text-xs text-red-600">메모를 불러오지 못했습니다 ({state.message})</div>}
-      {state.status === "done" && state.memos.length === 0 && <div className="py-2 text-xs text-muted-foreground">메모가 없습니다.</div>}
+      {state.status === "error" && <div className="py-2 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</div>}
+      {state.status === "done" && state.memos.length === 0 && <div className="py-2 text-label text-muted-foreground">메모가 없습니다.</div>}
       {state.status === "done" && state.memos.length > 0 && (
         <ol className="flex flex-col gap-2">
           {state.memos.map((m) => {
             const done = m.status === "완료"
             return (
-              <li key={m.no} className={cn("rounded-md border px-2.5 py-2", done ? "bg-neutral-50" : "border-amber-200 bg-amber-50/60")}>
-                <div className="mb-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="font-medium text-neutral-700">{m.author || "알 수 없음"}</span>
+              <li key={m.no} className={cn("rounded-md border px-2.5 py-2", done ? "bg-muted/60" : "border-warning-line bg-warning-bg/60")}>
+                <div className="mb-1 flex items-center gap-1.5 text-caption text-muted-foreground">
+                  <span className="font-medium text-foreground">{m.author || "알 수 없음"}</span>
                   <span className="tabular-nums">{m.created.slice(0, 16)}</span>
                   <Badge
                     variant="outline"
                     className={cn(
-                      "ml-auto h-[18px] rounded px-1.5 text-[10px] font-medium",
-                      done ? "border-neutral-200 bg-white text-neutral-500" : "border-amber-300 bg-white text-amber-800",
+                      "ml-auto h-[18px] rounded px-1.5 text-caption font-medium",
+                      done ? "border-border bg-background text-muted-foreground" : "border-warning-line bg-background text-warning-fg",
                     )}
                   >
                     {m.status || "등록"}
                   </Badge>
                 </div>
-                <p className={cn("text-[13px] whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-neutral-500")}>{htmlToText(m.content)}</p>
+                <p className={cn("text-table whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>{htmlToText(m.content)}</p>
               </li>
             )
           })}
@@ -453,7 +453,7 @@ export function DetailPanel({
         type="button"
         onClick={() => setOpen(true)}
         style={{ top: top + 8 }}
-        className="fixed right-0 flex cursor-pointer flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background px-1.5 py-2 text-xs text-neutral-600 shadow-sm hover:bg-neutral-50"
+        className="fixed right-0 flex cursor-pointer flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background px-1.5 py-2 text-label text-muted-foreground shadow-sm hover:bg-muted/60"
         title="주문 상세 열기"
       >
         <PanelRightOpen className="size-4" />
@@ -490,15 +490,15 @@ export function DetailPanel({
         }}
         className={cn(
           "absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none outline-none",
-          "hover:bg-blue-500/30 focus-visible:bg-blue-500/30",
-          resizing && "bg-blue-500/40",
+          "hover:bg-brand/30 focus-visible:bg-brand/30",
+          resizing && "bg-brand/40",
         )}
       />
 
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
         <span className="font-semibold">주문 상세</span>
         {stale && (
-          <Badge variant="outline" className="h-5 rounded border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-800">
+          <Badge variant="outline" className="h-5 rounded border-warning-line bg-warning-bg px-1.5 text-caption text-warning-fg">
             이 페이지에 없음
           </Badge>
         )}
@@ -508,7 +508,7 @@ export function DetailPanel({
               <ExternalLink /> ERP 상세
             </Button>
           )}
-          <Button variant="ghost" size="icon-sm" className="size-7 text-neutral-500" title="패널 접기" onClick={() => setOpen(false)}>
+          <Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground" title="패널 접기" onClick={() => setOpen(false)}>
             <PanelRightClose />
           </Button>
         </div>
@@ -525,7 +525,7 @@ export function DetailPanel({
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               {BADGES.map((k) =>
                 isEmpty(grid, row, k) ? null : (
-                  <span key={k} className="inline-flex items-center gap-1 text-xs" title={grid.fieldColumn(k).title}>
+                  <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
                     <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
                   </span>
                 ),
