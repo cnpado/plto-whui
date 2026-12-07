@@ -21,6 +21,7 @@ import { OrderTable } from "@/ui/OrderTable"
 import { DetailPanel } from "@/ui/DetailPanel"
 import { Button } from "@/components/ui/button"
 import { PortalContainerContext } from "@/lib/portal"
+import { EditStore } from "@/bridge/order-edit"
 
 const ROUTE = "#!/order/shipment/order_list"
 const WRAPPER_ID = "order_shipment_grid"
@@ -39,6 +40,8 @@ interface Mounted {
 }
 
 let mounted: Mounted | null = null
+// 표에서 고친 값(저장 전). 새 표를 내렸다 다시 띄워도 남도록 모듈에 하나 둔다(같은 탭 sessionStorage에도 보관).
+const editStore = new EditStore("pa-ux:order-drafts")
 let showOriginal = localStorage.getItem(PREF_KEY) === "1"
 
 function ensureGlobalStyle() {
@@ -112,8 +115,9 @@ function App({ grid, panelRoot }: { grid: ErpGrid; panelRoot: HTMLElement }) {
         onShowOriginal={() => toggle(true)}
         activeUniq={active?.uniq ?? null}
         onActivate={(row) => setActive({ uniq: String(row.entity.uniq), row })}
+        store={editStore}
       />
-      {createPortal(<DetailPanel grid={grid} uniq={active?.uniq ?? null} fallback={active?.row ?? null} />, panelRoot)}
+      {createPortal(<DetailPanel grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} />, panelRoot)}
     </>
   )
 }
@@ -225,5 +229,9 @@ if (window.top === window && !(window as unknown as { __paUx?: boolean }).__paUx
     scheduleEvaluate()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
   window.addEventListener("hashchange", scheduleEvaluate)
+  // 저장하지 않은 수정이 있으면 새로고침·창 닫기 전에 묻는다. (화면 이동은 막지 않고, 돌아오면 sessionStorage에서 되살린다)
+  window.addEventListener("beforeunload", (e) => {
+    if (editStore.size) e.preventDefault()
+  })
   scheduleEvaluate()
 }

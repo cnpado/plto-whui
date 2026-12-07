@@ -6,7 +6,7 @@
  * - 메모는 ERP 메모 서비스에서 읽기만 한다.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, Loader2, MessageSquareText, PanelRightClose, PanelRightOpen, RefreshCw } from "lucide-react"
+import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, PanelRightOpen, Pencil, RefreshCw } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils"
 import type { ErpGrid, ErpMemo, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
+import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
+import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 
 export const PANEL_MIN = 320
 export const PANEL_MAX = 720
@@ -131,17 +133,59 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-function FieldRow({ grid, row, field }: { grid: ErpGrid; row: ErpRow; field: Field }) {
-  if (field.optional && isEmpty(grid, row, field.key)) return null
+interface EditCtx {
+  store: EditStore
+  unsupported: string | null
+  open: (row: ErpRow, keys: string, el: Element) => void
+}
+
+function FieldRow({ grid, row, field, edit }: { grid: ErpGrid; row: ErpRow; field: Field; edit?: EditCtx }) {
+  const keys = edit ? COLUMN_EDITS[field.key] : undefined
+  const uniq = String(row.entity.uniq)
+  const dirty = !!keys && keys.some((k) => edit!.store.changed(uniq, k))
+  // 고칠 수 있는 항목은 비어 있어도 보인다(채워 넣을 수 있게).
+  if (field.optional && !keys && isEmpty(grid, row, field.key)) return null
   const col = grid.fieldColumn(field.key)
+  const block = keys ? (edit!.unsupported ?? editBlockReason(row.entity)) : null
   return (
-    <div className="grid grid-cols-[84px_1fr] items-start gap-x-2 py-[3px]">
+    <div
+      className={cn(
+        "group/field -mx-2 grid grid-cols-[84px_1fr] items-start gap-x-2 rounded px-2 py-[3px]",
+        keys && !block && "hover:bg-neutral-50",
+        dirty && "bg-amber-100/80 shadow-[inset_2px_0_0_var(--color-amber-500)] hover:bg-amber-100",
+      )}
+      onDoubleClick={(e) => keys && !block && edit!.open(row, field.key, e.currentTarget)}
+    >
       <dt className="pt-px text-xs text-muted-foreground">{field.label ?? col.title}</dt>
       <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
-        <span className="min-w-0">
-          <CellContent grid={grid} row={row} col={col} />
+        <span className="min-w-0 flex-1">
+          {dirty ? (
+            <span className="text-amber-950" title={`원래: ${keys!.map((k) => edit!.store.original(row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}>
+              {editedText(edit!.store, row.entity, field.key) || "(비어 있음)"}
+            </span>
+          ) : keys && keys.every((k) => !edit!.store.value(row.entity, k).trim()) ? (
+            <span className="text-neutral-400">-</span>
+          ) : (
+            <CellContent grid={grid} row={row} col={col} />
+          )}
         </span>
         {field.copy && <CopyButton text={cleanText(grid.plainValue(row, col)).trim()} />}
+        {keys &&
+          (block ? (
+            <span className="hidden shrink-0 pt-0.5 text-neutral-400 group-hover/field:inline-flex" title={block}>
+              <Lock className="size-3.5" />
+            </span>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="size-5 shrink-0 text-neutral-400 opacity-0 group-hover/field:opacity-100 hover:text-blue-700 focus-visible:opacity-100"
+              title="고치기 (더블클릭)"
+              onClick={(e) => edit!.open(row, field.key, e.currentTarget.closest(".group\\/field")!)}
+            >
+              <Pencil />
+            </Button>
+          ))}
       </dd>
     </div>
   )
@@ -260,7 +304,28 @@ function useNavbarBottom(grid: ErpGrid) {
   return top
 }
 
-export function DetailPanel({ grid, uniq, fallback }: { grid: ErpGrid; uniq: string | null; fallback: ErpRow | null }) {
+export function DetailPanel({
+  grid,
+  store,
+  uniq,
+  fallback,
+}: {
+  grid: ErpGrid
+  store: EditStore
+  uniq: string | null
+  fallback: ErpRow | null
+}) {
+  useSyncExternalStore(store.subscribe, store.getVersion)
+  const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
+  const editCtx: EditCtx = {
+    store,
+    unsupported: grid.orderEditUnsupported(),
+    open: (r, key, el) => {
+      const keys = COLUMN_EDITS[key]
+      if (!keys) return
+      setEditing({ req: makeEditRequest(store, grid.snapshot().rows.map((x) => x.entity), r.entity, keys, el), row: r })
+    },
+  }
   // ERP digest마다 다시 그려 최신 행 값을 보인다.
   useSyncExternalStore(grid.subscribe, grid.getVersion)
   const top = useNavbarBottom(grid)
@@ -404,7 +469,7 @@ export function DetailPanel({ grid, uniq, fallback }: { grid: ErpGrid; uniq: str
             </div>
             <dl>
               {SUMMARY.map((f) => (
-                <FieldRow key={f.key} grid={grid} row={row} field={f} />
+                <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
               ))}
             </dl>
           </div>
@@ -412,7 +477,7 @@ export function DetailPanel({ grid, uniq, fallback }: { grid: ErpGrid; uniq: str
             <SectionBlock key={s.title} title={s.title}>
               <dl>
                 {s.fields.map((f) => (
-                  <FieldRow key={f.key} grid={grid} row={row} field={f} />
+                  <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
                 ))}
               </dl>
             </SectionBlock>
@@ -420,6 +485,16 @@ export function DetailPanel({ grid, uniq, fallback }: { grid: ErpGrid; uniq: str
           <Memos key={String(row.entity.uniq)} grid={grid} row={row} />
           <div className="h-16" />
         </div>
+      )}
+      {editing && (
+        <CellEditor
+          req={editing.req}
+          onCancel={() => setEditing(null)}
+          onApply={(values) => {
+            applyEdit(store, grid.snapshot().rows.map((x) => x.entity), editing.row.entity, values)
+            setEditing(null)
+          }}
+        />
       )}
     </aside>
   )

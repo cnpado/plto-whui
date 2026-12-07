@@ -450,6 +450,57 @@ export class ErpGrid {
     })
   }
 
+  // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------
+
+  private service(name: string): Any {
+    try {
+      return this.injector.get(name)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * 표에서 고친 값을 ERP 저장 함수로 보낼 수 있는지. 못 보내면 이유.
+   * ERP 「주문 정보 저장」이 쓰는 shipmentModel.updateOrder(PATCH /app/order/list-info)가
+   * 지금 우리가 아는 모양(주소·상세주소·연락처·상품명·옵션명을 보내는 함수)인지 함수 본문으로 확인한다.
+   * 모양이 바뀌었으면 잘못 저장하지 않도록 편집을 끈다.
+   */
+  orderEditUnsupported(): string | null {
+    const fn = this.service("shipmentModel")?.updateOrder
+    if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
+    const src = String(fn)
+    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "to_htel", "to_tel", "to_addr1", "to_addr2"]
+    const miss = need.filter((k) => !src.includes(k))
+    if (miss.length) return `ERP 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
+    return null
+  }
+
+  /** ERP 「주문 정보 저장」과 같은 호출. editedList는 PAYLOAD_KEYS 모양. */
+  saveOrderEdits(editedList: Record<string, unknown>[]): Promise<void> {
+    const why = this.orderEditUnsupported()
+    if (why) return Promise.reject(new Error(why))
+    if (this.isEditMode()) return Promise.reject(new Error("ERP 「주문 정보 수정」 중에는 저장하지 않습니다."))
+    const model = this.service("shipmentModel")
+    return new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("응답이 없습니다.")), 30000)
+      this.apply(() =>
+        model.updateOrder({ editedList }, (state: unknown, data: Any) => {
+          window.clearTimeout(timer)
+          if (state === "success") return resolve()
+          const msg = data?.data?.messages?.[0] ?? data?.messages?.[0] ?? data?.data?.error ?? data?.error
+          reject(new Error(typeof msg === "string" && msg ? msg : "주문 정보 수정에 실패했습니다."))
+        }),
+      )
+    })
+  }
+
+  /** 지금 검색 조건 그대로 ERP가 목록을 다시 불러오게 한다(ERP 저장 후와 같음). */
+  reloadData() {
+    const methods = this.grid.appScope.$parent?.grid?.methods
+    this.apply(() => methods?.reloadData?.())
+  }
+
   setAllSelected(selected: boolean) {
     this.apply(() => {
       if (selected) this.grid.api.selection.selectAllRows()

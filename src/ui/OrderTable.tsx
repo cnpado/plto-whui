@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Loader2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Loader2, Lock, Pencil } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,9 @@ import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
+import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
+import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
+import { EditBar } from "./EditBar"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
@@ -171,6 +174,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
         >
           <span className="truncate">{label}</span>
+          {COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-neutral-400" aria-label="수정 가능" />}
           {erp.sort === "asc" ? (
             <ArrowUp className="size-3.5 shrink-0 text-blue-700" />
           ) : erp.sort === "desc" ? (
@@ -180,8 +184,9 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           )}
         </button>
       ) : (
-        <span className="block truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey}>
-          {label}
+        <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey}>
+          <span className="truncate">{label}</span>
+          {erp && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-neutral-400" aria-label="수정 가능" />}
         </span>
       )}
 
@@ -211,11 +216,74 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   )
 }
 
+/**
+ * 고칠 수 있는 열의 칸. 고친 값이 있으면 노란 배경에 그 값을, 없으면 ERP 템플릿(children)을 보인다.
+ * 마우스를 올리면 고칠 수 있는 주문은 연필, 고칠 수 없는 주문은 자물쇠(이유는 툴팁)가 나온다. 더블클릭으로도 연다.
+ */
+function EditableCell({
+  store,
+  row,
+  colKey,
+  unsupported,
+  onEdit,
+  children,
+}: {
+  store: EditStore
+  row: ErpRow
+  colKey: string
+  unsupported: string | null
+  onEdit: (el: Element) => void
+  children: React.ReactNode
+}) {
+  const keys = COLUMN_EDITS[colKey]
+  if (!keys) return <div className="truncate">{children}</div>
+  const uniq = String(row.entity.uniq)
+  const dirty = keys.some((k) => store.changed(uniq, k))
+  const block = unsupported ?? editBlockReason(row.entity)
+  const originals = dirty ? keys.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : ""
+  return (
+    <div
+      className={cn(
+        "group/cell relative -mx-2 flex h-[34px] items-center px-2",
+        dirty && "bg-amber-100/80 shadow-[inset_2px_0_0_var(--color-amber-500)]",
+      )}
+      title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
+      onDoubleClick={(e) => {
+        if (block) return
+        e.stopPropagation()
+        getSelection()?.removeAllRanges()
+        onEdit(e.currentTarget)
+      }}
+    >
+      <div className="min-w-0 flex-1 truncate">{dirty ? <span className="text-amber-950">{editedText(store, row.entity, colKey)}</span> : children}</div>
+      {block ? (
+        <span className="ml-1 hidden shrink-0 text-neutral-400 group-hover/cell:inline-flex" title={block}>
+          <Lock className="size-3.5" />
+        </span>
+      ) : (
+        <button
+          type="button"
+          aria-label="고치기"
+          title="고치기 (더블클릭)"
+          className="ml-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded border bg-white text-neutral-600 shadow-sm group-hover/cell:inline-flex hover:bg-neutral-50 hover:text-blue-700"
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit(e.currentTarget.parentElement!)
+          }}
+        >
+          <Pencil className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function OrderTable({
   grid,
   onShowOriginal,
   activeUniq = null,
   onActivate,
+  store,
 }: {
   grid: ErpGrid
   onShowOriginal: () => void
@@ -223,7 +291,10 @@ export function OrderTable({
   activeUniq?: string | null
   /** 행을 누르거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
   onActivate?: (row: ErpRow) => void
+  /** 표에서 고친 값(저장 전) */
+  store: EditStore
 }) {
+  useSyncExternalStore(store.subscribe, store.getVersion)
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const snap = useMemo(() => grid.snapshot(), [grid, version])
@@ -341,6 +412,18 @@ export function OrderTable({
 
   const tableWidth = table.getTotalSize()
 
+  // ---- 칸 편집 ----------------------------------------------------------
+  const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
+  const editUnsupported = useMemo(() => grid.orderEditUnsupported(), [grid])
+  const entities = () => snap.rows.map((r) => r.entity)
+  const openEditor = (erpRow: ErpRow, colKey: string, el: Element) => {
+    const keys = COLUMN_EDITS[colKey]
+    if (!keys || editUnsupported || editBlockReason(erpRow.entity)) return
+    onActivate?.(erpRow)
+    setEditing({ req: makeEditRequest(store, entities(), erpRow.entity, keys, el), row: erpRow })
+  }
+  const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
+
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-md border bg-background">
       {/* 위: 요약 */}
@@ -364,6 +447,8 @@ export function OrderTable({
           </Button>
         </div>
       </div>
+
+      <EditBar grid={grid} store={store} currentEntities={currentEntities} />
 
       {/* 가운데: 표 */}
       <ContextMenu modal={false} onOpenChange={(open) => !open && setMenu(null)}>
@@ -450,9 +535,15 @@ export function OrderTable({
                             }}
                           />
                         ) : erp ? (
-                          <div className="truncate">
+                          <EditableCell
+                            store={store}
+                            row={erpRow}
+                            colKey={erp.key}
+                            unsupported={editUnsupported}
+                            onEdit={(el) => openEditor(erpRow, erp.key, el)}
+                          >
                             <CellContent grid={grid} row={erpRow} col={erp} />
-                          </div>
+                          </EditableCell>
                         ) : null}
                       </TableCell>
                     )
@@ -484,6 +575,17 @@ export function OrderTable({
         onShowOriginal={onShowOriginal}
       />
       </ContextMenu>
+
+      {editing && (
+        <CellEditor
+          req={editing.req}
+          onCancel={() => setEditing(null)}
+          onApply={(values) => {
+            applyEdit(store, entities(), editing.row.entity, values)
+            setEditing(null)
+          }}
+        />
+      )}
 
       {/* 아래: 페이지 */}
       <div className="flex h-11 shrink-0 items-center gap-1 border-t px-3">
