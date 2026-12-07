@@ -501,6 +501,39 @@ export class ErpGrid {
     this.apply(() => methods?.reloadData?.())
   }
 
+  /**
+   * 주문 메모 등록. 왼쪽 「메모」 탭과 같은 호출(memoModel.add → POST /app/memos)이고,
+   * 등록 후 ERP처럼 그 주문의 메모 버튼 상태(memo_yn=1, memo_complete_yn=0)를 갱신한다.
+   * 글은 HTML로 저장되므로(ERP는 줄바꿈을 <br>로 바꿔 보냄) 꺾쇠 등을 이스케이프한다.
+   */
+  async addMemo(uniq: unknown, text: string): Promise<void> {
+    const model = this.service("memoModel")
+    if (typeof model?.add !== "function") throw new Error("ERP 메모 함수(memoModel.add)를 찾지 못했습니다.")
+    const content = text
+      .trim()
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\r?\n/g, "<br>")
+    if (!content) throw new Error("내용을 적어 주세요.")
+    let res: Any
+    try {
+      res = await model.add({ content, memo_code: "uniq", uniq, memo_type: "ord" })
+    } catch (e: Any) {
+      throw new Error(e?.data?.error ?? e?.data?.messages?.[0] ?? "메모 등록에 실패했습니다.")
+    }
+    if (res && res.status && res.status !== 200) throw new Error("메모 등록에 실패했습니다.")
+    const scope = this.grid.appScope
+    this.apply(() => {
+      try {
+        scope.setMemoBtnActive?.("uniq", uniq)
+        scope.setMemoCompleteActive?.("uniq", uniq, true)
+      } catch {
+        /* 표에 없는 주문이면 버튼 갱신은 건너뛴다 */
+      }
+    })
+  }
+
   setAllSelected(selected: boolean) {
     this.apply(() => {
       if (selected) this.grid.api.selection.selectAllRows()

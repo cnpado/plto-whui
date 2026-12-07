@@ -6,7 +6,7 @@
  * - 메모는 ERP 메모 서비스에서 읽기만 한다.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, PanelRightOpen, Pencil, RefreshCw } from "lucide-react"
+import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, PanelRightOpen, Pencil, RefreshCw, Send } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -226,6 +226,23 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
   }, [grid, sig, nonce]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const memoTab = grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
+  const [draft, setDraft] = useState("")
+  const [posting, setPosting] = useState(false)
+  const [postError, setPostError] = useState<string | null>(null)
+  const post = async () => {
+    if (!draft.trim() || posting) return
+    setPosting(true)
+    setPostError(null)
+    try {
+      await grid.addMemo(uniq, draft)
+      setDraft("")
+      setNonce((n) => n + 1)
+    } catch (e) {
+      setPostError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPosting(false)
+    }
+  }
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
 
   return (
@@ -250,6 +267,34 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
         </>
       }
     >
+      <form
+        className="mb-2.5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void post()
+        }}
+      >
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void post()
+            }
+          }}
+          rows={draft.includes("\n") ? 4 : 2}
+          placeholder="새 메모 (Ctrl+Enter로 등록)"
+          disabled={posting}
+          className="block w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-[13px] outline-none placeholder:text-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+        />
+        <div className="mt-1.5 flex items-center gap-2">
+          {postError ? <span className="text-[11px] text-red-600">{postError}</span> : <span className="text-[11px] text-muted-foreground">등록하면 이 주문의 메모가 「미완료」가 됩니다.</span>}
+          <Button type="submit" size="xs" className="ml-auto h-7 px-3" disabled={!draft.trim() || posting}>
+            {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
+          </Button>
+        </div>
+      </form>
       {state.status === "loading" && (
         <div className="flex items-center gap-1.5 py-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" /> 불러오는 중

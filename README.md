@@ -21,7 +21,7 @@ ERP (AngularJS 1.7 · angular-ui-grid · <pa-ui-grid>)          새 표 (React �
   pa-ui-grid 우클릭 처리기 → appScope.contextMenu ── 읽기 ────▶ 행 우클릭 메뉴(shadcn ContextMenu)
   $rootScope.orderListEditStatus ─────────────────── 읽기 ────▶ 「주문 정보 수정」 중이면 원래 표로 전환
   숨긴 열 포함 열 정의·셀 템플릿 ────────────────── 읽기 ────▶ 우측 상세 패널
-  memoModel.list (POST /app/memos/list) ─────────── 읽기 ────▶ 상세 패널의 메모
+  memoModel.list / add (POST /app/memos[/list]) ◀─▶ 읽기·쓰기 ── 상세 패널의 메모 보기·등록
   shipmentModel.updateOrder (PATCH /app/order/list-info)  ◀── 쓰기 ──── 표·패널에서 고친 주문 정보 저장
 ```
 
@@ -47,7 +47,7 @@ ERP 「주문 정보 수정」 모드를 거치지 않고 새 표(와 상세 패
 - 값은 표와 같은 셀 렌더러로 그려 ERP 표시와 같습니다. 표에서 숨긴 열(배송처, 연락처, 발송예정일 등)도 보입니다. 빈 선택 항목은 숨깁니다.
 - 묶음: 상태 배지(주문상태·출고가능여부·매칭여부), 쇼핑몰·주문번호·묶음번호(복사), 상품, 수령자, 주문자, 금액, 배송, 일시, 메모.
 - 「ERP 상세」는 셀의 상세 버튼과 같은 `showDetail` 식을, 「메모 탭」은 `leftTabAction(2)`를 실행합니다(둘 다 그 행 템플릿에서 찾은 ERP 식).
-- 메모는 ERP 메모 서비스로 **읽기만** 합니다(최신순, 미완료 강조). 쓰기·완료 처리는 「메모 탭」에서 합니다. 메모가 바뀌어 ERP가 행을 다시 불러오면(`memo_yn`, `memo_complete_yn`) 다시 읽습니다.
+- 메모는 ERP 메모 서비스로 읽고(최신순, 미완료 강조), 패널 위쪽 입력칸에서 **새 메모를 등록**할 수 있습니다(Ctrl+Enter). 등록은 왼쪽 「메모」 탭과 같은 `memoModel.add({ content, memo_code: 'uniq', uniq, memo_type: 'ord' })`이고, 줄바꿈은 ERP처럼 `<br>`로, `& < >`는 이스케이프해 보냅니다. 등록 후 ERP처럼 그 주문의 메모 버튼 상태(`setMemoBtnActive`, `setMemoCompleteActive`)를 갱신하고 목록을 다시 읽습니다. 완료 처리·수정·삭제는 아직 「메모 탭」에서 합니다.
 
 ### 행 우클릭 메뉴
 
