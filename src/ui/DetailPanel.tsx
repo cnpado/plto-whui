@@ -1,16 +1,18 @@
 /*
  * 우측 상세 패널. 표에서 마지막으로 누른(클릭·체크·우클릭) 주문의 처리용 정보와 메모를 보인다.
  *
- * - 화면 오른쪽에 고정하고, ERP 본문 영역에 패널 폭만큼 오른쪽 여백을 줘서 화면을 옆으로 민다(전역 스타일은 main.tsx).
+ * - 작업 영역(Workspace)의 오른쪽 Resizable 칸에 들어간다. 폭·접기는 그쪽이 맡는다.
+ * - 안은 위(주문 정보)·아래(메모) 두 칸으로 나누고 사이 선을 끌어 비율을 바꾼다.
  * - 값은 표와 같은 셀 렌더러로 그린다. 표에서 숨긴 열(배송처, 연락처, 발송예정일…)도 ERP 템플릿·cellFilter로 보인다.
  * - 메모는 ERP 메모 서비스에서 읽기만 한다.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, PanelRightOpen, Pencil, RefreshCw, Send } from "lucide-react"
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
 import { isShell } from "@/lib/shell-mode"
 import { cn } from "@/lib/utils"
 import type { ErpGrid, ErpMemo, ErpRow } from "@/bridge/erp-grid"
@@ -18,10 +20,6 @@ import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
-
-export const PANEL_MIN = 320
-export const PANEL_MAX = 720
-const COLLAPSED_W = 0
 
 interface Field {
   key: string
@@ -97,14 +95,6 @@ const SUMMARY: Field[] = [
 ]
 
 const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
-
-function readPref(key: string, fallback: string) {
-  try {
-    return localStorage.getItem(key) ?? fallback
-  } catch {
-    return fallback
-  }
-}
 
 /** 값이 비었는지: 템플릿이 있으면 그 글자, 없으면 cellFilter를 적용한 값. 주소 템플릿에 우편번호가 들어 있어 우편번호 줄은 따로 두지 않는다. */
 function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
@@ -248,27 +238,26 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
   }
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
 
+  // 메모 칸: 제목 줄은 고정, 아래(쓰기·목록)만 스크롤한다.
   return (
-    <SectionBlock
-      title={state.status === "done" ? `메모 ${state.memos.length}${open ? ` · 미완료 ${open}` : ""}` : "메모"}
-      aside={
-        <>
+    <section className="flex h-full flex-col" aria-label="메모">
+      <div className="flex h-10 shrink-0 items-center gap-2 px-4">
+        <h3 className="text-label font-semibold text-muted-foreground">
+          {state.status === "done" ? `메모 ${state.memos.length}${open ? ` · 미완료 ${open}` : ""}` : "메모"}
+        </h3>
+        <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="다시 불러오기" onClick={() => setNonce((n) => n + 1)}>
             <RefreshCw className={cn(state.status === "loading" && "animate-spin")} />
           </Button>
           {memoTab && (
-            <Button
-              variant="outline"
-              size="xs"
-              title="왼쪽 메모 탭에서 쓰기·완료 처리"
-              onClick={(e) => grid.run(memoTab, row, e.nativeEvent)}
-            >
+            <Button variant="outline" size="xs" title="왼쪽 메모 탭에서 쓰기·완료 처리" onClick={(e) => grid.run(memoTab, row, e.nativeEvent)}>
               <MessageSquareText /> 메모 탭
             </Button>
           )}
-        </>
-      }
-    >
+        </div>
+      </div>
+      {/* 아래 여백: 화면 오른쪽 아래 고정 버튼(AI 채팅·채널톡)에 가리지 않게 */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-16">
       <form
         className="mb-2.5"
         onSubmit={(e) => {
@@ -329,52 +318,26 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
           })}
         </ol>
       )}
-    </SectionBlock>
+      </div>
+    </section>
   )
 }
 
 
-
-function usePanelTop(grid: ErpGrid) {
-  // 원래 틀: 상단 탭 줄(#navbar-main) 아래부터. 새 화면 틀: 표 카드(.a-content-tabs-box) 윗변에 맞춘다.
-  const measure = () => {
-    if (isShell()) {
-      const card = grid.gridEl.closest(".a-content-tabs-box")
-      const t = card?.getBoundingClientRect().top
-      return t != null && t > 0 ? Math.round(t) : 226
-    }
-    const nav = document.getElementById("navbar-main")
-    const b = nav?.getBoundingClientRect().bottom
-    return b && b > 0 ? Math.round(b) : 133
-  }
-  const [top, setTop] = useState(measure)
-  const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
-  useEffect(() => {
-    const on = () => setTop(measure())
-    on()
-    window.addEventListener("resize", on)
-    window.addEventListener("scroll", on, true)
-    // 머리말이 늦게 들어오거나 접히면 표 위치가 바뀐다. 가볍게 따라간다.
-    const t = window.setInterval(on, 400)
-    return () => {
-      window.removeEventListener("resize", on)
-      window.removeEventListener("scroll", on, true)
-      window.clearInterval(t)
-    }
-  }, [version])
-  return top
-}
 
 export function DetailPanel({
   grid,
   store,
   uniq,
   fallback,
+  onCollapse,
 }: {
   grid: ErpGrid
   store: EditStore
   uniq: string | null
   fallback: ErpRow | null
+  /** 패널 접기(작업 영역의 Resizable 칸을 접는다) */
+  onCollapse: () => void
 }) {
   useSyncExternalStore(store.subscribe, store.getVersion)
   const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
@@ -389,114 +352,18 @@ export function DetailPanel({
   }
   // ERP digest마다 다시 그려 최신 행 값을 보인다.
   useSyncExternalStore(grid.subscribe, grid.getVersion)
-  const top = usePanelTop(grid)
-  const shell = isShell()
-  const [open, setOpen] = useState(() => readPref("pa-ux:panel-open", "1") === "1")
-  const [width, setWidth] = useState(() => Math.min(PANEL_MAX, Math.max(PANEL_MIN, Number(readPref("pa-ux:panel-w", "380")) || 380)))
-  const [resizing, setResizing] = useState(false)
-  const widthRef = useRef(width)
-  widthRef.current = width
-
-  // ERP 화면을 미는 전역 스타일(main.tsx)이 읽는 값.
-  useEffect(() => {
-    const html = document.documentElement
-    html.setAttribute("data-pa-ux-panel", open ? "open" : "closed")
-    html.style.setProperty("--pa-ux-panel-w", `${open ? width : COLLAPSED_W}px`)
-    try {
-      localStorage.setItem("pa-ux:panel-open", open ? "1" : "0")
-      localStorage.setItem("pa-ux:panel-w", String(width))
-    } catch {
-      /* 저장 못 해도 동작에는 지장 없음 */
-    }
-  }, [open, width])
-  useEffect(
-    () => () => {
-      document.documentElement.removeAttribute("data-pa-ux-panel")
-      document.documentElement.style.removeProperty("--pa-ux-panel-w")
-    },
-    [],
-  )
-  // 폭이 바뀌면 ERP가 창 크기 기준으로 다시 계산하도록 resize를 한 번 보낸다(표 높이·툴바 줄바꿈).
-  useEffect(() => {
-    if (resizing) return
-    const t = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50)
-    return () => window.clearTimeout(t)
-  }, [open, width, resizing])
+  const split = useDefaultLayout({ id: "pa-ux:detail-split", storage: localStorage })
 
   const rows = grid.snapshot().rows
   const fresh = uniq != null ? rows.find((r) => String(r.entity.uniq) === uniq) : undefined
   const row = fresh ?? fallback
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
   const stale = !!row && !fresh
-
-  const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    const el = e.currentTarget
-    el.setPointerCapture(e.pointerId)
-    const startX = e.clientX
-    const startW = widthRef.current
-    setResizing(true)
-    const move = (ev: PointerEvent) => setWidth(Math.min(PANEL_MAX, Math.max(PANEL_MIN, Math.round(startW - (ev.clientX - startX)))))
-    const end = () => {
-      el.removeEventListener("pointermove", move)
-      el.removeEventListener("pointerup", end)
-      el.removeEventListener("pointercancel", end)
-      setResizing(false)
-    }
-    el.addEventListener("pointermove", move)
-    el.addEventListener("pointerup", end)
-    el.addEventListener("pointercancel", end)
-  }
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        style={{ top: top + 8 }}
-        className="fixed right-0 flex cursor-pointer flex-col items-center gap-1 rounded-l-md border border-r-0 bg-background px-1.5 py-2 text-label text-muted-foreground hover:bg-muted/60"
-        title="주문 상세 열기"
-      >
-        <PanelRightOpen className="size-4" />
-        <span className="[writing-mode:vertical-rl]">주문 상세</span>
-      </button>
-    )
-  }
-
   const detail = row ? grid.findAction(row, /showDetail\(/) : null
 
   return (
-    <aside
-      style={{ top, width }}
-      className={cn(
-        "fixed flex flex-col bg-background",
-        shell ? "right-5 bottom-3 overflow-hidden rounded-lg border" : "right-0 bottom-0 border-l",
-      )}
-      aria-label="주문 상세"
-    >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="패널 폭 (←/→)"
-        aria-valuenow={width}
-        aria-valuemin={PANEL_MIN}
-        aria-valuemax={PANEL_MAX}
-        tabIndex={0}
-        onPointerDown={onResizeStart}
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
-          e.preventDefault()
-          const step = (e.shiftKey ? 50 : 10) * (e.key === "ArrowLeft" ? 1 : -1)
-          setWidth((w) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, w + step)))
-        }}
-        className={cn(
-          "absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none outline-none",
-          "hover:bg-brand/30 focus-visible:bg-brand/30",
-          resizing && "bg-brand/40",
-        )}
-      />
-
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
+    <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
         <span className="font-semibold">주문 상세</span>
         {stale && (
           <Badge variant="outline" className="h-5 rounded border-warning-line bg-warning-bg px-1.5 text-caption text-warning-fg">
@@ -509,7 +376,7 @@ export function DetailPanel({
               <ExternalLink /> ERP 상세
             </Button>
           )}
-          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="패널 접기" onClick={() => setOpen(false)}>
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="패널 접기" onClick={onCollapse}>
             <PanelRightClose />
           </Button>
         </div>
@@ -521,35 +388,42 @@ export function DetailPanel({
           <p>처리에 필요한 정보와 메모가 여기에 나옵니다.</p>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="px-4 pt-3 pb-3">
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              {BADGES.map((k) =>
-                isEmpty(grid, row, k) ? null : (
-                  <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
-                    <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
-                  </span>
-                ),
-              )}
-            </div>
-            <dl>
-              {SUMMARY.map((f) => (
-                <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
+        // 위: 주문 정보 / 아래: 메모. 사이 선을 끌어 나눈다(나눈 비율은 기억).
+        <ResizablePanelGroup orientation="vertical" id="pa-ux-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged} className="min-h-0 flex-1">
+          <ResizablePanel id="info" defaultSize="60" minSize={120}>
+            <div className="h-full overflow-y-auto overscroll-contain">
+              <div className="px-4 pt-3 pb-3">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  {BADGES.map((k) =>
+                    isEmpty(grid, row, k) ? null : (
+                      <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
+                        <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
+                      </span>
+                    ),
+                  )}
+                </div>
+                <dl>
+                  {SUMMARY.map((f) => (
+                    <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
+                  ))}
+                </dl>
+              </div>
+              {SECTIONS.map((s) => (
+                <SectionBlock key={s.title} title={s.title}>
+                  <dl>
+                    {s.fields.map((f) => (
+                      <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
+                    ))}
+                  </dl>
+                </SectionBlock>
               ))}
-            </dl>
-          </div>
-          {SECTIONS.map((s) => (
-            <SectionBlock key={s.title} title={s.title}>
-              <dl>
-                {s.fields.map((f) => (
-                  <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
-                ))}
-              </dl>
-            </SectionBlock>
-          ))}
-          <Memos key={String(row.entity.uniq)} grid={grid} row={row} />
-          <div className="h-16" />
-        </div>
+            </div>
+          </ResizablePanel>
+          <ResizableHandle />
+          <ResizablePanel id="memo" defaultSize="40" minSize={140}>
+            <Memos key={String(row.entity.uniq)} grid={grid} row={row} />
+          </ResizablePanel>
+        </ResizablePanelGroup>
       )}
       {editing && (
         <CellEditor

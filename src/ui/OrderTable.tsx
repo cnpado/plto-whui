@@ -16,7 +16,6 @@ import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-ed
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
 import { TableToolbar } from "./TableToolbar"
-import { useShellMode } from "@/lib/shell-mode"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
@@ -287,9 +286,14 @@ export function OrderTable({
   activeUniq = null,
   onActivate,
   store,
+  detailCollapsed = false,
+  onOpenDetail,
 }: {
   grid: ErpGrid
   onShowOriginal: () => void
+  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
+  detailCollapsed?: boolean
+  onOpenDetail?: () => void
   /** 상세 패널에 보이는 주문(entity.uniq) */
   activeUniq?: string | null
   /** 행을 누르거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
@@ -427,13 +431,11 @@ export function OrderTable({
   }
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
 
-  // 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
-  const shell = useShellMode()
-
+  // 테두리는 작업 영역(Workspace)이 두른다.
   return (
-    <div className={cn("flex h-full flex-col overflow-hidden bg-background", !shell && "rounded-md border")}>
+    <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* 위: 요약 · 도구 줄 */}
-      <TableToolbar grid={grid} snap={snap} onShowOriginal={onShowOriginal} />
+      <TableToolbar grid={grid} snap={snap} onShowOriginal={onShowOriginal} onOpenDetail={detailCollapsed ? onOpenDetail : undefined} />
 
       <EditBar grid={grid} store={store} currentEntities={currentEntities} />
 
@@ -480,7 +482,8 @@ export function OrderTable({
                     "cursor-default border-b-0",
                     "[--row-bg:var(--color-background)] hover:[--row-bg:var(--color-muted)]",
                     bundleEven && "[--row-bg:var(--color-row-alt)]",
-                    selected && "[--row-bg:var(--color-info-bg)] hover:[--row-bg:var(--color-info-bg-hover)]",
+                    // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
+                    selected && "[--row-bg:var(--color-row-selected)] hover:[--row-bg:var(--color-row-selected-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onClick={() => {
@@ -494,9 +497,8 @@ export function OrderTable({
                     const erp = cell.column.columnDef.meta?.erp
                     const isSelect = cell.column.id === SELECT_ID
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
-                    // 상세 패널에 보이는 행: 위아래 파란 선. 선택 막대·고정 경계선과 함께 그린다.
+                    // 상세 패널에 보이는 행: 위아래 파란 선. 고정 경계선과 함께 그린다.
                     const shadows = [
-                      isSelect && selected && "inset 3px 0 0 var(--color-brand)",
                       lastPinned && "inset -1px 0 0 var(--color-border)",
                       active && "inset 0 1px 0 var(--color-brand), inset 0 -1px 0 var(--color-brand)",
                     ].filter(Boolean)

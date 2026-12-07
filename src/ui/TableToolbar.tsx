@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   Gift,
   Loader2,
+  PanelRightOpen,
   Puzzle,
   Undo2,
   Warehouse,
@@ -60,7 +61,18 @@ function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
   return snap
 }
 
-export function TableToolbar({ grid, snap, onShowOriginal }: { grid: ErpGrid; snap: ErpSnapshot; onShowOriginal: () => void }) {
+export function TableToolbar({
+  grid,
+  snap,
+  onShowOriginal,
+  onOpenDetail,
+}: {
+  grid: ErpGrid
+  snap: ErpSnapshot
+  onShowOriginal: () => void
+  /** 상세 패널이 접혀 있을 때만 준다. */
+  onOpenDetail?: () => void
+}) {
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
 
@@ -92,6 +104,11 @@ export function TableToolbar({ grid, snap, onShowOriginal }: { grid: ErpGrid; sn
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>
+        {onOpenDetail && (
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
+            <PanelRightOpen />
+          </Button>
+        )}
       </div>
     </div>
   )

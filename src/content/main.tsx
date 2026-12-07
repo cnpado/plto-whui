@@ -5,19 +5,18 @@
  * 그 자리에 새 표(Shadow DOM)를 띄우고, ERP 표는 화면 밖으로 옮겨 숨긴다(살아 있음).
  * 조건이 깨지면 새 표를 내리고 ERP 표를 원래대로 보인다.
  *
- * 오른쪽에는 상세 패널을 고정하고, ERP 본문 영역에 패널 폭만큼 오른쪽 여백을 줘서 화면을 옆으로 민다.
+ * 새 표와 오른쪽 상세 패널은 한 작업 영역(Resizable)에 나란히 두고, 사이 선을 끌어 폭을 바꾸거나 패널을 접는다.
  *
  * 새 화면 틀(모든 화면): 왼쪽 레일·☰ 메뉴(<div id="pa-ux-shell">)를 띄우고 ERP 위쪽 헤더·왼쪽 메뉴·탭 줄을 숨긴다.
  * 공통 검색바가 있는 화면은 그 화면 맨 위에 머리말(제목·버튼·검색 줄·날짜 줄·상태 탭)을 넣고 ERP 검색바를 숨긴다.
  * 사용자가 끄면(pa-ux:shell=off) ERP 원래 틀로 돌아간다.
  *
- * 페이지에 남기는 것: <html data-pa-ux, data-pa-ux-status, data-pa-ux-panel, data-pa-ux-shell, style --pa-ux-panel-w>,
- * <style id="pa-ux-global">, 새 표 호스트 <div id="pa-ux-order-table">, 패널 호스트 <div id="pa-ux-detail-panel">,
+ * 페이지에 남기는 것: <html data-pa-ux, data-pa-ux-status, data-pa-ux-shell>,
+ * <style id="pa-ux-global">, 새 표 호스트 <div id="pa-ux-order-table">,
  * 틀 호스트 <div id="pa-ux-shell">, 화면 머리말 호스트 <div class="pa-ux-page-header">(각 ERP 탭 화면 맨 위),
  * ERP 탭 화면·상자에 data-pa-ux-view, data-pa-ux-detail, data-pa-ux-mirrored.
  */
 import { StrictMode, useEffect, useState, useSyncExternalStore } from "react"
-import { createPortal } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
 
 import appCss from "virtual:app-css"
@@ -26,6 +25,9 @@ import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { OrderTable } from "@/ui/OrderTable"
 import { DetailPanel } from "@/ui/DetailPanel"
 import { Button } from "@/components/ui/button"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
+import { cn } from "@/lib/utils"
+import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
 import { ErpSearch } from "@/bridge/erp-search"
@@ -36,7 +38,6 @@ import { PageHeader } from "@/ui/shell/PageHeader"
 const ROUTE = "#!/order/shipment/order_list"
 const WRAPPER_ID = "order_shipment_grid"
 const HOST_ID = "pa-ux-order-table"
-const PANEL_HOST_ID = "pa-ux-detail-panel"
 const PREF_KEY = "pa-ux:show-original"
 const SHELL_ID = "pa-ux-shell"
 const SHELL_PREF = "pa-ux:shell"
@@ -46,7 +47,6 @@ const html = document.documentElement
 interface Mounted {
   wrapper: HTMLElement
   host: HTMLElement
-  panelHost: HTMLElement
   root: Root
   grid: ErpGrid
   ro: ResizeObserver
@@ -64,18 +64,11 @@ function ensureGlobalStyle() {
   style.id = "pa-ux-global"
   // 1) Tailwind의 @property 등록은 Shadow DOM 안에서 무시되므로 문서에 한 번 등록한다(--tw-* 변수만).
   // 2) 새 표가 켜졌을 때 ERP 표를 화면 밖으로 옮긴다. 크기를 유지해 ERP 동작(렌더·선택·페이지)은 그대로 돈다.
-  // 3) 상세 패널이 열려 있으면 ERP 본문을 패널 폭만큼 좁히고(페이지 최소 폭 1399px도 이 화면에서만 푼다),
-  //    오른쪽 아래 고정 버튼(AI 채팅·채널톡)을 패널 왼쪽으로 옮긴다. 새 표가 아닐 때(원래 표·수정 모드·다른 탭)는 패널도 숨긴다.
-  const on = `html[data-pa-ux="on"][data-pa-ux-panel="open"]`
   style.textContent = `${propertyCss}
 html[data-pa-ux="on"] #${WRAPPER_ID} {
   position: absolute !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
-${on} body { min-width: 0 !important; }
-${on} .content-wrapper.content-wrapper-main { padding-right: var(--pa-ux-panel-w, 380px) !important; }
-${on} .fixedBtn, ${on} #ch-plugin-script { transform: translateX(calc(-1 * var(--pa-ux-panel-w, 380px))) !important; }
-html:not([data-pa-ux="on"]) #${PANEL_HOST_ID} { display: none !important; }
 ${shellCss()}`
   document.head.appendChild(style)
 }
@@ -85,7 +78,7 @@ ${shellCss()}`
  * - ERP 위쪽 헤더(50px)·왼쪽 메뉴(60px)·탭 줄(38px)을 숨기고 본문을 레일(64px) 오른쪽 맨 위로 붙인다.
  * - 머리말을 넣은 탭 화면(data-pa-ux-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
  *   상세검색을 열면(data-pa-ux-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
- * - 새 표가 있는 화면: 표 영역을 카드로 두르고, 상세 패널은 화면 전체를 미는 대신 표 카드 오른쪽에 붙인다.
+ * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)을 카드로 두른다.
  *   ERP 표 위 도구 줄은 숨기고 새 표 도구 줄(TableToolbar)이 대신 그린다(원래 표·수정 모드에서는 다시 보인다).
  */
 function shellCss() {
@@ -120,9 +113,6 @@ ${view}[data-pa-ux-detail="open"] left-content .a-search > .a-row-search:has([ng
 ${view}[data-pa-ux-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
 ${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; }
 ${sh}[data-pa-ux="on"] .a-content-tabs-box:has(#${HOST_ID}) > form > .a-row-content { display: none !important; }
-${sh}[data-pa-ux="on"][data-pa-ux-panel] .content-wrapper.content-wrapper-main { padding-right: 0 !important; }
-${sh}[data-pa-ux="on"][data-pa-ux-panel] .a-content-tabs-box:has(#${HOST_ID}) { margin-right: calc(var(--pa-ux-panel-w, 380px) + 12px) !important; }
-${sh}[data-pa-ux="on"][data-pa-ux-panel="open"] .fixedBtn, ${sh}[data-pa-ux="on"][data-pa-ux-panel="open"] #ch-plugin-script { transform: none !important; }
 `
 }
 
@@ -135,7 +125,7 @@ function wantsOriginal(grid: ErpGrid) {
   return showOriginal || grid.isEditMode()
 }
 
-function App({ grid, panelRoot }: { grid: ErpGrid; panelRoot: HTMLElement }) {
+function App({ grid }: { grid: ErpGrid }) {
   const [original, setOriginal] = useState(showOriginal)
   // 상세 패널에 보일 주문. 다시 불러오면 행 객체가 바뀌므로 uniq로 찾고, 못 찾으면 마지막 행 객체를 그대로 보인다.
   const [active, setActive] = useState<{ uniq: string; row: ErpRow } | null>(null)
@@ -169,17 +159,61 @@ function App({ grid, panelRoot }: { grid: ErpGrid; panelRoot: HTMLElement }) {
       </div>
     )
   }
+  return <Workspace grid={grid} active={active} setActive={setActive} onShowOriginal={() => toggle(true)} />
+}
+
+/**
+ * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널. 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
+ * 폭·접힘은 localStorage(pa-ux:workspace)에 남는다. 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
+ */
+function Workspace({
+  grid,
+  active,
+  setActive,
+  onShowOriginal,
+}: {
+  grid: ErpGrid
+  active: { uniq: string; row: ErpRow } | null
+  setActive: (a: { uniq: string; row: ErpRow }) => void
+  onShowOriginal: () => void
+}) {
+  const shell = useShellMode()
+  const layout = useDefaultLayout({ id: "pa-ux:workspace", storage: localStorage })
+  const detailRef = usePanelRef()
+  const [collapsed, setCollapsed] = useState(false)
   return (
-    <>
-      <OrderTable
-        grid={grid}
-        onShowOriginal={() => toggle(true)}
-        activeUniq={active?.uniq ?? null}
-        onActivate={(row) => setActive({ uniq: String(row.entity.uniq), row })}
-        store={editStore}
-      />
-      {createPortal(<DetailPanel grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} />, panelRoot)}
-    </>
+    <ResizablePanelGroup
+      id="pa-ux-workspace"
+      orientation="horizontal"
+      defaultLayout={layout.defaultLayout}
+      onLayoutChanged={layout.onLayoutChanged}
+      className={cn("bg-background", !shell && "overflow-hidden rounded-md border")}
+    >
+      <ResizablePanel id="table" minSize={480}>
+        <OrderTable
+          grid={grid}
+          onShowOriginal={onShowOriginal}
+          activeUniq={active?.uniq ?? null}
+          onActivate={(row) => setActive({ uniq: String(row.entity.uniq), row })}
+          store={editStore}
+          detailCollapsed={collapsed}
+          onOpenDetail={() => detailRef.current?.expand()}
+        />
+      </ResizablePanel>
+      <ResizableHandle />
+      <ResizablePanel
+        id="detail"
+        panelRef={detailRef}
+        defaultSize={380}
+        minSize={320}
+        maxSize={720}
+        collapsible
+        collapsedSize={0}
+        onResize={(size) => setCollapsed(size.inPixels < 1)}
+      >
+        <DetailPanel grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
+      </ResizablePanel>
+    </ResizablePanelGroup>
   )
 }
 
@@ -197,22 +231,11 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
   const portal = document.createElement("div")
   shadow.append(style, container, portal)
 
-  // 상세 패널은 화면에 고정되므로 본문 밖(body 끝)에 따로 둔다. 같은 스타일을 쓴다.
-  const panelHost = document.createElement("div")
-  panelHost.id = PANEL_HOST_ID
-  panelHost.style.cssText = "position:fixed;top:0;right:0;width:0;height:0;z-index:90;"
-  document.body.appendChild(panelHost)
-  const panelShadow = panelHost.attachShadow({ mode: "open" })
-  const panelStyle = document.createElement("style")
-  panelStyle.textContent = appCss
-  const panelRoot = document.createElement("div")
-  panelShadow.append(panelStyle, panelRoot)
-
   const root = createRoot(container)
   root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={portal}>
-        <App grid={grid} panelRoot={panelRoot} />
+        <App grid={grid} />
       </PortalContainerContext.Provider>
     </StrictMode>,
   )
@@ -221,7 +244,7 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
   ro.observe(grid.gridEl)
   const onResize = () => syncHeight()
   window.addEventListener("resize", onResize)
-  mounted = { wrapper, host, panelHost, root, grid, ro, onResize }
+  mounted = { wrapper, host, root, grid, ro, onResize }
 }
 
 function unmount(status: string) {
@@ -233,7 +256,6 @@ function unmount(status: string) {
   mounted.root.unmount()
   mounted.grid.detach()
   mounted.host.remove()
-  mounted.panelHost.remove()
   mounted = null
 }
 
@@ -422,7 +444,7 @@ if (window.top === window && !(window as unknown as { __paUx?: boolean }).__paUx
     // 새 표 안쪽 변화는 무시한다.
     if (
       records.every(
-        (r) => mounted?.host.contains(r.target) || mounted?.panelHost.contains(r.target) || shellMount?.host.contains(r.target),
+        (r) => mounted?.host.contains(r.target) || shellMount?.host.contains(r.target),
       )
     )
       return

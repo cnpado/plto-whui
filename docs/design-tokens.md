@@ -14,6 +14,7 @@
 | `card`, `popover` | white | 카드, 메뉴·창 |
 | `muted` | zinc-100 | 옅은 면, 표 행 hover |
 | `row-alt` | zinc-50 | 표 머리칸, 표의 짝수 묶음 행 (불투명) |
+| `row-selected` / `-hover` | #f0f0f1 / #e8e8ea | 고른 행. 체크박스와 면만으로 표시하고 다른 선·색은 더하지 않는다 |
 | `muted-foreground` | zinc-500 | 보조 글자(라벨, 건수 0) |
 | `subtle-foreground` | zinc-400 | 아이콘, 자리표시, 비활성 |
 | `accent` | zinc-100 | 메뉴 항목 hover |
@@ -107,5 +108,6 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `Popover` + `Calendar` (react-day-picker) | 기간 고르기(두 달, 시작·끝 두 번 누르면 검색) |
 | `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
 | `Table`, `Checkbox`, `Badge` | 주문 표 |
+| `Resizable` (react-resizable-panels v4) | 표 ↔ 상세 패널, 패널 안 정보 ↕ 메모. 사이는 `border` 1px 선, 올리면 `brand` 3px 선 |
 
 글자 단계 이름(`text-body` 등)은 `lib/utils.ts`의 `cn`에 글자 크기로 등록되어 있습니다. 새 단계를 만들면 거기에도 넣어야 색 클래스가 지워지지 않습니다.
