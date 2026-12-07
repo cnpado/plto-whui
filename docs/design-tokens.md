@@ -21,7 +21,7 @@
 | `input` | zinc-300 | 입력칸 테두리 |
 | `field` / `field-hover` | zinc-100 / zinc-200 | 면 입력칸 바탕, 마우스 올림 |
 | `overlay` | 검정 30% | 창 뒤 가림막 |
-| `primary` | zinc-900 | 화면의 주 동작 버튼, 선택된 탭 |
+| `primary` | zinc-900 | 화면의 주 동작 버튼 |
 | `secondary` | zinc-100 | 보조 버튼 면 |
 | `brand` | blue-500 | 건수, 선택 표시, 끌어 놓을 자리 |
 | `ring` | blue-500 | 포커스 테두리 |
@@ -84,7 +84,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 구분 | 모양 | 예 |
 |---|---|---|
 | 입력 계열 | `field` 면, 테두리 없음. 마우스 올림 `field-hover`, 포커스는 흰 면 + `ring` 테두리와 옅은 링 | 검색어, 검색 항목 선택, 기간, 편집 창 입력칸, 메모 입력 |
-| 고르기 묶음 | `field` 면 위에 선택된 칸만 흰 면 + `border` 선 | 기간 프리셋, 국내/해외 |
+| 고르기 묶음 | `field` 면 위에 선택된 칸만 흰 면 + `border` 선 | 기간 프리셋, 상태 탭 |
 | 주 버튼 | `primary` 면. 한 구역에 하나 | 주문수집, 검색, 저장, 등록 |
 | 보조 버튼 | 흰 면 + `border` 선 | 직접입력 ▾, 주문 동기화, 도구 버튼, ERP 상세 |
 | 낮은 버튼 | 글자·아이콘만, 마우스 올림 `accent` 면 | 상세검색, 조건 초기화, 패널 접기 |
@@ -103,7 +103,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `Button` (default·outline·ghost·secondary·destructive·link / 32·28·24px) | 모든 버튼 |
 | `Input`, `Textarea` (`fieldClass`) | 검색어, 편집 창 입력칸, 메모 입력 |
 | `Select` / `SimpleSelect` | 검색 항목, 일치 방식, 날짜 종류, 페이지당 행 수 |
-| `ToggleGroup` (segmented·tabs) | 기간 프리셋, 국내/해외, 상태 탭 |
+| `ToggleGroup` | 기간 프리셋, 상태 탭 |
 | `Popover` + `Calendar` (react-day-picker) | 기간 고르기(두 달, 시작·끝 두 번 누르면 검색) |
 | `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
 | `Table`, `Checkbox`, `Badge` | 주문 표 |

@@ -1,5 +1,6 @@
 /*
  * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 탭 · 처리 버튼.
+ * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
@@ -57,8 +58,14 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   // 오른쪽 위: ERP 첫 버튼(주문수집)을 맨 오른쪽 주 버튼으로, 나머지는 ERP 순서대로 그 앞에.
   const actions = s.actions.length ? [...s.actions.slice(1), s.actions[0]] : []
   const activeState = s.states.find((t) => t.active)?.label ?? ""
-  const activeTab = s.tabs.find((t) => t.active)?.label ?? ""
-  const hasStatusRow = s.states.length > 0 || s.tabs.length > 0 || s.tools.length > 0
+  const hasStatusRow = s.states.length > 0 || s.tools.length > 0
+
+  // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
+  const overseas = s.tabs.find((t) => t.active && /해외/.test(t.label))
+  const domestic = s.tabs.find((t) => /국내/.test(t.label))
+  useEffect(() => {
+    if (overseas && domestic) domestic.el.click()
+  }, [overseas, domestic])
 
   return (
     <div className="bg-background text-foreground">
@@ -122,33 +129,23 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 
       <div className="mt-4 h-px bg-border" />
 
-      {/* 4. 상태 탭 · 국내/해외 · 처리 버튼 */}
+      {/* 4. 상태 탭 · 처리 버튼 */}
       {hasStatusRow ? (
         <div className="my-3 flex items-center justify-between gap-4 px-5">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center">
             {s.states.length > 0 && (
-              <ToggleGroup variant="tabs" type="single" aria-label="주문 상태" value={activeState} onValueChange={(v) => v && s.states.find((t) => t.label === v)?.el.click()}>
+              <ToggleGroup type="single" aria-label="주문 상태" value={activeState} onValueChange={(v) => v && s.states.find((t) => t.label === v)?.el.click()}>
                 {s.states.map((t) => (
-                  <ToggleGroupItem key={t.label} value={t.label} className="group/tab">
+                  <ToggleGroupItem key={t.label} value={t.label}>
                     {t.label}
                     <span
                       className={cn(
                         "font-medium tabular-nums",
                         /보류/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
-                        "group-data-[state=on]/tab:text-subtle-foreground",
                       )}
                     >
                       {t.count}
                     </span>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-            {s.tabs.length > 1 && (
-              <ToggleGroup type="single" aria-label="쇼핑몰 구분" value={activeTab} onValueChange={(v) => v && s.tabs.find((t) => t.label === v)?.el.click()}>
-                {s.tabs.map((t) => (
-                  <ToggleGroupItem key={t.label} value={t.label}>
-                    {t.label} <span className="font-medium text-subtle-foreground tabular-nums">{t.count}</span>
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
