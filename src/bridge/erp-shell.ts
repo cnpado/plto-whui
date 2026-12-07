@@ -1,0 +1,120 @@
+/*
+ * ERP 전체 틀(왼쪽 메뉴·현재 화면) 어댑터.
+ *
+ * 새 왼쪽 레일과 ☰ 메뉴는 ERP가 이미 그려 둔 왼쪽 메뉴(.a-sidebar .a-sidebar-ul)를 읽어서 다시 그린다.
+ * 권한·솔루션 종류에 따라 ERP가 숨긴 항목은 그대로 빠지고, 누르면 ERP 원래 링크를 누른다(mainlink: 탭 열기·이동).
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Any = any
+
+export interface MenuItem {
+  label: string
+  /** 「작업 관리 0」 같은 끝 숫자(진행 중 작업 수 등) */
+  badge: string | null
+  /** 이동할 ERP 화면 이름(main.xxx). 결제 요청처럼 화면이 아닌 동작이면 null */
+  state: string | null
+  anchor: HTMLElement
+}
+
+export interface MenuSection {
+  /** ERP test-id (navi-order …) */
+  key: string
+  /** 레일 글자 (주문, 문의 …) */
+  label: string
+  /** ☰ 메뉴 제목 (주문 관리 …) */
+  title: string
+  items: MenuItem[]
+  /** 하위 메뉴 없이 바로 이동하는 항목(문의) */
+  direct: MenuItem | null
+}
+
+const visible = (el: Element) => !el.classList.contains("ng-hide") && getComputedStyle(el).display !== "none"
+const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim()
+const stateOf = (el: Element) => el.getAttribute("ng-click")?.match(/mainlink\(\s*'([\w.]+)'/)?.[1] ?? null
+
+function itemOf(a: HTMLElement): MenuItem | null {
+  const t = text(a)
+  if (!t) return null
+  const m = t.match(/^(.*\S)\s+(\d+)$/)
+  return { label: m ? m[1] : t, badge: m ? m[2] : null, state: stateOf(a), anchor: a }
+}
+
+/** ERP 왼쪽 메뉴를 읽는다. 메뉴가 아직 없으면 null. */
+export function readMenu(): MenuSection[] | null {
+  const ul = document.querySelector(".a-sidebar .a-sidebar-ul")
+  if (!ul) return null
+  const out: MenuSection[] = []
+  for (const li of Array.from(ul.children)) {
+    if (!visible(li)) continue
+    const a = li.querySelector<HTMLElement>(":scope > a")
+    if (!a) continue
+    const label = text(a)
+    if (!label) continue
+    const sub = li.querySelector(":scope > ul.dropdown-menu")
+    const items: MenuItem[] = []
+    if (sub) {
+      for (const s of Array.from(sub.children)) {
+        if (!visible(s) || s.classList.contains("lnb-panel-header")) continue
+        const sa = s.querySelector<HTMLElement>(":scope > a")
+        const it = sa && itemOf(sa)
+        if (it) items.push(it)
+      }
+    }
+    const header = sub?.querySelector(":scope > .lnb-panel-header")
+    out.push({
+      key: a.getAttribute("test-id") ?? label,
+      label: label.replace(/\s+/g, ""),
+      title: text(header) || label,
+      items,
+      direct: items.length ? null : itemOf(a),
+    })
+  }
+  return out.length ? out : null
+}
+
+function injector(): Any {
+  const ng = (window as Any).angular
+  return ng?.element(document.body).injector?.()
+}
+
+/** 지금 화면 이름(main.order_shipment_order_list …)과 제목. */
+export function currentState(): { name: string; title: string } {
+  try {
+    const $state = injector()?.get("$state")
+    const cur = $state?.current
+    const raw = String(cur?.data?.pageTitle ?? "")
+    const title = new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
+    return { name: String(cur?.name ?? ""), title }
+  } catch {
+    return { name: "", title: "" }
+  }
+}
+
+/** ERP 원래 메뉴 링크를 누른다. */
+export function go(item: MenuItem) {
+  item.anchor.click()
+}
+
+/** 지금 화면이 속한 메뉴 묶음. */
+export function activeSection(menu: MenuSection[], state: string): MenuSection | null {
+  return menu.find((s) => s.direct?.state === state || s.items.some((i) => i.state === state)) ?? null
+}
+
+/** 지금 보이는 ERP 탭 화면(ui-view). */
+export function activeView(): HTMLElement | null {
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>('[ui-view^="main."]')).find((v) => !v.classList.contains("ng-hide") && v.offsetParent !== null) ??
+    null
+  )
+}
+
+/** ERP 화면 이름의 제목(신규 주문 …). */
+export function stateTitle(name: string): string {
+  try {
+    const raw = String(injector()?.get("$state")?.get(name)?.data?.pageTitle ?? "")
+    return new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
+  } catch {
+    return ""
+  }
+}

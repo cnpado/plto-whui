@@ -1,0 +1,256 @@
+/*
+ * 왼쪽 레일(주문·문의·재고…)과 ☰ 메뉴(드로어). 모든 ERP 화면에 보인다.
+ * 메뉴 내용은 ERP 왼쪽 메뉴에서 읽고(erp-shell), 누르면 ERP 원래 링크를 누른다.
+ */
+import { useCallback, useEffect, useState, type ComponentType } from "react"
+import {
+  ChartPie,
+  CircleEllipsis,
+  CreditCard,
+  Database,
+  Home,
+  Lock,
+  LogOut,
+  Logs,
+  Megaphone,
+  Menu,
+  MessageCircleQuestionMark,
+  Package2,
+  Settings,
+  ShoppingBasket,
+  Undo2,
+  Wallet,
+  Warehouse,
+  type LucideProps,
+} from "lucide-react"
+
+import logoUrl from "@/assets/playauto-logo.svg"
+import { cn } from "@/lib/utils"
+import { activeSection, currentState, go, readMenu, type MenuSection } from "@/bridge/erp-shell"
+
+type Icon = ComponentType<LucideProps>
+
+/** ERP 메뉴 test-id → 아이콘. 아래 묶음(작업·로그·설정·결제)은 레일 아래쪽에 둔다. */
+const ICONS: Record<string, Icon> = {
+  "navi-order": ShoppingBasket,
+  "navi-customer_inquiry": MessageCircleQuestionMark,
+  "navi-stock": Warehouse,
+  "navi-product": Package2,
+  "navi-summary": ChartPie,
+  "navi-calculate": Wallet,
+  "navi-work": Database,
+  "navi-log": Logs,
+  "navi-settings": Settings,
+  "navi-pay_list": CreditCard,
+}
+const BOTTOM = ["navi-work", "navi-log", "navi-settings", "navi-pay_list"]
+
+/** ERP 위쪽 헤더(숨김)의 계정 메뉴 중 꼭 필요한 것. 원래 버튼을 누른다. */
+const ACCOUNT: { testId: string; label: string; icon: Icon }[] = [
+  { testId: "navi-dropdown-main_home", label: "홈으로", icon: Home },
+  { testId: "navi-notice_list", label: "공지사항", icon: Megaphone },
+  { testId: "navi-dropdown-lock_screen", label: "화면 잠금", icon: Lock },
+  { testId: "navi-dropdown-logout", label: "로그아웃", icon: LogOut },
+]
+
+export const DRAWER_EVENT = "pa-ux:drawer"
+
+/** 화면 머리말의 ☰ 버튼이 부른다: 지금 화면이 속한 메뉴를 연다. */
+export function openDrawer() {
+  window.dispatchEvent(new CustomEvent(DRAWER_EVENT))
+}
+
+function useErpMenu() {
+  const read = () => ({ menu: readMenu() ?? [], state: currentState().name })
+  const [v, setV] = useState(read)
+  useEffect(() => {
+    const on = () => setV(read())
+    // ERP 메뉴는 로그인 정보가 오면 늦게 그려진다. 바뀔 만한 때마다 다시 읽는다.
+    window.addEventListener("hashchange", on)
+    const t = window.setInterval(on, 1500)
+    return () => {
+      window.removeEventListener("hashchange", on)
+      window.clearInterval(t)
+    }
+  }, [])
+  return [v, () => setV(read())] as const
+}
+
+export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
+  const [{ menu, state }, refresh] = useErpMenu()
+  const current = activeSection(menu, state)
+  // 드로어에 보이는 묶음(test-id). null이면 닫힘.
+  const [drawer, setDrawer] = useState<string | null>(null)
+
+  const openFor = useCallback(
+    (key: string | null) => {
+      refresh()
+      setDrawer(key)
+    },
+    [refresh],
+  )
+
+  useEffect(() => {
+    const on = () => openFor(current?.key ?? menu[0]?.key ?? null)
+    window.addEventListener(DRAWER_EVENT, on)
+    return () => window.removeEventListener(DRAWER_EVENT, on)
+  }, [openFor, current?.key, menu])
+
+  useEffect(() => {
+    if (!drawer) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(null)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [drawer])
+
+  const top = menu.filter((s) => !BOTTOM.includes(s.key))
+  const bottom = BOTTOM.map((k) => menu.find((s) => s.key === k)).filter((s): s is MenuSection => !!s)
+  const shown = drawer ? menu.find((s) => s.key === drawer) : null
+
+  const pick = (s: MenuSection) => {
+    if (s.direct) {
+      go(s.direct)
+      setDrawer(null)
+    } else openFor(drawer === s.key ? null : s.key)
+  }
+
+  return (
+    <>
+      <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-zinc-900 px-2 py-3 select-none">
+        <div className="flex min-h-0 flex-col items-center gap-6">
+          <button
+            type="button"
+            title="홈으로"
+            className="grid size-6 shrink-0 cursor-pointer place-items-center"
+            onClick={() => (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click()}
+          >
+            <img src={logoUrl} width={20} height={20} alt="플레이오토" />
+          </button>
+          <ul className="flex min-h-0 w-full flex-col gap-4 overflow-y-auto [scrollbar-width:none]">
+            {top.map((s) => (
+              <RailItem key={s.key} section={s} active={current?.key === s.key} open={drawer === s.key} onClick={() => pick(s)} />
+            ))}
+          </ul>
+        </div>
+        <ul className="flex w-full flex-col gap-4 pt-4">
+          {bottom.map((s) => (
+            <RailItem key={s.key} section={s} active={current?.key === s.key} open={drawer === s.key} onClick={() => pick(s)} round />
+          ))}
+        </ul>
+      </nav>
+
+      {shown && (
+        <>
+          <div className="fixed inset-0 left-16 z-[1029]" onPointerDown={() => setDrawer(null)} />
+          <aside
+            aria-label={shown.title}
+            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-zinc-800 px-5 py-3 shadow-[8px_0_24px_-12px_rgb(0_0_0/0.5)]"
+          >
+            <button
+              type="button"
+              aria-label="메뉴 닫기"
+              className="grid size-6 cursor-pointer place-items-center text-white/90 hover:text-white"
+              onClick={() => setDrawer(null)}
+            >
+              <Menu className="size-5" />
+            </button>
+            <div className="flex min-h-0 flex-1 flex-col gap-6">
+              <p className="text-base leading-6 font-semibold tracking-[-0.02em] text-white">{shown.title}</p>
+              <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
+                {shown.items.map((it) => {
+                  const on = it.state === state
+                  return (
+                    <li key={it.label + it.state}>
+                      <button
+                        type="button"
+                        aria-current={on ? "page" : undefined}
+                        onClick={() => {
+                          go(it)
+                          setDrawer(null)
+                        }}
+                        className={cn(
+                          "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm leading-5 font-semibold tracking-[-0.02em]",
+                          on ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-100",
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                        {it.badge && it.badge !== "0" && (
+                          <span className="rounded-full bg-blue-500 px-1.5 text-[11px] leading-4 text-white tabular-nums">{it.badge}</span>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+            <div className="flex flex-col gap-0.5 border-t border-zinc-700 pt-3">
+              {ACCOUNT.map(({ testId, label, icon: I }) => {
+                const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
+                if (!el) return null
+                return (
+                  <button
+                    key={testId}
+                    type="button"
+                    onClick={() => {
+                      setDrawer(null)
+                      el.click()
+                    }}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-zinc-400 hover:bg-zinc-900/60 hover:text-zinc-100"
+                  >
+                    <I className="size-4" /> {label}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer(null)
+                  onTurnOff()
+                }}
+                className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-zinc-500 hover:bg-zinc-900/60 hover:text-zinc-100"
+              >
+                <Undo2 className="size-4" /> 원래 ERP 화면으로 보기
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
+    </>
+  )
+}
+
+function RailItem({ section: s, active, open, onClick, round }: { section: MenuSection; active: boolean; open: boolean; onClick: () => void; round?: boolean }) {
+  const I = ICONS[s.key] ?? CircleEllipsis
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-expanded={s.direct ? undefined : open}
+        aria-current={active ? "page" : undefined}
+        title={s.title}
+        className={cn(
+          "flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1",
+          round ? "rounded-xl" : "rounded-lg",
+          active || open ? "bg-black text-white" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
+        )}
+      >
+        <I className="size-5 shrink-0" strokeWidth={1.75} />
+        <span className="text-xs leading-4 font-semibold tracking-[-0.02em] whitespace-nowrap">{s.label}</span>
+      </button>
+    </li>
+  )
+}
+
+/** 새 화면을 껐을 때 왼쪽 아래에 남는 작은 버튼. */
+export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onTurnOn}
+      className="fixed bottom-3 left-3 z-[1030] flex cursor-pointer items-center gap-1.5 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-black"
+    >
+      <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
+    </button>
+  )
+}

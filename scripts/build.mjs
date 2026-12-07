@@ -44,6 +44,7 @@ await esbuild.build({
   charset: "utf8",
   define: { "process.env.NODE_ENV": '"production"' },
   tsconfig: join(root, "tsconfig.json"),
+  loader: { ".svg": "dataurl" },
   plugins: [
     {
       name: "virtual-css",

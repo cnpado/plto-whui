@@ -225,7 +225,8 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
     }
   }, [grid, sig, nonce]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const memoTab = grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
+  // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
+  const memoTab = isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
   const [draft, setDraft] = useState("")
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
@@ -331,9 +332,16 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
   )
 }
 
-function useNavbarBottom(grid: ErpGrid) {
-  // 패널은 상단 탭 줄(#navbar-main) 아래부터. 배너를 닫거나 창 크기가 바뀌면 다시 잰다.
+const isShell = () => document.documentElement.getAttribute("data-pa-ux-shell") === "on"
+
+function usePanelTop(grid: ErpGrid) {
+  // 원래 틀: 상단 탭 줄(#navbar-main) 아래부터. 새 화면 틀: 표 카드(.a-content-tabs-box) 윗변에 맞춘다.
   const measure = () => {
+    if (isShell()) {
+      const card = grid.gridEl.closest(".a-content-tabs-box")
+      const t = card?.getBoundingClientRect().top
+      return t != null && t > 0 ? Math.round(t) : 226
+    }
     const nav = document.getElementById("navbar-main")
     const b = nav?.getBoundingClientRect().bottom
     return b && b > 0 ? Math.round(b) : 133
@@ -344,7 +352,14 @@ function useNavbarBottom(grid: ErpGrid) {
     const on = () => setTop(measure())
     on()
     window.addEventListener("resize", on)
-    return () => window.removeEventListener("resize", on)
+    window.addEventListener("scroll", on, true)
+    // 머리말이 늦게 들어오거나 접히면 표 위치가 바뀐다. 가볍게 따라간다.
+    const t = window.setInterval(on, 400)
+    return () => {
+      window.removeEventListener("resize", on)
+      window.removeEventListener("scroll", on, true)
+      window.clearInterval(t)
+    }
   }, [version])
   return top
 }
@@ -373,7 +388,8 @@ export function DetailPanel({
   }
   // ERP digest마다 다시 그려 최신 행 값을 보인다.
   useSyncExternalStore(grid.subscribe, grid.getVersion)
-  const top = useNavbarBottom(grid)
+  const top = usePanelTop(grid)
+  const shell = isShell()
   const [open, setOpen] = useState(() => readPref("pa-ux:panel-open", "1") === "1")
   const [width, setWidth] = useState(() => Math.min(PANEL_MAX, Math.max(PANEL_MIN, Number(readPref("pa-ux:panel-w", "380")) || 380)))
   const [resizing, setResizing] = useState(false)
@@ -451,7 +467,10 @@ export function DetailPanel({
   return (
     <aside
       style={{ top, width }}
-      className="fixed right-0 bottom-0 flex flex-col border-l bg-background shadow-[-4px_0_12px_-8px_rgb(0_0_0/0.25)]"
+      className={cn(
+        "fixed flex flex-col bg-background",
+        shell ? "right-5 bottom-3 overflow-hidden rounded-lg border" : "right-0 bottom-0 border-l shadow-[-4px_0_12px_-8px_rgb(0_0_0/0.25)]",
+      )}
       aria-label="주문 상세"
     >
       <div

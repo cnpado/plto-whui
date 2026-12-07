@@ -7,8 +7,14 @@
  *
  * 오른쪽에는 상세 패널을 고정하고, ERP 본문 영역에 패널 폭만큼 오른쪽 여백을 줘서 화면을 옆으로 민다.
  *
- * 페이지에 남기는 것: <html data-pa-ux, data-pa-ux-status, data-pa-ux-panel, style --pa-ux-panel-w>,
- * <style id="pa-ux-global">, 새 표 호스트 <div id="pa-ux-order-table">, 패널 호스트 <div id="pa-ux-detail-panel">.
+ * 새 화면 틀(모든 화면): 왼쪽 레일·☰ 메뉴(<div id="pa-ux-shell">)를 띄우고 ERP 위쪽 헤더·왼쪽 메뉴·탭 줄을 숨긴다.
+ * 공통 검색바가 있는 화면은 그 화면 맨 위에 머리말(제목·버튼·검색 줄·날짜 줄·상태 탭)을 넣고 ERP 검색바를 숨긴다.
+ * 사용자가 끄면(pa-ux:shell=off) ERP 원래 틀로 돌아간다.
+ *
+ * 페이지에 남기는 것: <html data-pa-ux, data-pa-ux-status, data-pa-ux-panel, data-pa-ux-shell, style --pa-ux-panel-w>,
+ * <style id="pa-ux-global">, 새 표 호스트 <div id="pa-ux-order-table">, 패널 호스트 <div id="pa-ux-detail-panel">,
+ * 틀 호스트 <div id="pa-ux-shell">, 화면 머리말 호스트 <div class="pa-ux-page-header">(각 ERP 탭 화면 맨 위),
+ * ERP 탭 화면·상자에 data-pa-ux-view, data-pa-ux-detail, data-pa-ux-mirrored.
  */
 import { StrictMode, useEffect, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
@@ -22,12 +28,19 @@ import { DetailPanel } from "@/ui/DetailPanel"
 import { Button } from "@/components/ui/button"
 import { PortalContainerContext } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
+import { ErpSearch } from "@/bridge/erp-search"
+import { activeView, readMenu, stateTitle } from "@/bridge/erp-shell"
+import { Shell, ShellOffButton } from "@/ui/shell/Shell"
+import { PageHeader } from "@/ui/shell/PageHeader"
 
 const ROUTE = "#!/order/shipment/order_list"
 const WRAPPER_ID = "order_shipment_grid"
 const HOST_ID = "pa-ux-order-table"
 const PANEL_HOST_ID = "pa-ux-detail-panel"
 const PREF_KEY = "pa-ux:show-original"
+const SHELL_ID = "pa-ux-shell"
+const SHELL_PREF = "pa-ux:shell"
+const HEADER_CLASS = "pa-ux-page-header"
 const html = document.documentElement
 
 interface Mounted {
@@ -37,6 +50,7 @@ interface Mounted {
   root: Root
   grid: ErpGrid
   ro: ResizeObserver
+  onResize: () => void
 }
 
 let mounted: Mounted | null = null
@@ -61,8 +75,53 @@ html[data-pa-ux="on"] #${WRAPPER_ID} {
 ${on} body { min-width: 0 !important; }
 ${on} .content-wrapper.content-wrapper-main { padding-right: var(--pa-ux-panel-w, 380px) !important; }
 ${on} .fixedBtn, ${on} #ch-plugin-script { transform: translateX(calc(-1 * var(--pa-ux-panel-w, 380px))) !important; }
-html:not([data-pa-ux="on"]) #${PANEL_HOST_ID} { display: none !important; }`
+html:not([data-pa-ux="on"]) #${PANEL_HOST_ID} { display: none !important; }
+${shellCss()}`
   document.head.appendChild(style)
+}
+
+/**
+ * 새 화면 틀이 켜졌을 때(html[data-pa-ux-shell="on"]):
+ * - ERP 위쪽 헤더(50px)·왼쪽 메뉴(60px)·탭 줄(38px)을 숨기고 본문을 레일(64px) 오른쪽 맨 위로 붙인다.
+ * - 머리말을 넣은 탭 화면(data-pa-ux-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
+ *   상세검색을 열면(data-pa-ux-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
+ * - 새 표가 있는 화면: 표 영역을 카드로 두르고, 상세 패널은 화면 전체를 미는 대신 표 카드 오른쪽에 붙인다.
+ */
+function shellCss() {
+  const sh = `html[data-pa-ux-shell="on"]`
+  const view = `${sh} [data-pa-ux-view="on"]`
+  const card = `${sh} .a-content-tabs-box:has(#${HOST_ID})`
+  return `
+${sh} body.navbar-top { padding-top: 0 !important; }
+${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner { display: none !important; }
+${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; }
+${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
+${view} left-content { display: none !important; }
+${view} [data-pa-ux-mirrored] { display: none !important; }
+${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
+${view}[data-pa-ux-detail="open"] left-content {
+  display: block !important; position: fixed !important; z-index: 1020 !important;
+  top: var(--pa-ux-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
+  max-height: calc(100vh - var(--pa-ux-detail-top, 140px) - 12px) !important; overflow: auto !important;
+  background: #fff !important; border: 1px solid #e4e4e7 !important; border-radius: 10px !important;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.25) !important;
+}
+${view}[data-pa-ux-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
+${view}[data-pa-ux-detail="open"] left-content > .a-sidebar-secondary,
+${view}[data-pa-ux-detail="open"] left-content .sidebar-content,
+${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-box { width: 100% !important; min-height: 0 !important; }
+${view}[data-pa-ux-detail="open"] left-content .sidebar-content.hide { display: block !important; }
+${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-box { height: auto !important; }
+${view}[data-pa-ux-detail="open"] left-content .left-content-toggle,
+${view}[data-pa-ux-detail="open"] left-content .sidebar-content > .row.a-row,
+${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-tabs,
+${view}[data-pa-ux-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
+${view}[data-pa-ux-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
+${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; }
+${sh}[data-pa-ux="on"][data-pa-ux-panel] .content-wrapper.content-wrapper-main { padding-right: 0 !important; }
+${sh}[data-pa-ux="on"][data-pa-ux-panel] .a-content-tabs-box:has(#${HOST_ID}) { margin-right: calc(var(--pa-ux-panel-w, 380px) + 12px) !important; }
+${sh}[data-pa-ux="on"][data-pa-ux-panel="open"] .fixedBtn, ${sh}[data-pa-ux="on"][data-pa-ux-panel="open"] #ch-plugin-script { transform: none !important; }
+`
 }
 
 function setStatus(s: string) {
@@ -158,7 +217,9 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
   // ERP는 창 크기에 맞춰 .ui-grid 높이를 다시 계산한다. 새 표 높이를 그 값에 맞춘다.
   const ro = new ResizeObserver(() => syncHeight())
   ro.observe(grid.gridEl)
-  mounted = { wrapper, host, panelHost, root, grid, ro }
+  const onResize = () => syncHeight()
+  window.addEventListener("resize", onResize)
+  mounted = { wrapper, host, panelHost, root, grid, ro, onResize }
 }
 
 function unmount(status: string) {
@@ -166,6 +227,7 @@ function unmount(status: string) {
   html.removeAttribute("data-pa-ux")
   if (!mounted) return
   mounted.ro.disconnect()
+  window.removeEventListener("resize", mounted.onResize)
   mounted.root.unmount()
   mounted.grid.detach()
   mounted.host.remove()
@@ -177,7 +239,12 @@ function syncHeight() {
   if (!mounted) return
   const { host, grid } = mounted
   const original = wantsOriginal(grid)
-  const h = grid.gridEl.offsetHeight || parseInt(grid.gridEl.style.height, 10) || 600
+  let h = grid.gridEl.offsetHeight || parseInt(grid.gridEl.style.height, 10) || 600
+  // 새 화면 틀에서는 표 카드를 화면 아래(12px 여백)까지 채운다. 새 표는 자기 스크롤을 쓰므로 ERP 표 높이와 달라도 된다.
+  if (!original && html.getAttribute("data-pa-ux-shell") === "on") {
+    const top = host.getBoundingClientRect().top
+    if (top > 0) h = Math.max(320, Math.floor(window.innerHeight - top - 13))
+  }
   host.style.height = original ? "" : `${h}px`
   host.style.marginBottom = original ? "8px" : ""
 }
@@ -206,11 +273,137 @@ function evaluate() {
   syncHeight()
 }
 
+// ---- 새 화면 틀(레일·☰ 메뉴)과 화면 머리말 ------------------------------------------
+
+let shellOn = localStorage.getItem(SHELL_PREF) !== "off"
+let shellMount: { host: HTMLElement; root: Root; portal: HTMLElement } | null = null
+
+interface HeaderMount {
+  view: HTMLElement
+  host: HTMLElement
+  root: Root
+  search: ErpSearch
+}
+const headers = new Map<HTMLElement, HeaderMount>()
+
+/** Shadow DOM 호스트 안에 앱 스타일·React 자리·팝업 자리를 만든다. */
+function shadowParts(host: HTMLElement) {
+  const shadow = host.attachShadow({ mode: "open" })
+  const style = document.createElement("style")
+  style.textContent = appCss
+  const container = document.createElement("div")
+  const portal = document.createElement("div")
+  shadow.append(style, container, portal)
+  return { container, portal }
+}
+
+function setShell(on: boolean) {
+  shellOn = on
+  try {
+    localStorage.setItem(SHELL_PREF, on ? "on" : "off")
+  } catch {
+    /* 저장 못 해도 이번 화면에는 적용 */
+  }
+  evaluateShell()
+  renderShell()
+  window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50)
+}
+
+function renderShell() {
+  if (!shellMount) return
+  shellMount.root.render(
+    <StrictMode>
+      <PortalContainerContext.Provider value={shellMount.portal}>
+        {shellOn ? <Shell onTurnOff={() => setShell(false)} /> : <ShellOffButton onTurnOn={() => setShell(true)} />}
+      </PortalContainerContext.Provider>
+    </StrictMode>,
+  )
+}
+
+function mountHeader(view: HTMLElement) {
+  const search = ErpSearch.attach(view)
+  if (!search) return
+  const host = document.createElement("div")
+  host.className = HEADER_CLASS
+  view.insertBefore(host, view.firstChild)
+  const { container, portal } = shadowParts(host)
+  const root = createRoot(container)
+  view.setAttribute("data-pa-ux-view", "on")
+  search.mirroredBoxes.forEach((b) => b.setAttribute("data-pa-ux-mirrored", ""))
+  root.render(
+    <StrictMode>
+      <PortalContainerContext.Provider value={portal}>
+        <PageHeader search={search} title={stateTitle(view.getAttribute("ui-view") ?? "")} />
+      </PortalContainerContext.Provider>
+    </StrictMode>,
+  )
+  headers.set(view, { view, host, root, search })
+  // 위쪽 높이가 바뀌었으니 ERP가 표 높이를 다시 재게 한다.
+  window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50)
+}
+
+function unmountHeader(m: HeaderMount) {
+  headers.delete(m.view)
+  m.root.unmount()
+  m.host.remove()
+  m.search.detach()
+  m.search.mirroredBoxes.forEach((b) => b.removeAttribute("data-pa-ux-mirrored"))
+  m.view.removeAttribute("data-pa-ux-view")
+  m.view.removeAttribute("data-pa-ux-detail")
+  // ERP는 창 크기가 바뀔 때 검색바 스크롤 상자 높이를 계산해 넣는다. 숨겨진 동안 계산된 값(0 등)을 지우고 다시 재게 한다.
+  m.view.querySelectorAll<HTMLElement>("left-content .a-sidebar-nav-box").forEach((b) => b.style.removeProperty("height"))
+  window.setTimeout(() => window.dispatchEvent(new Event("resize")), 60)
+}
+
+function evaluateShell() {
+  // ERP 본 화면(로그인 뒤 메뉴가 있는 화면)에서만 켠다.
+  const ready = !!document.querySelector(".a-sidebar .a-sidebar-ul") && !!readMenuReady()
+  if (!ready) {
+    headers.forEach(unmountHeader)
+    html.removeAttribute("data-pa-ux-shell")
+    return
+  }
+  ensureGlobalStyle()
+  if (!shellMount) {
+    const host = document.createElement("div")
+    host.id = SHELL_ID
+    host.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;z-index:1030;"
+    document.body.appendChild(host)
+    const { container, portal } = shadowParts(host)
+    shellMount = { host, root: createRoot(container), portal }
+    renderShell()
+  }
+  if (shellOn) html.setAttribute("data-pa-ux-shell", "on")
+  else html.removeAttribute("data-pa-ux-shell")
+
+  headers.forEach((m) => {
+    if (!shellOn || !m.view.isConnected || !m.host.isConnected || !m.search.lc.isConnected || m.host.parentElement !== m.view) unmountHeader(m)
+  })
+  if (!shellOn) return
+  const view = activeView()
+  if (view && !headers.has(view)) mountHeader(view)
+}
+
+/** 메뉴가 최소 한 묶음은 그려졌는지(로그인 정보가 늦게 오면 비어 있다). */
+let menuReady = false
+function readMenuReady() {
+  if (!menuReady) menuReady = !!readMenu()
+  return menuReady
+}
+
 let timer = 0
 function scheduleEvaluate() {
   if (timer) return
   timer = window.setTimeout(() => {
     timer = 0
+    try {
+      evaluateShell()
+    } catch (e) {
+      // 틀에서 오류가 나면 ERP 원래 틀로 돌린다(표는 따로 판단).
+      headers.forEach(unmountHeader)
+      html.removeAttribute("data-pa-ux-shell")
+      console.warn("[pa-ux] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
+    }
     try {
       evaluate()
     } catch (e) {
@@ -225,7 +418,12 @@ if (window.top === window && !(window as unknown as { __paUx?: boolean }).__paUx
   ;(window as unknown as { __paUx?: boolean }).__paUx = true
   new MutationObserver((records) => {
     // 새 표 안쪽 변화는 무시한다.
-    if (records.every((r) => mounted?.host.contains(r.target) || mounted?.panelHost.contains(r.target))) return
+    if (
+      records.every(
+        (r) => mounted?.host.contains(r.target) || mounted?.panelHost.contains(r.target) || shellMount?.host.contains(r.target),
+      )
+    )
+      return
     scheduleEvaluate()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
   window.addEventListener("hashchange", scheduleEvaluate)

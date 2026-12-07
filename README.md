@@ -1,6 +1,20 @@
 # 플토 2.0 UX 개편 (PoC)
 
-`app.playauto.io`를 크롬 확장으로 다시 그리는 작업의 첫 단계입니다. 지금은 **신규 주문 화면**(`#!/order/shipment/order_list`)의 국내 주문 표 하나를 shadcn/ui 표로 바꿉니다.
+`app.playauto.io`를 크롬 확장으로 다시 그리는 작업의 첫 단계입니다. 모든 화면의 바깥 틀(왼쪽 레일·☰ 메뉴·화면 머리말)을 새로 그리고, **신규 주문 화면**(`#!/order/shipment/order_list`)의 국내 주문 표를 shadcn/ui 표로 바꿉니다.
+
+## 새 화면 틀 (모든 ERP 화면)
+
+ERP 위쪽 헤더, 왼쪽 메뉴, 크롬 탭 줄을 숨기고 그 자리에 새 틀을 띄웁니다. 메뉴와 검색은 ERP가 그린 것을 읽어 다시 그리고, 누르면 ERP 원래 요소를 누르거나 ERP 검색 함수를 부릅니다.
+
+- **왼쪽 레일**: 주문·문의·재고·상품·통계·정산, 아래쪽에 작업·로그·설정·결제. ERP 왼쪽 메뉴(`.a-sidebar .a-sidebar-ul`)에서 읽으므로 권한·솔루션에 따라 ERP가 숨긴 항목은 빠집니다. 지금 화면이 속한 묶음이 검게 표시됩니다.
+- **☰ 메뉴(드로어)**: 레일 항목이나 머리말의 ☰을 누르면 그 묶음의 하위 메뉴가 열립니다(Esc·바깥 클릭으로 닫힘). 항목을 누르면 ERP 원래 링크가 실행됩니다(탭 열기·이동). 아래쪽에 홈으로·공지사항·화면 잠금·로그아웃(숨긴 ERP 헤더 버튼을 누름)과 「원래 ERP 화면으로 보기」가 있습니다.
+- **화면 머리말**: 공용 검색바(`<left-content id="*_searchbar">`)가 있는 화면이면 어디서나 붙습니다. 제목·전체 건수, ERP 오른쪽 위 동작 버튼(주문수집·직접입력·주문 동기화 등), 검색어 줄(항목·부분/완전일치·검색어), 날짜 줄(날짜 종류·기간·오늘~전체 프리셋), 상세검색·조건 초기화, 상태 탭(전체·신규주문…, 보류 건수는 노란색), 국내/해외 탭, 화면별 도구 버튼.
+  - ERP 검색 폼(`searchForm`)을 직접 바꾸고 `searchDo()`를 부릅니다. 프리셋·날짜 선택·날짜 종류 변경은 바로 검색합니다(ERP는 날짜만 바꿈).
+  - 「상세검색」은 숨긴 ERP 검색바를 오른쪽 위 겹침 창으로 띄웁니다. 머리말과 겹치는 칸은 숨깁니다.
+  - 상태 탭·국내/해외 탭·도구 버튼은 ERP 원래 요소를 누릅니다. 원래 줄은 숨깁니다(`data-pa-ux-mirrored`).
+- 꺼짐/켜짐은 `localStorage` `pa-ux:shell`에 둡니다. 끄면 왼쪽 아래 「새 화면으로 보기」 버튼만 남습니다.
+- 메뉴가 아직 없거나 오류가 나면 틀을 띄우지 않고 ERP 화면을 그대로 둡니다(`<html data-pa-ux-shell="on">`일 때만 숨김 CSS가 적용됨).
+- 디자인에 없던 것: 레일의 「결제」, 드로어 아래 계정 항목, 국내/해외 탭, 도구 버튼. ERP 헤더의 알림·빠른 검색·AI 채팅 진입점은 지금 숨겨져 있습니다. 글꼴은 Wanted Sans를 넣지 않아 기존 글꼴을 씁니다.
 
 이전 CSS 리스킨(P0/P1/B2)은 `main` 브랜치에 있습니다. 이 브랜치(`ux-overhaul`)는 빈 상태에서 새로 시작했습니다.
 
@@ -41,7 +55,7 @@ ERP 「주문 정보 수정」 모드를 거치지 않고 새 표(와 상세 패
 
 표에서 마지막으로 누른 주문(행 클릭, 체크, 우클릭)을 오른쪽 패널에 보입니다. 선택을 풀어도 남고, 페이지를 넘겨 그 주문이 표에 없으면 마지막 값을 「이 페이지에 없음」 표시와 함께 둡니다.
 
-- 패널은 상단 탭 줄 아래부터 화면 오른쪽에 고정하고, ERP 본문(`.content-wrapper-main`)에 패널 폭만큼 오른쪽 여백을 줘서 화면을 옆으로 밉니다. 이 화면에서 새 표가 켜져 있을 때만 페이지 최소 폭(1399px)을 풉니다.
+- 새 화면 틀에서는 표 카드와 같은 높이에서 시작하는 오른쪽 카드로 보입니다(메모 탭 버튼은 숨긴 ERP 검색바에 있어 빠짐). 원래 ERP 화면에서는 상단 탭 줄 아래부터 화면 오른쪽에 고정하고, ERP 본문(`.content-wrapper-main`)에 패널 폭만큼 오른쪽 여백을 줘서 화면을 옆으로 밉니다. 이 화면에서 새 표가 켜져 있을 때만 페이지 최소 폭(1399px)을 풉니다.
 - 오른쪽 아래 고정 버튼(AI 채팅, 채널톡 창)은 패널 왼쪽으로 옮깁니다.
 - 왼쪽 경계를 끌거나(포커스 후 ←/→) 폭을 320~720px로 바꿉니다. 접으면 화면이 원래 폭으로 돌아오고 오른쪽 끝에 「주문 상세」 탭만 남습니다. 폭·열림은 `localStorage`(`pa-ux:panel-w`, `pa-ux:panel-open`)에 둡니다.
 - 값은 표와 같은 셀 렌더러로 그려 ERP 표시와 같습니다. 표에서 숨긴 열(배송처, 연락처, 발송예정일 등)도 보입니다. 빈 선택 항목은 숨깁니다.
@@ -124,7 +138,11 @@ src/ui/CellEditor.tsx     칸 편집 창(표·패널 공용)
 src/ui/EditBar.tsx        저장 전 수정 안내 줄, 저장 확인 창
 src/bridge/order-edit.ts  고치기 규칙(ERP와 같음)과 저장 전 보관
 src/ui/RowContextMenu.tsx 행 우클릭 메뉴
-src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu)
+src/bridge/erp-shell.ts   ERP 왼쪽 메뉴·현재 화면 읽기
+src/bridge/erp-search.ts  ERP 공용 검색바 어댑터(검색 폼·동작 버튼·상태 탭)
+src/ui/shell/Shell.tsx    왼쪽 레일, ☰ 메뉴(드로어)
+src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
+src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
 src/styles/app.css        Tailwind v4 + shadcn neutral 테마(:host)
 scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/
 ```
@@ -138,6 +156,6 @@ scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esb
 
 - 열 폭 자동 맞춤(경계 더블클릭), 순서 이동 중 열 전체 미리보기(지금은 놓일 자리에 파란 선만)
 - Shift 범위 선택, 키보드 행 이동
-- 해외 주문 표(`#order_shipment_globalGrid`), 결제 완료 등 다른 화면
+- 해외 주문 표(`#order_shipment_globalGrid`), 결제 완료 등 다른 화면의 표(머리말은 붙지만 표는 ERP 그대로)
 - 펼침 행(expandable), 수정 모드(`activateEditMode`)
 - ERP 아이콘 폰트 아이콘(상태 점 외에는 생략)
