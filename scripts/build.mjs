@@ -1,0 +1,60 @@
+// 빌드: Tailwind(CSS) → rem을 px로 바꾸고 @property 분리 → esbuild로 content.js 한 파일에 묶기 → dist/
+import { execFileSync } from "node:child_process"
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import * as esbuild from "esbuild"
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..")
+const out = join(root, "dist")
+const tmp = join(root, "node_modules", ".cache", "pa-ux")
+rmSync(out, { recursive: true, force: true })
+mkdirSync(out, { recursive: true })
+mkdirSync(tmp, { recursive: true })
+
+// 1) Tailwind
+const cssOut = join(tmp, "app.css")
+execFileSync(
+  process.execPath,
+  [join(root, "node_modules", "@tailwindcss", "cli", "dist", "index.mjs"), "-i", join(root, "src/styles/app.css"), "-o", cssOut, "--minify"],
+  { stdio: "inherit", cwd: root },
+)
+let css = readFileSync(cssOut, "utf8")
+
+// 2) ERP 문서의 루트 글자 크기가 14px이라 rem 값이 줄어든다. Shadow DOM 안에서는 바꿀 수 없으므로 16px 기준 px로 고정한다.
+css = css.replace(/(-?\d*\.?\d+)rem\b/g, (_, n) => `${+(parseFloat(n) * 16).toFixed(4)}px`)
+
+// 3) @property는 Shadow DOM 안에서 무시된다. 문서 쪽에 따로 등록하도록 떼어 낸다.
+const properties = []
+css = css.replace(/@property\s+[\w-]+\s*\{[^}]*\}/g, (m) => {
+  properties.push(m)
+  return ""
+})
+
+// 4) JS 묶기
+const virtual = { "virtual:app-css": css, "virtual:property-css": properties.join("\n") }
+await esbuild.build({
+  entryPoints: [join(root, "src/content/main.tsx")],
+  outfile: join(out, "content.js"),
+  bundle: true,
+  format: "iife",
+  target: "chrome116",
+  minify: true,
+  legalComments: "none",
+  charset: "utf8",
+  define: { "process.env.NODE_ENV": '"production"' },
+  tsconfig: join(root, "tsconfig.json"),
+  plugins: [
+    {
+      name: "virtual-css",
+      setup(b) {
+        b.onResolve({ filter: /^virtual:/ }, (a) => ({ path: a.path, namespace: "virtual" }))
+        b.onLoad({ filter: /.*/, namespace: "virtual" }, (a) => ({ contents: virtual[a.path], loader: "text" }))
+      },
+    },
+  ],
+  logLevel: "info",
+})
+
+copyFileSync(join(root, "src/manifest.json"), join(out, "manifest.json"))
+console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)
