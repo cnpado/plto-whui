@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Loader2, Lock, Pencil } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Lock, Pencil } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -16,6 +15,8 @@ import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
+import { TableToolbar } from "./TableToolbar"
+import { useShellMode } from "@/lib/shell-mode"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
@@ -146,7 +147,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-9 border-b bg-row-alt px-2 text-label font-semibold text-foreground select-none",
+        "group/head sticky top-0 z-20 h-9 border-b bg-row-alt px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         lastPinned && "shadow-[inset_-1px_0_0_var(--color-border)]",
@@ -167,7 +168,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         <button
           type="button"
           className={cn(
-            "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm hover:text-foreground",
+            "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30", erp.sort && "text-foreground",
             erp.align === "right" && "flex-row-reverse",
           )}
           onClick={() => grid.sort(erp.key)}
@@ -177,11 +178,11 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           <span className="truncate">{label}</span>
           {COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
           {erp.sort === "asc" ? (
-            <ArrowUp className="size-3.5 shrink-0 text-info-fg" />
+            <ArrowUp className="size-3.5 shrink-0 text-brand" />
           ) : erp.sort === "desc" ? (
-            <ArrowDown className="size-3.5 shrink-0 text-info-fg" />
+            <ArrowDown className="size-3.5 shrink-0 text-brand" />
           ) : (
-            <ChevronsUpDown className="size-3 shrink-0 opacity-40" />
+            <ChevronsUpDown className="size-3 shrink-0 text-subtle-foreground" />
           )}
         </button>
       ) : (
@@ -262,18 +263,19 @@ function EditableCell({
           <Lock className="size-3.5" />
         </span>
       ) : (
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="icon-xs"
           aria-label="고치기"
           title="고치기 (더블클릭)"
-          className="ml-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded border bg-background text-muted-foreground group-hover/cell:inline-flex hover:bg-muted/60 hover:text-info-fg"
+          className="ml-1 hidden text-muted-foreground group-hover/cell:inline-flex hover:text-foreground"
           onClick={(e) => {
             e.stopPropagation()
             onEdit(e.currentTarget.parentElement!)
           }}
         >
-          <Pencil className="size-3.5" />
-        </button>
+          <Pencil />
+        </Button>
       )}
     </div>
   )
@@ -425,29 +427,13 @@ export function OrderTable({
   }
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
 
+  // 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
+  const shell = useShellMode()
+
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-md border bg-background">
-      {/* 위: 요약 */}
-      <div className="flex h-10 shrink-0 items-center gap-3 border-b px-3">
-        <span className="font-semibold">주문 {snap.totalItems.toLocaleString()}건</span>
-        <span className="text-muted-foreground">이 페이지 {snap.rows.length.toLocaleString()}행</span>
-        <span className={cn("text-muted-foreground", snap.selectedCount > 0 && "font-medium text-info-fg")}>
-          선택 {snap.selectedCount.toLocaleString()}
-        </span>
-        {snap.loading && (
-          <span className="inline-flex items-center gap-1 text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" /> 불러오는 중
-          </span>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <Badge variant="outline" className="text-caption text-muted-foreground">
-            새 표 PoC
-          </Badge>
-          <Button variant="outline" size="sm" onClick={onShowOriginal}>
-            원래 표 보기
-          </Button>
-        </div>
-      </div>
+    <div className={cn("flex h-full flex-col overflow-hidden bg-background", !shell && "rounded-md border")}>
+      {/* 위: 요약 · 도구 줄 */}
+      <TableToolbar grid={grid} snap={snap} onShowOriginal={onShowOriginal} />
 
       <EditBar grid={grid} store={store} currentEntities={currentEntities} />
 
@@ -589,14 +575,14 @@ export function OrderTable({
       )}
 
       {/* 아래: 페이지 */}
-      <div className="flex h-11 shrink-0 items-center gap-1 border-t px-3">
+      <div className="flex h-11 shrink-0 items-center gap-0.5 border-t px-3 text-muted-foreground">
         <Button variant="ghost" size="icon-sm" aria-label="첫 페이지" disabled={snap.page <= 1} onClick={() => grid.seek(1)}>
           <ChevronsLeft />
         </Button>
         <Button variant="ghost" size="icon-sm" aria-label="이전 페이지" disabled={snap.page <= 1} onClick={() => grid.seek(snap.page - 1)}>
           <ChevronLeft />
         </Button>
-        <span className="px-2 tabular-nums">
+        <span className="px-2 text-foreground tabular-nums">
           {snap.page} / {Math.max(snap.totalPages, 1)}
         </span>
         <Button variant="ghost" size="icon-sm" aria-label="다음 페이지" disabled={snap.page >= snap.totalPages} onClick={() => grid.seek(snap.page + 1)}>
@@ -606,11 +592,11 @@ export function OrderTable({
           <ChevronsRight />
         </Button>
         {snap.pageSizes.length > 1 && (
-          <label className="ml-auto inline-flex items-center gap-2 text-muted-foreground">
+          <label className="ml-auto inline-flex items-center gap-2">
             페이지당
             <SimpleSelect
               aria-label="페이지당 행 수"
-              className="text-foreground"
+              className="h-7 text-table"
               value={String(snap.pageSize)}
               options={snap.pageSizes.map((n) => ({ label: String(n), value: String(n) }))}
               onChange={(v) => grid.setPageSize(Number(v))}

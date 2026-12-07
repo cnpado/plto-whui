@@ -11,6 +11,7 @@ import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRight
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
+import { isShell } from "@/lib/shell-mode"
 import { cn } from "@/lib/utils"
 import type { ErpGrid, ErpMemo, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
@@ -332,7 +333,7 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
   )
 }
 
-const isShell = () => document.documentElement.getAttribute("data-pa-ux-shell") === "on"
+
 
 function usePanelTop(grid: ErpGrid) {
   // 원래 틀: 상단 탭 줄(#navbar-main) 아래부터. 새 화면 틀: 표 카드(.a-content-tabs-box) 윗변에 맞춘다.

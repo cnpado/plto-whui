@@ -86,6 +86,7 @@ ${shellCss()}`
  * - 머리말을 넣은 탭 화면(data-pa-ux-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
  *   상세검색을 열면(data-pa-ux-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
  * - 새 표가 있는 화면: 표 영역을 카드로 두르고, 상세 패널은 화면 전체를 미는 대신 표 카드 오른쪽에 붙인다.
+ *   ERP 표 위 도구 줄은 숨기고 새 표 도구 줄(TableToolbar)이 대신 그린다(원래 표·수정 모드에서는 다시 보인다).
  */
 function shellCss() {
   const sh = `html[data-pa-ux-shell="on"]`
@@ -117,7 +118,8 @@ ${view}[data-pa-ux-detail="open"] left-content .sidebar-content > .row.a-row,
 ${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-tabs,
 ${view}[data-pa-ux-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
 ${view}[data-pa-ux-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
-${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; }
+${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; }
+${sh}[data-pa-ux="on"] .a-content-tabs-box:has(#${HOST_ID}) > form > .a-row-content { display: none !important; }
 ${sh}[data-pa-ux="on"][data-pa-ux-panel] .content-wrapper.content-wrapper-main { padding-right: 0 !important; }
 ${sh}[data-pa-ux="on"][data-pa-ux-panel] .a-content-tabs-box:has(#${HOST_ID}) { margin-right: calc(var(--pa-ux-panel-w, 380px) + 12px) !important; }
 ${sh}[data-pa-ux="on"][data-pa-ux-panel="open"] .fixedBtn, ${sh}[data-pa-ux="on"][data-pa-ux-panel="open"] #ch-plugin-script { transform: none !important; }
