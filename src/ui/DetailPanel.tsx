@@ -10,6 +10,7 @@ import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRight
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import type { ErpGrid, ErpMemo, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
@@ -258,7 +259,6 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
             <Button
               variant="outline"
               size="xs"
-              className="h-6 px-2 text-label shadow-none"
               title="왼쪽 메모 탭에서 쓰기·완료 처리"
               onClick={(e) => grid.run(memoTab, row, e.nativeEvent)}
             >
@@ -275,7 +275,7 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
           void post()
         }}
       >
-        <textarea
+        <Textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -287,11 +287,11 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
           rows={draft.includes("\n") ? 4 : 2}
           placeholder="새 메모 (Ctrl+Enter로 등록)"
           disabled={posting}
-          className="block w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-table outline-none placeholder:text-subtle-foreground focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:opacity-60"
+          className="block min-h-0 resize-y text-table"
         />
         <div className="mt-1.5 flex items-center gap-2">
           {postError ? <span className="text-caption text-destructive">{postError}</span> : <span className="text-caption text-muted-foreground">등록하면 이 주문의 메모가 「미완료」가 됩니다.</span>}
-          <Button type="submit" size="xs" className="ml-auto h-7 px-3" disabled={!draft.trim() || posting}>
+          <Button type="submit" size="sm" className="ml-auto" disabled={!draft.trim() || posting}>
             {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
           </Button>
         </div>
@@ -504,11 +504,11 @@ export function DetailPanel({
         )}
         <div className="ml-auto flex items-center gap-1">
           {row && detail && (
-            <Button variant="outline" size="xs" className="h-7 px-2.5" onClick={(e) => grid.run(detail, row, e.nativeEvent)}>
+            <Button variant="outline" size="sm" onClick={(e) => grid.run(detail, row, e.nativeEvent)}>
               <ExternalLink /> ERP 상세
             </Button>
           )}
-          <Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground" title="패널 접기" onClick={() => setOpen(false)}>
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="패널 접기" onClick={() => setOpen(false)}>
             <PanelRightClose />
           </Button>
         </div>

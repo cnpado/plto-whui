@@ -116,7 +116,7 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
       )
     } else {
       el = (
-        <Button key={key} variant="outline" size="xs" className={cn("h-6 px-2 text-label shadow-none", tone && toneButton[tone])} disabled={disabled} onClick={onClick}>
+        <Button key={key} variant="outline" size="xs" className={cn(tone && toneButton[tone])} disabled={disabled} onClick={onClick}>
           {children}
         </Button>
       )

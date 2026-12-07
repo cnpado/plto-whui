@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRi
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
@@ -145,7 +146,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-9 border-b bg-muted/60 px-2 text-label font-semibold text-foreground select-none",
+        "group/head sticky top-0 z-20 h-9 border-b bg-row-alt px-2 text-label font-semibold text-foreground select-none",
         pinned && "z-30",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         lastPinned && "shadow-[inset_-1px_0_0_var(--color-border)]",
@@ -442,7 +443,7 @@ export function OrderTable({
           <Badge variant="outline" className="text-caption text-muted-foreground">
             새 표 PoC
           </Badge>
-          <Button variant="outline" size="xs" className="h-7 px-2.5" onClick={onShowOriginal}>
+          <Button variant="outline" size="sm" onClick={onShowOriginal}>
             원래 표 보기
           </Button>
         </div>
@@ -607,17 +608,13 @@ export function OrderTable({
         {snap.pageSizes.length > 1 && (
           <label className="ml-auto inline-flex items-center gap-2 text-muted-foreground">
             페이지당
-            <select
-              className="h-8 rounded-md border bg-background px-2 text-foreground"
-              value={snap.pageSize}
-              onChange={(e) => grid.setPageSize(Number(e.target.value))}
-            >
-              {snap.pageSizes.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            <SimpleSelect
+              aria-label="페이지당 행 수"
+              className="text-foreground"
+              value={String(snap.pageSize)}
+              options={snap.pageSizes.map((n) => ({ label: String(n), value: String(n) }))}
+              onChange={(v) => grid.setPageSize(Number(v))}
+            />
           </label>
         )}
       </div>

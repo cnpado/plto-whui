@@ -13,7 +13,7 @@
 | `background` / `foreground` | white / zinc-900 | 바탕, 기본 글자 |
 | `card`, `popover` | white | 카드, 메뉴·창 |
 | `muted` | zinc-100 | 옅은 면, 표 행 hover |
-| `row-alt` | zinc-50 | 표의 짝수 묶음 행 |
+| `row-alt` | zinc-50 | 표 머리칸, 표의 짝수 묶음 행 (불투명) |
 | `muted-foreground` | zinc-500 | 보조 글자(라벨, 건수 0) |
 | `subtle-foreground` | zinc-400 | 아이콘, 자리표시, 비활성 |
 | `accent` | zinc-100 | 메뉴 항목 hover |
@@ -93,3 +93,19 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 상태 | 고친 값 `edited` 면 / 오류 `danger-bg` 면 + `destructive` 선 / 비활성 50% 흐림 | |
 
 입력 계열 면은 흰 바탕 위에서만 씁니다. 회색 면(`muted`) 위에 놓으면 구분되지 않습니다.
+
+고정되어 스크롤 위에 겹치는 면(표 머리칸, 고정 열)은 반투명(`/60` 등)을 쓰지 않습니다. 아래 글자가 비칩니다.
+
+### 쓰는 컴포넌트 (`src/components/ui`)
+
+| 컴포넌트 | 쓰는 곳 |
+|---|---|
+| `Button` (default·outline·ghost·secondary·destructive·link / 32·28·24px) | 모든 버튼 |
+| `Input`, `Textarea` (`fieldClass`) | 검색어, 편집 창 입력칸, 메모 입력 |
+| `Select` / `SimpleSelect` | 검색 항목, 일치 방식, 날짜 종류, 페이지당 행 수 |
+| `ToggleGroup` (segmented·tabs) | 기간 프리셋, 국내/해외, 상태 탭 |
+| `Popover` + `Calendar` (react-day-picker) | 기간 고르기(두 달, 시작·끝 두 번 누르면 검색) |
+| `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
+| `Table`, `Checkbox`, `Badge` | 주문 표 |
+
+글자 단계 이름(`text-body` 등)은 `lib/utils.ts`의 `cn`에 글자 크기로 등록되어 있습니다. 새 단계를 만들면 거기에도 넣어야 색 클래스가 지워지지 않습니다.

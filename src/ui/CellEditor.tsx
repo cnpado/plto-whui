@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { EDIT_FIELDS, bytesOf, editTargets, raw, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 
@@ -103,18 +104,13 @@ export function CellEditor({
                     {bytesOf(v)}/{f.maxBytes}
                   </span>
                 </span>
-                <input
+                <Input
                   ref={i === 0 ? firstRef : undefined}
                   value={v}
                   onChange={(e) => setValues((o) => ({ ...o, [k]: e.target.value }))}
                   aria-invalid={!!errors[k]}
+                  data-edited={changed}
                   spellCheck={false}
-                  className={cn(
-                    "h-8 w-full rounded-md border bg-background px-2 text-table outline-none",
-                    "focus:border-ring focus:ring-2 focus:ring-ring/20",
-                    changed && "border-warning bg-warning-bg",
-                    errors[k] && "border-destructive bg-danger-bg focus:border-destructive focus:ring-destructive/20",
-                  )}
                 />
                 {errors[k] ? (
                   <span className="text-caption text-destructive">{errors[k]}</span>
@@ -134,10 +130,10 @@ export function CellEditor({
         )}
         <div className="mt-3 flex items-center gap-2">
           <span className="text-caption text-muted-foreground">Enter 적용 · Esc 취소</span>
-          <Button variant="ghost" size="xs" className="ml-auto h-7" onClick={onCancel}>
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onCancel}>
             취소
           </Button>
-          <Button size="xs" className="h-7 px-3" disabled={!valid} onClick={apply}>
+          <Button size="sm" disabled={!valid} onClick={apply}>
             적용
           </Button>
         </div>

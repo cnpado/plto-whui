@@ -22,7 +22,7 @@
   --popover: #ffffff;
   --popover-foreground: #18181b;
   --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
-  --row-alt: #fafafa; /* zinc-50: 표의 짝수 묶음 행 */
+  --row-alt: #fafafa; /* zinc-50: 표 머리칸, 짝수 묶음 행 */
   --muted-foreground: #71717a; /* zinc-500: 보조 글자 */
   --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·자리표시·비활성 */
   --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */

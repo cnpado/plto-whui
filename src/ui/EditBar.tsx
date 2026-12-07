@@ -25,7 +25,7 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
       return (
         <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-success-bg px-3 text-success-fg">
           <CheckCircle2 className="size-4" /> 주문 {result.count}건을 저장했습니다. 주문 상태가 그사이 바뀐 건은 ERP가 반영하지 않습니다(로그에서 확인).
-          <Button variant="ghost" size="xs" className="ml-auto h-7" onClick={() => setResult(null)}>
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setResult(null)}>
             닫기
           </Button>
         </div>
@@ -63,15 +63,15 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
         <div className="ml-auto flex items-center gap-2">
           <Button
             variant="ghost"
-            size="xs"
-            className="h-7 text-warning-fg hover:bg-warning-bg-hover"
+            size="sm"
+            className="text-warning-fg hover:bg-warning-bg-hover"
             onClick={() => {
               if (window.confirm(`수정한 ${store.cellCount()}칸을 모두 되돌릴까요?`)) store.clear()
             }}
           >
             <Undo2 /> 모두 되돌리기
           </Button>
-          <Button size="xs" className="h-7 px-3" disabled={!!unsupported} onClick={() => setOpen(true)}>
+          <Button size="sm" disabled={!!unsupported} onClick={() => setOpen(true)}>
             저장…
           </Button>
         </div>
@@ -134,7 +134,7 @@ function SaveDialog({
                   <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-1.5 text-label">
                     <span className="font-medium text-foreground">{d.title}</span>
                     {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음</span>}
-                    <Button variant="ghost" size="xs" className="ml-auto h-6 text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
+                    <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
                       <Undo2 /> 이 주문 되돌리기
                     </Button>
                   </div>

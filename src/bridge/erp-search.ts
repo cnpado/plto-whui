@@ -221,12 +221,14 @@ export class ErpSearch {
     window.setTimeout(() => this.search(), 30)
   }
 
-  /** 시작·끝 날짜를 직접 고르고 바로 검색한다. */
-  setDate(which: "sdate" | "edate", value: string) {
+  /** 기간(시작·끝)을 한 번에 고르고 바로 검색한다. 값은 yyyy-mm-dd. */
+  setRange(sdate: string, edate: string) {
     const s = this.searchScope()
     this.apply(() => {
-      this.iso.searchForm[which] = value
-      s?.calendarChange?.(which)
+      this.iso.searchForm.sdate = sdate
+      s?.calendarChange?.("sdate")
+      this.iso.searchForm.edate = edate
+      s?.calendarChange?.("edate")
     })
     this.search()
   }
