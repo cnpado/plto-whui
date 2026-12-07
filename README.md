@@ -18,7 +18,37 @@ ERP (AngularJS 1.7 · angular-ui-grid · <pa-ui-grid>)          새 표 (React �
   col.width + colResizable.columnSizeChanged  ◀─────── 쓰기 ──── 머리칸 경계 끌기(열 폭)
   colMovable.moveColumn → columnPositionChanged  ◀──── 쓰기 ──── 머리칸 끌어 놓기(열 순서)
   템플릿의 ng-click 식 ($eval)  ◀───────────────────── 쓰기 ──── 셀 버튼(상세·메모·매칭…)
+  pa-ui-grid 우클릭 처리기 → appScope.contextMenu ── 읽기 ────▶ 행 우클릭 메뉴(shadcn ContextMenu)
+  $rootScope.orderListEditStatus ─────────────────── 읽기 ────▶ 「주문 정보 수정」 중이면 원래 표로 전환
+  숨긴 열 포함 열 정의·셀 템플릿 ────────────────── 읽기 ────▶ 우측 상세 패널
+  memoModel.list (POST /app/memos/list) ─────────── 읽기 ────▶ 상세 패널의 메모
 ```
+
+### 우측 상세 패널
+
+표에서 마지막으로 누른 주문(행 클릭, 체크, 우클릭)을 오른쪽 패널에 보입니다. 선택을 풀어도 남고, 페이지를 넘겨 그 주문이 표에 없으면 마지막 값을 「이 페이지에 없음」 표시와 함께 둡니다.
+
+- 패널은 상단 탭 줄 아래부터 화면 오른쪽에 고정하고, ERP 본문(`.content-wrapper-main`)에 패널 폭만큼 오른쪽 여백을 줘서 화면을 옆으로 밉니다. 이 화면에서 새 표가 켜져 있을 때만 페이지 최소 폭(1399px)을 풉니다.
+- 오른쪽 아래 고정 버튼(AI 채팅, 채널톡 창)은 패널 왼쪽으로 옮깁니다.
+- 왼쪽 경계를 끌거나(포커스 후 ←/→) 폭을 320~720px로 바꿉니다. 접으면 화면이 원래 폭으로 돌아오고 오른쪽 끝에 「주문 상세」 탭만 남습니다. 폭·열림은 `localStorage`(`pa-ux:panel-w`, `pa-ux:panel-open`)에 둡니다.
+- 값은 표와 같은 셀 렌더러로 그려 ERP 표시와 같습니다. 표에서 숨긴 열(배송처, 연락처, 발송예정일 등)도 보입니다. 빈 선택 항목은 숨깁니다.
+- 묶음: 상태 배지(주문상태·출고가능여부·매칭여부), 쇼핑몰·주문번호·묶음번호(복사), 상품, 수령자, 주문자, 금액, 배송, 일시, 메모.
+- 「ERP 상세」는 셀의 상세 버튼과 같은 `showDetail` 식을, 「메모 탭」은 `leftTabAction(2)`를 실행합니다(둘 다 그 행 템플릿에서 찾은 ERP 식).
+- 메모는 ERP 메모 서비스로 **읽기만** 합니다(최신순, 미완료 강조). 쓰기·완료 처리는 「메모 탭」에서 합니다. 메모가 바뀌어 ERP가 행을 다시 불러오면(`memo_yn`, `memo_complete_yn`) 다시 읽습니다.
+
+### 행 우클릭 메뉴
+
+ERP와 같은 규칙으로 동작합니다. 우클릭한 행을 선택에 **더하고**(기존 선택 유지), 선택된 행 전체에 대해 ERP가 만든 메뉴를 보여 줍니다. 메뉴 내용(상단 「작업」 버튼 묶음 + 화면별 `상태 수동변경`)과 항목별 사용 가능 여부는 ERP 로직이 정합니다.
+
+- ERP의 메뉴 생성 함수(`_setContextMenu`)는 지시자 안에 갇혀 있어 직접 부를 수 없습니다. 숨겨 둔 ERP 표의 왼쪽 고정 영역 캔버스에 임시 행 요소를 넣고 `contextmenu`를 보내 ERP 처리기가 선택·메뉴 생성을 하게 합니다. ERP 메뉴 지시자는 본문 캔버스에만 있어 ERP 메뉴는 뜨지 않습니다.
+- 메뉴 위에 「선택 N건에 적용」과, 화면 밖으로 스크롤된 선택이 있으면 「화면 밖 M건 포함」을 표시합니다.
+- 여러 건이 선택돼 있으면 「이 행만 선택」으로 바로 한 건만 남길 수 있습니다(메뉴는 열린 채 다시 구성).
+- 항목을 누르면 ERP의 원래 함수가 실행됩니다(확인 창도 ERP 그대로).
+- 준비에 실패하면 「ERP 메뉴를 불러오지 못했습니다 / 원래 표 보기」를 보여 줍니다.
+
+### 주문 정보 수정
+
+ERP는 수정 모드에서 셀을 입력칸으로 바꾸고 저장할 때 jQuery로 문서의 입력칸을 읽습니다. 새 표는 아직 입력칸을 그리지 않으므로, 수정 모드(`$rootScope.orderListEditStatus`) 동안 자동으로 원래 표를 보여 주고 끝나면 새 표로 돌아옵니다(`data-pa-ux-status="on:edit-mode"`).
 
 열 폭과 순서는 ERP가 위 두 이벤트를 받아 자기 표 설정으로 저장합니다(`_stateSave`). 그래서 새 표에서 바꾼 폭·순서는 원래 ERP 표와 다음 접속에도 그대로 남습니다.
 
@@ -28,7 +58,7 @@ ERP (AngularJS 1.7 · angular-ui-grid · <pa-ui-grid>)          새 표 (React �
 | 열 순서 | 머리칸을 끌어 다른 머리칸의 왼쪽·오른쪽 절반에 놓습니다(파란 선이 놓일 자리). 머리칸에 포커스를 두고 Alt+←/→로도 됩니다. 고정 열(`도구`)은 옮기지 않고, 고정 영역으로도 놓을 수 없습니다. |
 
 - 상단 처리 버튼(보류·분할·삭제 등)은 ERP의 선택 상태를 읽으므로 새 표에서 고른 행에 그대로 동작합니다.
-- 데이터를 따로 불러오지 않습니다. ERP API를 직접 부르지 않고, 저장하거나 외부로 보내지 않습니다. 권한도 요청하지 않습니다.
+- 주문 데이터를 따로 불러오지 않습니다. 상세 패널의 메모만 ERP 메모 서비스로 읽습니다. 저장하거나 외부로 보내지 않고, 권한도 요청하지 않습니다.
 - 셀 HTML은 스크립트가 실행되지 않는 `DOMParser`로 읽은 뒤 허용한 모양만 React로 다시 그립니다. ERP 문자열을 그대로 넣지 않습니다.
 - Angular 디버그 정보가 꺼져 있어도 `angular.element(el).controller('uiGrid').grid`로 접근할 수 있습니다.
 
@@ -76,7 +106,9 @@ src/bridge/erp-grid.ts    ERP 그리드 어댑터 (읽기·쓰기 전부 여기)
 src/bridge/template.ts    ERP 셀 HTML → 노드 트리, 색 계열 추출
 src/ui/OrderTable.tsx     표: TanStack Table + Virtual, 고정 열, 정렬, 페이지
 src/ui/Cell.tsx           셀 렌더러: 버튼·배지·점·이미지·글자
-src/components/ui/        shadcn/ui (table, button, checkbox, badge)
+src/ui/DetailPanel.tsx    우측 상세 패널(밀어내기 레이아웃, 폭 조절, 메모)
+src/ui/RowContextMenu.tsx 행 우클릭 메뉴
+src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu)
 src/styles/app.css        Tailwind v4 + shadcn neutral 테마(:host)
 scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/
 ```

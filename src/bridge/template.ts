@@ -19,7 +19,7 @@ export interface TEl {
 }
 export type TNode = TText | TEl
 
-const KEEP_ATTRS = new Set(["ng-click", "ng-disabled", "ng-class", "ng-bind", "uib-tooltip", "src", "title"])
+const KEEP_ATTRS = new Set(["ng-click", "ng-disabled", "ng-class", "ng-bind", "uib-tooltip", "tooltip-value", "src", "title"])
 const cache = new Map<string, TNode[]>()
 const parser = new DOMParser()
 
@@ -74,6 +74,40 @@ export function cleanText(v: string): string {
   return s === "null" || s === "undefined" ? "" : v
 }
 
+/** 메모처럼 HTML일 수 있는 글을 줄바꿈을 살린 글자로 바꾼다(스크립트가 실행되지 않는 문서에서 읽음). */
+export function htmlToText(html: string): string {
+  if (!/[<&]/.test(html)) return html
+  const withBreaks = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n")
+  const doc = parser.parseFromString(`<!doctype html><body>${withBreaks}</body>`, "text/html")
+  return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim()
+}
+
 export function textOf(nodes: TNode[]): string {
   return nodes.map((n) => (n.t === "text" ? n.v : textOf(n.children))).join("")
+}
+
+/** 메뉴 항목 HTML에서 보이는 글자만(도움말 아이콘 <i> 제외). */
+export function labelOf(nodes: TNode[]): string {
+  return nodes
+    .map((n) => (n.t === "text" ? n.v : n.tag === "i" ? "" : labelOf(n.children)))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+/** 메뉴 항목 HTML 안의 도움말 문구(uib-tooltip / tooltip-value). */
+export function tooltipOf(nodes: TNode[]): string | undefined {
+  for (const n of nodes) {
+    if (n.t !== "el") continue
+    const t = n.attrs["uib-tooltip"] || n.attrs["tooltip-value"]
+    if (t) return t
+    const inner = tooltipOf(n.children)
+    if (inner) return inner
+  }
+  return undefined
+}
+
+/** 노드 트리 안에 이 클래스를 가진 요소가 있는지. */
+export function hasClass(nodes: TNode[], cls: string): boolean {
+  return nodes.some((n) => n.t === "el" && (n.classes.includes(cls) || hasClass(n.children, cls)))
 }

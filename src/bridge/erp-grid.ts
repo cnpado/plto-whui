@@ -9,6 +9,8 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
+import { hasClass, labelOf, parseTemplate, tooltipOf } from "./template"
+
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
@@ -34,7 +36,7 @@ export interface ErpColumn {
 export interface ErpRow {
   uid: string
   entity: Record<string, unknown> & {
-    _uiGridData?: { uiGridColTemplates?: Record<string, string>; uiGridClass?: string }
+    _uiGridData?: { uiGridColTemplates?: Record<string, string>; uiGridClass?: string; uiGridRowIndex?: number }
   }
   isSelected: boolean
 }
@@ -49,9 +51,30 @@ export interface ErpSnapshot {
   pageSizes: number[]
   totalItems: number
   loading: boolean
+  /** ERP 「주문 정보 수정」 모드. 셀이 입력칸으로 바뀌는데 새 표는 아직 그리지 못해 원래 표로 바꿔 보인다. */
+  editMode: boolean
+}
+
+/** 주문 메모(memoModel.list 결과에서 쓰는 값만). */
+export interface ErpMemo {
+  no: number
+  /** ERP 상태 글자: 등록, 완료 */
+  status: string
+  /** HTML일 수 있다. 화면에는 글자로만 보인다. */
+  content: string
+  author: string
+  created: string
+  modified: string
 }
 
 export type AttachResult = { ok: true; grid: ErpGrid } | { ok: false; reason: string }
+
+/** ERP 우클릭 메뉴 항목(angular-bootstrap-contextmenu 형식)을 새 표용으로 옮긴 것. */
+export type ErpMenuEntry =
+  | { kind: "separator" }
+  | { kind: "label"; text: string }
+  | { kind: "item"; text: string; tooltip?: string; enabled: boolean; run: (event: Event) => void }
+  | { kind: "sub"; text: string; children: ErpMenuEntry[] }
 
 const REQUIRED_SCREEN_METHODS = ["reloadData", "selectedData", "setSelectedRow", "clearSelectedRows"]
 
@@ -154,8 +177,12 @@ export class ErpGrid {
       pageSizes: Array.isArray(o.paginationPageSizes) ? o.paginationPageSizes : [],
       totalItems: Number(o.totalItems) || 0,
       loading: !!g.appScope.gridDataLoading,
+      editMode: this.isEditMode(),
     }
   }
+
+  /** 주문 목록 화면의 「주문 정보 수정」 상태. ERP가 $rootScope.orderListEditStatus로 관리한다. */
+  isEditMode = (): boolean => this.injector.get("$rootScope").orderListEditStatus === true
 
   private columns(): ErpColumn[] {
     const o = this.grid.options
@@ -241,6 +268,186 @@ export class ErpGrid {
   /** 행 선택 토글. ERP의 rowSelectionChanged 처리(묶음 단위 선택 등)가 그대로 돈다. */
   toggleRow(row: ErpRow) {
     this.apply(() => this.grid.api.selection.toggleRowSelection(row.entity, null))
+  }
+
+  /** 다른 선택을 풀고 이 행만 선택한다. */
+  selectOnly(row: ErpRow) {
+    this.apply(() => {
+      this.grid.api.selection.clearSelectedRows()
+      this.grid.api.selection.selectRow(row.entity)
+    })
+  }
+
+  /**
+   * 우클릭 메뉴 준비. ERP 자신의 우클릭 처리기를 그대로 돌린다.
+   *
+   * pa-ui-grid는 ERP 표 캔버스에 `.ui-grid-row-inner` 위임 contextmenu 처리기를 달아 두고,
+   * 우클릭하면 그 행을 선택에 **추가**(selectRow)한 뒤 내부 함수 _setContextMenu()로 appScope.contextMenu를 다시 만든다.
+   * 이 함수는 밖에서 부를 수 없어서, 숨겨 둔 ERP 표의 왼쪽 고정 영역 캔버스에 임시 행 요소를 넣고 contextmenu를 보낸다.
+   * 메뉴 표시 지시자(context-menu)는 본문 캔버스에만 달려 있어서 ERP 메뉴는 뜨지 않는다.
+   *
+   * 반환: 메뉴 항목. 구조가 달라 준비하지 못하면 null.
+   */
+  prepareContextMenu(row: ErpRow): ErpMenuEntry[] | null {
+    const g = this.grid
+    const scope = g.appScope
+    let index = Number(row.entity._uiGridData?.uiGridRowIndex)
+    if (g.rows[index] !== row) index = g.rows.indexOf(row)
+    if (index < 0) return null
+
+    const canvases = Array.from(this.gridEl.querySelectorAll<HTMLElement>(".ui-grid-canvas"))
+    const host = canvases.find((c) => !c.hasAttribute("context-menu") && c.parentElement?.firstElementChild === c)
+    if (!host) return null
+
+    const marker: unknown[] = []
+    this.apply(() => {
+      scope.contextMenu = marker
+      const fake = document.createElement("div")
+      fake.className = "ui-grid-row-inner"
+      fake.setAttribute("row-index", String(index))
+      fake.style.display = "none"
+      const cell = document.createElement("div")
+      cell.className = "ui-grid-cell"
+      const inner = document.createElement("span")
+      cell.appendChild(inner)
+      fake.appendChild(cell)
+      host.appendChild(fake)
+      try {
+        inner.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: -9999, clientY: -9999 }))
+      } finally {
+        fake.remove()
+      }
+    })
+    // 처리기가 돌지 않았다면(구조 변경) 표시하지 않는다.
+    if (scope.contextMenu === marker || !Array.isArray(scope.contextMenu)) return null
+    return this.convertMenu(scope.contextMenu)
+  }
+
+  private convertMenu(options: Any[]): ErpMenuEntry[] {
+    const out: ErpMenuEntry[] = []
+    const scope = this.grid.appScope
+    const call = (fn: Any, fallback: boolean) => {
+      try {
+        return typeof fn === "function" ? !!fn.call(scope) : fallback
+      } catch {
+        return fallback
+      }
+    }
+    const runner = (fn: Any, text: string) => (event: Event) =>
+      this.apply(() => fn.call(scope, scope, event, undefined, text))
+
+    for (const o of options) {
+      if (o === null) {
+        out.push({ kind: "separator" })
+      } else if (Array.isArray(o)) {
+        // [글자, 하위 메뉴 배열] 또는 [글자, 클릭 함수, 사용 가능 함수]
+        const text = typeof o[0] === "function" ? String(o[0].call(scope)) : String(o[0] ?? "")
+        if (Array.isArray(o[1])) {
+          const children = this.convertMenu(o[1])
+          if (children.length) out.push({ kind: "sub", text, children })
+        } else if (typeof o[1] === "function") {
+          out.push({ kind: "item", text, enabled: call(o[2], true), run: runner(o[1], text) })
+        }
+      } else if (o && typeof o === "object") {
+        if (!call(o.visible ?? o.displayed, true)) continue
+        let text = typeof o.text === "function" ? String(o.text.call(scope)) : (o.text ?? "")
+        let tooltip: string | undefined
+        if (typeof o.html === "string") {
+          const nodes = parseTemplate(o.html)
+          if (hasClass(nodes, "divider")) out.push({ kind: "separator" })
+          text = labelOf(nodes) || text
+          tooltip = tooltipOf(nodes)
+          if (hasClass(nodes, "dropdown-header")) {
+            out.push({ kind: "label", text })
+            continue
+          }
+        }
+        if (Array.isArray(o.children)) {
+          const children = this.convertMenu(o.children)
+          if (children.length) out.push({ kind: "sub", text, children })
+          continue
+        }
+        if (typeof o.click !== "function") continue
+        out.push({ kind: "item", text, tooltip, enabled: call(o.enabled, true), run: runner(o.click, text) })
+      }
+    }
+    // 앞뒤·연달은 구분선 정리
+    return out.filter((e, i, a) => e.kind !== "separator" || (i > 0 && i < a.length - 1 && a[i - 1].kind !== "separator"))
+  }
+
+  // ---- 상세 패널용 읽기 ---------------------------------------------------
+
+  /** 열 정의(표에서 숨긴 열 포함)를 셀 렌더러가 쓰는 모양으로. 열 정의가 없는 값(to_zipcd 등)은 원래 값 그대로 보인다. */
+  fieldColumn(key: string): ErpColumn {
+    const c = this.findColumn(key)
+    const def = c?.colDef ?? {}
+    return {
+      key,
+      title: c?.displayName ?? def.displayName ?? key,
+      width: 0,
+      pinned: false,
+      sortable: false,
+      resizable: false,
+      movable: false,
+      minWidth: 0,
+      maxWidth: 0,
+      sort: null,
+      align: "left",
+      cellFilter: typeof def.cellFilter === "string" && def.cellFilter ? def.cellFilter : null,
+    }
+  }
+
+  /** 이 행의 셀 템플릿에 있는 ng-click 식 중 pattern에 맞는 첫 식(예: showDetail, leftTabAction(2)). */
+  findAction(row: ErpRow, pattern: RegExp): string | null {
+    const t = row.entity._uiGridData?.uiGridColTemplates
+    if (!t) return null
+    for (const html of Object.values(t)) {
+      for (const m of String(html ?? "").matchAll(/ng-click="([^"]+)"/g)) {
+        const expr = m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+        if (pattern.test(expr)) return expr
+      }
+    }
+    return null
+  }
+
+  /**
+   * 주문 메모 목록. 왼쪽 「메모」 탭과 같은 ERP 서비스(memoModel.list → POST /app/memos/list)를 쓴다.
+   * 인증·주소는 ERP가 처리한다. 읽기만 한다.
+   */
+  loadMemos(uniq: unknown): Promise<ErpMemo[]> {
+    let model: Any
+    try {
+      model = this.injector.get("memoModel")
+    } catch {
+      return Promise.reject(new Error("memoModel 없음"))
+    }
+    if (typeof model?.list !== "function") return Promise.reject(new Error("memoModel.list 없음"))
+    return new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("응답 없음")), 15000)
+      const done = (state: unknown, data: Any) => {
+        window.clearTimeout(timer)
+        const list = data?.results
+        if (!Array.isArray(list)) return reject(new Error(typeof state === "string" ? state : "형식이 다름"))
+        resolve(
+          list.map(
+            (m: Any): ErpMemo => ({
+              no: Number(m.memo_no),
+              status: String(m.memo_status ?? ""),
+              content: String(m.content ?? ""),
+              author: String(m.name ?? ""),
+              created: String(m.wdate ?? ""),
+              modified: String(m.mdate ?? ""),
+            }),
+          ),
+        )
+      }
+      try {
+        model.list({ uniq, memo_code: "uniq", memo_type: "ord" }, done)
+      } catch (e) {
+        window.clearTimeout(timer)
+        reject(e)
+      }
+    })
   }
 
   setAllSelected(selected: boolean) {

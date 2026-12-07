@@ -9,7 +9,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
+import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
@@ -209,7 +211,19 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   )
 }
 
-export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOriginal: () => void }) {
+export function OrderTable({
+  grid,
+  onShowOriginal,
+  activeUniq = null,
+  onActivate,
+}: {
+  grid: ErpGrid
+  onShowOriginal: () => void
+  /** 상세 패널에 보이는 주문(entity.uniq) */
+  activeUniq?: string | null
+  /** 행을 누르거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
+  onActivate?: (row: ErpRow) => void
+}) {
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const snap = useMemo(() => grid.snapshot(), [grid, version])
@@ -296,6 +310,35 @@ export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOrig
     scrollRef.current?.scrollTo({ top: 0 })
   }, [snap.page, snap.pageSize])
 
+  // ---- 우클릭 메뉴 ------------------------------------------------------
+  // 행 우클릭 → ERP가 그 행을 선택에 더하고 메뉴를 만든다(ERP와 같은 동작). 행 밖 우클릭은 메뉴를 열지 않는다.
+  const [menu, setMenu] = useState<RowMenuState | null>(null)
+  const rowContextRef = useRef(false)
+
+  const buildMenu = (erpRow: ErpRow): RowMenuState => {
+    const entries = grid.prepareContextMenu(erpRow)
+    const after = grid.snapshot()
+    const el = scrollRef.current
+    let offscreen = 0
+    if (el) {
+      const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 36
+      const top = el.scrollTop
+      const bottom = top + el.clientHeight - headH
+      after.rows.forEach((r, i) => {
+        if (!r.isSelected) return
+        const y = i * ROW_H
+        if (y < top || y + ROW_H > bottom) offscreen++
+      })
+    }
+    return { row: erpRow, entries, selected: after.selectedCount, offscreen }
+  }
+
+  const onRowContextMenu = (erpRow: ErpRow) => {
+    rowContextRef.current = true
+    onActivate?.(erpRow)
+    setMenu(buildMenu(erpRow))
+  }
+
   const tableWidth = table.getTotalSize()
 
   return (
@@ -323,7 +366,17 @@ export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOrig
       </div>
 
       {/* 가운데: 표 */}
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible">
+      <ContextMenu modal={false} onOpenChange={(open) => !open && setMenu(null)}>
+      <ContextMenuTrigger asChild>
+      <div
+        ref={scrollRef}
+        className="relative min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
+        onContextMenu={(e) => {
+          // 행에서 시작한 우클릭만 메뉴를 연다(preventDefault하면 Radix가 열지 않는다).
+          if (!rowContextRef.current) e.preventDefault()
+          rowContextRef.current = false
+        }}
+      >
         <Table className="table-fixed border-separate border-spacing-0 text-[13px]" style={{ width: tableWidth }}>
           <TableHeader className="[&_tr]:border-b-0">
             {table.getHeaderGroups().map((hg) => (
@@ -345,10 +398,12 @@ export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOrig
               const erpRow = row.original
               const selected = erpRow.isSelected
               const bundleEven = /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+              const active = activeUniq != null && String(erpRow.entity.uniq) === activeUniq
               return (
                 <TableRow
                   key={row.id}
                   data-state={selected ? "selected" : undefined}
+                  data-active={active || undefined}
                   className={cn(
                     "cursor-default border-b-0",
                     "[--row-bg:var(--color-white)] hover:[--row-bg:var(--color-neutral-100)]",
@@ -358,22 +413,28 @@ export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOrig
                   style={{ height: ROW_H }}
                   onClick={() => {
                     if (getSelection()?.toString()) return
+                    onActivate?.(erpRow)
                     grid.toggleRow(erpRow)
                   }}
+                  onContextMenu={() => onRowContextMenu(erpRow)}
                 >
                   {row.getVisibleCells().map((cell) => {
                     const erp = cell.column.columnDef.meta?.erp
                     const isSelect = cell.column.id === SELECT_ID
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
+                    // 상세 패널에 보이는 행: 위아래 파란 선. 선택 막대·고정 경계선과 함께 그린다.
+                    const shadows = [
+                      isSelect && selected && "inset 3px 0 0 var(--color-blue-600)",
+                      lastPinned && "inset -1px 0 0 var(--color-border)",
+                      active && "inset 0 1px 0 var(--color-blue-500), inset 0 -1px 0 var(--color-blue-500)",
+                    ].filter(Boolean)
                     return (
                       <TableCell
                         key={cell.id}
-                        style={pinStyle(cell.column)}
+                        style={{ ...pinStyle(cell.column), boxShadow: shadows.length ? shadows.join(", ") : undefined }}
                         className={cn(
                           "h-[34px] overflow-hidden border-b bg-[var(--row-bg)] px-2 py-0",
                           cell.column.getIsPinned() && "z-10",
-                          lastPinned && "shadow-[inset_-1px_0_0_var(--color-border)]",
-                          isSelect && selected && "shadow-[inset_3px_0_0_var(--color-blue-600)]",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
                         )}
@@ -383,7 +444,10 @@ export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOrig
                             aria-label="행 선택"
                             checked={selected}
                             onClick={(e) => e.stopPropagation()}
-                            onCheckedChange={() => grid.toggleRow(erpRow)}
+                            onCheckedChange={() => {
+                              onActivate?.(erpRow)
+                              grid.toggleRow(erpRow)
+                            }}
                           />
                         ) : erp ? (
                           <div className="truncate">
@@ -409,6 +473,17 @@ export function OrderTable({ grid, onShowOriginal }: { grid: ErpGrid; onShowOrig
           </div>
         )}
       </div>
+      </ContextMenuTrigger>
+      <RowContextMenuContent
+        menu={menu}
+        onSelectOnly={() => {
+          if (!menu) return
+          grid.selectOnly(menu.row)
+          setMenu(buildMenu(menu.row))
+        }}
+        onShowOriginal={onShowOriginal}
+      />
+      </ContextMenu>
 
       {/* 아래: 페이지 */}
       <div className="flex h-11 shrink-0 items-center gap-1 border-t px-3">
