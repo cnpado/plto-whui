@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Lock, Pencil } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Pencil } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -12,7 +12,9 @@ import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
+import { COLUMN_EDITS, editBlockReason, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { cleanText } from "@/bridge/template"
+import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
 import { TableToolbar } from "./TableToolbar"
@@ -217,73 +219,72 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   )
 }
 
-/**
- * 고칠 수 있는 열의 칸. 고친 값이 있으면 노란 배경에 그 값을, 없으면 ERP 템플릿(children)을 보인다.
- * 마우스를 올리면 고칠 수 있는 주문은 연필, 고칠 수 없는 주문은 자물쇠(이유는 툴팁)가 나온다. 더블클릭으로도 연다.
- */
-function EditableCell({
+// ---- 칸: 입력칸처럼 보이는 칸 ------------------------------------------------
+//
+// 기본은 표와 같은 면, 고칠 수 있는 칸은 마우스를 올리면 field 면, 고른 칸(포커스)은 테두리.
+// Enter·F2·더블클릭으로 고치기 시작한다. 값 하나는 칸 안 입력칸, 주소처럼 여러 값은 칸 아래 작은 창.
+// 고칠 수 없는 칸(열 자체, 또는 주문 상태 때문에)은 읽기만 하고, 고치려 하면 이유를 잠깐 보인다.
+
+type EditKind = { kind: "none" } | { kind: "blocked"; reason: string } | { kind: "inline"; key: EditKey } | { kind: "popover"; keys: EditKey[] }
+
+function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported: string | null): EditKind {
+  const keys = COLUMN_EDITS[colKey]
+  if (!keys) return { kind: "none" }
+  const block = unsupported ?? editBlockReason(entity)
+  if (block) return { kind: "blocked", reason: block }
+  return keys.length === 1 ? { kind: "inline", key: keys[0] } : { kind: "popover", keys }
+}
+
+function DataCell({
   store,
   row,
   colKey,
-  unsupported,
-  onEdit,
+  kind,
+  focused,
+  editing,
+  onCommit,
+  onCancel,
   children,
 }: {
   store: EditStore
   row: ErpRow
   colKey: string
-  unsupported: string | null
-  onEdit: (el: Element) => void
+  kind: EditKind
+  focused: boolean
+  editing: boolean
+  onCommit: (value: string, move: EditMove) => void
+  onCancel: () => void
   children: React.ReactNode
 }) {
+  if (editing && kind.kind === "inline") {
+    return <InlineEditor initial={store.value(row.entity, kind.key)} editKey={kind.key} onCommit={onCommit} onCancel={onCancel} />
+  }
   const keys = COLUMN_EDITS[colKey]
-  if (!keys) return <div className="truncate">{children}</div>
   const uniq = String(row.entity.uniq)
-  const dirty = keys.some((k) => store.changed(uniq, k))
-  const block = unsupported ?? editBlockReason(row.entity)
-  const originals = dirty ? keys.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : ""
+  const dirty = !!keys && keys.some((k) => store.changed(uniq, k))
+  const editable = kind.kind === "inline" || kind.kind === "popover"
+  const originals = dirty ? keys!.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : ""
   return (
     <div
-      className={cn(
-        "group/cell relative -mx-2 flex h-[34px] items-center px-2",
-        dirty && "bg-edited shadow-[inset_2px_0_0_var(--color-warning)]",
-      )}
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
-      onDoubleClick={(e) => {
-        if (block) return
-        e.stopPropagation()
-        getSelection()?.removeAllRanges()
-        onEdit(e.currentTarget)
-      }}
-    >
-      <div className="min-w-0 flex-1 truncate">{dirty ? <span className="text-edited-foreground">{editedText(store, row.entity, colKey)}</span> : children}</div>
-      {block ? (
-        <span className="ml-1 hidden shrink-0 text-subtle-foreground group-hover/cell:inline-flex" title={block}>
-          <Lock className="size-3.5" />
-        </span>
-      ) : (
-        <Button
-          variant="outline"
-          size="icon-xs"
-          aria-label="고치기"
-          title="고치기 (더블클릭)"
-          className="ml-1 hidden text-muted-foreground group-hover/cell:inline-flex hover:text-foreground"
-          onClick={(e) => {
-            e.stopPropagation()
-            onEdit(e.currentTarget.parentElement!)
-          }}
-        >
-          <Pencil />
-        </Button>
+      className={cn(
+        "flex h-7 items-center rounded-md px-1.5",
+        editable && "hover:bg-field in-data-[state=selected]:hover:bg-field-hover",
+        dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
+        focused && "outline-1 -outline-offset-1",
+        focused && (editable ? "outline-ring" : "outline-input"),
       )}
+    >
+      <div className="min-w-0 flex-1 truncate">{dirty ? editedText(store, row.entity, colKey) : children}</div>
     </div>
   )
 }
 
+type Focus = { uid: string; col: string }
+
 export function OrderTable({
   grid,
   onShowOriginal,
-  activeUniq = null,
   onActivate,
   store,
   detailCollapsed = false,
@@ -291,15 +292,13 @@ export function OrderTable({
 }: {
   grid: ErpGrid
   onShowOriginal: () => void
-  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
-  detailCollapsed?: boolean
-  onOpenDetail?: () => void
-  /** 상세 패널에 보이는 주문(entity.uniq) */
-  activeUniq?: string | null
-  /** 행을 누르거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
+  /** 칸을 누르거나 옮기거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
   onActivate?: (row: ErpRow) => void
   /** 표에서 고친 값(저장 전) */
   store: EditStore
+  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
+  detailCollapsed?: boolean
+  onOpenDetail?: () => void
 }) {
   useSyncExternalStore(store.subscribe, store.getVersion)
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
@@ -419,19 +418,194 @@ export function OrderTable({
 
   const tableWidth = table.getTotalSize()
 
-  // ---- 칸 편집 ----------------------------------------------------------
-  const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
+  // ---- 칸 포커스·편집 ------------------------------------------------------
+  // 포커스는 (행 uid, 열 id)로 들고, DOM 포커스는 스크롤 상자(또는 입력칸)에 둔다. 가상 스크롤로 칸이 사라져도 키 입력이 끊기지 않게.
+  const [focus, setFocus] = useState<Focus | null>(null)
+  const [inlineEditing, setInlineEditing] = useState(false)
+  const [popover, setPopover] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; key: string } | null>(null)
+  const noticeRef = useRef<Element | null>(null)
+  const anchorRef = useRef<string | null>(null)
+  const activateTimer = useRef(0)
   const editUnsupported = useMemo(() => grid.orderEditUnsupported(), [grid])
   const entities = () => snap.rows.map((r) => r.entity)
-  const openEditor = (erpRow: ErpRow, colKey: string, el: Element) => {
-    const keys = COLUMN_EDITS[colKey]
-    if (!keys || editUnsupported || editBlockReason(erpRow.entity)) return
-    onActivate?.(erpRow)
-    setEditing({ req: makeEditRequest(store, entities(), erpRow.entity, keys, el), row: erpRow })
-  }
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
+  const leafIds = table.getVisibleLeafColumns().map((c) => c.id)
+  const rowIndex = (uid: string) => rows.findIndex((r) => r.id === uid)
+  const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
 
-  // 테두리는 작업 영역(Workspace)이 두른다.
+  // 다시 불러와 행이 없어지면 포커스를 지운다.
+  useEffect(() => {
+    if (focus && rowIndex(focus.uid) < 0) {
+      setFocus(null)
+      setInlineEditing(false)
+    }
+  }, [snap]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 잠깐 보이는 안내(고칠 수 없는 이유)
+  useEffect(() => {
+    if (!notice) return
+    const t = window.setTimeout(() => setNotice(null), 2500)
+    return () => window.clearTimeout(t)
+  }, [notice])
+
+  const focusBox = () => scrollRef.current?.focus({ preventScroll: true })
+
+  /** 칸이 보이도록 스크롤한다(위 머리칸·왼쪽 고정 열에 가리지 않게). */
+  const reveal = (idx: number, colId: string) => {
+    const el = scrollRef.current
+    if (!el) return
+    const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 36
+    const top = idx * ROW_H
+    if (top < el.scrollTop) el.scrollTop = top
+    else if (headH + top + ROW_H > el.scrollTop + el.clientHeight) el.scrollTop = headH + top + ROW_H - el.clientHeight
+    const col = table.getColumn(colId)
+    if (!col || col.getIsPinned()) return
+    const pinnedW = table.getLeftTotalSize()
+    const left = pinnedW + col.getStart("center")
+    const w = col.getSize()
+    if (left - pinnedW < el.scrollLeft) el.scrollLeft = left - pinnedW
+    else if (left + w > el.scrollLeft + el.clientWidth) el.scrollLeft = left + w - el.clientWidth
+  }
+
+  const moveTo = (idx: number, colId: string, opts: { edit?: boolean; activate?: "now" | "later" } = {}) => {
+    const r = rows[idx]
+    if (!r) return
+    setFocus({ uid: r.id, col: colId })
+    setNotice(null)
+    reveal(idx, colId)
+    const k = colId === SELECT_ID ? null : editKindOf(colId, r.original.entity, editUnsupported)
+    const edit = !!opts.edit && k?.kind === "inline"
+    setInlineEditing(edit)
+    if (!edit) focusBox()
+    window.clearTimeout(activateTimer.current)
+    if (opts.activate === "now") onActivate?.(r.original)
+    else activateTimer.current = window.setTimeout(() => onActivate?.(r.original), 150)
+  }
+
+  const move = (from: Focus, dr: number, dc: number, edit = false) => {
+    const i = rowIndex(from.uid)
+    const j = leafIds.indexOf(from.col)
+    const ni = Math.max(0, Math.min(rows.length - 1, i + dr))
+    const nj = Math.max(0, Math.min(leafIds.length - 1, j + dc))
+    moveTo(ni, leafIds[nj], { edit })
+  }
+
+  /** Enter·F2·더블클릭: 고치기 시작. */
+  const startEdit = (f: Focus) => {
+    const idx = rowIndex(f.uid)
+    const r = rows[idx]
+    if (!r || f.col === SELECT_ID) return
+    const k = editKindOf(f.col, r.original.entity, editUnsupported)
+    if (k.kind === "none") return
+    const el = scrollRef.current?.querySelector(cellSel(f))
+    if (k.kind === "blocked") {
+      noticeRef.current = el ?? null
+      setNotice({ text: k.reason, key: `${f.uid}|${f.col}|${Date.now()}` })
+      return
+    }
+    onActivate?.(r.original)
+    if (k.kind === "inline") setInlineEditing(true)
+    else if (el) setPopover({ req: makeEditRequest(store, entities(), r.original.entity, k.keys, el), row: r.original })
+  }
+
+  const toggleSelect = (r: ErpRow) => {
+    anchorRef.current = r.uid
+    grid.toggleRow(r)
+  }
+
+  const copyCell = (f: Focus) => {
+    const r = rows[rowIndex(f.uid)]?.original
+    const col = r && f.col !== SELECT_ID ? snap.columns.find((c) => c.key === f.col) : undefined
+    if (!r || !col) return
+    const keys = COLUMN_EDITS[col.key]
+    const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
+    const text = dirty ? editedText(store, r.entity, col.key) : cleanText(grid.plainValue(r, col)).trim()
+    void navigator.clipboard?.writeText(text)
+  }
+
+  const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (!focus) {
+      if (rows.length && /^(Arrow|Home|End|Page|Enter|F2| )/.test(e.key)) {
+        e.preventDefault()
+        moveTo(0, leafIds[1] ?? SELECT_ID)
+      }
+      return
+    }
+    const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_H * 10) / ROW_H) - 2)
+    const mod = e.ctrlKey || e.metaKey
+    switch (e.key) {
+      case "ArrowUp":
+        e.preventDefault()
+        return move(focus, mod ? -rows.length : -1, 0)
+      case "ArrowDown":
+        e.preventDefault()
+        return move(focus, mod ? rows.length : 1, 0)
+      case "ArrowLeft":
+        e.preventDefault()
+        return move(focus, 0, mod ? -leafIds.length : -1)
+      case "ArrowRight":
+        e.preventDefault()
+        return move(focus, 0, mod ? leafIds.length : 1)
+      case "Home":
+        e.preventDefault()
+        return mod ? moveTo(0, focus.col) : move(focus, 0, -leafIds.length)
+      case "End":
+        e.preventDefault()
+        return mod ? moveTo(rows.length - 1, focus.col) : move(focus, 0, leafIds.length)
+      case "PageUp":
+        e.preventDefault()
+        return move(focus, -page, 0)
+      case "PageDown":
+        e.preventDefault()
+        return move(focus, page, 0)
+      case "Tab": {
+        const j = leafIds.indexOf(focus.col) + (e.shiftKey ? -1 : 1)
+        if (j < 0 || j >= leafIds.length) return // 표 밖으로 나간다
+        e.preventDefault()
+        return move(focus, 0, e.shiftKey ? -1 : 1)
+      }
+      case "Enter":
+      case "F2": {
+        e.preventDefault()
+        if (focus.col === SELECT_ID) {
+          const r = rows[rowIndex(focus.uid)]
+          if (r) toggleSelect(r.original)
+          return
+        }
+        return startEdit(focus)
+      }
+      case " ": {
+        e.preventDefault()
+        const r = rows[rowIndex(focus.uid)]
+        if (r) toggleSelect(r.original)
+        return
+      }
+      case "c":
+      case "C":
+        if (mod && !getSelection()?.toString()) {
+          e.preventDefault()
+          copyCell(focus)
+        }
+        return
+    }
+  }
+
+  /** 칸 누르기: 포커스·상세 패널. Shift는 범위 선택, Ctrl(⌘)은 그 행 선택 켜고 끄기. 그냥 누르면 선택은 그대로. */
+  const onCellClick = (e: React.MouseEvent, r: ErpRow, colId: string) => {
+    const idx = rowIndex(r.uid)
+    if (e.shiftKey && anchorRef.current) {
+      const a = rowIndex(anchorRef.current)
+      if (a >= 0) grid.selectRows(rows.slice(Math.min(a, idx), Math.max(a, idx) + 1).map((x) => x.original))
+    } else if (e.ctrlKey || e.metaKey) {
+      toggleSelect(r)
+    } else {
+      anchorRef.current = r.uid
+    }
+    moveTo(idx, colId, { activate: "now" })
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* 위: 요약 · 도구 줄 */}
@@ -444,7 +618,12 @@ export function OrderTable({
       <ContextMenuTrigger asChild>
       <div
         ref={scrollRef}
-        className="relative min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible"
+        tabIndex={0}
+        role="grid"
+        aria-label="주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"
+        aria-rowcount={rows.length}
+        onKeyDown={onGridKeyDown}
+        className="relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible"
         onContextMenu={(e) => {
           // 행에서 시작한 우클릭만 메뉴를 연다(preventDefault하면 Radix가 열지 않는다).
           if (!rowContextRef.current) e.preventDefault()
@@ -472,67 +651,90 @@ export function OrderTable({
               const erpRow = row.original
               const selected = erpRow.isSelected
               const bundleEven = /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
-              const active = activeUniq != null && String(erpRow.entity.uniq) === activeUniq
               return (
                 <TableRow
                   key={row.id}
                   data-state={selected ? "selected" : undefined}
-                  data-active={active || undefined}
                   className={cn(
                     "cursor-default border-b-0",
-                    "[--row-bg:var(--color-background)] hover:[--row-bg:var(--color-muted)]",
+                    "[--row-bg:var(--color-background)]",
                     bundleEven && "[--row-bg:var(--color-row-alt)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
-                    selected && "[--row-bg:var(--color-row-selected)] hover:[--row-bg:var(--color-row-selected-hover)]",
+                    selected && "[--row-bg:var(--color-row-selected)]",
                   )}
                   style={{ height: ROW_H }}
-                  onClick={() => {
-                    if (getSelection()?.toString()) return
-                    onActivate?.(erpRow)
-                    grid.toggleRow(erpRow)
-                  }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
                 >
                   {row.getVisibleCells().map((cell) => {
                     const erp = cell.column.columnDef.meta?.erp
                     const isSelect = cell.column.id === SELECT_ID
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
-                    // 상세 패널에 보이는 행: 위아래 파란 선. 고정 경계선과 함께 그린다.
-                    const shadows = [
-                      lastPinned && "inset -1px 0 0 var(--color-border)",
-                      active && "inset 0 1px 0 var(--color-brand), inset 0 -1px 0 var(--color-brand)",
-                    ].filter(Boolean)
+                    const f: Focus = { uid: row.id, col: cell.column.id }
+                    const focused = focus?.uid === f.uid && focus.col === f.col
                     return (
                       <TableCell
                         key={cell.id}
-                        style={{ ...pinStyle(cell.column), boxShadow: shadows.length ? shadows.join(", ") : undefined }}
+                        data-cell={`${f.uid}|${f.col}`}
+                        role="gridcell"
+                        aria-selected={focused || undefined}
+                        style={{ ...pinStyle(cell.column), boxShadow: lastPinned ? "inset -1px 0 0 var(--color-border)" : undefined }}
                         className={cn(
-                          "h-[34px] overflow-hidden border-b bg-[var(--row-bg)] px-2 py-0",
+                          "h-[34px] overflow-hidden border-b bg-[var(--row-bg)] px-0.5 py-0",
                           cell.column.getIsPinned() && "z-10",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
                         )}
+                        onMouseDown={(e) => {
+                          // Shift+클릭이 글자를 고르지 않게
+                          if (e.shiftKey) e.preventDefault()
+                        }}
+                        onClick={(e) => onCellClick(e, erpRow, f.col)}
+                        onDoubleClick={(e) => {
+                          if (isSelect) return
+                          e.preventDefault()
+                          getSelection()?.removeAllRanges()
+                          startEdit(f)
+                        }}
                       >
                         {isSelect ? (
-                          <Checkbox
-                            aria-label="행 선택"
-                            checked={selected}
-                            onClick={(e) => e.stopPropagation()}
-                            onCheckedChange={() => {
-                              onActivate?.(erpRow)
-                              grid.toggleRow(erpRow)
-                            }}
-                          />
+                          <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-1 -outline-offset-1 outline-ring")}>
+                            <Checkbox
+                              aria-label="행 선택"
+                              checked={selected}
+                              tabIndex={-1}
+                              onClick={(e) => e.stopPropagation()}
+                              onCheckedChange={() => {
+                                onActivate?.(erpRow)
+                                toggleSelect(erpRow)
+                                setFocus(f)
+                                focusBox()
+                              }}
+                            />
+                          </div>
                         ) : erp ? (
-                          <EditableCell
+                          <DataCell
                             store={store}
                             row={erpRow}
                             colKey={erp.key}
-                            unsupported={editUnsupported}
-                            onEdit={(el) => openEditor(erpRow, erp.key, el)}
+                            kind={editKindOf(erp.key, erpRow.entity, editUnsupported)}
+                            focused={focused}
+                            editing={focused && inlineEditing}
+                            onCommit={(value, mv) => {
+                              const k = COLUMN_EDITS[erp.key][0]
+                              if (value !== store.value(erpRow.entity, k)) applyEdit(store, entities(), erpRow.entity, { [k]: value })
+                              if (mv) move(f, mv.dr, mv.dc, true)
+                              else {
+                                setInlineEditing(false)
+                                focusBox()
+                              }
+                            }}
+                            onCancel={() => {
+                              setInlineEditing(false)
+                              focusBox()
+                            }}
                           >
                             <CellContent grid={grid} row={erpRow} col={erp} />
-                          </EditableCell>
+                          </DataCell>
                         ) : null}
                       </TableCell>
                     )
@@ -565,13 +767,19 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {editing && (
+      {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}
+
+      {popover && (
         <CellEditor
-          req={editing.req}
-          onCancel={() => setEditing(null)}
+          req={popover.req}
+          onCancel={() => {
+            setPopover(null)
+            focusBox()
+          }}
           onApply={(values) => {
-            applyEdit(store, entities(), editing.row.entity, values)
-            setEditing(null)
+            applyEdit(store, entities(), popover.row.entity, values)
+            setPopover(null)
+            focusBox()
           }}
         />
       )}

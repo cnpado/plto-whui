@@ -1,14 +1,12 @@
 /*
- * 칸 편집 창. 칸(또는 패널의 줄) 바로 아래에 뜨는 작은 창이다.
- * Enter 적용, Esc 취소, 바깥 클릭은 바뀐 값이 올바르면 적용·아니면 취소.
- * 같은 묶음에 같이 쓰이는 값(연락처·주소)은 안내를 보인다.
+ * 칸 편집 창. 칸(또는 패널의 줄) 바로 아래에 뜨는 작은 창이다. 표에서는 여러 값을 함께 고치는 칸(주소·상세주소)만 쓴다.
+ * Enter 적용, Esc 취소, 바깥 클릭은 바뀐 값이 올바르면 적용·아니면 취소. 설명 글은 두지 않고 오류만 보인다.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
-import { EDIT_FIELDS, bytesOf, editTargets, raw, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { EDIT_FIELDS, editTargets, raw, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 
 export interface EditRequest {
   uniq: string
@@ -100,9 +98,6 @@ export function CellEditor({
                 <span className="flex items-center gap-1 text-label text-muted-foreground">
                   {f.label}
                   {f.required && <span className="text-destructive">*</span>}
-                  <span className={cn("ml-auto tabular-nums", bytesOf(v) > f.maxBytes && "text-destructive")}>
-                    {bytesOf(v)}/{f.maxBytes}
-                  </span>
                 </span>
                 <Input
                   ref={i === 0 ? firstRef : undefined}
@@ -112,25 +107,13 @@ export function CellEditor({
                   data-edited={changed}
                   spellCheck={false}
                 />
-                {errors[k] ? (
-                  <span className="text-caption text-destructive">{errors[k]}</span>
-                ) : changed ? (
-                  <span className="truncate text-caption text-muted-foreground" title={req.originals[k]}>
-                    원래: {req.originals[k] || "(비어 있음)"}
-                  </span>
-                ) : null}
+                {errors[k] && <span className="text-caption text-destructive">{errors[k]}</span>}
               </label>
             )
           })}
         </div>
-        {req.bundleMates > 0 && req.keys.some((k) => EDIT_FIELDS[k].bundle) && (
-          <p className="mt-2 rounded bg-info-bg px-2 py-1 text-caption text-info-fg">
-            같은 묶음의 주문 {req.bundleMates}건에도 같은 값이 들어갑니다.
-          </p>
-        )}
-        <div className="mt-3 flex items-center gap-2">
-          <span className="text-caption text-muted-foreground">Enter 적용 · Esc 취소</span>
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={onCancel}>
+        <div className="mt-3 flex items-center justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onCancel}>
             취소
           </Button>
           <Button size="sm" disabled={!valid} onClick={apply}>

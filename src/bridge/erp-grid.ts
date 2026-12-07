@@ -270,6 +270,13 @@ export class ErpGrid {
     this.apply(() => this.grid.api.selection.toggleRowSelection(row.entity, null))
   }
 
+  /** 이 행들을 선택에 더한다(Shift+클릭 범위 선택). */
+  selectRows(rows: ErpRow[]) {
+    this.apply(() => {
+      for (const r of rows) if (!r.isSelected) this.grid.api.selection.selectRow(r.entity)
+    })
+  }
+
   /** 다른 선택을 풀고 이 행만 선택한다. */
   selectOnly(row: ErpRow) {
     this.apply(() => {

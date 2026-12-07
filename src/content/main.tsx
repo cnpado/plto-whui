@@ -193,7 +193,6 @@ function Workspace({
         <OrderTable
           grid={grid}
           onShowOriginal={onShowOriginal}
-          activeUniq={active?.uniq ?? null}
           onActivate={(row) => setActive({ uniq: String(row.entity.uniq), row })}
           store={editStore}
           detailCollapsed={collapsed}

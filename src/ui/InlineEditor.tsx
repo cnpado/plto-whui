@@ -1,0 +1,121 @@
+/*
+ * 표 칸 안의 입력칸(값 하나만 고치는 칸: 상품명·옵션·휴대폰·전화).
+ *
+ * - 열리면 글자 전체를 고른다. ←/→는 글자 사이만 움직이고 칸을 옮기지 않는다.
+ * - Enter 적용, Esc 취소, ↑/↓·Tab·Shift+Tab은 적용하고 그 방향 칸으로 옮긴다(옮긴 칸도 고칠 수 있으면 바로 입력칸).
+ * - 값이 규칙에 어긋나면 빨간 테두리와 오류 말풍선을 보이고, 고치거나 Esc를 누르기 전에는 옮기지 않는다.
+ * - 한글 조합 중의 Enter·방향키는 조합을 마치는 데 쓰이므로 받지 않는다.
+ * - 바깥을 누르면 올바른 값은 적용하고, 아니면 취소한다.
+ */
+import { useLayoutEffect, useRef, useState } from "react"
+
+import { cn } from "@/lib/utils"
+import { validate, type EditKey } from "@/bridge/order-edit"
+
+export type EditMove = { dr: number; dc: number } | null
+
+export function InlineEditor({
+  initial,
+  editKey,
+  onCommit,
+  onCancel,
+}: {
+  initial: string
+  editKey: EditKey
+  /** 값을 적용한다. move가 있으면 그 방향 칸으로 옮긴다. */
+  onCommit: (value: string, move: EditMove) => void
+  onCancel: () => void
+}) {
+  const [value, setValue] = useState(initial)
+  const ref = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  const error = validate(editKey, value)
+
+  useLayoutEffect(() => {
+    ref.current?.focus({ preventScroll: true })
+    ref.current?.select()
+  }, [])
+
+  const finish = (fn: () => void) => {
+    if (done.current) return
+    done.current = true
+    fn()
+  }
+  const commit = (move: EditMove) => {
+    if (error) return
+    finish(() => onCommit(value, move))
+  }
+
+  return (
+    <>
+      <input
+        ref={ref}
+        value={value}
+        spellCheck={false}
+        aria-invalid={!!error}
+        onChange={(e) => setValue(e.target.value)}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          // 칸 이동 처리기(표)로 올라가지 않게 한다.
+          e.stopPropagation()
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return
+          switch (e.key) {
+            case "Enter":
+              e.preventDefault()
+              commit(null)
+              break
+            case "Escape":
+              e.preventDefault()
+              finish(onCancel)
+              break
+            case "ArrowUp":
+            case "ArrowDown":
+              e.preventDefault()
+              commit({ dr: e.key === "ArrowUp" ? -1 : 1, dc: 0 })
+              break
+            case "Tab":
+              e.preventDefault()
+              commit({ dr: 0, dc: e.shiftKey ? -1 : 1 })
+              break
+          }
+        }}
+        onBlur={() => {
+          if (done.current) return
+          if (error) finish(onCancel)
+          else finish(() => onCommit(value, null))
+        }}
+        className={cn(
+          "h-7 w-full min-w-0 rounded-md bg-background px-1.5 text-table text-foreground",
+          "outline-1 -outline-offset-1 outline-ring ring-2 ring-ring/20",
+          "aria-invalid:outline-destructive aria-invalid:ring-destructive/20",
+        )}
+      />
+      {error && <CellBubble anchor={ref} tone="danger" text={error} />}
+    </>
+  )
+}
+
+/** 칸 바로 아래에 뜨는 짧은 말풍선(오류, 고칠 수 없는 이유). */
+export function CellBubble({ anchor, text, tone = "neutral" }: { anchor: React.RefObject<Element | null>; text: string; tone?: "neutral" | "danger" }) {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const r = anchor.current?.getBoundingClientRect()
+    if (!r) return
+    const below = r.bottom + 4
+    setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 296)), top: below + 32 > window.innerHeight ? r.top - 32 : below })
+  }, [anchor, text])
+  if (!pos) return null
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      style={pos}
+      className={cn(
+        "pointer-events-none fixed z-[10003] max-w-72 rounded-md border bg-background px-2 py-1 text-label",
+        tone === "danger" ? "border-danger-line text-danger-fg" : "text-muted-foreground",
+      )}
+    >
+      {text}
+    </div>
+  )
+}
