@@ -35,7 +35,7 @@ import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
 import { ErpSearch } from "@/bridge/erp-search"
-import { activeView, currentState, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
+import { activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
@@ -812,6 +812,51 @@ function hookReturn() {
   if ((document as Document & { wasDiscarded?: boolean }).wasDiscarded) diag("메모리 절약으로 버려졌다 다시 읽은 탭")
 }
 
+// ---- ERP가 지금 화면을 열지 않았을 때 ------------------------------------------------
+//
+// 페이지를 다시 읽은 뒤(자리를 비운 사이 등) ERP가 주소의 화면을 탭으로 열지 않아 본문이 빈 채 멈추는 일이 있었다
+// (ERP 탭 줄도 비어 있음, 2026-12-08 실제 탭에서 9분 넘게). ERP 탭 줄을 숨겼으니 사용자가 고칠 길이 없다.
+// 화면 이름은 있는데 그 탭 화면이 기다린 시간 넘게 없으면 ERP 왼쪽 메뉴의 그 화면 링크를 대신 눌러 연다
+// (사용자가 메뉴를 누른 것과 같다). 평소 ERP는 읽은 뒤 0.4~0.6초 안에 화면을 여므로, 읽은 직후에는 BOOT_WAIT,
+// 그 뒤에는 MISSING_WAIT을 기다린다. 되풀이하지 않게 REOPEN_COOLDOWN 동안은 다시 누르지 않고, 한 화면에 REOPEN_MAX번까지만.
+const BOOT_WAIT = 4000
+const MISSING_WAIT = 1500
+const REOPEN_COOLDOWN = 15000
+const REOPEN_MAX = 2
+const bootAt = Date.now()
+let viewSeen = false
+let missingSince = 0
+let missingTimer = 0
+let lastReopen = 0
+const reopened = new Map<string, number>()
+
+function reopenMissingView() {
+  const st = currentState().name
+  if (!viewSeen && st && hasErpView(st)) {
+    viewSeen = true
+    diag(`ERP 화면 생김 +${((Date.now() - bootAt) / 1000).toFixed(1)}초 ${st}`)
+  }
+  if (!shellOn || document.hidden || !st.startsWith("main.") || transitioning() || hasErpView(st)) {
+    missingSince = 0
+    return
+  }
+  const link = menuLinkFor(st)
+  if (!link || (reopened.get(st) ?? 0) >= REOPEN_MAX) return
+  const now = Date.now()
+  if (!missingSince) missingSince = now
+  const wait = viewSeen ? MISSING_WAIT : Math.max(MISSING_WAIT, BOOT_WAIT - (missingSince - bootAt))
+  if (now - missingSince < wait || now - lastReopen < REOPEN_COOLDOWN) {
+    // DOM 변화가 없어도 기다린 뒤 다시 본다.
+    if (!missingTimer) missingTimer = window.setTimeout(() => ((missingTimer = 0), scheduleEvaluate()), Math.max(300, wait - (now - missingSince)))
+    return
+  }
+  missingSince = 0
+  lastReopen = now
+  reopened.set(st, (reopened.get(st) ?? 0) + 1)
+  diag(`ERP가 ${st} 화면을 열지 않아 메뉴 링크로 다시 엶`)
+  link.click()
+}
+
 /** 고정 틀과 화면마다 붙인 표를 지금 상태에 맞춘다(원래 표 보기·수정 모드를 바꿀 때). */
 function refreshAll() {
   try {
@@ -954,6 +999,11 @@ function scheduleEvaluate(now = false) {
     } catch {
       uncloakAll()
     }
+    try {
+      reopenMissingView()
+    } catch (e) {
+      diag(`화면 다시 열기 오류 ${String(e)}`)
+    }
     // 가린 화면이 남아 있으면 DOM 변화가 없어도 다시 본다(늦은 화면을 CLOAK_MAX 뒤에 보이도록).
     if (cloaks.size || (frame && (!frame.search || !frame.grid))) scheduleEvaluate()
   }, delay)
@@ -978,7 +1028,7 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
   window.addEventListener("hashchange", () => scheduleEvaluate())
   hookReturn()
-  diag(`시작 ${location.hash}`)
+  diag(`시작 ${location.hash}${document.hidden ? " (숨은 탭에서 읽힘)" : ""}`)
   // 저장하지 않은 수정이 있으면 새로고침·창 닫기 전에 묻는다. (화면 이동은 막지 않고, 돌아오면 sessionStorage에서 되살린다)
   window.addEventListener("beforeunload", (e) => {
     if (editStore.size) e.preventDefault()
