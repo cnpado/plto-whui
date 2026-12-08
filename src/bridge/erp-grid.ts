@@ -264,6 +264,15 @@ export class ErpGrid {
     }
   }
 
+  /** 글자 안의 {{ 식 }}을 그 행 기준 값으로 바꾼다(예: 택배사 열의 「{{row.entity.carr_name}}」). */
+  interpolate(text: string, row: ErpRow): string {
+    if (!text.includes("{{")) return text
+    return text.replace(/\{\{(.+?)\}\}/g, (_, expr: string) => {
+      const v = this.evaluate(expr, row)
+      return v == null ? "" : String(v)
+    })
+  }
+
   // ---- 쓰기: 모두 ERP 자신의 API·식을 Angular digest 안에서 실행 ----------------
 
   private apply(fn: () => void) {

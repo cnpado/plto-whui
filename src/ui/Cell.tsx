@@ -86,10 +86,7 @@ function activeClasses(v: unknown): string[] {
 }
 
 function interpolate(s: string, { grid, row }: Ctx): string {
-  return s.replace(/\{\{(.+?)\}\}/g, (_, expr: string) => {
-    const v = grid.evaluate(expr, row)
-    return v == null ? "" : String(v)
-  })
+  return grid.interpolate(s, row)
 }
 
 function safeSrc(src: string): boolean {
@@ -99,7 +96,8 @@ function safeSrc(src: string): boolean {
 function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {
   return nodes.map((n, i) => {
     const key = `${prefix}${i}`
-    if (n.t === "text") return cleanText(n.v)
+    // 글자 안의 {{ 식 }}도 값으로 바꾼다(ng-bind 대신 글자에 식을 쓴 템플릿).
+    if (n.t === "text") return cleanText(interpolate(n.v, ctx))
     return renderEl(n, ctx, key)
   })
 }
@@ -175,7 +173,7 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     if (!classes.some((c) => c.includes("dot"))) return null
     el = <span key={key} className={cn("inline-block size-2 rounded-full align-middle", toneDot[tone ?? "muted"])} />
   } else if (classes.includes("label") || classes.includes("badge")) {
-    const t = statusTone(ctx, textOf(n.children), tone)
+    const t = statusTone(ctx, interpolate(textOf(n.children), ctx), tone)
     el = (
       <Badge key={key} variant="outline" className={cn("h-5 rounded px-1.5 text-caption font-medium", t && toneBadge[t])}>
         {children}

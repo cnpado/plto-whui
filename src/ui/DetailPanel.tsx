@@ -29,7 +29,7 @@ const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
 /** 값이 비었는지: 템플릿이 있으면 그 글자, 없으면 cellFilter를 적용한 값. 주소 템플릿에 우편번호가 들어 있어 우편번호 줄은 따로 두지 않는다. */
 function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
   const tpl = grid.cellTemplate(row, key)
-  const text = tpl !== null ? textOf(parseTemplate(tpl)) : grid.plainValue(row, grid.fieldColumn(key))
+  const text = tpl !== null ? grid.interpolate(textOf(parseTemplate(tpl)), row) : grid.plainValue(row, grid.fieldColumn(key))
   const s = cleanText(text).trim()
   // 할인금액·배송비처럼 0이면 볼 게 없는 값도 비운 것으로 본다.
   return s === "" || s === "-" || /^0+(\.0+)?$/.test(s.replace(/,/g, ""))
