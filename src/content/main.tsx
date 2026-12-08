@@ -43,6 +43,7 @@ import { toolbarRow } from "@/bridge/erp-toolbar"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
+import { diag } from "@/lib/diag"
 
 const HOST_CLASS = "whui-table-host"
 const PREF_KEY = "whui:show-original"
@@ -642,6 +643,7 @@ let stateHooked = false
 function hookStateEvents() {
   if (stateHooked) return
   stateHooked = onStateChange((phase, to) => {
+    diag(phase === "start" ? `화면 전환 시작 ${to}` : `화면 전환 끝 ${currentState().name}`)
     pendingTarget = phase === "start" ? to : null
     // 전환 중 표시: 틀 밖 화면 사이에서 옛 화면이 사라지고 새 화면이 오기 전에도 자리표시를 보인다(skeleton.ts).
     if (phase === "start") html.setAttribute("data-whui-switching", "")
@@ -700,6 +702,7 @@ function evaluateFrame(starting = false) {
     f = { ...f, view: null, search: null, grid: null, wrapper: null }
   }
   if (v && !f.view) {
+    diag(`틀: 화면 붙임 ${target}`)
     v.setAttribute("data-whui-view", "on")
     f = { ...f, view: v }
   }
@@ -717,6 +720,7 @@ function evaluateFrame(starting = false) {
     if (w && !f.grid) {
       const r = ErpGrid.attach(w)
       if (r.ok) {
+        diag(`틀: 표 붙임 ${target}`)
         classify(r.grid, w)
         f = { ...f, grid: r.grid, wrapper: w, gridKey: ++keySeq }
         // ERP가 (보이지 않는) 표 높이를 다시 재게 한다.
@@ -739,6 +743,73 @@ function evaluateFrame(starting = false) {
   if (f.original !== original) f = { ...f, original }
   html.setAttribute("data-whui-frame", original ? "original" : "on")
   setFrame(f)
+}
+
+// ---- 자리를 비웠다 돌아왔을 때 ------------------------------------------------------
+//
+// 탭이 오래 숨어 있다가(자리 비움·화면 잠금·다른 창) 돌아오면 빈 화면으로 남는 일이 있었다. 다른 화면에 다녀오면 나았으므로
+// 우리 쪽 붙이기(틀·새 표·머리말)가 낡은 것으로 본다. 돌아오면 바로 다시 살피고,
+// 붙인 것이 문서에서 떨어졌거나 화면과 어긋나면 화면을 바꿀 때처럼 새로 붙인다.
+// 오래(AWAY_MS) 숨어 있었으면 어긋남이 안 보여도 새로 붙인다(스크롤 위치만 처음으로 돌아간다).
+const AWAY_MS = 10 * 60 * 1000
+let hiddenAt = 0
+
+/** 붙인 것이 지금 화면과 맞는지. 맞지 않는 까닭을 돌려준다(맞으면 ""). */
+function bindingProblem(): string {
+  if (frame) {
+    const st = currentState().name
+    if (!frameMount?.host.isConnected) return "틀 호스트가 문서에 없음"
+    if (!frameMount.host.shadowRoot?.querySelector("div > *")) return "틀이 비어 있음"
+    if (FRAME_STATES.has(st) && frame.state !== st) return `틀 화면(${frame.state})과 지금 화면(${st})이 다름`
+    if (frame.view && (!frame.view.isConnected || activeView() !== frame.view)) return "틀이 붙은 ERP 화면이 바뀜"
+    if (frame.search && !frame.search.lc.isConnected) return "검색바가 문서에 없음"
+    if (frame.grid && !frame.grid.gridEl.isConnected) return "표가 문서에 없음"
+    if (FRAME_STATES.has(st) && (!frame.search || !frame.grid) && activeView()) return "틀이 아직 다 붙지 않음"
+  }
+  for (const m of mounts.values()) if (!m.host.isConnected || !m.wrapper.isConnected) return "새 표가 문서에서 떨어짐"
+  for (const h of headers.values()) if (!h.host.isConnected || !h.view.isConnected) return "머리말이 문서에서 떨어짐"
+  return ""
+}
+
+/** 틀·새 표·머리말을 내려놓고 화면을 바꿀 때처럼 새로 붙인다. */
+function rebuildAll(reason: string) {
+  diag(`새로 붙임: ${reason}`)
+  try {
+    if (frame) {
+      const state = frame.state
+      releaseFrame(frame)
+      setFrame(freshFrame(state))
+    }
+    for (const m of [...mounts.values()]) unmount(m)
+    headers.forEach(unmountHeader)
+  } catch (e) {
+    diag(`새로 붙이기 오류 ${String(e)}`)
+  }
+  scheduleEvaluate(true)
+}
+
+function onReturn(how: string) {
+  const away = hiddenAt ? Date.now() - hiddenAt : 0
+  hiddenAt = 0
+  const problem = bindingProblem()
+  diag(`돌아옴(${how}) ${Math.round(away / 1000)}초 숨음${problem ? ` · ${problem}` : ""}`)
+  if (problem) rebuildAll(problem)
+  else if (away >= AWAY_MS) rebuildAll("오래 비움")
+  else scheduleEvaluate(true)
+}
+
+function hookReturn() {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      hiddenAt = Date.now()
+      diag("탭 숨음")
+    } else onReturn("탭 보임")
+  })
+  // 메모리 절약으로 멈췄다 풀린 탭, 뒤로 가기 캐시에서 돌아온 화면, 네트워크가 다시 붙었을 때.
+  document.addEventListener("resume", () => onReturn("멈춤 풀림"))
+  window.addEventListener("pageshow", (e) => e.persisted && onReturn("캐시에서 돌아옴"))
+  window.addEventListener("online", () => onReturn("네트워크 다시 연결"))
+  if ((document as Document & { wasDiscarded?: boolean }).wasDiscarded) diag("메모리 절약으로 버려졌다 다시 읽은 탭")
 }
 
 /** 고정 틀과 화면마다 붙인 표를 지금 상태에 맞춘다(원래 표 보기·수정 모드를 바꿀 때). */
@@ -840,9 +911,9 @@ function uncloakAll() {
 
 let timer = 0
 let timerAt = 0
-function scheduleEvaluate() {
-  // 가린 화면이 있으면 바로바로 다시 본다(가린 시간을 줄인다).
-  const delay = cloaks.size || (frame && (!frame.search || !frame.grid)) ? 30 : 150
+function scheduleEvaluate(now = false) {
+  // 가린 화면이 있으면 바로바로 다시 본다(가린 시간을 줄인다). 돌아왔을 때(now)는 곧바로.
+  const delay = now ? 0 : cloaks.size || (frame && (!frame.search || !frame.grid)) ? 30 : 150
   const at = performance.now() + delay
   if (timer) {
     if (timerAt <= at) return
@@ -857,6 +928,7 @@ function scheduleEvaluate() {
       // 틀에서 오류가 나면 ERP 원래 틀로 돌린다(표는 따로 판단).
       headers.forEach(unmountHeader)
       html.removeAttribute("data-whui-shell")
+      diag(`틀 오류 ${String(e)}`)
       console.warn("[whui] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
     }
     try {
@@ -864,6 +936,7 @@ function scheduleEvaluate() {
     } catch (e) {
       frameBroken = true
       teardownFrame()
+      diag(`고정 틀 오류 ${String(e)}`)
       console.warn("[whui] 고정 틀을 내리고 화면마다 붙이는 방식으로 되돌렸습니다.", e)
     }
     try {
@@ -873,6 +946,7 @@ function scheduleEvaluate() {
       for (const m of [...mounts.values()]) unmount(m)
       html.removeAttribute("data-whui")
       setStatus("off:error")
+      diag(`새 표 오류 ${String(e)}`)
       console.warn("[whui] 새 표를 내리고 ERP 표로 되돌렸습니다.", e)
     }
     try {
@@ -902,7 +976,9 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
     }
     scheduleEvaluate()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
-  window.addEventListener("hashchange", scheduleEvaluate)
+  window.addEventListener("hashchange", () => scheduleEvaluate())
+  hookReturn()
+  diag(`시작 ${location.hash}`)
   // 저장하지 않은 수정이 있으면 새로고침·창 닫기 전에 묻는다. (화면 이동은 막지 않고, 돌아오면 sessionStorage에서 되살린다)
   window.addEventListener("beforeunload", (e) => {
     if (editStore.size) e.preventDefault()
