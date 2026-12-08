@@ -65,9 +65,10 @@ function ensureGlobalStyle() {
   style.id = "pa-ux-global"
   // 1) Tailwind의 @property 등록은 Shadow DOM 안에서 무시되므로 문서에 한 번 등록한다(--tw-* 변수만).
   // 2) 새 표가 켜졌을 때 ERP 표를 화면 밖으로 옮긴다. 크기를 유지해 ERP 동작(렌더·선택·페이지)은 그대로 돈다.
+  //    fixed로 둔다: absolute면 행이 많을 때 ERP 표 높이만큼 문서가 길어져 표 밖에 스크롤이 생긴다.
   style.textContent = `${propertyCss}
 html[data-pa-ux="on"] #${WRAPPER_ID} {
-  position: absolute !important; left: -100000px !important; top: 0 !important;
+  position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
 ${shellCss()}`
@@ -244,8 +245,10 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
     </StrictMode>,
   )
   // ERP는 창 크기에 맞춰 .ui-grid 높이를 다시 계산한다. 새 표 높이를 그 값에 맞춘다.
+  // 위쪽 머리말 높이가 바뀌면(상세검색·상태 줄 등, Shadow DOM 안이라 MutationObserver에 안 잡힘) 문서 높이가 바뀌므로 body도 본다.
   const ro = new ResizeObserver(() => syncHeight())
   ro.observe(grid.gridEl)
+  ro.observe(document.body)
   const onResize = () => syncHeight()
   window.addEventListener("resize", onResize)
   mounted = { wrapper, host, root, grid, ro, onResize }
@@ -268,12 +271,14 @@ function syncHeight() {
   const { host, grid } = mounted
   const original = wantsOriginal(grid)
   let h = grid.gridEl.offsetHeight || parseInt(grid.gridEl.style.height, 10) || 600
-  // 새 화면 틀에서는 표 카드를 화면 아래(12px 여백)까지 채운다. 새 표는 자기 스크롤을 쓰므로 ERP 표 높이와 달라도 된다.
+  // 새 화면 틀에서는 작업 영역(표 + 상세 패널)이 행 수와 관계없이 화면 아래(카드 아래 12px 여백)까지 늘 채운다.
+  // 새 표는 자기 스크롤을 쓰므로 ERP 표 높이와 달라도 된다. 문서 기준 위치로 재서 페이지가 스크롤돼 있어도 같다.
   if (!original && html.getAttribute("data-pa-ux-shell") === "on") {
-    const top = host.getBoundingClientRect().top
-    if (top > 0) h = Math.max(320, Math.floor(window.innerHeight - top - 13))
+    const top = host.getBoundingClientRect().top + window.scrollY
+    h = Math.max(320, Math.floor(window.innerHeight - top - 13))
   }
-  host.style.height = original ? "" : `${h}px`
+  const next = original ? "" : `${h}px`
+  if (host.style.height !== next) host.style.height = next
   host.style.marginBottom = original ? "8px" : ""
 }
 

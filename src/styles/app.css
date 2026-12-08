@@ -200,10 +200,11 @@
     @apply border-border outline-ring/50;
   }
   /* 호스트 요소는 ERP 문서에 있어 ERP CSS(예: font-family: playauto)가 :host보다 앞선다.
-     !important를 붙여야 Shadow DOM 쪽 값이 이긴다(안쪽 요소는 호스트에서 글꼴·자간을 물려받는다). */
+     안쪽으로 물려받는 글자 속성만 !important로 이긴다(안쪽 요소는 호스트에서 글꼴·자간을 물려받는다).
+     all·display에는 붙이지 않는다: 붙이면 호스트에 직접 넣는 높이(style.height)와 hidden 속성을 덮어 쓴다. */
   :host {
-    all: initial !important;
-    display: block !important;
+    all: initial;
+    display: block;
     font-family: var(--font-sans) !important;
     font-size: var(--text-table) !important;
     line-height: var(--text-table--line-height) !important;
