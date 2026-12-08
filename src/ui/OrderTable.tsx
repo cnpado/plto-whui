@@ -382,6 +382,18 @@ export function OrderTable({
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
 
+  // 아래에 떠 있는 수정 안내 줄: 표를 밀지 않고 겹친다. 그 높이만큼 표 끝에 빈자리를 두어 마지막 행도 줄 위로 올릴 수 있게 한다.
+  const [barSpace, setBarSpace] = useState(0)
+  // 가로 스크롤 막대 높이(안내 줄을 그 위에 띄운다)
+  const [scrollbarH, setScrollbarH] = useState(0)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setScrollbarH(Math.max(0, el.offsetHeight - el.clientHeight)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   // 페이지가 바뀌면 맨 위로.
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
@@ -458,7 +470,7 @@ export function OrderTable({
     const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 36
     const top = idx * ROW_H
     if (top < el.scrollTop) el.scrollTop = top
-    else if (headH + top + ROW_H > el.scrollTop + el.clientHeight) el.scrollTop = headH + top + ROW_H - el.clientHeight
+    else if (headH + top + ROW_H > el.scrollTop + el.clientHeight - barSpace) el.scrollTop = headH + top + ROW_H - el.clientHeight + barSpace
     const col = table.getColumn(colId)
     if (!col || col.getIsPinned()) return
     const pinnedW = table.getLeftTotalSize()
@@ -611,9 +623,8 @@ export function OrderTable({
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar grid={grid} snap={snap} onShowOriginal={onShowOriginal} onOpenDetail={detailCollapsed ? onOpenDetail : undefined} />
 
-      <EditBar grid={grid} store={store} currentEntities={currentEntities} />
-
-      {/* 가운데: 표 */}
+      {/* 가운데: 표(수정 안내 줄은 표 아래쪽에 겹쳐 뜬다) */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <ContextMenu modal={false} onOpenChange={(open) => !open && setMenu(null)}>
       <ContextMenuTrigger asChild>
       <div
@@ -742,9 +753,9 @@ export function OrderTable({
                 </TableRow>
               )
             })}
-            {padBottom > 0 && (
+            {padBottom + barSpace > 0 && (
               <tr aria-hidden>
-                <td style={{ height: padBottom, padding: 0 }} colSpan={columns.length} />
+                <td style={{ height: padBottom + barSpace, padding: 0 }} colSpan={columns.length} />
               </tr>
             )}
           </TableBody>
@@ -766,6 +777,9 @@ export function OrderTable({
         onShowOriginal={onShowOriginal}
       />
       </ContextMenu>
+
+      <EditBar grid={grid} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />
+      </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}
 

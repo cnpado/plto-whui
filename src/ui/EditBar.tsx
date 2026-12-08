@@ -1,9 +1,9 @@
 /*
  * 고친 내용 안내 줄과 저장 확인 창.
- * 고친 칸이 있으면 표 위에 「수정 N칸 · 주문 M건 [모두 되돌리기] [저장…]」을 보이고,
+ * 고친 칸이 있으면 표 아래쪽 가운데에 떠 있는 줄로 「수정 N칸 · 주문 M건 [모두 되돌리기] [저장…]」을 보이고(표를 밀지 않고 겹친다),
  * 저장 전에 주문별 「항목: 전 → 후」 목록과 검사 결과를 보여 준 뒤 ERP 저장 함수로 보낸다.
  */
-import { useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Undo2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,44 @@ import { EDIT_FIELDS, type EditKey, type EditStore } from "@/bridge/order-edit"
 
 type Result = { kind: "ok"; count: number } | { kind: "error"; message: string } | null
 
-export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store: EditStore; currentEntities: () => Map<string, Record<string, unknown>> }) {
+/** 표 아래쪽에 겹쳐 뜨는 줄. 자기 높이에 띄운 거리를 더한 값을 onSpace로 알려 표가 그만큼 빈자리를 두게 한다. */
+function FloatingBar({ bottom, onSpace, className, children }: { bottom: number; onSpace: (px: number) => void; className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const report = () => onSpace(el.offsetHeight + bottom + 8)
+    report()
+    const ro = new ResizeObserver(report)
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      onSpace(0)
+    }
+  }, [bottom, onSpace])
+  return (
+    <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3" style={{ bottom }}>
+      <div ref={ref} role="status" className={cn("pointer-events-auto flex min-h-10 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border py-1 pr-1.5 pl-3", className)}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function EditBar({
+  grid,
+  store,
+  currentEntities,
+  bottom,
+  onSpace,
+}: {
+  grid: ErpGrid
+  store: EditStore
+  currentEntities: () => Map<string, Record<string, unknown>>
+  /** 표 영역 아래에서 띄울 거리(px) */
+  bottom: number
+  onSpace: (px: number) => void
+}) {
   useSyncExternalStore(store.subscribe, store.getVersion)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -23,12 +60,12 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
   if (!store.size) {
     if (result?.kind === "ok")
       return (
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-success-bg px-3 text-success-fg">
+        <FloatingBar bottom={bottom} onSpace={onSpace} className="border-success-line bg-success-bg text-success-fg">
           <CheckCircle2 className="size-4" /> 주문 {result.count}건을 저장했습니다. 주문 상태가 그사이 바뀐 건은 ERP가 반영하지 않습니다(로그에서 확인).
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setResult(null)}>
+          <Button variant="ghost" size="sm" onClick={() => setResult(null)}>
             닫기
           </Button>
-        </div>
+        </FloatingBar>
       )
     return null
   }
@@ -54,13 +91,13 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
 
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-warning-line bg-warning-bg px-3 text-warning-fg">
+      <FloatingBar bottom={bottom} onSpace={onSpace} className="border-warning-line bg-warning-bg text-warning-fg">
         <span className="size-2 rounded-full bg-warning" />
         <span>
           저장하지 않은 수정 <b className="font-semibold">{store.cellCount()}</b>칸 · 주문 <b className="font-semibold">{store.size}</b>건
         </span>
         {unsupported && <span className="text-destructive">· 저장할 수 없음: {unsupported}</span>}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-2 flex items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
@@ -75,7 +112,7 @@ export function EditBar({ grid, store, currentEntities }: { grid: ErpGrid; store
             저장…
           </Button>
         </div>
-      </div>
+      </FloatingBar>
       {open && (
         <SaveDialog
           store={store}
