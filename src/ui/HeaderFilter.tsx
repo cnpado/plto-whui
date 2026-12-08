@@ -4,7 +4,8 @@
  * - 값은 ERP 검색바에 쓰고 ERP 검색으로 다시 불러온다(erp-search). 그래서 전체선택·엑셀·일괄 작업·페이지 수가 화면과 같다.
  * - 여러 개 고르기(쇼핑몰): 체크박스로 고르고 「적용」. 항목에 마우스를 올리면 나오는 「이것만」은 바로 검색한다.
  * - 하나 고르기(배송처·매칭 여부 등): 누르면 바로 검색한다.
- * - 쇼핑몰: 결과가 한 페이지에 다 들어오면 여러 개 고르기 + 건수(0건은 흐리게, 맨 아래로).
+ * - 쇼핑몰: 하나는 ERP 상세검색 쇼핑몰 칸, 둘 이상은 멀티검색 칸에 넣는다(erp-search).
+ *   결과가 한 페이지에 다 들어오면 여러 개 고르기 + 건수(0건은 흐리게, 맨 아래로).
  *   한 페이지를 넘으면 건수를 셀 수 없으므로 하나 고르기 검색(고르면 지금 기간·조건에 그 쇼핑몰로 바로 검색)으로 바뀐다.
  *   어느 쪽인지는 쇼핑몰 필터를 걸기 전 결과로 정한다(OrderTable).
  */
@@ -130,6 +131,7 @@ function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (valu
         </button>
       ))}
     </div>
+    {filter.note && <p className="border-t px-3 py-1.5 text-caption text-muted-foreground">{filter.note}</p>}
     </div>
   )
 }

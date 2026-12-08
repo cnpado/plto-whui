@@ -82,13 +82,17 @@ export interface HeaderFilter {
   multi: boolean
   options: FilterOption[]
   selected: string[]
+  /** 고르는 창 아래에 붙이는 안내(예: 쇼핑몰을 하나만 고를 수 있는 까닭) */
+  note?: string
 }
 
 /*
- * 열 머리 필터로 옮기는 ERP 상세검색 항목.
- * - 쇼핑몰(계정)은 ERP 「멀티검색」 칸(multi_type·multi_search_word)을 쓴다. 이 칸은 배송처·매입처·태그·코드 여러 개 찾기와
- *   한 벌뿐이라 한 번에 하나만 쓸 수 있다. 가장 자주 거르는 쇼핑몰이 이 칸을 쓰고, 나머지는 하나 고르기 항목(searchDetail)을 쓴다.
- * - 고를 값 목록·이름은 실행할 때 ERP 화면의 항목에서 읽는다. ERP가 항목을 빼거나 값이 없으면 그 열의 필터만 사라진다.
+ * 열 머리 필터로 옮기는 ERP 상세검색 항목. 모두 ERP 상세검색의 하나 고르기 칸(searchDetail)에 값을 넣는다.
+ * - 쇼핑몰(계정)은 상세검색의 「쇼핑몰 선택」(shop_cd)과 「쇼핑몰(ID)」(shop_id) 칸에 넣는다.
+ *   이 칸은 하나만 고를 수 있어서, 둘 이상 고를 때만 ERP 「멀티검색」 칸(multi_type: shop)을 빌린다.
+ *   멀티검색 칸은 코드·주문번호 여러 개 찾기와 한 벌뿐이라, 사용자가 그 칸을 쓰고 있으면 쇼핑몰은 하나만 고른다.
+ * - 열이 없는 항목(메모)은 도구 줄의 「+ 필터」에서 건다. 숨긴 열의 필터도 같다.
+ * - 고를 값 목록·이름은 실행할 때 ERP 화면의 항목에서 읽는다. ERP가 항목을 빼거나 값이 없으면 그 필터만 사라진다.
  */
 type FilterDef = { id: string; column: string; label: string } & ({ kind: "shop" } | { kind: "detail"; field: string })
 const FILTER_DEFS: FilterDef[] = [
@@ -100,8 +104,17 @@ const FILTER_DEFS: FilterDef[] = [
   { id: "delay", column: "ship_delay_yn", label: "배송지연", kind: "detail", field: "delay_status" },
   { id: "bundle", column: "multi_bundle_yn", label: "묶음주문", kind: "detail", field: "multi_bundle_yn" },
   { id: "tag", column: "tag_pack", label: "사용자태그", kind: "detail", field: "tag_yn" },
+  { id: "gift", column: "ord_bundle_gift_terms_prod", label: "규칙사은품", kind: "detail", field: "gift_prod_use_yn" },
+  { id: "shipser", column: "ship_ser_name", label: "배송속성", kind: "detail", field: "ship_ser_yn" },
+  { id: "memo", column: "memo_yn", label: "메모", kind: "detail", field: "memo_yn" },
 ]
 const SHOP_MULTI = "multi_shop_id"
+/** 상세검색의 쇼핑몰 칸(코드)과 쇼핑몰(ID) 칸(값은 「코드|ID」) */
+const SHOP_CD = "shop_cd"
+const SHOP_ID = "shop_id"
+/** 쇼핑몰 필터 값: 표 행의 shop_cd·shop_id로 만든 「코드|ID」(건수 세기와 같은 열쇠) */
+const shopValue = (o: Any) => `${o.shop_cd}|${o.shop_id ?? ""}`
+const hasWords = (v: unknown) => (Array.isArray(v) ? v.length > 0 : String(v ?? "").trim() !== "")
 
 export const DATE_PRESETS: { key: string; label: string }[] = [
   { key: "TODAY", label: "오늘" },
@@ -238,6 +251,8 @@ export class ErpSearch {
       f.multi_type,
       JSON.stringify(f.multi_search_word ?? ""),
       this.iso.selectedShopType,
+      f.shop_cd,
+      f.shop_id,
       ...FILTER_DEFS.map((d) => (d.kind === "detail" ? f[d.field] : "")),
     ].join("|")
     return k
@@ -327,20 +342,30 @@ export class ErpSearch {
     const out: HeaderFilter[] = []
     for (const d of FILTER_DEFS) {
       if (d.kind === "shop") {
-        const row = this.multiRow(SHOP_MULTI)
-        if (!row) continue
-        const options = this.listOf(row).map((o: Any) => ({
-          // ERP 화면의 멀티검색 목록과 같은 값(shop_cd|shop_id)
-          value: `${o.shop_cd}|${o.shop_id}`,
+        const accounts = this.shopAccounts()
+        if (!accounts.length) continue
+        const options = accounts.map((o: Any) => ({
+          value: shopValue(o),
           label: String(o.shop_name ?? ""),
           sub: o.shop_id ? String(o.shop_id) : "직접입력",
         }))
-        const words = f.multi_type === "shop" && Array.isArray(f.multi_search_word) ? f.multi_search_word : []
-        if (options.length) out.push({ id: d.id, column: d.column, label: d.label, multi: true, options, selected: words.map((w: Any) => `${w.code}|${w.id}`) })
+        const busy = this.multiBusy()
+        out.push({
+          id: d.id,
+          column: d.column,
+          label: d.label,
+          multi: !busy,
+          options,
+          selected: this.shopSelected(accounts),
+          note: busy ? "상세검색의 여러 개 찾기를 쓰는 중이라 쇼핑몰은 하나만 고를 수 있습니다." : undefined,
+        })
       } else {
         const row = this.detailRow(d.field)
         if (!row) continue
-        const options = this.listOf(row).map((o: Any) => ({ value: String(o[row.item_value]), label: String(o[row.item_key] ?? "") }))
+        // 「전체」(빈 값)는 고르는 창이 따로 그린다.
+        const options = this.listOf(row)
+          .map((o: Any) => ({ value: String(o[row.item_value] ?? ""), label: String(o[row.item_key] ?? "") }))
+          .filter((o: FilterOption) => o.value !== "" && o.label !== "전체")
         const v = f[d.field]
         if (options.length) out.push({ id: d.id, column: d.column, label: d.label, multi: false, options, selected: v === "" || v == null ? [] : [String(v)] })
       }
@@ -354,7 +379,9 @@ export class ErpSearch {
    */
   baseKey(): string {
     const f = { ...(this.iso.searchForm ?? {}) }
-    if (f.multi_type === "shop" || !f.multi_search_word || (Array.isArray(f.multi_search_word) && !f.multi_search_word.length)) {
+    delete f.shop_cd
+    delete f.shop_id
+    if (f.multi_type === "shop" || !hasWords(f.multi_search_word)) {
       delete f.multi_type
       delete f.multi_search_word
     }
@@ -384,7 +411,6 @@ export class ErpSearch {
     const d = FILTER_DEFS.find((x) => x.id === id)
     const f = this.iso.searchForm
     if (!d || !f) return
-    const ss = this.searchScope()
     if (d.kind === "detail") {
       const v = values[0] ?? ""
       f[d.field] = v
@@ -392,16 +418,44 @@ export class ErpSearch {
       if (row) row.select_value = v
       return
     }
+    // 하나면(또는 멀티검색 칸이 이미 다른 찾기에 쓰이면) 상세검색 쇼핑몰 칸, 둘 이상이면 멀티검색 칸.
+    const many = values.length > 1 && !this.multiBusy()
+    this.writeShopSelect(many ? null : (values[0] ?? null))
+    if (many) this.writeShopMulti(values)
+    else this.releaseShopMulti()
+  }
+
+  /** 상세검색의 쇼핑몰 칸과 쇼핑몰(ID) 칸에 계정 하나를 넣는다. null은 비우기. */
+  private writeShopSelect(value: string | null) {
+    const f = this.iso.searchForm
+    const cdRow = this.detailRow(SHOP_CD)
+    const idRow = this.detailRow(SHOP_ID)
+    const acc = value ? this.shopAccounts().find((o: Any) => shopValue(o) === value) : null
+    const cd = acc ? String(acc[cdRow?.item_value ?? "shop_cd"] ?? acc.shop_cd ?? "") : ""
+    const id = acc ? String(acc[idRow?.item_value ?? "search_shop_id"] ?? value ?? "") : ""
+    f[SHOP_CD] = cd
+    f[SHOP_ID] = id
+    if (cdRow) cdRow.select_value = cd
+    if (idRow) idRow.select_value = id
+  }
+
+  /** 멀티검색 칸을 쇼핑몰 찾기로 쓰고 있었으면 원래 종류(코드 여러 개 찾기 등)로 돌린다. */
+  private releaseShopMulti() {
+    const f = this.iso.searchForm
+    if (f.multi_type !== "shop") return
+    const ss = this.searchScope()
+    // ERP의 종류 바꾸기 함수가 값·선택을 비운다.
+    const first = (this.iso.searchData?.search_multi_items ?? []).find((m: Any) => m.value !== "shop")
+    f.multi_type = this.prevMultiType ?? first?.value ?? ""
+    if (typeof ss?.changeMultiType === "function") ss.changeMultiType()
+    else f.multi_search_word = ""
+  }
+
+  /** 멀티검색 칸에 쇼핑몰 여러 개를 넣는다. */
+  private writeShopMulti(values: string[]) {
+    const f = this.iso.searchForm
+    const ss = this.searchScope()
     const row = this.multiRow(SHOP_MULTI)
-    if (!values.length) {
-      if (f.multi_type !== "shop") return
-      // 멀티검색 칸을 처음 값(코드 여러 개 찾기)으로 돌린다. ERP의 종류 바꾸기 함수가 값·선택을 비운다.
-      const first = (this.iso.searchData?.search_multi_items ?? []).find((m: Any) => m.value !== "shop")
-      f.multi_type = this.prevMultiType ?? first?.value ?? ""
-      if (typeof ss?.changeMultiType === "function") ss.changeMultiType()
-      else f.multi_search_word = ""
-      return
-    }
     if (f.multi_type !== "shop") {
       this.prevMultiType = f.multi_type
       f.multi_type = "shop"
@@ -421,6 +475,35 @@ export class ErpSearch {
   }
 
   private prevMultiType: string | null = null
+
+  /** 지금 화면(국내/해외 등)에서 고를 수 있는 쇼핑몰 계정. 상세검색 쇼핑몰(ID) 칸의 목록을 쇼핑몰 칸이 보이는 코드로 거른다. */
+  private shopAccounts(): Any[] {
+    const cdRow = this.detailRow(SHOP_CD)
+    const idRow = this.detailRow(SHOP_ID)
+    if (!cdRow || !idRow) return []
+    const codes = new Set(this.listOf(cdRow).map((o: Any) => String(o[cdRow.item_value])))
+    return (Array.isArray(idRow.item_list) ? idRow.item_list : []).filter((o: Any) => codes.has(String(o.shop_cd)))
+  }
+
+  /** 지금 걸린 쇼핑몰(멀티검색 칸 → 쇼핑몰(ID) 칸 → 쇼핑몰 칸만 고른 경우 그 쇼핑몰의 모든 계정 순). */
+  private shopSelected(accounts: Any[]): string[] {
+    const f = this.iso.searchForm ?? {}
+    if (f.multi_type === "shop" && Array.isArray(f.multi_search_word) && f.multi_search_word.length)
+      return f.multi_search_word.map((w: Any) => `${w.code}|${w.id}`)
+    const idRow = this.detailRow(SHOP_ID)
+    if (f[SHOP_ID]) {
+      const acc = accounts.find((o: Any) => String(o[idRow?.item_value ?? "search_shop_id"]) === String(f[SHOP_ID]))
+      return [acc ? shopValue(acc) : String(f[SHOP_ID])]
+    }
+    if (f[SHOP_CD]) return accounts.filter((o: Any) => String(o.shop_cd) === String(f[SHOP_CD])).map(shopValue)
+    return []
+  }
+
+  /** 멀티검색 칸을 쇼핑몰이 아닌 다른 찾기(코드·주문번호 여러 개 등)가 쓰고 있는지 */
+  private multiBusy(): boolean {
+    const f = this.iso.searchForm ?? {}
+    return f.multi_type !== "shop" && hasWords(f.multi_search_word)
+  }
 
   private detailRow(field: string): Any {
     const row = (this.iso.searchDetail ?? []).find((r: Any) => r.search_name === field)
