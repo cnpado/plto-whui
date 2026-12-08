@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>열 머리 필터 시안 · 상세검색 대조표</title>
+<style>
+@font-face{font-family:'Pretendard Variable';font-weight:45 920;src:url(../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations')}
+:root{--fg:#18181b;--muted:#f4f4f5;--mfg:#71717a;--sub:#a1a1aa;--border:#e4e4e7;--field:#f4f4f5;--fieldh:#e4e4e7;--brand:#3b82f6;--rowalt:#fafafa;--sel:#f0f0f1;
+--okbg:#ecfdf5;--okfg:#047857;--okline:#a7f3d0;--warnbg:#fffbeb;--warnfg:#b45309;--warnline:#fde68a;--dbg:#fef2f2;--dfg:#b91c1c;--dline:#fecaca}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;color:var(--fg);background:#f4f4f5;font-size:13px;line-height:18px;-webkit-font-smoothing:antialiased;padding:28px 28px 80px}
+h1{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.02em}
+.lead{color:var(--mfg);margin-top:4px;font-size:14px;line-height:20px;max-width:980px}
+h2{font-size:15px;line-height:22px;font-weight:700;letter-spacing:-.02em;margin:36px 0 4px}
+h2 small{font-weight:500;color:var(--mfg);font-size:13px;margin-left:8px}
+.note{color:var(--mfg);font-size:13px;margin-bottom:12px;max-width:980px}
+.note b{color:var(--fg);font-weight:600}
+ul.pts{margin:8px 0 0 18px;color:var(--fg);font-size:13px;line-height:20px;max-width:980px}
+ul.pts li{margin:2px 0}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ico.s{width:14px;height:14px}.ico.xs{width:12px;height:12px}
+
+/* 화면 틀 */
+.card{background:#fff;border:1px solid var(--border);border-radius:8px;overflow:visible;width:1180px;position:relative}
+.tb{display:flex;align-items:center;gap:8px;height:44px;padding:0 8px 0 12px;border-bottom:1px solid var(--border)}
+.tb .cnt{color:var(--mfg);white-space:nowrap}.tb .cnt b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.vsep{width:1px;height:16px;background:var(--border);margin:0 2px}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;font:500 13px/18px inherit;font-family:inherit;white-space:nowrap;border:1px solid transparent;background:none;color:var(--fg)}
+.btn.pri{background:#18181b;color:#fff}
+.btn.mut{color:var(--mfg)}
+.btn.xs{height:24px;padding:0 8px;font-size:12px}
+.fchip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 2px 0 8px;border-radius:6px;background:var(--field);white-space:nowrap;font-size:12px}
+.fchip span{color:var(--mfg)}
+.fchip b{font-weight:600}
+.fchip i{display:grid;place-items:center;width:20px;height:20px;border-radius:4px;color:var(--mfg)}
+
+table.t{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+.t th{height:36px;background:#fff;border-bottom:1px solid var(--border);text-align:left;padding:0 4px 0 8px;font-size:12px;font-weight:600;color:var(--mfg);white-space:nowrap}
+.t th .h{display:flex;align-items:center;gap:2px}
+.t th .h .lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fbtn{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;color:var(--sub)}
+.fbtn.on{color:var(--fg);background:var(--field)}
+.fbtn.open{outline:2px solid var(--brand);outline-offset:-2px;color:var(--fg)}
+.fbtn.on .ico{fill:currentColor}
+.t td{height:36px;border-bottom:1px solid var(--border);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t tr:nth-child(even) td{background:var(--rowalt)}
+.cb{width:16px;height:16px;border:1px solid #d4d4d8;border-radius:4px;display:inline-grid;place-items:center;background:#fff;vertical-align:middle;flex:none}
+.cb.on{background:#18181b;border-color:#18181b}
+.cb.on:after{content:'';width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.cb.mid{background:#18181b;border-color:#18181b}
+.cb.mid:after{content:'';width:8px;height:2px;background:#fff}
+.bd{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;border:1px solid;font-size:11px;font-weight:500}
+.bd.n{border-color:var(--border);background:var(--muted);color:var(--mfg)}
+.bd.ok{border-color:var(--okline);background:var(--okbg);color:var(--okfg)}
+.bd.w{border-color:var(--warnline);background:var(--warnbg);color:var(--warnfg)}
+.bd.d{border-color:var(--dline);background:var(--dbg);color:var(--dfg)}
+
+/* 팝오버 */
+.pop{position:absolute;background:#fff;border:1px solid var(--border);border-radius:8px;width:288px;z-index:5;display:flex;flex-direction:column}
+.pop.static{position:relative}
+.pop .sec{padding:6px}
+.pop .sec+.sec{border-top:1px solid var(--border)}
+.mi{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:5px;color:var(--fg)}
+.mi.hov{background:var(--muted)}
+.mi .ico{color:var(--mfg)}
+.mi .k{margin-left:auto;color:var(--sub);font-size:12px}
+.srch{display:flex;align-items:center;gap:6px;height:30px;margin:2px 2px 6px;padding:0 8px;border-radius:6px;background:var(--field);color:var(--sub)}
+.opt{display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 8px;border-radius:5px}
+.opt.hov{background:var(--muted)}
+.opt .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt .nm span{color:var(--mfg)}
+.opt .n{color:var(--mfg);font-variant-numeric:tabular-nums;font-size:12px}
+.opt .only{height:22px;padding:0 6px;border-radius:4px;font-size:12px;font-weight:500;color:var(--fg);background:#fff;border:1px solid var(--border)}
+.opt.all{font-weight:600}
+.list{max-height:none}
+.ft{display:flex;align-items:center;gap:6px;padding:8px}
+.ft .sp{flex:1}
+.rad{width:16px;height:16px;border:1px solid #d4d4d8;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+.rad.on{border-color:#18181b}.rad.on:after{content:'';width:8px;height:8px;border-radius:50%;background:#18181b}
+.dt{display:flex;gap:6px;padding:2px}
+.dt .in{flex:1;height:30px;border-radius:6px;background:var(--field);display:flex;align-items:center;padding:0 8px;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:2px 2px 4px}
+.chips b{font-weight:500;font-size:12px;height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:5px;background:var(--field)}
+.chips b.on{background:#18181b;color:#fff}
+
+.scene{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:var(--mfg);margin:8px 0 0;max-width:288px}
+.cap b{color:var(--fg)}
+.call{position:absolute;font-size:11px;font-weight:700;color:#fff;background:var(--brand);width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
+
+/* 대조표 */
+table.m{table-layout:fixed;border-collapse:separate;border-spacing:0;width:1180px;background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.m th{background:var(--rowalt);text-align:left;font-size:12px;font-weight:600;color:var(--mfg);padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.m td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top;line-height:18px}
+.m tr:last-child td{border-bottom:0}
+.m td code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--mfg);background:var(--muted);padding:1px 4px;border-radius:3px}
+.m tr.grp td{background:var(--muted);font-weight:700;font-size:12px;padding:6px 10px}
+.m td.c{font-weight:500}
+.m .hid{color:var(--sub);font-size:11px;margin-left:4px}
+.lvl{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap}
+.lvl:before{content:'';width:8px;height:8px;border-radius:50%}
+.lvl.h:before{background:#10b981}.lvl.m:before{background:#f59e0b}.lvl.l:before{background:#ef4444}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px;width:1180px;margin-bottom:12px}
+.legend div{color:var(--fg)}
+.q{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px;width:1180px}
+.q ol{margin-left:18px;line-height:22px}
+.q li span{color:var(--mfg)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="f" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="s" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+  <symbol id="dn" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.39-1.61M2 2l20 20"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="txt" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+</svg>
+
+<h1>열 머리 필터 시안</h1>
+<p class="lead">열 이름 옆 깔때기를 누르면 그 열의 값으로 거르는 창이 열립니다. 거르기는 플토 서버 검색으로 돌리므로, 전체선택·엑셀·일괄 작업·페이지 수가 화면과 같습니다. 걸린 필터는 도구 줄에 칩으로 늘 보입니다. 아래 데이터는 모두 가짜입니다.</p>
+
+<h2>장면 1 · 쇼핑몰(계정) 열 필터 <small>칩은 도구 줄 안에 들어가 표를 밀지 않음</small></h2>
+<div class="card" style="height:560px">
+  <div class="tb">
+    <span class="cnt">선택 <b>0</b> / <b>137</b>건</span>
+    <span class="vsep"></span>
+    <span class="fchip"><span>쇼핑몰(계정)</span><b>쿠팡 외 1</b><i><svg class="ico xs"><use href="#x"/></svg></i></span>
+    <span class="fchip"><span>매칭</span><b>안 됨</b><i><svg class="ico xs"><use href="#x"/></svg></i></span>
+    <button class="btn xs mut">모두 해제</button>
+    <span class="sp"></span>
+    <button class="btn mut"><svg class="ico s"><use href="#eye"/></svg>원래 표</button>
+  </div>
+  <table class="t">
+    <colgroup><col style="width:40px"><col style="width:96px"><col style="width:170px"><col style="width:150px"><col style="width:150px"><col style="width:270px"><col style="width:100px"><col style="width:96px"><col></colgroup>
+    <thead><tr>
+      <th><span class="cb"></span></th>
+      <th><div class="h"><span class="lb">주문상태</span><span class="fbtn"><svg class="ico xs"><use href="#f"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">쇼핑몰(계정)</span><span class="fbtn on open"><svg class="ico xs"><use href="#f"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">쇼핑몰 주문번호</span><span class="fbtn"><svg class="ico xs"><use href="#txt"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">주문수집일</span><span class="fbtn"><svg class="ico xs"><use href="#cal"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">쇼핑몰 상품명</span><span class="fbtn"><svg class="ico xs"><use href="#txt"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">매칭여부</span><span class="fbtn on"><svg class="ico xs"><use href="#f"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">수령자명</span><span class="fbtn"><svg class="ico xs"><use href="#txt"/></svg></span></div></th>
+      <th><div class="h"><span class="lb">금액</span></div></th>
+    </tr></thead>
+    <tbody>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>쿠팡 <span style="color:var(--mfg)">(shop-a01)</span></td><td>3000000001</td><td>2026-12-08 09:12</td><td>무선 키보드 저소음 블랙</td><td><span class="bd d">안 됨</span></td><td>김*수</td><td>32,900</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>쿠팡 <span style="color:var(--mfg)">(shop-a01)</span></td><td>3000000002</td><td>2026-12-08 09:10</td><td>USB-C 허브 7in1</td><td><span class="bd d">안 됨</span></td><td>이*진</td><td>41,500</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>스마트스토어 <span style="color:var(--mfg)">(shop-b02)</span></td><td>2026120800001</td><td>2026-12-08 08:57</td><td>노트북 거치대 알루미늄</td><td><span class="bd d">안 됨</span></td><td>박*영</td><td>18,000</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd w">주문보류</span></td><td>쿠팡 <span style="color:var(--mfg)">(shop-a01)</span></td><td>3000000003</td><td>2026-12-08 08:41</td><td>무선 마우스 그레이</td><td><span class="bd d">안 됨</span></td><td>최*호</td><td>15,900</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>스마트스토어 <span style="color:var(--mfg)">(shop-b02)</span></td><td>2026120800002</td><td>2026-12-08 08:33</td><td>모니터 받침대 원목</td><td><span class="bd d">안 됨</span></td><td>정*아</td><td>27,000</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>쿠팡 <span style="color:var(--mfg)">(shop-a01)</span></td><td>3000000004</td><td>2026-12-08 08:20</td><td>기계식 키보드 갈축</td><td><span class="bd d">안 됨</span></td><td>한*민</td><td>89,000</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>쿠팡 <span style="color:var(--mfg)">(shop-a01)</span></td><td>3000000005</td><td>2026-12-08 08:02</td><td>마우스패드 대형</td><td><span class="bd d">안 됨</span></td><td>오*서</td><td>9,900</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>스마트스토어 <span style="color:var(--mfg)">(shop-b02)</span></td><td>2026120800003</td><td>2026-12-08 07:48</td><td>케이블 정리함</td><td><span class="bd d">안 됨</span></td><td>윤*희</td><td>12,500</td></tr>
+      <tr><td><span class="cb"></span></td><td><span class="bd n">신규주문</span></td><td>쿠팡 <span style="color:var(--mfg)">(shop-a01)</span></td><td>3000000006</td><td>2026-12-08 07:31</td><td>웹캠 FHD</td><td><span class="bd d">안 됨</span></td><td>장*우</td><td>35,000</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 쇼핑몰 팝오버 -->
+  <div class="pop" style="left:150px;top:82px">
+    <div class="sec">
+      <div class="mi"><svg class="ico s"><use href="#up"/></svg>오름차순</div>
+      <div class="mi"><svg class="ico s"><use href="#dn"/></svg>내림차순</div>
+    </div>
+    <div class="sec">
+      <div class="srch"><svg class="ico s"><use href="#s"/></svg>쇼핑몰·계정 찾기</div>
+      <div class="opt all"><span class="cb mid"></span><span class="nm">전체</span><span class="n">137</span></div>
+      <div class="opt"><span class="cb on"></span><span class="nm">쿠팡 <span>(shop-a01)</span></span><span class="n">58</span></div>
+      <div class="opt"><span class="cb on"></span><span class="nm">스마트스토어 <span>(shop-b02)</span></span><span class="n">31</span></div>
+      <div class="opt hov"><span class="cb"></span><span class="nm">11번가 <span>(shop-c03)</span></span><span class="only">이것만</span></div>
+      <div class="opt"><span class="cb"></span><span class="nm">G마켓 <span>(shop-d04)</span></span><span class="n">14</span></div>
+      <div class="opt"><span class="cb"></span><span class="nm">옥션 <span>(shop-d04)</span></span><span class="n">9</span></div>
+      <div class="opt"><span class="cb"></span><span class="nm">자사몰 <span>(직접입력)</span></span><span class="n">3</span></div>
+      <div class="opt"><span class="cb"></span><span class="nm">롯데ON <span>(shop-e05)</span></span><span class="n" style="color:var(--sub)">0</span></div>
+    </div>
+    <div class="ft"><button class="btn xs mut">초기화</button><span class="sp"></span><button class="btn xs" style="border-color:var(--border)">취소</button><button class="btn xs pri">적용</button></div>
+  </div>
+  <span class="call" style="left:444px;top:296px">1</span>
+  <span class="call" style="left:444px;top:206px">2</span>
+  <span class="call" style="left:170px;top:-9px">3</span>
+</div>
+<ul class="pts">
+  <li><b>①</b> 항목에 마우스를 올리면 건수 자리에 「이것만」이 나옵니다. 누르면 그 쇼핑몰만 남기고 바로 검색합니다(EMP 왼쪽 패널처럼 한 번에). 체크박스로 여러 개를 고르면 「적용」을 눌러야 검색합니다.</li>
+  <li><b>②</b> 목록은 플토에 등록된 쇼핑몰(계정) 전체이고, 건수는 지금 조건(기간·상태)의 결과 기준입니다. 건수를 어디서 얻을지는 아래 「정할 것 2」를 보세요.</li>
+  <li><b>③</b> 걸린 필터는 도구 줄의 칩으로 보입니다. 열을 숨겼거나 가로로 밀려 안 보여도 여기서 확인하고 ×로 풉니다. 칩을 누르면 그 열의 필터 창이 다시 열립니다.</li>
+  <li>열 이름을 누르면 지금처럼 정렬되고, 깔때기만 필터 창을 엽니다. 걸린 열의 깔때기는 채워진 모양입니다.</li>
+</ul>
+
+<h2>장면 2 · 열 종류별 필터 창 <small>값 목록 · 예/아니오 · 날짜 · 글자</small></h2>
+<div class="scene">
+  <div>
+    <div class="pop static">
+      <div class="sec">
+        <div class="opt"><span class="rad"></span><span class="nm">전체</span></div>
+        <div class="opt"><span class="rad"></span><span class="nm">매칭 됨</span></div>
+        <div class="opt"><span class="rad on"></span><span class="nm">매칭 안 됨</span></div>
+      </div>
+    </div>
+    <p class="cap"><b>예/아니오 열</b>(매칭여부·출고가능여부·배송지연·묶음주문). 하나만 고르므로 누르면 바로 검색, 버튼 없음.</p>
+  </div>
+  <div>
+    <div class="pop static">
+      <div class="sec">
+        <div class="mi"><svg class="ico s"><use href="#up"/></svg>오름차순</div>
+        <div class="mi"><svg class="ico s"><use href="#dn"/></svg>내림차순</div>
+      </div>
+      <div class="sec">
+        <div class="chips"><b>오늘</b><b>어제</b><b class="on">7일</b><b>1개월</b><b>3개월</b></div>
+        <div class="dt"><span class="in">2026-12-01</span><span class="in">2026-12-08</span></div>
+      </div>
+      <div class="ft"><span class="sp"></span><button class="btn xs" style="border-color:var(--border)">취소</button><button class="btn xs pri">적용</button></div>
+    </div>
+    <p class="cap"><b>날짜 열</b>(수집일·주문일·결제완료일·상태변경일 등 7개). 플토는 기간을 한 번에 한 기준만 받으므로, 여기서 적용하면 검색줄의 「기간 기준」이 이 열로 바뀝니다. 다른 날짜 열의 기간은 풀립니다.</p>
+  </div>
+  <div>
+    <div class="pop static">
+      <div class="sec">
+        <div class="mi"><svg class="ico s"><use href="#up"/></svg>오름차순</div>
+        <div class="mi"><svg class="ico s"><use href="#dn"/></svg>내림차순</div>
+      </div>
+      <div class="sec">
+        <div class="srch" style="color:var(--fg)"><svg class="ico s" style="color:var(--sub)"><use href="#s"/></svg>30000000</div>
+        <div class="mi hov">여러 번호 한꺼번에 찾기…</div>
+      </div>
+    </div>
+    <p class="cap"><b>글자 열</b>(주문번호·상품명·코드·수령자명 등). 플토는 검색어를 한 번에 하나만 받으므로, 입력하면 검색줄의 검색어가 「이 열 + 이 글자」로 바뀝니다. 검색줄과 같은 값을 보여 주는 지름길일 뿐, 따로 쌓이지 않습니다.</p>
+  </div>
+</div>
+
+<h2>대조표 · 상세검색 항목과 표 열 <small>주문 관리(order_list) 화면, 플토 코드와 지금 표 열 목록 기준</small></h2>
+<p class="note">「열」 옆 <span style="color:var(--sub)">숨김</span>은 지금 노출항목설정에서 꺼진 열입니다. 숨긴 열의 필터도 도구 줄 칩과 「필터 추가」로 걸 수 있어야 합니다.</p>
+<div class="legend">
+  <span class="lvl h">상</span><div>플토 검색줄이 서버로 보내는 검색 값(<code>searchForm</code>)에 쓰고, 고를 값 목록도 실행할 때 플토 화면에서 읽어 옵니다. 지금 검색줄·상태 탭과 같은 연결 방식입니다. 플토가 항목을 빼면 그 열의 깔때기만 사라지고 나머지는 그대로입니다.</div>
+  <span class="lvl m">중</span><div>값 목록이 플토 코드에 고정돼 있거나(배송속성 5가지), 다른 항목에 딸려 있거나(사은품 ← 사용여부·국내/해외), 하나만 고를 수 있는 항목입니다. 플토가 규칙을 바꾸면 우리 쪽도 손봐야 할 수 있습니다.</div>
+  <span class="lvl l">하</span><div>플토 검색에 없는 기능을 우리가 따로 만들어야 합니다(화면에 불러온 행만 거르기, 공개되지 않은 API 호출). 업데이트로 깨지기 쉽고, 전체선택·엑셀과 결과가 어긋날 수 있습니다.</div>
+</div>
+<table class="m">
+  <thead><tr><th style="width:190px">표 열</th><th style="width:270px">플토 검색 항목</th><th style="width:170px">헤더 필터 방식</th><th style="width:90px">안정성</th><th>비고</th></tr></thead>
+  <tbody>
+    <tr class="grp"><td colspan="5">값 목록 · 여러 개 고르기 → 헤더 필터로 옮김</td></tr>
+    <tr><td class="c">쇼핑몰(계정)</td><td>쇼핑몰(계정) 선택 <code>multi_shop_id</code><br>쇼핑몰 선택 <code>shop_cd</code> · 쇼핑몰(ID) <code>shop_id</code></td><td>값 목록 + 이것만</td><td><span class="lvl h">상</span></td><td>단일 선택 두 개(쇼핑몰→ID)는 여러 개 고르기에 흡수. 국내/해외 탭에 따라 목록이 바뀌는 규칙도 플토 것을 그대로 씀.</td></tr>
+    <tr><td class="c">배송처<span class="hid">숨김</span></td><td>배송처 선택 <code>multi_deliver_vendor</code> · <code>delivery_vendor</code></td><td>값 목록</td><td><span class="lvl h">상</span></td><td></td></tr>
+    <tr><td class="c">매입처</td><td>매입처 선택 <code>multi_supplier_vendor</code> · <code>supp_vendor</code></td><td>값 목록</td><td><span class="lvl h">상</span></td><td></td></tr>
+    <tr><td class="c">사용자태그<span class="hid">숨김</span></td><td>사용자태그 선택 <code>multi_tag</code> · 사용자태그 여부 <code>tag_yn</code></td><td>값 목록 + 「태그 없음」</td><td><span class="lvl h">상</span></td><td>여부(있음/없음)를 목록 맨 위 항목으로 합침.</td></tr>
+    <tr><td class="c">주문상태</td><td>상태 <code>status</code> (지금 상태 탭)</td><td>상태 탭 유지</td><td><span class="lvl h">상</span></td><td>상태 탭이 이미 건수와 함께 한 번에 고르게 해 줌. 헤더 필터는 두지 않거나, 탭과 같은 값을 보여 주기만.</td></tr>
+    <tr class="grp"><td colspan="5">예/아니오 → 헤더 필터로 옮김(하나 고르면 바로 검색)</td></tr>
+    <tr><td class="c">매칭여부<span class="hid">숨김</span></td><td>매칭 여부 <code>map_yn</code></td><td>예/아니오</td><td><span class="lvl h">상</span></td><td></td></tr>
+    <tr><td class="c">출고가능여부</td><td>출고가능 여부 <code>unstore_status</code></td><td>예/아니오</td><td><span class="lvl h">상</span></td><td></td></tr>
+    <tr><td class="c">배송지연여부<span class="hid">숨김</span></td><td>배송지연여부 <code>delay_status</code></td><td>예/아니오</td><td><span class="lvl h">상</span></td><td>해외 탭에는 없음(플토가 뺌) → 깔때기도 자동으로 사라짐.</td></tr>
+    <tr><td class="c">묶음주문여부</td><td>합포장 여부 <code>multi_bundle_yn</code></td><td>예/아니오</td><td><span class="lvl h">상</span></td><td></td></tr>
+    <tr><td class="c">배송속성<span class="hid">숨김</span></td><td>배송속성 전체 <code>ship_ser_yn</code> · 배송속성 선택 <code>ship_ser_name</code></td><td>값 목록(하나)</td><td><span class="lvl m">중</span></td><td>값 5개가 플토 코드에 고정, 하나만 고를 수 있음.</td></tr>
+    <tr><td class="c">규칙적용사은품</td><td>규칙사은품 사용여부 <code>gift_prod_use_yn</code> · 규칙적용사은품 선택 <code>gift_prod_name</code></td><td>값 목록(하나)</td><td><span class="lvl m">중</span></td><td>사용여부·국내/해외에 딸린 목록, 하나만 고를 수 있음.</td></tr>
+    <tr class="grp"><td colspan="5">날짜 → 검색줄 기간의 지름길(한 번에 한 기준)</td></tr>
+    <tr><td class="c">주문수집일 · 결제완료일 · 상태변경일<br>주문일 · 주문확인일 · 발송예정일 · 희망배송일<span class="hid">일부 숨김</span></td><td>기간 기준 <code>date_type</code> + <code>sdate</code>/<code>edate</code> (7개 모두 열 있음)</td><td>기간 창 → 기준을 그 열로</td><td><span class="lvl h">상</span></td><td>기간은 늘 걸려 있는 기본 조건이라 검색줄에도 그대로 둠. 헤더는 같은 값을 고치는 지름길.</td></tr>
+    <tr class="grp"><td colspan="5">글자 → 검색줄 검색어의 지름길(한 번에 하나)</td></tr>
+    <tr><td class="c">쇼핑몰 주문번호 · 원주문번호 · 묶음번호 · 쇼핑몰 상품코드 · SKU코드 · 재고관리코드 · 판매자관리코드</td><td>검색어 <code>search_key</code> / 여러 개 찾기 <code>multi_type</code> + <code>multi_search_word</code></td><td>검색칸 + 여러 개 찾기</td><td><span class="lvl h">상</span></td><td>번호·코드는 여러 줄 붙여넣기 검색도 지원(플토 「여러 개 찾기」).</td></tr>
+    <tr><td class="c">쇼핑몰 상품명 · SKU상품명 · 옵션 · 추가구매옵션 · 주문자 · 수령자명 · 배송메세지 · 사은품 · 배송번호 · 전화·휴대폰</td><td>검색어 <code>search_key</code></td><td>검색칸</td><td><span class="lvl h">상</span></td><td>옵션+추가구매옵션, 주문자+수령자, 전화 4종은 플토에서 한 검색 항목이라 어느 열에서 찾든 같이 찾음.</td></tr>
+    <tr class="grp"><td colspan="5">열이 없음 → 검색줄 「상세」에 남김</td></tr>
+    <tr><td class="c" style="color:var(--mfg)">(없음)</td><td>검색어 「전체」 · 메모 글자 <code>memo</code> · 메모여부 <code>memo_yn</code> · 세트코드 <code>set_cd</code> · 변경전 묶음번호 <code>ori_bundle_no</code></td><td>—</td><td><span class="lvl h">상</span></td><td>메모여부는 「도구」 열의 메모 아이콘에 붙일 수도 있음.</td></tr>
+    <tr class="grp"><td colspan="5">열은 있지만 플토 검색이 없음 → 정렬만, 필터 없음</td></tr>
+    <tr><td class="c">금액 · 배송비 · 실결제금액 · 할인금액 · 주문수량 · 수령자 주소 · 배송방법 · SKU속성 · 분할유형 · 원가 · 공급가 · 엑셀 다운일시 · 바코드 등</td><td>없음</td><td>정렬만</td><td><span class="lvl l">하</span></td><td>필터를 만들면 화면에 불러온 행만 거르게 되어 전체선택·엑셀과 어긋남. 만들지 않는 것을 권함.</td></tr>
+  </tbody>
+</table>
+
+<h2>정할 것</h2>
+<div class="q">
+  <ol>
+    <li>헤더 필터 창의 적용: <b>체크박스는 「적용」을 눌러야 검색, 「이것만」·예/아니오는 바로 검색</b> <span>(시안대로)</span> / 모두 바로 검색 <span>(고를 때마다 서버 검색이 돌아 느릴 수 있음)</span></li>
+    <li>쇼핑몰별 건수: <b>불러온 페이지 기준으로 세고, 전체가 한 페이지에 다 들어올 때만 정확</b> <span>(상, 지금 바로 가능)</span> / 플토에 쇼핑몰별 건수를 주는 기능이 있는지 먼저 조사 <span>(있으면 상, 공개 안 된 API면 하)</span> / 건수 없이 목록만</li>
+    <li>날짜·글자 열의 지름길도 넣을지: <b>1차는 값 목록·예/아니오만</b>, 날짜·글자는 검색줄에 두고 나중에 / 처음부터 같이</li>
+  </ol>
+</div>
+</body>
+</html>
