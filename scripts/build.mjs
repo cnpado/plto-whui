@@ -57,6 +57,19 @@ await esbuild.build({
   logLevel: "info",
 })
 
+// 4-1) 자동 업데이트 서비스 워커(src/background.ts → background.js)
+await esbuild.build({
+  entryPoints: [join(root, "src/background.ts")],
+  outfile: join(out, "background.js"),
+  bundle: true,
+  format: "iife",
+  target: "chrome116",
+  minify: true,
+  legalComments: "none",
+  charset: "utf8",
+  logLevel: "info",
+})
+
 // 5) Pretendard(가변 글꼴, 글자 범위별 조각). Shadow DOM 안의 @font-face는 무시되므로
 //    확장 CSS(content_scripts.css)로 문서에 등록한다. 조각은 쓰는 글자가 있을 때만 받는다.
 const fontSrc = join(root, "node_modules", "pretendard", "dist", "web", "variable")

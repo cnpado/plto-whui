@@ -5,6 +5,9 @@
   "version": "0.1.0",
   "minimum_chrome_version": "116",
   "description": "신규 주문 화면의 주문 표를 새 표로 바꿔 보여 줍니다. 주문 데이터를 저장하거나 외부로 보내지 않습니다.",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["alarms", "scripting"],
+  "host_permissions": ["https://app.playauto.io/*"],
   "content_scripts": [
     {
       "matches": ["https://app.playauto.io/*"],
