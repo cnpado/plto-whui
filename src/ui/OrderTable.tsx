@@ -159,6 +159,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       className={cn(
         "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
+        isSelect && "px-0.5",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
@@ -172,11 +173,14 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       <div className="flex items-center gap-0.5">
       <div className="min-w-0 flex-1">
       {isSelect ? (
-        <Checkbox
-          aria-label="이 페이지 전체 선택"
-          checked={ctx.allSelected ? true : ctx.someSelected ? "indeterminate" : false}
-          onCheckedChange={() => grid.setAllSelected(!ctx.allSelected)}
-        />
+        // 아래 행의 체크 칸과 같은 상자(좌우 2px, 가운데 맞춤)라야 세로로 줄이 맞는다.
+        <div className="flex h-7 items-center justify-center">
+          <Checkbox
+            aria-label="이 페이지 전체 선택"
+            checked={ctx.allSelected ? true : ctx.someSelected ? "indeterminate" : false}
+            onCheckedChange={() => grid.setAllSelected(!ctx.allSelected)}
+          />
+        </div>
       ) : erp?.sortable ? (
         <button
           type="button"
@@ -252,12 +256,12 @@ function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported
 
 type BundlePos = { part: "head" | "child" | "last"; index: number; size: number }
 
-/** 묶음 줄 중 링크 해제 버튼을 둘 줄: 선(맨 위 체크박스 아래 ~ 마지막 줄 가운데)의 가운데. 짝수면 두 가운데 줄의 경계. */
+/** 묶음 줄 중 링크 해제 버튼을 둘 줄: 두 건이면 아래 줄, 세 건 이상이면 가운데 줄(짝수면 가운데 두 줄 중 아래). */
 const splitIndexOf = (size: number) => Math.floor(size / 2)
 
 /**
  * 묶음의 아래 줄: 체크박스 대신 맨 위 줄에서 내려오는 세로선. 마지막 줄에서만 오른쪽으로 꺾인다(L).
- * 링크 해제 아이콘은 묶음에 하나, 선의 가운데에 둔다(평소 아이콘만, 마우스를 올리면 면이 생기는 아이콘 버튼).
+ * 링크 해제 아이콘은 묶음에 하나, 두 건이면 아래 줄·세 건 이상이면 가운데 줄에 둔다(평소 아이콘만, 마우스를 올리면 면이 생기는 아이콘 버튼).
  * 줄 면과 같은 바탕이라 선이 아이콘 뒤로 지나간다.
  * 누르면 그 줄의 ERP 도구 열 「주문분할」 버튼을 그대로 누른다(선택 등 다른 조작 없이). 이후는 ERP 기본 동작:
  * 확인 창을 띄우고, 두 건짜리 묶음이면 둘 다, 세 건 이상이면 그 주문 하나를 묶음에서 뗀다.
@@ -267,11 +271,9 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
   const last = pos.part === "last"
   const here = pos.index === splitIndexOf(pos.size)
   const split = here ? grid.templateButton(row, "widget", "주문분할") : null
-  // 짝수 묶음은 선의 가운데가 이 줄의 위 경계라, 아이콘을 위로 반 줄 올린다(칸 밖으로 넘치게 둔다).
-  const onEdge = pos.size % 2 === 0
   return (
     <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
-      <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "-bottom-px")} />
+      <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "bottom-0")} />
       {last && <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />}
       {split && !split.disabled && (
         <button
@@ -285,8 +287,7 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
           }}
           onDoubleClick={(e) => e.stopPropagation()}
           className={cn(
-            "z-10 grid size-5 cursor-pointer place-items-center rounded bg-[var(--row-bg)] text-muted-foreground outline-none hover:bg-[var(--cell-hover)] hover:text-foreground",
-            onEdge ? "absolute top-0 left-1/2 -translate-1/2" : "relative",
+            "relative z-10 grid size-5 cursor-pointer place-items-center rounded bg-[var(--row-bg)] text-muted-foreground outline-none hover:bg-[var(--cell-hover)] hover:text-foreground",
           )}
         >
           <Unlink className="size-3.5" />
@@ -837,9 +838,8 @@ export function OrderTable({
                         aria-selected={focused || undefined}
                         style={pinStyle(cell.column)}
                         className={cn(
-                          // 줄 사이 선 없이 띠(zebra)로만 나눈다. 묶음 링크 해제 아이콘이 줄 경계에 걸칠 수 있어 체크 칸은 넘침을 보인다.
-                          "h-[34px] bg-[var(--row-bg)] px-0.5 py-0",
-                          isSelect ? "overflow-visible" : "overflow-hidden",
+                          // 줄 사이 선 없이 띠(zebra)로만 나눈다.
+                          "h-[34px] overflow-hidden bg-[var(--row-bg)] px-0.5 py-0",
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           cell.column.getIsPinned() && "z-10",
                           erp?.align === "center" && "text-center",
