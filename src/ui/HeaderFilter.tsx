@@ -4,7 +4,9 @@
  * - 값은 ERP 검색바에 쓰고 ERP 검색으로 다시 불러온다(erp-search). 그래서 전체선택·엑셀·일괄 작업·페이지 수가 화면과 같다.
  * - 여러 개 고르기(쇼핑몰): 체크박스로 고르고 「적용」. 항목에 마우스를 올리면 나오는 「이것만」은 바로 검색한다.
  * - 하나 고르기(배송처·매칭 여부 등): 누르면 바로 검색한다.
- * - 쇼핑몰 건수는 지금 불러온 행에서 센다. 결과가 한 페이지보다 많으면 「이 페이지 N건 기준」이라고 밝힌다.
+ * - 쇼핑몰: 결과가 한 페이지에 다 들어오면 여러 개 고르기 + 건수(0건은 흐리게, 맨 아래로).
+ *   한 페이지를 넘으면 건수를 셀 수 없으므로 하나 고르기 검색(고르면 지금 기간·조건에 그 쇼핑몰로 바로 검색)으로 바뀐다.
+ *   어느 쪽인지는 쇼핑몰 필터를 걸기 전 결과로 정한다(OrderTable).
  */
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Funnel, Plus, Search, X } from "lucide-react"
@@ -96,8 +98,18 @@ function FilterPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilte
 
 function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (values: string[]) => void }) {
   const cur = filter.selected[0] ?? ""
-  const items = [{ value: "", label: "전체" }, ...filter.options]
+  const [q, setQ] = useState("")
+  const k = q.trim().toLowerCase()
+  const items = [{ value: "", label: "전체", sub: undefined as string | undefined }, ...filter.options].filter(
+    (o) => !k || !o.value || `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(k),
+  )
   return (
+    <div className="flex flex-col">
+    {filter.options.length > 8 && (
+      <div className="p-1.5 pb-0">
+        <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />
+      </div>
+    )}
     <div role="radiogroup" aria-label={filter.label} className="max-h-80 overflow-y-auto p-1">
       {items.map((o) => (
         <button
@@ -111,22 +123,45 @@ function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (valu
           <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border border-input", cur === o.value && "border-primary")}>
             {cur === o.value && <span className="size-2 rounded-full bg-primary" />}
           </span>
-          <span className="min-w-0 flex-1 truncate">{o.label}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {o.label}
+            {o.sub && <span className="text-muted-foreground"> ({o.sub})</span>}
+          </span>
         </button>
       ))}
     </div>
+    </div>
+  )
+}
+
+function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <label className="mb-1 flex h-8 items-center gap-1.5 rounded-md bg-field px-2 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
+      <Search className="size-3.5 shrink-0" />
+      <input
+        autoFocus
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-subtle-foreground"
+      />
+    </label>
   )
 }
 
 function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void; onClose: () => void }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(filter.selected))
   const [q, setQ] = useState("")
+  // 건수가 정확할 때(결과가 한 페이지에 다 들어올 때) 0건인 값은 고를 수 없게 하고 맨 아래로 내린다.
+  const isEmpty = (v: string) => !!counts?.exact && !counts.byValue.get(v)
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase()
-    return k ? filter.options.filter((o) => `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(k)) : filter.options
-  }, [filter.options, q])
-  const all = shown.length > 0 && shown.every((o) => picked.has(o.value))
-  const some = !all && shown.some((o) => picked.has(o.value))
+    const list = k ? filter.options.filter((o) => `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(k)) : filter.options
+    return counts?.exact ? [...list.filter((o) => counts.byValue.get(o.value)), ...list.filter((o) => !counts.byValue.get(o.value))] : list
+  }, [filter.options, q, counts])
+  const pickable = shown.filter((o) => !isEmpty(o.value) || picked.has(o.value))
+  const all = pickable.length > 0 && pickable.every((o) => picked.has(o.value))
+  const some = !all && pickable.some((o) => picked.has(o.value))
   const changed = picked.size !== filter.selected.length || filter.selected.some((v) => !picked.has(v))
   const toggle = (v: string) =>
     setPicked((p) => {
@@ -135,55 +170,46 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
       else n.add(v)
       return n
     })
-  // 걸린 상태에서는 고르지 않은 값의 결과가 없으므로 건수를 보이지 않는다.
-  const countOf = (v: string) => (counts && (!filter.selected.length || filter.selected.includes(v)) ? (counts.byValue.get(v) ?? 0) : null)
+  const countOf = (v: string) => (counts ? (counts.byValue.get(v) ?? 0) : null)
 
   return (
     <div className="flex flex-col">
       <div className="p-1.5 pb-1">
-        {filter.options.length > 8 && (
-          <label className="mb-1 flex h-8 items-center gap-1.5 rounded-md bg-field px-2 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-            <Search className="size-3.5 shrink-0" />
-            <input
-              autoFocus
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={`${filter.label} 찾기`}
-              className="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-subtle-foreground"
-            />
-          </label>
-        )}
+        {filter.options.length > 8 && <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />}
         <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent">
           <Checkbox
             checked={all ? true : some ? "indeterminate" : false}
             onCheckedChange={() =>
               setPicked((p) => {
                 const n = new Set(p)
-                shown.forEach((o) => (all ? n.delete(o.value) : n.add(o.value)))
+                pickable.forEach((o) => (all ? n.delete(o.value) : n.add(o.value)))
                 return n
               })
             }
           />
           <span className="flex-1">전체</span>
-          {counts && !filter.selected.length && <span className="text-label text-muted-foreground tabular-nums">{counts.rows.toLocaleString()}</span>}
+          {counts && <span className="text-label text-muted-foreground tabular-nums">{counts.rows.toLocaleString()}</span>}
         </label>
       </div>
       <div className="max-h-72 overflow-y-auto px-1.5 pb-1.5">
         {shown.map((o) => {
           const n = countOf(o.value)
+          const off = isEmpty(o.value) && !picked.has(o.value)
           return (
-            <div key={o.value} className="group/opt flex h-8 items-center gap-2 rounded-md px-2 hover:bg-accent">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                <Checkbox checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />
+            <div key={o.value} aria-disabled={off || undefined} className={cn("group/opt flex h-8 items-center gap-2 rounded-md px-2", off ? "text-subtle-foreground" : "hover:bg-accent")}>
+              <label className={cn("flex min-w-0 flex-1 items-center gap-2", !off && "cursor-pointer")}>
+                <Checkbox disabled={off} checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />
                 <span className="min-w-0 flex-1 truncate">
                   {o.label}
-                  {o.sub && <span className="text-muted-foreground"> ({o.sub})</span>}
+                  {o.sub && <span className={off ? undefined : "text-muted-foreground"}> ({o.sub})</span>}
                 </span>
               </label>
-              {n != null && <span className={cn("text-label tabular-nums group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
-              <Button variant="outline" size="xs" className="hidden h-5 px-1.5 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
-                이것만
-              </Button>
+              {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
+              {!off && (
+                <Button variant="outline" size="xs" className="hidden h-5 px-1.5 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
+                  이것만
+                </Button>
+              )}
             </div>
           )
         })}

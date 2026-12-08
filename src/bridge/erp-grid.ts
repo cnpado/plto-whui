@@ -9,7 +9,7 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
-import { hasClass, labelOf, parseTemplate, tooltipOf } from "./template"
+import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -267,6 +267,28 @@ export class ErpGrid {
     } catch {
       return false
     }
+  }
+
+  /**
+   * 이 행의 셀 템플릿에서 글자가 label인 버튼(예: 도구 열의 「주문분할」)을 찾는다.
+   * 열을 새 표에서 숨겨도 ERP는 템플릿을 만들어 두므로, 그 버튼의 ng-disabled·ng-click을 그대로 쓴다.
+   */
+  templateButton(row: ErpRow, key: string, label: string): { disabled: boolean; click: (e: Event) => void } | null {
+    const html = this.cellTemplate(row, key)
+    if (!html) return null
+    const find = (nodes: TNode[]): TEl | null => {
+      for (const n of nodes) {
+        if (n.t !== "el") continue
+        if (n.tag === "button" && labelOf(n.children) === label && n.attrs["ng-click"]) return n
+        const r = find(n.children)
+        if (r) return r
+      }
+      return null
+    }
+    const btn = find(parseTemplate(html))
+    if (!btn) return null
+    const dis = btn.attrs["ng-disabled"]
+    return { disabled: dis ? !!this.evaluate(dis, row) : false, click: (e) => this.run(btn.attrs["ng-click"], row, e) }
   }
 
   /** ERP 템플릿 버튼의 ng-click 식을 그대로 실행한다(상세 열기, 메모, 매칭 등). */

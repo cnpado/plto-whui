@@ -307,6 +307,26 @@ export class ErpSearch {
     return out
   }
 
+  /**
+   * 쇼핑몰 필터를 뺀 지금 검색 조건의 열쇠. 쇼핑몰 필터를 걸기 전 결과(건수·한 페이지에 다 들어오는지)를
+   * 걸고 난 뒤에도 쓰려고, 같은 조건인지 비교하는 데 쓴다.
+   */
+  baseKey(): string {
+    const f = { ...(this.iso.searchForm ?? {}) }
+    if (f.multi_type === "shop" || !f.multi_search_word || (Array.isArray(f.multi_search_word) && !f.multi_search_word.length)) {
+      delete f.multi_type
+      delete f.multi_search_word
+    }
+    // shopType은 ERP가 국내·해외 표를 불러올 때마다 번갈아 덮어쓴다. 지금 탭은 selectedShopType으로 본다.
+    delete f.shopType
+    for (const k of Object.keys(f)) if (k.startsWith("$$")) delete f[k]
+    try {
+      return JSON.stringify([this.iso.selectedShopType, f])
+    } catch {
+      return ""
+    }
+  }
+
   /** 필터 값을 바꾸고 ERP 검색으로 다시 불러온다. 빈 배열은 풀기. */
   setFilter(id: string, values: string[]) {
     this.apply(() => this.writeFilter(id, values))

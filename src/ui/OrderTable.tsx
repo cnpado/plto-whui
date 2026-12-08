@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Pencil } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Pencil, Unlink } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -23,6 +23,11 @@ import type { ErpSearch, HeaderFilter } from "@/bridge/erp-search"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
+/**
+ * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
+ * ERP 표에는 그대로 남아 있어 템플릿(주문분할 버튼 등)은 계속 쓸 수 있다.
+ */
+const HIDDEN_COLUMNS = new Set(["widget"])
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -244,6 +249,37 @@ function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported
   return keys.length === 1 ? { kind: "inline", key: keys[0] } : { kind: "popover", keys }
 }
 
+/**
+ * 묶음의 아래 줄: 체크박스 대신 위 줄과 잇는 L자 선, 선 가운데에 링크 해제 버튼.
+ * 버튼은 ERP 도구 열의 「주문분할」 버튼과 같은 식(divideBundle)을 실행한다. ERP가 확인 창을 먼저 띄운다.
+ * ERP가 그 버튼을 막아 두었으면(권한 등) 선만 그린다.
+ */
+function BundleLink({ grid, row, last, focused }: { grid: ErpGrid; row: ErpRow; last: boolean; focused: boolean }) {
+  const split = grid.templateButton(row, "widget", "주문분할")
+  return (
+    <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-2 -outline-offset-2 outline-ring")}>
+      <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "-bottom-px")} />
+      <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />
+      {split && !split.disabled && (
+        <button
+          type="button"
+          tabIndex={-1}
+          title="주문분할: 이 주문을 묶음에서 뗍니다"
+          aria-label="주문분할"
+          onClick={(e) => {
+            e.stopPropagation()
+            split.click(e.nativeEvent)
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+          className="relative grid size-5 cursor-pointer place-items-center rounded-full border border-subtle-foreground bg-background text-muted-foreground hover:border-foreground hover:text-foreground"
+        >
+          <Unlink className="size-3" />
+        </button>
+      )}
+    </div>
+  )
+}
+
 function DataCell({
   store,
   row,
@@ -320,13 +356,14 @@ export function OrderTable({
   const allSelected = snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
-  const colSig = snap.columns
+  const shownColumns = useMemo(() => snap.columns.filter((c) => !HIDDEN_COLUMNS.has(c.key)), [snap.columns])
+  const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)
     .join("|")
   const columns = useMemo<ColumnDef<ErpRow>[]>(
     () => [
       { id: SELECT_ID, size: 36, header: () => null, cell: () => null },
-      ...snap.columns.map<ColumnDef<ErpRow>>((c) => ({
+      ...shownColumns.map<ColumnDef<ErpRow>>((c) => ({
         id: c.key,
         size: c.width,
         minSize: c.minWidth,
@@ -339,21 +376,21 @@ export function OrderTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [colSig],
   )
-  const pinned = useMemo(() => [SELECT_ID, ...snap.columns.filter((c) => c.pinned).map((c) => c.key)], [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pinned = useMemo(() => [SELECT_ID, ...shownColumns.filter((c) => c.pinned).map((c) => c.key)], [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
   useEffect(() => {
     setWidthOverride((o) => {
       const next = { ...o }
-      for (const c of snap.columns) if (next[c.key] === c.width) delete next[c.key]
+      for (const c of shownColumns) if (next[c.key] === c.width) delete next[c.key]
       return Object.keys(next).length === Object.keys(o).length ? o : next
     })
   }, [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [dropHint, setDropHint] = useState<{ key: string; side: "before" | "after" } | null>(null)
-  const centerKeys = useMemo(() => snap.columns.filter((c) => !c.pinned).map((c) => c.key), [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const centerKeys = useMemo(() => shownColumns.filter((c) => !c.pinned).map((c) => c.key), [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const table = useReactTable({
     data: snap.rows,
@@ -366,18 +403,39 @@ export function OrderTable({
   })
 
   // ---- 열 머리 필터 ---------------------------------------------------------
-  const filters = useHeaderFilters(search)
-  const filterByCol = useMemo(() => new Map(filters.map((f) => [f.column, f])), [filters])
-  // 쇼핑몰 건수: 불러온 행에서 센다(ERP에 쇼핑몰별 건수 기능이 없다). 페이지가 하나뿐일 때만 전체와 같다.
-  const shopCounts = useMemo<FilterCounts>(() => {
+  const rawFilters = useHeaderFilters(search)
+  const shopRaw = rawFilters.find((f) => f.id === "shop")
+  const shopActive = !!shopRaw?.selected.length
+  // 쇼핑몰 건수는 불러온 행에서 센다(ERP에 쇼핑몰별 건수 기능이 없다).
+  // 쇼핑몰 필터를 걸면 결과가 그 쇼핑몰로 줄어드므로, 걸기 전 결과(같은 검색 조건)를 기억해 두고 쓴다.
+  const current = useMemo(() => {
     const m = new Map<string, number>()
     for (const r of snap.rows) {
       const k = `${r.entity.shop_cd}|${r.entity.shop_id}`
       m.set(k, (m.get(k) ?? 0) + 1)
     }
-    return { byValue: m, rows: snap.rows.length, exact: snap.totalPages <= 1 }
-  }, [snap.rows, snap.totalPages])
-  const countsFor = (f: HeaderFilter) => (f.id === "shop" ? shopCounts : undefined)
+    return { key: search?.baseKey() ?? "", fits: snap.totalPages <= 1, counts: m, rows: snap.rows.length }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.rows, snap.totalPages, search, rawFilters])
+  const baseRef = useRef<typeof current | null>(null)
+  const settled = !snap.loading && !shopActive
+  useEffect(() => {
+    if (settled) baseRef.current = current
+  }, [settled, current])
+  const base = settled ? current : baseRef.current && baseRef.current.key === search?.baseKey() ? baseRef.current : null
+  const filters = useMemo(
+    () =>
+      rawFilters.map((f) => {
+        if (f.id !== "shop") return f
+        // 걸기 전 결과가 한 페이지를 넘으면(또는 알 수 없고 하나만 걸려 있으면) 하나 고르기 검색으로 쓴다. 건수는 없다.
+        const search1 = base ? !base.fits : f.selected.length <= 1
+        return search1 ? { ...f, multi: false } : f
+      }),
+    [rawFilters, base],
+  )
+  const filterByCol = useMemo(() => new Map(filters.map((f) => [f.column, f])), [filters])
+  const countsFor = (f: HeaderFilter): FilterCounts | undefined =>
+    f.id === "shop" && f.multi && base?.fits ? { byValue: base.counts, rows: base.rows, exact: true } : undefined
   const applyFilter = (id: string, values: string[]) => search?.setFilter(id, values)
 
   const headerCtx: HeaderCtx = {
@@ -403,6 +461,21 @@ export function OrderTable({
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const rows = table.getRowModel().rows
+  // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선과 링크 해제(주문분할) 버튼.
+  const bundleLinks = useMemo(() => {
+    const out: ("head" | "child" | "last" | null)[] = []
+    const no = (i: number) => {
+      const v = rows[i]?.original.entity.bundle_no
+      return v == null || v === "" ? null : String(v)
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const b = no(i)
+      const prev = b !== null && no(i - 1) === b
+      const next = b !== null && no(i + 1) === b
+      out.push(prev ? (next ? "child" : "last") : next ? "head" : null)
+    }
+    return out
+  }, [rows])
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -559,7 +632,7 @@ export function OrderTable({
 
   const copyCell = (f: Focus) => {
     const r = rows[rowIndex(f.uid)]?.original
-    const col = r && f.col !== SELECT_ID ? snap.columns.find((c) => c.key === f.col) : undefined
+    const col = r && f.col !== SELECT_ID ? shownColumns.find((c) => c.key === f.col) : undefined
     if (!r || !col) return
     const keys = COLUMN_EDITS[col.key]
     const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
@@ -661,7 +734,7 @@ export function OrderTable({
           search && (
             <FilterChips
               filters={filters}
-              visibleColumns={new Set(snap.columns.map((c) => c.key))}
+              visibleColumns={new Set(shownColumns.map((c) => c.key))}
               counts={countsFor}
               onApply={applyFilter}
               onClearAll={() => search.clearFilters()}
@@ -754,8 +827,11 @@ export function OrderTable({
                           startEdit(f)
                         }}
                       >
-                        {isSelect ? (
+                        {isSelect && (bundleLinks[vi.index] === "child" || bundleLinks[vi.index] === "last") ? (
+                          <BundleLink grid={grid} row={erpRow} last={bundleLinks[vi.index] === "last"} focused={focused} />
+                        ) : isSelect ? (
                           <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-2 -outline-offset-2 outline-ring")}>
+                            {bundleLinks[vi.index] === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] -bottom-px left-1/2 w-px bg-subtle-foreground" />}
                             <Checkbox
                               aria-label="행 선택"
                               checked={selected}
