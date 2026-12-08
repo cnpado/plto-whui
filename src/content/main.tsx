@@ -39,6 +39,7 @@ import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
+import { ensureSkeleton, skeletonCss } from "./skeleton"
 
 const HOST_CLASS = "whui-table-host"
 const PREF_KEY = "whui:show-original"
@@ -131,7 +132,7 @@ ${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="sea
 ${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
-`
+${skeletonCss(sh)}`
 }
 
 
@@ -458,6 +459,7 @@ function evaluateShell() {
     return
   }
   ensureGlobalStyle()
+  ensureSkeleton()
   if (!shellMount) {
     const host = document.createElement("div")
     host.id = SHELL_ID
