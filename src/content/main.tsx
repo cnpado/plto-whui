@@ -47,6 +47,11 @@ const SHELL_PREF = "whui:shell"
 const HEADER_CLASS = "whui-page-header"
 /** 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문). */
 const EDIT_STATES = new Set(["main.order_shipment_order_list"])
+/** 화면마다 모든 주문이 기본으로 가진 상태. 이 상태 배지는 표에서 눈에 띄지 않게 회색으로 둔다(보류처럼 다른 상태만 보이게). */
+const SCREEN_STATUS: Record<string, string> = {
+  "main.order_shipment_payment_list": "결제완료",
+  "main.order_shipment_order_list": "신규주문",
+}
 const html = document.documentElement
 
 /** ERP 표 하나에 붙인 새 표. ERP는 연 탭 화면마다 표를 살려 두므로 여러 개일 수 있다(보이는 것만 보인다). */
@@ -83,6 +88,7 @@ ${shellCss()}`
 /**
  * 새 화면 틀이 켜졌을 때(html[data-whui-shell="on"]):
  * - ERP 위쪽 헤더(50px)·왼쪽 메뉴(60px)·탭 줄(38px)을 숨기고 본문을 레일(64px) 오른쪽 맨 위로 붙인다.
+ * - ERP 오른쪽 아래 떠 있는 도움말 버튼 묶음은 숨기고 레일 아래 「도움말」 메뉴가 대신한다(AI 채팅 창 등 연 창은 그대로 보임).
  *   ERP 맨 위 띠 배너(.top-banner-wrap, 45px)도 숨긴다. 배너가 켜지면(.active) ERP가 본문 전체를 45px 내리므로 그 여백도 없앤다.
  * - 머리말을 넣은 탭 화면(data-whui-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
  *   상세검색을 열면(data-whui-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
@@ -98,6 +104,7 @@ ${sh} body.navbar-top { padding-top: 0 !important; }
 ${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner, ${sh} .top-banner-wrap { display: none !important; }
 ${sh} .top-banner-wrap.active ~ .main-layout-wrapper { margin-top: 0 !important; height: auto !important; }
 ${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; }
+${sh} .fixedBtn .helpWrap { display: none !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
 ${view} [data-whui-mirrored] { display: none !important; }
@@ -252,6 +259,7 @@ function classify(grid: ErpGrid, wrapper: HTMLElement) {
   // 주문 화면(main.order_…)이면서 배송 주문 열이 있는 표만. 정산 주문관리처럼 열이 비슷한 다른 화면은 빼고 표만 둔다.
   grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
   grid.editScreen = grid.isOrderList && EDIT_STATES.has(state)
+  grid.screenStatus = grid.isOrderList ? (SCREEN_STATUS[state] ?? null) : null
 }
 
 function mount(wrapper: HTMLElement, grid: ErpGrid) {

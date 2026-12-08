@@ -8,7 +8,7 @@
  * - 메모는 ERP 메모 서비스에서 읽기만 한다.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
+import { Check, Copy, ExternalLink, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -62,7 +62,21 @@ interface EditCtx {
 }
 
 const txt = (v: unknown) => (v == null ? "" : String(v)).trim()
-const NO_IMAGE = "/assets/images/noimage.png"
+/** ERP가 사진 없는 상품에 넣는 그림(회색 X). 이 그림이거나 사진을 못 불러오면 아이콘 자리표시를 그린다. */
+const NO_IMAGE = /no[-_]?image|noimg/i
+
+function ProductImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  if (!src || NO_IMAGE.test(src) || failed) {
+    return (
+      <div className="grid size-12 shrink-0 place-items-center rounded-md border bg-muted text-subtle-foreground" title="상품 사진 없음">
+        <ImageOff className="size-5" aria-label="상품 사진 없음" />
+      </div>
+    )
+  }
+  return <img src={src} alt="" className="size-12 shrink-0 rounded-md border bg-muted object-cover" onError={() => setFailed(true)} />
+}
 
 /**
  * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
@@ -149,14 +163,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
   return (
     <div className="border-t py-3 first:border-t-0 first:pt-0">
       <div className="mb-1.5 flex items-start gap-3">
-        <img
-          src={txt(e.sale_img) || NO_IMAGE}
-          alt=""
-          className="size-12 shrink-0 rounded-md border bg-muted object-cover"
-          onError={(ev) => {
-            if (!ev.currentTarget.src.endsWith(NO_IMAGE)) ev.currentTarget.src = NO_IMAGE
-          }}
-        />
+        <ProductImage src={txt(e.sale_img)} />
         <dl className="min-w-0 flex-1">
           {!current && <div className="text-caption text-muted-foreground">같은 묶음</div>}
           <SumRow value={txt(e.shop_sale_name)} strong edit={{ ctx, row, colKey: "shop_sale_name" }} />

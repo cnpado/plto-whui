@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Pencil, Unlink } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
+import { EmptyState } from "./EmptyState"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { COLUMN_EDITS, editBlockReason, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
@@ -30,6 +31,13 @@ const SELECT_ID = "__select"
  * ERP 표에는 그대로 남아 있어 템플릿(주문분할 버튼 등)은 계속 쓸 수 있다.
  */
 const HIDDEN_COLUMNS = new Set(["widget"])
+/** 좁은 열에서 잘리는 긴 머리 이름 → 짧은 이름(띄어쓰기를 뺀 ERP 이름으로 찾음). 전체 이름은 머리에 올리면 보인다. */
+const SHORT_TITLES: Record<string, string> = {
+  출고가능여부: "출고가능",
+  수령자휴대폰번호: "휴대폰",
+  주문수량: "수량",
+  묶음주문여부: "묶음",
+}
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -195,7 +203,6 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
         >
           <span className="truncate">{label}</span>
-          {grid.editScreen && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
           {erp.sort === "asc" ? (
             <ArrowUp className="size-3.5 shrink-0 text-brand" />
           ) : erp.sort === "desc" ? (
@@ -205,9 +212,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           )}
         </button>
       ) : (
-        <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey}>
+        <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey} title={erp?.title}>
           <span className="truncate">{label}</span>
-          {erp && grid.editScreen && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
         </span>
       )}
       </div>
@@ -389,7 +395,7 @@ export function OrderTable({
         size: c.width,
         minSize: c.minWidth,
         maxSize: c.maxWidth,
-        header: c.title,
+        header: SHORT_TITLES[c.title.replace(/\s+/g, "")] ?? c.title,
         meta: { erp: c },
       })),
     ],
@@ -922,8 +928,8 @@ export function OrderTable({
           </TableBody>
         </Table>
         {snap.rows.length === 0 && (
-          <div className="absolute inset-x-0 top-24 text-center text-muted-foreground">
-            {snap.loading ? "불러오는 중…" : "조건에 맞는 주문이 없습니다."}
+          <div className="absolute inset-x-0 top-24 flex justify-center text-center">
+            <EmptyState search={search} loading={snap.loading} />
           </div>
         )}
       </div>

@@ -88,9 +88,11 @@ export class ErpGrid {
    * 화면 성격(attach 뒤 main.tsx가 정한다).
    * - isOrderList: 주문 목록(배송 주문 엔티티) 화면. 오른쪽 상세 패널을 두고, 도구 열을 숨긴다(정보·메모가 패널에 있음).
    * - editScreen: 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문 화면).
+   * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 표에서 그 상태 배지는 회색으로 낮춘다.
    */
   isOrderList = false
   editScreen = false
+  screenStatus: string | null = null
 
   private constructor(
     readonly wrapper: HTMLElement,
