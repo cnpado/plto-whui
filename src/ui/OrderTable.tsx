@@ -250,7 +250,8 @@ function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported
 }
 
 /**
- * 묶음의 아래 줄: 체크박스 대신 위 줄과 잇는 L자 선, 선 가운데에 링크 해제 버튼.
+ * 묶음의 아래 줄: 체크박스 대신 맨 위 줄에서 내려오는 세로선. 마지막 줄에서만 오른쪽으로 꺾인다(L).
+ * 선 위에 링크 해제 아이콘(평소 아이콘만, 마우스를 올리면 면이 생기는 아이콘 버튼). 줄 면과 같은 바탕이라 선이 아이콘 뒤로 지나간다.
  * 버튼은 ERP 도구 열의 「주문분할」 버튼과 같은 식(divideBundle)을 실행한다. ERP가 확인 창을 먼저 띄운다.
  * ERP가 그 버튼을 막아 두었으면(권한 등) 선만 그린다.
  */
@@ -259,7 +260,7 @@ function BundleLink({ grid, row, last, focused }: { grid: ErpGrid; row: ErpRow; 
   return (
     <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-2 -outline-offset-2 outline-ring")}>
       <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "-bottom-px")} />
-      <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />
+      {last && <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />}
       {split && !split.disabled && (
         <button
           type="button"
@@ -271,9 +272,9 @@ function BundleLink({ grid, row, last, focused }: { grid: ErpGrid; row: ErpRow; 
             split.click(e.nativeEvent)
           }}
           onDoubleClick={(e) => e.stopPropagation()}
-          className="relative grid size-5 cursor-pointer place-items-center rounded-full border border-subtle-foreground bg-background text-muted-foreground hover:border-foreground hover:text-foreground"
+          className="relative grid size-5 cursor-pointer place-items-center rounded-sm bg-[var(--row-bg)] text-muted-foreground outline-none hover:bg-accent hover:text-foreground in-data-[state=selected]:hover:bg-field-hover"
         >
-          <Unlink className="size-3" />
+          <Unlink className="size-3.5" />
         </button>
       )}
     </div>
