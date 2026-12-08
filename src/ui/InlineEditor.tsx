@@ -86,8 +86,8 @@ export function InlineEditor({
           else finish(() => onCommit(value, null))
         }}
         className={cn(
-          // 고치는 중에도 면은 그대로(흰색으로 바꾸지 않는다). 칸 포커스와 같은 2px 포커스 테두리.
-          "h-7 w-full min-w-0 rounded-md bg-field px-1.5 text-table text-foreground in-data-[state=selected]:bg-field-hover",
+          // 고치는 중에도 면은 그대로(흰색으로 바꾸지 않는다). 면 색은 행 바탕에 맞춘 --cell-hover(표 밖에서는 field). 칸 포커스와 같은 2px 포커스 테두리.
+          "h-7 w-full min-w-0 rounded bg-[var(--cell-hover,var(--color-field))] px-1.5 text-table text-foreground",
           "outline-2 -outline-offset-2 outline-ring aria-invalid:outline-destructive",
         )}
       />

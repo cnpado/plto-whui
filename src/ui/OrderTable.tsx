@@ -157,10 +157,11 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-9 border-b bg-row-alt px-2 text-label font-semibold text-muted-foreground select-none",
+        "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
         erp?.movable && "cursor-grab active:cursor-grabbing",
-        lastPinned && "shadow-[inset_-1px_0_0_var(--color-border)]",
+        // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
+        lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
         isDragging && "opacity-40",
         hint === "before" && "shadow-[inset_3px_0_0_var(--color-brand)]",
         hint === "after" && "shadow-[inset_-3px_0_0_var(--color-brand)]",
@@ -249,30 +250,57 @@ function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported
   return keys.length === 1 ? { kind: "inline", key: keys[0] } : { kind: "popover", keys }
 }
 
+type BundlePos = { part: "head" | "child" | "last"; index: number; size: number; start: number }
+
+/** 묶음 줄 중 링크 해제 버튼을 둘 줄: 선(맨 위 체크박스 아래 ~ 마지막 줄 가운데)의 가운데. 짝수면 두 가운데 줄의 경계. */
+const splitIndexOf = (size: number) => Math.floor(size / 2)
+
 /**
  * 묶음의 아래 줄: 체크박스 대신 맨 위 줄에서 내려오는 세로선. 마지막 줄에서만 오른쪽으로 꺾인다(L).
- * 선 위에 링크 해제 아이콘(평소 아이콘만, 마우스를 올리면 면이 생기는 아이콘 버튼). 줄 면과 같은 바탕이라 선이 아이콘 뒤로 지나간다.
- * 버튼은 ERP 도구 열의 「주문분할」 버튼과 같은 식(divideBundle)을 실행한다. ERP가 확인 창을 먼저 띄운다.
- * ERP가 그 버튼을 막아 두었으면(권한 등) 선만 그린다.
+ * 링크 해제 아이콘은 묶음에 하나, 선의 가운데에 둔다(평소 아이콘만, 마우스를 올리면 면이 생기는 아이콘 버튼).
+ * 줄 면과 같은 바탕이라 선이 아이콘 뒤로 지나간다.
+ * - 두 건짜리 묶음: ERP 도구 열 「주문분할」 버튼을 그대로 누른다(ERP가 두 건을 모두 뗀다).
+ * - 세 건 이상: 선택을 그 묶음으로 바꾸고 도구 모음 「주문분할」(divideBundle())로 한 건씩 모두 뗀다.
+ * 어느 쪽이든 ERP가 확인 창을 먼저 띄운다. ERP가 그 버튼을 막아 두었으면(권한 등) 선만 그린다.
  */
-function BundleLink({ grid, row, last, focused }: { grid: ErpGrid; row: ErpRow; last: boolean; focused: boolean }) {
-  const split = grid.templateButton(row, "widget", "주문분할")
+function BundleLink({
+  grid,
+  row,
+  pos,
+  members,
+  focused,
+}: {
+  grid: ErpGrid
+  row: ErpRow
+  pos: BundlePos
+  members: () => ErpRow[]
+  focused: boolean
+}) {
+  const last = pos.part === "last"
+  const here = pos.index === splitIndexOf(pos.size)
+  const split = here ? grid.templateButton(row, "widget", "주문분할") : null
+  // 짝수 묶음은 선의 가운데가 이 줄의 위 경계라, 아이콘을 위로 반 줄 올린다(칸 밖으로 넘치게 둔다).
+  const onEdge = pos.size % 2 === 0
   return (
-    <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-2 -outline-offset-2 outline-ring")}>
+    <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
       <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "-bottom-px")} />
       {last && <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />}
       {split && !split.disabled && (
         <button
           type="button"
           tabIndex={-1}
-          title="주문분할: 이 주문을 묶음에서 뗍니다"
+          title={pos.size === 2 ? "주문분할: 이 묶음을 풉니다" : `주문분할: 이 묶음 ${pos.size}건을 한 건씩 모두 풉니다`}
           aria-label="주문분할"
           onClick={(e) => {
             e.stopPropagation()
-            split.click(e.nativeEvent)
+            if (pos.size === 2) split.click(e.nativeEvent)
+            else grid.splitBundle(members())
           }}
           onDoubleClick={(e) => e.stopPropagation()}
-          className="relative grid size-5 cursor-pointer place-items-center rounded-sm bg-[var(--row-bg)] text-muted-foreground outline-none hover:bg-accent hover:text-foreground in-data-[state=selected]:hover:bg-field-hover"
+          className={cn(
+            "z-10 grid size-5 cursor-pointer place-items-center rounded bg-[var(--row-bg)] text-muted-foreground outline-none hover:bg-[var(--cell-hover)] hover:text-foreground",
+            onEdge ? "absolute top-0 left-1/2 -translate-1/2" : "relative",
+          )}
         >
           <Unlink className="size-3.5" />
         </button>
@@ -314,8 +342,9 @@ function DataCell({
     <div
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
       className={cn(
-        "flex h-7 items-center rounded-md px-1.5",
-        editable && "hover:bg-field in-data-[state=selected]:hover:bg-field-hover",
+        "flex h-7 items-center rounded px-1.5",
+        // 고칠 수 있는 칸의 hover 면: 행 바탕(흰 줄·띠 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
+        editable && "hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
         focused && "outline-2 -outline-offset-2",
         focused && (editable ? "outline-ring" : "outline-input"),
@@ -462,18 +491,22 @@ export function OrderTable({
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const rows = table.getRowModel().rows
-  // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선과 링크 해제(주문분할) 버튼.
+  // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선. 링크 해제(주문분할) 버튼은 묶음에 하나.
   const bundleLinks = useMemo(() => {
-    const out: ("head" | "child" | "last" | null)[] = []
+    const out: (BundlePos | null)[] = []
     const no = (i: number) => {
       const v = rows[i]?.original.entity.bundle_no
       return v == null || v === "" ? null : String(v)
     }
-    for (let i = 0; i < rows.length; i++) {
+    for (let i = 0; i < rows.length; ) {
       const b = no(i)
-      const prev = b !== null && no(i - 1) === b
-      const next = b !== null && no(i + 1) === b
-      out.push(prev ? (next ? "child" : "last") : next ? "head" : null)
+      let end = i + 1
+      while (b !== null && end < rows.length && no(end) === b) end++
+      const size = end - i
+      for (let k = 0; k < size; k++) {
+        out.push(size < 2 ? null : { part: k === 0 ? "head" : k === size - 1 ? "last" : "child", index: k, size, start: i })
+      }
+      i = end
     }
     return out
   }, [rows])
@@ -755,6 +788,8 @@ export function OrderTable({
         aria-label="주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
+        // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
+        onScroll={(e) => e.currentTarget.toggleAttribute("data-scrolled-x", e.currentTarget.scrollLeft > 0)}
         className="relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible"
         onContextMenu={(e) => {
           // 행에서 시작한 우클릭만 메뉴를 연다(preventDefault하면 Radix가 열지 않는다).
@@ -782,36 +817,52 @@ export function OrderTable({
               const row = rows[vi.index]
               const erpRow = row.original
               const selected = erpRow.isSelected
+              // 띠: ERP가 묶음마다 번갈아 붙이는 bundle-even. 묶음은 한 띠를 같이 쓴다.
               const bundleEven = /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+              const link = bundleLinks[vi.index]
+              // 줄 모서리(6px): 묶음이면 맨 위 줄은 위쪽만, 마지막 줄은 아래쪽만, 가운데 줄은 둥글리지 않는다.
+              const roundTop = !link || link.part === "head"
+              const roundBottom = !link || link.part === "last"
+              const cells = row.getVisibleCells()
               return (
                 <TableRow
                   key={row.id}
                   data-state={selected ? "selected" : undefined}
                   className={cn(
-                    "cursor-default border-b-0",
-                    "[--row-bg:var(--color-background)]",
-                    bundleEven && "[--row-bg:var(--color-row-alt)]",
+                    // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 둥근 칸 모서리 뒤로 비치기 때문.
+                    "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
+                    "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
+                    bundleEven && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
-                    selected && "[--row-bg:var(--color-row-selected)]",
+                    selected && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
                 >
-                  {row.getVisibleCells().map((cell) => {
+                  {cells.map((cell, ci) => {
                     const erp = cell.column.columnDef.meta?.erp
                     const isSelect = cell.column.id === SELECT_ID
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
+                    const first = ci === 0
+                    const end = ci === cells.length - 1
                     return (
                       <TableCell
                         key={cell.id}
                         data-cell={`${f.uid}|${f.col}`}
                         role="gridcell"
                         aria-selected={focused || undefined}
-                        style={{ ...pinStyle(cell.column), boxShadow: lastPinned ? "inset -1px 0 0 var(--color-border)" : undefined }}
+                        style={pinStyle(cell.column)}
                         className={cn(
-                          "h-[34px] overflow-hidden border-b bg-[var(--row-bg)] px-0.5 py-0",
+                          // 줄 사이 선 없이 띠(zebra)로만 나눈다. 묶음 링크 해제 아이콘이 줄 경계에 걸칠 수 있어 체크 칸은 넘침을 보인다.
+                          "h-[34px] bg-[var(--row-bg)] px-0.5 py-0",
+                          isSelect ? "overflow-visible" : "overflow-hidden",
+                          first && roundTop && "rounded-tl-md",
+                          first && roundBottom && "rounded-bl-md",
+                          end && roundTop && "rounded-tr-md",
+                          end && roundBottom && "rounded-br-md",
+                          lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           cell.column.getIsPinned() && "z-10",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
@@ -828,11 +879,17 @@ export function OrderTable({
                           startEdit(f)
                         }}
                       >
-                        {isSelect && (bundleLinks[vi.index] === "child" || bundleLinks[vi.index] === "last") ? (
-                          <BundleLink grid={grid} row={erpRow} last={bundleLinks[vi.index] === "last"} focused={focused} />
+                        {isSelect && link && link.part !== "head" ? (
+                          <BundleLink
+                            grid={grid}
+                            row={erpRow}
+                            pos={link}
+                            members={() => rows.slice(link.start, link.start + link.size).map((r) => r.original)}
+                            focused={focused}
+                          />
                         ) : isSelect ? (
-                          <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-2 -outline-offset-2 outline-ring")}>
-                            {bundleLinks[vi.index] === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] -bottom-px left-1/2 w-px bg-subtle-foreground" />}
+                          <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
+                            {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
                             <Checkbox
                               aria-label="행 선택"
                               checked={selected}

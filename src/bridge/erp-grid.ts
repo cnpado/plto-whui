@@ -291,6 +291,20 @@ export class ErpGrid {
     return { disabled: dis ? !!this.evaluate(dis, row) : false, click: (e) => this.run(btn.attrs["ng-click"], row, e) }
   }
 
+  /**
+   * 묶음 하나를 통째로 푼다: 선택을 그 묶음의 주문들로 바꾼 뒤, 도구 모음 「주문분할」과 같은 divideBundle()(인수 없음)을 부른다.
+   * 인수 없이 부르면 ERP가 선택된 주문을 한 건씩 묶음에서 떼어 낸다. 확인 창은 ERP가 한 번 띄운다.
+   * (행의 「주문분할」 버튼은 그 주문 하나만 떼고, 두 건짜리 묶음일 때만 둘 다 뗀다.)
+   */
+  splitBundle(rows: ErpRow[]) {
+    this.apply(() => {
+      const sel = this.grid.api.selection
+      sel.clearSelectedRows()
+      for (const r of rows) sel.selectRow(r.entity)
+      this.grid.appScope.divideBundle()
+    })
+  }
+
   /** ERP 템플릿 버튼의 ng-click 식을 그대로 실행한다(상세 열기, 메모, 매칭 등). */
   run(expr: string, row: ErpRow, event: Event) {
     this.apply(() => {
