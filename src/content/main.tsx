@@ -78,7 +78,7 @@ ${shellCss()}`
  * - ERP 위쪽 헤더(50px)·왼쪽 메뉴(60px)·탭 줄(38px)을 숨기고 본문을 레일(64px) 오른쪽 맨 위로 붙인다.
  * - 머리말을 넣은 탭 화면(data-pa-ux-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
  *   상세검색을 열면(data-pa-ux-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
- * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)을 카드로 두른다.
+ * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)을 카드로 두른다. 카드 위쪽 안 여백(ERP 10px)은 없앤다(양옆 10px은 안쪽 .row의 -10px과 맞물려 남긴다).
  *   ERP 표 위 도구 줄은 숨기고 새 표 도구 줄(TableToolbar)이 대신 그린다(원래 표·수정 모드에서는 다시 보인다).
  */
 function shellCss() {
@@ -111,7 +111,7 @@ ${view}[data-pa-ux-detail="open"] left-content .sidebar-content > .row.a-row,
 ${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-tabs,
 ${view}[data-pa-ux-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
 ${view}[data-pa-ux-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
-${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; }
+${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh}[data-pa-ux="on"] .a-content-tabs-box:has(#${HOST_ID}) > form > .a-row-content { display: none !important; }
 `
 }

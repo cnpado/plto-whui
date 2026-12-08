@@ -258,6 +258,17 @@ export class ErpGrid {
     else scope.$apply(fn)
   }
 
+  /** 주문금액을 볼 수 있는지. ERP 요약 탭과 같은 조건(배송 전용 사용자는 금액 권한이 있을 때만). 알 수 없으면 숨긴다. */
+  canSeePrice(): boolean {
+    try {
+      const root = this.injector.get("$rootScope")
+      const user = this.injector.get("userInfo")
+      return !root.deliveryUser || !!user?.permission?.price?.use_yn
+    } catch {
+      return false
+    }
+  }
+
   /** ERP 템플릿 버튼의 ng-click 식을 그대로 실행한다(상세 열기, 메모, 매칭 등). */
   run(expr: string, row: ErpRow, event: Event) {
     this.apply(() => {

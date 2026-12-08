@@ -3,11 +3,12 @@
  *
  * - 작업 영역(Workspace)의 오른쪽 Resizable 칸에 들어간다. 폭·접기는 그쪽이 맡는다.
  * - 안은 위(주문 정보)·아래(메모) 두 칸으로 나누고 사이 선을 끌어 비율을 바꾼다.
- * - 값은 표와 같은 셀 렌더러로 그린다. 표에서 숨긴 열(배송처, 연락처, 발송예정일…)도 ERP 템플릿·cellFilter로 보인다.
+ * - 위 칸은 ERP 왼쪽 「요약」 탭(leftContentSummary)과 같은 데이터·구성: 같은 묶음 상품별(이미지·상품명·옵션·수량·SKU·쇼핑몰·주문번호…),
+ *   그다음 주문 한 번 값(주문자·수령자·주소·금액·택배). 주문금액은 ERP와 같은 권한 조건으로만 보인다. 상태 배지는 표 셀 렌더러로 그린다.
  * - 메모는 ERP 메모 서비스에서 읽기만 한다.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send } from "lucide-react"
+import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,79 +21,6 @@ import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
-
-interface Field {
-  key: string
-  /** 비면 줄을 숨긴다. */
-  optional?: boolean
-  /** 제목을 ERP 열 이름 대신 쓴다. */
-  label?: string
-  copy?: boolean
-}
-
-interface Section {
-  title: string
-  fields: Field[]
-}
-
-const SECTIONS: Section[] = [
-  {
-    title: "상품",
-    fields: [
-      { key: "shop_sale_name" },
-      { key: "shop_opt_name", optional: true },
-      { key: "shop_add_opt_name", optional: true },
-      { key: "sale_cnt" },
-      { key: "prod_name,attri", label: "SKU", optional: true },
-      { key: "sku_cd", optional: true },
-      { key: "gift_name", optional: true },
-      { key: "ord_bundle_gift_terms_prod", optional: true },
-    ],
-  },
-  {
-    title: "수령자",
-    fields: [
-      { key: "to_name" },
-      { key: "to_htel", label: "휴대폰" },
-      { key: "to_tel", label: "전화", optional: true },
-      { key: "to_addr1", label: "주소" },
-      { key: "ship_msg", optional: true },
-    ],
-  },
-  {
-    title: "주문자",
-    fields: [
-      { key: "order_name" },
-      { key: "order_htel", label: "휴대폰", optional: true },
-      { key: "order_tel", label: "전화", optional: true },
-    ],
-  },
-  {
-    title: "금액",
-    fields: [{ key: "sales" }, { key: "pay_amt" }, { key: "discount_amt", optional: true }, { key: "ship_cost", optional: true }],
-  },
-  {
-    title: "배송",
-    fields: [
-      { key: "ship_method" },
-      { key: "carr_name", label: "택배사", optional: true },
-      { key: "invoice_no", label: "송장번호", optional: true, copy: true },
-      { key: "ship_plan_date", optional: true },
-      { key: "ship_hope_time", optional: true },
-      { key: "depot_name", optional: true },
-    ],
-  },
-  {
-    title: "일시",
-    fields: [{ key: "ord_time", optional: true }, { key: "pay_time", optional: true }, { key: "wdate" }, { key: "ord_status_mdate" }],
-  },
-]
-
-const SUMMARY: Field[] = [
-  { key: "shop_name" },
-  { key: "shop_ord_no", copy: true },
-  { key: "bundle_no", copy: true },
-]
 
 const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
 
@@ -131,37 +59,61 @@ interface EditCtx {
   open: (row: ErpRow, keys: string, el: Element) => void
 }
 
-function FieldRow({ grid, row, field, edit }: { grid: ErpGrid; row: ErpRow; field: Field; edit?: EditCtx }) {
-  const keys = edit ? COLUMN_EDITS[field.key] : undefined
-  const uniq = String(row.entity.uniq)
-  const dirty = !!keys && keys.some((k) => edit!.store.changed(uniq, k))
-  // 고칠 수 있는 항목은 비어 있어도 보인다(채워 넣을 수 있게).
-  if (field.optional && !keys && isEmpty(grid, row, field.key)) return null
-  const col = grid.fieldColumn(field.key)
-  const block = keys ? (edit!.unsupported ?? editBlockReason(row.entity)) : null
+const txt = (v: unknown) => (v == null ? "" : String(v)).trim()
+const NO_IMAGE = "/assets/images/noimage.png"
+
+/**
+ * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
+ * 비어 있으면 숨긴다(고칠 수 있는 값은 채워 넣을 수 있게 「-」로 남긴다).
+ */
+function SumRow({
+  label,
+  value,
+  copy,
+  edit,
+  after,
+  strong,
+}: {
+  label?: string
+  value: ReactNode
+  copy?: string
+  edit?: { ctx: EditCtx; row: ErpRow; colKey: string }
+  after?: ReactNode
+  strong?: boolean
+}) {
+  const keys = edit ? COLUMN_EDITS[edit.colKey] : undefined
+  const dirty = !!keys && keys.some((k) => edit!.ctx.store.changed(String(edit!.row.entity.uniq), k))
+  const empty = value === "" || value == null
+  if (empty && !keys) return null
+  const block = keys ? (edit!.ctx.unsupported ?? editBlockReason(edit!.row.entity)) : null
   return (
     <div
       className={cn(
-        "group/field -mx-2 grid grid-cols-[84px_1fr] items-start gap-x-2 rounded px-2 py-[3px]",
-        keys && !block && "hover:bg-muted/60",
-        dirty && "bg-edited shadow-[inset_2px_0_0_var(--color-warning)] hover:bg-warning-bg-hover",
+        "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-[3px]",
+        label ? "grid-cols-[88px_1fr]" : "grid-cols-1",
+        keys && !block && "hover:bg-field",
+        dirty && "bg-edited hover:bg-edited",
       )}
-      onDoubleClick={(e) => keys && !block && edit!.open(row, field.key, e.currentTarget)}
+      onDoubleClick={(e) => keys && !block && edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget)}
     >
-      <dt className="pt-px text-label text-muted-foreground">{field.label ?? col.title}</dt>
+      {label && <dt className="pt-px text-label text-muted-foreground">{label}</dt>}
       <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
-        <span className="min-w-0 flex-1">
+        <span className={cn("min-w-0 flex-1", strong && "font-medium")}>
           {dirty ? (
-            <span className="text-edited-foreground" title={`원래: ${keys!.map((k) => edit!.store.original(row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}>
-              {editedText(edit!.store, row.entity, field.key) || "(비어 있음)"}
+            <span
+              className="text-edited-foreground"
+              title={`원래: ${keys!.map((k) => edit!.ctx.store.original(edit!.row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}
+            >
+              {editedText(edit!.ctx.store, edit!.row.entity, edit!.colKey) || "(비어 있음)"}
             </span>
-          ) : keys && keys.every((k) => !edit!.store.value(row.entity, k).trim()) ? (
+          ) : empty ? (
             <span className="text-subtle-foreground">-</span>
           ) : (
-            <CellContent grid={grid} row={row} col={col} />
+            value
           )}
         </span>
-        {field.copy && <CopyButton text={cleanText(grid.plainValue(row, col)).trim()} />}
+        {after}
+        {copy && <CopyButton text={copy} />}
         {keys &&
           (block ? (
             <span className="hidden shrink-0 pt-0.5 text-subtle-foreground group-hover/field:inline-flex" title={block}>
@@ -171,15 +123,118 @@ function FieldRow({ grid, row, field, edit }: { grid: ErpGrid; row: ErpRow; fiel
             <Button
               variant="ghost"
               size="icon-xs"
-              className="size-5 shrink-0 text-subtle-foreground opacity-0 group-hover/field:opacity-100 hover:text-info-fg focus-visible:opacity-100"
+              className="size-5 shrink-0 text-subtle-foreground opacity-0 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100"
               title="고치기 (더블클릭)"
-              onClick={(e) => edit!.open(row, field.key, e.currentTarget.closest(".group\\/field")!)}
+              onClick={(e) => edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget.closest(".group\\/field")!)}
             >
               <Pencil />
             </Button>
           ))}
       </dd>
     </div>
+  )
+}
+
+/** ERP 요약 탭의 상품 한 건: 이미지·상품명과 상품별 값. */
+function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; current: boolean }) {
+  const e = row.entity
+  const cnt = Number(e.sale_cnt)
+  const sku = e.set_no
+    ? `${txt(e.set_name)}${e.set_cd ? ` (${txt(e.set_cd)})` : ""}`
+    : `${txt(e.prod_name_pack)}${e.sku_pack ? ` (${txt(e.sku_pack)})` : ""}`
+  const addOpt = `${txt(e.shop_add_opt_name)}${e.shop_add_opt_sales ? `: ${txt(e.shop_add_opt_sales)}원` : ""}`
+  return (
+    <div className="border-t py-3 first:border-t-0 first:pt-0">
+      <div className="mb-1.5 flex items-start gap-3">
+        <img
+          src={txt(e.sale_img) || NO_IMAGE}
+          alt=""
+          className="size-12 shrink-0 rounded-md border bg-muted object-cover"
+          onError={(ev) => {
+            if (!ev.currentTarget.src.endsWith(NO_IMAGE)) ev.currentTarget.src = NO_IMAGE
+          }}
+        />
+        <dl className="min-w-0 flex-1">
+          {!current && <div className="text-caption text-muted-foreground">같은 묶음</div>}
+          <SumRow value={txt(e.shop_sale_name)} strong edit={{ ctx, row, colKey: "shop_sale_name" }} />
+        </dl>
+      </div>
+      <dl>
+        <SumRow label="옵션명" value={txt(e.shop_opt_name)} edit={{ ctx, row, colKey: "shop_opt_name" }} />
+        <SumRow label="추가구매옵션" value={addOpt} />
+        <SumRow
+          label="수량"
+          value={
+            cnt > 1 ? (
+              <span className="inline-flex h-5 items-center rounded border border-danger-line bg-danger-bg px-1.5 text-label font-semibold text-danger-fg tabular-nums">
+                {cnt}
+              </span>
+            ) : (
+              txt(e.sale_cnt)
+            )
+          }
+        />
+        <SumRow
+          label="매칭상품(SKU)"
+          value={
+            e.set_no ? (
+              <>
+                <span className="mr-1 inline-flex h-[18px] items-center rounded border border-success-line bg-success-bg px-1 text-caption text-success-fg">세트</span>
+                {sku}
+              </>
+            ) : (
+              sku
+            )
+          }
+        />
+        <SumRow label="사은품" value={txt(e.gift_name)} />
+        <SumRow label="쇼핑몰(계정)" value={`${txt(e.shop_name)}${e.shop_id ? ` (${txt(e.shop_id)})` : ""}`} />
+        <SumRow label="쇼핑몰주문번호" value={txt(e.shop_ord_no)} copy={txt(e.shop_ord_no) || undefined} />
+        <SumRow label="판매자관리코드" value={txt(e.c_sale_cd)} />
+        <SumRow label="주문수집일" value={txt(e.wdate)} />
+        <SumRow label="기타메세지" value={txt(e.notice_msg)} />
+      </dl>
+    </div>
+  )
+}
+
+/** ERP 요약 탭의 주문 한 번 값: 주문자·수령자·금액·주소·배송. */
+function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: EditCtx }) {
+  const e = row.entity
+  const krw = (txt(e.ord_curr_cd) || "KRW") === "KRW"
+  const sales = Number(e.sales)
+  const price = Number.isFinite(sales)
+    ? krw
+      ? `${sales.toLocaleString("ko-KR", { maximumFractionDigits: 0 })}원`
+      : `${sales.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${txt(e.ord_curr_cd)}`
+    : ""
+  const zip = txt(e.to_zipcd)
+  const addr = `${zip ? `[${zip}]` : ""}${txt(e.to_addr1)}${e.to_addr2 ? ` ${txt(e.to_addr2)}` : ""}`
+  const track = (no: string) =>
+    e.carr_no && no ? (
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="size-5 shrink-0 text-subtle-foreground hover:text-foreground"
+        title="배송 조회"
+        onClick={(ev) => grid.run(`$root.shipmentTrackingView(row.entity.carr_no, ${no === txt(e.invoice_no) ? "row.entity.invoice_no" : "row.entity.return_invoice_no"})`, row, ev.nativeEvent)}
+      >
+        <Truck />
+      </Button>
+    ) : null
+  return (
+    <dl>
+      <SumRow label="주문자명" value={txt(e.order_name)} />
+      <SumRow label="주문자 휴대폰" value={txt(e.order_htel)} />
+      <SumRow label="수령자명" value={txt(e.to_name)} />
+      <SumRow label="수령자 휴대폰" value={txt(e.to_htel)} edit={{ ctx, row, colKey: "to_htel" }} />
+      <SumRow label="주소" value={addr} edit={{ ctx, row, colKey: "to_addr1" }} />
+      <SumRow label="배송메세지" value={txt(e.ship_msg)} />
+      {grid.canSeePrice() && <SumRow label="주문금액" value={price} />}
+      <SumRow label="택배사" value={txt(e.carr_name)} />
+      <SumRow label="운송장 번호" value={txt(e.invoice_no)} copy={txt(e.invoice_no) || undefined} after={track(txt(e.invoice_no))} />
+      <SumRow label="반송장번호" value={txt(e.return_invoice_no)} after={track(txt(e.return_invoice_no))} />
+    </dl>
   )
 }
 
@@ -360,6 +415,9 @@ export function DetailPanel({
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
   const stale = !!row && !fresh
   const detail = row ? grid.findAction(row, /showDetail\(/) : null
+  // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
+  const bundleNo = row ? txt(row.entity.bundle_no) : ""
+  const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
     <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
@@ -392,31 +450,25 @@ export function DetailPanel({
         <ResizablePanelGroup orientation="vertical" id="pa-ux-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged} className="min-h-0 flex-1">
           <ResizablePanel id="info" defaultSize="60" minSize={120}>
             <div className="h-full overflow-y-auto overscroll-contain">
-              <div className="px-4 pt-3 pb-3">
-                <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                  {BADGES.map((k) =>
-                    isEmpty(grid, row, k) ? null : (
-                      <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
-                        <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
-                      </span>
-                    ),
-                  )}
-                </div>
-                <dl>
-                  {SUMMARY.map((f) => (
-                    <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
-                  ))}
-                </dl>
+              {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
+              <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-2 empty:hidden">
+                {BADGES.map((k) =>
+                  isEmpty(grid, row, k) ? null : (
+                    <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
+                      <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
+                    </span>
+                  ),
+                )}
               </div>
-              {SECTIONS.map((s) => (
-                <SectionBlock key={s.title} title={s.title}>
-                  <dl>
-                    {s.fields.map((f) => (
-                      <FieldRow key={f.key} grid={grid} row={row} field={f} edit={editCtx} />
-                    ))}
-                  </dl>
-                </SectionBlock>
-              ))}
+              {/* ERP 요약 탭과 같은 구성: 이 주문과 같은 묶음 상품, 그다음 주문 한 번 값 */}
+              <SectionBlock title={bundle.length > 1 ? `상품 · 묶음 ${bundle.length}건` : "상품"}>
+                {bundle.map((r, i) => (
+                  <ProductSummary key={r.uid} row={r} ctx={editCtx} current={i === 0} />
+                ))}
+              </SectionBlock>
+              <SectionBlock title="주문·배송">
+                <OrderSummary grid={grid} row={row} ctx={editCtx} />
+              </SectionBlock>
             </div>
           </ResizablePanel>
           <ResizableHandle />
