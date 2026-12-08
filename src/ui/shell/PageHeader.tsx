@@ -35,23 +35,23 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   useEffect(() => {
     const v = search.view
     if (!detail) {
-      v.removeAttribute("data-pa-ux-detail")
+      v.removeAttribute("data-whui-detail")
       return
     }
     const place = () => {
       const r = detailBtn.current?.getBoundingClientRect()
-      if (r) v.style.setProperty("--pa-ux-detail-top", `${Math.round(r.bottom + 8)}px`)
+      if (r) v.style.setProperty("--whui-detail-top", `${Math.round(r.bottom + 8)}px`)
     }
     place()
     search.showSearchTab()
-    v.setAttribute("data-pa-ux-detail", "open")
+    v.setAttribute("data-whui-detail", "open")
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDetail(false)
     window.addEventListener("resize", place)
     window.addEventListener("keydown", onKey)
     return () => {
       window.removeEventListener("resize", place)
       window.removeEventListener("keydown", onKey)
-      v.removeAttribute("data-pa-ux-detail")
+      v.removeAttribute("data-whui-detail")
     }
   }, [detail, search])
 

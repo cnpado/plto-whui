@@ -53,7 +53,7 @@ const ACCOUNT: { testId: string; label: string; icon: Icon }[] = [
   { testId: "navi-dropdown-logout", label: "로그아웃", icon: LogOut },
 ]
 
-export const DRAWER_EVENT = "pa-ux:drawer"
+export const DRAWER_EVENT = "whui:drawer"
 
 /** 화면 머리말의 ☰ 버튼이 부른다: 지금 화면이 속한 메뉴를 연다. */
 export function openDrawer() {

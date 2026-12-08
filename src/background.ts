@@ -1,8 +1,8 @@
 /// <reference types="chrome" />
 /**
- * 사내 배포용 업데이트(서비스 워커). 사내망(공유 폴더)으로 받은 새 버전을, 알림을 눌렀을 때 적용한다.
+ * 사내 배포용 업데이트(서비스 워커). GitHub 릴리스에서 받아 둔 새 버전을, 알림을 눌렀을 때 적용한다.
  *
- * 1. 각 PC의 업데이트 작업(scripts/deploy/update.ps1, 5분마다)이 배포 폴더의 새 파일을 확장 폴더로 복사해 둔다(manifest.json 맨 마지막).
+ * 1. 각 PC의 업데이트 작업(scripts/deploy/update.ps1, 5분마다)이 최신 릴리스를 받아 확장 폴더에 풀어 둔다(manifest.json 맨 마지막).
  *    압축해제 확장은 다시 읽기 전까지 이전 버전으로 돈다(표 스크립트는 읽어 들일 때 메모리에 올라가 있다).
  * 2. 여기서 1분마다 폴더의 manifest.json 버전을 본다. 지금 돌고 있는 버전과 다르면 「업데이트 있음」을 알린다.
  *    - Windows 알림(버전마다 한 번): 누르면 업데이트
@@ -11,10 +11,10 @@
  *    저장하지 않은 표 수정이 있으면 새로고침 전에 브라우저가 묻는다(content 스크립트의 beforeunload).
  */
 
-const ALARM = "pa-ux-update-check"
+const ALARM = "whui-update-check"
 const ERP_TABS = "https://app.playauto.io/*"
-const NOTIFY_ID = "pa-ux-update"
-const APPLY = "pa-ux-apply-update"
+const NOTIFY_ID = "whui-update"
+const APPLY = "whui-apply-update"
 
 async function diskVersion(): Promise<string | null> {
   try {
@@ -42,7 +42,7 @@ async function check() {
     chrome.notifications.create(NOTIFY_ID, {
       type: "basic",
       iconUrl: "icon-128.png",
-      title: "플토 UX 업데이트가 있습니다",
+      title: "PLTO whUI 업데이트가 있습니다",
       message: `새 버전 ${next} · 눌러서 업데이트하면 열린 플토 탭이 새로고침됩니다.`,
       buttons: [{ title: "지금 업데이트" }],
       requireInteraction: true,
@@ -95,7 +95,7 @@ async function bannerToTabs(version: string) {
 
 /** 플토 탭 아래쪽 안내(격리된 world에서 실행). 확장 코드와 따로 돌므로 이 함수 안에서 모두 끝낸다. 닫으면 그 버전은 다시 띄우지 않는다. */
 function showUpdateBanner(version: string, applyType: string) {
-  const ID = "pa-ux-update-banner"
+  const ID = "whui-update-banner"
   const shown = document.getElementById(ID)
   if (shown?.dataset.version === version) return
   if (sessionStorage.getItem(ID) === version) return
@@ -113,7 +113,7 @@ function showUpdateBanner(version: string, applyType: string) {
       .go{background:#fff;color:#18181b}.go:hover{background:#e4e4e7}.x{color:#a1a1aa}.x:hover{color:#fff}
     </style>
     <div class="t" role="status">
-      <span>플토 UX 새 버전(${version})이 있습니다. 업데이트하면 이 탭이 새로고침됩니다.</span>
+      <span>PLTO whUI 새 버전(${version})이 있습니다. 업데이트하면 이 탭이 새로고침됩니다.</span>
       <button class="go" type="button">지금 업데이트</button>
       <button class="x" type="button">나중에</button>
     </div>`

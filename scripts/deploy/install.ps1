@@ -1,25 +1,24 @@
-﻿# 플토 UX 설치(각 PC에서 한 번). 배포 폴더의 설치.cmd가 이 스크립트를 실행한다.
-# - 확장 파일을 이 PC(%LOCALAPPDATA%\PlayautoUX\extension)로 복사한다.
-# - 5분마다 배포 폴더에서 새 버전을 가져오는 작업을 작업 스케줄러에 등록한다(이 사용자로, 관리자 권한 불필요).
+﻿# PLTO whUI 설치(각 PC에서 한 번). 받은 plto-whui.zip을 푼 폴더의 설치.cmd가 이 스크립트를 실행한다.
+# - GitHub 최신 릴리스에서 확장 파일을 받아 이 PC(%LOCALAPPDATA%\PLTO-whUI\extension)에 둔다.
+# - 5분마다 새 버전을 받아 두는 작업을 작업 스케줄러에 등록한다(이 사용자로, 관리자 권한 불필요).
 # - Chrome에 한 번 「압축해제된 확장 프로그램」으로 올리는 방법을 안내한다.
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot
-$root = Join-Path $env:LOCALAPPDATA 'PlayautoUX'
+$root = Join-Path $env:LOCALAPPDATA 'PLTO-whUI'
 $ext = Join-Path $root 'extension'
-$task = 'PlayautoUX Update'
+$task = 'PLTO whUI Update'
 
 Write-Host ''
-Write-Host '플토 UX 설치' -ForegroundColor Cyan
-Write-Host "배포 폴더: $src"
+Write-Host 'PLTO whUI 설치' -ForegroundColor Cyan
 
 New-Item -ItemType Directory -Force -Path $root | Out-Null
-Set-Content -Path (Join-Path $root 'source.txt') -Value $src -Encoding UTF8
-Copy-Item -LiteralPath (Join-Path $src 'update.ps1'), (Join-Path $src 'update.vbs') -Destination $root -Force
+Copy-Item -LiteralPath (Join-Path $src 'source.txt'), (Join-Path $src 'update.ps1'), (Join-Path $src 'update.vbs'), (Join-Path $src 'uninstall.ps1'), (Join-Path $src '제거.cmd') -Destination $root -Force
+Remove-Item -LiteralPath (Join-Path $root 'installed.txt') -Force -ErrorAction SilentlyContinue
 
-# 첫 복사
+# 첫 받기
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'update.ps1')
 if (-not (Test-Path -LiteralPath (Join-Path $ext 'manifest.json'))) {
-  Write-Host '확장 파일을 복사하지 못했습니다. 자세한 내용:' -ForegroundColor Red
+  Write-Host '확장 파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요. 자세한 내용:' -ForegroundColor Red
   Get-Content -Path (Join-Path $root 'update.log') -Tail 5 -ErrorAction SilentlyContinue
   exit 1
 }
@@ -39,5 +38,6 @@ Write-Host '  3. 「압축해제된 확장 프로그램 로드」를 누르고, 
 Write-Host "     (폴더 주소는 클립보드에 복사해 두었습니다: $ext)"
 Write-Host '  4. 플토 탭을 새로고침합니다.'
 Write-Host ''
-Write-Host '이후 새 버전이 오면 「플토 UX 업데이트가 있습니다」 알림이 뜹니다. 누르면 업데이트되고 플토 탭이 새로고침됩니다.'
+Write-Host '이후 새 버전이 오면 「PLTO whUI 업데이트가 있습니다」 알림이 뜹니다. 누르면 업데이트되고 플토 탭이 새로고침됩니다.'
+Write-Host "이 창을 닫고, 받은 압축 파일과 푼 폴더는 지워도 됩니다. 나중에 지우려면 $root\제거.cmd 를 실행합니다."
 try { Start-Process 'chrome.exe' 'chrome://extensions' } catch { }

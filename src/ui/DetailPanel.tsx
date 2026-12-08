@@ -410,7 +410,7 @@ export function DetailPanel({
   }
   // ERP digest마다 다시 그려 최신 행 값을 보인다.
   useSyncExternalStore(grid.subscribe, grid.getVersion)
-  const split = useDefaultLayout({ id: "pa-ux:detail-split", storage: localStorage })
+  const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
   const rows = grid.snapshot().rows
   const fresh = uniq != null ? rows.find((r) => String(r.entity.uniq) === uniq) : undefined
@@ -450,7 +450,7 @@ export function DetailPanel({
         </div>
       ) : (
         // 위: 주문 정보 / 아래: 메모. 사이 선을 끌어 나눈다(나눈 비율은 기억).
-        <ResizablePanelGroup orientation="vertical" id="pa-ux-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged} className="min-h-0 flex-1">
+        <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged} className="min-h-0 flex-1">
           <ResizablePanel id="info" defaultSize="60" minSize={120}>
             <div className="h-full overflow-y-auto overscroll-contain">
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}

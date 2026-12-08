@@ -1,5 +1,5 @@
 /**
- * 표 설정(표 도구 줄의 톱니 아이콘). 이 PC의 localStorage(pa-ux:table-settings)에 남고, 다른 플토 탭에도 바로 반영된다.
+ * 표 설정(표 도구 줄의 톱니 아이콘). 이 PC의 localStorage(whui:table-settings)에 남고, 다른 플토 탭에도 바로 반영된다.
  *
  * 강조 규칙: 맞는 칸의 값을 danger 색조 칩으로 그린다(표와 오른쪽 상세 패널이 같이 쓴다).
  * - 주문수량(sale_cnt)이 qtyOver보다 크면
@@ -16,7 +16,7 @@ export interface TableSettings {
 
 export const DEFAULT_SETTINGS: TableSettings = { qtyOn: true, qtyOver: 1, shipOn: true, shipMethods: ["퀵배송", "방문수령"] }
 
-const KEY = "pa-ux:table-settings"
+const KEY = "whui:table-settings"
 const listeners = new Set<() => void>()
 let current = read()
 

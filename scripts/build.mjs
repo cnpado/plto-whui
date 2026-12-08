@@ -7,7 +7,7 @@ import * as esbuild from "esbuild"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const out = join(root, "dist")
-const tmp = join(root, "node_modules", ".cache", "pa-ux")
+const tmp = join(root, "node_modules", ".cache", "whui")
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 mkdirSync(tmp, { recursive: true })

@@ -8,15 +8,17 @@
  * 주문 목록 화면은 새 표와 오른쪽 상세 패널을 한 작업 영역(Resizable)에 나란히 두고, 사이 선을 끌어 폭을 바꾸거나 패널을 접는다.
  * 표에서 바로 고치기는 신규 주문 화면에서만 켠다(EDIT_STATES).
  *
- * 새 화면 틀(모든 화면): 왼쪽 레일·☰ 메뉴(<div id="pa-ux-shell">)를 띄우고 ERP 위쪽 헤더·왼쪽 메뉴·탭 줄을 숨긴다.
+ * 새 화면 틀(모든 화면): 왼쪽 레일·☰ 메뉴(<div id="whui-shell">)를 띄우고 ERP 위쪽 헤더·왼쪽 메뉴·탭 줄을 숨긴다.
  * 공통 검색바가 있는 화면은 그 화면 맨 위에 머리말(제목·버튼·검색 줄·날짜 줄·상태 탭)을 넣고 ERP 검색바를 숨긴다.
- * 사용자가 끄면(pa-ux:shell=off) ERP 원래 틀로 돌아간다.
+ * 사용자가 끄면(whui:shell=off) ERP 원래 틀로 돌아간다.
  *
- * 페이지에 남기는 것: <html data-pa-ux, data-pa-ux-status, data-pa-ux-shell>,
- * <style id="pa-ux-global">, 새 표 호스트 <div class="pa-ux-table-host">(ERP 표 래퍼 바로 앞, 래퍼에는 data-pa-ux-grid),
- * 틀 호스트 <div id="pa-ux-shell">, 화면 머리말 호스트 <div class="pa-ux-page-header">(각 ERP 탭 화면 맨 위),
- * ERP 탭 화면·상자에 data-pa-ux-view, data-pa-ux-detail, data-pa-ux-mirrored.
+ * 페이지에 남기는 것: <html data-whui, data-whui-status, data-whui-shell>,
+ * <style id="whui-global">, 새 표 호스트 <div class="whui-table-host">(ERP 표 래퍼 바로 앞, 래퍼에는 data-whui-grid),
+ * 틀 호스트 <div id="whui-shell">, 화면 머리말 호스트 <div class="whui-page-header">(각 ERP 탭 화면 맨 위),
+ * ERP 탭 화면·상자에 data-whui-view, data-whui-detail, data-whui-mirrored.
  */
+// 옛 저장 키(pa-ux…)를 whui…로 옮긴다. 다른 모듈이 저장소를 읽기 전에 돌도록 맨 먼저 불러온다.
+import "@/lib/migrate-storage"
 import { StrictMode, useEffect, useState, useSyncExternalStore } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
@@ -38,11 +40,11 @@ import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
 
-const HOST_CLASS = "pa-ux-table-host"
-const PREF_KEY = "pa-ux:show-original"
-const SHELL_ID = "pa-ux-shell"
-const SHELL_PREF = "pa-ux:shell"
-const HEADER_CLASS = "pa-ux-page-header"
+const HOST_CLASS = "whui-table-host"
+const PREF_KEY = "whui:show-original"
+const SHELL_ID = "whui-shell"
+const SHELL_PREF = "whui:shell"
+const HEADER_CLASS = "whui-page-header"
 /** 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문). */
 const EDIT_STATES = new Set(["main.order_shipment_order_list"])
 const html = document.documentElement
@@ -59,18 +61,18 @@ interface Mounted {
 
 const mounts = new Map<HTMLElement, Mounted>()
 // 표에서 고친 값(저장 전). 새 표를 내렸다 다시 띄워도 남도록 모듈에 하나 둔다(같은 탭 sessionStorage에도 보관).
-const editStore = new EditStore("pa-ux:order-drafts")
+const editStore = new EditStore("whui:order-drafts")
 let showOriginal = localStorage.getItem(PREF_KEY) === "1"
 
 function ensureGlobalStyle() {
-  if (document.getElementById("pa-ux-global")) return
+  if (document.getElementById("whui-global")) return
   const style = document.createElement("style")
-  style.id = "pa-ux-global"
+  style.id = "whui-global"
   // 1) Tailwind의 @property 등록은 Shadow DOM 안에서 무시되므로 문서에 한 번 등록한다(--tw-* 변수만).
-  // 2) 새 표가 켜졌을 때 ERP 표(래퍼에 data-pa-ux-grid="hidden")를 화면 밖으로 옮긴다. 크기를 유지해 ERP 동작(렌더·선택·페이지)은 그대로 돈다.
+  // 2) 새 표가 켜졌을 때 ERP 표(래퍼에 data-whui-grid="hidden")를 화면 밖으로 옮긴다. 크기를 유지해 ERP 동작(렌더·선택·페이지)은 그대로 돈다.
   //    fixed로 둔다: absolute면 행이 많을 때 ERP 표 높이만큼 문서가 길어져 표 밖에 스크롤이 생긴다.
   style.textContent = `${propertyCss}
-[data-pa-ux-grid="hidden"] {
+[data-whui-grid="hidden"] {
   position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
@@ -79,17 +81,17 @@ ${shellCss()}`
 }
 
 /**
- * 새 화면 틀이 켜졌을 때(html[data-pa-ux-shell="on"]):
+ * 새 화면 틀이 켜졌을 때(html[data-whui-shell="on"]):
  * - ERP 위쪽 헤더(50px)·왼쪽 메뉴(60px)·탭 줄(38px)을 숨기고 본문을 레일(64px) 오른쪽 맨 위로 붙인다.
  *   ERP 맨 위 띠 배너(.top-banner-wrap, 45px)도 숨긴다. 배너가 켜지면(.active) ERP가 본문 전체를 45px 내리므로 그 여백도 없앤다.
- * - 머리말을 넣은 탭 화면(data-pa-ux-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
- *   상세검색을 열면(data-pa-ux-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
+ * - 머리말을 넣은 탭 화면(data-whui-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
+ *   상세검색을 열면(data-whui-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
  * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)을 카드로 두른다. 카드 위쪽 안 여백(ERP 10px)은 없앤다(양옆 10px은 안쪽 .row의 -10px과 맞물려 남긴다).
  *   ERP 표 위 도구 줄은 숨기고 새 표 도구 줄(TableToolbar)이 대신 그린다(원래 표·수정 모드에서는 다시 보인다).
  */
 function shellCss() {
-  const sh = `html[data-pa-ux-shell="on"]`
-  const view = `${sh} [data-pa-ux-view="on"]`
+  const sh = `html[data-whui-shell="on"]`
+  const view = `${sh} [data-whui-view="on"]`
   const card = `${sh} .a-content-tabs-box:has(.${HOST_CLASS}:not([hidden]))`
   return `
 ${sh} body.navbar-top { padding-top: 0 !important; }
@@ -98,34 +100,34 @@ ${sh} .top-banner-wrap.active ~ .main-layout-wrapper { margin-top: 0 !important;
 ${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
-${view} [data-pa-ux-mirrored] { display: none !important; }
+${view} [data-whui-mirrored] { display: none !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
-${view}[data-pa-ux-detail="open"] left-content {
+${view}[data-whui-detail="open"] left-content {
   display: block !important; position: fixed !important; z-index: 1020 !important;
-  top: var(--pa-ux-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
-  max-height: calc(100vh - var(--pa-ux-detail-top, 140px) - 12px) !important; overflow: auto !important;
+  top: var(--whui-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
+  max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
   background: #fff !important; border: 1px solid #e4e4e7 !important; border-radius: 10px !important;
   box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.25) !important;
 }
-${view}[data-pa-ux-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
-${view}[data-pa-ux-detail="open"] left-content > .a-sidebar-secondary,
-${view}[data-pa-ux-detail="open"] left-content .sidebar-content,
-${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-box { width: 100% !important; min-height: 0 !important; }
-${view}[data-pa-ux-detail="open"] left-content .sidebar-content.hide { display: block !important; }
-${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-box { height: auto !important; }
-${view}[data-pa-ux-detail="open"] left-content .left-content-toggle,
-${view}[data-pa-ux-detail="open"] left-content .sidebar-content > .row.a-row,
-${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-tabs,
-${view}[data-pa-ux-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
-${view}[data-pa-ux-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
+${view}[data-whui-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
+${view}[data-whui-detail="open"] left-content > .a-sidebar-secondary,
+${view}[data-whui-detail="open"] left-content .sidebar-content,
+${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { width: 100% !important; min-height: 0 !important; }
+${view}[data-whui-detail="open"] left-content .sidebar-content.hide { display: block !important; }
+${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { height: auto !important; }
+${view}[data-whui-detail="open"] left-content .left-content-toggle,
+${view}[data-whui-detail="open"] left-content .sidebar-content > .row.a-row,
+${view}[data-whui-detail="open"] left-content .a-sidebar-nav-tabs,
+${view}[data-whui-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
+${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
 ${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; padding-top: 0 !important; }
-${sh} [data-pa-ux-toolbar="hidden"] { display: none !important; }
+${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 `
 }
 
 
 function setStatus(s: string) {
-  html.setAttribute("data-pa-ux-status", s)
+  html.setAttribute("data-whui-status", s)
 }
 
 /** 지금 원래 ERP 표를 보여야 하는지: 사용자가 골랐거나, ERP가 「주문 정보 수정」 모드일 때. */
@@ -172,7 +174,7 @@ function App({ grid }: { grid: ErpGrid }) {
 
 /**
  * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널(주문 목록 화면만). 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
- * 폭·접힘은 localStorage(pa-ux:workspace)에 남는다. 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
+ * 폭·접힘은 localStorage(whui:workspace)에 남는다. 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
  */
 function Workspace({
   grid,
@@ -186,7 +188,7 @@ function Workspace({
   onShowOriginal: () => void
 }) {
   const shell = useShellMode()
-  const layout = useDefaultLayout({ id: "pa-ux:workspace", storage: localStorage })
+  const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
   const detailRef = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl)
@@ -199,7 +201,7 @@ function Workspace({
     )
   return (
     <ResizablePanelGroup
-      id="pa-ux-workspace"
+      id="whui-workspace"
       orientation="horizontal"
       defaultLayout={layout.defaultLayout}
       onLayoutChanged={layout.onLayoutChanged}
@@ -296,8 +298,8 @@ function unmount(m: Mounted) {
   m.root.unmount()
   m.grid.detach()
   m.host.remove()
-  m.wrapper.removeAttribute("data-pa-ux-grid")
-  toolbarRow(m.grid.gridEl)?.removeAttribute("data-pa-ux-toolbar")
+  m.wrapper.removeAttribute("data-whui-grid")
+  toolbarRow(m.grid.gridEl)?.removeAttribute("data-whui-toolbar")
 }
 
 function syncHeight(m: Mounted) {
@@ -307,7 +309,7 @@ function syncHeight(m: Mounted) {
   let h = grid.gridEl.offsetHeight || parseInt(grid.gridEl.style.height, 10) || 600
   // 새 화면 틀에서는 작업 영역(표 + 상세 패널)이 행 수와 관계없이 화면 아래(카드 아래 12px 여백)까지 늘 채운다.
   // 새 표는 자기 스크롤을 쓰므로 ERP 표 높이와 달라도 된다. 문서 기준 위치로 재서 페이지가 스크롤돼 있어도 같다.
-  if (!original && html.getAttribute("data-pa-ux-shell") === "on") {
+  if (!original && html.getAttribute("data-whui-shell") === "on") {
     const top = host.getBoundingClientRect().top + window.scrollY
     h = Math.max(320, Math.floor(window.innerHeight - top - 13))
   }
@@ -342,17 +344,17 @@ function evaluate() {
     const visible = !m.wrapper.closest(".ng-hide, [hidden]")
     const on = visible && !wantsOriginal(m.grid)
     m.host.hidden = !visible
-    if (on) m.wrapper.setAttribute("data-pa-ux-grid", "hidden")
-    else m.wrapper.removeAttribute("data-pa-ux-grid")
+    if (on) m.wrapper.setAttribute("data-whui-grid", "hidden")
+    else m.wrapper.removeAttribute("data-whui-grid")
     // ERP 표 위 도구 줄: 새 화면 틀에서는 새 표 도구 줄이 대신 그리므로 숨긴다(원래 표·수정 모드에서는 다시 보인다).
     const tb = toolbarRow(m.grid.gridEl)
-    if (tb) toolbars.set(tb, (toolbars.get(tb) ?? false) || (on && html.getAttribute("data-pa-ux-shell") === "on"))
+    if (tb) toolbars.set(tb, (toolbars.get(tb) ?? false) || (on && html.getAttribute("data-whui-shell") === "on"))
     if (visible) status = m.grid.isEditMode() ? "on:edit-mode" : showOriginal ? "on:original" : "on"
   }
-  toolbars.forEach((hide, tb) => (hide ? tb.setAttribute("data-pa-ux-toolbar", "hidden") : tb.removeAttribute("data-pa-ux-toolbar")))
+  toolbars.forEach((hide, tb) => (hide ? tb.setAttribute("data-whui-toolbar", "hidden") : tb.removeAttribute("data-whui-toolbar")))
   for (const m of mounts.values()) syncHeight(m)
-  if (status.startsWith("on")) html.setAttribute("data-pa-ux", "on")
-  else html.removeAttribute("data-pa-ux")
+  if (status.startsWith("on")) html.setAttribute("data-whui", "on")
+  else html.removeAttribute("data-whui")
   setStatus(status)
 }
 
@@ -412,8 +414,8 @@ function mountHeader(view: HTMLElement) {
   view.insertBefore(host, view.firstChild)
   const { container, portal } = shadowParts(host)
   const root = createRoot(container)
-  view.setAttribute("data-pa-ux-view", "on")
-  search.mirroredBoxes.forEach((b) => b.setAttribute("data-pa-ux-mirrored", ""))
+  view.setAttribute("data-whui-view", "on")
+  search.mirroredBoxes.forEach((b) => b.setAttribute("data-whui-mirrored", ""))
   root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={portal}>
@@ -431,9 +433,9 @@ function unmountHeader(m: HeaderMount) {
   m.root.unmount()
   m.host.remove()
   m.search.detach()
-  m.search.mirroredBoxes.forEach((b) => b.removeAttribute("data-pa-ux-mirrored"))
-  m.view.removeAttribute("data-pa-ux-view")
-  m.view.removeAttribute("data-pa-ux-detail")
+  m.search.mirroredBoxes.forEach((b) => b.removeAttribute("data-whui-mirrored"))
+  m.view.removeAttribute("data-whui-view")
+  m.view.removeAttribute("data-whui-detail")
   // ERP는 창 크기가 바뀔 때 검색바 스크롤 상자 높이를 계산해 넣는다. 숨겨진 동안 계산된 값(0 등)을 지우고 다시 재게 한다.
   m.view.querySelectorAll<HTMLElement>("left-content .a-sidebar-nav-box").forEach((b) => b.style.removeProperty("height"))
   window.setTimeout(() => window.dispatchEvent(new Event("resize")), 60)
@@ -444,7 +446,7 @@ function evaluateShell() {
   const ready = !!document.querySelector(".a-sidebar .a-sidebar-ul") && !!readMenuReady()
   if (!ready) {
     headers.forEach(unmountHeader)
-    html.removeAttribute("data-pa-ux-shell")
+    html.removeAttribute("data-whui-shell")
     return
   }
   ensureGlobalStyle()
@@ -457,8 +459,8 @@ function evaluateShell() {
     shellMount = { host, root: createRoot(container), portal }
     renderShell()
   }
-  if (shellOn) html.setAttribute("data-pa-ux-shell", "on")
-  else html.removeAttribute("data-pa-ux-shell")
+  if (shellOn) html.setAttribute("data-whui-shell", "on")
+  else html.removeAttribute("data-whui-shell")
 
   headers.forEach((m) => {
     if (!shellOn || !m.view.isConnected || !m.host.isConnected || !m.search.lc.isConnected || m.host.parentElement !== m.view) unmountHeader(m)
@@ -485,23 +487,23 @@ function scheduleEvaluate() {
     } catch (e) {
       // 틀에서 오류가 나면 ERP 원래 틀로 돌린다(표는 따로 판단).
       headers.forEach(unmountHeader)
-      html.removeAttribute("data-pa-ux-shell")
-      console.warn("[pa-ux] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
+      html.removeAttribute("data-whui-shell")
+      console.warn("[whui] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
     }
     try {
       evaluate()
     } catch (e) {
       // 어떤 오류든 ERP 표를 되살리고 멈춘다.
       for (const m of [...mounts.values()]) unmount(m)
-      html.removeAttribute("data-pa-ux")
+      html.removeAttribute("data-whui")
       setStatus("off:error")
-      console.warn("[pa-ux] 새 표를 내리고 ERP 표로 되돌렸습니다.", e)
+      console.warn("[whui] 새 표를 내리고 ERP 표로 되돌렸습니다.", e)
     }
   }, 150)
 }
 
-if (window.top === window && !(window as unknown as { __paUx?: boolean }).__paUx) {
-  ;(window as unknown as { __paUx?: boolean }).__paUx = true
+if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui) {
+  ;(window as unknown as { __whui?: boolean }).__whui = true
   new MutationObserver((records) => {
     // 새 표 안쪽 변화는 무시한다.
     if (
