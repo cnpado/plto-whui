@@ -104,7 +104,7 @@ export function activeSection(menu: MenuSection[], state: string): MenuSection |
 /** 지금 보이는 ERP 탭 화면(ui-view). */
 export function activeView(): HTMLElement | null {
   return (
-    Array.from(document.querySelectorAll<HTMLElement>('[ui-view^="main."]')).find((v) => !v.classList.contains("ng-hide") && v.offsetParent !== null) ??
+    Array.from(document.querySelectorAll<HTMLElement>('[ui-view^="main."]')).find((v) => !v.classList.contains("ng-hide") && v.getClientRects().length > 0) ??
     null
   )
 }
@@ -116,5 +116,30 @@ export function stateTitle(name: string): string {
     return new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
   } catch {
     return ""
+  }
+}
+
+/**
+ * 화면 전환 알림(ui-router $stateChange*). 누르는 순간(start) 갈 화면 이름을 알 수 있어,
+ * ERP가 옛 화면을 지우기 전에 머리말 제목을 바꾸고 자리표시를 보일 수 있다. 붙였으면 true.
+ */
+export function onStateChange(cb: (phase: "start" | "end", to: string) => void): boolean {
+  try {
+    const root = injector()?.get("$rootScope")
+    if (!root?.$on) return false
+    root.$on("$stateChangeStart", (_e: unknown, to: Any) => cb("start", String(to?.name ?? "")))
+    for (const ev of ["$stateChangeSuccess", "$stateChangeError", "$stateNotFound"]) root.$on(ev, () => cb("end", ""))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** ERP가 지금 화면을 바꾸는 중인지(막힌 전환은 곧 false가 된다). */
+export function transitioning(): boolean {
+  try {
+    return !!injector()?.get("$state")?.transition
+  } catch {
+    return false
   }
 }

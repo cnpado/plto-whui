@@ -10,7 +10,14 @@
 const ID = "whui-skeleton"
 
 export function skeletonCss(sh: string): string {
-  const show = `${sh} .content-wrapper-main:has(> [ui-view*="{{"], > [data-whui-cloak]) > #${ID}`
+  const wrap = `${sh} .content-wrapper-main`
+  // 빈 자리·가린 화면이 있을 때, 또는 전환 중(data-whui-switching)인데 보이는 화면이 하나도 없을 때(옛 화면을 숨기고 새 화면을 넣기 전).
+  const targets = [
+    `${wrap}:has(> [ui-view*="{{"], > [data-whui-cloak]) > #${ID}`,
+    `${sh}[data-whui-switching] .content-wrapper-main:not(:has(> [ui-view^="main."]:not(.ng-hide))) > #${ID}`,
+  ]
+  const show = targets.join(", ")
+  const blocks = targets.map((x) => `${x} .b`).join(", ")
   return `
 #${ID} { display: none; }
 ${show} {
@@ -19,7 +26,7 @@ ${show} {
   animation: whui-skel-off 0s linear 8s forwards;
 }
 /* 깜빡임은 회색 칸에만 준다. 바탕까지 흐리게 하면 뒤 화면이 비친다. */
-${show} .b { animation: whui-skel-pulse 1.4s ease-in-out infinite; }
+${blocks} { animation: whui-skel-pulse 1.4s ease-in-out infinite; }
 @keyframes whui-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes whui-skel-off { to { visibility: hidden; } }
 #${ID} .r { display: flex; align-items: center; gap: 8px; }

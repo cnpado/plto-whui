@@ -12,6 +12,7 @@ import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
 import { EmptyState } from "./EmptyState"
+import { SkeletonRows } from "./Skeletons"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { COLUMN_EDITS, editBlockReason, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
@@ -927,11 +928,17 @@ export function OrderTable({
             )}
           </TableBody>
         </Table>
-        {snap.rows.length === 0 && (
-          <div className="absolute inset-x-0 top-24 flex justify-center text-center">
-            <EmptyState search={search} loading={snap.loading} />
-          </div>
-        )}
+        {snap.rows.length === 0 &&
+          (snap.loading ? (
+            // 불러오는 동안: 열 머리 아래에 행 자리표시(데이터가 오면 그 자리에 행이 들어온다).
+            <div className="pointer-events-none absolute inset-x-0 top-9 bottom-0 overflow-hidden bg-background">
+              <SkeletonRows count={32} />
+            </div>
+          ) : (
+            <div className="absolute inset-x-0 top-24 flex justify-center text-center">
+              <EmptyState search={search} loading={false} />
+            </div>
+          ))}
       </div>
       </ContextMenuTrigger>
       <RowContextMenuContent
