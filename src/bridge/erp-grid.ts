@@ -566,6 +566,41 @@ export class ErpGrid {
   }
 
   /**
+   * 목록을 다시 불러오고, 새 목록이 들어올 때까지 기다린다(읽기만 한다).
+   * 끝난 표시: 불러오는 중(gridDataLoading)이 아니고, 그 사이 불러오는 중이었거나 데이터 배열이 바뀌었다.
+   * 둘 다 보이지 않으면 새 값인지 알 수 없으므로 시간이 지나면 실패한다(저장은 확인하지 못한 것으로 다룬다).
+   */
+  reloadAndWait(timeoutMs = 20000): Promise<void> {
+    const methods = this.grid.appScope.$parent?.grid?.methods
+    if (typeof methods?.reloadData !== "function") return Promise.reject(new Error("ERP 목록 다시 불러오기 함수를 찾지 못했습니다."))
+    const before = this.grid.options.data
+    const loading = () => !!this.grid.appScope.gridDataLoading
+    return new Promise((resolve, reject) => {
+      const start = Date.now()
+      let sawLoading = false
+      const tick = () => {
+        if (loading()) sawLoading = true
+        else if (sawLoading || this.grid.options.data !== before) return resolve()
+        if (Date.now() - start > timeoutMs) return reject(new Error("목록을 다시 불러오는 데 너무 오래 걸립니다."))
+        window.setTimeout(tick, 100)
+      }
+      try {
+        this.apply(() => methods.reloadData())
+      } catch (e) {
+        return reject(e)
+      }
+      if (loading()) sawLoading = true
+      window.setTimeout(tick, 100)
+    })
+  }
+
+  /** 지금 ERP가 불러 둔 이 페이지의 주문(uniq → ERP 값). 표 행이 아니라 데이터 배열에서 읽어 막 불러온 값을 쓴다. */
+  orderEntities(): Map<string, Record<string, unknown>> {
+    const data: Any[] = Array.isArray(this.grid.options.data) ? this.grid.options.data : []
+    return new Map(data.filter((e) => e && e.uniq != null).map((e) => [String(e.uniq), e as Record<string, unknown>]))
+  }
+
+  /**
    * 주문 메모 등록. 왼쪽 「메모」 탭과 같은 호출(memoModel.add → POST /app/memos)이고,
    * 등록 후 ERP처럼 그 주문의 메모 버튼 상태(memo_yn=1, memo_complete_yn=0)를 갱신한다.
    * 글은 HTML로 저장되므로(ERP는 줄바꿈을 <br>로 바꿔 보냄) 꺾쇠 등을 이스케이프한다.
