@@ -84,5 +84,7 @@ const fontCss = readFileSync(join(fontSrc, "pretendardvariable-dynamic-subset.cs
 writeFileSync(join(out, "fonts.css"), fontCss)
 
 copyFileSync(join(root, "src/assets/icon-128.png"), join(out, "icon-128.png"))
+// 4-3) 라이선스(빌드 파일을 나눠 줄 때도 같이 가야 한다)
+copyFileSync(join(root, "LICENSE.md"), join(out, "LICENSE.md"))
 copyFileSync(join(root, "src/manifest.json"), join(out, "manifest.json"))
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)

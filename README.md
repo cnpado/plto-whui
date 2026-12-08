@@ -1,6 +1,23 @@
 # PLTO whUI
 
-플토 2.0 화면을 다듬는 크롬 확장입니다. `app.playauto.io`를 크롬 확장으로 다시 그리는 작업의 첫 단계입니다. 모든 화면의 바깥 틀(왼쪽 레일·☰ 메뉴·화면 머리말)을 새로 그리고, **신규 주문 화면**(`#!/order/shipment/order_list`)의 국내 주문 표를 shadcn/ui 표로 바꿉니다.
+플레이오토 2.0(`app.playauto.io`) 화면을 다듬는 크롬 확장입니다. 모든 화면의 바깥 틀(왼쪽 레일·☰ 메뉴·화면 머리말)을 새로 그리고, 목록 화면의 표를 shadcn/ui 표로 바꿉니다. 주문 데이터를 저장하거나 외부로 보내지 않습니다.
+
+플레이오토가 만들거나 보증한 프로젝트가 아닙니다. 플레이오토 이름과 로고는 각 권리자의 것입니다.
+
+## 설치 (PC마다 한 번)
+
+1. [plto-whui.zip 받기](https://github.com/cnpado/plto-whui/releases/latest/download/plto-whui.zip) → 압축 풀기 → **설치.cmd** 실행
+   - 「Windows의 PC 보호」나 보안 경고가 뜨면 「추가 정보 → 실행」을 누릅니다.
+2. 설치 창 안내대로 Chrome에서 한 번만:
+   1. `chrome://extensions` → 오른쪽 위 **개발자 모드** 켜기
+   2. **압축해제된 확장 프로그램 로드** → 폴더 주소 칸에 붙여넣기(Ctrl+V) → 폴더 선택
+   3. 플토 탭 새로고침
+
+설치한 PC는 5분마다 새 버전을 받아 두고 「PLTO whUI 업데이트가 있습니다」 알림을 띄웁니다. **지금 업데이트**를 누르면 적용되고 플토 탭이 새로고침됩니다. 지우려면 `%LOCALAPPDATA%\PLTO-whUI\제거.cmd`를 실행합니다. 자세한 내용은 [docs/deploy.md](docs/deploy.md).
+
+## 라이선스
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). 비상업 목적으로만 쓰고 고치고 나눌 수 있습니다. 함께 묶인 라이브러리와 글꼴(Pretendard, SIL OFL)은 각자의 라이선스를 따릅니다.
 
 ## 새 화면 틀 (모든 ERP 화면)
 
@@ -172,11 +189,11 @@ npm run build
 
 `chrome://extensions` → 개발자 모드 → **압축해제된 확장 프로그램을 로드합니다** → `dist` 폴더를 고릅니다. 플토 탭을 새로고침합니다. Chrome 116 이상이 필요합니다.
 
-`main` 브랜치의 이전 확장(플토 가독성)은 끄고 쓰세요. 같은 그리드를 건드립니다.
+이전 확장(플토 가독성)은 끄고 쓰세요. 같은 그리드를 건드립니다.
 
-## 사내 배포
+## 배포 (PR로)
 
-다른 PC에 설치하고 업데이트를 자동으로 보내는 방법은 [docs/deploy.md](docs/deploy.md)에 있습니다. 요약: 배포는 공개 GitHub 저장소 [cnpado/plto-whui](https://github.com/cnpado/plto-whui)의 릴리스로 합니다(빌드 파일만 올리고 소스는 올리지 않음). 각 PC는 그 저장소에서 `plto-whui.zip`을 받아 `설치.cmd`를 한 번 실행하고 Chrome에 압축해제 확장으로 올립니다. 그다음부터는 내 PC에서 `배포하기.cmd`를 더블클릭하면 각 PC에 「PLTO whUI 업데이트가 있습니다」 알림이 뜨고, 누르면 적용됩니다.
+`main`에 PR을 합치면 GitHub Actions가 빌드해서 새 릴리스(마지막 버전 +1)를 올리고, 설치한 각 PC에 업데이트 알림이 갑니다. PR마다 타입 검사·토큰 규칙·빌드가 도는지 먼저 확인합니다. 문서만 바꾼 PR은 배포하지 않습니다. 자세한 내용은 [docs/deploy.md](docs/deploy.md).
 
 ## 소스
 
@@ -203,7 +220,8 @@ src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-men
 src/styles/app.css        Tailwind v4 + 디자인 토큰(:host)
 scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Pretendard fonts/)
 scripts/lint-tokens.mjs   화면 코드가 디자인 토큰만 쓰는지 검사
-scripts/release.mjs       사내 배포(버전 올리기 → 빌드 → GitHub 릴리스), scripts/deploy/ 각 PC 설치·업데이트 스크립트, scripts/release-repo/ 공개 저장소 README
+scripts/release.mjs       배포(Actions가 실행: 버전 정하기 → 빌드 → GitHub 릴리스), scripts/deploy/ 각 PC 설치·업데이트 스크립트
+.github/workflows/        check.yml(PR 검사), release.yml(main에 합치면 배포)
 ```
 
 빌드 메모:

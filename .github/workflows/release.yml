@@ -1,0 +1,36 @@
+# PR이 main에 합쳐지면(= main에 push) 빌드해서 릴리스를 올린다. 각 PC는 5분 안에 받아 두고 알림을 띄운다.
+# 문서만 바뀐 경우는 배포하지 않는다. Actions 탭에서 손으로 다시 돌릴 수도 있다(Run workflow).
+# Windows에서 돈다: 한글 파일 이름(설치.cmd)을 Windows 압축으로 묶어야 각 PC에서 그대로 풀린다.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "!LICENSE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint:tokens
+      - run: npm run release
+        env:
+          GH_TOKEN: ${{ github.token }}

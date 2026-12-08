@@ -1,0 +1,20 @@
+# PR마다 타입 검사·토큰 규칙·빌드가 통과하는지 본다. 통과해야 합치기 전에 안심할 수 있다.
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint:tokens
+      - run: npm run build
