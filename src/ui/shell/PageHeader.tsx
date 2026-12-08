@@ -134,14 +134,21 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         <div className="my-3 flex items-center justify-between gap-4 px-5">
           <div className="flex items-center">
             {s.states.length > 0 && (
-              <ToggleGroup type="single" aria-label="주문 상태" value={activeState} onValueChange={(v) => v && s.states.find((t) => t.label === v)?.el.click()}>
+              <ToggleGroup
+                type="single"
+                aria-label="주문 상태"
+                className="flex-wrap"
+                value={activeState}
+                onValueChange={(v) => v && s.states.find((t) => t.label === v)?.el.click()}
+              >
                 {s.states.map((t) => (
                   <ToggleGroupItem key={t.label} value={t.label}>
                     {t.label}
                     <span
                       className={cn(
                         "font-medium tabular-nums",
-                        /보류/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
+                        // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
+                        /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
                       )}
                     >
                       {t.count}

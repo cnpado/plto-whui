@@ -1,0 +1,236 @@
+/*
+ * ERP 알림·팝업·작업 창의 공통 겉모습(스킨).
+ *
+ * ERP는 세 가지 틀로 모든 알림·창을 띄운다. 창마다 새로 만들지 않고, 틀마다 CSS 한 벌로 모양만 바꾼다.
+ * - 오른쪽 위 알림: PNotify(.ui-pnotify). 성공·오류·주의·정보 4종.
+ * - 가운데 확인·안내 팝업: SweetAlert v1(.sweet-alert) — 안내, 확인, 입력, 버튼 여러 개(.swalExtendButton) 모두 같은 틀.
+ *   일부는 SweetAlert2(.swal2-popup).
+ * - 작업 창: Bootstrap 모달(.modal). 주문수집·노출항목설정 등 모두 머리(.modal-header)·본문·바닥(.modal-footer) 구조.
+ *   머리·바닥·버튼·창 테두리는 다시 꾸미고, 본문(창마다 다른 입력 양식)은 글꼴·입력칸 모양만 맞춘다.
+ *
+ * 요소·동작(버튼, 키보드, 닫힘 시각, 쌓임 위치)은 ERP 것을 그대로 쓰므로 맞춰 둘 코드가 없다.
+ * ERP가 새 알림·창을 더해도 같은 틀이면 그대로 적용된다. 새 화면 틀을 끄면(html[data-whui-shell] 없음) ERP 원래 모양으로 돌아간다.
+ * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 쓰지 않는다(docs/design-tokens.md):
+ * 알림은 테두리, 가운데 창은 뒤를 가리는 overlay와 테두리로 구분한다.
+ */
+
+const FONT = `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
+
+const C = {
+  fg: "#18181b",
+  muted: "#71717a",
+  text: "#52525b",
+  border: "#e4e4e7",
+  input: "#d4d4d8",
+  field: "#f4f4f5",
+  fieldHover: "#e4e4e7",
+  accent: "#f4f4f5",
+  ring: "rgb(59 130 246 / 0.3)",
+  overlay: "rgb(0 0 0 / 0.3)",
+  success: "#10b981",
+  danger: "#ef4444",
+  dangerFg: "#b91c1c",
+  dangerBg: "#fef2f2",
+  warning: "#f59e0b",
+  info: "#3b82f6",
+}
+
+/** lucide 아이콘을 CSS mask로 쓴다(색은 background-color). */
+function icon(body: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
+const ICON = {
+  success: icon(`<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>`),
+  error: icon(`<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>`),
+  notice: icon(`<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`),
+  info: icon(`<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`),
+  x: icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`),
+}
+
+const mask = (url: string) => `-webkit-mask: ${url} center / contain no-repeat; mask: ${url} center / contain no-repeat;`
+
+/** 버튼 공통 모양(button.tsx default 크기). */
+const BTN = `height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;
+  border-radius: 6px !important; font: 500 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
+  box-shadow: none !important; text-shadow: none !important; outline: none !important; cursor: pointer;`
+const PRIMARY = `background: ${C.fg} !important; color: #fff !important; border: 1px solid ${C.fg} !important;`
+const OUTLINE = `background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important;`
+const FIELD = `background: ${C.field} !important; border: 1px solid transparent !important; border-radius: 6px !important;
+  box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important;`
+
+export function overlayCss(sh: string): string {
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}`
+}
+
+/** 오른쪽 위 알림(PNotify). 쌓이는 위치·사라지는 시각·마우스를 올리면 멈추기는 ERP 그대로. */
+function toastCss(sh: string): string {
+  const n = `${sh} .ui-pnotify`
+  const box = `${n} .ui-pnotify-container`
+  return `
+${n} { width: 360px !important; right: 20px !important; }
+${box} {
+  display: grid !important; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: start;
+  position: relative !important; min-height: 0 !important; padding: 14px 40px 14px 14px !important;
+  background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important; border-radius: 8px !important;
+  box-shadow: none !important; font-family: ${FONT} !important; text-align: left !important;
+}
+${box} .ui-pnotify-icon { grid-column: 1; grid-row: 1 / span 2; float: none !important; width: 20px; height: 20px; margin: 0 !important; }
+${box} .ui-pnotify-icon > span { display: none !important; }
+${box} .ui-pnotify-icon::before { content: ""; display: block; width: 20px; height: 20px; background: ${C.info}; ${mask(ICON.info)} }
+${box}.brighttheme-success .ui-pnotify-icon::before { background: ${C.success}; ${mask(ICON.success)} }
+${box}.brighttheme-error .ui-pnotify-icon::before { background: ${C.danger}; ${mask(ICON.error)} }
+${box}.brighttheme-notice .ui-pnotify-icon::before { background: ${C.warning}; ${mask(ICON.notice)} }
+${box} .ui-pnotify-title {
+  grid-column: 2; margin: 0 !important; padding: 0 !important; color: ${C.fg} !important;
+  font: 600 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
+}
+${box} .ui-pnotify-text {
+  grid-column: 2; margin: 0 !important; padding: 0 !important; color: ${C.text} !important;
+  font: 13px/18px ${FONT} !important; overflow-wrap: anywhere;
+}
+${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; font-size: 14px !important; line-height: 20px !important; }
+${box} .ui-pnotify-sticker { display: none !important; }
+${box} .ui-pnotify-closer {
+  position: absolute !important; top: 10px; right: 10px; float: none !important; margin: 0 !important; padding: 0 !important;
+  width: 24px; height: 24px; border-radius: 6px;
+}
+/* ERP는 닫기 단추를 꺼 두었다(closer: false). 단추와 닫기 동작은 남아 있으니 마우스를 올리면 보인다. */
+${n}:hover .ui-pnotify-closer { display: block !important; visibility: visible !important; }
+${box} .ui-pnotify-closer:hover { background: ${C.accent}; }
+${box} .ui-pnotify-closer > span { display: none !important; }
+${box} .ui-pnotify-closer::before { content: ""; position: absolute; inset: 5px; background: ${C.muted}; ${mask(ICON.x)} }
+`
+}
+
+/** 가운데 확인·안내 팝업(SweetAlert v1). 버튼·Enter·Esc 동작은 ERP 그대로. */
+function sweetCss(sh: string): string {
+  const s = `${sh} .sweet-alert`
+  return `
+${sh} .sweet-overlay { background: ${C.overlay} !important; }
+${s} {
+  left: 50% !important; top: 50% !important; margin: 0 !important; transform: translate(-50%, -50%);
+  width: 480px !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
+  padding: 24px !important; border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
+  box-shadow: none !important; text-align: left !important; font-family: ${FONT} !important;
+}
+${s}.showSweetAlert { animation: whui-pop 0.15s ease-out !important; }
+${s}.hideSweetAlert { animation: none !important; }
+@keyframes whui-pop { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } to { opacity: 1; transform: translate(-50%, -50%); } }
+${s} .sa-icon { display: none !important; }
+${s} h2 {
+  margin: 0 0 8px !important; padding: 0 !important; text-align: left !important; color: ${C.fg} !important;
+  font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
+}
+${s} h2:empty { display: none !important; }
+${s} > p, ${s} .lead {
+  margin: 0 !important; padding: 0 !important; text-align: left !important; color: ${C.text} !important;
+  font: 14px/20px ${FONT} !important; overflow-wrap: anywhere;
+}
+${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
+${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 10px !important; ${FIELD} }
+${s} fieldset input:focus { background: #fff !important; border-color: ${C.input} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} .sa-input-error { display: none !important; }
+${s} .sa-error-container { margin: 0 !important; padding: 0 10px !important; background: ${C.dangerBg} !important; border-radius: 6px; }
+${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 10px !important; }
+${s} .sa-error-container .icon { display: none !important; }
+${s} .sa-error-container p { margin: 0 !important; color: ${C.dangerFg} !important; font: 13px/18px ${FONT} !important; }
+${s} .sa-button-container { display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 20px !important; }
+${s} .sa-confirm-button-container { display: inline-flex !important; gap: 8px; margin: 0 !important; }
+${s} .sa-button-container button, ${s} .divbutton { ${BTN} }
+${s} .divbutton { line-height: 30px !important; }
+${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
+${s} button.cancel { ${OUTLINE} }
+${s} button.confirm:hover, ${s} .divbutton:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${s} button.cancel:hover { background: ${C.accent} !important; }
+${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+`
+}
+
+/** 가운데 팝업(SweetAlert2). 버튼은 취소 · 확인 순서(오른쪽이 확인)로 둔다. */
+function swal2Css(sh: string): string {
+  const p = `${sh} .swal2-popup`
+  return `
+${sh} .swal2-container.swal2-backdrop-show { background: ${C.overlay} !important; }
+${p} {
+  width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: 10px !important;
+  background: #fff !important; border: 1px solid ${C.border} !important; box-shadow: none !important; font-family: ${FONT} !important;
+  text-align: left !important; grid-template-columns: minmax(0, 1fr) !important;
+}
+${p} .swal2-icon { display: none !important; }
+${p} .swal2-title {
+  margin: 0 0 8px !important; padding: 0 !important; text-align: left !important; color: ${C.fg} !important;
+  font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
+}
+${p} .swal2-html-container {
+  margin: 0 !important; padding: 0 !important; text-align: left !important; color: ${C.text} !important;
+  font: 14px/20px ${FONT} !important; overflow-wrap: anywhere;
+}
+${p} .swal2-input, ${p} .swal2-select, ${p} .swal2-textarea { margin: 12px 0 0 !important; padding: 0 10px !important; ${FIELD} }
+${p} .swal2-input, ${p} .swal2-select { height: 32px !important; }
+${p} .swal2-checkbox { margin: 12px 0 0 !important; justify-content: flex-start !important; background: none !important; font: 14px/20px ${FONT} !important; }
+${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: 6px; font: 13px/18px ${FONT} !important; }
+${p} .swal2-actions { flex-direction: row-reverse !important; justify-content: flex-start !important; gap: 8px; width: 100% !important; margin: 20px 0 0 !important; padding: 0 !important; }
+${p} .swal2-actions button { ${BTN} }
+${p} .swal2-confirm { ${PRIMARY} }
+${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
+${p} .swal2-confirm:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.accent} !important; }
+${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
+`
+}
+
+/**
+ * 작업 창(Bootstrap 모달). 머리·바닥·창 테두리·바닥 버튼은 다시 꾸미고, 본문은 글꼴·입력칸만 맞춘다
+ * (본문 배치는 창마다 달라서 손대지 않는다).
+ */
+function modalCss(sh: string): string {
+  const m = `${sh} .modal`
+  const c = `${m} .modal-content`
+  return `
+${sh} .modal-backdrop { background-color: #000 !important; }
+${sh} .modal-backdrop.in { opacity: 0.3 !important; }
+${c} {
+  border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
+  box-shadow: none !important; font-family: ${FONT} !important; color: ${C.fg};
+}
+${c} .modal-header {
+  display: flex !important; align-items: center; gap: 8px; min-height: 52px; padding: 12px 12px 12px 20px !important;
+  background: #fff !important; color: ${C.fg} !important; border: 0 !important; border-bottom: 1px solid ${C.border} !important;
+  border-radius: 10px 10px 0 0 !important;
+}
+${c} .modal-header::before, ${c} .modal-header::after { display: none !important; }
+${c} .modal-header .modal-title {
+  order: 0; flex: 1; min-width: 0; margin: 0 !important; color: ${C.fg} !important;
+  font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
+}
+${c} .modal-header .close {
+  order: 1; position: relative; float: none !important; flex: none; width: 28px; height: 28px; margin: 0 0 0 auto !important; padding: 0 !important;
+  border-radius: 6px; font-size: 0 !important; color: transparent !important; opacity: 1 !important; text-shadow: none !important; background: none;
+}
+${c} .modal-header .close:hover { background: ${C.accent} !important; }
+${c} .modal-header .close::before { content: ""; position: absolute; inset: 6px; background: ${C.muted}; ${mask(ICON.x)} }
+${c} .modal-header .close > * { display: none !important; }
+${c} .modal-body { font-family: ${FONT} !important; }
+${c} .modal-body .form-control {
+  border-color: ${C.input} !important; border-radius: 6px !important; box-shadow: none !important; font-family: ${FONT} !important;
+}
+${c} .modal-body .form-control:focus { border-color: ${C.input} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${c} .modal-footer {
+  display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px;
+  padding: 12px 20px !important; background: #fff !important; border: 0 !important; border-top: 1px solid ${C.border} !important;
+  border-radius: 0 0 10px 10px !important;
+}
+${c} .modal-footer::before, ${c} .modal-footer::after { display: none !important; }
+${c} .modal-footer .btn { ${BTN} }
+${c} .modal-footer .btn + .btn { margin-left: 0 !important; }
+${c} .modal-footer .btn-primary, ${c} .modal-footer .btn-success, ${c} .modal-footer .btn-info { ${PRIMARY} }
+${c} .modal-footer .btn-default { ${OUTLINE} }
+${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${c} .modal-footer .btn-info:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${c} .modal-footer .btn-default:hover { background: ${C.accent} !important; }
+${c} .modal-footer .btn:disabled, ${c} .modal-footer .btn.disabled { opacity: 0.5 !important; }
+${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+`
+}

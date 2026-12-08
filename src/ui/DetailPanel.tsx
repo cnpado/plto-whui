@@ -8,7 +8,7 @@
  * - 메모는 ERP 메모 서비스에서 읽기만 한다.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
+import { Check, Copy, ExternalLink, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -29,7 +29,7 @@ const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
 /** 값이 비었는지: 템플릿이 있으면 그 글자, 없으면 cellFilter를 적용한 값. 주소 템플릿에 우편번호가 들어 있어 우편번호 줄은 따로 두지 않는다. */
 function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
   const tpl = grid.cellTemplate(row, key)
-  const text = tpl !== null ? textOf(parseTemplate(tpl)) : grid.plainValue(row, grid.fieldColumn(key))
+  const text = tpl !== null ? grid.interpolate(textOf(parseTemplate(tpl)), row) : grid.plainValue(row, grid.fieldColumn(key))
   const s = cleanText(text).trim()
   // 할인금액·배송비처럼 0이면 볼 게 없는 값도 비운 것으로 본다.
   return s === "" || s === "-" || /^0+(\.0+)?$/.test(s.replace(/,/g, ""))
@@ -62,7 +62,21 @@ interface EditCtx {
 }
 
 const txt = (v: unknown) => (v == null ? "" : String(v)).trim()
-const NO_IMAGE = "/assets/images/noimage.png"
+/** ERP가 사진 없는 상품에 넣는 그림(회색 X). 이 그림이거나 사진을 못 불러오면 아이콘 자리표시를 그린다. */
+const NO_IMAGE = /no[-_]?image|noimg/i
+
+function ProductImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  if (!src || NO_IMAGE.test(src) || failed) {
+    return (
+      <div className="grid size-12 shrink-0 place-items-center rounded-md border bg-muted text-subtle-foreground" title="상품 사진 없음">
+        <ImageOff className="size-5" aria-label="상품 사진 없음" />
+      </div>
+    )
+  }
+  return <img src={src} alt="" className="size-12 shrink-0 rounded-md border bg-muted object-cover" onError={() => setFailed(true)} />
+}
 
 /**
  * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
@@ -149,14 +163,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
   return (
     <div className="border-t py-3 first:border-t-0 first:pt-0">
       <div className="mb-1.5 flex items-start gap-3">
-        <img
-          src={txt(e.sale_img) || NO_IMAGE}
-          alt=""
-          className="size-12 shrink-0 rounded-md border bg-muted object-cover"
-          onError={(ev) => {
-            if (!ev.currentTarget.src.endsWith(NO_IMAGE)) ev.currentTarget.src = NO_IMAGE
-          }}
-        />
+        <ProductImage src={txt(e.sale_img)} />
         <dl className="min-w-0 flex-1">
           {!current && <div className="text-caption text-muted-foreground">같은 묶음</div>}
           <SumRow value={txt(e.shop_sale_name)} strong edit={{ ctx, row, colKey: "shop_sale_name" }} />
@@ -180,7 +187,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
           value={
             e.set_no ? (
               <>
-                <span className="mr-1 inline-flex h-[18px] items-center rounded border border-success-line bg-success-bg px-1 text-caption text-success-fg">세트</span>
+                <span className="mr-1 inline-flex h-[18px] items-center rounded bg-success-fill px-1 text-caption text-success-fg">세트</span>
                 {sku}
               </>
             ) : (
@@ -361,10 +368,10 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
                   <span className="font-medium text-foreground">{m.author || "알 수 없음"}</span>
                   <span className="tabular-nums">{m.created.slice(0, 16)}</span>
                   <Badge
-                    variant="outline"
+                    variant="secondary"
                     className={cn(
                       "ml-auto h-[18px] rounded px-1.5 text-caption font-medium",
-                      done ? "border-border bg-background text-muted-foreground" : "border-warning-line bg-background text-warning-fg",
+                      done ? "bg-neutral-fill text-neutral-fg" : "bg-warning-fill text-warning-fg",
                     )}
                   >
                     {m.status || "등록"}
@@ -427,7 +434,7 @@ export function DetailPanel({
       <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
         <span className="font-semibold">주문 상세</span>
         {stale && (
-          <Badge variant="outline" className="h-5 rounded border-warning-line bg-warning-bg px-1.5 text-caption text-warning-fg">
+          <Badge variant="secondary" className="h-5 rounded bg-warning-fill px-1.5 text-caption text-warning-fg">
             이 페이지에 없음
           </Badge>
         )}

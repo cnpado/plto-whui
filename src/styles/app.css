@@ -47,36 +47,42 @@
   --destructive-foreground: #ffffff;
 
   /* 상태 색조. 셀 배지·점·안내 줄이 같이 쓴다.
-     <tone>: 점·채운 면 / -fg: 글자 / -bg: 옅은 면 / -bg-hover / -line: 테두리 */
+     <tone>: 점·채운 면 / -fg: 글자 / -bg: 옅은 면 / -bg-hover / -fill: 배지 면 / -line: 테두리 */
   --success: #10b981;
   --success-fg: #047857;
   --success-bg: #ecfdf5;
   --success-bg-hover: #d1fae5;
+  --success-fill: #d1fae5; /* 배지·칩 면(-bg보다 한 단계 짙어 띠 줄 위에서도 보인다) */
   --success-line: #a7f3d0;
   --danger: #ef4444;
   --danger-fg: #b91c1c;
   --danger-bg: #fef2f2;
   --danger-bg-hover: #fee2e2;
+  --danger-fill: #fee2e2;
   --danger-line: #fecaca;
   --warning: #f59e0b;
   --warning-fg: #b45309;
   --warning-bg: #fffbeb;
   --warning-bg-hover: #fef3c7;
+  --warning-fill: #fef3c7;
   --warning-line: #fde68a;
   --info: #3b82f6;
   --info-fg: #1d4ed8;
   --info-bg: #eff6ff;
   --info-bg-hover: #dbeafe;
+  --info-fill: #dbeafe;
   --info-line: #bfdbfe;
   --violet: #8b5cf6;
   --violet-fg: #6d28d9;
   --violet-bg: #f5f3ff;
   --violet-bg-hover: #ede9fe;
+  --violet-fill: #ede9fe;
   --violet-line: #ddd6fe;
   --neutral: #d4d4d8;
   --neutral-fg: #52525b;
   --neutral-bg: #f4f4f5;
   --neutral-bg-hover: #e4e4e7;
+  --neutral-fill: #e4e4e7;
   --neutral-line: #e4e4e7;
 
   /* 저장하지 않은 수정 칸 */
@@ -154,31 +160,37 @@
   --color-success-fg: var(--success-fg);
   --color-success-bg: var(--success-bg);
   --color-success-bg-hover: var(--success-bg-hover);
+  --color-success-fill: var(--success-fill);
   --color-success-line: var(--success-line);
   --color-danger: var(--danger);
   --color-danger-fg: var(--danger-fg);
   --color-danger-bg: var(--danger-bg);
   --color-danger-bg-hover: var(--danger-bg-hover);
+  --color-danger-fill: var(--danger-fill);
   --color-danger-line: var(--danger-line);
   --color-warning: var(--warning);
   --color-warning-fg: var(--warning-fg);
   --color-warning-bg: var(--warning-bg);
   --color-warning-bg-hover: var(--warning-bg-hover);
+  --color-warning-fill: var(--warning-fill);
   --color-warning-line: var(--warning-line);
   --color-info: var(--info);
   --color-info-fg: var(--info-fg);
   --color-info-bg: var(--info-bg);
   --color-info-bg-hover: var(--info-bg-hover);
+  --color-info-fill: var(--info-fill);
   --color-info-line: var(--info-line);
   --color-violet: var(--violet);
   --color-violet-fg: var(--violet-fg);
   --color-violet-bg: var(--violet-bg);
   --color-violet-bg-hover: var(--violet-bg-hover);
+  --color-violet-fill: var(--violet-fill);
   --color-violet-line: var(--violet-line);
   --color-neutral: var(--neutral);
   --color-neutral-fg: var(--neutral-fg);
   --color-neutral-bg: var(--neutral-bg);
   --color-neutral-bg-hover: var(--neutral-bg-hover);
+  --color-neutral-fill: var(--neutral-fill);
   --color-neutral-line: var(--neutral-line);
 
   --color-edited: var(--edited);
@@ -201,10 +213,12 @@
   }
   /* 호스트 요소는 ERP 문서에 있어 ERP CSS(예: font-family: playauto)가 :host보다 앞선다.
      안쪽으로 물려받는 글자 속성만 !important로 이긴다(안쪽 요소는 호스트에서 글꼴·자간을 물려받는다).
-     all·display에는 붙이지 않는다: 붙이면 호스트에 직접 넣는 높이(style.height)와 hidden 속성을 덮어 쓴다. */
+     all·display에는 붙이지 않는다: 붙이면 호스트에 직접 넣는 높이(style.height)와 hidden 속성을 덮어 쓴다.
+     visibility는 물려받는다: all: initial이 visible로 되돌리면 화면 전환 중 가린 ERP 화면(data-whui-cloak) 안에서 새 표가 보인다. */
   :host {
     all: initial;
     display: block;
+    visibility: inherit;
     font-family: var(--font-sans) !important;
     font-size: var(--text-table) !important;
     line-height: var(--text-table--line-height) !important;

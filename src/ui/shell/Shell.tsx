@@ -4,7 +4,14 @@
  */
 import { useCallback, useEffect, useState, type ComponentType } from "react"
 import {
+  Bot,
   ChartPie,
+  CircleHelp,
+  CirclePlay,
+  ClipboardList,
+  MessagesSquare,
+  Phone,
+  Store,
   CircleEllipsis,
   CreditCard,
   Database,
@@ -27,6 +34,8 @@ import {
 import logoUrl from "@/assets/playauto-logo.svg"
 import { cn } from "@/lib/utils"
 import { activeSection, currentState, go, readMenu, type MenuSection } from "@/bridge/erp-shell"
+import { readHelp, type HelpItem, type HelpKind } from "@/bridge/erp-help"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 type Icon = ComponentType<LucideProps>
 
@@ -136,6 +145,7 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
           {bottom.map((s) => (
             <RailItem key={s.key} section={s} active={current?.key === s.key} open={drawer === s.key} onClick={() => pick(s)} round />
           ))}
+          <HelpMenu />
         </ul>
       </nav>
 
@@ -252,5 +262,72 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
     >
       <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
     </button>
+  )
+}
+
+const HELP_ICONS: Record<HelpKind, Icon> = {
+  video: CirclePlay,
+  chat: MessagesSquare,
+  shop: Store,
+  call: Phone,
+  question: ClipboardList,
+  ai: Bot,
+  other: CircleHelp,
+}
+
+/** 레일 맨 아래 「도움말」: ERP 오른쪽 아래 떠 있는 도움말 버튼 묶음(숨김)을 메뉴로 옮긴 것. */
+function HelpMenu() {
+  const [items, setItems] = useState<HelpItem[]>([])
+  const [open, setOpen] = useState(false)
+  // 채팅 안 읽음 수는 ERP가 늦게 채운다. 레일 버튼에도 점으로 보인다.
+  useEffect(() => {
+    const on = () => setItems(readHelp())
+    on()
+    const t = window.setInterval(on, 3000)
+    return () => window.clearInterval(t)
+  }, [])
+  if (!items.length) return null
+  const unread = items.some((i) => i.badge)
+  return (
+    <li>
+      <DropdownMenu
+        open={open}
+        onOpenChange={(v) => {
+          if (v) setItems(readHelp())
+          setOpen(v)
+        }}
+      >
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            title="도움말"
+            className={cn(
+              "relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1",
+              open ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
+            )}
+          >
+            <CircleHelp className="size-5 shrink-0" strokeWidth={1.75} />
+            <span className="text-label font-semibold whitespace-nowrap">도움말</span>
+            {unread && <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-brand" aria-label="읽지 않은 채팅" />}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="right" align="end" sideOffset={8} className="min-w-52">
+          <DropdownMenuLabel>도움말 · 문의</DropdownMenuLabel>
+          {items.map((it) => {
+            const I = HELP_ICONS[it.kind]
+            return (
+              <DropdownMenuItem key={it.kind + it.label} disabled={!it.run && !it.sub} onSelect={() => it.run?.()} className={cn(!it.run && "cursor-default")}>
+                <I />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span>{it.label}</span>
+                  {it.sub && <span className="text-caption text-muted-foreground tabular-nums select-text">{it.sub}</span>}
+                </span>
+                {it.badge && <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>}
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
   )
 }

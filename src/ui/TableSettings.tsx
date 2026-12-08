@@ -1,5 +1,5 @@
 /*
- * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 지금은 강조 규칙(주문수량, 배송방법)만 둔다.
+ * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
  * 값은 바로 적용·저장한다(lib/table-settings).
  */
 import { useState, type ReactNode } from "react"
@@ -18,7 +18,7 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   return (
     <span
       className={cn(
-        "inline-flex h-5 max-w-full items-center truncate rounded border border-danger-line bg-danger-bg px-1.5 text-label font-semibold text-danger-fg tabular-nums",
+        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-1.5 text-label font-semibold text-danger-fg tabular-nums",
         className,
       )}
     >
@@ -106,6 +106,13 @@ export function TableSettingsButton() {
               </span>
             </div>
           </div>
+
+          <div className="-mx-3 border-t" />
+          <label className="flex items-center gap-2">
+            <Checkbox checked={s.badgeImgOn} onCheckedChange={(v) => setTableSettings({ badgeImgOn: v === true })} />
+            <span>상품명 앞 배송 배지 그림 보이기</span>
+          </label>
+          <p className="-mt-2 ml-6 text-caption text-muted-foreground">슈팅배송·오늘출발처럼 쇼핑몰이 붙인 그림</p>
         </div>
       </PopoverContent>
     </Popover>
