@@ -41,6 +41,7 @@ import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
+import { overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 
 const HOST_CLASS = "whui-table-host"
@@ -160,7 +161,8 @@ ${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view] {
   overflow: hidden !important; visibility: hidden !important; pointer-events: none !important;
 }
 ${sh}[data-whui-frame="on"] [data-whui-detail="open"] left-content { visibility: visible !important; pointer-events: auto !important; }
-${skeletonCss(`${sh}:not([data-whui-frame])`)}`
+${skeletonCss(`${sh}:not([data-whui-frame])`)}
+${overlayCss(sh)}`
 }
 
 
