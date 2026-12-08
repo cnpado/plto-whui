@@ -15,7 +15,7 @@
  * 페이지에 남기는 것: <html data-whui, data-whui-status, data-whui-shell>,
  * <style id="whui-global">, 새 표 호스트 <div class="whui-table-host">(ERP 표 래퍼 바로 앞, 래퍼에는 data-whui-grid),
  * 틀 호스트 <div id="whui-shell">, 화면 머리말 호스트 <div class="whui-page-header">(각 ERP 탭 화면 맨 위),
- * ERP 탭 화면·상자에 data-whui-view, data-whui-detail, data-whui-mirrored.
+ * ERP 탭 화면·상자에 data-whui-view, data-whui-detail, data-whui-mirrored, data-whui-cloak(붙기 전 잠깐).
  */
 // 옛 저장 키(pa-ux…)를 whui…로 옮긴다. 다른 모듈이 저장소를 읽기 전에 돌도록 맨 먼저 불러온다.
 import "@/lib/migrate-storage"
@@ -94,6 +94,7 @@ ${shellCss()}`
  *   상세검색을 열면(data-whui-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
  * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)을 카드로 두른다. 카드 위쪽 안 여백(ERP 10px)은 없앤다(양옆 10px은 안쪽 .row의 -10px과 맞물려 남긴다).
  *   ERP 표 위 도구 줄은 숨기고 새 표 도구 줄(TableToolbar)이 대신 그린다(원래 표·수정 모드에서는 다시 보인다).
+ * - 막 그려진 ERP 화면(data-whui-cloak)은 머리말·새 표가 붙을 때까지 안 보이게 둔다(자리·크기는 그대로라 ERP 계산은 돈다).
  */
 function shellCss() {
   const sh = `html[data-whui-shell="on"]`
@@ -129,6 +130,7 @@ ${view}[data-whui-detail="open"] left-content .a-search > .a-row-search:has([ng-
 ${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
 ${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
+${sh} [data-whui-cloak] { visibility: hidden !important; }
 `
 }
 
@@ -466,7 +468,10 @@ function evaluateShell() {
     renderShell()
   }
   if (shellOn) html.setAttribute("data-whui-shell", "on")
-  else html.removeAttribute("data-whui-shell")
+  else {
+    html.removeAttribute("data-whui-shell")
+    uncloakAll()
+  }
 
   headers.forEach((m) => {
     if (!shellOn || !m.view.isConnected || !m.host.isConnected || !m.search.lc.isConnected || m.host.parentElement !== m.view) unmountHeader(m)
@@ -483,9 +488,111 @@ function readMenuReady() {
   return menuReady
 }
 
+// ---- 화면을 바꿀 때 ERP 원래 화면이 잠깐 보이지 않게 ---------------------------------
+//
+// ERP는 화면을 바꿀 때마다(다시 와도) 화면을 새로 그린다. 머리말·새 표는 그 뒤에 붙으므로 그 사이(0.2~2초)
+// ERP 검색바·상태 상자·표가 보였다. 새 ERP 화면이 DOM에 들어오는 순간(MutationObserver 콜백은 그리기 전에 돈다)
+// 화면을 가리고, 이 화면에 늘 붙던 것(머리말·새 표)이 다 붙으면 보인다.
+// 무엇이 붙는지는 화면마다 배워 둔다(whui:claimed-views). 처음 보는 화면은 가리지 않는다(붙지 않는 화면이 비어 보이지 않게).
+// 늦어지면 CLOAK_MAX 뒤에 그냥 보이고, 그때 붙은 것만 다음에 기다린다.
+
+type Claim = { h: boolean; t: boolean }
+const CLAIM_KEY = "whui:claimed-views"
+const CLOAK_MAX = 3000
+/** 확인한 주문 화면: 머리말과 새 표가 붙는다. */
+const CLAIM_SEED: Record<string, Claim> = Object.fromEntries(
+  [
+    "main.order_shipment_payment_list",
+    "main.order_shipment_order_list",
+    "main.order_shipment_unstoring_list",
+    "main.order_shipment_delivery_list",
+    "main.order_shipment_fulfillment_order_list",
+    "main.order_shipment_integrated_list",
+    "main.order_shipment_claim_list",
+    "main.order_customer_inquiry_list",
+  ].map((k) => [k, { h: true, t: true }]),
+)
+let claims: Record<string, Claim> = (() => {
+  try {
+    return { ...CLAIM_SEED, ...(JSON.parse(localStorage.getItem(CLAIM_KEY) ?? "{}") as Record<string, Claim>) }
+  } catch {
+    return { ...CLAIM_SEED }
+  }
+})()
+function learn(state: string, c: Claim | null) {
+  const prev = claims[state]
+  if (c ? prev?.h === c.h && prev?.t === c.t : !prev) return
+  claims = { ...claims }
+  if (c) claims[state] = c
+  else delete claims[state]
+  try {
+    localStorage.setItem(CLAIM_KEY, JSON.stringify(claims))
+  } catch {
+    /* 저장 못 해도 이번에는 적용 */
+  }
+}
+
+const seenViews = new WeakSet<HTMLElement>()
+const cloaks = new Map<HTMLElement, { want: Claim; until: number }>()
+
+/** 새로 들어온 ERP 화면을 가린다. MutationObserver 콜백에서 바로 부른다(그리기 전). */
+function cloakNewViews() {
+  if (!shellOn || html.getAttribute("data-whui-shell") !== "on") return
+  for (const v of document.querySelectorAll<HTMLElement>('[ui-view^="main."]')) {
+    if (seenViews.has(v)) continue
+    seenViews.add(v)
+    const want = claims[v.getAttribute("ui-view") ?? ""]
+    if (!want || (!want.h && !want.t) || headers.has(v)) continue
+    v.setAttribute("data-whui-cloak", "")
+    cloaks.set(v, { want, until: performance.now() + CLOAK_MAX })
+  }
+}
+
+function partsOf(v: HTMLElement): Claim {
+  return { h: headers.has(v), t: [...mounts.values()].some((m) => v.contains(m.host) && !m.host.hidden) }
+}
+
+/** 다 붙은 화면은 보이고, 늦은 화면도 보인다. 보이는 화면에 붙은 것을 배운다. */
+function settleCloaks() {
+  for (const [v, c] of cloaks) {
+    if (!v.isConnected) {
+      cloaks.delete(v)
+      continue
+    }
+    const got = partsOf(v)
+    const done = (!c.want.h || got.h) && (!c.want.t || got.t)
+    const late = performance.now() > c.until
+    if (!done && !late) continue
+    v.removeAttribute("data-whui-cloak")
+    cloaks.delete(v)
+    if (!done) learn(v.getAttribute("ui-view") ?? "", got.h || got.t ? got : null)
+  }
+  const view = activeView()
+  if (view && !cloaks.has(view) && html.getAttribute("data-whui-shell") === "on") {
+    const got = partsOf(view)
+    const state = view.getAttribute("ui-view") ?? ""
+    const prev = claims[state]
+    // 더 붙은 것만 배운다(국내/해외 탭처럼 표가 잠깐 숨는 때에 기대를 낮추지 않게).
+    if ((got.h || got.t) && (!prev || (got.h && !prev.h) || (got.t && !prev.t))) learn(state, { h: got.h || !!prev?.h, t: got.t || !!prev?.t })
+  }
+}
+
+function uncloakAll() {
+  cloaks.forEach((_, v) => v.removeAttribute("data-whui-cloak"))
+  cloaks.clear()
+}
+
 let timer = 0
+let timerAt = 0
 function scheduleEvaluate() {
-  if (timer) return
+  // 가린 화면이 있으면 바로바로 다시 본다(가린 시간을 줄인다).
+  const delay = cloaks.size ? 30 : 150
+  const at = performance.now() + delay
+  if (timer) {
+    if (timerAt <= at) return
+    window.clearTimeout(timer)
+  }
+  timerAt = at
   timer = window.setTimeout(() => {
     timer = 0
     try {
@@ -505,7 +612,14 @@ function scheduleEvaluate() {
       setStatus("off:error")
       console.warn("[whui] 새 표를 내리고 ERP 표로 되돌렸습니다.", e)
     }
-  }, 150)
+    try {
+      settleCloaks()
+    } catch {
+      uncloakAll()
+    }
+    // 가린 화면이 남아 있으면 DOM 변화가 없어도 다시 본다(늦은 화면을 CLOAK_MAX 뒤에 보이도록).
+    if (cloaks.size) scheduleEvaluate()
+  }, delay)
 }
 
 if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui) {
@@ -518,6 +632,11 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
       )
     )
       return
+    try {
+      cloakNewViews()
+    } catch {
+      uncloakAll()
+    }
     scheduleEvaluate()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
   window.addEventListener("hashchange", scheduleEvaluate)
