@@ -195,7 +195,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
         >
           <span className="truncate">{label}</span>
-          {COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
+          {grid.editScreen && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
           {erp.sort === "asc" ? (
             <ArrowUp className="size-3.5 shrink-0 text-brand" />
           ) : erp.sort === "desc" ? (
@@ -207,7 +207,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       ) : (
         <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey}>
           <span className="truncate">{label}</span>
-          {erp && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
+          {erp && grid.editScreen && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
         </span>
       )}
       </div>
@@ -376,7 +376,8 @@ export function OrderTable({
   const allSelected = snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
-  const shownColumns = useMemo(() => snap.columns.filter((c) => !HIDDEN_COLUMNS.has(c.key)), [snap.columns])
+  // 도구 열은 주문 목록 화면에서만 숨긴다(정보·메모·분할이 상세 패널·묶음 선에 있음). 다른 화면은 ERP 도구 버튼이 유일한 길이라 남긴다.
+  const shownColumns = useMemo(() => snap.columns.filter((c) => !(grid.isOrderList && HIDDEN_COLUMNS.has(c.key))), [snap.columns, grid])
   const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)
     .join("|")

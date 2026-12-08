@@ -84,6 +84,13 @@ export class ErpGrid {
   private unwatch: (() => void) | null = null
   private frame = 0
   private filterCache = new Map<string, (ctx: object) => string>()
+  /**
+   * 화면 성격(attach 뒤 main.tsx가 정한다).
+   * - isOrderList: 주문 목록(배송 주문 엔티티) 화면. 오른쪽 상세 패널을 두고, 도구 열을 숨긴다(정보·메모가 패널에 있음).
+   * - editScreen: 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문 화면).
+   */
+  isOrderList = false
+  editScreen = false
 
   private constructor(
     readonly wrapper: HTMLElement,
@@ -91,6 +98,11 @@ export class ErpGrid {
     private readonly grid: Any,
     private readonly injector: Any,
   ) {}
+
+  /** ERP 열 field 목록(화면 성격 판단용). */
+  columnKeys(): string[] {
+    return (this.grid.columns ?? []).map((c: Any) => String(c.field ?? c.name ?? ""))
+  }
 
   /** 구조가 예상과 다르면 붙지 않고 이유를 돌려준다. 이때 새 표는 뜨지 않고 ERP 표가 그대로 보인다. */
   static attach(wrapper: HTMLElement): AttachResult {
@@ -507,6 +519,7 @@ export class ErpGrid {
    * 모양이 바뀌었으면 잘못 저장하지 않도록 편집을 끈다.
    */
   orderEditUnsupported(): string | null {
+    if (!this.editScreen) return "이 화면에서는 표에서 고치지 않습니다. 신규 주문 화면에서 고쳐 주세요."
     const fn = this.service("shipmentModel")?.updateOrder
     if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)

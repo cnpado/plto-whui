@@ -1,18 +1,19 @@
 /*
  * 진입점 (MAIN world content script).
  *
- * 신규 주문 화면(#!/order/shipment/order_list)의 국내 주문 그리드가 보이고 구조 검사를 통과할 때만
+ * 공용 검색바가 있는 ERP 목록 화면(주문·상품·재고·정산·작업…)의 표(ui-grid)가 구조 검사를 통과하면
  * 그 자리에 새 표(Shadow DOM)를 띄우고, ERP 표는 화면 밖으로 옮겨 숨긴다(살아 있음).
- * 조건이 깨지면 새 표를 내리고 ERP 표를 원래대로 보인다.
+ * 조건이 깨지거나 구조가 다른 표(예: 주문 SKU상품 매칭)는 ERP 표를 그대로 보인다.
  *
- * 새 표와 오른쪽 상세 패널은 한 작업 영역(Resizable)에 나란히 두고, 사이 선을 끌어 폭을 바꾸거나 패널을 접는다.
+ * 주문 목록 화면은 새 표와 오른쪽 상세 패널을 한 작업 영역(Resizable)에 나란히 두고, 사이 선을 끌어 폭을 바꾸거나 패널을 접는다.
+ * 표에서 바로 고치기는 신규 주문 화면에서만 켠다(EDIT_STATES).
  *
  * 새 화면 틀(모든 화면): 왼쪽 레일·☰ 메뉴(<div id="pa-ux-shell">)를 띄우고 ERP 위쪽 헤더·왼쪽 메뉴·탭 줄을 숨긴다.
  * 공통 검색바가 있는 화면은 그 화면 맨 위에 머리말(제목·버튼·검색 줄·날짜 줄·상태 탭)을 넣고 ERP 검색바를 숨긴다.
  * 사용자가 끄면(pa-ux:shell=off) ERP 원래 틀로 돌아간다.
  *
  * 페이지에 남기는 것: <html data-pa-ux, data-pa-ux-status, data-pa-ux-shell>,
- * <style id="pa-ux-global">, 새 표 호스트 <div id="pa-ux-order-table">,
+ * <style id="pa-ux-global">, 새 표 호스트 <div class="pa-ux-table-host">(ERP 표 래퍼 바로 앞, 래퍼에는 data-pa-ux-grid),
  * 틀 호스트 <div id="pa-ux-shell">, 화면 머리말 호스트 <div class="pa-ux-page-header">(각 ERP 탭 화면 맨 위),
  * ERP 탭 화면·상자에 data-pa-ux-view, data-pa-ux-detail, data-pa-ux-mirrored.
  */
@@ -35,16 +36,18 @@ import { activeView, readMenu, stateTitle } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
+import { toolbarRow } from "@/bridge/erp-toolbar"
 
-const ROUTE = "#!/order/shipment/order_list"
-const WRAPPER_ID = "order_shipment_grid"
-const HOST_ID = "pa-ux-order-table"
+const HOST_CLASS = "pa-ux-table-host"
 const PREF_KEY = "pa-ux:show-original"
 const SHELL_ID = "pa-ux-shell"
 const SHELL_PREF = "pa-ux:shell"
 const HEADER_CLASS = "pa-ux-page-header"
+/** 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문). */
+const EDIT_STATES = new Set(["main.order_shipment_order_list"])
 const html = document.documentElement
 
+/** ERP 표 하나에 붙인 새 표. ERP는 연 탭 화면마다 표를 살려 두므로 여러 개일 수 있다(보이는 것만 보인다). */
 interface Mounted {
   wrapper: HTMLElement
   host: HTMLElement
@@ -54,7 +57,7 @@ interface Mounted {
   onResize: () => void
 }
 
-let mounted: Mounted | null = null
+const mounts = new Map<HTMLElement, Mounted>()
 // 표에서 고친 값(저장 전). 새 표를 내렸다 다시 띄워도 남도록 모듈에 하나 둔다(같은 탭 sessionStorage에도 보관).
 const editStore = new EditStore("pa-ux:order-drafts")
 let showOriginal = localStorage.getItem(PREF_KEY) === "1"
@@ -64,10 +67,10 @@ function ensureGlobalStyle() {
   const style = document.createElement("style")
   style.id = "pa-ux-global"
   // 1) Tailwind의 @property 등록은 Shadow DOM 안에서 무시되므로 문서에 한 번 등록한다(--tw-* 변수만).
-  // 2) 새 표가 켜졌을 때 ERP 표를 화면 밖으로 옮긴다. 크기를 유지해 ERP 동작(렌더·선택·페이지)은 그대로 돈다.
+  // 2) 새 표가 켜졌을 때 ERP 표(래퍼에 data-pa-ux-grid="hidden")를 화면 밖으로 옮긴다. 크기를 유지해 ERP 동작(렌더·선택·페이지)은 그대로 돈다.
   //    fixed로 둔다: absolute면 행이 많을 때 ERP 표 높이만큼 문서가 길어져 표 밖에 스크롤이 생긴다.
   style.textContent = `${propertyCss}
-html[data-pa-ux="on"] #${WRAPPER_ID} {
+[data-pa-ux-grid="hidden"] {
   position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
@@ -87,7 +90,7 @@ ${shellCss()}`
 function shellCss() {
   const sh = `html[data-pa-ux-shell="on"]`
   const view = `${sh} [data-pa-ux-view="on"]`
-  const card = `${sh} .a-content-tabs-box:has(#${HOST_ID})`
+  const card = `${sh} .a-content-tabs-box:has(.${HOST_CLASS}:not([hidden]))`
   return `
 ${sh} body.navbar-top { padding-top: 0 !important; }
 ${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner, ${sh} .top-banner-wrap { display: none !important; }
@@ -116,9 +119,10 @@ ${view}[data-pa-ux-detail="open"] left-content .a-sidebar-nav-tabs,
 ${view}[data-pa-ux-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
 ${view}[data-pa-ux-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
 ${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; padding-top: 0 !important; }
-${sh}[data-pa-ux="on"] .a-content-tabs-box:has(#${HOST_ID}) > form > .a-row-content { display: none !important; }
+${sh} [data-pa-ux-toolbar="hidden"] { display: none !important; }
 `
 }
+
 
 function setStatus(s: string) {
   html.setAttribute("data-pa-ux-status", s)
@@ -167,7 +171,7 @@ function App({ grid }: { grid: ErpGrid }) {
 }
 
 /**
- * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널. 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
+ * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널(주문 목록 화면만). 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
  * 폭·접힘은 localStorage(pa-ux:workspace)에 남는다. 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
  */
 function Workspace({
@@ -186,6 +190,13 @@ function Workspace({
   const detailRef = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl)
+  // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
+  if (!grid.isOrderList)
+    return (
+      <div className={cn("flex h-full flex-col bg-background", !shell && "overflow-hidden rounded-md border")}>
+        <OrderTable grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
+      </div>
+    )
   return (
     <ResizablePanelGroup
       id="pa-ux-workspace"
@@ -222,10 +233,30 @@ function Workspace({
   )
 }
 
+/** ERP 목록 화면의 표 래퍼들: 직속 자식이 .ui-grid인 [id] 요소 중, 공용 검색바가 있는 탭 화면 안에 있고 창(모달) 밖인 것. */
+function findWrappers(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>("[id]")).filter((w) => {
+    if (!w.querySelector(":scope > .ui-grid")) return false
+    if (w.closest(".modal, .modal-dialog, [uib-modal-window]")) return false
+    const view = w.closest<HTMLElement>('[ui-view^="main."]')
+    return !!view?.querySelector('left-content[id$="_searchbar"]')
+  })
+}
+
+/** 화면 성격을 정한다: 주문 목록인지(상세 패널·도구 열 숨김), 표에서 고치기를 허용하는지. */
+function classify(grid: ErpGrid, wrapper: HTMLElement) {
+  const keys = new Set(grid.columnKeys())
+  const state = wrapper.closest<HTMLElement>('[ui-view^="main."]')?.getAttribute("ui-view") ?? ""
+  // 주문 화면(main.order_…)이면서 배송 주문 열이 있는 표만. 정산 주문관리처럼 열이 비슷한 다른 화면은 빼고 표만 둔다.
+  grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
+  grid.editScreen = grid.isOrderList && EDIT_STATES.has(state)
+}
+
 function mount(wrapper: HTMLElement, grid: ErpGrid) {
   ensureGlobalStyle()
+  classify(grid, wrapper)
   const host = document.createElement("div")
-  host.id = HOST_ID
+  host.className = HOST_CLASS
   wrapper.parentElement!.insertBefore(host, wrapper)
   const shadow = host.attachShadow({ mode: "open" })
   const style = document.createElement("style")
@@ -244,31 +275,34 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
       </PortalContainerContext.Provider>
     </StrictMode>,
   )
-  // ERP는 창 크기에 맞춰 .ui-grid 높이를 다시 계산한다. 새 표 높이를 그 값에 맞춘다.
-  // 위쪽 머리말 높이가 바뀌면(상세검색·상태 줄 등, Shadow DOM 안이라 MutationObserver에 안 잡힘) 문서 높이가 바뀌므로 body도 본다.
-  const ro = new ResizeObserver(() => syncHeight())
-  ro.observe(grid.gridEl)
-  ro.observe(document.body)
-  const onResize = () => syncHeight()
-  window.addEventListener("resize", onResize)
-  mounted = { wrapper, host, root, grid, ro, onResize }
+  const m: Mounted = { wrapper, host, root, grid, ro: new ResizeObserver(() => syncHeight(m)), onResize: () => syncHeight(m) }
+  // ERP는 창 크기에 맞춰 .ui-grid 높이를 다시 계산한다. 위쪽 머리말 높이가 바뀌면(Shadow DOM 안이라 MutationObserver에 안 잡힘)
+  // 문서 높이가 바뀌므로 body도 본다.
+  // 그래서 표가 든 탭 화면(body 높이는 고정일 수 있음)과 그 위 머리말도 본다.
+  m.ro.observe(grid.gridEl)
+  m.ro.observe(document.body)
+  const view = wrapper.closest<HTMLElement>('[ui-view^="main."]')
+  if (view) m.ro.observe(view)
+  const header = view?.querySelector<HTMLElement>(`:scope > .${HEADER_CLASS}`) ?? view?.parentElement?.querySelector<HTMLElement>(`:scope > .${HEADER_CLASS}`)
+  if (header) m.ro.observe(header)
+  window.addEventListener("resize", m.onResize)
+  mounts.set(wrapper, m)
 }
 
-function unmount(status: string) {
-  setStatus(status)
-  html.removeAttribute("data-pa-ux")
-  if (!mounted) return
-  mounted.ro.disconnect()
-  window.removeEventListener("resize", mounted.onResize)
-  mounted.root.unmount()
-  mounted.grid.detach()
-  mounted.host.remove()
-  mounted = null
+function unmount(m: Mounted) {
+  mounts.delete(m.wrapper)
+  m.ro.disconnect()
+  window.removeEventListener("resize", m.onResize)
+  m.root.unmount()
+  m.grid.detach()
+  m.host.remove()
+  m.wrapper.removeAttribute("data-pa-ux-grid")
+  toolbarRow(m.grid.gridEl)?.removeAttribute("data-pa-ux-toolbar")
 }
 
-function syncHeight() {
-  if (!mounted) return
-  const { host, grid } = mounted
+function syncHeight(m: Mounted) {
+  const { host, grid } = m
+  if (host.hidden) return
   const original = wantsOriginal(grid)
   let h = grid.gridEl.offsetHeight || parseInt(grid.gridEl.style.height, 10) || 600
   // 새 화면 틀에서는 작업 영역(표 + 상세 패널)이 행 수와 관계없이 화면 아래(카드 아래 12px 여백)까지 늘 채운다.
@@ -282,29 +316,46 @@ function syncHeight() {
   host.style.marginBottom = original ? "8px" : ""
 }
 
+/** 모든 ERP 목록 표를 살펴 새 표를 붙이거나 내리고, 보이는 화면의 것만 보인다. */
 function evaluate() {
-  if (location.hash.split("?")[0] !== ROUTE) return unmount("off:route")
-  const wrappers = document.querySelectorAll<HTMLElement>(`[id="${WRAPPER_ID}"]`)
-  if (wrappers.length !== 1) return unmount(`off:wrapper-count-${wrappers.length}`)
-  const wrapper = wrappers[0]
-  if (mounted && (mounted.wrapper !== wrapper || !mounted.host.isConnected)) unmount("off:replaced")
-
-  if (!mounted) {
-    if (!wrapper.parentElement) return
-    const r = ErpGrid.attach(wrapper)
-    if (!r.ok) return unmount(`off:${r.reason}`)
-    mount(wrapper, r.grid)
+  const wrappers = findWrappers()
+  for (const m of [...mounts.values()]) {
+    if (!wrappers.includes(m.wrapper) || !m.host.isConnected || m.host.nextElementSibling !== m.wrapper) unmount(m)
+  }
+  const reasons: string[] = []
+  for (const w of wrappers) {
+    if (mounts.has(w) || !w.parentElement) continue
+    const r = ErpGrid.attach(w)
+    if (!r.ok) {
+      // 구조가 다른 표는 붙지 않고 ERP 표를 그대로 둔다. 표가 늦게 준비되면 다음 변화 때 다시 본다.
+      if (!w.closest(".ng-hide, [hidden]")) reasons.push(`${w.id}:${r.reason}`)
+      continue
+    }
+    mount(w, r.grid)
   }
 
-  // 국내/해외 전환(ng-show)이나 ERP 탭 전환으로 래퍼가 숨으면 새 표도 숨긴다.
-  const visible = !wrapper.closest(".ng-hide, [hidden]")
-  const editMode = mounted!.grid.isEditMode()
-  mounted!.host.hidden = !visible
-  if (visible && !wantsOriginal(mounted!.grid)) html.setAttribute("data-pa-ux", "on")
+  // ERP 탭 전환·국내/해외 전환(ng-show)으로 래퍼가 숨으면 새 표도 숨긴다.
+  let status = reasons.length ? `off:${reasons.join(",")}` : "off:no-grid"
+  // 도구 줄은 같은 화면의 국내/해외 표가 함께 쓴다. 보이는 새 표가 하나라도 있으면 숨긴다.
+  const toolbars = new Map<HTMLElement, boolean>()
+  for (const m of mounts.values()) {
+    const visible = !m.wrapper.closest(".ng-hide, [hidden]")
+    const on = visible && !wantsOriginal(m.grid)
+    m.host.hidden = !visible
+    if (on) m.wrapper.setAttribute("data-pa-ux-grid", "hidden")
+    else m.wrapper.removeAttribute("data-pa-ux-grid")
+    // ERP 표 위 도구 줄: 새 화면 틀에서는 새 표 도구 줄이 대신 그리므로 숨긴다(원래 표·수정 모드에서는 다시 보인다).
+    const tb = toolbarRow(m.grid.gridEl)
+    if (tb) toolbars.set(tb, (toolbars.get(tb) ?? false) || (on && html.getAttribute("data-pa-ux-shell") === "on"))
+    if (visible) status = m.grid.isEditMode() ? "on:edit-mode" : showOriginal ? "on:original" : "on"
+  }
+  toolbars.forEach((hide, tb) => (hide ? tb.setAttribute("data-pa-ux-toolbar", "hidden") : tb.removeAttribute("data-pa-ux-toolbar")))
+  for (const m of mounts.values()) syncHeight(m)
+  if (status.startsWith("on")) html.setAttribute("data-pa-ux", "on")
   else html.removeAttribute("data-pa-ux")
-  setStatus(!visible ? "off:hidden" : editMode ? "on:edit-mode" : showOriginal ? "on:original" : "on")
-  syncHeight()
+  setStatus(status)
 }
+
 
 // ---- 새 화면 틀(레일·☰ 메뉴)과 화면 머리말 ------------------------------------------
 
@@ -441,7 +492,9 @@ function scheduleEvaluate() {
       evaluate()
     } catch (e) {
       // 어떤 오류든 ERP 표를 되살리고 멈춘다.
-      unmount("off:error")
+      for (const m of [...mounts.values()]) unmount(m)
+      html.removeAttribute("data-pa-ux")
+      setStatus("off:error")
       console.warn("[pa-ux] 새 표를 내리고 ERP 표로 되돌렸습니다.", e)
     }
   }, 150)
@@ -453,7 +506,7 @@ if (window.top === window && !(window as unknown as { __paUx?: boolean }).__paUx
     // 새 표 안쪽 변화는 무시한다.
     if (
       records.every(
-        (r) => mounted?.host.contains(r.target) || shellMount?.host.contains(r.target),
+        (r) => [...mounts.values()].some((m) => m.host.contains(r.target)) || shellMount?.host.contains(r.target),
       )
     )
       return
