@@ -34,6 +34,7 @@ import { ErpSearch } from "@/bridge/erp-search"
 import { activeView, readMenu, stateTitle } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
+import { useTableSearch } from "@/ui/HeaderFilter"
 
 const ROUTE = "#!/order/shipment/order_list"
 const WRAPPER_ID = "order_shipment_grid"
@@ -181,6 +182,7 @@ function Workspace({
   const layout = useDefaultLayout({ id: "pa-ux:workspace", storage: localStorage })
   const detailRef = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
+  const search = useTableSearch(grid.gridEl)
   return (
     <ResizablePanelGroup
       id="pa-ux-workspace"
@@ -197,6 +199,7 @@ function Workspace({
           store={editStore}
           detailCollapsed={collapsed}
           onOpenDetail={() => detailRef.current?.expand()}
+          search={search}
         />
       </ResizablePanel>
       <ResizableHandle />

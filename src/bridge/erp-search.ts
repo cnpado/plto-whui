@@ -62,6 +62,47 @@ export interface SearchSnapshot {
   tools: MirrorButton[]
 }
 
+/** 열 머리 필터의 고를 값 하나 */
+export interface FilterOption {
+  value: string
+  label: string
+  /** 보조 글자(쇼핑몰 계정 ID 등) */
+  sub?: string
+}
+
+/**
+ * 열 머리 필터 하나. 값은 ERP 검색바(searchForm)에 쓰고 ERP 검색으로 다시 불러온다.
+ * multi: 여러 개 고르기(체크박스·이것만·적용), 아니면 하나 고르기(누르면 바로 검색).
+ */
+export interface HeaderFilter {
+  id: string
+  /** 이 필터를 다는 표 열(ERP 열 key) */
+  column: string
+  label: string
+  multi: boolean
+  options: FilterOption[]
+  selected: string[]
+}
+
+/*
+ * 열 머리 필터로 옮기는 ERP 상세검색 항목.
+ * - 쇼핑몰(계정)은 ERP 「멀티검색」 칸(multi_type·multi_search_word)을 쓴다. 이 칸은 배송처·매입처·태그·코드 여러 개 찾기와
+ *   한 벌뿐이라 한 번에 하나만 쓸 수 있다. 가장 자주 거르는 쇼핑몰이 이 칸을 쓰고, 나머지는 하나 고르기 항목(searchDetail)을 쓴다.
+ * - 고를 값 목록·이름은 실행할 때 ERP 화면의 항목에서 읽는다. ERP가 항목을 빼거나 값이 없으면 그 열의 필터만 사라진다.
+ */
+type FilterDef = { id: string; column: string; label: string } & ({ kind: "shop" } | { kind: "detail"; field: string })
+const FILTER_DEFS: FilterDef[] = [
+  { id: "shop", column: "shop_name", label: "쇼핑몰(계정)", kind: "shop" },
+  { id: "depot", column: "depot_name", label: "배송처", kind: "detail", field: "delivery_vendor" },
+  { id: "supp", column: "supp_name", label: "매입처", kind: "detail", field: "supp_vendor" },
+  { id: "map", column: "map_yn", label: "매칭", kind: "detail", field: "map_yn" },
+  { id: "unstore", column: "ship_unable_reason", label: "출고가능", kind: "detail", field: "unstore_status" },
+  { id: "delay", column: "ship_delay_yn", label: "배송지연", kind: "detail", field: "delay_status" },
+  { id: "bundle", column: "multi_bundle_yn", label: "묶음주문", kind: "detail", field: "multi_bundle_yn" },
+  { id: "tag", column: "tag_pack", label: "사용자태그", kind: "detail", field: "tag_yn" },
+]
+const SHOP_MULTI = "multi_shop_id"
+
 export const DATE_PRESETS: { key: string; label: string }[] = [
   { key: "TODAY", label: "오늘" },
   { key: "PREDAY", label: "어제" },
@@ -153,6 +194,10 @@ export class ErpSearch {
       this.iso.searchData?.totalCount,
       ...this.mirroredBoxes.map((b) => text(b) + b.querySelectorAll(".active, .disabled, [disabled]").length),
       ...Array.from(this.lc.querySelectorAll('[ng-repeat="row in searchBtn.actions_right"]')).map((b) => text(b)),
+      f.multi_type,
+      JSON.stringify(f.multi_search_word ?? ""),
+      this.iso.selectedShopType,
+      ...FILTER_DEFS.map((d) => (d.kind === "detail" ? f[d.field] : "")),
     ].join("|")
     return k
   }
@@ -231,6 +276,113 @@ export class ErpSearch {
       s?.calendarChange?.("edate")
     })
     this.search()
+  }
+
+  // ---- 열 머리 필터 ----------------------------------------------------------
+
+  /** 이 화면에서 쓸 수 있는 열 머리 필터(ERP에 그 항목과 고를 값이 있을 때만). */
+  filters(): HeaderFilter[] {
+    const f = this.iso.searchForm ?? {}
+    const out: HeaderFilter[] = []
+    for (const d of FILTER_DEFS) {
+      if (d.kind === "shop") {
+        const row = this.multiRow(SHOP_MULTI)
+        if (!row) continue
+        const options = this.listOf(row).map((o: Any) => ({
+          // ERP 화면의 멀티검색 목록과 같은 값(shop_cd|shop_id)
+          value: `${o.shop_cd}|${o.shop_id}`,
+          label: String(o.shop_name ?? ""),
+          sub: o.shop_id ? String(o.shop_id) : "직접입력",
+        }))
+        const words = f.multi_type === "shop" && Array.isArray(f.multi_search_word) ? f.multi_search_word : []
+        if (options.length) out.push({ id: d.id, column: d.column, label: d.label, multi: true, options, selected: words.map((w: Any) => `${w.code}|${w.id}`) })
+      } else {
+        const row = this.detailRow(d.field)
+        if (!row) continue
+        const options = this.listOf(row).map((o: Any) => ({ value: String(o[row.item_value]), label: String(o[row.item_key] ?? "") }))
+        const v = f[d.field]
+        if (options.length) out.push({ id: d.id, column: d.column, label: d.label, multi: false, options, selected: v === "" || v == null ? [] : [String(v)] })
+      }
+    }
+    return out
+  }
+
+  /** 필터 값을 바꾸고 ERP 검색으로 다시 불러온다. 빈 배열은 풀기. */
+  setFilter(id: string, values: string[]) {
+    this.apply(() => this.writeFilter(id, values))
+    this.search()
+  }
+
+  /** 열 머리 필터를 모두 푼다(기간·검색어·상태 같은 다른 검색 조건은 그대로). */
+  clearFilters() {
+    this.apply(() => this.filters().forEach((x) => x.selected.length && this.writeFilter(x.id, [])))
+    this.search()
+  }
+
+  private writeFilter(id: string, values: string[]) {
+    const d = FILTER_DEFS.find((x) => x.id === id)
+    const f = this.iso.searchForm
+    if (!d || !f) return
+    const ss = this.searchScope()
+    if (d.kind === "detail") {
+      const v = values[0] ?? ""
+      f[d.field] = v
+      const row = this.detailRow(d.field)
+      if (row) row.select_value = v
+      return
+    }
+    const row = this.multiRow(SHOP_MULTI)
+    if (!values.length) {
+      if (f.multi_type !== "shop") return
+      // 멀티검색 칸을 처음 값(코드 여러 개 찾기)으로 돌린다. ERP의 종류 바꾸기 함수가 값·선택을 비운다.
+      const first = (this.iso.searchData?.search_multi_items ?? []).find((m: Any) => m.value !== "shop")
+      f.multi_type = this.prevMultiType ?? first?.value ?? ""
+      if (typeof ss?.changeMultiType === "function") ss.changeMultiType()
+      else f.multi_search_word = ""
+      return
+    }
+    if (f.multi_type !== "shop") {
+      this.prevMultiType = f.multi_type
+      f.multi_type = "shop"
+      if (typeof ss?.changeMultiType === "function") ss.changeMultiType()
+    }
+    if (row) row.select_value = values
+    if (typeof ss?.selectSearchForm === "function" && row) {
+      // ERP 멀티검색에서 쇼핑몰을 고를 때와 같은 함수(검색어 목록을 비우고 다시 채운다).
+      ss.selectSearchForm(SHOP_MULTI, values, row.item_list)
+    } else {
+      const list = row?.item_list ?? []
+      f.multi_search_word = values.map((v) => {
+        const [code, sid] = v.split("|")
+        return { code, id: sid, shop_name: list.find((o: Any) => o.shop_cd == code)?.shop_name ?? "" }
+      })
+    }
+  }
+
+  private prevMultiType: string | null = null
+
+  private detailRow(field: string): Any {
+    const row = (this.iso.searchDetail ?? []).find((r: Any) => r.search_name === field)
+    if (!row || row.isMulti) return null
+    if (typeof row.ngIfFunc === "function" && row.ngIfFunc() === "n") return null
+    return row
+  }
+
+  private multiRow(name: string): Any {
+    return (this.iso.searchDetailMulti ?? []).find((r: Any) => r.search_name === name) ?? null
+  }
+
+  /** ERP 화면과 같은 거르기(국내/해외 등)를 거친 고를 값 목록 */
+  private listOf(row: Any): Any[] {
+    const list = Array.isArray(row.item_list) ? row.item_list : []
+    if (typeof row.filter !== "function") return list
+    return list.filter((o: Any) => {
+      try {
+        return !!row.filter(o)
+      } catch {
+        return true
+      }
+    })
   }
 
   /** 상세검색을 펼칠 때 ERP 검색바를 「검색」 탭으로 돌려 둔다(메모·로그 탭이 열려 있었을 수 있다). */

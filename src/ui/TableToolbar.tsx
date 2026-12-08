@@ -3,7 +3,7 @@
  * 새 화면 틀에서는 ERP 도구 줄을 숨기고 여기서 다시 그린다(erp-toolbar). 원래 화면에서는 요약만 둔다.
  * 컨트롤은 28px(표 안 도구 줄).
  */
-import { useEffect, useState, type ComponentType } from "react"
+import { useEffect, useState, type ComponentType, type ReactNode } from "react"
 import {
   ArrowUpDown,
   ChevronDown,
@@ -66,10 +66,13 @@ export function TableToolbar({
   snap,
   onShowOriginal,
   onOpenDetail,
+  filters,
 }: {
   grid: ErpGrid
   snap: ErpSnapshot
   onShowOriginal: () => void
+  /** 걸린 열 머리 필터 칩 */
+  filters?: ReactNode
   /** 상세 패널이 접혀 있을 때만 준다. */
   onOpenDetail?: () => void
 }) {
@@ -93,6 +96,7 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
+      {filters}
       {tb.left.map((g) => (
         <ToolButton key={g.label} group={g} />
       ))}

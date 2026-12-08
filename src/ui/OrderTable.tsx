@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Pencil } from "lucide-react"
@@ -18,6 +18,8 @@ import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
 import { TableToolbar } from "./TableToolbar"
+import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
+import type { ErpSearch, HeaderFilter } from "@/bridge/erp-search"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
@@ -48,6 +50,8 @@ interface HeaderCtx {
   setDropHint: (h: { key: string; side: "before" | "after" } | null) => void
   setWidth: (key: string, w: number) => void
   clearWidth: (key: string) => void
+  /** 이 열의 머리 필터 버튼(없으면 null) */
+  filterFor: (key: string) => ReactNode
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
@@ -159,6 +163,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         erp?.align === "right" && "text-right",
       )}
     >
+      <div className="flex items-center gap-0.5">
+      <div className="min-w-0 flex-1">
       {isSelect ? (
         <Checkbox
           aria-label="이 페이지 전체 선택"
@@ -192,6 +198,9 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           {erp && COLUMN_EDITS[erp.key] && <Pencil className="size-3 shrink-0 text-subtle-foreground" aria-label="수정 가능" />}
         </span>
       )}
+      </div>
+      {erp && ctx.filterFor(erp.key)}
+      </div>
 
       {erp?.resizable && (
         <div
@@ -289,8 +298,11 @@ export function OrderTable({
   store,
   detailCollapsed = false,
   onOpenDetail,
+  search = null,
 }: {
   grid: ErpGrid
+  /** 이 화면의 ERP 검색바. 있으면 열 머리 필터를 단다. */
+  search?: ErpSearch | null
   onShowOriginal: () => void
   /** 칸을 누르거나 옮기거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
   onActivate?: (row: ErpRow) => void
@@ -353,8 +365,27 @@ export function OrderTable({
     state: { columnPinning: { left: pinned }, columnSizing: widthOverride },
   })
 
+  // ---- 열 머리 필터 ---------------------------------------------------------
+  const filters = useHeaderFilters(search)
+  const filterByCol = useMemo(() => new Map(filters.map((f) => [f.column, f])), [filters])
+  // 쇼핑몰 건수: 불러온 행에서 센다(ERP에 쇼핑몰별 건수 기능이 없다). 페이지가 하나뿐일 때만 전체와 같다.
+  const shopCounts = useMemo<FilterCounts>(() => {
+    const m = new Map<string, number>()
+    for (const r of snap.rows) {
+      const k = `${r.entity.shop_cd}|${r.entity.shop_id}`
+      m.set(k, (m.get(k) ?? 0) + 1)
+    }
+    return { byValue: m, rows: snap.rows.length, exact: snap.totalPages <= 1 }
+  }, [snap.rows, snap.totalPages])
+  const countsFor = (f: HeaderFilter) => (f.id === "shop" ? shopCounts : undefined)
+  const applyFilter = (id: string, values: string[]) => search?.setFilter(id, values)
+
   const headerCtx: HeaderCtx = {
     grid,
+    filterFor: (key) => {
+      const f = filterByCol.get(key)
+      return f ? <HeaderFilterButton filter={f} counts={countsFor(f)} onApply={(v) => applyFilter(f.id, v)} /> : null
+    },
     allSelected,
     someSelected,
     centerKeys,
@@ -621,7 +652,23 @@ export function OrderTable({
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* 위: 요약 · 도구 줄 */}
-      <TableToolbar grid={grid} snap={snap} onShowOriginal={onShowOriginal} onOpenDetail={detailCollapsed ? onOpenDetail : undefined} />
+      <TableToolbar
+        grid={grid}
+        snap={snap}
+        onShowOriginal={onShowOriginal}
+        onOpenDetail={detailCollapsed ? onOpenDetail : undefined}
+        filters={
+          search && (
+            <FilterChips
+              filters={filters}
+              visibleColumns={new Set(snap.columns.map((c) => c.key))}
+              counts={countsFor}
+              onApply={applyFilter}
+              onClearAll={() => search.clearFilters()}
+            />
+          )
+        }
+      />
 
       {/* 가운데: 표(수정 안내 줄은 표 아래쪽에 겹쳐 뜬다) */}
       <div className="relative flex min-h-0 flex-1 flex-col">

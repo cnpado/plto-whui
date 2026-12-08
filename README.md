@@ -41,7 +41,18 @@ ERP (AngularJS 1.7 · angular-ui-grid · <pa-ui-grid>)          새 표 (React �
   숨긴 열 포함 열 정의·셀 템플릿 ────────────────── 읽기 ────▶ 우측 상세 패널
   memoModel.list / add (POST /app/memos[/list]) ◀─▶ 읽기·쓰기 ── 상세 패널의 메모 보기·등록
   shipmentModel.updateOrder (PATCH /app/order/list-info)  ◀── 쓰기 ──── 표·패널에서 고친 주문 정보 저장
+  검색바 searchForm·searchDetail(Multi) + searchDo  ◀── 쓰기 ──── 열 머리 필터(ERP 서버 검색)
 ```
+
+### 열 머리 필터
+
+- 값으로 거를 수 있는 열의 머리칸 오른쪽에 깔때기가 있습니다. 거르기는 ERP 검색바 값(`searchForm`)에 쓰고 ERP 검색으로 다시 불러오므로, 전체선택·엑셀·일괄 작업·페이지 수가 화면과 같습니다. ERP 상세검색 창에도 같은 값이 보입니다.
+- **쇼핑몰(계정)**: 여러 개 고르기. 체크박스로 고르고 「적용」, 항목에 마우스를 올리면 나오는 「이것만」은 바로 검색합니다. 건수는 불러온 행에서 셉니다(ERP에 쇼핑몰별 건수 기능이 없음, 목록 응답은 상태별 건수만 줌). 페이지가 여럿이면 「이 페이지 N건 기준」이라고 밝힙니다.
+- **배송처·매입처·매칭·출고가능·배송지연·묶음주문·사용자태그(있음/없음)**: 하나 고르기, 누르면 바로 검색.
+- ERP의 멀티검색 칸(`multi_type`·`multi_search_word`)은 쇼핑몰·배송처·매입처·태그·코드 여러 개 찾기가 한 벌을 나눠 써서 한 번에 하나만 됩니다. 쇼핑몰이 이 칸을 쓰고, 나머지는 하나 고르기 항목(`searchDetail`)을 써서 쇼핑몰과 함께 걸 수 있습니다. 풀면 멀티검색 종류를 원래대로 돌립니다.
+- 고를 값 목록·이름은 실행할 때 ERP 화면에서 읽고, ERP 화면과 같은 거르기(국내/해외)를 거칩니다. ERP가 항목을 빼거나 값이 없으면(예: 매입처 미등록) 그 열의 깔때기만 사라집니다.
+- 걸린 필터는 도구 줄에 칩으로 보입니다. 눌러서 고치고 ×로 풉니다. 숨긴 열의 필터는 「+ 필터」에서 겁니다.
+- 날짜(기간)·검색어·금액·상품명 같은 글자 열은 필터를 두지 않고 검색 영역에서 찾습니다.
 
 ### 표에서 바로 고치기
 
@@ -154,7 +165,8 @@ src/ui/EditBar.tsx        저장 전 수정 안내 줄, 저장 확인 창
 src/bridge/order-edit.ts  고치기 규칙(ERP와 같음)과 저장 전 보관
 src/ui/RowContextMenu.tsx 행 우클릭 메뉴
 src/bridge/erp-shell.ts   ERP 왼쪽 메뉴·현재 화면 읽기
-src/bridge/erp-search.ts  ERP 공용 검색바 어댑터(검색 폼·동작 버튼·상태 탭)
+src/bridge/erp-search.ts  ERP 공용 검색바 어댑터(검색 폼·동작 버튼·상태 탭·열 머리 필터 값)
+src/ui/HeaderFilter.tsx   열 머리 필터 버튼·창, 걸린 필터 칩
 src/ui/shell/Shell.tsx    왼쪽 레일, ☰ 메뉴(드로어)
 src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
 src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
