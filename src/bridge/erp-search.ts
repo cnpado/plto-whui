@@ -113,6 +113,33 @@ export const DATE_PRESETS: { key: string; label: string }[] = [
   { key: "ALL", label: "전체" },
 ]
 
+/*
+ * 머리말이 대신 그리는 ERP 컨트롤. 화면마다 상자 모양·자리가 다르다.
+ * - 국내/해외 탭: ul.a-content-nav-tabs
+ * - 상태 버튼: .pui-order-desc(신규주문·배송관리·물류배송), button.pui-order-detail-btn(전체 주문 조회),
+ *   button.pui-order-detail-label(클레임 주문 관리)
+ * - 처리 버튼: button.pui-order-btn(+ 숫자 .badge)
+ */
+const STATE_SEL = ".pui-order-desc, button.pui-order-detail-btn, button.pui-order-detail-label"
+const MIRROR_ROOTS = `ul.a-content-nav-tabs, button.pui-order-btn, ${STATE_SEL}`
+const MIRRORED = `.a-content-nav-tabs, .pui-order-btn, ${STATE_SEL}, .badge`
+
+/**
+ * 숨겨도 되는 ERP 상단 상자: 위 컨트롤마다 표(.ui-grid)·검색바를 품지 않는 가장 바깥 조상까지 올라간 상자.
+ * 그 안의 누를 것이 모두 머리말이 대신 그리는 것일 때만 숨긴다(모르는 컨트롤이 있으면 그대로 둔다).
+ */
+function findMirroredBoxes(view: HTMLElement): HTMLElement[] {
+  const top = view.querySelector<HTMLElement>(".page-content") ?? view
+  const boxes = new Set<HTMLElement>()
+  for (const el of view.querySelectorAll<HTMLElement>(MIRROR_ROOTS)) {
+    if (el.closest("left-content, .ui-grid, .modal")) continue
+    let box = el
+    for (let p = box.parentElement; p && p !== top && p !== view && !p.querySelector(".ui-grid, left-content"); p = p.parentElement) box = p
+    boxes.add(box)
+  }
+  return [...boxes].filter((box) => Array.from(box.querySelectorAll("button, a, select, input, [ng-click]")).every((c) => c.closest(MIRRORED)))
+}
+
 const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim()
 const shown = (el: Element) => !el.closest(".ng-hide") && getComputedStyle(el).display !== "none"
 const isDisabled = (el: Element) =>
@@ -130,8 +157,8 @@ export class ErpSearch {
   private listeners = new Set<() => void>()
   private version = 0
   private offWatch: (() => void) | null = null
-  /** 숨겨도 되는(새 머리말이 대신 보이는) ERP 상단 상자 */
-  readonly mirroredBoxes: HTMLElement[]
+  /** 숨겨 둔(새 머리말이 대신 보이는) ERP 상단 상자. data-whui-mirrored를 단다. */
+  private mirroredBoxes: HTMLElement[] = []
 
   private constructor(
     readonly view: HTMLElement,
@@ -139,16 +166,27 @@ export class ErpSearch {
     private readonly iso: Any,
     private readonly $root: Any,
   ) {
-    this.mirroredBoxes = Array.from(view.querySelectorAll<HTMLElement>(".a-content > .a-content-nav-tabs-box")).filter((box) =>
-      // 새 머리말이 다 대신 보이는 버튼만 있을 때만 숨긴다. 모르는 컨트롤이 있으면 그대로 둔다.
-      Array.from(box.querySelectorAll("button, a, select, input, [ng-click]")).every((el) =>
-        el.closest(".a-content-nav-tabs, .pui-order-btn, .pui-order-desc, .badge"),
-      ),
-    )
+    this.markMirrored()
     this.offWatch = iso.$watch(
       () => this.key(),
-      () => this.emit(),
+      () => {
+        // ERP가 상태 상자를 늦게 그리거나 다시 그릴 수 있어 바뀔 때마다 다시 찾는다.
+        this.markMirrored()
+        this.emit()
+      },
     )
+  }
+
+  private markMirrored() {
+    const next = findMirroredBoxes(this.view)
+    for (const b of this.mirroredBoxes) if (!next.includes(b)) b.removeAttribute("data-whui-mirrored")
+    for (const b of next) b.setAttribute("data-whui-mirrored", "")
+    this.mirroredBoxes = next
+  }
+
+  private unmarkMirrored() {
+    for (const b of this.mirroredBoxes) b.removeAttribute("data-whui-mirrored")
+    this.mirroredBoxes = []
   }
 
   /** 보이는 탭 화면(view)의 검색바를 찾는다. 없거나 모양이 다르면 null. */
@@ -167,6 +205,7 @@ export class ErpSearch {
     this.offWatch?.()
     this.offWatch = null
     this.listeners.clear()
+    this.unmarkMirrored()
   }
 
   subscribe = (l: () => void) => {
@@ -192,7 +231,9 @@ export class ErpSearch {
       f.edate,
       f.selectDate,
       this.iso.searchData?.totalCount,
-      ...this.mirroredBoxes.map((b) => text(b) + b.querySelectorAll(".active, .disabled, [disabled]").length),
+      ...Array.from(this.view.querySelectorAll(MIRROR_ROOTS)).map(
+        (b) => text(b) + (b.matches(".active, .disabled, [disabled]") ? "*" : "") + b.querySelectorAll(".active, .disabled, [disabled]").length,
+      ),
       ...Array.from(this.lc.querySelectorAll('[ng-repeat="row in searchBtn.actions_right"]')).map((b) => text(b)),
       f.multi_type,
       JSON.stringify(f.multi_search_word ?? ""),
@@ -428,14 +469,14 @@ export class ErpSearch {
   }
 
   private readStates(): StateTab[] {
-    return Array.from(this.view.querySelectorAll<HTMLElement>(".pui-order-desc"))
-      .filter(shown)
-      .map((el) => ({
-        label: text(el.querySelector(".mb-5")) || text(el),
-        count: text(el.querySelector(".pui-order-data")),
-        active: el.classList.contains("active"),
-        el,
-      }))
+    return Array.from(this.view.querySelectorAll<HTMLElement>(STATE_SEL))
+      .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))
+      .map((el) => {
+        // .pui-order-desc: 이름 .mb-5 · 수 .pui-order-data / 전체 주문 조회: 이름 span · 수 나머지 글자 / 클레임: 이름 span · 수 p
+        const label = text(el.querySelector(".mb-5, span")) || text(el)
+        const count = text(el.querySelector(".pui-order-data, p")) || text(el).replace(label, "").trim()
+        return { label, count, active: el.classList.contains("active"), el }
+      })
   }
 
   private readTabs(): StateTab[] {
@@ -449,8 +490,8 @@ export class ErpSearch {
   }
 
   private readTools(): MirrorButton[] {
-    return Array.from(this.view.querySelectorAll<HTMLElement>(".a-content-nav-tabs-box button.pui-order-btn"))
-      .filter(shown)
+    return Array.from(this.view.querySelectorAll<HTMLElement>("button.pui-order-btn"))
+      .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))
       .map((btn) => {
         const badge = btn.parentElement?.querySelector(".badge")
         return { label: text(btn.querySelector("div")) || text(btn), disabled: isDisabled(btn), badge: badge && shown(badge) ? text(badge) : null, el: btn }

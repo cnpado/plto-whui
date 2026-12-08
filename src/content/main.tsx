@@ -415,7 +415,6 @@ function mountHeader(view: HTMLElement) {
   const { container, portal } = shadowParts(host)
   const root = createRoot(container)
   view.setAttribute("data-whui-view", "on")
-  search.mirroredBoxes.forEach((b) => b.setAttribute("data-whui-mirrored", ""))
   root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={portal}>
@@ -433,7 +432,6 @@ function unmountHeader(m: HeaderMount) {
   m.root.unmount()
   m.host.remove()
   m.search.detach()
-  m.search.mirroredBoxes.forEach((b) => b.removeAttribute("data-whui-mirrored"))
   m.view.removeAttribute("data-whui-view")
   m.view.removeAttribute("data-whui-detail")
   // ERP는 창 크기가 바뀔 때 검색바 스크롤 상자 높이를 계산해 넣는다. 숨겨진 동안 계산된 값(0 등)을 지우고 다시 재게 한다.
