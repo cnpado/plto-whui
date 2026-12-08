@@ -1,6 +1,6 @@
-﻿# 플토 UX 업데이트(각 PC에서 10분마다, 작업 스케줄러가 update.vbs를 통해 창 없이 실행).
+﻿# 플토 UX 업데이트(각 PC에서 5분마다, 작업 스케줄러가 update.vbs를 통해 창 없이 실행).
 # 배포 폴더(source.txt)의 version.txt가 이 PC의 확장 버전과 다르면 확장 폴더를 배포 폴더와 같게 맞춘다.
-# manifest.json은 맨 마지막에 바꾼다. 확장은 manifest.json 버전이 바뀐 것을 보고 스스로 다시 읽어 들인다(src/background.ts).
+# manifest.json은 맨 마지막에 바꾼다. 확장은 manifest.json 버전이 바뀐 것을 보고 「업데이트 있음」 알림을 띄우고, 누르면 적용한다(src/background.ts).
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'PlayautoUX'
 $ext = Join-Path $root 'extension'

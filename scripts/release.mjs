@@ -70,5 +70,5 @@ for (const f of readdirSync(deploy)) copyFileSync(join(deploy, f), join(to, f))
 writeFileSync(join(to, "version.txt"), version + "\r\n")
 
 console.log(`\n배포했습니다: ${version} → ${to}`)
-console.log("각 PC는 10분 안에 받아 가고, 받은 뒤 1분 안에 확장이 새 버전으로 바뀝니다(플토 탭은 새로고침하면 적용).")
+console.log("각 PC는 5분 안에 받아 두고, 1분 안에 「업데이트가 있습니다」 알림을 띄웁니다. 누르면 적용되고 플토 탭이 새로고침됩니다.")
 if (bump) console.log("src/manifest.json·package.json의 버전이 바뀌었습니다. 커밋해 두세요.")

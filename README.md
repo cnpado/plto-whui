@@ -161,13 +161,13 @@ npm run build
 
 ## 사내 배포
 
-다른 PC에 설치하고 업데이트를 자동으로 보내는 방법은 [docs/deploy.md](docs/deploy.md)에 있습니다. 요약: 각 PC에서 배포 폴더의 `설치.cmd`를 한 번 실행하고 Chrome에 압축해제 확장으로 올린 뒤, 내 PC에서 `npm run release`를 하면 10분 안에 받아 갑니다.
+다른 PC에 설치하고 업데이트를 자동으로 보내는 방법은 [docs/deploy.md](docs/deploy.md)에 있습니다. 요약: 각 PC에서 공유 폴더의 `설치.cmd`를 한 번 실행하고 Chrome에 압축해제 확장으로 올린 뒤, 내 PC에서 `배포하기.cmd`를 더블클릭하면 각 PC에 「업데이트가 있습니다」 알림이 뜨고, 누르면 적용됩니다(사내망만 씀).
 
 ## 소스
 
 ```
 src/manifest.json         MV3, MAIN world content script 하나, 자동 업데이트 서비스 워커
-src/background.ts         사내 배포 자동 업데이트(폴더의 새 버전을 보면 다시 읽고 플토 탭에 안내)
+src/background.ts         사내 배포 업데이트(받아 둔 새 버전을 알리고, 누르면 적용·플토 탭 새로고침)
 src/content/main.tsx      화면 판정, Shadow DOM 호스트, 원래 표 숨김·복원
 src/bridge/erp-grid.ts    ERP 그리드 어댑터 (읽기·쓰기 전부 여기)
 src/bridge/template.ts    ERP 셀 HTML → 노드 트리, 색 계열 추출

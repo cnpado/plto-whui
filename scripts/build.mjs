@@ -83,5 +83,6 @@ const fontCss = readFileSync(join(fontSrc, "pretendardvariable-dynamic-subset.cs
 )
 writeFileSync(join(out, "fonts.css"), fontCss)
 
+copyFileSync(join(root, "src/assets/icon-128.png"), join(out, "icon-128.png"))
 copyFileSync(join(root, "src/manifest.json"), join(out, "manifest.json"))
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)

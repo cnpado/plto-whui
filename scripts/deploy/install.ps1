@@ -1,6 +1,6 @@
 ﻿# 플토 UX 설치(각 PC에서 한 번). 배포 폴더의 설치.cmd가 이 스크립트를 실행한다.
 # - 확장 파일을 이 PC(%LOCALAPPDATA%\PlayautoUX\extension)로 복사한다.
-# - 10분마다 배포 폴더에서 새 버전을 가져오는 작업을 작업 스케줄러에 등록한다(이 사용자로, 관리자 권한 불필요).
+# - 5분마다 배포 폴더에서 새 버전을 가져오는 작업을 작업 스케줄러에 등록한다(이 사용자로, 관리자 권한 불필요).
 # - Chrome에 한 번 「압축해제된 확장 프로그램」으로 올리는 방법을 안내한다.
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot
@@ -25,9 +25,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $ext 'manifest.json'))) {
 }
 $version = (Get-Content -LiteralPath (Join-Path $ext 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
 
-# 10분마다 업데이트(창 없이)
+# 5분마다 업데이트 받기(창 없이)
 $vbs = Join-Path $root 'update.vbs'
-schtasks.exe /Create /F /TN $task /SC MINUTE /MO 10 /TR "wscript.exe `"$vbs`"" | Out-Null
+schtasks.exe /Create /F /TN $task /SC MINUTE /MO 5 /TR "wscript.exe `"$vbs`"" | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host '자동 업데이트 작업을 등록하지 못했습니다.' -ForegroundColor Yellow }
 
 Set-Clipboard -Value $ext
@@ -39,5 +39,5 @@ Write-Host '  3. 「압축해제된 확장 프로그램 로드」를 누르고, 
 Write-Host "     (폴더 주소는 클립보드에 복사해 두었습니다: $ext)"
 Write-Host '  4. 플토 탭을 새로고침합니다.'
 Write-Host ''
-Write-Host '이후 업데이트는 자동입니다. 새 버전이 오면 플토 화면 아래에 「새로고침하면 적용」 안내가 뜹니다.'
+Write-Host '이후 새 버전이 오면 「플토 UX 업데이트가 있습니다」 알림이 뜹니다. 누르면 업데이트되고 플토 탭이 새로고침됩니다.'
 try { Start-Process 'chrome.exe' 'chrome://extensions' } catch { }
