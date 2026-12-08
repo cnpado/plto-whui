@@ -1,7 +1,7 @@
 /*
  * 표 칸 안의 입력칸(값 하나만 고치는 칸: 상품명·옵션·휴대폰·전화).
  *
- * - 열리면 글자 전체를 고른다. ←/→는 글자 사이만 움직이고 칸을 옮기지 않는다.
+ * - 면(field)은 그대로 두고 칸 포커스와 같은 2px 테두리를 두른다. 열리면 글자 전체를 고른다. ←/→는 글자 사이만 움직이고 칸을 옮기지 않는다.
  * - Enter 적용, Esc 취소, ↑/↓·Tab·Shift+Tab은 적용하고 그 방향 칸으로 옮긴다(옮긴 칸도 고칠 수 있으면 바로 입력칸).
  * - 값이 규칙에 어긋나면 빨간 테두리와 오류 말풍선을 보이고, 고치거나 Esc를 누르기 전에는 옮기지 않는다.
  * - 한글 조합 중의 Enter·방향키는 조합을 마치는 데 쓰이므로 받지 않는다.
@@ -86,9 +86,9 @@ export function InlineEditor({
           else finish(() => onCommit(value, null))
         }}
         className={cn(
-          "h-7 w-full min-w-0 rounded-md bg-background px-1.5 text-table text-foreground",
-          "outline-1 -outline-offset-1 outline-ring ring-2 ring-ring/20",
-          "aria-invalid:outline-destructive aria-invalid:ring-destructive/20",
+          // 고치는 중에도 면은 그대로(흰색으로 바꾸지 않는다). 칸 포커스와 같은 2px 포커스 테두리.
+          "h-7 w-full min-w-0 rounded-md bg-field px-1.5 text-table text-foreground in-data-[state=selected]:bg-field-hover",
+          "outline-2 -outline-offset-2 outline-ring aria-invalid:outline-destructive",
         )}
       />
       {error && <CellBubble anchor={ref} tone="danger" text={error} />}

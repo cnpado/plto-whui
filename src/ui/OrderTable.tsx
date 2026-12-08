@@ -271,7 +271,7 @@ function DataCell({
         "flex h-7 items-center rounded-md px-1.5",
         editable && "hover:bg-field in-data-[state=selected]:hover:bg-field-hover",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
-        focused && "outline-1 -outline-offset-1",
+        focused && "outline-2 -outline-offset-2",
         focused && (editable ? "outline-ring" : "outline-input"),
       )}
     >
@@ -697,7 +697,7 @@ export function OrderTable({
                         }}
                       >
                         {isSelect ? (
-                          <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-1 -outline-offset-1 outline-ring")}>
+                          <div className={cn("flex h-7 items-center justify-center rounded-md", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             <Checkbox
                               aria-label="행 선택"
                               checked={selected}
