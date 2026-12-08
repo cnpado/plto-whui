@@ -21,6 +21,8 @@ import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
+import { Emphasis } from "./TableSettings"
+import { emphasized, useTableSettings } from "@/lib/table-settings"
 
 const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
 
@@ -139,6 +141,7 @@ function SumRow({
 function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; current: boolean }) {
   const e = row.entity
   const cnt = Number(e.sale_cnt)
+  const settings = useTableSettings()
   const sku = e.set_no
     ? `${txt(e.set_name)}${e.set_cd ? ` (${txt(e.set_cd)})` : ""}`
     : `${txt(e.prod_name_pack)}${e.sku_pack ? ` (${txt(e.sku_pack)})` : ""}`
@@ -165,10 +168,8 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
         <SumRow
           label="수량"
           value={
-            cnt > 1 ? (
-              <span className="inline-flex h-5 items-center rounded border border-danger-line bg-danger-bg px-1.5 text-label font-semibold text-danger-fg tabular-nums">
-                {cnt}
-              </span>
+            emphasized("sale_cnt", e, settings) ? (
+              <Emphasis>{cnt}</Emphasis>
             ) : (
               txt(e.sale_cnt)
             )
@@ -208,6 +209,7 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
       ? `${sales.toLocaleString("ko-KR", { maximumFractionDigits: 0 })}원`
       : `${sales.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${txt(e.ord_curr_cd)}`
     : ""
+  const settings = useTableSettings()
   const zip = txt(e.to_zipcd)
   const addr = `${zip ? `[${zip}]` : ""}${txt(e.to_addr1)}${e.to_addr2 ? ` ${txt(e.to_addr2)}` : ""}`
   const track = (no: string) =>
@@ -231,6 +233,7 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
       <SumRow label="주소" value={addr} edit={{ ctx, row, colKey: "to_addr1" }} />
       <SumRow label="배송메세지" value={txt(e.ship_msg)} />
       {grid.canSeePrice() && <SumRow label="주문금액" value={price} />}
+      <SumRow label="배송방법" value={emphasized("ship_method", e, settings) ? <Emphasis>{txt(e.ship_method)}</Emphasis> : txt(e.ship_method)} />
       <SumRow label="택배사" value={txt(e.carr_name)} />
       <SumRow label="운송장 번호" value={txt(e.invoice_no)} copy={txt(e.invoice_no) || undefined} after={track(txt(e.invoice_no))} />
       <SumRow label="반송장번호" value={txt(e.return_invoice_no)} after={track(txt(e.return_invoice_no))} />

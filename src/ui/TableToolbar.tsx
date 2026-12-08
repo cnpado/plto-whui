@@ -34,6 +34,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
+import { TableSettingsButton } from "@/ui/TableSettings"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
 const ICONS: [RegExp, ComponentType<LucideProps>][] = [
@@ -108,6 +109,7 @@ export function TableToolbar({
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>
+        <TableSettingsButton />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
             <PanelRightOpen />

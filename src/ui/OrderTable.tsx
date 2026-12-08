@@ -20,6 +20,8 @@ import { EditBar } from "./EditBar"
 import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
 import type { ErpSearch, HeaderFilter } from "@/bridge/erp-search"
+import { Emphasis } from "./TableSettings"
+import { emphasized, useTableSettings } from "@/lib/table-settings"
 
 const ROW_H = 34
 const SELECT_ID = "__select"
@@ -479,6 +481,7 @@ export function OrderTable({
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const rows = table.getRowModel().rows
+  const settings = useTableSettings()
   // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선. 링크 해제(주문분할) 버튼은 묶음에 하나.
   const bundleLinks = useMemo(() => {
     const out: (BundlePos | null)[] = []
@@ -897,7 +900,11 @@ export function OrderTable({
                               focusBox()
                             }}
                           >
-                            <CellContent grid={grid} row={erpRow} col={erp} />
+                            {emphasized(erp.key, erpRow.entity, settings) ? (
+                              <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
+                            ) : (
+                              <CellContent grid={grid} row={erpRow} col={erp} />
+                            )}
                           </DataCell>
                         ) : null}
                       </TableCell>

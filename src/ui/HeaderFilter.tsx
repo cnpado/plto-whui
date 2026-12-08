@@ -47,7 +47,7 @@ export interface FilterCounts {
 }
 
 // 창 안의 키·마우스가 표(칸 이동·행 선택·머리칸 끌기)로 올라가지 않게 막는다. 창은 포털이지만 React 이벤트는 부모로 전달된다.
-const stop = {
+export const popoverStop = {
   onKeyDown: (e: React.SyntheticEvent) => e.stopPropagation(),
   onClick: (e: React.SyntheticEvent) => e.stopPropagation(),
   onDoubleClick: (e: React.SyntheticEvent) => e.stopPropagation(),
@@ -80,7 +80,7 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
           <Funnel className={cn("size-3.5", on && "fill-current")} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0 text-table font-normal text-foreground" {...stop}>
+      <PopoverContent align="start" className="w-72 p-0 text-table font-normal text-foreground" {...popoverStop}>
         <FilterPanel filter={filter} counts={counts} onApply={onApply} onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
@@ -290,7 +290,7 @@ function Chip({ filter, counts, onApply, children }: { filter: HeaderFilter; cou
             {children}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 p-0 text-table text-foreground" {...stop}>
+        <PopoverContent align="start" className="w-72 p-0 text-table text-foreground" {...popoverStop}>
           <FilterPanel filter={filter} counts={counts} onApply={onApply} onClose={() => setOpen(false)} />
         </PopoverContent>
       </Popover>
@@ -324,7 +324,7 @@ function AddFilter({ filters, counts, onApply }: { filters: HeaderFilter[]; coun
           <Plus /> 필터
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0 text-table text-foreground" {...stop}>
+      <PopoverContent align="start" className="w-72 p-0 text-table text-foreground" {...popoverStop}>
         {f ? (
           <>
             <p className="border-b px-3 py-2 text-label font-semibold">{f.label}</p>
