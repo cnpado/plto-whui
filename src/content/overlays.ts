@@ -10,7 +10,8 @@
  *
  * 요소·동작(버튼, 키보드, 닫힘 시각, 쌓임 위치)은 ERP 것을 그대로 쓰므로 맞춰 둘 코드가 없다.
  * ERP가 새 알림·창을 더해도 같은 틀이면 그대로 적용된다. 새 화면 틀을 끄면(html[data-whui-shell] 없음) ERP 원래 모양으로 돌아간다.
- * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다).
+ * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 쓰지 않는다(docs/design-tokens.md):
+ * 알림은 테두리, 가운데 창은 뒤를 가리는 overlay와 테두리로 구분한다.
  */
 
 const FONT = `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
@@ -73,7 +74,7 @@ ${box} {
   display: grid !important; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: start;
   position: relative !important; min-height: 0 !important; padding: 14px 40px 14px 14px !important;
   background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important; border-radius: 8px !important;
-  box-shadow: 0 10px 28px -8px rgb(0 0 0 / 0.2) !important; font-family: ${FONT} !important; text-align: left !important;
+  box-shadow: none !important; font-family: ${FONT} !important; text-align: left !important;
 }
 ${box} .ui-pnotify-icon { grid-column: 1; grid-row: 1 / span 2; float: none !important; width: 20px; height: 20px; margin: 0 !important; }
 ${box} .ui-pnotify-icon > span { display: none !important; }
@@ -111,8 +112,8 @@ ${sh} .sweet-overlay { background: ${C.overlay} !important; }
 ${s} {
   left: 50% !important; top: 50% !important; margin: 0 !important; transform: translate(-50%, -50%);
   width: 480px !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
-  padding: 24px !important; border-radius: 10px !important; background: #fff !important;
-  box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.3) !important; text-align: left !important; font-family: ${FONT} !important;
+  padding: 24px !important; border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
+  box-shadow: none !important; text-align: left !important; font-family: ${FONT} !important;
 }
 ${s}.showSweetAlert { animation: whui-pop 0.15s ease-out !important; }
 ${s}.hideSweetAlert { animation: none !important; }
@@ -154,7 +155,7 @@ function swal2Css(sh: string): string {
 ${sh} .swal2-container.swal2-backdrop-show { background: ${C.overlay} !important; }
 ${p} {
   width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: 10px !important;
-  background: #fff !important; box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.3) !important; font-family: ${FONT} !important;
+  background: #fff !important; border: 1px solid ${C.border} !important; box-shadow: none !important; font-family: ${FONT} !important;
   text-align: left !important; grid-template-columns: minmax(0, 1fr) !important;
 }
 ${p} .swal2-icon { display: none !important; }
@@ -192,8 +193,8 @@ function modalCss(sh: string): string {
 ${sh} .modal-backdrop { background-color: #000 !important; }
 ${sh} .modal-backdrop.in { opacity: 0.3 !important; }
 ${c} {
-  border: 0 !important; border-radius: 10px !important; background: #fff !important;
-  box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.3) !important; font-family: ${FONT} !important; color: ${C.fg};
+  border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
+  box-shadow: none !important; font-family: ${FONT} !important; color: ${C.fg};
 }
 ${c} .modal-header {
   display: flex !important; align-items: center; gap: 8px; min-height: 52px; padding: 12px 12px 12px 20px !important;

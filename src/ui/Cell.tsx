@@ -20,13 +20,14 @@ const toneText: Record<ToneKey, string> = {
   muted: "text-muted-foreground",
 }
 
+/** 배지는 면으로만 구분한다(테두리 없음). 누르는 셀 버튼(toneButton)은 선을 둔다. */
 const toneBadge: Record<ToneKey, string> = {
-  success: "border-success-line bg-success-bg text-success-fg",
-  danger: "border-danger-line bg-danger-bg text-danger-fg",
-  warning: "border-warning-line bg-warning-bg text-warning-fg",
-  info: "border-info-line bg-info-bg text-info-fg",
-  violet: "border-violet-line bg-violet-bg text-violet-fg",
-  muted: "border-neutral-line bg-neutral-bg text-neutral-fg",
+  success: "bg-success-fill text-success-fg",
+  danger: "bg-danger-fill text-danger-fg",
+  warning: "bg-warning-fill text-warning-fg",
+  info: "bg-info-fill text-info-fg",
+  violet: "bg-violet-fill text-violet-fg",
+  muted: "bg-neutral-fill text-neutral-fg",
 }
 
 const toneDot: Record<ToneKey, string> = {
@@ -175,7 +176,7 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
   } else if (classes.includes("label") || classes.includes("badge")) {
     const t = statusTone(ctx, interpolate(textOf(n.children), ctx), tone)
     el = (
-      <Badge key={key} variant="outline" className={cn("h-5 rounded px-1.5 text-caption font-medium", t && toneBadge[t])}>
+      <Badge key={key} variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium", toneBadge[t ?? "muted"])}>
         {children}
       </Badge>
     )

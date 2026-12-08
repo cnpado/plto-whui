@@ -187,7 +187,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
           value={
             e.set_no ? (
               <>
-                <span className="mr-1 inline-flex h-[18px] items-center rounded border border-success-line bg-success-bg px-1 text-caption text-success-fg">세트</span>
+                <span className="mr-1 inline-flex h-[18px] items-center rounded bg-success-fill px-1 text-caption text-success-fg">세트</span>
                 {sku}
               </>
             ) : (
@@ -368,10 +368,10 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
                   <span className="font-medium text-foreground">{m.author || "알 수 없음"}</span>
                   <span className="tabular-nums">{m.created.slice(0, 16)}</span>
                   <Badge
-                    variant="outline"
+                    variant="secondary"
                     className={cn(
                       "ml-auto h-[18px] rounded px-1.5 text-caption font-medium",
-                      done ? "border-border bg-background text-muted-foreground" : "border-warning-line bg-background text-warning-fg",
+                      done ? "bg-neutral-fill text-neutral-fg" : "bg-warning-fill text-warning-fg",
                     )}
                   >
                     {m.status || "등록"}
@@ -434,7 +434,7 @@ export function DetailPanel({
       <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
         <span className="font-semibold">주문 상세</span>
         {stale && (
-          <Badge variant="outline" className="h-5 rounded border-warning-line bg-warning-bg px-1.5 text-caption text-warning-fg">
+          <Badge variant="secondary" className="h-5 rounded bg-warning-fill px-1.5 text-caption text-warning-fg">
             이 페이지에 없음
           </Badge>
         )}

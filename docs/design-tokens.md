@@ -31,15 +31,16 @@
 
 ### 상태 색조
 
-ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 씁니다. 색조마다 다섯 단계입니다.
+ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 씁니다. 색조마다 여섯 단계입니다.
 
 | 단계 | 예 (`success`) | 쓰는 곳 |
 |---|---|---|
 | `<tone>` | emerald-500 | 점, 채운 면 |
 | `<tone>-fg` | emerald-700 | 글자 |
-| `<tone>-bg` | emerald-50 | 배지·버튼 면 |
+| `<tone>-bg` | emerald-50 | 버튼·안내 줄 면 |
 | `<tone>-bg-hover` | emerald-100 | 버튼 hover |
-| `<tone>-line` | emerald-200 | 배지·버튼 테두리 |
+| `<tone>-fill` | emerald-100 | 배지·칩 면(테두리 없음). 띠 줄(`row-alt`) 위에서도 보이게 `-bg`보다 한 단계 짙다 |
+| `<tone>-line` | emerald-200 | 버튼·안내 줄 테두리 |
 
 색조: `success`(emerald), `danger`(red), `warning`(amber), `info`(blue), `violet`, `neutral`(zinc).
 
@@ -96,6 +97,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 표 위 안내 줄 | 색조 `-bg` 면 + `-line` 선, `rounded-lg`, 표 아래쪽 가운데에 겹쳐 띄움(표를 밀지 않음) | 저장하지 않은 수정, 저장 완료 |
 | 열 머리 필터 | 머리칸 오른쪽 24px 깔때기(평소 `subtle-foreground`, 걸리면 `field` 면 + 채운 아이콘), 창은 펼친 메뉴와 같음. 걸린 필터는 도구 줄의 `field` 면 칩(24px) | 쇼핑몰(계정)·배송처·매칭 여부 |
 | 묶음 줄 | 맨 위 줄만 체크박스. 아래 줄은 `subtle-foreground` 1px 세로선으로 잇고 마지막 줄에서만 꺾음(L). 링크 해제는 묶음에 하나(두 건이면 아래 줄, 세 건 이상이면 가운데 줄). 아이콘 버튼(평소 아이콘만, 올리면 `--cell-hover` 면, 4px 모서리) | 묶음 주문, 주문분할 |
+| 배지·칩 | 색조 `-fill` 면 + `-fg` 글자, 테두리 없음, 4px 모서리. 색조가 없으면 `neutral` | 주문상태, 출고가능, 세트, 메모 상태, 강조 값 |
 | 상태 | 고친 값 `edited` 면 / 오류 `danger-bg` 면 + `destructive` 선 / 비활성 50% 흐림 | |
 
 입력 계열 면은 흰 바탕 위에서만 씁니다. 회색 면(`muted`) 위에 놓으면 구분되지 않습니다.

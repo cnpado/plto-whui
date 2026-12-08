@@ -18,7 +18,7 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   return (
     <span
       className={cn(
-        "inline-flex h-5 max-w-full items-center truncate rounded border border-danger-line bg-danger-bg px-1.5 text-label font-semibold text-danger-fg tabular-nums",
+        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-1.5 text-label font-semibold text-danger-fg tabular-nums",
         className,
       )}
     >
