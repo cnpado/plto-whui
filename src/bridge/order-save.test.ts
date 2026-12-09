@@ -1,0 +1,252 @@
+/*
+ * 표에서 고친 주문 저장의 모의 시험. 실제 ERP에는 닿지 않는다.
+ * 가짜 ERP(메모리 안의 주문 목록)가 ERP처럼 success를 돌려주면서 일부만 반영하는 경우 등을 흉내 낸다.
+ * 주문 값은 모두 지어낸 값이다.
+ */
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { EditStore, PAYLOAD_KEYS } from "./order-edit"
+import { saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
+
+type Entity = Record<string, unknown>
+
+function order(uniq: string, extra: Entity = {}): Entity {
+  const e: Entity = {}
+  for (const k of PAYLOAD_KEYS) e[k] = ""
+  return {
+    ...e,
+    uniq,
+    bundle_no: `B-${uniq}`,
+    shop_ord_no: `TEST-${uniq}`,
+    ord_status: "신규주문",
+    shop_sale_name: `시험 상품 ${uniq}`,
+    shop_opt_name: "기본",
+    to_name: "시험수령자",
+    to_htel: "010-0000-0000",
+    to_addr1: "시험시 시험구 1",
+    to_addr2: "101호",
+    ...extra,
+  }
+}
+
+/** 가짜 ERP. db는 서버의 값, page는 지금 화면에 불러 둔 주문 uniq. apply로 저장 요청 한 줄을 어떻게 반영할지 정한다. */
+function fakeErp(orders: Entity[], opts: { page?: string[]; apply?: (row: Entity, db: Map<string, Entity>) => void } = {}) {
+  const db = new Map(orders.map((o) => [String(o.uniq), { ...o }]))
+  let page = new Set(opts.page ?? [...db.keys()])
+  let loaded = new Map<string, Entity>()
+  const sent: Entity[][] = []
+  const load = () => {
+    loaded = new Map([...db].filter(([u]) => page.has(u)).map(([u, e]) => [u, { ...e }]))
+  }
+  load()
+  const apply =
+    opts.apply ??
+    ((row: Entity, d: Map<string, Entity>) => {
+      Object.assign(d.get(String(row.uniq))!, row)
+    })
+  const deps: SaveDeps = {
+    reload: async () => load(),
+    current: () => loaded,
+    send: async (rows) => {
+      sent.push(rows.map((r) => ({ ...r })))
+      for (const r of rows) apply(r, db)
+      // ERP updateOrder: 일부를 반영하지 않아도 success
+    },
+  }
+  return {
+    db,
+    deps,
+    sent,
+    entity: (u: string) => loaded.get(u)!,
+    setPage: (u: string[]) => {
+      page = new Set(u)
+    },
+  }
+}
+
+const store = () => new EditStore("test")
+
+/** 보낸 뒤의 주문별 결과. 저장 직전에 막혔으면 시험 실패. */
+function outcomesOf(report: SaveReport) {
+  if (report.kind !== "done") return assert.fail(`저장 직전에 막힘: ${report.errors.map((e) => e.message).join(", ")}`)
+  return report.outcomes
+}
+
+test("ERP가 success를 돌려줘도 반영되지 않은 주문은 초안을 남기고 반영 안 됨으로 표시한다", async () => {
+  const erp = fakeErp([order("1"), order("2")], {
+    // 주문 2는 그사이 상태가 바뀌었다며 ERP가 조용히 건너뛴다
+    apply: (row, db) => {
+      if (row.uniq !== "2") Object.assign(db.get(String(row.uniq))!, row)
+    },
+  })
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+  s.set([erp.entity("2")], "shop_sale_name", "새 상품명 2")
+
+  const report = await saveDrafts(s, erp.deps)
+
+  const by = new Map(outcomesOf(report).map((o) => [o.uniq, o]))
+  assert.equal(by.get("1")?.status, "saved")
+  const o2 = by.get("2")
+  assert.equal(o2?.status, "mismatch")
+  if (o2?.status === "mismatch") assert.deepEqual(o2.fields, [{ key: "shop_sale_name", expected: "새 상품명 2", actual: "시험 상품 2" }])
+  assert.deepEqual(
+    s.list().map((d) => d.uniq),
+    ["2"],
+  )
+  assert.equal(s.list()[0].changes.shop_sale_name, "새 상품명 2")
+})
+
+test("한 주문 안에서 일부 칸만 반영되면 반영된 칸은 지우고 안 된 칸만 남긴다", async () => {
+  const erp = fakeErp([order("1")], {
+    apply: (row, db) => {
+      db.get(String(row.uniq))!.to_addr1 = row.to_addr1 // 상세주소는 반영하지 않음
+    },
+  })
+  const s = store()
+  s.set([erp.entity("1")], "to_addr1", "새시 새구 2")
+  s.set([erp.entity("1")], "to_addr2", "202호")
+
+  outcomesOf(await saveDrafts(s, erp.deps))
+  const d = s.list()[0]
+  assert.deepEqual(d.changes, { to_addr2: "202호" })
+  // 남은 초안의 「전」 값은 다시 불러온 ERP 값(주소는 이미 새 값)
+  assert.equal(d.base.to_addr1, "새시 새구 2")
+  // 다시 저장할 때 반영된 칸을 그사이 바뀐 값으로 오해하지 않는다
+  assert.deepEqual(s.errors(new Map([["1", erp.entity("1")]])), [])
+})
+
+test("요청에는 저장 직전 ERP 값을 쓰고, 이 페이지에 없는 주문은 옛 값으로 보내지 않는다", async () => {
+  const erp = fakeErp([order("1"), order("2")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+  s.set([erp.entity("2")], "shop_opt_name", "새 옵션 2")
+  // 고친 뒤 다른 사람이 주문 1의 주소를 바꿨고, 주문 2는 다른 페이지로 넘어갔다
+  erp.db.get("1")!.to_addr1 = "다른 사람이 바꾼 주소"
+  erp.setPage(["1"])
+
+  const report = await saveDrafts(s, erp.deps)
+
+  assert.equal(erp.sent.length, 1)
+  assert.equal(erp.sent[0].length, 1)
+  assert.equal(erp.sent[0][0].uniq, "1")
+  assert.equal(erp.sent[0][0].to_addr1, "다른 사람이 바꾼 주소")
+  assert.equal(erp.sent[0][0].shop_sale_name, "새 상품명 1")
+  assert.equal(erp.db.get("2")!.shop_opt_name, "기본")
+  assert.equal(outcomesOf(report).find((o) => o.uniq === "2")?.status, "held")
+  assert.deepEqual(
+    s.list().map((d) => d.uniq),
+    ["2"],
+  )
+})
+
+test("저장 뒤 목록에서 사라진 주문은 확인 못 함으로 두고 초안을 남긴다", async () => {
+  const erp = fakeErp([order("1"), order("2")], {
+    apply: (row, db) => {
+      Object.assign(db.get(String(row.uniq))!, row)
+      if (row.uniq === "2") erp.setPage(["1"]) // 저장 뒤 주문 2가 목록에서 빠짐
+    },
+  })
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+  s.set([erp.entity("2")], "shop_sale_name", "새 상품명 2")
+
+  const report = await saveDrafts(s, erp.deps)
+
+  const outcomes = outcomesOf(report)
+  assert.equal(outcomes.find((o) => o.uniq === "1")?.status, "saved")
+  assert.equal(outcomes.find((o) => o.uniq === "2")?.status, "unverified")
+  assert.deepEqual(
+    s.list().map((d) => d.uniq),
+    ["2"],
+  )
+})
+
+test("저장 뒤 다시 불러오지 못하면 모두 확인 못 함으로 두고 초안을 하나도 지우지 않는다", async () => {
+  const erp = fakeErp([order("1")])
+  let calls = 0
+  const deps: SaveDeps = {
+    ...erp.deps,
+    reload: async () => {
+      if (++calls > 1) throw new Error("응답 없음")
+      await erp.deps.reload()
+    },
+  }
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+
+  const report = await saveDrafts(s, deps)
+
+  assert.equal(outcomesOf(report)[0].status, "unverified")
+  assert.equal(s.size, 1)
+})
+
+test("고친 뒤 ERP에서 같은 칸이 바뀌었으면 아무것도 보내지 않는다", async () => {
+  const erp = fakeErp([order("1"), order("2")])
+  const s = store()
+  s.set([erp.entity("1")], "to_htel", "010-1111-1111")
+  s.set([erp.entity("2")], "shop_sale_name", "새 상품명 2")
+  erp.db.get("1")!.to_htel = "010-2222-2222"
+
+  const report = await saveDrafts(s, erp.deps)
+
+  assert.equal(report.kind, "blocked")
+  assert.equal(erp.sent.length, 0)
+  assert.equal(s.size, 2)
+})
+
+test("저장 직전 다시 불러오기에 실패하면 보내지 않는다", async () => {
+  const erp = fakeErp([order("1")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+
+  await assert.rejects(saveDrafts(s, { ...erp.deps, reload: async () => Promise.reject(new Error("응답 없음")) }))
+  assert.equal(erp.sent.length, 0)
+  assert.equal(s.size, 1)
+})
+
+test("ERP가 실패를 돌려주면 초안을 그대로 둔다", async () => {
+  const erp = fakeErp([order("1")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+
+  await assert.rejects(saveDrafts(s, { ...erp.deps, send: async () => Promise.reject(new Error("실패")) }), /실패/)
+  assert.equal(s.size, 1)
+})
+
+test("묶음 주소를 고친 주문 중 하나가 이 페이지에 없으면 묶음 전체를 이번에 빼 둔다", async () => {
+  const erp = fakeErp([order("1", { bundle_no: "B-9" }), order("2", { bundle_no: "B-9" })])
+  const s = store()
+  s.set([erp.entity("1"), erp.entity("2")], "to_addr1", "새시 새구 3")
+  erp.setPage(["1"])
+
+  const report = await saveDrafts(s, erp.deps)
+
+  assert.equal(erp.sent.length, 0)
+  assert.deepEqual(
+    outcomesOf(report)
+      .map((o) => o.status)
+      .sort(),
+    ["held", "held"],
+  )
+  assert.equal(s.size, 2)
+})
+
+test("저장하는 사이에 같은 주문을 또 고쳤으면 그 초안은 지우지 않는다", async () => {
+  const erp = fakeErp([order("1")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "새 상품명 1")
+  const deps: SaveDeps = {
+    ...erp.deps,
+    send: async (rows) => {
+      await erp.deps.send(rows)
+      s.set([erp.entity("1")], "shop_opt_name", "저장 중에 고친 옵션")
+    },
+  }
+
+  const report = await saveDrafts(s, deps)
+
+  assert.equal(outcomesOf(report)[0].status, "saved")
+  assert.equal(s.list()[0]?.changes.shop_opt_name, "저장 중에 고친 옵션")
+})

@@ -101,6 +101,20 @@ export function activeSection(menu: MenuSection[], state: string): MenuSection |
   return menu.find((s) => s.direct?.state === state || s.items.some((i) => i.state === state)) ?? null
 }
 
+/** 이 화면을 여는 ERP 왼쪽 메뉴 링크(mainlink). 메뉴에 없는 화면이면 null. */
+export function menuLinkFor(state: string): HTMLElement | null {
+  return Array.from(document.querySelectorAll<HTMLElement>(".a-sidebar [ng-click*='mainlink']")).find((a) => stateOf(a) === state) ?? null
+}
+
+/** ERP가 이 화면의 탭 화면(ui-view)을 만들었는지. 그리는 중인 빈 자리({{row.sref}})와 홈 iframe도 만든 것으로 본다. */
+export function hasErpView(state: string): boolean {
+  const wrap = document.querySelector(".content-wrapper.content-wrapper-main")
+  if (!wrap) return true
+  if (wrap.querySelector(`[ui-view="${CSS.escape(state)}"], [ui-view*="{{"]`)) return true
+  const home = document.getElementById("lite-home-iframe-host")
+  return !!home && home.getClientRects().length > 0
+}
+
 /** 지금 보이는 ERP 탭 화면(ui-view). */
 export function activeView(): HTMLElement | null {
   return (

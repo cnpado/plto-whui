@@ -111,7 +111,10 @@ export interface Draft {
   bundle_no: string
   /** 저장 확인 창에 보일 이름(쇼핑몰 주문번호) */
   title: string
-  /** 처음 고칠 때의 ERP 값(PAYLOAD_KEYS). 이 주문이 표에 없을 때 저장에 쓴다. */
+  /**
+   * 처음 고칠 때의 ERP 값(PAYLOAD_KEYS). 저장 직전 ERP 값과 견줘 그사이 바뀐 값을 찾고, 확인 창에 「전」 값으로 보이는 데만 쓴다.
+   * 요청에는 넣지 않는다(옛 값으로 다른 칸을 덮어쓸 수 있어서). 요청은 언제나 저장 직전에 다시 불러온 ERP 값 위에 만든다.
+   */
   base: Record<string, unknown>
   changes: Partial<Record<EditKey, string>>
 }
@@ -220,7 +223,8 @@ export class EditStore {
   }
 
   /**
-   * 저장 전에 검사한다. current: 지금 표에 있는 주문(uniq → entity). 있으면 지금 상태로 수정 가능 여부를 다시 본다.
+   * 저장 전에 검사한다. current: 지금 표에 있는 주문(uniq → entity). 있으면 지금 상태로 수정 가능 여부와
+   * 그사이 ERP에서 같은 칸이 바뀌었는지(고칠 때의 값과도, 고친 값과도 다름)를 다시 본다.
    */
   errors(current: Map<string, Entity>): DraftError[] {
     const out: DraftError[] = []
@@ -231,21 +235,128 @@ export class EditStore {
       for (const [k, v] of Object.entries(d.changes) as [EditKey, string][]) {
         const m = validate(k, v)
         if (m) out.push({ uniq: d.uniq, title: d.title, key: k, message: m })
+        else if (e) {
+          const now = raw(e, k)
+          if (now !== raw(d.base, k) && now !== v)
+            out.push({
+              uniq: d.uniq,
+              title: d.title,
+              key: k,
+              message: `고친 뒤 ERP에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고쳐 주세요.`,
+            })
+        }
       }
     })
     return out
   }
 
-  /** ERP updateOrder에 넘길 editedList. 표에 있는 주문은 지금 ERP 값 위에, 없는 주문은 처음 값 위에 고친 값을 얹는다. */
-  payload(current: Map<string, Entity>): Record<string, unknown>[] {
-    return this.list().map((d) => {
-      const e = current.get(d.uniq)
-      const row: Record<string, unknown> = {}
-      for (const k of PAYLOAD_KEYS) row[k] = e ? e[k] : d.base[k]
-      Object.assign(row, d.changes)
-      return row
+  /**
+   * 이번에 보낼 주문과 빼 둘 주문을 나눈다. current는 저장 직전에 다시 불러온 ERP 값이어야 한다.
+   * - 표에 없는 주문은 지금 ERP 값을 모르므로 보내지 않는다(요청에는 바뀌지 않은 칸도 들어가 옛 값으로 덮어쓸 수 있다).
+   * - 묶음 항목(연락처·주소)을 고친 주문은 같은 묶음에서 고친 주문 하나라도 빠지면 함께 뺀다(묶음 안 값이 갈라지지 않게).
+   * 보낼 주문은 지금 ERP 값 위에 고친 칸만 얹는다.
+   */
+  plan(current: Map<string, Entity>): SavePlan {
+    const drafts = this.list()
+    const held: SaveHold[] = []
+    const heldBundles = new Set<string>()
+    const onPage = drafts.filter((d) => {
+      if (current.has(d.uniq)) return true
+      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 ERP 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장해 주세요." })
+      if (d.bundle_no && hasBundleChange(d)) heldBundles.add(d.bundle_no)
+      return false
     })
+    const send: SavePlan["send"] = []
+    for (const d of onPage) {
+      if (d.bundle_no && heldBundles.has(d.bundle_no) && hasBundleChange(d)) {
+        held.push({ uniq: d.uniq, title: d.title, reason: "같은 묶음에서 고친 다른 주문이 이 페이지에 없어 묶음 연락처·주소를 함께 저장할 수 없습니다." })
+        continue
+      }
+      const e = current.get(d.uniq)!
+      const row: Record<string, unknown> = {}
+      for (const k of PAYLOAD_KEYS) row[k] = e[k]
+      Object.assign(row, d.changes)
+      send.push({ draft: { ...d, base: { ...d.base }, changes: { ...d.changes } }, row })
+    }
+    return { send, held }
   }
+
+  /**
+   * 저장 결과를 주문별로 반영한다. 보낸 뒤 사용자가 그 주문을 또 고쳤으면 건드리지 않는다.
+   * - saved: 초안을 지운다.
+   * - mismatch: 반영된 칸은 지우고 반영되지 않은 칸만 남긴다. 「전」 값은 다시 불러온 ERP 값으로 바꾼다.
+   * - unverified: 그대로 둔다.
+   */
+  settle(sent: Draft[], outcomes: SaveOutcome[], fresh: Map<string, Entity>) {
+    const byUniq = new Map(outcomes.map((o) => [o.uniq, o]))
+    for (const s of sent) {
+      const o = byUniq.get(s.uniq)
+      const cur = this.drafts.get(s.uniq)
+      if (!o || !cur || !sameChanges(cur.changes, s.changes)) continue
+      if (o.status === "saved") this.drafts.delete(s.uniq)
+      else if (o.status === "mismatch") {
+        const e = fresh.get(s.uniq)
+        const keep: Partial<Record<EditKey, string>> = {}
+        for (const f of o.fields) keep[f.key] = f.expected
+        const base: Record<string, unknown> = {}
+        if (e) for (const k of PAYLOAD_KEYS) base[k] = e[k]
+        this.drafts.set(s.uniq, { ...cur, base: e ? base : cur.base, changes: keep })
+      }
+    }
+    this.emit()
+  }
+}
+
+export interface SaveHold {
+  uniq: string
+  title: string
+  reason: string
+}
+
+export interface SavePlan {
+  /** 보낼 주문: 보낸 때의 초안 사본과 ERP에 넘길 줄 */
+  send: { draft: Draft; row: Record<string, unknown> }[]
+  /** 이번에 보내지 않는 주문(초안은 그대로 남는다) */
+  held: SaveHold[]
+}
+
+export interface FieldMismatch {
+  key: EditKey
+  expected: string
+  actual: string
+}
+
+export type SaveOutcome =
+  | { uniq: string; title: string; status: "saved" }
+  | { uniq: string; title: string; status: "mismatch"; fields: FieldMismatch[] }
+  | { uniq: string; title: string; status: "unverified"; reason: string }
+  | { uniq: string; title: string; status: "held"; reason: string }
+
+/** 저장 뒤 다시 불러온 ERP 값(fresh)과 보낸 값을 주문별로 견준다. 앞뒤 공백만 다른 것은 같은 값으로 본다. */
+export function verifySaved(sent: Draft[], fresh: Map<string, Entity>): SaveOutcome[] {
+  return sent.map((d): SaveOutcome => {
+    const e = fresh.get(d.uniq)
+    if (!e)
+      return {
+        uniq: d.uniq,
+        title: d.title,
+        status: "unverified",
+        reason: "저장 후 다시 불러온 목록에 이 주문이 없어 반영 여부를 확인하지 못했습니다. 상태가 바뀌어 목록에서 빠졌을 수 있습니다.",
+      }
+    const fields: FieldMismatch[] = []
+    for (const [k, v] of Object.entries(d.changes) as [EditKey, string][]) {
+      const actual = raw(e, k)
+      if (actual.trim() !== v.trim()) fields.push({ key: k, expected: v, actual })
+    }
+    return fields.length ? { uniq: d.uniq, title: d.title, status: "mismatch", fields } : { uniq: d.uniq, title: d.title, status: "saved" }
+  })
+}
+
+const hasBundleChange = (d: Draft) => (Object.keys(d.changes) as EditKey[]).some((k) => EDIT_FIELDS[k].bundle)
+
+function sameChanges(a: Partial<Record<EditKey, string>>, b: Partial<Record<EditKey, string>>): boolean {
+  const ka = Object.keys(a) as EditKey[]
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k])
 }
 
 /** 묶음 동기화 항목이면 같은 묶음의 수정 가능한 주문까지, 아니면 그 주문만. */

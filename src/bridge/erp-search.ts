@@ -11,6 +11,8 @@
  * el_id가 검색바 id와 같은 scope를 찾는다.
  */
 
+import { parseNick } from "@/lib/corp"
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
@@ -66,6 +68,10 @@ export interface SearchSnapshot {
 export interface FilterOption {
   value: string
   label: string
+  /** 사용자가 붙인 이름(쇼핑몰 계정 별칭에서 #법인을 뺀 것). label과 sub 사이에 보인다. */
+  alias?: string
+  /** 법인(쇼핑몰 계정 별칭 맨 앞 #법인명). 있으면 고르는 창에서 법인별로 묶는다. */
+  corp?: string
   /** 보조 글자(쇼핑몰 계정 ID 등) */
   sub?: string
 }
@@ -344,11 +350,17 @@ export class ErpSearch {
       if (d.kind === "shop") {
         const accounts = this.shopAccounts()
         if (!accounts.length) continue
-        const options = accounts.map((o: Any) => ({
-          value: shopValue(o),
-          label: String(o.shop_name ?? ""),
-          sub: o.shop_id ? String(o.shop_id) : "직접입력",
-        }))
+        const options = accounts.map((o: Any): FilterOption => {
+          // ERP 「쇼핑몰(ID)」 칸도 별칭(seller_nick)을 ID 옆에 붙여 보인다. 맨 앞 #법인명은 법인으로 뗀다.
+          const { corp, alias } = parseNick(o.seller_nick)
+          return {
+            value: shopValue(o),
+            label: String(o.shop_name ?? ""),
+            alias: alias || undefined,
+            corp: corp ?? undefined,
+            sub: o.shop_id ? String(o.shop_id) : "직접입력",
+          }
+        })
         const busy = this.multiBusy()
         out.push({
           id: d.id,
