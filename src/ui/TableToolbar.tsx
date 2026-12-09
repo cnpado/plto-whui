@@ -1,5 +1,6 @@
 /*
- * 표 위 도구 줄: 선택·합포장 요약 / ERP 표 버튼(작업·엑셀…) / 배송처 일괄지정·데이터 정렬·노출항목설정 / 원래 표 보기.
+ * 표 위 도구 줄: 선택·합포장 요약 / ERP 표 버튼(작업·엑셀…) / 배송처 일괄지정·데이터 정렬 / 원래 표 보기·표 설정.
+ * ERP 「노출항목설정」은 도구 줄에 두지 않고 표 설정(톱니) 창 안에 둔다.
  * 새 화면 틀에서는 ERP 도구 줄을 숨기고 여기서 다시 그린다(erp-toolbar). 원래 화면에서는 요약만 둔다.
  * 컨트롤은 28px(표 안 도구 줄).
  */
@@ -7,7 +8,6 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react"
 import {
   ArrowUpDown,
   ChevronDown,
-  Columns3,
   FileSpreadsheet,
   Gift,
   Loader2,
@@ -44,8 +44,9 @@ const ICONS: [RegExp, ComponentType<LucideProps>][] = [
   [/사은품/, Gift],
   [/배송처/, Warehouse],
   [/정렬/, ArrowUpDown],
-  [/노출항목/, Columns3],
 ]
+/** 표 설정 창으로 옮기는 ERP 버튼 */
+const isColumnSetting = (g: ToolGroup) => /노출항목/.test(g.label)
 const iconOf = (label: string) => ICONS.find(([re]) => re.test(label))?.[1]
 
 function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
@@ -79,6 +80,8 @@ export function TableToolbar({
 }) {
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
+  const right = tb.right.filter((g) => !isColumnSetting(g))
+  const columnSetting = tb.right.find(isColumnSetting) ?? null
 
   return (
     <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
@@ -102,14 +105,14 @@ export function TableToolbar({
         <ToolButton key={g.label} group={g} />
       ))}
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        {tb.right.map((g) => (
+        {right.map((g) => (
           <ToolButton key={g.label} group={g} align="end" />
         ))}
-        {tb.right.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
+        {right.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>
-        <TableSettingsButton />
+        <TableSettingsButton columnSetting={columnSetting} />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
             <PanelRightOpen />

@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
+import { ErpSearch, type FilterOption, type HeaderFilter } from "@/bridge/erp-search"
 
 /** 표가 있는 ERP 화면의 검색바에 붙는다. 없으면 null(필터를 그리지 않는다). */
 export function useTableSearch(gridEl: HTMLElement): ErpSearch | null {
@@ -101,9 +101,7 @@ function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (valu
   const cur = filter.selected[0] ?? ""
   const [q, setQ] = useState("")
   const k = q.trim().toLowerCase()
-  const items = [{ value: "", label: "전체", sub: undefined as string | undefined }, ...filter.options].filter(
-    (o) => !k || !o.value || `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(k),
-  )
+  const items = [{ value: "", label: "전체" } as FilterOption, ...filter.options].filter((o) => !k || !o.value || optionText(o).toLowerCase().includes(k))
   return (
     <div className="flex flex-col">
     {filter.options.length > 8 && (
@@ -124,15 +122,27 @@ function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (valu
           <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border border-input", cur === o.value && "border-primary")}>
             {cur === o.value && <span className="size-2 rounded-full bg-primary" />}
           </span>
-          <span className="min-w-0 flex-1 truncate">
-            {o.label}
-            {o.sub && <span className="text-muted-foreground"> ({o.sub})</span>}
-          </span>
+          <OptionLabel option={o} />
         </button>
       ))}
     </div>
     {filter.note && <p className="border-t px-3 py-1.5 text-caption text-muted-foreground">{filter.note}</p>}
     </div>
+  )
+}
+
+/** 고를 값 글자: 「쇼핑몰 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
+export function optionText(o: FilterOption): string {
+  return [o.label, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
+}
+
+function OptionLabel({ option: o, muted }: { option: FilterOption; muted?: boolean }) {
+  return (
+    <span className="min-w-0 flex-1 truncate" title={optionText(o)}>
+      {o.label}
+      {o.alias && <span className={muted ? undefined : "font-medium text-foreground"}> {o.alias}</span>}
+      {o.sub && <span className={muted ? undefined : "text-muted-foreground"}> ({o.sub})</span>}
+    </span>
   )
 }
 
@@ -158,7 +168,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
   const isEmpty = (v: string) => !!counts?.exact && !counts.byValue.get(v)
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase()
-    const list = k ? filter.options.filter((o) => `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(k)) : filter.options
+    const list = k ? filter.options.filter((o) => optionText(o).toLowerCase().includes(k)) : filter.options
     return counts?.exact ? [...list.filter((o) => counts.byValue.get(o.value)), ...list.filter((o) => !counts.byValue.get(o.value))] : list
   }, [filter.options, q, counts])
   const pickable = shown.filter((o) => !isEmpty(o.value) || picked.has(o.value))
@@ -201,10 +211,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
             <div key={o.value} aria-disabled={off || undefined} className={cn("group/opt flex h-8 items-center gap-2 rounded-md px-2", off ? "text-subtle-foreground" : "hover:bg-accent")}>
               <label className={cn("flex min-w-0 flex-1 items-center gap-2", !off && "cursor-pointer")}>
                 <Checkbox disabled={off} checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />
-                <span className="min-w-0 flex-1 truncate">
-                  {o.label}
-                  {o.sub && <span className={off ? undefined : "text-muted-foreground"}> ({o.sub})</span>}
-                </span>
+                <OptionLabel option={o} muted={off} />
               </label>
               {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
               {!off && (
@@ -240,7 +247,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
 function summary(f: HeaderFilter): string {
   const first = f.options.find((o) => o.value === f.selected[0])
   // 같은 쇼핑몰에 계정이 여럿일 수 있어 계정도 붙인다.
-  const name = first ? (first.sub ? `${first.label}(${first.sub})` : first.label) : f.selected[0]
+  const name = first ? optionText(first) : f.selected[0]
   return f.selected.length > 1 ? `${name} 외 ${f.selected.length - 1}` : name
 }
 

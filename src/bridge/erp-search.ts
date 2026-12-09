@@ -66,6 +66,8 @@ export interface SearchSnapshot {
 export interface FilterOption {
   value: string
   label: string
+  /** 사용자가 붙인 이름(쇼핑몰 계정 별칭). label과 sub 사이에 보인다. */
+  alias?: string
   /** 보조 글자(쇼핑몰 계정 ID 등) */
   sub?: string
 }
@@ -347,6 +349,8 @@ export class ErpSearch {
         const options = accounts.map((o: Any) => ({
           value: shopValue(o),
           label: String(o.shop_name ?? ""),
+          // ERP 「쇼핑몰(ID)」 칸도 별칭(seller_nick)을 ID 옆에 붙여 보인다.
+          alias: String(o.seller_nick ?? "").trim() || undefined,
           sub: o.shop_id ? String(o.shop_id) : "직접입력",
         }))
         const busy = this.multiBusy()

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>법인 색인 시안 · 쇼핑몰 계정 별칭 #법인명</title>
+<style>
+@font-face{font-family:'Pretendard Variable';font-weight:45 920;src:url(../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations')}
+:root{--fg:#18181b;--mfg:#71717a;--sub:#a1a1aa;--border:#e4e4e7;--field:#f4f4f5;--fieldh:#e4e4e7;--accent:#f4f4f5;
+--violet-fill:#ede9fe;--violet-fg:#6d28d9;--neutral-fill:#e4e4e7;--info-fill:#dbeafe;--info-fg:#1d4ed8;--success-fill:#d1fae5;--success-fg:#047857;--warning-fill:#fef3c7;--warning-fg:#b45309}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;color:var(--fg);background:#f4f4f5;font-size:13px;line-height:18px;-webkit-font-smoothing:antialiased;padding:28px 28px 80px}
+h1{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.02em}
+.lead{color:var(--mfg);margin-top:4px;font-size:14px;line-height:20px;max-width:980px}
+.lead code,.note code{background:#fff;border:1px solid var(--border);border-radius:4px;padding:0 4px;font-size:12px}
+h2{font-size:15px;line-height:22px;font-weight:700;letter-spacing:-.02em;margin:36px 0 4px}
+h2 small{font-weight:500;color:var(--mfg);font-size:13px;margin-left:8px}
+.note{color:var(--mfg);font-size:13px;margin-bottom:12px;max-width:980px}
+.row{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.box{background:#fff;border:1px solid var(--border);border-radius:8px}
+.cap{font-size:12px;color:var(--mfg);margin-bottom:6px;font-weight:600}
+/* 고르는 창 */
+.panel{width:320px;padding:6px}
+.search{display:flex;align-items:center;height:32px;border-radius:6px;background:var(--field);padding:0 8px;color:var(--sub);margin-bottom:4px}
+.opt{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:6px}
+.opt:hover{background:var(--accent)}
+.opt .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt .n{color:var(--mfg);font-size:12px;font-variant-numeric:tabular-nums}
+.cb{width:16px;height:16px;border:1px solid #d4d4d8;border-radius:4px;flex:none;display:grid;place-items:center;background:#fff}
+.cb.on{background:#18181b;border-color:#18181b}
+.cb.on::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.cb.mid{background:#18181b;border-color:#18181b}
+.cb.mid::after{content:"";width:8px;height:2px;background:#fff}
+.alias{font-weight:500}
+.id{color:var(--mfg)}
+.grp{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;margin-top:4px;font-weight:600}
+.grp .n{margin-left:auto;font-weight:400;color:var(--mfg);font-size:12px}
+.ind{padding-left:24px}
+.sep{border-top:1px solid var(--border);margin:4px -6px}
+.foot{display:flex;gap:6px;justify-content:flex-end;padding:6px 2px 0}
+.btn{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;font:500 12px/18px inherit;font-family:inherit;border:1px solid var(--border);background:#fff}
+.btn.pri{background:#18181b;color:#fff;border-color:#18181b}
+/* 법인 표시 */
+.corp-chip{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;font-size:12px;font-weight:500;background:var(--violet-fill);color:var(--violet-fg);vertical-align:1px;margin-right:4px}
+.corp-tag{color:var(--violet-fg);font-weight:500;margin-right:2px}
+.corp-text{color:var(--mfg);margin-right:2px}
+.c1{background:var(--info-fill);color:var(--info-fg)}.c2{background:var(--success-fill);color:var(--success-fg)}.c3{background:var(--warning-fill);color:var(--warning-fg)}
+.qp{display:flex;flex-wrap:wrap;gap:4px;padding:2px 2px 6px}
+.qp .pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:6px;background:var(--field);font-size:12px;font-weight:500}
+.qp .pill.on{background:#18181b;color:#fff}
+/* 표 칸 · 칩 */
+table{border-collapse:collapse;font-size:13px}
+th,td{height:34px;padding:0 12px;border-bottom:1px solid #f4f4f5;text-align:left;white-space:nowrap}
+th{height:36px;background:#fafafa;border-bottom:1px solid var(--border);font-weight:500;color:var(--mfg)}
+.fchip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:6px;background:var(--field);font-size:12px}
+.fchip span{color:var(--mfg)}.fchip b{font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(3,auto);gap:24px;justify-content:start}
+</style>
+</head>
+<body>
+<h1>법인 색인 시안</h1>
+<p class="lead">쇼핑몰 계정 별칭 맨 앞에 <code>#법인명</code>을 붙이면 그 부분을 법인으로 읽습니다. 예: 별칭 <code>#에이상사 메인</code> → 법인 「에이상사」, 별칭 「메인」.
+법인명은 <code>#</code> 다음부터 첫 띄어쓰기 전까지입니다. 아래 값은 모두 지어낸 예시입니다.</p>
+
+<h2>1. 법인을 어떻게 보일까 <small>같은 계정을 세 가지로</small></h2>
+<p class="note">필터 목록·걸린 필터 칩·표의 쇼핑몰 칸·상세 패널에서 같은 방식을 씁니다.</p>
+<div class="opts">
+  <div>
+    <p class="cap">A. 면 칩(한 색) — 디자인 규칙의 배지·칩과 같은 모양</p>
+    <div class="box" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+      <div>스마트스토어 <span class="corp-chip">에이상사</span><span class="alias">메인</span> <span class="id">(ashop01)</span></div>
+      <div>쿠팡 <span class="corp-chip">에이상사</span><span class="alias">로켓</span> <span class="id">(ashop-cp)</span></div>
+      <div>11번가 <span class="corp-chip">비상회</span><span class="alias">본점</span> <span class="id">(bshop11)</span></div>
+      <div>G마켓 <span class="alias">테스트</span> <span class="id">(gtest)</span></div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">B. 면 칩(법인마다 다른 색) — 여러 법인을 한눈에 가름</p>
+    <div class="box" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+      <div>스마트스토어 <span class="corp-chip c1">에이상사</span><span class="alias">메인</span> <span class="id">(ashop01)</span></div>
+      <div>쿠팡 <span class="corp-chip c1">에이상사</span><span class="alias">로켓</span> <span class="id">(ashop-cp)</span></div>
+      <div>11번가 <span class="corp-chip c2">비상회</span><span class="alias">본점</span> <span class="id">(bshop11)</span></div>
+      <div>G마켓 <span class="alias">테스트</span> <span class="id">(gtest)</span></div>
+    </div>
+    <p class="note" style="margin-top:6px;font-size:12px">색은 상태 배지(성공·경고)와 겹칠 수 있어 주의</p>
+  </div>
+  <div>
+    <p class="cap">C. 글자만 — #을 남기고 색만 달리</p>
+    <div class="box" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+      <div>스마트스토어 <span class="corp-tag">#에이상사</span> <span class="alias">메인</span> <span class="id">(ashop01)</span></div>
+      <div>쿠팡 <span class="corp-tag">#에이상사</span> <span class="alias">로켓</span> <span class="id">(ashop-cp)</span></div>
+      <div>11번가 <span class="corp-tag">#비상회</span> <span class="alias">본점</span> <span class="id">(bshop11)</span></div>
+      <div>G마켓 <span class="alias">테스트</span> <span class="id">(gtest)</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 필터에서 법인별로 고르기 <small>쇼핑몰(계정) 필터 창</small></h2>
+<div class="row">
+  <div>
+    <p class="cap">가. 법인으로 묶기 — 법인 줄을 누르면 그 법인 계정 전체</p>
+    <div class="box panel">
+      <div class="search">쇼핑몰(계정) 찾기</div>
+      <div class="opt"><span class="cb mid"></span><span class="t" style="font-weight:500">전체</span><span class="n">1,284</span></div>
+      <div class="sep"></div>
+      <div class="grp"><span class="cb on"></span><span class="corp-chip" style="margin:0">에이상사</span><span class="n">812</span></div>
+      <div class="opt ind"><span class="cb on"></span><span class="t">스마트스토어 <span class="alias">메인</span> <span class="id">(ashop01)</span></span><span class="n">540</span></div>
+      <div class="opt ind"><span class="cb on"></span><span class="t">쿠팡 <span class="alias">로켓</span> <span class="id">(ashop-cp)</span></span><span class="n">272</span></div>
+      <div class="grp"><span class="cb"></span><span class="corp-chip" style="margin:0">비상회</span><span class="n">390</span></div>
+      <div class="opt ind"><span class="cb"></span><span class="t">11번가 <span class="alias">본점</span> <span class="id">(bshop11)</span></span><span class="n">390</span></div>
+      <div class="grp" style="color:var(--mfg);font-weight:500"><span class="cb"></span>법인 없음<span class="n">82</span></div>
+      <div class="opt ind"><span class="cb"></span><span class="t">G마켓 <span class="alias">테스트</span> <span class="id">(gtest)</span></span><span class="n">82</span></div>
+      <div class="sep"></div>
+      <div class="foot"><span class="btn">취소</span><span class="btn pri">적용</span></div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">나. 위에 법인 빠른 고르기 + 아래는 지금 목록 그대로</p>
+    <div class="box panel">
+      <div class="search">쇼핑몰(계정) 찾기</div>
+      <div class="qp"><span class="pill on">에이상사 2</span><span class="pill">비상회 1</span></div>
+      <div class="opt"><span class="cb mid"></span><span class="t" style="font-weight:500">전체</span><span class="n">1,284</span></div>
+      <div class="opt"><span class="cb on"></span><span class="t">스마트스토어 <span class="corp-chip">에이상사</span><span class="alias">메인</span> <span class="id">(ashop01)</span></span><span class="n">540</span></div>
+      <div class="opt"><span class="cb on"></span><span class="t">쿠팡 <span class="corp-chip">에이상사</span><span class="alias">로켓</span> <span class="id">(ashop-cp)</span></span><span class="n">272</span></div>
+      <div class="opt"><span class="cb"></span><span class="t">11번가 <span class="corp-chip">비상회</span><span class="alias">본점</span> <span class="id">(bshop11)</span></span><span class="n">390</span></div>
+      <div class="opt"><span class="cb"></span><span class="t">G마켓 <span class="alias">테스트</span> <span class="id">(gtest)</span></span><span class="n">82</span></div>
+      <div class="sep"></div>
+      <div class="foot"><span class="btn">취소</span><span class="btn pri">적용</span></div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">걸린 필터 칩 — 한 법인 계정을 모두 골랐을 때</p>
+    <div class="box" style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+      <span class="fchip"><span>쇼핑몰(계정)</span><b>법인 에이상사</b></span>
+      <span class="fchip"><span>쇼핑몰(계정)</span><b>법인 에이상사 외 1</b></span>
+      <span class="fchip"><span>쇼핑몰(계정)</span><b>쿠팡 로켓 (ashop-cp)</b></span>
+    </div>
+    <p class="cap" style="margin-top:18px">표의 쇼핑몰 칸(A안 예)</p>
+    <table class="box">
+      <tr><th>쇼핑몰(계정)</th><th>주문번호</th></tr>
+      <tr><td>스마트스토어 <span class="corp-chip">에이상사</span>메인</td><td>TEST-0001</td></tr>
+      <tr><td>11번가 <span class="corp-chip">비상회</span>본점</td><td>TEST-0002</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

@@ -1,9 +1,9 @@
 /*
- * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
- * 값은 바로 적용·저장한다(lib/table-settings).
+ * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
+ * 강조·배지 값은 바로 적용·저장한다(lib/table-settings). 노출 항목은 ERP 설정 창을 연다(ERP가 저장한다).
  */
 import { useState, type ReactNode } from "react"
-import { Plus, Settings2, X } from "lucide-react"
+import { ChevronRight, Columns3, Plus, Settings2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { resetTableSettings, setTableSettings, useTableSettings } from "@/lib/table-settings"
 import { popoverStop } from "@/ui/HeaderFilter"
+import type { ToolEntry, ToolGroup } from "@/bridge/erp-toolbar"
 
 /** 강조된 값: danger 색조 칩(표 칸과 상세 패널이 같이 쓴다). */
 export function Emphasis({ children, className }: { children: ReactNode; className?: string }) {
@@ -27,16 +28,50 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   )
 }
 
-export function TableSettingsButton() {
+/** ERP 펼침 목록 항목 중 누를 수 있는 것만 평평하게 */
+const flatItems = (items: ToolEntry[]): Extract<ToolEntry, { kind: "item" }>[] =>
+  items.flatMap((e) => (e.kind === "item" ? [e] : e.kind === "sub" ? flatItems(e.items) : []))
+
+/**
+ * 노출 항목: ERP 「노출항목설정」 버튼(펼침 목록이면 그 항목들)을 창 안에서 누르게 한다.
+ * 누르면 표 설정 창을 닫고 ERP 원래 요소를 누른다. ERP가 버튼을 보이지 않으면 이 줄도 없다.
+ */
+function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => void }) {
+  const rows = group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }]
+  return (
+    <div className="flex flex-col gap-0.5">
+      <p className="text-caption text-muted-foreground">노출 항목 · 표에 보일 열과 순서</p>
+      {rows.map((r) => (
+        <button
+          key={r.label}
+          type="button"
+          disabled={r.disabled}
+          onClick={() => {
+            onDone()
+            r.el.click()
+          }}
+          className="-mx-1.5 flex h-8 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:text-subtle-foreground disabled:hover:bg-transparent"
+        >
+          <Columns3 className="size-4 text-muted-foreground" />
+          <span className="flex-1">{r.label}</span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function TableSettingsButton({ columnSetting }: { columnSetting?: ToolGroup | null }) {
   const s = useTableSettings()
   const [draft, setDraft] = useState("")
+  const [open, setOpen] = useState(false)
   const addMethod = () => {
     const v = draft.trim()
     if (v && !s.shipMethods.includes(v)) setTableSettings({ shipMethods: [...s.shipMethods, v] })
     setDraft("")
   }
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon-sm" className="text-muted-foreground data-[state=open]:bg-accent" title="표 설정" aria-label="표 설정">
           <Settings2 />
@@ -50,6 +85,12 @@ export function TableSettingsButton() {
           </Button>
         </div>
         <div className="flex flex-col gap-3 p-3">
+          {columnSetting && (
+            <>
+              <ColumnSettingRows group={columnSetting} onDone={() => setOpen(false)} />
+              <div className="-mx-3 border-t" />
+            </>
+          )}
           <p className="text-caption text-muted-foreground">강조 규칙 · 맞는 칸을 <Emphasis>빨간 칩</Emphasis>으로 보입니다</p>
 
           <label className="flex items-center gap-2">
