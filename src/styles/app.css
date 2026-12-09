@@ -85,6 +85,18 @@
   --neutral-fill: #e4e4e7;
   --neutral-line: #e4e4e7;
 
+  /* 법인 색(쇼핑몰 계정 별칭 #법인). 상태·의미 색조(success·danger·warning·info·violet·neutral)와 brand에 쓰지 않는 색만 쓴다. */
+  --corp-1-fill: #cffafe; /* cyan */
+  --corp-1-fg: #0e7490;
+  --corp-2-fill: #fce7f3; /* pink */
+  --corp-2-fg: #be185d;
+  --corp-3-fill: #ecfccb; /* lime */
+  --corp-3-fg: #4d7c0f;
+  --corp-4-fill: #f3e8dc; /* brown */
+  --corp-4-fg: #7c4a1d;
+  --corp-5-fill: #fae8ff; /* fuchsia */
+  --corp-5-fg: #a21caf;
+
   /* 저장하지 않은 수정 칸 */
   --edited: #fef3c7; /* amber-100 */
   --edited-foreground: #451a03; /* amber-950 */
@@ -192,6 +204,16 @@
   --color-neutral-bg-hover: var(--neutral-bg-hover);
   --color-neutral-fill: var(--neutral-fill);
   --color-neutral-line: var(--neutral-line);
+  --color-corp-1-fill: var(--corp-1-fill);
+  --color-corp-1-fg: var(--corp-1-fg);
+  --color-corp-2-fill: var(--corp-2-fill);
+  --color-corp-2-fg: var(--corp-2-fg);
+  --color-corp-3-fill: var(--corp-3-fill);
+  --color-corp-3-fg: var(--corp-3-fg);
+  --color-corp-4-fill: var(--corp-4-fill);
+  --color-corp-4-fg: var(--corp-4-fg);
+  --color-corp-5-fill: var(--corp-5-fill);
+  --color-corp-5-fg: var(--corp-5-fg);
 
   --color-edited: var(--edited);
   --color-edited-foreground: var(--edited-foreground);

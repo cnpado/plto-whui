@@ -23,6 +23,8 @@ import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-ed
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
+import { nickOf, parseNick } from "@/lib/corp"
+import { CorpChip } from "@/ui/CorpChip"
 
 const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
 
@@ -196,7 +198,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
           }
         />
         <SumRow label="사은품" value={txt(e.gift_name)} />
-        <SumRow label="쇼핑몰(계정)" value={`${txt(e.shop_name)}${e.shop_id ? ` (${txt(e.shop_id)})` : ""}`} />
+        <SumRow label="쇼핑몰(계정)" value={<ShopAccount e={e} />} />
         <SumRow label="쇼핑몰주문번호" value={txt(e.shop_ord_no)} copy={txt(e.shop_ord_no) || undefined} />
         <SumRow label="판매자관리코드" value={txt(e.c_sale_cd)} />
         <SumRow label="주문수집일" value={txt(e.wdate)} />
@@ -498,5 +500,25 @@ export function DetailPanel({
         />
       )}
     </aside>
+  )
+}
+
+/** 쇼핑몰(계정): 「쇼핑몰 [법인] 별칭 (ID)」 — 별칭과 법인은 계정 별칭(#법인 …)에서 읽는다. */
+function ShopAccount({ e }: { e: Record<string, unknown> }) {
+  const { corp, alias } = parseNick(nickOf(e))
+  const name = e.shop_name == null ? "" : String(e.shop_name)
+  const id = e.shop_id == null ? "" : String(e.shop_id)
+  return (
+    <>
+      {name}
+      {corp && (
+        <>
+          {" "}
+          <CorpChip corp={corp} className="mr-0.5" />
+        </>
+      )}
+      {alias && <span className="font-medium"> {alias}</span>}
+      {id && <span className="text-muted-foreground"> ({id})</span>}
+    </>
   )
 }

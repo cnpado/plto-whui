@@ -8,6 +8,8 @@ import { useTableSettings } from "@/lib/table-settings"
 import { Hint } from "@/ui/Hint"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
+import { nickOf, parseNick } from "@/lib/corp"
+import { CorpChip } from "@/ui/CorpChip"
 
 type ToneKey = NonNullable<Tone>
 
@@ -53,6 +55,8 @@ interface Ctx {
   row: ErpRow
   col: string
   badgeImgOn: boolean
+  /** 쇼핑몰 칸: 글자 속 「#법인」을 법인 칩으로 바꾼다. */
+  corp?: string
 }
 
 /** 글자가 이 점 하나뿐이면 ERP가 색 글자로 그린 상태 점이다(예: 출고가능여부). */
@@ -98,7 +102,19 @@ function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {
   return nodes.map((n, i) => {
     const key = `${prefix}${i}`
     // 글자 안의 {{ 식 }}도 값으로 바꾼다(ng-bind 대신 글자에 식을 쓴 템플릿).
-    if (n.t === "text") return cleanText(interpolate(n.v, ctx))
+    if (n.t === "text") {
+      const t = cleanText(interpolate(n.v, ctx))
+      const tag = ctx.corp ? `#${ctx.corp}` : ""
+      const at = tag ? t.indexOf(tag) : -1
+      if (at < 0) return t
+      return (
+        <Fragment key={key}>
+          {t.slice(0, at)}
+          <CorpChip corp={ctx.corp!} className="mr-1" />
+          {t.slice(at + tag.length).trimStart()}
+        </Fragment>
+      )
+    }
     return renderEl(n, ctx, key)
   })
 }
@@ -226,6 +242,21 @@ function MemoMark({ row }: { row: ErpRow }) {
 export function CellContent({ grid, row, col }: { grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "shop_name") {
+    // 쇼핑몰 칸: 계정 별칭이 「#법인 …」이면 법인 칩을 보인다. ERP 글자에 별칭이 들어 있으면 그 자리에서 바꾸고, 없으면 뒤에 칩과 별칭을 붙인다.
+    const { corp, alias } = parseNick(nickOf(row.entity))
+    if (corp) {
+      const nodes = tpl === null ? null : parseTemplate(tpl)
+      const text = nodes ? grid.interpolate(textOf(nodes), row) : grid.plainValue(row, col)
+      if (nodes && text.includes(`#${corp}`)) return <>{renderNodes(nodes, { grid, row, col: col.key, badgeImgOn, corp }, "")}</>
+      return (
+        <>
+          {nodes ? renderNodes(nodes, { grid, row, col: col.key, badgeImgOn }, "") : cleanText(text)} <CorpChip corp={corp} className="mr-1" />
+          {alias}
+        </>
+      )
+    }
+  }
   const body = tpl === null ? cleanText(grid.plainValue(row, col)) : renderNodes(parseTemplate(tpl), { grid, row, col: col.key, badgeImgOn }, "")
   if (col.key === "shop_sale_name" && grid.isOrderList && Number(row.entity.memo_yn) > 0) {
     // 긴 상품명이 잘려도 메모 표시는 늘 보이게 한다.

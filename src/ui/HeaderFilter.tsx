@@ -17,6 +17,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { ErpSearch, type FilterOption, type HeaderFilter } from "@/bridge/erp-search"
+import { corpGroups, pickedCorps, type CorpGroup } from "@/lib/corp"
+import { CorpChip } from "@/ui/CorpChip"
 
 /** 표가 있는 ERP 화면의 검색바에 붙는다. 없으면 null(필터를 그리지 않는다). */
 export function useTableSearch(gridEl: HTMLElement): ErpSearch | null {
@@ -131,15 +133,22 @@ function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (valu
   )
 }
 
-/** 고를 값 글자: 「쇼핑몰 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
+/** 고를 값 글자: 「쇼핑몰 법인 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
 export function optionText(o: FilterOption): string {
-  return [o.label, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
+  return [o.label, o.corp, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
 }
 
-function OptionLabel({ option: o, muted }: { option: FilterOption; muted?: boolean }) {
+/** 고를 값 한 줄. 법인으로 묶어 보일 때는 법인 칩을 묶음 줄에만 둔다(showCorp=false). */
+function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOption; muted?: boolean; showCorp?: boolean }) {
   return (
     <span className="min-w-0 flex-1 truncate" title={optionText(o)}>
       {o.label}
+      {showCorp && o.corp && (
+        <>
+          {" "}
+          <CorpChip corp={o.corp} className={cn("mr-0.5", muted && "opacity-50")} />
+        </>
+      )}
       {o.alias && <span className={muted ? undefined : "font-medium text-foreground"}> {o.alias}</span>}
       {o.sub && <span className={muted ? undefined : "text-muted-foreground"}> ({o.sub})</span>}
     </span>
@@ -183,6 +192,64 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
       return n
     })
   const countOf = (v: string) => (counts ? (counts.byValue.get(v) ?? 0) : null)
+  const groups = useMemo(() => corpGroups(shown), [shown])
+
+  const renderOption = (o: FilterOption, inGroup: boolean) => {
+    const n = countOf(o.value)
+    const off = isEmpty(o.value) && !picked.has(o.value)
+    return (
+      <div
+        key={o.value}
+        aria-disabled={off || undefined}
+        className={cn("group/opt flex h-8 items-center gap-2 rounded-md pr-2", inGroup ? "pl-6" : "pl-2", off ? "text-subtle-foreground" : "hover:bg-accent")}
+      >
+        <label className={cn("flex min-w-0 flex-1 items-center gap-2", !off && "cursor-pointer")}>
+          <Checkbox disabled={off} checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />
+          <OptionLabel option={o} muted={off} showCorp={!inGroup} />
+        </label>
+        {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
+        {!off && (
+          <Button variant="outline" size="xs" className="hidden h-5 px-1.5 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
+            이것만
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  /** 법인 줄: 누르면 그 법인 계정 전체를 켜고 끈다. 스크롤해도 다음 법인 줄이 올 때까지 위에 붙어 있다(묶음마다 sticky). */
+  const renderGroupRow = (g: CorpGroup<FilterOption>) => {
+    const can = g.options.filter((o) => !isEmpty(o.value) || picked.has(o.value))
+    const on = can.length > 0 && can.every((o) => picked.has(o.value))
+    const part = !on && can.some((o) => picked.has(o.value))
+    const n = counts ? g.options.reduce((a, o) => a + (countOf(o.value) ?? 0), 0) : null
+    return (
+      <div className={cn("group/opt sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-popover px-2 font-medium", can.length ? "hover:bg-accent" : "text-subtle-foreground")}>
+        <label className={cn("flex min-w-0 flex-1 items-center gap-2", can.length > 0 && "cursor-pointer")}>
+          <Checkbox
+            disabled={!can.length}
+            checked={on ? true : part ? "indeterminate" : false}
+            onCheckedChange={() =>
+              setPicked((p) => {
+                const next = new Set(p)
+                can.forEach((o) => (on ? next.delete(o.value) : next.add(o.value)))
+                return next
+              })
+            }
+            aria-label={g.corp ? `법인 ${g.corp} 전체` : "법인 없음 전체"}
+          />
+          {g.corp ? <CorpChip corp={g.corp} /> : <span className="text-muted-foreground">법인 없음</span>}
+          <span className="text-caption font-normal text-muted-foreground">{g.options.length}개 계정</span>
+        </label>
+        {n != null && <span className={cn("text-label font-normal tabular-nums text-muted-foreground", can.length > 0 && "group-hover/opt:hidden")}>{n.toLocaleString()}</span>}
+        {can.length > 0 && (
+          <Button variant="outline" size="xs" className="hidden h-5 px-1.5 font-normal group-hover/opt:inline-flex" onClick={() => onApply(can.map((o) => o.value))}>
+            이것만
+          </Button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col">
@@ -204,24 +271,14 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
         </label>
       </div>
       <div className="max-h-72 overflow-y-auto px-1.5 pb-1.5">
-        {shown.map((o) => {
-          const n = countOf(o.value)
-          const off = isEmpty(o.value) && !picked.has(o.value)
-          return (
-            <div key={o.value} aria-disabled={off || undefined} className={cn("group/opt flex h-8 items-center gap-2 rounded-md px-2", off ? "text-subtle-foreground" : "hover:bg-accent")}>
-              <label className={cn("flex min-w-0 flex-1 items-center gap-2", !off && "cursor-pointer")}>
-                <Checkbox disabled={off} checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />
-                <OptionLabel option={o} muted={off} />
-              </label>
-              {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
-              {!off && (
-                <Button variant="outline" size="xs" className="hidden h-5 px-1.5 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
-                  이것만
-                </Button>
-              )}
-            </div>
-          )
-        })}
+        {groups
+          ? groups.map((g) => (
+              <section key={g.corp ?? ""} aria-label={g.corp ? `법인 ${g.corp}` : "법인 없음"}>
+                {renderGroupRow(g)}
+                {g.options.map((o) => renderOption(o, true))}
+              </section>
+            ))
+          : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <p className="px-2 py-3 text-center text-muted-foreground">찾는 항목이 없습니다.</p>}
       </div>
       {counts && !counts.exact && (
@@ -243,8 +300,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
   )
 }
 
-/** 고른 값 요약: 「쿠팡 외 2」 */
+/** 고른 값 요약: 「쿠팡 외 2」, 법인 단위로 골랐으면 「법인 에이상사 외 1」 */
 function summary(f: HeaderFilter): string {
+  const corps = pickedCorps(f.options, f.selected)
+  if (corps) return `법인 ${corps[0]}${corps.length > 1 ? ` 외 ${corps.length - 1}` : ""}`
   const first = f.options.find((o) => o.value === f.selected[0])
   // 같은 쇼핑몰에 계정이 여럿일 수 있어 계정도 붙인다.
   const name = first ? optionText(first) : f.selected[0]
