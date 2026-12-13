@@ -91,7 +91,14 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     }
   }
   const pins = tabs.pins.filter(id => items.has(id))
-  const current = items.get(state)
+  // 마지막 미고정 화면의 ID만 기억한다. 링크는 항상 현재 권한의 메뉴에서 찾는다.
+  const [recent, remember] = useState("")
+  const visiting = !tabs.pins.includes(state) && items.has(state)
+  const temporary = visiting ? state : tabs.pins.includes(recent) ? "" : recent
+  useLayoutEffect(() => { remember(temporary) }, [temporary])
+  const fallback = !items.has(state) && !!title
+  const item = fallback ? undefined : items.get(temporary)
+  const isCurrent = fallback || temporary === state
   const order = JSON.stringify(pins)
   useLayoutEffect(() => {
     function reveal() {
@@ -158,11 +165,16 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         </button>
       })}
     </div>
-    {pins.length > 0 && !pins.includes(state) && current && <span className="h-5 border-l" />}
-    {!pins.includes(state) && (current || title) && <div className={cn("flex h-8 min-w-0 shrink-0 items-center rounded-md pl-3 pr-1", active, pins.length > 0 && "ml-2")}>
-      <button type="button" aria-current="page" className="max-w-[30vw] truncate" disabled={!current}
-        onClick={() => current && visit(current)}>{current?.label || title}</button>
-      {current && <PinButton tabs={tabs} id={state} label={current.label} />}
+    {pins.length > 0 && (item || fallback) && <span className="mx-1 h-5 border-l" />}
+    {(item || fallback) && <div className={cn("flex h-8 shrink-0 items-center rounded-md border border-dashed border-muted-foreground/60 pl-2 pr-1",
+      isCurrent ? "bg-background font-semibold text-foreground" : "hover:text-foreground")}>
+      <button type="button" aria-current={isCurrent ? "page" : undefined}
+        className="flex cursor-pointer items-center gap-2 disabled:cursor-default" disabled={!item}
+        onClick={() => item && visit(item)}>
+        <span className="text-caption font-medium text-muted-foreground">임시</span>
+        <span className="max-w-[30vw] truncate">{item?.label || title}</span>
+      </button>
+      {item && <PinButton tabs={tabs} id={temporary} label={item.label} />}
     </div>}
     <button type="button" className={icon} title="업무 탭 추가" aria-expanded={panel === "add"}
       onClick={() => { search(""); show(panel === "add" ? null : "add") }}><Plus className="size-4" /></button>

@@ -193,7 +193,6 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                         )}
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                        {on && <span className="text-caption">현재</span>}
                         {it.badge && it.badge !== "0" && (
                           <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
                         )}
