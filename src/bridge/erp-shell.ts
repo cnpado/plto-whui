@@ -157,3 +157,14 @@ export function transitioning(): boolean {
     return false
   }
 }
+
+/** 계정이 확정되기 전에는 공용 설정을 만들지 않는다. */
+export function workTabKey(): string | null {
+  try {
+    const user = injector()?.get("userInfo")?.user
+    const ids = [user?.sol_no, user?.user_m_no]
+    return ids.every(id => Number.isSafeInteger(id) && id > 0) ? "whui:tabs:1:" + ids.join(":") : null
+  } catch {
+    return null
+  }
+}

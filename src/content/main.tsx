@@ -127,7 +127,7 @@ function shellCss() {
 ${sh} body.navbar-top { padding-top: 0 !important; }
 ${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner, ${sh} .top-banner-wrap { display: none !important; }
 ${sh} .top-banner-wrap.active ~ .main-layout-wrapper { margin-top: 0 !important; height: auto !important; }
-${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; }
+${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; padding-top: var(--whui-tab-height, 0px) !important; }
 ${sh} .fixedBtn .helpWrap { display: none !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
@@ -156,9 +156,9 @@ ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
 #${FRAME_ID} { display: none; }
 ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
-${sh}[data-whui-frame="on"] #${FRAME_ID} { height: 100vh; }
+${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }
 ${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view] {
-  position: fixed !important; top: 0 !important; left: 64px !important; right: 0 !important; height: 100vh !important; margin: 0 !important;
+  position: fixed !important; top: var(--whui-tab-height, 0px) !important; left: 64px !important; right: 0 !important; height: calc(100vh - var(--whui-tab-height, 0px)) !important; margin: 0 !important;
   overflow: hidden !important; visibility: hidden !important; pointer-events: none !important;
 }
 ${sh}[data-whui-frame="on"] [data-whui-detail="open"] left-content { visibility: visible !important; pointer-events: auto !important; }
