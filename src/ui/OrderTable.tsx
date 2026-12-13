@@ -2,7 +2,7 @@ import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-p
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -30,6 +30,7 @@ const ROW_H = 34
 const EXTRA_H = 80
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
+const BUNDLE_ID = "__bundle"
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
  * ERP 표에는 그대로 남아 있어 템플릿(주문분할 버튼 등)은 계속 쓸 수 있다.
@@ -59,6 +60,7 @@ function pinStyle(column: Column<ErpRow>): CSSProperties {
 
 interface HeaderCtx {
   grid: ErpGrid
+  bundles: { expand: boolean; toggle: () => void } | null
   allSelected: boolean
   someSelected: boolean
   /** 고정되지 않은(옮길 수 있는 영역의) 열 순서 */
@@ -78,6 +80,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: HeaderCtx }) {
   const erp = h.column.columnDef.meta?.erp
   const isSelect = h.column.id === SELECT_ID
+  const isBundle = h.column.id === BUNDLE_ID
   const pinned = !!h.column.getIsPinned()
   const lastPinned = pinned && h.column.getIsLastColumn("left")
   const [resizing, setResizing] = useState(false)
@@ -173,7 +176,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       className={cn(
         "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
-        isSelect && "px-0.5",
+        (isSelect || isBundle) && "px-0.5",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
@@ -186,7 +189,14 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
     >
       <div className="flex items-center gap-0.5">
       <div className="min-w-0 flex-1">
-      {isSelect ? (
+      {isBundle ? (
+        ctx.bundles && <button type="button"
+          title={ctx.bundles.expand ? "이 페이지 합포장 모두 펼치기" : "이 페이지 합포장 모두 접기"}
+          className="mx-auto grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover hover:text-foreground"
+          onKeyDown={e => e.stopPropagation()} onClick={ctx.bundles.toggle}>
+          {ctx.bundles.expand ? <ChevronsDown className="size-4" /> : <ChevronsUp className="size-4" />}
+        </button>
+      ) : isSelect ? (
         // 아래 행의 체크 칸과 같은 상자(좌우 2px, 가운데 맞춤)라야 세로로 줄이 맞는다.
         <div className="flex h-7 items-center justify-center">
           <Checkbox
@@ -425,7 +435,8 @@ export function OrderTable({
     .join("|")
   const columns = useMemo<ColumnDef<ErpRow>[]>(
     () => [
-      { id: SELECT_ID, size: grid.isOrderList ? 64 : 36, header: () => null, cell: () => null },
+      { id: SELECT_ID, size: 36, header: () => null, cell: () => null },
+      ...(grid.isOrderList ? [{ id: BUNDLE_ID, size: 28, header: () => null, cell: () => null }] : []),
       ...shownColumns.map<ColumnDef<ErpRow>>((c) => ({
         id: c.key,
         size: c.width,
@@ -437,9 +448,9 @@ export function OrderTable({
     ],
     // 열 구성이 바뀔 때만 다시 만든다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [colSig],
+    [colSig, grid.isOrderList],
   )
-  const pinned = useMemo(() => [SELECT_ID, ...shownColumns.filter((c) => c.pinned).map((c) => c.key)], [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pinned = useMemo(() => [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID] : []), ...shownColumns.filter((c) => c.pinned).map((c) => c.key)], [colSig, grid.isOrderList]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
@@ -501,7 +512,20 @@ export function OrderTable({
     f.id === "shop" && f.multi && base?.fits ? { byValue: base.counts, rows: base.rows, exact: true } : undefined
   const applyFilter = (id: string, values: string[]) => search?.setFilter(id, values)
 
+  // 일괄 펼치기는 이미 받은 행만 대상으로 한다. 추가 조회는 각 행에서만 실행한다.
+  const localBundles = grouped ? [...grouped.groups].filter(([, group]) => group.length > 1).map(([id]) => id) : []
+  const expandAll = localBundles.some(id => collapsedGroups.has(id))
   const headerCtx: HeaderCtx = {
+    bundles: localBundles.length ? {
+      expand: expandAll,
+      toggle: () => {
+        setCollapsedGroups(new Set(expandAll ? [] : localBundles))
+        if (!expandAll) {
+          requests.current.clear()
+          setExpanded(new Map())
+        }
+      },
+    } : null,
     grid,
     filterFor: (key) => {
       const f = filterByCol.get(key)
@@ -638,7 +662,7 @@ export function OrderTable({
   const editUnsupported = useMemo(() => grid.orderEditUnsupported(), [grid])
   const entities = () => snap.rows.map((r) => r.entity)
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
-  const leafIds = table.getVisibleLeafColumns().map((c) => c.id)
+  const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID)
   const rowIndex = (uid: string) => rows.findIndex((r) => r.id === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
 
@@ -903,6 +927,7 @@ export function OrderTable({
                   {cells.map((cell) => {
                     const erp = cell.column.columnDef.meta?.erp
                     const isSelect = cell.column.id === SELECT_ID
+                    const isBundle = cell.column.id === BUNDLE_ID
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
@@ -925,22 +950,22 @@ export function OrderTable({
                           // Shift+클릭이 글자를 고르지 않게
                           if (e.shiftKey) e.preventDefault()
                         }}
-                        onClick={(e) => onCellClick(e, erpRow, f.col)}
+                        onClick={(e) => !isBundle && onCellClick(e, erpRow, f.col)}
                         onDoubleClick={(e) => {
-                          if (isSelect) return
+                          if (isSelect || isBundle) return
                           e.preventDefault()
                           getSelection()?.removeAllRanges()
                           startEdit(f)
                         }}
                       >
-                        {isSelect && link && link.part !== "head" ? (
+                        {isBundle && link && link.part !== "head" ? (
                           <BundleLink grid={grid} row={erpRow} pos={link} focused={focused} />
-                        ) : isSelect ? (
+                        ) : isBundle ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
                             {bundle && <button type="button" aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
                               aria-expanded={opened}
-                              className="absolute right-0 grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
+                              className="grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
                               onClick={e => {
                                 e.stopPropagation()
                                 if (!hasLocal) return toggleBundle(bundle)
@@ -954,7 +979,10 @@ export function OrderTable({
                               onKeyDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
                               <ChevronDown className={cn("size-4", opened && "rotate-180")} />
                             </button>}
-                            <Checkbox
+                          </div>
+                        ) : isSelect ? (
+                          <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
+                            {(!link || link.part === "head") && <Checkbox
                               aria-label="행 선택"
                               checked={partial ? "indeterminate" : selected}
                               tabIndex={-1}
@@ -965,7 +993,7 @@ export function OrderTable({
                                 setFocus(f)
                                 focusBox()
                               }}
-                            />
+                            />}
                           </div>
                         ) : erp ? (
                           <DataCell
