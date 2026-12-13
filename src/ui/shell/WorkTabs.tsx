@@ -128,7 +128,8 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       {pins.map((id, i) => {
         const item = items.get(id)!
         return <div key={id} data-tab-id={id}
-          className={cn("group flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
+          className={cn("flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
+            !drag && "group",
             id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
           <button type="button" aria-current={id === state ? "page" : undefined}
             title={item.label + " · 드래그 또는 Alt + 방향키로 이동"}
@@ -165,7 +166,13 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
             className="h-8 max-w-48 cursor-pointer truncate pl-3 pr-1 select-none">
             {item.label}
           </button>
-          <div className="pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100">
+          <div className={cn(
+            "pointer-events-none w-1 shrink-0 overflow-hidden opacity-0",
+            "motion-safe:transition-[width,opacity] motion-safe:duration-200 motion-safe:ease-out",
+            "group-hover:pointer-events-auto group-hover:w-7 group-hover:opacity-100",
+            "group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:w-7 group-has-[:focus-visible]:opacity-100",
+            drag && "transition-none",
+          )}>
             <PinButton tabs={tabs} id={id} label={item.label} />
           </div>
         </div>
