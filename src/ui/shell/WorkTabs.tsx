@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Ellipsis, Pin, Settings, ArrowLeft, PanelTopClose } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, PanelTopClose } from "lucide-react"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { cn } from "@/lib/utils"
-import { moveTab, parseTabs, type Preferences } from "./work-tabs"
+import { moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
 
 function read(key: string | null) {
   try { return parseTabs(key && localStorage.getItem(key)) }
@@ -77,8 +77,10 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   }
   const root = useRef<HTMLElement>(null)
   const strip = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState(false)
+  const regularStrip = useRef<HTMLDivElement>(null)
   function hitTest(x: number, y: number) {
-    const hit = Array.from(strip.current?.children ?? []).find(el => {
+    const hit = Array.from(root.current?.querySelectorAll("[data-tab-id]") ?? []).find(el => {
       const box = el.getBoundingClientRect()
       return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
     })
@@ -91,25 +93,72 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     }
   }
   const pins = tabs.pins.filter(id => items.has(id))
-  // 마지막 미고정 화면의 ID만 기억한다. 링크는 항상 현재 권한의 메뉴에서 찾는다.
-  const [recent, remember] = useState("")
-  const visiting = !tabs.pins.includes(state) && items.has(state)
-  const temporary = visiting ? state : tabs.pins.includes(recent) ? "" : recent
-  useLayoutEffect(() => { remember(temporary) }, [temporary])
-  const fallback = !items.has(state) && !!title
-  const item = fallback ? undefined : items.get(temporary)
-  const isCurrent = fallback || temporary === state
-  const order = JSON.stringify(pins)
+  // 일반 탭과 방문 순서는 현재 계정의 셸이 살아 있는 동안에만 유지한다.
+  const [ids, setIds] = useState<string[]>([])
+  const previousPins = useRef(tabs.pins)
+  const history = useRef<string[]>([])
+  const current = items.has(state) ? state : ""
+  useLayoutEffect(() => {
+    const before = previousPins.current
+    previousPins.current = tabs.pins
+    setIds(old => openTabs(old, before, tabs.pins, current))
+    if (current) history.current = [current, ...history.current.filter(id => id !== current)]
+  }, [current, tabs.pins])
+  const regular = ids.filter(id => items.has(id) && !pins.includes(id))
+  const fallback = !current && !!title
+  const order = JSON.stringify([pins, regular, tabs.hidden])
+  function dismiss(remove: string[]) {
+    const remaining = [...pins, ...regular.filter(id => !remove.includes(id))]
+    if (remove.includes(state)) {
+      const next = returnTab(history.current, remaining)
+      if (next) tabs.visit(items.get(next)!)
+      else {
+        const home = document.querySelector<HTMLElement>('[test-id="navi-dropdown-main_home"]')
+        if (home) home.click()
+        else remove = remove.filter(id => id !== state)
+      }
+    }
+    history.current = history.current.filter(id => !remove.includes(id))
+    setIds(old => old.filter(id => !remove.includes(id)))
+    show(null)
+  }
+  function move(from: string, to: string) {
+    if (pins.includes(from)) tabs.move(from, to)
+    else setIds(old => moveTab(old, from, to))
+  }
+  function closeButton(id: string) {
+    const name = items.get(id)!.label + " 탭 닫기"
+    return <button type="button" title={name} aria-label={name} onClick={() => dismiss([id])}
+      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-field-hover hover:text-foreground">
+      <X className="size-3.5" />
+    </button>
+  }
   useLayoutEffect(() => {
     function reveal() {
-      strip.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })
+      const el = regularStrip.current
+      if (el) {
+        setOverflow(el.scrollWidth > (el.parentElement?.clientWidth ?? el.clientWidth))
+      }
+      root.current?.querySelector('[data-tab-id]:has([aria-current="page"])')?.scrollIntoView({ block: "nearest", inline: "nearest" })
     }
     reveal()
     const observer = new ResizeObserver(reveal)
     if (strip.current) observer.observe(strip.current)
-    return () => observer.disconnect()
-  }, [state, order])
+    if (regularStrip.current?.parentElement) observer.observe(regularStrip.current.parentElement)
+    const el = regularStrip.current
+    function wheel(e: WheelEvent) {
+      if (!el || e.ctrlKey || e.deltaX || !e.deltaY || el.scrollWidth <= el.clientWidth) return
+      e.preventDefault()
+      el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1)
+    }
+    el?.addEventListener("wheel", wheel, { passive: false })
+    return () => {
+      observer.disconnect()
+      el?.removeEventListener("wheel", wheel)
+    }
+  }, [state, order, overflow])
   useEffect(() => {
+    if (tabs.hidden) { show(null); return }
     if (!panel) return
     const outside = (e: PointerEvent) => { if (root.current && !e.composedPath().includes(root.current)) show(null) }
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") show(null) }
@@ -119,75 +168,88 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       window.removeEventListener("pointerdown", outside, true)
       window.removeEventListener("keydown", escape, true)
     }
-  }, [panel])
+  }, [panel, tabs.hidden])
   const visit = (item: MenuItem) => { show(null); tabs.visit(item) }
   const icon = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-background"
   const active = "bg-background font-semibold text-foreground ring-1 ring-border"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground">
-    <div ref={strip} className="flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]">
-      {pins.map((id, i) => {
-        const item = items.get(id)!
-        return <div key={id} data-tab-id={id}
-          className={cn("flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
-            !drag && "group",
-            id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
-          <button type="button" aria-current={id === state ? "page" : undefined}
-            title={item.label + " · 드래그 또는 Alt + 방향키로 이동"}
-            onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
-            onKeyDown={e => {
-              if (e.key === "Escape") cancelDrag()
-              if (!e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return
-              e.preventDefault()
-              const to = pins[i + (e.key === "ArrowLeft" ? -1 : 1)]
-              if (to) tabs.move(id, to)
-            }}
-            onPointerDown={e => {
-              if (e.button !== 0) return
-              suppressClick.current = false
-              origin.current = e.clientX
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={e => {
-              if (origin.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-              if (!suppressClick.current && Math.abs(e.clientX - origin.current) < 6) return
+  function renderTabs(list: string[], fixed: boolean) {
+    return list.map((id, i) => {
+      const item = items.get(id)!
+      return <div key={id} data-tab-id={id}
+        onMouseDown={e => {
+          if (e.button !== 1) return
+          e.preventDefault()
+          if (!fixed) dismiss([id])
+        }}
+        className={cn("flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
+          !drag && "group",
+          id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
+        <button type="button" aria-current={id === state ? "page" : undefined}
+          title={item.label + " · 드래그 또는 Alt + 방향키로 이동"}
+          onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
+          onKeyDown={e => {
+            if (e.key === "Escape") cancelDrag()
+            if (!e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return
+            e.preventDefault()
+            const to = list[i + (e.key === "ArrowLeft" ? -1 : 1)]
+            if (to && list.includes(to)) move(id, to)
+          }}
+          onPointerDown={e => {
+            if (e.button !== 0) return
+            suppressClick.current = false
+            origin.current = e.clientX
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerMove={e => {
+            if (origin.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+            if (!suppressClick.current && Math.abs(e.clientX - origin.current) < 6) return
+            suppressClick.current = true
+            start(id)
+            const hit = hitTest(e.clientX, e.clientY)
+            over(list.includes(hit) ? hit : "")
+          }}
+          onPointerUp={e => {
+            if (origin.current !== null && Math.abs(e.clientX - origin.current) >= 6) {
               suppressClick.current = true
-              start(id)
-              over(hitTest(e.clientX, e.clientY))
-            }}
-            onPointerUp={e => {
-              if (origin.current !== null && Math.abs(e.clientX - origin.current) >= 6) {
-                suppressClick.current = true
-                const to = hitTest(e.clientX, e.clientY)
-                if (to) tabs.move(id, to)
-              }
-              cancelDrag()
-            }}
-            onLostPointerCapture={cancelDrag}
-            className="h-8 max-w-48 cursor-pointer truncate pl-3 pr-1 select-none">
-            {item.label}
-          </button>
-          <div className={cn(
-            "pointer-events-none w-1 shrink-0 overflow-hidden opacity-0",
-            "motion-safe:transition-[width,opacity] motion-safe:duration-200 motion-safe:ease-out",
-            "group-hover:pointer-events-auto group-hover:w-7 group-hover:opacity-100",
-            "group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:w-7 group-has-[:focus-visible]:opacity-100",
-            drag && "transition-none",
-          )}>
-            <PinButton tabs={tabs} id={id} label={item.label} />
-          </div>
+              const to = hitTest(e.clientX, e.clientY)
+              if (to && list.includes(to)) move(id, to)
+            }
+            cancelDrag()
+          }}
+          onLostPointerCapture={cancelDrag}
+          className="h-8 max-w-48 cursor-pointer truncate pl-3 pr-1 select-none">
+          {item.label}
+        </button>
+        <div className={cn(
+          "pointer-events-none shrink-0 overflow-hidden opacity-0", fixed ? "w-1" : "w-7",
+          "motion-safe:transition-[width,opacity] motion-safe:duration-200 motion-safe:ease-out",
+          "group-hover:pointer-events-auto group-hover:w-7 group-hover:opacity-100",
+          "group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:w-7 group-has-[:focus-visible]:opacity-100",
+          drag && "transition-none",
+        )}>
+          <PinButton tabs={tabs} id={id} label={item.label} />
         </div>
-      })}
-    </div>
-    {pins.length > 0 && (item || fallback) && <span className="mx-1 h-5 border-l" />}
-    {(item || fallback) && <div className={cn("flex h-8 shrink-0 items-center rounded-md pl-3 pr-1",
-      isCurrent ? active : "hover:text-foreground")}>
-      <button type="button" aria-current={isCurrent ? "page" : undefined}
-        className="flex cursor-pointer items-center gap-2 disabled:cursor-default" disabled={!item}
-        onClick={() => item && visit(item)}>
-        <span className="max-w-[30vw] truncate">{item?.label || title}</span>
-      </button>
-      {item && <PinButton tabs={tabs} id={temporary} label={item.label} />}
+        {!fixed && closeButton(id)}
+      </div>
+    })
+  }
+  const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
+  if (tabs.hidden) return null
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground">
+    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[60%] shrink-0")}>
+      {renderTabs(pins, true)}
     </div>}
+    {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1 h-5 border-l" />}
+    {regular.length > 0 && <div className="flex min-w-0 items-center">
+      <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
+      {overflow && <>
+        <button type="button" title="이전 탭 보기" className="grid size-6 shrink-0 place-items-center rounded hover:bg-background"
+          onClick={() => regularStrip.current?.scrollBy({ left: -180 })}><ChevronLeft className="size-4" /></button>
+        <button type="button" title="다음 탭 보기" className="grid size-6 shrink-0 place-items-center rounded hover:bg-background"
+          onClick={() => regularStrip.current?.scrollBy({ left: 180 })}><ChevronRight className="size-4" /></button>
+      </>}
+    </div>}
+    {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
     <button type="button" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></button>
     {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground">
@@ -211,8 +273,19 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           <button type="button" className="flex-1 py-2 text-left" onClick={() => visit(items.get(id)!)}>{items.get(id)!.label}</button>
           <PinButton tabs={tabs} id={id} label={items.get(id)!.label} />
         </div>)}
+        {panel === "list" && regular.length > 0 && <>
+          <p className="mt-2 border-t px-2 py-2 font-semibold">열린 업무 {regular.length}</p>
+          {regular.map(id => <div key={id} className="flex items-center rounded-md px-2 hover:bg-muted">
+            <button type="button" className={cn("flex-1 truncate py-2 text-left", state === id && "font-semibold text-brand")}
+              onClick={() => visit(items.get(id)!)}>{items.get(id)!.label}</button>
+            <PinButton tabs={tabs} id={id} label={items.get(id)!.label} />
+            {closeButton(id)}
+          </div>)}
+        </>}
       </div>
       {panel === "list" && <div className="border-t pt-1">
+        {regular.length > 0 && <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 hover:bg-muted"
+          onClick={() => dismiss(regular)}><X className="size-4" />일반 탭 모두 닫기</button>}
         <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 hover:bg-muted" onClick={() => { search(""); show("add") }}>
           <Settings className="size-4" />업무 탭 관리
         </button>

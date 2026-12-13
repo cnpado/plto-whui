@@ -19,3 +19,12 @@ export function moveTab(pins: string[], from: string, to: string) {
   next.splice(j, 0, from)
   return next
 }
+
+/** 화면 전환은 방문 이력만 갱신하고 기존 탭의 위치는 유지한다. */
+export function openTabs(ids: string[], previousPins: string[], pins: string[], current: string) {
+  return [...new Set([...ids, ...previousPins, current])].filter(id => id && !pins.includes(id))
+}
+
+export function returnTab(history: string[], available: string[]) {
+  return history.find(id => available.includes(id)) ?? available[0]
+}
