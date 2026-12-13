@@ -15,10 +15,12 @@ export function EmptyState({ search, loading }: { search: ErpSearch | null; load
   useSyncExternalStore(search?.subscribe ?? noop, search?.getVersion ?? zero)
   if (loading) return <div className="text-muted-foreground">불러오는 중…</div>
 
+  let expand = false
   const conditions: string[] = []
   if (search) {
     const s = search.snapshot()
     if (s.hasDate) {
+      expand = s.form.selectDate !== "ALL"
       const type = s.dateTypes.find((o) => o.value === s.form.date_type)?.label
       const preset = DATE_PRESETS.find((p) => p.key === s.form.selectDate)?.label
       const range = s.form.sdate && s.form.edate ? `${s.form.sdate} ~ ${s.form.edate}` : ""
@@ -48,6 +50,9 @@ export function EmptyState({ search, loading }: { search: ErpSearch | null; load
             </span>
           ))}
         </p>
+      )}
+      {search && expand && (
+        <Button variant="outline" size="sm" onClick={() => search.preset("ALL")}>전체 기간으로 다시 검색</Button>
       )}
       {search && (
         <Button variant="outline" size="sm" className="mt-1" onClick={() => search.reset()}>

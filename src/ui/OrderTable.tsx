@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
+import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
@@ -26,6 +26,8 @@ import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 
 const ROW_H = 34
+const EXTRA_H = 80
+type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
@@ -380,6 +382,31 @@ export function OrderTable({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const snap = useMemo(() => grid.snapshot(), [grid, version])
 
+  const query = grid.orderQuery
+  const word = String(query?.search_word ?? "").trim()
+  const match = useMemo(() => word ? new RegExp("(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined, [word])
+  const [expanded, setExpanded] = useState(new Map<string, BundleResult>())
+  const requests = useRef(new Map<string, symbol>())
+  useLayoutEffect(() => {
+    setExpanded(prev => prev.size ? new Map() : prev)
+    return () => requests.current.clear()
+  }, [grid, grid.resultData, query, snap.page, snap.loading])
+  function toggleBundle(id: string, retry = false) {
+    if (!retry && expanded.has(id)) {
+      requests.current.delete(id)
+      setExpanded(prev => { const next = new Map(prev); next.delete(id); return next })
+      return
+    }
+    const token = Symbol()
+    requests.current.set(id, token)
+    const update = (value: BundleResult) => {
+      if (requests.current.get(id) === token) setExpanded(prev => new Map(prev).set(id, value))
+    }
+    update("loading")
+    const visible = new Set(snap.rows.map(r => String(r.entity.uniq)))
+    grid.bundleProducts(id, visible).then(update, () => update("error"))
+  }
+
   const allSelected = snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
@@ -390,7 +417,7 @@ export function OrderTable({
     .join("|")
   const columns = useMemo<ColumnDef<ErpRow>[]>(
     () => [
-      { id: SELECT_ID, size: 36, header: () => null, cell: () => null },
+      { id: SELECT_ID, size: grid.isOrderList ? 64 : 36, header: () => null, cell: () => null },
       ...shownColumns.map<ColumnDef<ErpRow>>((c) => ({
         id: c.key,
         size: c.width,
@@ -509,12 +536,32 @@ export function OrderTable({
     }
     return out
   }, [rows])
+  const bundleIds = useMemo(() => {
+    const seen = new Set<string>()
+    return rows.map(r => {
+      const e = r.original.entity
+      const id = String(e.bundle_no ?? "")
+      if (!query || !id || Number(e.multi_bundle_yn) !== 1 || seen.has(id)) return ""
+      seen.add(id)
+      return id
+    })
+  }, [rows, query])
+  const heights = useMemo(() => {
+    let y = 0
+    return bundleIds.map(id => {
+      const height = ROW_H + (expanded.has(id) ? EXTRA_H : 0)
+      const top = y
+      y += height
+      return { top, height }
+    })
+  }, [bundleIds, expanded])
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_H,
+    estimateSize: i => heights[i].height,
     overscan: 12,
   })
+  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, grid.resultData])
   const items = virtualizer.getVirtualItems()
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
@@ -552,7 +599,7 @@ export function OrderTable({
       const bottom = top + el.clientHeight - headH
       after.rows.forEach((r, i) => {
         if (!r.isSelected) return
-        const y = i * ROW_H
+        const y = heights[i]?.top ?? i * ROW_H
         if (y < top || y + ROW_H > bottom) offscreen++
       })
     }
@@ -605,7 +652,7 @@ export function OrderTable({
     const el = scrollRef.current
     if (!el) return
     const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 36
-    const top = idx * ROW_H
+    const top = heights[idx]?.top ?? idx * ROW_H
     if (top < el.scrollTop) el.scrollTop = top
     else if (headH + top + ROW_H > el.scrollTop + el.clientHeight - barSpace) el.scrollTop = headH + top + ROW_H - el.clientHeight + barSpace
     const col = table.getColumn(colId)
@@ -819,10 +866,12 @@ export function OrderTable({
               // 띠: ERP가 묶음마다 번갈아 붙이는 bundle-even. 묶음은 한 띠를 같이 쓴다.
               const bundleEven = /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
               const link = bundleLinks[vi.index]
+              const bundle = bundleIds[vi.index]
+              const extra = expanded.get(bundle)
               const cells = row.getVisibleCells()
               return (
+                <Fragment key={row.id}>
                 <TableRow
-                  key={row.id}
                   data-state={selected ? "selected" : undefined}
                   className={cn(
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
@@ -873,6 +922,13 @@ export function OrderTable({
                         ) : isSelect ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
+                            {bundle && <button type="button" aria-label="함께 배송되는 상품" title="함께 배송되는 상품 확인"
+                              aria-expanded={!!extra}
+                              className="absolute right-0 grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
+                              onClick={e => { e.stopPropagation(); toggleBundle(bundle) }}
+                              onKeyDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+                              <ChevronRight className={cn("size-4", extra && "rotate-90")} />
+                            </button>}
                             <Checkbox
                               aria-label="행 선택"
                               checked={selected}
@@ -911,7 +967,7 @@ export function OrderTable({
                             {emphasized(erp.key, erpRow.entity, settings) ? (
                               <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
                             ) : (
-                              <CellContent grid={grid} row={erpRow} col={erp} />
+                              <CellContent grid={grid} row={erpRow} col={erp} match={match} />
                             )}
                           </DataCell>
                         ) : null}
@@ -919,6 +975,22 @@ export function OrderTable({
                     )
                   })}
                 </TableRow>
+                {extra && <tr onKeyDown={e => e.stopPropagation()}>
+                  <td colSpan={cells.length} className="bg-muted p-0">
+                    <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
+                      style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
+                      <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
+                      {extra === "loading" ? "불러오는 중…" : extra === "error" ?
+                        <button type="button" className="underline" onClick={() => toggleBundle(bundle, true)}>조회 실패 · 다시 시도</button> :
+                        !extra.length ? "현재 조회 범위에서 추가 상품을 찾지 못했습니다." :
+                        extra.map((product, i) => <div key={i} className="flex items-center gap-3">
+                          <span className="truncate" title={product.name}>{product.name}</span>
+                          <span className="shrink-0 tabular-nums">{product.qty}개</span>
+                        </div>)}
+                    </div>
+                  </td>
+                </tr>}
+                </Fragment>
               )
             })}
             {padBottom + barSpace > 0 && (

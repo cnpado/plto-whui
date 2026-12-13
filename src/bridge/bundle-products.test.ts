@@ -1,0 +1,19 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { otherProducts } from "./bundle-products"
+
+const main = { uniq: 1, bundle_no: 33, shop_sale_name: "MK295", sale_cnt: 1 }
+const cover = { ...main, uniq: 2, shop_sale_name: "키스킨", sale_cnt: 2 }
+const results = [main, cover]
+const visible = new Set(["1"])
+
+test("합포장 미표시 상품의 이름과 수량만 반환", () => {
+  assert.deepEqual(otherProducts({ results }, "33", visible), [{ name: "키스킨", qty: "2" }])
+  assert.deepEqual(otherProducts({ results }, "33", new Set(["1", "2"])), [])
+})
+
+test("다른 묶음, 잘린 결과, 기준 주문 누락은 실패 처리", async () => {
+  for (const response of [{ results: [main, { ...cover, bundle_no: 99 }] }, { results, recordsTotalCount: 3 }, { results: [cover] }, null]) {
+    await assert.rejects(Promise.resolve().then(() => otherProducts(response, "33", visible)))
+  }
+})

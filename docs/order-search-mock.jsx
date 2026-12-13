@@ -1,0 +1,29 @@
+import { createRoot } from "react-dom/client"
+import { OrderTable } from "../src/ui/OrderTable"
+import { PageHeader } from "../src/ui/shell/PageHeader"
+import { EditStore } from "../src/bridge/order-edit"
+
+const records = ["로지텍 MK295 무선 콤보 블랙", "로지텍 MK295 화이트", "로지텍 MK295 저소음 키보드", "실리콘 키스킨"].map((name,i) => ({
+  uid: String(i), entity: { uniq:i+1, bundle_no:i===3?1:i+1, multi_bundle_yn:i===0||i===3?1:0,
+    shop_sale_name:name,to_name:["김○○","이○○","박○○","김○○"][i],sale_cnt:1 }
+}))
+let version=0
+const listeners = new Set()
+const update=()=>{version++;listeners.forEach(f=>f())}
+const events={subscribe:f=>{listeners.add(f);return ()=>listeners.delete(f)},getVersion:()=>version}
+const form={search_word:"MK295",search_key:"",search_type:"partial",selectDate:"1MONTH",sdate:"2026-11-14",edate:"2026-12-14",date_type:"order"}
+const grid={...events, gridEl:document.body,isOrderList:true,orderQuery:{...form},resultData:records.slice(0,3),
+  toggleRow:r=>{r.isSelected=!r.isSelected;update()},setAllSelected:on=>{grid.resultData.forEach(r=>r.isSelected=on);update()},
+  orderEditUnsupported:()=>"조회 전용",cellTemplate:()=>null,plainValue:(row,col)=>String(row.entity[col.key]),templateButton:()=>null,
+  bundleProducts:async(id,visible)=>records.filter(r=>String(r.entity.bundle_no)===id&&!visible.has(String(r.entity.uniq))).map(r=>({name:r.entity.shop_sale_name,qty:r.entity.sale_cnt})),
+  snapshot:()=>({rows:grid.resultData,columns:[["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100]].map(([key,title,width])=>({key,title,width})),
+  selectedCount:grid.resultData.filter(r=>r.isSelected).length,page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})}
+const search={...events,view:document.body,filters:()=>[],baseKey:()=>"",set:v=>{Object.assign(form,v);update()},
+  search:()=>{grid.orderQuery={...form};grid.resultData=records.filter(r=>(r.entity.to_name+r.entity.shop_sale_name).toLowerCase().includes(form.search_word.toLowerCase()));update()},
+  preset:k=>{form.selectDate=k;search.search()},reset:()=>{form.search_word="";search.search()},
+  snapshot:()=>({form:{...form},hasWord:true,hasDate:true,keyItems:[{value:"",label:"전체"}],dateTypes:[{value:"order",label:"주문수집일"}],tabs:[],actions:[],states:[],tools:[],total:grid.resultData.length})}
+const host=document.querySelector("main").attachShadow({mode:"open"})
+host.append(document.querySelector("style"))
+const app=document.createElement("div")
+host.append(app)
+createRoot(app).render(<><PageHeader search={search} title="전체 주문 조회 · 시안"/><div style={{height:420,margin:20}}><OrderTable grid={grid} search={search} store={new EditStore("mock")} /></div></>)

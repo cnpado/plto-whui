@@ -9,6 +9,7 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
+import { otherProducts } from "./bundle-products"
 import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
@@ -176,6 +177,34 @@ export class ErpGrid {
   }
 
   // ---- 읽기 -------------------------------------------------------------
+
+  /** 입력 중인 검색 폼 대신 마지막 조회에 사용한 사본을 읽는다. */
+  get orderQuery() {
+    return this.isOrderList ? this.grid.appScope.$parent?.pageData?.domestic : undefined
+  }
+
+  get resultData(): unknown { return this.grid.options.data }
+
+  /** 현재 목록과 선택을 건드리지 않고 같은 조회 범위에서 묶음번호만 완전일치로 조회한다. */
+  async bundleProducts(bundle: string, visible: Set<string>) {
+    const model = this.service("shipmentModel")
+    const query = this.orderQuery
+    if (!bundle || !query || typeof model?.list !== "function" || !String(model.list).includes('/app/order/list"'))
+      throw new Error("묶음 조회를 지원하지 않는 화면입니다.")
+    const params = { ...query, start: 0, length: 100, search_key: "bundle_no", search_type: "exact",
+      search_word: bundle, multi_search_word: "", delay_ship: String(query.delay_ship ?? "") }
+    return new Promise<{ name: string; qty: string }[]>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("응답 없음")), 15000)
+      model.list(params, (_state: unknown, data: Any) => {
+        window.clearTimeout(timer)
+        try {
+          resolve(otherProducts(data, bundle, visible))
+        } catch (error) {
+          reject(error)
+        }
+      })
+    })
+  }
 
   snapshot(): ErpSnapshot {
     const g = this.grid

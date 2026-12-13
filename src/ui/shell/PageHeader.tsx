@@ -177,6 +177,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Option[]; form: { search_key: string; search_type: string; search_word: string } }) {
   // 입력 중에는 내 값을 보이고, 입력칸을 벗어나면 ERP 값(초기화 등)을 따라간다.
   const [word, setWord] = useState(form.search_word)
+  const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(false)
   useEffect(() => {
     if (!focused) setWord(form.search_word)
@@ -189,21 +190,32 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
     <div className="mt-1 flex items-center gap-2 px-5">
       {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" />}
       <SimpleSelect value={form.search_type} options={MATCH_TYPES} onChange={(v) => search.set({ search_type: v })} aria-label="일치 방식" />
-      <input
-        value={word}
-        onChange={(e) => {
-          setWord(e.target.value)
-          search.set({ search_word: e.target.value })
-        }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) submit()
-        }}
-        placeholder="검색어 입력"
-        aria-label="검색어"
-        className={cn(fieldClass, "h-8 min-w-0 flex-1 px-3")}
-      />
+      <div className="relative min-w-0 flex-1">
+        <input
+          ref={input}
+          value={word}
+          onChange={(e) => {
+            setWord(e.target.value)
+            search.set({ search_word: e.target.value })
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) submit()
+          }}
+          placeholder="검색어 입력"
+          aria-label="검색어"
+          className={cn(fieldClass, "h-8 w-full pl-3 pr-9")}
+        />
+        {word && <button type="button" aria-label="검색어 지우기" title="검색어 지우기"
+          className="absolute inset-y-0 right-0 grid w-8 cursor-pointer place-items-center text-muted-foreground hover:text-foreground"
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => {
+            setWord("")
+            search.set({ search_word: "" })
+            input.current?.focus()
+          }}><X className="size-4" /></button>}
+      </div>
       <Button className="w-24" onClick={submit}>
         <Search /> 검색
       </Button>

@@ -54,6 +54,7 @@ interface Ctx {
   grid: ErpGrid
   row: ErpRow
   col: string
+  match?: RegExp
   badgeImgOn: boolean
   /** 쇼핑몰 칸: 글자 속 「#법인」을 법인 칩으로 바꾼다. */
   corp?: string
@@ -98,6 +99,11 @@ function safeSrc(src: string): boolean {
   return !!src && !/[{}]/.test(src) && /^(https:\/\/|\/|assets\/)/.test(src)
 }
 
+export function highlight(text: string, match?: RegExp) {
+  if (!match || !match.test(text)) return text
+  return text.split(match).map((part, i) => i % 2 ? <strong key={i} className="font-bold">{part}</strong> : part)
+}
+
 function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {
   return nodes.map((n, i) => {
     const key = `${prefix}${i}`
@@ -106,7 +112,7 @@ function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {
       const t = cleanText(interpolate(n.v, ctx))
       const tag = ctx.corp ? `#${ctx.corp}` : ""
       const at = tag ? t.indexOf(tag) : -1
-      if (at < 0) return t
+      if (at < 0) return <Fragment key={key}>{highlight(t, ctx.match)}</Fragment>
       return (
         <Fragment key={key}>
           {t.slice(0, at)}
@@ -125,7 +131,7 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
   const tone = toneOf(classes)
   const children: ReactNode[] =
     n.attrs["ng-bind"] !== undefined
-      ? [cleanText(String(grid.evaluate(n.attrs["ng-bind"], row) ?? ""))]
+      ? [highlight(cleanText(String(grid.evaluate(n.attrs["ng-bind"], row) ?? "")), ctx.match)]
       : renderNodes(n.children, ctx, `${key}.`)
   const title = n.attrs["uib-tooltip"] ? interpolate(n.attrs["uib-tooltip"], ctx) : n.attrs.title
 
@@ -239,7 +245,7 @@ function MemoMark({ row }: { row: ErpRow }) {
   )
 }
 
-export function CellContent({ grid, row, col }: { grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
+export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
   if (col.key === "shop_name") {
@@ -248,16 +254,16 @@ export function CellContent({ grid, row, col }: { grid: ErpGrid; row: ErpRow; co
     if (corp) {
       const nodes = tpl === null ? null : parseTemplate(tpl)
       const text = nodes ? grid.interpolate(textOf(nodes), row) : grid.plainValue(row, col)
-      if (nodes && text.includes(`#${corp}`)) return <>{renderNodes(nodes, { grid, row, col: col.key, badgeImgOn, corp }, "")}</>
+      if (nodes && text.includes(`#${corp}`)) return <>{renderNodes(nodes, { grid, row, col: col.key, match, badgeImgOn, corp }, "")}</>
       return (
         <>
-          {nodes ? renderNodes(nodes, { grid, row, col: col.key, badgeImgOn }, "") : cleanText(text)} <CorpChip corp={corp} className="mr-1" />
+          {nodes ? renderNodes(nodes, { grid, row, col: col.key, match, badgeImgOn }, "") : highlight(cleanText(text), match)} <CorpChip corp={corp} className="mr-1" />
           {alias}
         </>
       )
     }
   }
-  const body = tpl === null ? cleanText(grid.plainValue(row, col)) : renderNodes(parseTemplate(tpl), { grid, row, col: col.key, badgeImgOn }, "")
+  const body = tpl === null ? highlight(cleanText(grid.plainValue(row, col)), match) : renderNodes(parseTemplate(tpl), { grid, row, col: col.key, match, badgeImgOn }, "")
   if (col.key === "shop_sale_name" && grid.isOrderList && Number(row.entity.memo_yn) > 0) {
     // 긴 상품명이 잘려도 메모 표시는 늘 보이게 한다.
     return (
