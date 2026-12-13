@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>선택 작업 줄 시안</title>
+<style>
+@font-face{font-family:'Pretendard Variable';font-weight:45 920;src:url(../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations')}
+:root{--fg:#18181b;--muted:#f4f4f5;--mfg:#71717a;--sub:#a1a1aa;--border:#e4e4e7;--field:#f4f4f5;--fieldh:#e4e4e7;--brand:#3b82f6;--warnfg:#b45309;--warnbg:#fffbeb;--warnline:#fde68a;--infobg:#eff6ff;--infofg:#1d4ed8;--infoline:#bfdbfe;--rowalt:#fafafa;--danger:#dc2626}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;color:var(--fg);background:#f4f4f5;font-size:13px;line-height:18px;-webkit-font-smoothing:antialiased;padding:28px 28px 80px}
+h1{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.02em}
+.lead{color:var(--mfg);margin-top:4px;font-size:14px;line-height:20px;max-width:900px}
+h2{font-size:15px;line-height:22px;font-weight:700;letter-spacing:-.02em;margin:32px 0 4px}
+h2 small{font-weight:500;color:var(--mfg);font-size:13px;margin-left:8px}
+.note{color:var(--mfg);font-size:13px;margin-bottom:10px;max-width:980px}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ico.s{width:14px;height:14px}
+
+/* 화면 틀 */
+.screen{display:flex;background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;width:1240px}
+.rail{width:64px;background:#18181b;display:flex;flex-direction:column;align-items:center;gap:14px;padding:12px 8px}
+.rail i{display:flex;flex-direction:column;align-items:center;gap:3px;font-style:normal;font-size:11px;font-weight:600;color:#a1a1aa;width:48px;padding:6px 0;border-radius:8px}
+.rail i.on{background:#000;color:#fff}
+.rail i b{width:18px;height:18px;border-radius:5px;border:1.75px solid currentColor;opacity:.9}
+.main{flex:1;min-width:0;background:#fff}
+.hd{padding:0 20px}
+.row{display:flex;align-items:center;gap:8px}
+.t1{height:48px;justify-content:space-between}
+.title{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.02em;display:flex;gap:8px;align-items:center}
+.title em{font-style:normal;color:var(--brand)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:6px;font:500 14px/20px inherit;font-family:inherit;letter-spacing:-.01em;white-space:nowrap;border:1px solid transparent;background:none;color:var(--fg)}
+.btn.sm{height:28px;padding:0 10px;font-size:13px;gap:5px}
+.btn.pri{background:#18181b;color:#fff}
+.btn.out{background:#fff;border-color:var(--border)}
+.btn.gh{color:var(--fg)}
+.btn.gh.mut{color:var(--mfg)}
+.btn.on{background:var(--muted)}
+.btn.icon{width:28px;padding:0;justify-content:center}
+.btn[disabled]{opacity:.45}
+.btn .chev{width:13px;height:13px;color:var(--sub)}
+.in{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:6px;background:var(--field);font-size:14px;letter-spacing:-.01em;white-space:nowrap}
+.in.ph{color:var(--sub)}
+.in .chev{width:14px;height:14px;color:var(--mfg)}
+.seg{display:inline-flex;align-items:center;height:32px;padding:2px;border-radius:6px;background:var(--field);gap:2px}
+.seg b{font-weight:500;font-size:13px;height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border-radius:5px;color:var(--mfg)}
+.seg b.on{background:#fff;color:var(--fg);font-weight:600;outline:1px solid var(--border);outline-offset:-1px}
+.seg b i{font-style:normal;font-variant-numeric:tabular-nums;color:var(--sub);font-weight:500}
+.seg b i.w{color:var(--warnfg)}
+.hr{height:1px;background:var(--border);margin-top:16px}
+.body{padding:12px 20px 16px;display:flex;gap:12px}
+.card{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;position:relative}
+.panel{width:280px;border:1px solid var(--border);border-radius:8px;padding:12px;color:var(--mfg)}
+.panel p{font-weight:600;color:var(--fg);margin-bottom:8px}
+
+/* 선택 작업 줄 */
+.bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:48px;padding:8px 10px 8px 12px;border-bottom:1px solid var(--border)}
+.bar.sel{background:var(--infobg)}
+.count{display:flex;align-items:center;gap:6px;margin-right:6px;white-space:nowrap;color:var(--mfg)}
+.count b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.bar.sel .count b{color:var(--infofg)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 10px;border-radius:6px;background:#fff;border:1px solid var(--infoline);color:var(--infofg);font-weight:600}
+.chip .x{width:20px;height:20px;display:grid;place-items:center;border-radius:4px;color:var(--infofg)}
+.vsep{width:1px;height:18px;background:var(--border);margin:0 4px}
+.bar.sel .vsep{background:var(--infoline)}
+.sp{flex:1}
+.hint{color:var(--sub);font-size:12px;margin-left:2px;white-space:nowrap}
+
+/* 표 */
+table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+th{height:36px;background:var(--rowalt);border-bottom:1px solid var(--border);text-align:left;padding:0 8px;font-size:12px;font-weight:600;color:var(--mfg)}
+td{height:34px;border-bottom:1px solid var(--border);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr.sel td{background:var(--infobg)}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.cb{width:16px;height:16px;border:1px solid #d4d4d8;border-radius:4px;display:inline-grid;place-items:center;background:#fff;vertical-align:middle}
+.cb.on{background:#18181b;border-color:#18181b}
+.cb.on:after{content:'';width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.cb.mid{background:#18181b;border-color:#18181b}
+.cb.mid:after{content:'';width:8px;height:2px;background:#fff}
+.bd{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;border:1px solid;font-size:11px;font-weight:500}
+.bd.w{border-color:var(--warnline);background:var(--warnbg);color:var(--warnfg)}
+.bd.i{border-color:var(--infoline);background:var(--infobg);color:var(--infofg)}
+.tb{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--border);font-size:12px;font-weight:500;background:#fff}
+.tb.w{border-color:var(--warnline);background:var(--warnbg);color:var(--warnfg)}
+
+/* 메뉴 */
+.menu{position:absolute;z-index:5;background:#fff;border:1px solid var(--border);border-radius:8px;padding:4px;width:300px}
+.menu .lb{height:28px;display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--mfg);font-weight:500}
+.menu .it{display:flex;flex-direction:column;justify-content:center;min-height:32px;padding:6px 8px;border-radius:6px;font-size:14px;letter-spacing:-.01em}
+.menu .it small{font-size:11px;line-height:16px;color:var(--mfg);letter-spacing:0;margin-top:1px}
+.menu .it.hl{background:var(--muted)}
+.menu .it.dis{opacity:.45}
+.menu .it.red{color:var(--danger)}
+.menu .it .k{display:flex;align-items:center;gap:8px}
+.menu .it .k span+span{margin-left:auto;font-size:11px;color:var(--sub)}
+.menu hr{border:0;border-top:1px solid var(--border);margin:4px -4px}
+.frame{position:relative;width:1240px;background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;padding:12px}
+.frame .card{min-height:250px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:#18181b;color:#fff;margin-right:6px;vertical-align:1px}
+table.cmp{border-collapse:collapse;width:1240px;background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:8px}
+table.cmp th,table.cmp td{height:auto;white-space:normal;padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top;font-size:13px}
+table.cmp th{background:var(--rowalt)}
+</style>
+</head>
+<body>
+<h1>선택 작업 줄 시안</h1>
+<p class="lead">선택한 주문에 하는 일은 표 바로 위 한 줄에서, 걸러 보기는 상태 탭에서, 관리·설정은 「관리」 메뉴에서. 가짜 주문 데이터입니다.</p>
+
+<h2><span class="tag">1</span>전체 화면 · 주문을 고르기 전 <small>상태 탭 줄에는 탭만 남고, 작업 버튼은 흐리게 보입니다</small></h2>
+<div class="screen">
+<div class="rail"><i class="on"><b></b>주문</i><i><b></b>문의</i><i><b></b>재고</i><i><b></b>상품</i><i><b></b>통계</i><i><b></b>정산</i></div>
+<div class="main">
+ <div class="hd">
+  <div class="row t1"><div class="row"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="title">신규 주문 <em>128</em></span></div>
+   <div class="row"><button class="btn out"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>직접입력<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button class="btn out"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7l3-2.7M21 21v-5h-5"/></svg>주문 동기화</button><button class="btn pri"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>주문수집</button></div></div>
+  <div class="row" style="margin-top:4px"><span class="in">전체 <svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in">부분일치 <svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in ph" style="flex:1">검색어 입력</span><button class="btn pri" style="width:96px;justify-content:center"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>검색</button></div>
+  <div class="row" style="margin-top:8px;justify-content:space-between"><div class="row"><span class="in">주문 수집일 <svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>2026.11.08 ~ 2026.12.08</span><span class="seg"><b>오늘</b><b>어제</b><b>1주</b><b class="on">1개월</b><b>3개월</b><b>1년</b><b>전체</b></span></div><div class="row"><button class="btn gh"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>상세검색</button><button class="btn gh"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>조건 초기화</button></div></div>
+ </div>
+ <div class="hr"></div>
+ <div class="hd" style="padding-top:12px"><span class="seg"><b class="on">전체 <i>128</i></b><b>신규주문 <i>87</i></b><b>오늘수집 <i>12</i></b><b>주문보류 <i class="w">3</i></b></span></div>
+ <div class="body"><div class="card"><div class="bar">
+  <span class="count">주문 <b>128</b>건 · 합포장 <b>96</b></span><span class="vsep"></span>
+  <button class="btn sm pri" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>출고지시</button>
+  <button class="btn sm out" disabled><svg class="ico s" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>주문보류</button>
+  <button class="btn sm out" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>SKU상품매칭</button>
+  <span class="vsep"></span>
+  <button class="btn sm gh" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>처리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>편집<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>연락<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5M12 13l-4 5"/></svg>엑셀</button>
+  <span class="sp"></span>
+  <button class="btn sm gh mut"><svg class="ico s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>관리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="vsep"></span>
+  <button class="btn sm gh mut icon" title="데이터 정렬"><svg class="ico s" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button>
+  <button class="btn sm gh mut icon" title="노출항목설정"><svg class="ico s" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></button>
+  <button class="btn sm gh mut icon" title="원래 표"><svg class="ico s" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+</div><table><tr><th style="width:36px"><span class="cb"></span></th><th style="width:150px">도구</th><th style="width:140px">주문수집일</th><th style="width:90px">수령자명</th><th style="width:70px">배송방법</th><th>쇼핑몰 상품명</th><th style="width:110px">상태</th></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 14:17</td><td>김*수</td><td>택배</td><td>무선 키보드 MK200 블랙</td><td><span class="bd w">주문보류</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:52</td><td>이*영</td><td>택배</td><td>USB-C 허브 7in1</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:40</td><td>박*준</td><td>택배</td><td>노트북 거치대 알루미늄</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 12:05</td><td>최*아</td><td>퀵</td><td>27인치 모니터암</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 11:48</td><td>정*호</td><td>택배</td><td>무선 마우스 그레이</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 10:31</td><td>한*비</td><td>택배</td><td>기계식 키보드 갈축</td><td><span class="bd i">신규주문</span></td></tr></table></div><div class="panel"><p>주문 상세</p>표에서 주문을 누르면 처리에 필요한 정보와 메모가 여기에 나옵니다.</div></div>
+</div></div>
+
+<h2><span class="tag">2</span>주문 3건을 골랐을 때 <small>줄이 파랗게 바뀌고 선택 수·해제가 앞에 붙습니다. 자주 쓰는 처리는 바로 버튼으로</small></h2>
+<div class="frame"><div class="card"><div class="bar sel">
+  <span class="chip">3건 선택 · 합포장 2<span class="x"><svg class="ico s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></span></span>
+  <button class="btn sm pri"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>출고지시</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>주문보류</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>SKU상품매칭</button>
+  <span class="vsep"></span>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>처리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>편집<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>연락<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5M12 13l-4 5"/></svg>엑셀</button>
+  <span class="sp"></span>
+  <button class="btn sm gh mut"><svg class="ico s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>관리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="vsep"></span>
+  <button class="btn sm gh mut icon" title="데이터 정렬"><svg class="ico s" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button>
+  <button class="btn sm gh mut icon" title="노출항목설정"><svg class="ico s" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></button>
+  <button class="btn sm gh mut icon" title="원래 표"><svg class="ico s" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+</div><table><tr><th style="width:36px"><span class="cb mid"></span></th><th style="width:150px">도구</th><th style="width:140px">주문수집일</th><th style="width:90px">수령자명</th><th style="width:70px">배송방법</th><th>쇼핑몰 상품명</th><th style="width:110px">상태</th></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 14:17</td><td>김*수</td><td>택배</td><td>무선 키보드 MK200 블랙</td><td><span class="bd w">주문보류</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:52</td><td>이*영</td><td>택배</td><td>USB-C 허브 7in1</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:40</td><td>박*준</td><td>택배</td><td>노트북 거치대 알루미늄</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 12:05</td><td>최*아</td><td>퀵</td><td>27인치 모니터암</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 11:48</td><td>정*호</td><td>택배</td><td>무선 마우스 그레이</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 10:31</td><td>한*비</td><td>택배</td><td>기계식 키보드 갈축</td><td><span class="bd i">신규주문</span></td></tr></table></div></div>
+
+<h2><span class="tag">3</span>「처리 ▾」를 열었을 때 <small>ERP에 도움말이 있는 항목은 아래에 설명을 붙입니다. 지금 탭에서 안 되는 처리는 ERP처럼 빠집니다</small></h2>
+<div class="frame" style="height:460px"><div class="card"><div class="bar sel">
+  <span class="chip">3건 선택 · 합포장 2<span class="x"><svg class="ico s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></span></span>
+  <button class="btn sm pri"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>출고지시</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>주문보류</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>SKU상품매칭</button>
+  <span class="vsep"></span>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>처리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>편집<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>연락<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5M12 13l-4 5"/></svg>엑셀</button>
+  <span class="sp"></span>
+  <button class="btn sm gh mut"><svg class="ico s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>관리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="vsep"></span>
+  <button class="btn sm gh mut icon" title="데이터 정렬"><svg class="ico s" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button>
+  <button class="btn sm gh mut icon" title="노출항목설정"><svg class="ico s" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></button>
+  <button class="btn sm gh mut icon" title="원래 표"><svg class="ico s" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+</div><table><tr><th style="width:36px"><span class="cb mid"></span></th><th style="width:150px">도구</th><th style="width:140px">주문수집일</th><th style="width:90px">수령자명</th><th style="width:70px">배송방법</th><th>쇼핑몰 상품명</th><th style="width:110px">상태</th></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 14:17</td><td>김*수</td><td>택배</td><td>무선 키보드 MK200 블랙</td><td><span class="bd w">주문보류</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:52</td><td>이*영</td><td>택배</td><td>USB-C 허브 7in1</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:40</td><td>박*준</td><td>택배</td><td>노트북 거치대 알루미늄</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 12:05</td><td>최*아</td><td>퀵</td><td>27인치 모니터암</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 11:48</td><td>정*호</td><td>택배</td><td>무선 마우스 그레이</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 10:31</td><td>한*비</td><td>택배</td><td>기계식 키보드 갈축</td><td><span class="bd i">신규주문</span></td></tr></table>
+  <div class="menu" style="left:452px;top:44px">
+    <div class="lb">상태 처리</div>
+    <div class="it hl"><div class="k"><span>발주서 발송</span></div></div>
+    <div class="it"><div class="k"><span>배송지연전송</span></div></div>
+    <div class="it"><div class="k"><span>배송일 변경</span></div><small>스마트스토어 희망일배송 주문의 배송희망일을 바꿉니다</small></div>
+    <hr>
+    <div class="lb">배송·상품</div>
+    <div class="it"><div class="k"><span>배송처 지정</span><span>▸</span></div></div>
+    <div class="it"><div class="k"><span>SKU상품매칭</span></div></div>
+  </div>
+</div></div>
+
+<h2><span class="tag">4</span>「편집 ▾」 · 「연락 ▾」 <small>주문 자체를 바꾸는 일과 고객에게 보내는 일을 나눕니다</small></h2>
+<div class="frame" style="height:540px"><div class="card"><div class="bar sel">
+  <span class="chip">3건 선택 · 합포장 2<span class="x"><svg class="ico s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></span></span>
+  <button class="btn sm pri"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>출고지시</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>주문보류</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>SKU상품매칭</button>
+  <span class="vsep"></span>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>처리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>편집<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>연락<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5M12 13l-4 5"/></svg>엑셀</button>
+  <span class="sp"></span>
+  <button class="btn sm gh mut"><svg class="ico s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>관리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="vsep"></span>
+  <button class="btn sm gh mut icon" title="데이터 정렬"><svg class="ico s" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button>
+  <button class="btn sm gh mut icon" title="노출항목설정"><svg class="ico s" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></button>
+  <button class="btn sm gh mut icon" title="원래 표"><svg class="ico s" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+</div><table><tr><th style="width:36px"><span class="cb mid"></span></th><th style="width:150px">도구</th><th style="width:140px">주문수집일</th><th style="width:90px">수령자명</th><th style="width:70px">배송방법</th><th>쇼핑몰 상품명</th><th style="width:110px">상태</th></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 14:17</td><td>김*수</td><td>택배</td><td>무선 키보드 MK200 블랙</td><td><span class="bd w">주문보류</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:52</td><td>이*영</td><td>택배</td><td>USB-C 허브 7in1</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:40</td><td>박*준</td><td>택배</td><td>노트북 거치대 알루미늄</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 12:05</td><td>최*아</td><td>퀵</td><td>27인치 모니터암</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 11:48</td><td>정*호</td><td>택배</td><td>무선 마우스 그레이</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 10:31</td><td>한*비</td><td>택배</td><td>기계식 키보드 갈축</td><td><span class="bd i">신규주문</span></td></tr></table>
+  <div class="menu" style="left:520px;top:44px;width:280px">
+    <div class="lb">주문</div>
+    <div class="it"><div class="k"><span>주문복사</span></div></div>
+    <div class="it"><div class="k"><span>합포장</span></div></div>
+    <div class="it hl"><div class="k"><span>분할</span><span>▸ 묶음·선택·상세·수량</span></div></div>
+    <hr>
+    <div class="lb">금액·사은품</div>
+    <div class="it"><div class="k"><span>판매금액 복구</span></div><small>판매금액 관리 규칙 적용 전 금액으로 되돌립니다</small></div>
+    <div class="it"><div class="k"><span>사은품 선택 분배</span></div></div>
+    <div class="it"><div class="k"><span>사은품 선택 삭제</span></div></div>
+    <hr>
+    <div class="it"><div class="k"><span>ERP 수정 모드</span></div><small>표에서 바로 고칠 수 없는 항목을 고칠 때</small></div>
+    <div class="it red"><div class="k"><span>주문삭제</span></div></div>
+  </div>
+  <div class="menu" style="left:820px;top:44px;width:220px">
+    <div class="it hl"><div class="k"><span>SMS 발송</span></div></div>
+    <div class="it"><div class="k"><span>알림톡 발송</span></div></div>
+    <div class="it"><div class="k"><span>알림톡 그룹 회원 추가</span></div></div>
+  </div>
+</div></div>
+
+<h2><span class="tag">5</span>「관리 ▾」 <small>선택과 상관없는 규칙·설정. 선택 작업과 떨어뜨려 오른쪽에</small></h2>
+<div class="frame" style="height:380px"><div class="card"><div class="bar">
+  <span class="count">주문 <b>128</b>건 · 합포장 <b>96</b></span><span class="hint">주문을 고르면 작업할 수 있습니다</span><span class="vsep"></span>
+  <button class="btn sm pri" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>출고지시</button>
+  <button class="btn sm out" disabled><svg class="ico s" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>주문보류</button>
+  <button class="btn sm out" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>SKU상품매칭</button>
+  <span class="vsep"></span>
+  <button class="btn sm gh" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>처리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>편집<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh" disabled><svg class="ico s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>연락<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5M12 13l-4 5"/></svg>엑셀</button>
+  <span class="sp"></span>
+  <button class="btn sm gh mut"><svg class="ico s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>관리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="vsep"></span>
+  <button class="btn sm gh mut icon" title="데이터 정렬"><svg class="ico s" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button>
+  <button class="btn sm gh mut icon" title="노출항목설정"><svg class="ico s" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></button>
+  <button class="btn sm gh mut icon" title="원래 표"><svg class="ico s" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+</div><table><tr><th style="width:36px"><span class="cb"></span></th><th style="width:150px">도구</th><th style="width:140px">주문수집일</th><th style="width:90px">수령자명</th><th style="width:70px">배송방법</th><th>쇼핑몰 상품명</th><th style="width:110px">상태</th></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 14:17</td><td>김*수</td><td>택배</td><td>무선 키보드 MK200 블랙</td><td><span class="bd w">주문보류</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:52</td><td>이*영</td><td>택배</td><td>USB-C 허브 7in1</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:40</td><td>박*준</td><td>택배</td><td>노트북 거치대 알루미늄</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 12:05</td><td>최*아</td><td>퀵</td><td>27인치 모니터암</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 11:48</td><td>정*호</td><td>택배</td><td>무선 마우스 그레이</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 10:31</td><td>한*비</td><td>택배</td><td>기계식 키보드 갈축</td><td><span class="bd i">신규주문</span></td></tr></table>
+  <div class="menu" style="left:auto;right:76px;top:44px;width:290px">
+    <div class="lb">규칙</div>
+    <div class="it"><div class="k"><span>판매금액 관리</span></div></div>
+    <div class="it"><div class="k"><span>상품명 관리</span></div></div>
+    <div class="it"><div class="k"><span>사용자태그 관리</span></div></div>
+    <div class="it hl"><div class="k"><span>사은품 전체 분배</span></div><small>규칙을 바꾼 뒤 모든 주문에 다시 적용할 때</small></div>
+    <hr>
+    <div class="it"><div class="k"><span>중복의심 주문 설정</span></div></div>
+  </div>
+</div></div>
+
+<h2><span class="tag">6</span>행 우클릭 메뉴 <small>위 줄과 같은 묶음·순서</small></h2>
+<div class="frame" style="height:470px"><div class="card"><div class="bar sel">
+  <span class="chip">3건 선택 · 합포장 2<span class="x"><svg class="ico s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></span></span>
+  <button class="btn sm pri"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"/></svg>출고지시</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>주문보류</button>
+  <button class="btn sm out"><svg class="ico s" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>SKU상품매칭</button>
+  <span class="vsep"></span>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>처리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>편집<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>연락<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button class="btn sm gh"><svg class="ico s" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5M12 13l-4 5"/></svg>엑셀</button>
+  <span class="sp"></span>
+  <button class="btn sm gh mut"><svg class="ico s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>관리<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <span class="vsep"></span>
+  <button class="btn sm gh mut icon" title="데이터 정렬"><svg class="ico s" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button>
+  <button class="btn sm gh mut icon" title="노출항목설정"><svg class="ico s" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></svg></button>
+  <button class="btn sm gh mut icon" title="원래 표"><svg class="ico s" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+</div><table><tr><th style="width:36px"><span class="cb mid"></span></th><th style="width:150px">도구</th><th style="width:140px">주문수집일</th><th style="width:90px">수령자명</th><th style="width:70px">배송방법</th><th>쇼핑몰 상품명</th><th style="width:110px">상태</th></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 14:17</td><td>김*수</td><td>택배</td><td>무선 키보드 MK200 블랙</td><td><span class="bd w">주문보류</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:52</td><td>이*영</td><td>택배</td><td>USB-C 허브 7in1</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 13:40</td><td>박*준</td><td>택배</td><td>노트북 거치대 알루미늄</td><td><span class="bd i">신규주문</span></td></tr><tr class="sel"><td><span class="cb on"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 12:05</td><td>최*아</td><td>퀵</td><td>27인치 모니터암</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 11:48</td><td>정*호</td><td>택배</td><td>무선 마우스 그레이</td><td><span class="bd i">신규주문</span></td></tr><tr class=""><td><span class="cb"></span></td><td><span class="tb">상세</span> <span class="tb w">메모</span></td><td>2026-12-07 10:31</td><td>한*비</td><td>택배</td><td>기계식 키보드 갈축</td><td><span class="bd i">신규주문</span></td></tr></table>
+  <div class="menu" style="left:330px;top:126px;width:250px">
+    <div class="lb">3건에 적용 · 화면 밖 0건</div>
+    <div class="it"><div class="k"><span>출고지시</span></div></div>
+    <div class="it"><div class="k"><span>주문보류</span></div></div>
+    <div class="it hl"><div class="k"><span>처리</span><span>▸</span></div></div>
+    <div class="it"><div class="k"><span>편집</span><span>▸</span></div></div>
+    <div class="it"><div class="k"><span>연락</span><span>▸</span></div></div>
+    <hr>
+    <div class="it"><div class="k"><span>상태 수동변경</span><span>▸</span></div></div>
+    <div class="it"><div class="k"><span>이 행만 선택</span></div></div>
+  </div>
+</div></div>
+
+<h2>지금과 비교</h2>
+<table class="cmp">
+  <tr><th style="width:170px">기능</th><th style="width:430px">지금</th><th>시안</th></tr>
+  <tr><td>출고지시·주문보류·SKU상품매칭</td><td>상태 탭 줄 오른쪽 버튼 (탭마다 위치가 바뀜)</td><td>선택 작업 줄 앞쪽 버튼 (주 버튼은 출고지시 하나)</td></tr>
+  <tr><td>발주서 발송·배송지연전송·배송일 변경·배송처 일괄지정</td><td>상태 탭 줄 버튼, 도구 줄 오른쪽</td><td>처리 ▾</td></tr>
+  <tr><td>주문복사·분할·합포장·삭제·금액 복구·사은품 선택 분배/삭제</td><td>작업 ▾, 규칙 사은품 ▾</td><td>편집 ▾ (분할 4종은 하위 메뉴, 삭제는 맨 아래 빨간 글씨)</td></tr>
+  <tr><td>SMS·알림톡</td><td>작업 ▾ 아래쪽</td><td>연락 ▾</td></tr>
+  <tr><td>통합 엑셀 다운</td><td>엑셀 ▾ (항목 1개)</td><td>엑셀 버튼 (항목이 하나라 바로 실행)</td></tr>
+  <tr><td>판매금액·상품명·태그 관리, 사은품 전체 분배, 중복의심 주문</td><td>추가 기능 ▾, 규칙 사은품 ▾, 상태 탭 줄</td><td>관리 ▾ (오른쪽, 선택과 분리)</td></tr>
+  <tr><td>데이터 정렬·노출항목설정</td><td>도구 줄 오른쪽 글자 버튼</td><td>오른쪽 끝 아이콘 버튼</td></tr>
+</table>
+</body>
+</html>
