@@ -1,4 +1,4 @@
-import { expandableBundles } from "@/bridge/bundle-products"
+import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
@@ -387,8 +387,12 @@ export function OrderTable({
   const word = String(query?.search_word ?? "").trim()
   const match = useMemo(() => word ? new RegExp("(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined, [word])
   const [expanded, setExpanded] = useState(new Map<string, BundleResult>())
+  const [openGroups, setOpenGroups] = useState(new Set<string>())
+  const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows) : null, [grid, snap.rows])
+  const displayRows = useMemo(() => grouped ? visibleOrders(grouped.ordered, openGroups) : snap.rows, [grouped, openGroups, snap.rows])
   const requests = useRef(new Map<string, symbol>())
   useLayoutEffect(() => {
+    setOpenGroups(prev => prev.size ? new Set() : prev)
     setExpanded(prev => prev.size ? new Map() : prev)
     return () => requests.current.clear()
   }, [grid, grid.resultData, query, snap.page, snap.loading])
@@ -449,7 +453,7 @@ export function OrderTable({
   const centerKeys = useMemo(() => shownColumns.filter((c) => !c.pinned).map((c) => c.key), [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const table = useReactTable({
-    data: snap.rows,
+    data: displayRows,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getRowId: (r) => r.uid,
@@ -538,25 +542,34 @@ export function OrderTable({
     return out
   }, [rows])
   const bundleIds = useMemo(
-    () => query ? expandableBundles(snap.rows) : snap.rows.map(() => ""),
-    [snap.rows, query],
+    () => {
+      const remote = query ? expandableBundles(snap.rows) : []
+      const ids = new Map(snap.rows.map((row, i) => [row.uid, remote[i] ?? ""]))
+      return displayRows.map(row => {
+        const id = String(row.entity.bundle_no ?? "")
+        const local = grouped?.groups.get(id)
+        if (local && local.length > 1) return local[0] === row ? id : ""
+        return ids.get(row.uid) ?? ""
+      })
+    },
+    [snap.rows, displayRows, grouped, query],
   )
   const heights = useMemo(() => {
     let y = 0
     return bundleIds.map(id => {
-      const height = ROW_H + (expanded.has(id) ? EXTRA_H : 0)
+      const height = ROW_H + (expanded.has(id) && !openGroups.has(id) ? EXTRA_H : 0)
       const top = y
       y += height
       return { top, height }
     })
-  }, [bundleIds, expanded])
+  }, [bundleIds, expanded, openGroups])
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: i => heights[i].height,
     overscan: 12,
   })
-  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, grid.resultData])
+  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, openGroups, grid.resultData])
   const items = virtualizer.getVirtualItems()
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
@@ -592,9 +605,10 @@ export function OrderTable({
       const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 36
       const top = el.scrollTop
       const bottom = top + el.clientHeight - headH
-      after.rows.forEach((r, i) => {
+      const positions = new Map(displayRows.map((row, i) => [row.uid, heights[i].top]))
+      after.rows.forEach(r => {
         if (!r.isSelected) return
-        const y = heights[i]?.top ?? i * ROW_H
+        const y = positions.get(r.uid) ?? -ROW_H
         if (y < top || y + ROW_H > bottom) offscreen++
       })
     }
@@ -631,7 +645,7 @@ export function OrderTable({
       setFocus(null)
       setInlineEditing(false)
     }
-  }, [snap]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [snap, displayRows]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 잠깐 보이는 안내(고칠 수 없는 이유)
   useEffect(() => {
@@ -862,7 +876,11 @@ export function OrderTable({
               const bundleEven = /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
-              const extra = expanded.get(bundle)
+              const local = grouped?.groups.get(bundle)
+              const hasLocal = !!local && local.length > 1
+              const extra = hasLocal ? undefined : expanded.get(bundle)
+              const opened = hasLocal ? openGroups.has(bundle) : !!extra
+              const partial = hasLocal && local.some(r => r.isSelected) && !local.every(r => r.isSelected)
               const cells = row.getVisibleCells()
               return (
                 <Fragment key={row.id}>
@@ -918,15 +936,24 @@ export function OrderTable({
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
                             {bundle && <button type="button" aria-label="함께 배송되는 상품" title="함께 배송되는 상품 확인"
-                              aria-expanded={!!extra}
+                              aria-expanded={opened}
                               className="absolute right-0 grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
-                              onClick={e => { e.stopPropagation(); toggleBundle(bundle) }}
+                              onClick={e => {
+                                e.stopPropagation()
+                                if (!hasLocal) return toggleBundle(bundle)
+                                setOpenGroups(prev => {
+                                  const next = new Set(prev)
+                                  if (next.has(bundle)) next.delete(bundle)
+                                  else next.add(bundle)
+                                  return next
+                                })
+                              }}
                               onKeyDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-                              <ChevronRight className={cn("size-4", extra && "rotate-90")} />
+                              <ChevronRight className={cn("size-4", opened && "rotate-90")} />
                             </button>}
                             <Checkbox
                               aria-label="행 선택"
-                              checked={selected}
+                              checked={partial ? "indeterminate" : selected}
                               tabIndex={-1}
                               onClick={(e) => e.stopPropagation()}
                               onCheckedChange={() => {

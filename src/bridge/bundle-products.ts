@@ -1,3 +1,24 @@
+/** 같은 묶음은 첫 행 위치에 모은다. 접기는 표시만 바꾸며 ERP 행과 선택은 보존한다. */
+export function groupOrders<T extends { entity: Record<string, unknown> }>(rows: readonly T[]) {
+  const groups = new Map<string, T[]>()
+  const ordered: T[][] = []
+  for (const row of rows) {
+    const id = String(row.entity.bundle_no ?? "")
+    const siblings = id && id !== "0" ? groups.get(id) : undefined
+    if (siblings) siblings.push(row)
+    else {
+      const group = [row]
+      ordered.push(group)
+      if (id && id !== "0") groups.set(id, group)
+    }
+  }
+  return { groups, ordered }
+}
+
+export function visibleOrders<T extends { entity: Record<string, unknown> }>(ordered: T[][], open: Set<string>) {
+  return ordered.flatMap(group => group.length === 1 || open.has(String(group[0].entity.bundle_no)) ? group : [group[0]])
+}
+
 /** multi_bundle_yn은 묶음 여부만 뜻한다. 페이지 안에 동료 행이 있으면 기존 묶음 표시를 쓴다. */
 export function expandableBundles(rows: readonly { entity: Record<string, unknown> }[]) {
   const seen = new Set<string>()

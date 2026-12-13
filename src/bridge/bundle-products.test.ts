@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { expandableBundles, otherProducts } from "./bundle-products"
+import { groupOrders, visibleOrders, expandableBundles, otherProducts } from "./bundle-products"
 
 const main = { uniq: 1, bundle_no: 33, shop_sale_name: "MK295", sale_cnt: 1 }
 const cover = { ...main, uniq: 2, shop_sale_name: "키스킨", sale_cnt: 2 }
@@ -23,4 +23,13 @@ test("한 행만 남은 합포장에만 펼치기를 제공한다", () => {
   assert.deepEqual(expandableBundles([row(33), row(33), row(33)]), ["", "", ""])
   assert.deepEqual(expandableBundles([row(33), row(44), row("33"), row(55, 0), row("")]), ["", "44", "", "", ""])
   assert.deepEqual(expandableBundles([row(33)]), ["33"])
+})
+
+test("합포장은 처음에 접고 펼쳐도 원본 순서와 선택을 바꾸지 않는다", () => {
+  const rows = [main, { ...main, bundle_no: 55 }, cover, { ...main, bundle_no: 0 }, { ...main, bundle_no: 0 }]
+    .map((entity, i) => ({entity, isSelected:i === 2}))
+  const { ordered } = groupOrders(rows)
+  assert.deepEqual(visibleOrders(ordered, new Set()), [rows[0], rows[1], rows[3], rows[4]])
+  assert.deepEqual(visibleOrders(ordered, new Set(["33"])), [rows[0], rows[2], rows[1], rows[3], rows[4]])
+  assert.equal(rows[2].isSelected, true)
 })
