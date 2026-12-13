@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { otherProducts } from "./bundle-products"
+import { expandableBundles, otherProducts } from "./bundle-products"
 
 const main = { uniq: 1, bundle_no: 33, shop_sale_name: "MK295", sale_cnt: 1 }
 const cover = { ...main, uniq: 2, shop_sale_name: "키스킨", sale_cnt: 2 }
@@ -16,4 +16,11 @@ test("다른 묶음, 잘린 결과, 기준 주문 누락은 실패 처리", asyn
   for (const response of [{ results: [main, { ...cover, bundle_no: 99 }] }, { results, recordsTotalCount: 3 }, { results: [cover] }, null]) {
     await assert.rejects(Promise.resolve().then(() => otherProducts(response, "33", visible)))
   }
+})
+
+test("한 행만 남은 합포장에만 펼치기를 제공한다", () => {
+  const row = (bundle_no: number | string, multi_bundle_yn = 1) => ({ entity: { bundle_no, multi_bundle_yn } })
+  assert.deepEqual(expandableBundles([row(33), row(33), row(33)]), ["", "", ""])
+  assert.deepEqual(expandableBundles([row(33), row(44), row("33"), row(55, 0), row("")]), ["", "44", "", "", ""])
+  assert.deepEqual(expandableBundles([row(33)]), ["33"])
 })

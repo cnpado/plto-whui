@@ -1,3 +1,18 @@
+/** multi_bundle_yn은 묶음 여부만 뜻한다. 페이지 안에 동료 행이 있으면 기존 묶음 표시를 쓴다. */
+export function expandableBundles(rows: readonly { entity: Record<string, unknown> }[]) {
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const { entity } of rows) {
+    const id = String(entity.bundle_no ?? "")
+    if (seen.has(id)) repeated.add(id)
+    seen.add(id)
+  }
+  return rows.map(({ entity }) => {
+    const id = String(entity.bundle_no ?? "")
+    return Number(entity.multi_bundle_yn) === 1 && !repeated.has(id) ? id : ""
+  })
+}
+
 type Product = { uniq: unknown; bundle_no: unknown; shop_sale_name?: string; prod_name?: string; sale_cnt?: number }
 
 /** 조회가 잘렸거나 다른 묶음이 섞이면 불완전한 상품 목록을 보여주지 않는다. */

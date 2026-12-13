@@ -1,3 +1,4 @@
+import { expandableBundles } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
@@ -536,16 +537,10 @@ export function OrderTable({
     }
     return out
   }, [rows])
-  const bundleIds = useMemo(() => {
-    const seen = new Set<string>()
-    return rows.map(r => {
-      const e = r.original.entity
-      const id = String(e.bundle_no ?? "")
-      if (!query || !id || Number(e.multi_bundle_yn) !== 1 || seen.has(id)) return ""
-      seen.add(id)
-      return id
-    })
-  }, [rows, query])
+  const bundleIds = useMemo(
+    () => query ? expandableBundles(snap.rows) : snap.rows.map(() => ""),
+    [snap.rows, query],
+  )
   const heights = useMemo(() => {
     let y = 0
     return bundleIds.map(id => {
@@ -982,7 +977,7 @@ export function OrderTable({
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
                       {extra === "loading" ? "불러오는 중…" : extra === "error" ?
                         <button type="button" className="underline" onClick={() => toggleBundle(bundle, true)}>조회 실패 · 다시 시도</button> :
-                        !extra.length ? "현재 조회 범위에서 추가 상품을 찾지 못했습니다." :
+                        !extra.length ? "합포장 주문입니다. 현재 조회 조건에서 다른 상품은 확인되지 않습니다." :
                         extra.map((product, i) => <div key={i} className="flex items-center gap-3">
                           <span className="truncate" title={product.name}>{product.name}</span>
                           <span className="shrink-0 tabular-nums">{product.qty}개</span>
