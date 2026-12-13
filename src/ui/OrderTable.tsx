@@ -2,7 +2,7 @@ import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-p
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -938,7 +938,7 @@ export function OrderTable({
                         ) : isSelect ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
-                            {bundle && <button type="button" aria-label="함께 배송되는 상품" title="함께 배송되는 상품 확인"
+                            {bundle && <button type="button" aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
                               aria-expanded={opened}
                               className="absolute right-0 grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
                               onClick={e => {
@@ -952,7 +952,7 @@ export function OrderTable({
                                 })
                               }}
                               onKeyDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-                              <ChevronRight className={cn("size-4", opened && "rotate-90")} />
+                              <ChevronDown className={cn("size-4", opened && "rotate-180")} />
                             </button>}
                             <Checkbox
                               aria-label="행 선택"
