@@ -1,5 +1,5 @@
 /** 같은 묶음은 첫 행 위치에 모은다. 접기는 표시만 바꾸며 ERP 행과 선택은 보존한다. */
-export function groupOrders<T extends { entity: Record<string, unknown> }>(rows: readonly T[]) {
+export function groupOrders<T extends { entity: Record<string, unknown> }>(rows: readonly T[], word = "", key = "", exact = false) {
   const groups = new Map<string, T[]>()
   const ordered: T[][] = []
   for (const row of rows) {
@@ -12,11 +12,26 @@ export function groupOrders<T extends { entity: Record<string, unknown> }>(rows:
       if (id && id !== "0") groups.set(id, group)
     }
   }
+  const needle = word.trim().toLowerCase()
+  if (needle) {
+    const fields = !key || key === "all"
+      ? ["shop_sale_name", "shop_opt_name", "prod_name", "attri", "sku_cd", "shop_sale_no", "shop_ord_no",
+          "order_name", "to_name", "order_id", "shop_opt_no", "c_sale_cd", "stock_cd", "set_cd", "deli_invoice"]
+      : key.split(",").map(field => field.trim())
+    const matches = (row: T) => fields.some(field => {
+      const value = String(row.entity[field] ?? "").toLowerCase()
+      return exact ? value === needle : value.includes(needle)
+    })
+    // 묶음 배열만 안정 정렬해 일치 행끼리, 나머지 행끼리의 ERP 순서를 보존한다.
+    for (const group of ordered) {
+      if (group.length > 1) group.sort((a, b) => Number(matches(b)) - Number(matches(a)))
+    }
+  }
   return { groups, ordered }
 }
 
-export function visibleOrders<T extends { entity: Record<string, unknown> }>(ordered: T[][], open: Set<string>) {
-  return ordered.flatMap(group => group.length === 1 || open.has(String(group[0].entity.bundle_no)) ? group : [group[0]])
+export function visibleOrders<T extends { entity: Record<string, unknown> }>(ordered: T[][], collapsed: Set<string>) {
+  return ordered.flatMap(group => group.length === 1 || !collapsed.has(String(group[0].entity.bundle_no)) ? group : [group[0]])
 }
 
 /** multi_bundle_yn은 묶음 여부만 뜻한다. 페이지 안에 동료 행이 있으면 기존 묶음 표시를 쓴다. */

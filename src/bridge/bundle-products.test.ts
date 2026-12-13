@@ -25,11 +25,20 @@ test("한 행만 남은 합포장에만 펼치기를 제공한다", () => {
   assert.deepEqual(expandableBundles([row(33)]), ["33"])
 })
 
-test("합포장은 처음에 접고 펼쳐도 원본 순서와 선택을 바꾸지 않는다", () => {
+test("합포장은 기본으로 펼치고 접어도 원본 순서와 선택을 바꾸지 않는다", () => {
   const rows = [main, { ...main, bundle_no: 55 }, cover, { ...main, bundle_no: 0 }, { ...main, bundle_no: 0 }]
     .map((entity, i) => ({entity, isSelected:i === 2}))
   const { ordered } = groupOrders(rows)
-  assert.deepEqual(visibleOrders(ordered, new Set()), [rows[0], rows[1], rows[3], rows[4]])
-  assert.deepEqual(visibleOrders(ordered, new Set(["33"])), [rows[0], rows[2], rows[1], rows[3], rows[4]])
+  assert.deepEqual(visibleOrders(ordered, new Set(["33"])), [rows[0], rows[1], rows[3], rows[4]])
+  assert.deepEqual(visibleOrders(ordered, new Set()), [rows[0], rows[2], rows[1], rows[3], rows[4]])
   assert.equal(rows[2].isSelected, true)
+})
+
+test("검색 일치 행은 묶음 안에서만 먼저 보이고 검색 해제 시 원래 순서로 돌아간다", () => {
+  const rows = [cover, { ...main, bundle_no: 44 }, main, { ...main, shop_sale_name: "MK295 블랙" }].map(entity => ({entity}))
+  const view = (word: string, key = "", exact = false) => groupOrders(rows, word, key, exact).ordered.flat()
+  assert.deepEqual(view("mk295"), [rows[2], rows[3], rows[0], rows[1]])
+  assert.deepEqual(view("MK295", "shop_sale_name", true), [rows[2], rows[0], rows[3], rows[1]])
+  assert.deepEqual(view("MK295", "to_name"), view(""))
+  assert.deepEqual(view(""), [rows[0], rows[2], rows[3], rows[1]])
 })

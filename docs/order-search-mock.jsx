@@ -22,7 +22,8 @@ const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming
   snapshot:()=>({rows:grid.resultData,columns:[["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100]].map(([key,title,width])=>({key,title,width})),
   selectedCount:grid.resultData.filter(r=>r.isSelected).length,page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})}
 const search={...events,view:document.body,filters:()=>[],baseKey:()=>"",set:v=>{Object.assign(form,v);update()},
-  search:()=>{grid.orderQuery={...form};grid.resultData=records.filter(r=>(r.entity.to_name+r.entity.shop_sale_name).toLowerCase().includes(form.search_word.toLowerCase()));update()},
+  search:()=>{grid.orderQuery={...form};const hits=records.filter(r=>(r.entity.to_name+r.entity.shop_sale_name).toLowerCase().includes(form.search_word.toLowerCase()))
+    grid.resultData=mode?records.filter(r=>hits.some(hit=>hit.entity.bundle_no===r.entity.bundle_no)):hits;update()},
   preset:k=>{form.selectDate=k;search.search()},reset:()=>{form.search_word="";search.search()},
   snapshot:()=>({form:{...form},hasWord:true,hasDate:true,keyItems:[{value:"",label:"전체"}],dateTypes:[{value:"order",label:"주문수집일"}],tabs:[],actions:[],states:[],tools:[],total:grid.resultData.length})}
 const host=document.querySelector("main").attachShadow({mode:"open"})

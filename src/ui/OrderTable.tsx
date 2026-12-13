@@ -387,12 +387,15 @@ export function OrderTable({
   const word = String(query?.search_word ?? "").trim()
   const match = useMemo(() => word ? new RegExp("(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined, [word])
   const [expanded, setExpanded] = useState(new Map<string, BundleResult>())
-  const [openGroups, setOpenGroups] = useState(new Set<string>())
-  const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows) : null, [grid, snap.rows])
-  const displayRows = useMemo(() => grouped ? visibleOrders(grouped.ordered, openGroups) : snap.rows, [grouped, openGroups, snap.rows])
+  const [collapsedGroups, setCollapsedGroups] = useState(new Set<string>())
+  const field = String(query?.search_key ?? "")
+  const exact = query?.search_type === "exact"
+  const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows, word, field, exact) : null,
+    [grid, snap.rows, word, field, exact])
+  const displayRows = useMemo(() => grouped ? visibleOrders(grouped.ordered, collapsedGroups) : snap.rows, [grouped, collapsedGroups, snap.rows])
   const requests = useRef(new Map<string, symbol>())
   useLayoutEffect(() => {
-    setOpenGroups(prev => prev.size ? new Set() : prev)
+    setCollapsedGroups(prev => prev.size ? new Set() : prev)
     setExpanded(prev => prev.size ? new Map() : prev)
     return () => requests.current.clear()
   }, [grid, grid.resultData, query, snap.page, snap.loading])
@@ -557,19 +560,19 @@ export function OrderTable({
   const heights = useMemo(() => {
     let y = 0
     return bundleIds.map(id => {
-      const height = ROW_H + (expanded.has(id) && !openGroups.has(id) ? EXTRA_H : 0)
+      const height = ROW_H + (expanded.has(id) && !collapsedGroups.has(id) ? EXTRA_H : 0)
       const top = y
       y += height
       return { top, height }
     })
-  }, [bundleIds, expanded, openGroups])
+  }, [bundleIds, expanded, collapsedGroups])
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: i => heights[i].height,
     overscan: 12,
   })
-  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, openGroups, grid.resultData])
+  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, collapsedGroups, grid.resultData])
   const items = virtualizer.getVirtualItems()
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
@@ -879,7 +882,7 @@ export function OrderTable({
               const local = grouped?.groups.get(bundle)
               const hasLocal = !!local && local.length > 1
               const extra = hasLocal ? undefined : expanded.get(bundle)
-              const opened = hasLocal ? openGroups.has(bundle) : !!extra
+              const opened = hasLocal ? !collapsedGroups.has(bundle) : !!extra
               const partial = hasLocal && local.some(r => r.isSelected) && !local.every(r => r.isSelected)
               const cells = row.getVisibleCells()
               return (
@@ -941,7 +944,7 @@ export function OrderTable({
                               onClick={e => {
                                 e.stopPropagation()
                                 if (!hasLocal) return toggleBundle(bundle)
-                                setOpenGroups(prev => {
+                                setCollapsedGroups(prev => {
                                   const next = new Set(prev)
                                   if (next.has(bundle)) next.delete(bundle)
                                   else next.add(bundle)
