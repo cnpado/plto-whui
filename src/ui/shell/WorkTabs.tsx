@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Ellipsis, Pin, Plus, PanelTopClose } from "lucide-react"
+import { Ellipsis, Pin, Settings, ArrowLeft, PanelTopClose } from "lucide-react"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { cn } from "@/lib/utils"
 import { moveTab, parseTabs, type Preferences } from "./work-tabs"
@@ -127,61 +127,66 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     <div ref={strip} className="flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]">
       {pins.map((id, i) => {
         const item = items.get(id)!
-        return <button key={id} type="button" data-tab-id={id} aria-current={id === state ? "page" : undefined}
-          title={item.label + " · 드래그 또는 Alt + 방향키로 이동"}
-          onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
-          onKeyDown={e => {
-            if (e.key === "Escape") cancelDrag()
-            if (!e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return
-            e.preventDefault()
-            const to = pins[i + (e.key === "ArrowLeft" ? -1 : 1)]
-            if (to) tabs.move(id, to)
-          }}
-          onPointerDown={e => {
-            if (e.button !== 0) return
-            suppressClick.current = false
-            origin.current = e.clientX
-            e.currentTarget.setPointerCapture(e.pointerId)
-          }}
-          onPointerMove={e => {
-            if (origin.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return
-            if (!suppressClick.current && Math.abs(e.clientX - origin.current) < 6) return
-            suppressClick.current = true
-            start(id)
-            over(hitTest(e.clientX, e.clientY))
-          }}
-          onPointerUp={e => {
-            if (origin.current !== null && Math.abs(e.clientX - origin.current) >= 6) {
-              suppressClick.current = true
-              const to = hitTest(e.clientX, e.clientY)
-              if (to) tabs.move(id, to)
-            }
-            cancelDrag()
-          }}
-          onLostPointerCapture={cancelDrag}
-          className={cn("h-8 max-w-48 select-none shrink-0 cursor-pointer truncate rounded-md px-3 hover:text-foreground",
+        return <div key={id} data-tab-id={id}
+          className={cn("group flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
             id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
-          {item.label}
-        </button>
+          <button type="button" aria-current={id === state ? "page" : undefined}
+            title={item.label + " · 드래그 또는 Alt + 방향키로 이동"}
+            onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
+            onKeyDown={e => {
+              if (e.key === "Escape") cancelDrag()
+              if (!e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return
+              e.preventDefault()
+              const to = pins[i + (e.key === "ArrowLeft" ? -1 : 1)]
+              if (to) tabs.move(id, to)
+            }}
+            onPointerDown={e => {
+              if (e.button !== 0) return
+              suppressClick.current = false
+              origin.current = e.clientX
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={e => {
+              if (origin.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+              if (!suppressClick.current && Math.abs(e.clientX - origin.current) < 6) return
+              suppressClick.current = true
+              start(id)
+              over(hitTest(e.clientX, e.clientY))
+            }}
+            onPointerUp={e => {
+              if (origin.current !== null && Math.abs(e.clientX - origin.current) >= 6) {
+                suppressClick.current = true
+                const to = hitTest(e.clientX, e.clientY)
+                if (to) tabs.move(id, to)
+              }
+              cancelDrag()
+            }}
+            onLostPointerCapture={cancelDrag}
+            className="h-8 max-w-48 cursor-pointer truncate pl-3 pr-1 select-none">
+            {item.label}
+          </button>
+          <div className="pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100">
+            <PinButton tabs={tabs} id={id} label={item.label} />
+          </div>
+        </div>
       })}
     </div>
     {pins.length > 0 && (item || fallback) && <span className="mx-1 h-5 border-l" />}
-    {(item || fallback) && <div className={cn("flex h-8 shrink-0 items-center rounded-md border border-dashed border-muted-foreground/60 pl-2 pr-1",
-      isCurrent ? "bg-background font-semibold text-foreground" : "hover:text-foreground")}>
+    {(item || fallback) && <div className={cn("flex h-8 shrink-0 items-center rounded-md pl-3 pr-1",
+      isCurrent ? active : "hover:text-foreground")}>
       <button type="button" aria-current={isCurrent ? "page" : undefined}
         className="flex cursor-pointer items-center gap-2 disabled:cursor-default" disabled={!item}
         onClick={() => item && visit(item)}>
-        <span className="text-caption font-medium text-muted-foreground">임시</span>
         <span className="max-w-[30vw] truncate">{item?.label || title}</span>
       </button>
       {item && <PinButton tabs={tabs} id={temporary} label={item.label} />}
     </div>}
-    <button type="button" className={icon} title="업무 탭 추가" aria-expanded={panel === "add"}
-      onClick={() => { search(""); show(panel === "add" ? null : "add") }}><Plus className="size-4" /></button>
-    <button type="button" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={panel === "list"}
-      onClick={() => show(panel === "list" ? null : "list")}><Ellipsis className="size-4" /></button>
-    {panel && <div className={cn("absolute top-full flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground",
-      panel === "add" ? "left-2" : "right-2")}>
+    <button type="button" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={!!panel}
+      onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></button>
+    {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground">
+      {panel === "add" && <button type="button" className="flex items-center gap-2 px-2 py-1 font-semibold" onClick={() => show("list")}>
+        <ArrowLeft className="size-4" />업무 탭 관리
+      </button>}
       {panel === "add" ? <input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
         onChange={e => search(e.target.value)} className="h-9 shrink-0 rounded-md border px-3" /> :
         <strong className="px-2 pt-1">고정한 업무 {pins.length}</strong>}
@@ -200,8 +205,13 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           <PinButton tabs={tabs} id={id} label={items.get(id)!.label} />
         </div>)}
       </div>
-      {panel === "list" && <button type="button" className="flex items-center gap-2 border-t px-2 pt-2" onClick={tabs.visibility}>
-        <PanelTopClose className="size-4" />업무 탭 숨기기</button>}
+      {panel === "list" && <div className="border-t pt-1">
+        <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 hover:bg-muted" onClick={() => { search(""); show("add") }}>
+          <Settings className="size-4" />업무 탭 관리
+        </button>
+        <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 hover:bg-muted" onClick={tabs.visibility}>
+          <PanelTopClose className="size-4" />업무 탭 숨기기</button>
+      </div>}
     </div>}
   </nav>
 }
