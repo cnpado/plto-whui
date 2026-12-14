@@ -250,3 +250,40 @@
     -webkit-font-smoothing: antialiased !important;
   }
 }
+
+/* 업무 탭 한정. 나가는 요소는 빠르게 작아지고 들어오는 요소는 중심에서 부드럽게 정착한다. */
+.work-tab-slot {
+  --tab-enter: 210ms cubic-bezier(.2,.85,.32,1.14) 55ms;
+  --tab-exit: 115ms cubic-bezier(.45,0,.8,.35);
+}
+.work-tab-count, .work-tab-pin {
+  transform-origin: center;
+  transition: transform var(--swap), opacity var(--swap);
+}
+.work-tab-count {
+  --swap: var(--tab-enter);
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: -.025em;
+  font-size: 11px;
+}
+.work-tab-pin {
+  --swap: var(--tab-exit);
+  transform: scale(.58);
+  opacity: 0;
+  pointer-events: none;
+}
+[data-tab-id].group:is(:hover, :has(:focus-visible)) .work-tab-count {
+  --swap: var(--tab-exit);
+  transform: scale(.58);
+  opacity: 0;
+}
+[data-tab-id].group:is(:hover, :has(:focus-visible)) .work-tab-pin {
+  --swap: var(--tab-enter);
+  transform: scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-tab-count, .work-tab-pin { transition: none; }
+}

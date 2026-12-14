@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parseTabs, moveTab, openTabs, returnTab } from "./work-tabs"
+import { tabCountLabel, parseTabs, moveTab, openTabs, returnTab } from "./work-tabs"
 
 test("invalid storage resets safely and duplicate pins collapse", () => {
   assert.deepEqual(parseTabs("{"), { pins: [], hidden: false })
@@ -25,4 +25,11 @@ test("닫은 탭을 건너뛰고 마지막으로 방문한 탭에 복귀한다",
   assert.equal(returnTab(["c","b","a"], ["a","b"]), "b")
   assert.equal(returnTab(["c"], ["a"]), "a")
   assert.equal(returnTab([], []), undefined)
+})
+
+test("탭의 0건과 네 자리 숫자는 그대로 표시하고 큰 수는 축약한다", () => {
+  assert.equal(tabCountLabel("0"), "0")
+  assert.equal(tabCountLabel("1234"), "1234")
+  assert.equal(tabCountLabel("24000"), "2만")
+  assert.equal(tabCountLabel("1000000"), "99만+")
 })

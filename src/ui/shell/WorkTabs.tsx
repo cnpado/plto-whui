@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, PanelTopClose } from "lucide-react"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { cn } from "@/lib/utils"
-import { moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
+import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
 
 function read(key: string | null) {
   try { return parseTabs(key && localStorage.getItem(key)) }
@@ -185,7 +185,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           !drag && "group",
           id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
         <button type="button" aria-current={id === state ? "page" : undefined}
-          title={item.label + " · 드래그 또는 Alt + 방향키로 이동"}
+          title={item.label + (item.tabCount != null ? " · " + Number(item.tabCount).toLocaleString("ko-KR") + "건" : "") + " · 드래그 또는 Alt + 방향키로 이동"}
           onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
           onKeyDown={e => {
             if (e.key === "Escape") cancelDrag()
@@ -220,14 +220,14 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           className="h-8 max-w-48 cursor-pointer truncate pl-3 pr-1 select-none">
           {item.label}
         </button>
-        <div className={cn(
-          "pointer-events-none shrink-0 overflow-hidden opacity-0", fixed ? "w-1" : "w-7",
-          "motion-safe:transition-[width,opacity] motion-safe:duration-200 motion-safe:ease-out",
-          "group-hover:pointer-events-auto group-hover:w-7 group-hover:opacity-100",
-          "group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:w-7 group-has-[:focus-visible]:opacity-100",
-          drag && "transition-none",
-        )}>
-          <PinButton tabs={tabs} id={id} label={item.label} />
+        <div className="work-tab-slot relative grid size-7 shrink-0 place-items-center">
+          {item.tabCount != null && <span className={cn("work-tab-count text-caption font-medium tabular-nums",
+            id === state ? "text-brand" : "text-muted-foreground")}>
+            {tabCountLabel(item.tabCount)}
+          </span>}
+          <div className="work-tab-pin absolute inset-0">
+            <PinButton tabs={tabs} id={id} label={item.label} />
+          </div>
         </div>
         {!fixed && closeButton(id)}
       </div>
