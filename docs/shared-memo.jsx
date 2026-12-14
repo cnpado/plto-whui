@@ -71,7 +71,7 @@ export function SharedMemo({records, transfer, inspect, initial}) {
   }
   function connect(o,copy,automatic=false){
     if(copy)transfer(o.uniq,c.text)
-    const event={by:user,time:now(),system:true,text:(automatic?"연락처 일치 · ":"")+o.shop_ord_no+(copy?" 주문 메모로 이관했습니다.":" 주문에 연결했습니다."),to:[],seen:[]}
+    const event={by:user,time:now(),system:true,text:(automatic?"연락처 일치 · ":"")+o.shop_ord_no+(copy?" 주문에 메모를 등록했습니다.":" 주문에 연결했습니다."),to:[],seen:[]}
     update({link:o.uniq,copied:copy,thread:[...c.thread,event]})
     navigate("detail")
   }
@@ -110,7 +110,7 @@ export function SharedMemo({records, transfer, inspect, initial}) {
           {shown.map(x=><button className="sm-item" key={x.id} onClick={()=>detail(x.id)}>
             <div className="sm-row"><strong>{x.name}</strong>{badge(count(x))}<small>{x.phone}</small><ChevronRight/></div>
             <p>{x.text}</p>
-            <div className="sm-row"><span className="sm-tag">{x.copied?"이관 완료":x.link?"연결됨":x.compare?"주문 대기":"일반 메모"}</span>
+            <div className="sm-row"><span className="sm-tag">{x.copied?"주문 메모 등록됨":x.link?"연결됨":x.compare?"주문 대기":"일반 메모"}</span>
               <small>{staff[x.by]} · {x.time}</small>{!!x.thread.length&&<small>기록 {x.thread.length}</small>}</div>
           </button>)}
         </>}
@@ -125,7 +125,7 @@ export function SharedMemo({records, transfer, inspect, initial}) {
           <label>전화번호<input name="phone" type="tel" placeholder="010-0000-0000"/></label>
           <label>상담 내용<textarea name="text" required rows={4} placeholder="주문에 전달할 내용을 입력하세요."/></label>
           <label><input type="checkbox" name="compare" defaultChecked/> 주문 접수 시 연락처 대조</label>
-          <label><input type="checkbox" name="auto"/> 일치하는 주문이 하나면 자동 이관</label>
+          <label><input type="checkbox" name="auto"/> 일치하는 주문이 하나면 주문 메모 자동 등록</label>
           <small>등록 후 내부 기록에서 @멘션할 수 있습니다.</small>
           <button className="sm-primary">메모 등록</button>
         </form>}
@@ -141,15 +141,15 @@ export function SharedMemo({records, transfer, inspect, initial}) {
                 navigate("link")
               }}>가상 주문 접수</button>}
             </div>
-            <small>{c.compare?"연락처 대조 켜짐 · 자동 이관 "+(c.auto?"켜짐":"꺼짐"):"연락처 대조 꺼짐"}</small></>:<>
+            <small>{c.compare?"연락처 대조 켜짐 · 주문 메모 자동 등록 "+(c.auto?"켜짐":"꺼짐"):"연락처 대조 꺼짐"}</small></>:<>
               <Order o={linked}/>
               <div className="sm-row">
                 <button className="sm-outline" onClick={()=>{inspect(linked.uniq);show(false)}}>주문 보기<ArrowUpRight/></button>
-                {!c.copied?<button onClick={()=>{navigate("confirm");choose(linked)}}>주문 메모로 이관</button>:<small><Check/>이관 완료</small>}
+                {!c.copied?<button onClick={()=>{navigate("confirm");choose(linked)}}>주문에 메모 등록</button>:<small><Check/>주문 메모 등록됨</small>}
               </div>
             </>}
           </article>
-          <h4>내부 기록 · 주문에 이관되지 않음</h4>
+          <h4>내부 기록 · 주문 메모에 포함되지 않음</h4>
           {!c.thread.length&&<p className="sm-empty">@로 직원에게 확인을 요청하세요.</p>}
           {c.thread.map((m,i)=>m.system?<div key={i} className="sm-event">{m.text} · {m.time}</div>:
             <article key={i} data-pending={pending(m)}>
@@ -171,9 +171,9 @@ export function SharedMemo({records, transfer, inspect, initial}) {
           <strong>{c.name} · {c.phone}</strong>
           <p>{c.text}</p><Order o={order}/>
           <p>{matches.includes(order)?"연락처가 일치합니다.":"연락처가 다릅니다. 주문번호와 상품을 다시 확인하세요."}</p>
-          <small>이관하면 위 상담 내용만 가상 주문 메모에 추가됩니다. 원문과 내부 기록은 유지됩니다.</small>
+          <small>메모 등록 시 위 상담 내용만 가상 주문에 추가됩니다. 원문과 내부 기록은 유지됩니다.</small>
           <div className="sm-row">{!linked&&<button className="sm-outline" onClick={()=>connect(order,false)}>연결만</button>}
-            <button className="sm-primary" onClick={()=>connect(order,true)}>{linked?"이관 확인":"연결 및 이관"}</button></div>
+            <button className="sm-primary" onClick={()=>connect(order,true)}>{linked?"메모 등록":"연결하고 메모 등록"}</button></div>
         </article>}
       </div>
       {status&&<div role="status" className="sm-event">{status}</div>}
