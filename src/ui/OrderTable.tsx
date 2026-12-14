@@ -1,3 +1,4 @@
+import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
@@ -61,6 +62,9 @@ function pinStyle(column: Column<ErpRow>): CSSProperties {
 interface HeaderCtx {
   grid: ErpGrid
   bundles: { expand: boolean; toggle: () => void } | null
+  shared: boolean
+  move: (id: string, target: string, side: "before" | "after") => void
+  resize: (id: string, width: number) => void
   allSelected: boolean
   someSelected: boolean
   /** 고정되지 않은(옮길 수 있는 영역의) 열 순서 */
@@ -89,7 +93,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   const { grid, dragKey, dropHint } = ctx
   const isDragging = !!erp && dragKey === erp.key
   const hint = erp && dropHint?.key === erp.key ? dropHint.side : null
-  const canDrop = !!erp && !pinned && !!dragKey && dragKey !== erp.key
+  const canDrop = !!erp && (ctx.shared || !pinned) && !!dragKey && dragKey !== erp.key
 
   // ---- 폭 조절: 오른쪽 경계를 끈다. 끄는 동안은 화면에만, 손을 떼면 ERP에 저장한다.
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -113,7 +117,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       el.removeEventListener("pointercancel", end)
       resizingRef.current = false
       setResizing(false)
-      if (w !== startW) grid.resizeColumn(erp.key, w)
+      if (w !== startW) ctx.resize(erp.key, w)
       // ERP 값이 반영되면 effect가 지운다. 반영되지 않았을 때를 위한 안전장치.
       window.setTimeout(() => ctx.clearWidth(erp.key), 1000)
     }
@@ -126,7 +130,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
     if (!erp || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return
     e.preventDefault()
     const step = (e.shiftKey ? 50 : 10) * (e.key === "ArrowLeft" ? -1 : 1)
-    grid.resizeColumn(erp.key, h.column.getSize() + step)
+    ctx.resize(erp.key, h.column.getSize() + step)
   }
 
   // ---- 순서 이동: 머리칸을 끌어 다른 머리칸의 앞·뒤에 놓는다. Alt+←/→로도 옮긴다.
@@ -136,7 +140,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
     const i = ctx.centerKeys.indexOf(erp.key)
     const j = e.key === "ArrowLeft" ? i - 1 : i + 1
     if (i < 0 || j < 0 || j >= ctx.centerKeys.length) return
-    grid.moveColumn(erp.key, ctx.centerKeys[j], e.key === "ArrowLeft" ? "before" : "after")
+    ctx.move(erp.key, ctx.centerKeys[j], e.key === "ArrowLeft" ? "before" : "after")
   }
 
   const label = flexRender(h.column.columnDef.header, h.getContext())
@@ -169,7 +173,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       onDrop={(e) => {
         if (!canDrop || !hint) return
         e.preventDefault()
-        grid.moveColumn(dragKey!, erp!.key, hint)
+        ctx.move(dragKey!, erp!.key, hint)
         ctx.setDragKey(null)
         ctx.setDropHint(null)
       }}
@@ -429,7 +433,9 @@ export function OrderTable({
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
   // 도구 열은 주문 목록 화면에서만 숨긴다(정보·메모·분할이 상세 패널·묶음 선에 있음). 다른 화면은 ERP 도구 버튼이 유일한 길이라 남긴다.
-  const shownColumns = useMemo(() => snap.columns.filter((c) => !(grid.isOrderList && HIDDEN_COLUMNS.has(c.key))), [snap.columns, grid])
+  const sourceColumns = useMemo(() => snap.columns.filter((c) => !(grid.isOrderList && HIDDEN_COLUMNS.has(c.key))), [snap.columns, grid])
+  const layout = useOrderLayout(grid.isOrderList, sourceColumns)
+  const shownColumns = layout.columns
   const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)
     .join("|")
@@ -464,7 +470,7 @@ export function OrderTable({
 
   const [dragKey, setDragKey] = useState<string | null>(null)
   const [dropHint, setDropHint] = useState<{ key: string; side: "before" | "after" } | null>(null)
-  const centerKeys = useMemo(() => shownColumns.filter((c) => !c.pinned).map((c) => c.key), [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
+  const centerKeys = useMemo(() => shownColumns.filter((c) => layout.active || !c.pinned).map((c) => c.key), [colSig, layout.active]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const table = useReactTable({
     data: displayRows,
@@ -516,6 +522,15 @@ export function OrderTable({
   const localBundles = grouped ? [...grouped.groups].filter(([, group]) => group.length > 1).map(([id]) => id) : []
   const expandAll = localBundles.some(id => collapsedGroups.has(id))
   const headerCtx: HeaderCtx = {
+    shared: layout.active,
+    move: (id, target, side) => {
+      if (!layout.active) return grid.moveColumn(id, target, side)
+      layout.move(id, !!shownColumns.find(c => c.key === target)?.pinned, target, side === "after")
+    },
+    resize: (id, width) => {
+      if (!layout.active) return grid.resizeColumn(id, width)
+      layout.resize(id, width)
+    },
     bundles: localBundles.length ? {
       expand: expandAll,
       toggle: () => {
@@ -842,6 +857,7 @@ export function OrderTable({
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
+        layoutSettings={grid.isOrderList && <OrderLayoutSettings model={layout} />}
         grid={grid}
         snap={snap}
         onShowOriginal={onShowOriginal}

@@ -1,0 +1,49 @@
+import type { ErpColumn } from "@/bridge/erp-grid"
+
+export type Layout = { fixed: string[]; free: string[]; widths: Record<string, number>; native?: boolean }
+
+const standard = [
+  ["shop_ord_no", 150], ["order_name", 88], ["to_name", 88],
+  ["shop_sale_name", 280], ["shop_opt_name", 150], ["sale_cnt", 56], ["shop_add_opt_name", 150],
+] as const
+
+export const defaults: Layout = {
+  fixed: standard.slice(0, 3).map(([id]) => id),
+  free: standard.slice(3).map(([id]) => id),
+  widths: Object.fromEntries(standard),
+}
+
+export function parseLayout(value: string | null): Layout {
+  try {
+    const data = JSON.parse(value ?? "null")
+    if (Array.isArray(data?.fixed) && Array.isArray(data.free) &&
+        [...data.fixed, ...data.free].every(id => typeof id === "string") && data.widths && typeof data.widths === "object")
+      return data
+  } catch { /* 잘못된 값은 기본 배치로 복원 */ }
+  return defaults
+}
+
+// ERP에서 숨긴 열은 추가하지 않는다. 다른 단계에만 있는 열도 설정에는 남긴다.
+export function arrange(columns: ErpColumn[], layout: Layout) {
+  if (layout.native) return columns
+  const available = new Map(columns.map(c => [c.key, c]))
+  const extra = columns.find(c => /^추가(구매)?옵션수량$/.test(c.title.replace(/\s/g, "")))
+  const keys = [...new Set([...layout.fixed, ...layout.free, ...(extra ? [extra.key] : []), ...available.keys()])]
+  return keys.flatMap(key => {
+    const c = available.get(key)
+    if (!c) return []
+    const w = layout.widths[key] ?? (c === extra ? 76 : c.width)
+    return [{ ...c, pinned: layout.fixed.includes(key), movable: true, resizable: true,
+      width: Number.isFinite(w) ? Math.max(c.minWidth || 30, Math.min(c.maxWidth || 2000, w)) : c.width }]
+  })
+}
+
+export function relocate(layout: Layout, columns: ErpColumn[], id: string, fixed: boolean, target?: string, after = false): Layout {
+  if (target === id || !columns.some(c => c.key === id)) return layout
+  const remaining = columns.map(c => c.key).filter(k => !layout.fixed.includes(k) && !layout.free.includes(k))
+  const next = { ...layout, fixed: layout.fixed.filter(k => k !== id), free: [...layout.free, ...remaining].filter(k => k !== id) }
+  const list = fixed ? next.fixed : next.free
+  const at = target ? list.indexOf(target) : -1
+  list.splice(at < 0 ? list.length : at + Number(after), 0, id)
+  return next
+}

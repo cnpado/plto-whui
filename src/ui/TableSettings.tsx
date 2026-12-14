@@ -61,7 +61,7 @@ function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => 
   )
 }
 
-export function TableSettingsButton({ columnSetting }: { columnSetting?: ToolGroup | null }) {
+export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutSettings?: ReactNode; columnSetting?: ToolGroup | null }) {
   const s = useTableSettings()
   const [draft, setDraft] = useState("")
   const [open, setOpen] = useState(false)
@@ -77,7 +77,7 @@ export function TableSettingsButton({ columnSetting }: { columnSetting?: ToolGro
           <Settings2 />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0 text-table text-foreground" {...popoverStop}>
+      <PopoverContent align="end" className="max-h-[80vh] w-80 overflow-y-auto p-0 text-table text-foreground" {...popoverStop}>
         <div className="flex h-10 items-center justify-between border-b px-3">
           <p className="text-label font-semibold">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
@@ -85,6 +85,7 @@ export function TableSettingsButton({ columnSetting }: { columnSetting?: ToolGro
           </Button>
         </div>
         <div className="flex flex-col gap-3 p-3">
+          {layoutSettings}
           {columnSetting && (
             <>
               <ColumnSettingRows group={columnSetting} onDone={() => setOpen(false)} />

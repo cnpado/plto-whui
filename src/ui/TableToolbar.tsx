@@ -64,12 +64,14 @@ function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
 }
 
 export function TableToolbar({
+  layoutSettings,
   grid,
   snap,
   onShowOriginal,
   onOpenDetail,
   filters,
 }: {
+  layoutSettings?: ReactNode
   grid: ErpGrid
   snap: ErpSnapshot
   onShowOriginal: () => void
@@ -112,7 +114,7 @@ export function TableToolbar({
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>
-        <TableSettingsButton columnSetting={columnSetting} />
+        <TableSettingsButton layoutSettings={layoutSettings} columnSetting={columnSetting} />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
             <PanelRightOpen />

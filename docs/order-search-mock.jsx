@@ -1,3 +1,4 @@
+import { PortalContainerContext } from "../src/lib/portal"
 import { createRoot } from "react-dom/client"
 import { OrderTable } from "../src/ui/OrderTable"
 import { PageHeader } from "../src/ui/shell/PageHeader"
@@ -8,7 +9,7 @@ const incoming = mode === "new"
 const title = incoming ? "신규주문" : mode === "delivery" ? "배송관리" : "전체 주문 조회"
 const records = ["로지텍 MK295 무선 콤보 블랙", "로지텍 MK295 화이트", "로지텍 MK295 저소음 키보드", "실리콘 키스킨"].map((name,i) => ({
   uid: String(i), entity: { uniq:i+1, bundle_no:i===3?1:i+1, multi_bundle_yn:i===0||i===3?1:0,
-    shop_sale_name:name,to_name:["김○○","이○○","박○○","김○○"][i],sale_cnt:1 }
+    shop_ord_no:"20261214-00"+(i+1),order_name:"박○○",shop_opt_name:"기본",shop_add_opt_name:"–",shop_sale_name:name,to_name:["김○○","이○○","박○○","김○○"][i],sale_cnt:1 }
 }))
 let version=0
 const listeners = new Set()
@@ -19,7 +20,7 @@ const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming
   toggleRow:r=>{const next=!r.isSelected;grid.resultData.filter(t=>t.entity.bundle_no===r.entity.bundle_no).forEach(t=>t.isSelected=next);update()},setAllSelected:on=>{grid.resultData.forEach(r=>r.isSelected=on);update()},
   orderEditUnsupported:()=>incoming?null:"조회 전용",cellTemplate:()=>null,plainValue:(row,col)=>String(row.entity[col.key]),templateButton:()=>null,
   bundleProducts:async(id,visible)=>records.filter(r=>String(r.entity.bundle_no)===id&&!visible.has(String(r.entity.uniq))).map(r=>({name:r.entity.shop_sale_name,qty:r.entity.sale_cnt})),
-  snapshot:()=>({rows:grid.resultData,columns:[["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100]].map(([key,title,width])=>({key,title,width})),
+  snapshot:()=>({rows:grid.resultData,columns:[["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100],["order_name","주문자",88],["shop_ord_no","쇼핑몰 주문번호",150],["shop_add_opt_name","추가옵션",150],["shop_opt_name","옵션",150]].map(([key,title,width])=>({key,title,width,minWidth:30,maxWidth:2000})),
   selectedCount:grid.resultData.filter(r=>r.isSelected).length,page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})}
 const search={...events,view:document.body,filters:()=>[],baseKey:()=>"",set:v=>{Object.assign(form,v);update()},
   search:()=>{grid.orderQuery={...form};const hits=records.filter(r=>(r.entity.to_name+r.entity.shop_sale_name).toLowerCase().includes(form.search_word.toLowerCase()))
@@ -36,4 +37,6 @@ const demo = <nav style={{display:"flex",alignItems:"center",gap:20,padding:16,b
   {incoming && <button style={{padding:"6px 12px",background:"#18181b",color:"white",borderRadius:6,cursor:"pointer"}}
     onClick={e=>{grid.resultData=records.slice();e.currentTarget.disabled=true;update()}}>가상 주문 4건 추가</button>}
 </nav>
-createRoot(app).render(<>{demo}<PageHeader search={search} title={title}/><div style={{height:420,margin:20}}><OrderTable grid={grid} search={search} store={new EditStore("mock")} /></div></>)
+const portal=document.createElement("div")
+host.append(portal)
+createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<PageHeader search={search} title={title}/><div style={{height:420,margin:20}}><OrderTable grid={grid} search={search} store={new EditStore("mock")} /></div></PortalContainerContext.Provider>)
