@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { Memos } from "../src/ui/DetailPanel"
 import { PortalContainerContext } from "../src/lib/portal"
 import { createRoot } from "react-dom/client"
 import { OrderTable } from "../src/ui/OrderTable"
@@ -35,9 +37,35 @@ host.append(app)
 const demo = <nav style={{display:"flex",alignItems:"center",gap:20,padding:16,background:"#f4f4f5"}}>
   <strong>로컬 시안 · 가상 데이터</strong>
   <a href="?view=new">신규주문</a><a href="?view=delivery">배송관리</a><a href="?">상품명 검색</a>
+  <a href="?view=memo">주문 메모</a>
   {incoming && <button style={{padding:"6px 12px",background:"#18181b",color:"white",borderRadius:6,cursor:"pointer"}}
     onClick={e=>{grid.resultData=records.slice();e.currentTarget.disabled=true;update()}}>가상 주문 4건 추가</button>}
 </nav>
 const portal=document.createElement("div")
 host.append(portal)
-createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<PageHeader search={search} title={title}/><div style={{height:420,margin:20}}><OrderTable grid={grid} search={search} store={new EditStore("mock")} /></div></PortalContainerContext.Provider>)
+const samples = [
+  ["완료","김민수","키스킨 재고 확인 후 고객에게 안내했습니다."],
+  ["미완료","이수진","출고 전 색상 확인 부탁드립니다.\n키보드와 키스킨을 함께 포장해 주세요."],
+  ["완료","박지훈","배송지 변경 요청 확인했습니다."],
+  ["미완료","김민수","출고 전에 연락 부탁드립니다."],
+]
+const notes = records.map((r,i) => samples.map(([status,author,content],no) =>
+  ({no,status,author,content,created:"2026-12-14 10:0"+no})).filter(m=>i===0||(i!==2&&m.no===0)))
+const mock = {
+  findAction:()=>null,
+  loadMemos:async id=>notes[id-1],
+  addMemo:async (id,content)=>{
+    notes[id-1].push({no:notes[id-1].length,content,status:"미완료",author:"나",created:"2026-12-14 11:00"})
+    Object.assign(records[id-1].entity,{memo_yn:1,memo_complete_yn:0})
+    update()
+  }
+}
+const store = new EditStore("mock")
+function Preview() {
+  const [row,select] = useState(mode==="memo"?records[0]:null)
+  return <div style={{height:420,margin:20,display:"flex"}}>
+    <div style={{minWidth:0,flex:1}}><OrderTable grid={grid} search={search} store={store} onActivate={select}/></div>
+    {row && <aside style={{width:360,border:"1px solid #ddd"}}><Memos key={row.uid} grid={mock} row={row}/></aside>}
+  </div>
+}
+createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<PageHeader search={search} title={title}/><Preview/></PortalContainerContext.Provider>)
