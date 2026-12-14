@@ -3,7 +3,7 @@ import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-p
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, Unlink } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -32,6 +32,20 @@ const EXTRA_H = 80
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
+const MEMO_ID = "__memo"
+
+function MemoDot({ row, open }: { row: ErpRow; open: () => void }) {
+  if (!(Number(row.entity.memo_yn) > 0)) return null
+  const done = Number(row.entity.memo_complete_yn) > 0
+  const label = done ? "주문 메모 보기 · 모두 완료" : "주문 메모 보기 · 미완료"
+  return (
+    <button type="button" title={label} aria-label={label}
+      className="mx-auto grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover"
+      onKeyDown={e => e.stopPropagation()} onClick={open}>
+      <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-2.5 bg-danger")} />
+    </button>
+  )
+}
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
  * ERP 표에는 그대로 남아 있어 템플릿(주문분할 버튼 등)은 계속 쓸 수 있다.
@@ -85,6 +99,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   const erp = h.column.columnDef.meta?.erp
   const isSelect = h.column.id === SELECT_ID
   const isBundle = h.column.id === BUNDLE_ID
+  const isMemo = h.column.id === MEMO_ID
   const pinned = !!h.column.getIsPinned()
   const lastPinned = pinned && h.column.getIsLastColumn("left")
   const [resizing, setResizing] = useState(false)
@@ -180,7 +195,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       className={cn(
         "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
-        (isSelect || isBundle) && "px-0.5",
+        (isSelect || isBundle || isMemo) && "px-0.5",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
@@ -193,7 +208,11 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
     >
       <div className="flex items-center gap-0.5">
       <div className="min-w-0 flex-1">
-      {isBundle ? (
+      {isMemo ? (
+        <span title="주문 메모 · 빨강은 미완료, 노랑은 모두 완료" role="img" aria-label="주문 메모">
+          <StickyNote className="mx-auto size-3.5" />
+        </span>
+      ) : isBundle ? (
         ctx.bundles && <button type="button"
           title={ctx.bundles.expand ? "이 페이지 합포장 모두 펼치기" : "이 페이지 합포장 모두 접기"}
           className="mx-auto grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover hover:text-foreground"
@@ -442,7 +461,7 @@ export function OrderTable({
   const columns = useMemo<ColumnDef<ErpRow>[]>(
     () => [
       { id: SELECT_ID, size: 36, header: () => null, cell: () => null },
-      ...(grid.isOrderList ? [{ id: BUNDLE_ID, size: 28, header: () => null, cell: () => null }] : []),
+      ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID].map(id => ({ id, size: 28, header: () => null, cell: () => null })) : []),
       ...shownColumns.map<ColumnDef<ErpRow>>((c) => ({
         id: c.key,
         size: c.width,
@@ -456,7 +475,7 @@ export function OrderTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [colSig, grid.isOrderList],
   )
-  const pinned = useMemo(() => [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID] : []), ...shownColumns.filter((c) => c.pinned).map((c) => c.key)], [colSig, grid.isOrderList]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pinned = useMemo(() => [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : []), ...shownColumns.filter((c) => c.pinned).map((c) => c.key)], [colSig, grid.isOrderList]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
@@ -677,7 +696,7 @@ export function OrderTable({
   const editUnsupported = useMemo(() => grid.orderEditUnsupported(), [grid])
   const entities = () => snap.rows.map((r) => r.entity)
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
-  const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID)
+  const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
   const rowIndex = (uid: string) => rows.findIndex((r) => r.id === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
 
@@ -945,6 +964,7 @@ export function OrderTable({
                     const erp = cell.column.columnDef.meta?.erp
                     const isSelect = cell.column.id === SELECT_ID
                     const isBundle = cell.column.id === BUNDLE_ID
+                    const isMemo = cell.column.id === MEMO_ID
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
@@ -967,15 +987,21 @@ export function OrderTable({
                           // Shift+클릭이 글자를 고르지 않게
                           if (e.shiftKey) e.preventDefault()
                         }}
-                        onClick={(e) => !isBundle && onCellClick(e, erpRow, f.col)}
+                        onClick={(e) => !isBundle && !isMemo && onCellClick(e, erpRow, f.col)}
                         onDoubleClick={(e) => {
-                          if (isSelect || isBundle) return
+                          if (isSelect || isBundle || isMemo) return
                           e.preventDefault()
                           getSelection()?.removeAllRanges()
                           startEdit(f)
                         }}
                       >
-                        {isBundle && link && link.part !== "head" ? (
+                        {isMemo ? (
+                          <MemoDot row={erpRow} open={() => {
+                            window.clearTimeout(activateTimer.current)
+                            onActivate?.(erpRow)
+                            if (detailCollapsed) onOpenDetail?.()
+                          }} />
+                        ) : isBundle && link && link.part !== "head" ? (
                           <BundleLink grid={grid} row={erpRow} pos={link} focused={focused} />
                         ) : isBundle ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>

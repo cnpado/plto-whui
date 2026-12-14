@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react"
-import { ExternalLink, StickyNote } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -226,25 +226,6 @@ function isBlank(v: string): boolean {
   return s === "" || s === "-"
 }
 
-/**
- * 메모 표시: 상품명 뒤 작은 메모 아이콘. ERP 도구 열의 메모 버튼과 같은 뜻의 색(미완료 주황, 모두 완료 초록).
- * memo_yn은 메모가 있으면 0보다 크고, memo_complete_yn은 메모를 모두 완료하면 0보다 크다.
- */
-function MemoMark({ row }: { row: ErpRow }) {
-  if (!(Number(row.entity.memo_yn) > 0)) return null
-  const done = Number(row.entity.memo_complete_yn) > 0
-  const label = done ? "메모 있음 · 모두 완료" : "메모 있음 · 미완료"
-  return (
-    <StickyNote
-      className={cn("ml-1 inline-block size-3.5 shrink-0 align-[-2px]", done ? "text-success-fg" : "text-warning-fg")}
-      aria-label={label}
-      role="img"
-    >
-      <title>{label}</title>
-    </StickyNote>
-  )
-}
-
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
@@ -264,14 +245,5 @@ export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: E
     }
   }
   const body = tpl === null ? highlight(cleanText(grid.plainValue(row, col)), match) : renderNodes(parseTemplate(tpl), { grid, row, col: col.key, match, badgeImgOn }, "")
-  if (col.key === "shop_sale_name" && grid.isOrderList && Number(row.entity.memo_yn) > 0) {
-    // 긴 상품명이 잘려도 메모 표시는 늘 보이게 한다.
-    return (
-      <span className="flex min-w-0 items-center">
-        <span className="min-w-0 truncate">{body}</span>
-        <MemoMark row={row} />
-      </span>
-    )
-  }
   return <>{body}</>
 }

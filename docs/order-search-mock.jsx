@@ -9,6 +9,7 @@ const incoming = mode === "new"
 const title = incoming ? "신규주문" : mode === "delivery" ? "배송관리" : "전체 주문 조회"
 const records = ["로지텍 MK295 무선 콤보 블랙", "로지텍 MK295 화이트", "로지텍 MK295 저소음 키보드", "실리콘 키스킨"].map((name,i) => ({
   uid: String(i), entity: { uniq:i+1, bundle_no:i===3?1:i+1, multi_bundle_yn:i===0||i===3?1:0,
+    memo_yn:i===2?0:1, memo_complete_yn:i===1||i===3?1:0,
     shop_ord_no:"20261214-00"+(i+1),order_name:"박○○",shop_opt_name:"기본",shop_add_opt_name:"–",shop_sale_name:name,to_name:["김○○","이○○","박○○","김○○"][i],sale_cnt:1 }
 }))
 let version=0
