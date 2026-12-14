@@ -264,15 +264,39 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
 
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: ErpMemo[] }
 
-export function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
+type MemoDraft = { text: string; posting?: boolean; error?: string }
+type MemoProps = { grid: ErpGrid; row: ErpRow }
+
+// 주문을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
+export function Memos({ grid, row }: MemoProps) {
+  const [drafts, setDrafts] = useState(new Map<string, MemoDraft>())
+  const id = String(row.entity.uniq)
+  function update(value: MemoDraft) {
+    setDrafts(previous => {
+      const next = new Map(previous)
+      if (value.text) next.set(id, value)
+      else next.delete(id)
+      return next
+    })
+  }
+  return <OrderMemos key={id} grid={grid} row={row} entry={drafts.get(id)} update={update} />
+}
+
+function OrderMemos({ grid, row, entry, update }: MemoProps & {
+  entry?: MemoDraft
+  update: (value: MemoDraft) => void
+}) {
   const uniq = row.entity.uniq
   // 메모가 추가·완료되면 ERP가 행을 다시 불러오며 memo_yn·memo_complete_yn이 바뀐다. 그때 다시 읽는다.
   const sig = `${String(uniq)}:${String(row.entity.memo_yn)}:${String(row.entity.memo_complete_yn)}`
   const [state, setState] = useState<MemoState>({ status: "idle" })
   const [nonce, setNonce] = useState(0)
+  const { text: draft = "", posting = false, error: postError } = entry ?? {}
+  const order = txt(row.entity.shop_ord_no)
+  const product = txt(row.entity.shop_sale_name)
 
   useEffect(() => {
-    if (uniq == null) return
+    if (uniq == null || posting) return
     let alive = true
     setState({ status: "loading" })
     grid
@@ -283,25 +307,18 @@ export function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
     return () => {
       alive = false
     }
-  }, [grid, sig, nonce]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grid, sig, nonce, posting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
   const memoTab = isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
-  const [draft, setDraft] = useState("")
-  const [posting, setPosting] = useState(false)
-  const [postError, setPostError] = useState<string | null>(null)
   const post = async () => {
     if (uniq == null || !draft.trim() || posting) return
-    setPosting(true)
-    setPostError(null)
+    update({ text: draft, posting: true })
     try {
       await grid.addMemo(uniq, draft)
-      setDraft("")
-      setNonce((n) => n + 1)
+      update({ text: "" })
     } catch (e) {
-      setPostError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setPosting(false)
+      update({ text: draft, error: e instanceof Error ? e.message : String(e) })
     }
   }
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
@@ -356,11 +373,15 @@ export function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
         e.preventDefault()
         void post()
       }}>
+        {order && <div className="mb-1 flex items-center gap-2 text-caption text-muted-foreground" title={[order, product].filter(Boolean).join(" · ")}>
+          <span className="truncate tabular-nums">주문 {order}</span>
+          {draft && !posting && <span className="ml-auto shrink-0 text-brand">작성 중</span>}
+        </div>}
         <div className="flex items-end gap-2">
           <Textarea
             aria-label="새 주문 메모"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => update({ text: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
                 e.preventDefault()
@@ -477,7 +498,7 @@ export function DetailPanel({
           </ResizablePanel>
           <ResizableHandle />
           <ResizablePanel id="memo" defaultSize="40" minSize={180}>
-            <Memos key={String(row.entity.uniq)} grid={grid} row={row} />
+            <Memos key={grid.gridEl.id} grid={grid} row={row} />
           </ResizablePanel>
         </ResizablePanelGroup>
       )}

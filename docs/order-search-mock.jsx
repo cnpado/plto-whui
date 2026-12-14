@@ -66,7 +66,7 @@ function Preview() {
   const [row,select] = useState(mode==="memo"?records[0]:null)
   return <div style={{height:420,margin:20,display:"flex"}}>
     <div style={{minWidth:0,flex:1}}><OrderTable grid={grid} search={search} store={store} onActivate={select}/></div>
-    {row && <aside style={{width:360,border:"1px solid #ddd"}}><Memos key={row.uid} grid={mock} row={row}/></aside>}
+    {row && <aside style={{width:360,border:"1px solid #ddd"}}><Memos grid={mock} row={row}/></aside>}
   </div>
 }
 createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<PageHeader search={search} title={title}/><Preview/></PortalContainerContext.Provider>)
