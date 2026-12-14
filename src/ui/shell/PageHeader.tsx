@@ -70,7 +70,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   return (
     <div className="bg-background text-foreground">
       {/* 1. 제목 줄 */}
-      <div className="flex h-12 items-center justify-between gap-4 px-5">
+      <div className="flex h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:h-10">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-1.5" onClick={openDrawer}>
             <Menu className="size-5" />
@@ -127,11 +127,11 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         </div>
       </div>
 
-      <div className="mt-4 h-px bg-border" />
+      <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {/* 4. 상태 탭 · 처리 버튼 */}
       {hasStatusRow ? (
-        <div className="my-3 flex items-center justify-between gap-4 px-5">
+        <div className="my-3 flex items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
           <div className="flex items-center">
             {s.states.length > 0 && (
               <ToggleGroup
@@ -168,7 +168,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
           </div>
         </div>
       ) : (
-        <div className="h-3" />
+        <div className="h-3 [@media(height<800px)]:h-1" />
       )}
     </div>
   )

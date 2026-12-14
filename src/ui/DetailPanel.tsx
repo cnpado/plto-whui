@@ -324,7 +324,7 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background" aria-label="주문 메모">
+    <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label="주문 메모">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
         <h3 className="text-body font-semibold">
           주문 메모 {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
@@ -342,7 +342,7 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
+      <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
         {state.status === "loading" && <p className="py-3 text-label text-muted-foreground">메모를 불러오는 중…</p>}
         {state.status === "error" && <p role="alert" className="py-3 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</p>}
         {state.status === "done" && (state.memos.length === 0 ? (
@@ -405,7 +405,18 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
 
 
 
+function observeHeight(notify: () => void) {
+  window.addEventListener("resize", notify)
+  return () => window.removeEventListener("resize", notify)
+}
+
+function detailMode() {
+  return window.innerHeight < 650 ? "tabs" : window.innerHeight < 800 ? "compact" : "normal"
+}
+
 export function DetailPanel({
+  section,
+  onSection,
   grid,
   store,
   uniq,
@@ -416,6 +427,8 @@ export function DetailPanel({
   store: EditStore
   uniq: string | null
   fallback: ErpRow | null
+  section: "info" | "memo"
+  onSection: (section: "info" | "memo") => void
   /** 패널 접기(작업 영역의 Resizable 칸을 접는다) */
   onCollapse: () => void
 }) {
@@ -432,6 +445,8 @@ export function DetailPanel({
   }
   // ERP digest마다 다시 그려 최신 행 값을 보인다.
   useSyncExternalStore(grid.subscribe, grid.getVersion)
+  const mode = useSyncExternalStore(observeHeight, detailMode)
+  const tabs = mode === "tabs"
   const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
   const rows = grid.snapshot().rows
@@ -447,7 +462,21 @@ export function DetailPanel({
   return (
     <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-        <span className="font-semibold">주문 상세</span>
+        {tabs && row ? (
+          <div role="group" aria-label="상세 보기 선택" className="flex min-w-0 flex-1 gap-1">
+            {(["info", "memo"] as const).map(id => (
+              <button key={id} type="button" aria-label={id === "info" ? "주문 정보" : "메모"} aria-pressed={section === id} onClick={() => onSection(id)}
+                className={cn("flex h-8 flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-md text-label font-medium",
+                  section === id ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-field-hover")}>
+                {id === "info" ? "주문 정보" : "메모"}
+                {id === "memo" && Number(row.entity.memo_yn) > 0 && (
+                  <span role="img" aria-label={Number(row.entity.memo_complete_yn) > 0 ? "모두 완료" : "미완료"}
+                    className={cn("size-2 rounded-full", Number(row.entity.memo_complete_yn) > 0 ? "bg-warning" : "bg-danger")} />
+                )}
+              </button>
+            ))}
+          </div>
+        ) : <span className="font-semibold">주문 상세</span>}
         {stale && (
           <Badge variant="secondary" className="h-5 rounded bg-warning-fill px-1.5 text-caption text-warning-fg">
             이 페이지에 없음
@@ -472,8 +501,11 @@ export function DetailPanel({
         </div>
       ) : (
         // 위: 주문 정보 / 아래: 메모. 사이 선을 끌어 나눈다(나눈 비율은 기억).
-        <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged} className="min-h-0 flex-1">
-          <ResizablePanel id="info" defaultSize="60" minSize={120}>
+        <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={mode === "normal" ? split.onLayoutChanged : undefined} className={cn("min-h-0 flex-1",
+            tabs && "[&>[data-panel]]:flex-1!",
+            tabs && (section === "info" ? "[&>#memo]:hidden!" : "[&>#info]:hidden!")
+          )}>
+          <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
               <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-2 empty:hidden">
@@ -496,8 +528,8 @@ export function DetailPanel({
               </SectionBlock>
             </div>
           </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel id="memo" defaultSize="40" minSize={180}>
+          <ResizableHandle className={tabs ? "hidden!" : undefined} />
+          <ResizablePanel id="memo" defaultSize={mode === "compact" ? "50" : "40"} minSize={mode === "compact" ? 210 : 180}>
             <Memos key={grid.gridEl.id} grid={grid} row={row} />
           </ResizablePanel>
         </ResizablePanelGroup>

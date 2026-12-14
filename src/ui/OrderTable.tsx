@@ -405,7 +405,7 @@ export function OrderTable({
   search?: ErpSearch | null
   onShowOriginal: () => void
   /** 칸을 누르거나 옮기거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
-  onActivate?: (row: ErpRow) => void
+  onActivate?: (row: ErpRow, section?: "info" | "memo") => void
   /** 표에서 고친 값(저장 전) */
   store: EditStore
   /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
@@ -1009,7 +1009,7 @@ export function OrderTable({
                         {isMemo ? (
                           <MemoDot row={erpRow} open={() => {
                             window.clearTimeout(activateTimer.current)
-                            onActivate?.(erpRow)
+                            onActivate?.(erpRow, "memo")
                             if (detailCollapsed) onOpenDetail?.()
                           }} />
                         ) : isBundle && link && link.part !== "head" ? (

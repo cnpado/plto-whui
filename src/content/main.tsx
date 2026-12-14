@@ -232,6 +232,7 @@ function Workspace({
   const shell = useShellMode()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
   const detailRef = usePanelRef()
+  const [section, setSection] = useState<"info" | "memo">("info")
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl)
   // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
@@ -253,7 +254,10 @@ function Workspace({
         <OrderTable
           grid={grid}
           onShowOriginal={onShowOriginal}
-          onActivate={(row) => setActive({ uniq: String(row.entity.uniq), row })}
+          onActivate={(row, target = "info") => {
+            setSection(target)
+            setActive({ uniq: String(row.entity.uniq), row })
+          }}
           store={editStore}
           detailCollapsed={collapsed}
           onOpenDetail={() => detailRef.current?.expand()}
@@ -271,7 +275,7 @@ function Workspace({
         collapsedSize={0}
         onResize={(size) => setCollapsed(size.inPixels < 1)}
       >
-        <DetailPanel grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
+        <DetailPanel section={section} onSection={setSection} grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
       </ResizablePanel>
     </ResizablePanelGroup>
   )
@@ -612,7 +616,7 @@ function Frame() {
   return (
     <div className="flex h-full flex-col bg-background">
       {f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />}
-      <div className={cn("mx-5 mt-3", f.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border")}>
+      <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border")}>
         {f.grid ? <App key={f.gridKey} grid={f.grid} /> : <WorkspaceSkeleton detail />}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Memos } from "../src/ui/DetailPanel"
+import { DetailPanel } from "../src/ui/DetailPanel"
 import { PortalContainerContext } from "../src/lib/portal"
 import { createRoot } from "react-dom/client"
 import { OrderTable } from "../src/ui/OrderTable"
@@ -22,7 +22,7 @@ const events={subscribe:f=>{listeners.add(f);return ()=>listeners.delete(f)},get
 const form={search_word:mode?"":"MK295",search_key:"",search_type:"partial",selectDate:"1MONTH",sdate:"2026-11-14",edate:"2026-12-14",date_type:"order"}
 const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming,screenStatus:incoming?"신규주문":null,orderQuery:{...form},resultData:incoming?[]:mode?records:records.slice(0,3),
   toggleRow:r=>{const next=!r.isSelected;grid.resultData.filter(t=>t.entity.bundle_no===r.entity.bundle_no).forEach(t=>t.isSelected=next);update()},setAllSelected:on=>{grid.resultData.forEach(r=>r.isSelected=on);update()},
-  orderEditUnsupported:()=>incoming?null:"조회 전용",cellTemplate:()=>null,plainValue:(row,col)=>String(row.entity[col.key]),templateButton:()=>null,
+  orderEditUnsupported:()=>incoming?null:"조회 전용",cellTemplate:()=>null,plainValue:(row,col)=>String(row.entity[col.key]??""),templateButton:()=>null,
   bundleProducts:async(id,visible)=>records.filter(r=>String(r.entity.bundle_no)===id&&!visible.has(String(r.entity.uniq))).map(r=>({name:r.entity.shop_sale_name,qty:r.entity.sale_cnt})),
   snapshot:()=>({rows:grid.resultData,columns:[["ord_status","주문상태",94],["shop_name","쇼핑몰(계정)",203],["order_tel","주문자 전화번호",150],["order_htel","주문자 휴대폰번호",150],["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100],["order_name","주문자",88],["shop_ord_no","쇼핑몰 주문번호",150],["shop_add_opt_name","추가옵션",150],["shop_opt_name","옵션",150]].map(([key,title,width])=>({key,title,width,nativeHidden:key.startsWith("order_")&&key!=="order_name",minWidth:30,maxWidth:2000})),
   selectedCount:grid.resultData.filter(r=>r.isSelected).length,page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})}
@@ -53,7 +53,7 @@ const samples = [
 const notes = records.map((r,i) => samples.map(([status,author,content],no) =>
   ({no,status,author,content,created:"2026-12-14 10:0"+no})).filter(m=>i===0||(i!==2&&m.no===0)))
 const mock = {
-  findAction:()=>null,
+  ...grid, fieldColumn:key=>({key,title:key}), canSeePrice:()=>false, findAction:()=>null,
   loadMemos:async id=>notes[id-1],
   addMemo:async (id,content)=>{
     notes[id-1].push({no:notes[id-1].length,content,status:"미완료",author:"나",created:"2026-12-14 11:00"})
@@ -64,9 +64,10 @@ const mock = {
 const store = new EditStore("mock")
 function Preview() {
   const [row,select] = useState(mode==="memo"?records[0]:null)
-  return <div style={{height:420,margin:20,display:"flex"}}>
-    <div style={{minWidth:0,flex:1}}><OrderTable grid={grid} search={search} store={store} onActivate={select}/></div>
-    {row && <aside style={{width:360,border:"1px solid #ddd"}}><Memos grid={mock} row={row}/></aside>}
+  const [section,setSection]=useState("info")
+  return <div style={{height:"calc(100vh - 280px)",minHeight:215,margin:20,display:"flex"}}>
+    <div style={{minWidth:0,flex:1}}><OrderTable grid={grid} search={search} store={store} onActivate={(r,target="info")=>{select(r);setSection(target)}}/></div>
+    {row && <aside style={{width:360,border:"1px solid #ddd"}}><DetailPanel grid={mock} store={store} fallback={row} uniq={String(row.entity.uniq)} section={section} onSection={setSection} onCollapse={()=>select(null)}/></aside>}
   </div>
 }
 createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<PageHeader search={search} title={title}/><Preview/></PortalContainerContext.Provider>)
