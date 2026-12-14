@@ -251,17 +251,17 @@
   }
 }
 
-/* 업무 탭 한정. 나가는 요소는 빠르게 작아지고 들어오는 요소는 중심에서 부드럽게 정착한다. */
+/* 업무 탭 한정. 핀만 짧게 튀어 오르고 숫자는 반동 없이 돌아온다. */
 .work-tab-slot {
-  --tab-enter: 210ms cubic-bezier(.2,.85,.32,1.14) 55ms;
-  --tab-exit: 115ms cubic-bezier(.45,0,.8,.35);
+  --tab-pop: 125ms cubic-bezier(.16,1.12,.32,1.32) 15ms;
+  --tab-exit: 65ms cubic-bezier(.4,0,1,1);
 }
 .work-tab-count, .work-tab-pin {
   transform-origin: center;
-  transition: transform var(--swap), opacity var(--swap);
+  transition: transform var(--swap), opacity 65ms ease-out;
 }
 .work-tab-count {
-  --swap: var(--tab-enter);
+  --swap: 95ms cubic-bezier(.2,.8,.3,1) 15ms;
   pointer-events: none;
   white-space: nowrap;
   letter-spacing: -.025em;
@@ -269,17 +269,17 @@
 }
 .work-tab-pin {
   --swap: var(--tab-exit);
-  transform: scale(.58);
+  transform: scale(.68);
   opacity: 0;
   pointer-events: none;
 }
 [data-tab-id].group:is(:hover, :has(:focus-visible)) .work-tab-count {
   --swap: var(--tab-exit);
-  transform: scale(.58);
+  transform: scale(.82);
   opacity: 0;
 }
 [data-tab-id].group:is(:hover, :has(:focus-visible)) .work-tab-pin {
-  --swap: var(--tab-enter);
+  --swap: var(--tab-pop);
   transform: scale(1);
   opacity: 1;
   pointer-events: auto;
