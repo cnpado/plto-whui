@@ -3,7 +3,10 @@ import {MessagesSquare, X, ArrowLeft, Plus, Search, Link2, Check, AtSign, Send, 
 import css from "./shared-memo.css"
 
 const staff = {minsu:"김민수", sujin:"이수진", sjpark:"이수진", jihun:"박지훈"}
-const now = () => new Date().toTimeString().slice(0,5)
+// 예시 주문과 동일한 가상 업무일의 11시부터 시작한다.
+const start=Date.now()
+export const mockTime=()=>new Date(Date.UTC(2026,11,14,11)+Date.now()-start).toISOString().slice(11,23)
+const now=()=>mockTime().slice(0,5)
 const digits = s => s.replace(/\D/g,"")
 const match = (s,q) => s.toLowerCase().replace(/[\s-]/g,"").includes(q.toLowerCase().replace(/[\s-]/g,""))
 const seed = [
@@ -26,14 +29,11 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
   const [open,show]=useState(initial)
   const [user,as]=useState("minsu")
   const [cases,set]=useState(seed)
-  const [screen,go]=useState("native")
-  const [all,showAll]=useState(false)
+  const [screen,go]=useState("list")
+  const [onlyOpen,limit]=useState(false)
   const [word,query]=useState("")
   const [last,mark]=useState("")
   const scroll=useRef(0)
-  const logs=records.flatMap(({entity:o})=>notes[o.uniq-1].map(m=>({o,m,key:o.uniq+"-"+m.no})))
-    .sort((a,b)=>b.m.created.localeCompare(a.m.created))
-  const visible=logs.filter(({o,m})=>(all||m.status!=="완료")&&match([o.order_name,o.to_name,o.shop_ord_no,o.shop_sale_name,m.content,m.author].join(" "),word))
   function jump(o,key){
     if(!inspect(o.uniq)){tell("주문을 찾지 못했습니다. 주문번호를 확인하세요.");return}
     mark(key)
@@ -61,7 +61,7 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
   function detail(n){pick(n);navigate("detail")}
   useEffect(()=>{
     if(!open||!body.current)return
-    body.current.scrollTop=screen==="native"?scroll.current:0
+    body.current.scrollTop=screen==="list"?scroll.current:0
     if(screen==="detail") body.current.querySelector("[data-pending=true]")?.scrollIntoView({block:"nearest"})
   },[screen,id,user,open])
   const token=draft.slice(0,cursor).match(/(?:^|\s)@([^\s@]*)$/)?.[1]
@@ -81,14 +81,27 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
     edit("",0);tell(to.length?"확인 요청을 보냈습니다. 가상 직원 계정을 바꿔 확인하세요.":"")
     requestAnimationFrame(()=>{if(body.current)body.current.scrollTop=body.current.scrollHeight})
   }
-  function connect(o,copy,automatic=false){
-    if(copy)transfer(o.uniq,c.text)
-    const event={by:user,time:now(),system:true,text:(automatic?"연락처 일치 · ":"")+o.shop_ord_no+(copy?" 주문에 메모를 등록했습니다.":" 주문에 연결했습니다."),to:[],seen:[]}
-    update({link:o.uniq,copied:copy,thread:[...c.thread,event]})
+  function connect(o,automatic=false){
+    transfer(o.uniq,c.text,{sourceId:c.id,author:staff[user]})
+    const event={by:user,time:now(),system:true,text:(automatic?"연락처 일치 · ":"")+o.shop_ord_no+" 주문에 메모를 등록했습니다.",to:[],seen:[]}
+    update({link:o.uniq,thread:[...c.thread,event]})
     navigate("detail")
   }
   const matches=orders.filter(o=>digits(c.phone)&&[o.order_tel,o.to_tel].some(n=>digits(n)===digits(c.phone)))
-  const shown=cases.filter(x=>(!inbox||count(x))&&match([x.name,x.phone,x.text,...x.thread.map(m=>m.text)].join(" "),q))
+  // 연결 시 생성한 주문 메모의 원본 ID로 대화와 확인 요청을 이어 붙인다.
+  const logs=records.flatMap(({entity:o})=>notes[o.uniq-1].map(m=>({
+    o,m,x:cases.find(x=>x.id===m.sourceId),key:o.uniq+"-"+m.no,time:m.created.slice(11)
+  })))
+  const timeline=[...logs,...cases.filter(x=>!x.link).map(x=>({x,key:"case-"+x.id,time:x.created||x.time}))]
+    .filter(({x,o,m})=>{
+      if(inbox&&(!x||!count(x)))return false
+      if(!inbox&&onlyOpen&&m?.status==="완료")return false
+      return match([x?.name,x?.phone,x?.text,...(x?.thread.map(t=>t.text)||[]),o?.order_name,o?.to_name,
+        o?.shop_ord_no,o?.shop_sale_name,m?.content,m?.author].join(" "),word)
+    }).sort((a,b)=>b.time.localeCompare(a.time))
+  function changeFilter(mentions,unfinished){
+    filter(mentions);limit(unfinished);scroll.current=0;body.current.scrollTop=0
+  }
   const candidates=orders.filter(o=>match(Object.values(o).join(" "),q))
   function back(){
     if(screen==="confirm"&&!linked){go("link");choose(null);return}
@@ -102,62 +115,62 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
     </button>
     {open&&<aside className="sm-panel" aria-label="메모">
       <header className="sm-row">
-        {screen!=="list"&&screen!=="native"&&<button aria-label="뒤로" onClick={back}><ArrowLeft/></button>}
-        <strong>{{native:"메모",list:"메모",detail:c.name,link:"주문 연결",confirm:"연결 내용 확인",new:"새 공동 메모"}[screen]}</strong>
-        <select aria-label="가상 직원 전환" value={user} onChange={e=>{as(e.target.value);filter(true);navigate("list")}}>
+        {screen!=="list"&&<button aria-label="뒤로" onClick={back}><ArrowLeft/></button>}
+        <strong>{{list:"메모",detail:c.name,link:"주문 연결",confirm:"연결 내용 확인",new:"새 메모"}[screen]}</strong>
+        <select aria-label="가상 직원 전환" value={user} onChange={e=>{as(e.target.value);query("");changeFilter(false,false);navigate("list")}}>
           {Object.entries(staff).map(([k,v])=><option key={k} value={k}>{v} @{k}</option>)}
         </select>
         <button aria-label="패널 닫기" onClick={()=>show(false)}><X/></button>
       </header>
-      <div className="sm-demo">가상 데이터 · 직원 전환으로 수신 확인 · 새로고침 시 초기화</div>
-      {(screen==="list"||screen==="native")&&<nav className="sm-row sm-pad">
-        <button aria-pressed={screen==="list"&&!inbox} onClick={()=>{filter(false);navigate("list")}}>공동 메모</button>
-        <button aria-pressed={screen==="native"} onClick={()=>navigate("native")}>주문 메모 {logs.filter(x=>x.m.status!=="완료").length}</button>
-        <button aria-pressed={screen==="list"&&inbox} onClick={()=>{filter(true);navigate("list")}}>@멘션 {badge(total)}</button>
-      </nav>}
-      {screen==="list"&&<div className="sm-row sm-pad">
-        <strong>{inbox?"내 확인 요청":"전체"} {shown.length}</strong>
-        {!inbox&&<button className="sm-primary" onClick={()=>navigate("new")}><Plus/>새 메모</button>}
-      </div>}
-      {screen==="native"&&<>
-        <label className="sm-search"><Search/><input type="search" value={word} onChange={e=>{query(e.target.value);body.current.scrollTop=0}} placeholder="주문번호, 이름, 상품명, 메모 검색"/></label>
-        <div className="sm-row sm-filters">{[false,true].map(v=><button key={String(v)} aria-pressed={all===v}
-          onClick={()=>{showAll(v);body.current.scrollTop=0}}>{v?"전체":"미완료"}</button>)}<small>{visible.length}건</small></div>
+      <div className="sm-demo">가상 데이터 · 모든 직원에게 공개 · 새로고침 시 초기화</div>
+      {screen==="list"&&<>
+        <nav className="sm-row sm-pad">
+          <button aria-pressed={!inbox&&!onlyOpen} onClick={()=>changeFilter(false,false)}>전체</button>
+          <button aria-pressed={!inbox&&onlyOpen} onClick={()=>changeFilter(false,true)}>미완료</button>
+          <button aria-pressed={inbox} onClick={()=>changeFilter(true,false)}>내 멘션 {badge(total)}</button>
+          <button className="sm-primary" onClick={()=>navigate("new")}><Plus/>새 메모</button>
+        </nav>
+        <label className="sm-search"><Search/><input type="search" value={word} onChange={e=>{query(e.target.value);body.current.scrollTop=0}} placeholder="이름, 전화번호, 주문번호, 상품명, 내용"/></label>
+        <div className="sm-row sm-filters"><small>{timeline.length}건 · 최신순</small></div>
       </>}
-      {["link","list"].includes(screen)&&<label className="sm-search"><Search/><input type="search" value={q} onChange={e=>search(e.target.value)} placeholder={screen==="link"?"주문번호, 상품명, 주문자, 수령자":"이름, 전화번호, 메모 검색"}/></label>}
-      <div className="sm-body" ref={body} onScroll={e=>{if(screen==="native")scroll.current=e.currentTarget.scrollTop}}>
-        {screen==="native"&&<>
-          {!visible.length&&<p className="sm-empty">일치하는 주문 메모가 없습니다.</p>}
-          {visible.map(({o,m,key})=><button key={key} className="sm-item sm-log" data-last={last===key} onClick={()=>jump(o,key)}>
-            <div className="sm-row"><i data-done={m.status==="완료"}/><strong>{o.to_name}</strong><small>{o.shop_ord_no}</small><ArrowUpRight/></div>
-            <small>{o.shop_sale_name} · {o.shop_opt_name}</small>
-            <p>{m.content}</p>
-            <div className="sm-row"><span className="sm-tag">{o.ord_status}</span><small>{o.shop_name} · {m.author} · {m.created.slice(11,16)}</small>
-              {last===key&&<small>방금 본 메모</small>}</div>
-          </button>)}
-        </>}
+      {screen==="link"&&<label className="sm-search"><Search/><input type="search" value={q} onChange={e=>search(e.target.value)} placeholder="주문번호, 상품명, 주문자, 수령자"/></label>}
+      <div className="sm-body" ref={body} onScroll={e=>{if(screen==="list")scroll.current=e.currentTarget.scrollTop}}>
         {screen==="list"&&<>
-          {!shown.length&&<p className="sm-empty">{q?"검색 결과가 없습니다.":"남은 확인 요청이 없습니다."}</p>}
-          {shown.map(x=><button className="sm-item" key={x.id} onClick={()=>detail(x.id)}>
-            <div className="sm-row"><strong>{x.name}</strong>{badge(count(x))}<small>{x.phone}</small><ChevronRight/></div>
-            <p>{x.text}</p>
-            <div className="sm-row"><span className="sm-tag">{x.copied?"주문 메모 등록됨":x.link?"연결됨":x.compare?"주문 대기":"일반 메모"}</span>
-              <small>{staff[x.by]} · {x.time}</small>{!!x.thread.length&&<small>기록 {x.thread.length}</small>}</div>
-          </button>)}
+          {!timeline.length&&<p className="sm-empty">{inbox&&!word?"남은 확인 요청이 없습니다.":"일치하는 메모가 없습니다."}</p>}
+          {timeline.map(({x,o,m,key,time})=><div key={key} className="sm-entry">
+            <button className="sm-item sm-log" data-last={last===key} onClick={()=>{
+              if(o&&!inbox)return jump(o,key)
+              mark(key);detail(x.id)
+            }}>
+              <div className="sm-row">
+                {m&&<i data-done={m.status==="완료"} title={m.status}/>}
+                <strong>{o?.to_name||x?.name}</strong>{x&&badge(count(x))}
+                <small>{o?.shop_ord_no||x?.phone}</small>{o&&!inbox?<ArrowUpRight/>:<ChevronRight/>}
+              </div>
+              {o&&<small>{o.shop_sale_name} · {o.shop_opt_name}</small>}
+              <p>{m?.content||x?.text}</p>
+              <div className="sm-row">
+                {o?<span className="sm-tag">{o.ord_status}</span>:x.compare&&<span className="sm-tag">주문 대기</span>}
+                <small>{m?.author||staff[x.by]} · {time.slice(0,5)}</small>
+                {last===key&&<small>최근 열람</small>}
+              </div>
+            </button>
+            {x&&o&&!inbox&&<button className="sm-thread" onClick={()=>{mark(key);detail(x.id)}}>기록 {x.thread.length}</button>}
+          </div>)}
         </>}
         {screen==="new"&&<form className="sm-form" onSubmit={e=>{
           e.preventDefault()
           const d=new FormData(e.currentTarget)
-          const next={id:cases.length,name:d.get("name").trim(),phone:d.get("phone").trim(),text:d.get("text").trim(),by:user,time:now(),compare:d.has("compare"),auto:d.has("auto"),thread:[]}
+          const next={id:cases.length,name:d.get("name").trim(),phone:d.get("phone").trim(),text:d.get("text").trim(),by:user,time:now(),created:mockTime(),compare:d.has("compare"),auto:d.has("auto"),thread:[]}
           if(!next.name||!next.text||(next.compare&&!digits(next.phone)))return tell("이름과 내용, 연락처 대조 시 전화번호를 입력하세요.")
-          set([next,...cases]);filter(false);detail(next.id)
+          set([next,...cases]);query("");changeFilter(false,false);detail(next.id)
         }}>
           <label>이름 또는 거래처<input name="name" required/></label>
           <label>전화번호<input name="phone" type="tel" placeholder="010-0000-0000"/></label>
           <label>상담 내용<textarea name="text" required rows={4} placeholder="주문에 전달할 내용을 입력하세요."/></label>
           <label><input type="checkbox" name="compare" defaultChecked/> 주문 접수 시 연락처 대조</label>
           <label><input type="checkbox" name="auto"/> 일치하는 주문이 하나면 주문 메모 자동 등록</label>
-          <small>등록 후 내부 기록에서 @멘션할 수 있습니다.</small>
+          <small>등록 후 추가 기록에서 @멘션할 수 있습니다.</small>
           <button className="sm-primary">메모 등록</button>
         </form>}
         {screen==="detail"&&<>
@@ -168,7 +181,7 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
               <button className="sm-outline" onClick={()=>navigate("link")}><Link2/>주문 직접 연결</button>
               {c.compare&&<button onClick={()=>{
                 if(!matches.length)return tell("일치하는 번호가 없습니다. 안심번호라면 주문을 직접 연결하세요.")
-                if(matches.length===1&&c.auto)return connect(matches[0],true,true)
+                if(matches.length===1&&c.auto)return connect(matches[0],true)
                 navigate("link")
               }}>가상 주문 접수</button>}
             </div>
@@ -176,11 +189,11 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
               <Order o={linked}/>
               <div className="sm-row">
                 <button className="sm-outline" onClick={()=>{jump(linked,last)}}>주문 보기<ArrowUpRight/></button>
-                {!c.copied?<button onClick={()=>{navigate("confirm");choose(linked)}}>주문에 메모 등록</button>:<small><Check/>주문 메모 등록됨</small>}
+                <small><Check/>주문 메모 등록됨</small>
               </div>
             </>}
           </article>
-          <h4>내부 기록 · 주문 메모에 포함되지 않음</h4>
+          <h4>추가 기록 · 모든 직원에게 공개</h4>
           {!c.thread.length&&<p className="sm-empty">@로 직원에게 확인을 요청하세요.</p>}
           {c.thread.map((m,i)=>m.system?<div key={i} className="sm-event">{m.text} · {m.time}</div>:
             <article key={i} data-pending={pending(m)}>
@@ -202,9 +215,9 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
           <strong>{c.name} · {c.phone}</strong>
           <p>{c.text}</p><Order o={order}/>
           <p>{matches.includes(order)?"연락처가 일치합니다.":"연락처가 다릅니다. 주문번호와 상품을 다시 확인하세요."}</p>
-          <small>메모 등록 시 위 상담 내용만 가상 주문에 추가됩니다. 원문과 내부 기록은 유지됩니다.</small>
-          <div className="sm-row">{!linked&&<button className="sm-outline" onClick={()=>connect(order,false)}>연결만</button>}
-            <button className="sm-primary" onClick={()=>connect(order,true)}>{linked?"메모 등록":"연결하고 메모 등록"}</button></div>
+          <small>메모 등록 시 위 상담 내용만 가상 주문에 추가됩니다. 원문과 추가 기록은 유지됩니다.</small>
+          <div className="sm-row"><button className="sm-outline" onClick={back}>취소</button>
+            <button className="sm-primary" onClick={()=>connect(order)}>연결하고 메모 등록</button></div>
         </article>}
       </div>
       {status&&<div role="status" className="sm-event">{status}</div>}
@@ -215,7 +228,7 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
         </div>}
         <div className="sm-row">
           <button aria-label="직원 멘션" onClick={()=>{const next=draft+(draft&&!draft.endsWith(" ")?" ":"")+"@";edit(next,next.length);input.current.focus()}}><AtSign/></button>
-          <textarea ref={input} rows={2} value={draft} placeholder="내부 기록 작성 · @직원" onChange={e=>edit(e.target.value,e.target.selectionStart)}
+          <textarea ref={input} rows={2} value={draft} placeholder="추가 기록 작성 · @직원" onChange={e=>edit(e.target.value,e.target.selectionStart)}
             onKeyDown={e=>{
               if(e.nativeEvent.isComposing)return
               if(e.key==="Escape")at(0)
@@ -225,7 +238,7 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
                 else highlight((index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length)
               }else if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();send()}
             }}/>
-          <button className="sm-primary" aria-label="내부 기록 등록" disabled={!draft.trim()} onClick={send}><Send/></button>
+          <button className="sm-primary" aria-label="추가 기록 등록" disabled={!draft.trim()} onClick={send}><Send/></button>
         </div>
       </footer>}
     </aside>}

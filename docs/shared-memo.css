@@ -60,3 +60,7 @@
 .sm-log>small{margin-top:4px}
 .sm-log[data-last=true]{background:var(--info-bg);box-shadow:inset 3px 0 var(--brand)}
 .sm-log[data-last=true] .sm-row:last-child small:last-child{color:var(--info-fg);margin-left:auto}
+
+.sm-entry{position:relative}
+.sm-entry .sm-thread{position:absolute;right:15px;bottom:10px;font-size:12px;color:var(--info-fg)}
+.sm-entry:has(.sm-thread) .sm-row:last-child{padding-right:62px}

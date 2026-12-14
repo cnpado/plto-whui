@@ -1,4 +1,4 @@
-import { SharedMemo } from "./shared-memo"
+import { SharedMemo, mockTime } from "./shared-memo"
 import { useState } from "react"
 import { DetailPanel } from "../src/ui/DetailPanel"
 import { PortalContainerContext } from "../src/lib/portal"
@@ -51,7 +51,7 @@ host.append(app)
 const demo = <nav style={{display:"flex",alignItems:"center",gap:20,padding:16,background:"#f4f4f5"}}>
   <strong>로컬 시안 · 가상 데이터</strong>
   <a href="?view=new">신규주문</a><a href="?view=delivery">배송관리</a><a href="?">상품명 검색</a>
-  <a href="?view=memo">주문 메모</a><a href="?view=shared">공동 메모</a>
+  <a href="?view=memo">주문 메모</a><a href="?view=shared">메모 모아보기</a>
   {incoming && <button style={{padding:"6px 12px",background:"#18181b",color:"white",borderRadius:6,cursor:"pointer"}}
     onClick={e=>{grid.resultData=records.slice();e.currentTarget.disabled=true;update()}}>가상 주문 4건 추가</button>}
 </nav>
@@ -73,8 +73,8 @@ if(mode==="shared"){
 const mock = {
   ...grid, fieldColumn:key=>({key,title:key}), canSeePrice:()=>false, findAction:()=>null,
   loadMemos:async id=>notes[id-1],
-  addMemo:async (id,content)=>{
-    notes[id-1].push({no:notes[id-1].length,content,status:"미완료",author:"나",created:"2026-12-14 11:00"})
+  addMemo:async (id,content,meta={})=>{
+    notes[id-1].push({no:notes[id-1].length,content,status:"미완료",author:"나",created:"2026-12-14 "+mockTime(),...meta})
     Object.assign(records[id-1].entity,{memo_yn:notes[id-1].length,memo_complete_yn:0})
     update()
   }
@@ -121,7 +121,7 @@ function Preview() {
     </nav>}
     {workspace(false,main,setMain)}
     {lookup&&workspace(true,lookup,setLookup)}
-    {shared&&<SharedMemo records={records} notes={notes} initial transfer={(id,text)=>mock.addMemo(id,text)} inspect={inspect}/>}
+    {shared&&<SharedMemo records={records} notes={notes} initial transfer={mock.addMemo} inspect={inspect}/>}
   </>
 }
 createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<Preview/></PortalContainerContext.Provider>)
