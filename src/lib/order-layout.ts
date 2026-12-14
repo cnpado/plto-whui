@@ -34,12 +34,15 @@ export function visible(c: ErpColumn, layout: Layout) {
   return layout.visibility?.[c.key] ?? (defaults.fixed.includes(c.key) || !c.nativeHidden)
 }
 
-export function fitPinned(columns: ErpColumn[], width: number) {
+// 가로 스크롤이 필요할 때만 상품명 한 열 정도의 공간을 남긴다.
+export function fitPinned(columns: ErpColumn[], width: number, resizing: Record<string, number> = {}) {
   let room = width - 92 // 선택, 합포장, 메모
+  const size = (c: ErpColumn) => resizing[c.key] ?? c.width
+  const reserve = columns.reduce((sum, c) => sum + size(c), 0) > room ? 320 : 0
   const ids: string[] = []
   for (const c of columns) {
-    room -= c.width
-    if (!c.pinned || room < (ids.length === columns.length - 1 ? 0 : 120)) break
+    room -= size(c)
+    if (!c.pinned || room < reserve) break
     ids.push(c.key)
   }
   return ids

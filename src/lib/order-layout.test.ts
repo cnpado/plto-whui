@@ -33,7 +33,11 @@ test("숨긴 전화번호는 기본 고정하고 다른 숨김 열은 직접 표
 })
 test("좁은 화면의 고정 축소는 설정을 바꾸지 않는다", () => {
   const arranged = arrange(cols, defaults)
-  assert.deepEqual(fitPinned(arranged, 400), ["ord_status"])
+  assert.deepEqual(fitPinned(arranged, 400), [])
+  assert.deepEqual(fitPinned(arranged, 506), ["ord_status"])
+  assert.deepEqual(fitPinned(arranged, 505), [])
+  assert.deepEqual(fitPinned(arranged, 506, {ord_status:95}), [])
+  assert.deepEqual(fitPinned(arranged.slice(0, 2), 389), ["ord_status", "shop_name"])
   assert.deepEqual(fitPinned(arranged, 2000), defaults.fixed)
 })
 test("이전 기본 순서만 갱신하고 사용자 너비와 사용자 배치를 유지한다", () => {
