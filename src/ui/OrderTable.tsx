@@ -1,3 +1,4 @@
+import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
@@ -475,7 +476,17 @@ export function OrderTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [colSig, grid.isOrderList],
   )
-  const pinned = useMemo(() => [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : []), ...shownColumns.filter((c) => c.pinned).map((c) => c.key)], [colSig, grid.isOrderList]) // eslint-disable-line react-hooks/exhaustive-deps
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState(0)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el || !layout.active) return
+    const observe = new ResizeObserver(() => setViewport(el.clientWidth))
+    observe.observe(el)
+    return () => observe.disconnect()
+  }, [layout.active])
+  const fixed = layout.active ? fitPinned(shownColumns, viewport) : shownColumns.filter(c => c.pinned).map(c => c.key)
+  const pinned = [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : []), ...fixed]
 
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
@@ -580,7 +591,7 @@ export function OrderTable({
       }),
   }
 
-  const scrollRef = useRef<HTMLDivElement>(null)
+
   const rows = table.getRowModel().rows
   const settings = useTableSettings()
   // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선. 링크 해제(주문분할) 버튼은 묶음에 하나.

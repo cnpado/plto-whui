@@ -12,6 +12,7 @@ const title = incoming ? "신규주문" : mode === "delivery" ? "배송관리" :
 const records = ["로지텍 MK295 무선 콤보 블랙", "로지텍 MK295 화이트", "로지텍 MK295 저소음 키보드", "실리콘 키스킨"].map((name,i) => ({
   uid: String(i), entity: { uniq:i+1, bundle_no:i===3?1:i+1, multi_bundle_yn:i===0||i===3?1:0,
     memo_yn:i===2?0:1, memo_complete_yn:i===1||i===3?1:0,
+    ord_status:"신규주문",shop_name:"가상몰",order_tel:"02-000-0000",order_htel:"010-0000-0000",
     shop_ord_no:"20261214-00"+(i+1),order_name:"박○○",shop_opt_name:"기본",shop_add_opt_name:"–",shop_sale_name:name,to_name:["김○○","이○○","박○○","김○○"][i],sale_cnt:1 }
 }))
 let version=0
@@ -23,7 +24,7 @@ const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming
   toggleRow:r=>{const next=!r.isSelected;grid.resultData.filter(t=>t.entity.bundle_no===r.entity.bundle_no).forEach(t=>t.isSelected=next);update()},setAllSelected:on=>{grid.resultData.forEach(r=>r.isSelected=on);update()},
   orderEditUnsupported:()=>incoming?null:"조회 전용",cellTemplate:()=>null,plainValue:(row,col)=>String(row.entity[col.key]),templateButton:()=>null,
   bundleProducts:async(id,visible)=>records.filter(r=>String(r.entity.bundle_no)===id&&!visible.has(String(r.entity.uniq))).map(r=>({name:r.entity.shop_sale_name,qty:r.entity.sale_cnt})),
-  snapshot:()=>({rows:grid.resultData,columns:[["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100],["order_name","주문자",88],["shop_ord_no","쇼핑몰 주문번호",150],["shop_add_opt_name","추가옵션",150],["shop_opt_name","옵션",150]].map(([key,title,width])=>({key,title,width,minWidth:30,maxWidth:2000})),
+  snapshot:()=>({rows:grid.resultData,columns:[["ord_status","주문상태",94],["shop_name","쇼핑몰(계정)",203],["order_tel","주문자 전화번호",150],["order_htel","주문자 휴대폰번호",150],["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100],["order_name","주문자",88],["shop_ord_no","쇼핑몰 주문번호",150],["shop_add_opt_name","추가옵션",150],["shop_opt_name","옵션",150]].map(([key,title,width])=>({key,title,width,nativeHidden:key.startsWith("order_")&&key!=="order_name",minWidth:30,maxWidth:2000})),
   selectedCount:grid.resultData.filter(r=>r.isSelected).length,page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})}
 const search={...events,view:document.body,filters:()=>[],baseKey:()=>"",set:v=>{Object.assign(form,v);update()},
   search:()=>{grid.orderQuery={...form};const hits=records.filter(r=>(r.entity.to_name+r.entity.shop_sale_name).toLowerCase().includes(form.search_word.toLowerCase()))

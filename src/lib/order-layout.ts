@@ -1,15 +1,16 @@
 import type { ErpColumn } from "@/bridge/erp-grid"
 
-export type Layout = { fixed: string[]; free: string[]; widths: Record<string, number>; native?: boolean }
+export type Layout = { fixed: string[]; free: string[]; widths: Record<string, number>; native?: boolean; visibility?: Record<string, boolean> }
 
 const standard = [
-  ["shop_ord_no", 150], ["order_name", 88], ["to_name", 88],
+  ["ord_status", 94], ["shop_name", 203], ["shop_ord_no", 150], ["order_name", 88], ["order_tel", 150], ["to_name", 88],
   ["shop_sale_name", 280], ["shop_opt_name", 150], ["sale_cnt", 56], ["shop_add_opt_name", 150],
 ] as const
 
 export const defaults: Layout = {
-  fixed: standard.slice(0, 3).map(([id]) => id),
-  free: standard.slice(3).map(([id]) => id),
+  fixed: standard.map(([id]) => id),
+  free: [],
+  visibility: {},
   widths: Object.fromEntries(standard),
 }
 
@@ -17,21 +18,41 @@ export function parseLayout(value: string | null): Layout {
   try {
     const data = JSON.parse(value ?? "null")
     if (Array.isArray(data?.fixed) && Array.isArray(data.free) &&
-        [...data.fixed, ...data.free].every(id => typeof id === "string") && data.widths && typeof data.widths === "object")
+        [...data.fixed, ...data.free].every(id => typeof id === "string") && data.widths && typeof data.widths === "object") {
+      // 이전 기본 배치에서 너비만 조절한 경우에는 새 기본 순서를 적용한다.
+      if (!data.visibility && data.fixed.join() === "shop_ord_no,order_name,to_name" &&
+          data.free.join() === "shop_sale_name,shop_opt_name,sale_cnt,shop_add_opt_name")
+        return { ...defaults, native: data.native, widths: { ...defaults.widths, ...data.widths } }
       return data
+    }
   } catch { /* 잘못된 값은 기본 배치로 복원 */ }
   return defaults
 }
 
-// ERP에서 숨긴 열은 추가하지 않는다. 다른 단계에만 있는 열도 설정에는 남긴다.
+// 명시적 표시 설정이 우선이며, 미설정 열은 공통 기본값 또는 해당 단계의 ERP 표시 상태를 따른다.
+export function visible(c: ErpColumn, layout: Layout) {
+  return layout.visibility?.[c.key] ?? (defaults.fixed.includes(c.key) || !c.nativeHidden)
+}
+
+export function fitPinned(columns: ErpColumn[], width: number) {
+  let room = width - 92 // 선택, 합포장, 메모
+  const ids: string[] = []
+  for (const c of columns) {
+    room -= c.width
+    if (!c.pinned || room < (ids.length === columns.length - 1 ? 0 : 120)) break
+    ids.push(c.key)
+  }
+  return ids
+}
+
 export function arrange(columns: ErpColumn[], layout: Layout) {
-  if (layout.native) return columns
+  if (layout.native) return columns.some(c => c.nativeHidden) ? columns.filter(c => !c.nativeHidden) : columns
   const available = new Map(columns.map(c => [c.key, c]))
   const extra = columns.find(c => /^추가(구매)?옵션수량$/.test(c.title.replace(/\s/g, "")))
   const keys = [...new Set([...layout.fixed, ...layout.free, ...(extra ? [extra.key] : []), ...available.keys()])]
   return keys.flatMap(key => {
     const c = available.get(key)
-    if (!c) return []
+    if (!c || !visible(c, layout)) return []
     const w = layout.widths[key] ?? (c === extra ? 76 : c.width)
     return [{ ...c, pinned: layout.fixed.includes(key), movable: true, resizable: true,
       width: Number.isFinite(w) ? Math.max(c.minWidth || 30, Math.min(c.maxWidth || 2000, w)) : c.width }]

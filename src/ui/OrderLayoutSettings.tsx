@@ -1,4 +1,6 @@
 import { useState, useSyncExternalStore } from "react"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { GripVertical, Pin, PinOff } from "lucide-react"
 import { workTabKey } from "@/bridge/erp-shell"
 import type { ErpColumn } from "@/bridge/erp-grid"
@@ -25,7 +27,8 @@ export function useOrderLayout(enabled: boolean, source: ErpColumn[]) {
   })
   const layout = parseLayout(raw)
   const active = enabled && !layout.native
-  const columns = active ? arrange(source, layout) : source
+  const columns = enabled ? arrange(source, layout) : source
+  const hidden = source.filter(c => !columns.some(v => v.key === c.key))
   function save(next: Layout) {
     const value = JSON.stringify(next)
     try {
@@ -37,44 +40,51 @@ export function useOrderLayout(enabled: boolean, source: ErpColumn[]) {
     window.dispatchEvent(new Event(event))
   }
   function move(id: string, fixed: boolean, target?: string, after?: boolean) {
-    save(relocate(layout, columns, id, fixed, target, after))
+    const next = relocate(layout, [...columns, ...hidden], id, fixed, target, after)
+    save({ ...next, visibility: { ...layout.visibility, [id]: true } })
   }
   function resize(id: string, width: number) {
     save({ ...layout, widths: { ...layout.widths, [id]: width } })
   }
-  return { layout, columns, active, save, move, resize }
+  return { layout, columns, hidden, active, save, move, resize }
 }
 
 export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrderLayout> }) {
-  const { active, layout, columns, save, move } = model
+  const { active, layout, columns, hidden, save, move } = model
+  const [query, setQuery] = useState("")
+  const match = (c: ErpColumn) => c.title.replace(/\s/g, "").includes(query.replace(/\s/g, ""))
   const [drag, setDrag] = useState("")
   const [hint, setHint] = useState("")
   function clear() { setDrag(""); setHint("") }
-  return <details className="rounded-md border p-2">
-    <summary className="cursor-pointer font-medium">주문 공통 열 배치 · {active ? "사용 중" : "플레이오토 기본"}</summary>
-    <div className="mt-2 flex items-center justify-between">
-      <label className="flex items-center gap-2"><input type="checkbox" checked={active}
-        onChange={() => save({ ...layout, native: active })} />공통 배치 사용</label>
-      <button type="button" className="text-caption underline" onClick={() => save(defaults)}>배치 초기화</button>
+  return <div className="border-b pb-2">
+    <div className="flex items-center justify-between">
+      <label className="flex items-center gap-2 font-semibold">
+        <Checkbox aria-label="주문 공통 열 설정" checked={active} onCheckedChange={() => save({ ...layout, native: active })} />
+        주문 공통 열 설정
+      </label>
+      <button type="button" className="cursor-pointer text-caption text-muted-foreground hover:underline" onClick={() => { save(defaults); setQuery("") }}>열 초기화</button>
     </div>
-    {active && <>
-      <p className="my-2 text-caption text-muted-foreground">열을 끌거나 핀을 눌러 이동하세요. 순서와 너비는 주문 화면에 공유됩니다.</p>
-      {[true, false].map(fixed => {
-        const label = fixed ? "고정" : "미고정"
-        const list = columns.filter(c => c.pinned === fixed)
-        return <section key={label} aria-label={label + " 열"} className="mb-1 rounded bg-muted p-1"
-          onDragOver={e => { if (drag) e.preventDefault() }}
-          onDrop={e => { if (drag) { e.preventDefault(); move(drag, fixed); clear() } }}>
-          <p className="px-1 py-1 text-caption font-semibold">{label} · {list.length}</p>
-          <div className="max-h-40 overflow-y-auto">
-            {!list.length && <p className="p-2 text-caption">여기에 열을 놓으세요</p>}
-            {list.map(c => <div key={c.key} draggable className={cn("flex cursor-grab items-center gap-2 rounded px-1 hover:bg-background",
-              hint === c.key && "bg-background ring-1 ring-inset ring-brand", drag === c.key && "opacity-50")}
+    {!active ? <p className="mt-2 text-caption text-muted-foreground">플레이오토의 기존 노출 설정을 사용합니다.</p> : <>
+      <p className="my-2 text-caption text-muted-foreground">체크로 표시하고 핀으로 고정하세요. 끌어서 순서를 바꿀 수 있습니다. 좁은 표에서는 왼쪽부터 고정됩니다.</p>
+      <Input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="열 이름 검색" aria-label="열 이름 검색" className="mb-2 h-8" />
+      <div className="max-h-[48vh] overflow-y-auto overscroll-contain">
+        {(["고정", "미고정", "숨김"] as const).map(label => {
+          const fixed = label === "고정"
+          const off = label === "숨김"
+          const list = (off ? hidden : columns.filter(c => c.pinned === fixed)).filter(match)
+          if (query && !list.length) return null
+          return <section key={label} aria-label={label + " 열"}
+            onDragOver={e => { if (drag && !off) e.preventDefault() }}
+            onDrop={e => { if (drag && !off) { e.preventDefault(); move(drag, fixed); clear() } }}>
+            <p className="sticky top-0 z-10 rounded bg-muted px-2 py-1 text-caption font-semibold">{label} · {list.length}</p>
+            {!list.length && !off && <p className="p-2 text-caption text-muted-foreground">여기에 열을 놓으세요</p>}
+            {list.map(c => <div key={c.key} draggable className={cn("flex cursor-grab items-center gap-2 rounded px-1 hover:bg-field-hover",
+              hint === c.key && "ring-1 ring-inset ring-brand", drag === c.key && "opacity-50")}
               onDragStart={e => { e.dataTransfer.setData("text/plain", c.key); setDrag(c.key) }}
               onDragEnd={clear}
-              onDragOver={e => { if (drag) { e.preventDefault(); setHint(c.key) } }}
+              onDragOver={e => { if (drag && !off) { e.preventDefault(); setHint(c.key) } }}
               onDrop={e => {
-                if (!drag) return
+                if (!drag || off) return
                 e.stopPropagation()
                 e.preventDefault()
                 const rect = e.currentTarget.getBoundingClientRect()
@@ -82,15 +92,21 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
                 clear()
               }}>
               <GripVertical className="size-3.5 text-muted-foreground" />
-              <span className="flex-1 truncate">{c.title}</span>
-              <button type="button" className="grid size-7 place-items-center" title={c.title + (fixed ? " 고정 해제" : " 고정")}
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                <Checkbox checked={!off} disabled={!off && columns.length === 1} aria-label={c.title + " 표시"}
+                  onCheckedChange={() => save({ ...layout, visibility: { ...layout.visibility, [c.key]: off } })} />
+                <span className="truncate">{c.title}</span>
+              </label>
+              <button type="button" className="grid size-8 cursor-pointer place-items-center rounded hover:bg-accent"
+                title={c.title + (off ? " 표시하고 고정" : fixed ? " 고정 해제" : " 고정")}
                 onClick={() => move(c.key, !fixed)}>
-                {fixed ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+                <Pin className={cn("size-3.5", fixed ? "fill-current text-brand" : "text-muted-foreground")} />
               </button>
             </div>)}
-          </div>
-        </section>
-      })}
+          </section>
+        })}
+        {![...columns, ...hidden].some(match) && <p className="p-3 text-center text-muted-foreground">일치하는 열이 없습니다.</p>}
+      </div>
     </>}
-  </details>
+  </div>
 }

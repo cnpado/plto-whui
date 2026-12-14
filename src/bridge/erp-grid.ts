@@ -22,6 +22,7 @@ export interface ErpColumn {
   key: string
   title: string
   width: number
+  nativeHidden?: boolean
   pinned: boolean
   sortable: boolean
   resizable: boolean
@@ -233,7 +234,7 @@ export class ErpGrid {
     const canMove = o.enableColumnMoving !== false && typeof this.grid.api.colMovable?.moveColumn === "function"
     const minSize = Number(o.minimumColumnSize) || 30
     return this.grid.columns
-      .filter((c: Any) => !c.isRowHeader && c.visible !== false)
+      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || c.visible !== false))
       .map((c: Any): ErpColumn => {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""
@@ -241,6 +242,7 @@ export class ErpGrid {
         const width = (typeof c.width === "number" ? c.width : Number(c.drawnWidth)) || Number(def.width) || 120
         const pinned = c.renderContainer === "left"
         return {
+          nativeHidden: c.visible === false,
           key: c.field ?? c.name,
           title: c.displayName ?? def.displayName ?? c.name,
           width: Math.round(width),

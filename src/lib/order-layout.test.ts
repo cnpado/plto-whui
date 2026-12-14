@@ -1,16 +1,16 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { arrange, defaults, relocate } from "./order-layout"
+import { arrange, defaults, fitPinned, parseLayout, relocate } from "./order-layout"
 import type { ErpColumn } from "@/bridge/erp-grid"
 
 const column = (key: string, title = key) => ({ key, title, width: 100, minWidth: 30, maxWidth: 500, pinned: false } as ErpColumn)
-const cols = ["delivery", "sale_cnt", "shop_add_opt_name", "shop_opt_name", "shop_sale_name", "to_name", "order_name", "shop_ord_no"].map(k => column(k))
-test("공통 열은 ERP가 표시하는 항목만 재배치하고 주문 단계별 나머지 열을 보존한다", () => {
+const cols = ["delivery", "ord_status", "shop_name", "order_tel", "sale_cnt", "shop_add_opt_name", "shop_opt_name", "shop_sale_name", "to_name", "order_name", "shop_ord_no"].map(k => column(k))
+test("공통 열은 첨부 순서를 적용하고 주문 단계별 나머지 열을 보존한다", () => {
   const source = [...cols, column("extra", "추가옵션수량")]
   const result = arrange(source, defaults)
   assert.deepEqual(result.map(c => c.key), [...defaults.fixed, ...defaults.free, "extra", "delivery"])
   assert.deepEqual(result.filter(c => c.pinned).map(c => c.key), defaults.fixed)
-  assert.equal(result[3].width, 280)
+  assert.equal(result[6].width, 280)
   assert.equal(arrange(source, {...defaults, native:true}), source)
   assert.equal(source[0].key, "delivery")
 })
@@ -18,7 +18,28 @@ test("고정 경계 이동과 너비 변경은 열이 없는 단계를 거쳐도
   const settings = relocate(defaults, arrange(cols, defaults), "sale_cnt", true, "to_name")
   const saved = {...settings, widths:{...settings.widths, sale_cnt:70}}
   assert.equal(arrange(cols.filter(c => c.key !== "sale_cnt"), saved).length, cols.length-1)
-  assert.equal(arrange(cols, saved)[2].width, 70)
-  assert.equal(arrange(cols, saved)[2].pinned, true)
+  assert.equal(arrange(cols, saved)[5].width, 70)
+  assert.equal(arrange(cols, saved)[5].pinned, true)
   assert.equal(relocate(saved, cols, "sale_cnt", false).fixed.includes("sale_cnt"), false)
+})
+
+test("숨긴 전화번호는 기본 고정하고 다른 숨김 열은 직접 표시한다", () => {
+  const source = ["order_tel", "order_htel", "shop_name"].map(key => ({...column(key), nativeHidden:key !== "shop_name"}))
+  assert.deepEqual(arrange(source, defaults).map(c=>c.key), ["shop_name", "order_tel"])
+  const custom = {...defaults, visibility:{order_tel:false, order_htel:true}}
+  assert.deepEqual(arrange(source, custom).map(c=>c.key), ["shop_name", "order_htel"])
+  assert.equal(arrange(source, relocate(custom, source, "order_htel", true))[1].pinned, true)
+  assert.deepEqual(arrange(source, {...custom, native:true}).map(c=>c.key), ["shop_name"])
+})
+test("좁은 화면의 고정 축소는 설정을 바꾸지 않는다", () => {
+  const arranged = arrange(cols, defaults)
+  assert.deepEqual(fitPinned(arranged, 400), ["ord_status"])
+  assert.deepEqual(fitPinned(arranged, 2000), defaults.fixed)
+})
+test("이전 기본 순서만 갱신하고 사용자 너비와 사용자 배치를 유지한다", () => {
+  const old = {fixed:["shop_ord_no","order_name","to_name"],free:["shop_sale_name","shop_opt_name","sale_cnt","shop_add_opt_name"],widths:{order_name:125}}
+  assert.deepEqual(parseLayout(JSON.stringify(old)).fixed, defaults.fixed)
+  assert.equal(parseLayout(JSON.stringify(old)).widths.order_name, 125)
+  old.fixed.reverse()
+  assert.deepEqual(parseLayout(JSON.stringify(old)), old)
 })
