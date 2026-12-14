@@ -51,19 +51,31 @@ function CallPreview({user,switchUser,orders,cases,save,open,show}){
   const [discard,ask]=useState(false)
   const assigned=call&&lines[user]===call.line
   const mine=assigned&&call.owner===user
-  const canAnswer=assigned&&!call.owner
-  const candidates=orders.filter(o=>samePhone(o,call?.phone||""))
+  const canAnswer=assigned&&!call.owner&&!call.dismissed.includes(user)
+
   const history=cases.filter(x=>call&&digits(x.phone)===digits(call.phone))
+  const candidates=orders.filter(o=>samePhone(o,call?.phone||"")||history.some(x=>x.link===o.uniq))
+  const recent=cases.filter(x=>!x.link).sort((a,b)=>
+    Number(history.includes(b))-Number(history.includes(a))||(b.updated||b.created||b.time).localeCompare(a.updated||a.created||a.time)
+  ).slice(0,3)
+  const parent=recent.find(x=>x.id===call?.parent)
+  const note=useRef(null)
+  function decline(){
+    const dismissed=[...call.dismissed,user]
+    if(Object.keys(lines).every(k=>lines[k]!==call.line||dismissed.includes(k)))setCall(null)
+    else patch({dismissed})
+    expand(false)
+  }
   function ring(){
     const phone=scenarios[scenario][1]
     const known=cases.find(x=>digits(x.phone)===digits(phone))
     const o=orders.find(o=>samePhone(o,phone))
-    setCall({phone,line:lines[user],name:known?.name||o?.order_name||"",text:"",time:now(),compare:true,auto:false})
+    setCall({phone,dismissed:[],parent:null,line:lines[user],name:known?.name||o?.order_name||"",text:"",time:now(),compare:false,auto:false})
     expand(true);ask(false);show(false)
   }
   function patch(data){setCall(prev=>({...prev,...data}))}
   function finish(link){
-    if(!mine||!call.text.trim()||!call.name.trim())return
+    if(!mine||!call.text.trim())return
     save(call,link)
     setCall(null);expand(false);ask(false)
   }
@@ -75,6 +87,7 @@ function CallPreview({user,switchUser,orders,cases,save,open,show}){
       </select>
       {!call?<button className="sm-primary" onClick={ring}>가상 전화 수신</button>:
         canAnswer||mine?<button className="sm-primary" onClick={()=>{show(false);expand(true)}}>{mine?(call.end?"상담 메모 계속 작성":"통화 중 · 상담 열기"):"수신 화면 열기"}</button>:
+        assigned&&!call.owner?<><small>다른 직원 응답 대기</small><button onClick={()=>setCall(null)}>가상 수신 종료</button></>:
         <small>{assigned?staff[call.owner]+" 담당 · "+(call.end?"기록 중":"통화 중"):"이 전화기에 수신된 전화 없음"}</small>}
       <select aria-label="가상 직원 전환" value={user} onChange={e=>{
         switchUser(e.target.value);ask(false);expand(true)
@@ -84,7 +97,7 @@ function CallPreview({user,switchUser,orders,cases,save,open,show}){
     </div>
     {!open&&expanded&&(mine||canAnswer)&&<aside aria-label="전화 상담" className="sm-panel sm-call">
       <header className="sm-row">
-        <Phone/><strong>{canAnswer?"전화 수신 중":call.end?"통화 종료":"상담 중"}</strong>
+        <Phone/><strong>{canAnswer?"통화 중인가요?":call.end?"통화 종료":"통화 중"}</strong>
         <small>온라인팀 {call.line}번 · {call.time}</small>
         {mine&&<Duration call={call}/>}
         <button aria-label="전화 알림 접기" onClick={()=>expand(false)}><X/></button>
@@ -92,17 +105,27 @@ function CallPreview({user,switchUser,orders,cases,save,open,show}){
       <div className="sm-body">
         <article>
           <div className="sm-row"><strong>{call.name||"신규 연락처"}</strong>{call.phone}</div>
-          {history.length>0&&<div className="sm-history">
-            <small>최근 상담 · {staff[history[0].by]} · {history[0].time}</small>
-            {history[0].text}
-            {history[0].thread.filter(m=>!m.system).slice(-1).map(m=><small key={m.time}>{m.text}</small>)}
-          </div>}
-          {candidates.length?candidates.map(o=><Order key={o.uniq} o={o}/>):<small>일치하는 주문이 없습니다. 안심번호라면 주문번호로 연결하세요.</small>}
+          {mine&&candidates.map(o=><Order key={o.uniq} o={o}/>)}
         </article>
         {mine&&<div className="sm-form">
-          <label>고객명<input aria-label="고객명" value={call.name} onChange={e=>patch({name:e.target.value})} placeholder="이름 또는 거래처"/></label>
-          <label>상담 내용<textarea autoFocus={!!call.name} rows={3} value={call.text} onChange={e=>patch({text:e.target.value})} placeholder="요청사항과 약속한 내용을 기록하세요."/></label>
           {!candidates.length&&<>
+            <small>연결된 주문 없음</small>
+            {!!recent.length&&<div className="sm-recent">
+              <small>최근 메모 · 선택하면 해당 건에 이어 씁니다</small>
+              {recent.map(x=><button key={x.id} aria-pressed={parent===x}
+                title={x.name+" · "+x.phone+" · "+(x.latestCall?.text||x.text)}
+                onClick={()=>{patch({parent:parent===x?null:x.id});note.current?.focus()}}>
+                <span>{x.name}</span><span>{x.latestCall?.text||x.text}</span><time>{x.latestCall?.time||x.time}</time>
+                {parent===x&&<Check/>}
+              </button>)}
+            </div>}
+          </>}
+          <label>{parent?parent.name+" · 추가 기록":candidates.length?"상담 내용":"일반 메모"}
+            <textarea ref={note} autoFocus rows={3} value={call.text} onChange={e=>patch({text:e.target.value})} placeholder="요청사항과 약속한 내용을 기록하세요."/>
+          </label>
+          {!parent&&!call.name&&<small>고객명 없이 저장하면 전화번호로 표시됩니다.</small>}
+          {!parent&&!candidates.length&&<>
+            <label>고객명<input aria-label="고객명" value={call.name} onChange={e=>patch({name:e.target.value})} placeholder="선택 입력"/></label>
             <label><input type="checkbox" checked={call.compare} onChange={e=>patch({compare:e.target.checked,auto:false})}/> 주문 접수 시 연락처 대조</label>
             <label><input type="checkbox" disabled={!call.compare} checked={call.auto} onChange={e=>patch({auto:e.target.checked})}/> 하나만 일치하면 주문 메모 자동 등록</label>
           </>}
@@ -111,15 +134,17 @@ function CallPreview({user,switchUser,orders,cases,save,open,show}){
       </div>
       <footer>
         {canAnswer?<div className="sm-row">
-          <button onClick={()=>setCall(null)}>수신 취소</button>
-          <button className="sm-primary" onClick={()=>patch({owner:user,start:Date.now()})}><Phone/>상담 시작</button>
+          <button onClick={decline}>다른 직원이 통화 중</button>
+          <button className="sm-primary" onClick={()=>patch({owner:user,start:Date.now()})}><Phone/>통화 중</button>
         </div>:!call.end?<div className="sm-row"><small>통화 종료 후 메모를 저장하세요.</small>
           <button className="sm-end" onClick={()=>patch({end:Date.now()})}>통화 종료</button></div>:
           discard?<div className="sm-row">작성 내용을 버릴까요?<button onClick={()=>ask(false)}>취소</button><button className="sm-end" onClick={()=>{ask(false);setCall(null)}}>저장 없이 종료</button></div>:
           <div className="sm-row">
             <button onClick={()=>call.text.trim()?ask(true):setCall(null)}>기록 안 함</button>
-            <button className="sm-outline" disabled={!call.name.trim()||!call.text.trim()} onClick={()=>finish(false)}>메모 저장</button>
-            <button className="sm-primary" disabled={!call.name.trim()||!call.text.trim()} onClick={()=>finish(true)}>저장 후 주문 연결</button>
+            {parent?<button className="sm-primary" disabled={!call.text.trim()} onClick={()=>finish(false)}>선택한 메모에 추가</button>:<>
+              <button className={candidates.length?"sm-outline":"sm-primary"} disabled={!call.text.trim()} onClick={()=>finish(false)}>일반 메모 저장</button>
+              {!!candidates.length&&<button className="sm-primary" disabled={!call.text.trim()} onClick={()=>finish(true)}>주문 연결</button>}
+            </>}
           </div>}
       </footer>
     </aside>}
@@ -200,7 +225,7 @@ export function SharedMemo({records, notes, transfer, inspect, receiveOrder, ini
   const logs=records.flatMap(({entity:o})=>notes[o.uniq-1].map(m=>({
     o,m,x:cases.find(x=>x.id===m.sourceId),key:o.uniq+"-"+m.no,time:m.created.slice(11)
   })))
-  const timeline=[...logs,...cases.filter(x=>!x.link).map(x=>({x,key:"case-"+x.id,time:x.created||x.time}))]
+  const timeline=[...logs,...cases.filter(x=>!x.link).map(x=>({x,key:"case-"+x.id,time:x.updated||x.created||x.time}))]
     .filter(({x,o,m})=>{
       if(inbox&&(!x||!count(x)))return false
       if(!inbox&&onlyOpen&&m?.status==="완료")return false
@@ -223,12 +248,19 @@ export function SharedMemo({records, notes, transfer, inspect, receiveOrder, ini
       switchUser={k=>{as(k);query("");changeFilter(false,false);navigate("list");show(false)}}
       save={(call,link)=>{
         const seconds=Math.floor((call.end-call.start)/1000)
-        const next={id:cases.length,name:call.name.trim(),phone:call.phone,text:call.text.trim(),
+        const next={id:cases.length,name:call.name.trim()||call.phone,phone:call.phone,text:call.text.trim(),
           created:mockTime(),time:now(),by:user,compare:call.compare,auto:call.auto,
           thread:[{system:true,by:user,time:now(),to:[],seen:[],
-            text:call.time+" · 온라인팀 "+call.line+"번 수신 · "+staff[user]+" · "+Math.floor(seconds/60)+"분 "+seconds%60+"초"}]}
+            text:call.phone+" · "+call.time+" · 온라인팀 "+call.line+"번 수신 · "+staff[user]+" · "+Math.floor(seconds/60)+"분 "+seconds%60+"초"}]}
+        if(call.parent!=null){
+          const entry={by:user,time:now(),text:next.text,to:[],seen:[]}
+          set(prev=>prev.map(x=>x.id===call.parent?{...x,updated:next.created,latestCall:entry,thread:[...x.thread,...next.thread,entry]}:x))
+          query("");changeFilter(false,false);detail(call.parent);show(true)
+          tell("선택한 메모에 상담 내용을 추가했습니다.")
+          return
+        }
         set([next,...cases]);pick(next.id);query("");changeFilter(false,false);show(true)
-        const hits=orders.filter(o=>samePhone(o,call.phone))
+        const hits=orders.filter(o=>samePhone(o,call.phone)||cases.some(x=>x.link===o.uniq&&digits(x.phone)===digits(call.phone)))
         if(link&&hits.length===1){navigate("confirm");choose(hits[0])}
         else navigate(link?"link":"detail")
         tell(link?"상담 메모를 저장했습니다. 연결할 주문을 확인하세요.":"상담 메모를 저장했습니다.")
@@ -269,10 +301,10 @@ export function SharedMemo({records, notes, transfer, inspect, receiveOrder, ini
                 <small>{o?.shop_ord_no||x?.phone}</small>{o&&!inbox?<ArrowUpRight/>:<ChevronRight/>}
               </div>
               {o&&<small>{o.shop_sale_name} · {o.shop_opt_name}</small>}
-              <p>{m?.content||x?.text}</p>
+              <p>{m?.content||x?.latestCall?.text||x?.text}</p>
               <div className="sm-row">
                 {o?<span className="sm-tag">{o.ord_status}</span>:x.compare&&<span className="sm-tag">주문 대기</span>}
-                <small>{m?.author||staff[x.by]} · {time.slice(0,5)}</small>
+                <small>{m?.author||staff[x.latestCall?.by||x.by]} · {time.slice(0,5)}</small>
                 {last===key&&<small>최근 열람</small>}
               </div>
             </button>

@@ -75,7 +75,14 @@
 .sm-call header{background:var(--info-bg);color:var(--info-fg)}
 .sm-call header span{font-variant-numeric:tabular-nums;font-size:12px}
 .sm-call article>.sm-row strong{font-size:18px}
-.sm-call .sm-history{border-left:2px solid var(--brand);padding:0 10px;margin:12px 0;overflow-wrap:anywhere}
+.sm-recent{font-size:12px;color:var(--muted-foreground)}
+.sm-call .sm-form{grid-template-columns:minmax(0,1fr)}
+.sm-recent button{display:flex;width:100%;gap:8px;padding:5px 4px;text-align:left;font-weight:400}
+.sm-recent button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sm-recent button span:first-child{max-width:90px}
+.sm-recent button span:nth-child(2){flex:1}
+.sm-recent button[aria-pressed=true]{color:var(--info-fg);background:var(--info-bg)}
+.sm-recent time{font-variant-numeric:tabular-nums}
 .sm-call article>.sm-row+small{margin-top:12px}
 .sm-call .sm-form{padding-top:0;gap:10px}
 .sm-call footer .sm-end{background:var(--destructive);color:white}
