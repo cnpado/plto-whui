@@ -70,6 +70,16 @@ if(mode==="shared"){
     notes[i]=[{no:1,status:"미완료",author:"박지훈",content,created:"2026-12-14 10:5"+i}]
   }
 }
+function receiveOrder(contact){
+  const uniq=records.length+1
+  const entity={...records[2].entity,uniq,bundle_no:uniq,shop_ord_no:"20261214-"+String(uniq).padStart(3,"0"),
+    time:mockTime().slice(0,5),order_name:contact.name,to_name:contact.name,order_tel:contact.phone,
+    to_tel:contact.phone,memo_yn:0,memo_complete_yn:0}
+  records.push({uid:String(uniq-1),entity})
+  notes.push([])
+  update()
+  return entity
+}
 const mock = {
   ...grid, fieldColumn:key=>({key,title:key}), canSeePrice:()=>false, findAction:()=>null,
   loadMemos:async id=>notes[id-1],
@@ -103,7 +113,7 @@ function Preview() {
       toggleRow:r=>{r.isSelected=!r.isSelected;update()},setAllSelected:v=>{data[0].isSelected=v;update()}}:mock
     return <div key={String(temp)} hidden={active!==temp}>
       {temp?<div className="sm-lookup"><strong>주문 조회</strong> {data[0].entity.shop_ord_no} · {data[0].entity.shop_sale_name}</div>:<PageHeader search={search} title={title}/>}
-      <div style={{height:temp?"calc(100vh - 240px)":"calc(100vh - 320px)",minHeight:215,margin:20,display:"flex"}}>
+      <div style={{height:temp?"calc(100vh - 290px)":shared?"calc(100vh - 380px)":"calc(100vh - 320px)",minHeight:215,margin:20,display:"flex"}}>
         <div style={{minWidth:0,flex:1}}><OrderTable grid={temp?source:grid} search={temp?null:search} store={store}
           revealOrder={active===temp?target:null}
           onActivate={(r,section="info")=>{focus(null);change({row:r,section})}}/></div>
@@ -114,6 +124,7 @@ function Preview() {
   }
   function activate(temp){switchTab(temp);focus(null)}
   return <>
+    {shared&&<SharedMemo records={records} notes={notes} initial={false} receiveOrder={receiveOrder} transfer={mock.addMemo} inspect={inspect}/>}
     {shared&&<nav className="sm-tabs" aria-label="가상 업무 탭">
       <button aria-pressed={!active} onClick={()=>activate(false)}>전체 주문 조회</button>
       {lookup&&<span><button aria-pressed={active} onClick={()=>activate(true)}>주문 조회</button>
@@ -121,7 +132,7 @@ function Preview() {
     </nav>}
     {workspace(false,main,setMain)}
     {lookup&&workspace(true,lookup,setLookup)}
-    {shared&&<SharedMemo records={records} notes={notes} initial transfer={mock.addMemo} inspect={inspect}/>}
+
   </>
 }
 createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<Preview/></PortalContainerContext.Provider>)

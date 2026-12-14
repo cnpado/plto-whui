@@ -64,3 +64,21 @@
 .sm-entry{position:relative}
 .sm-entry .sm-thread{position:absolute;right:15px;bottom:10px;font-size:12px;color:var(--info-fg)}
 .sm-entry:has(.sm-thread) .sm-row:last-child{padding-right:62px}
+
+.sm-sim{padding:9px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.sm-sim strong{margin-right:8px}
+.sm-sim strong svg{color:var(--brand);margin-right:5px}
+.sm-sim select{background:var(--muted);padding:7px 10px;border-radius:7px}
+.sm-sim select:last-child,.sm-call header button,.sm-call .sm-end{margin-left:auto}
+.sm-sim .sm-primary{margin-left:0}
+.sm-call{height:auto;max-height:calc(100vh - 98px)}
+.sm-call header{background:var(--info-bg);color:var(--info-fg)}
+.sm-call header span{font-variant-numeric:tabular-nums;font-size:12px}
+.sm-call article>.sm-row strong{font-size:18px}
+.sm-call .sm-history{border-left:2px solid var(--brand);padding:0 10px;margin:12px 0;overflow-wrap:anywhere}
+.sm-call article>.sm-row+small{margin-top:12px}
+.sm-call .sm-form{padding-top:0;gap:10px}
+.sm-call footer .sm-end{background:var(--destructive);color:white}
+.sm-call .sm-order{margin-bottom:0}
+.sm-call .sm-body{flex:0 1 auto}
+.sm-call .sm-row>strong{overflow-wrap:anywhere}

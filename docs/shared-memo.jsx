@@ -25,7 +25,108 @@ function Order({o}) {
   </div>
 }
 
-export function SharedMemo({records, notes, transfer, inspect, initial}) {
+const lines={minsu:1,sujin:1,sjpark:2,jihun:2}
+const scenarios=[
+  ["기존 고객 · 번호 일치","010-0000-3344"],
+  ["안심번호 · 직접 연결","010-0000-1122"],
+  ["신규 고객 · 주문 전","010-0000-5566"]
+]
+const samePhone=(o,phone)=>digits(phone)&&[o.order_tel,o.order_htel,o.to_tel,o.to_htel].some(n=>n&&digits(n)===digits(phone))
+
+function Duration({call}){
+  const [tick,refresh]=useState(Date.now)
+  useEffect(()=>{
+    if(call.end)return
+    const timer=setInterval(()=>refresh(Date.now()),1000)
+    return ()=>clearInterval(timer)
+  },[call.end])
+  const seconds=Math.max(0,Math.floor(((call.end||tick)-call.start)/1000))
+  return <span>{String(Math.floor(seconds/60)).padStart(2,"0")}:{String(seconds%60).padStart(2,"0")}</span>
+}
+
+function CallPreview({user,switchUser,orders,cases,save,open,show}){
+  const [scenario,select]=useState(0)
+  const [call,setCall]=useState(null)
+  const [expanded,expand]=useState(false)
+  const [discard,ask]=useState(false)
+  const assigned=call&&lines[user]===call.line
+  const mine=assigned&&call.owner===user
+  const canAnswer=assigned&&!call.owner
+  const candidates=orders.filter(o=>samePhone(o,call?.phone||""))
+  const history=cases.filter(x=>call&&digits(x.phone)===digits(call.phone))
+  function ring(){
+    const phone=scenarios[scenario][1]
+    const known=cases.find(x=>digits(x.phone)===digits(phone))
+    const o=orders.find(o=>samePhone(o,phone))
+    setCall({phone,line:lines[user],name:known?.name||o?.order_name||"",text:"",time:now(),compare:true,auto:false})
+    expand(true);ask(false);show(false)
+  }
+  function patch(data){setCall(prev=>({...prev,...data}))}
+  function finish(link){
+    if(!mine||!call.text.trim()||!call.name.trim())return
+    save(call,link)
+    setCall(null);expand(false);ask(false)
+  }
+  return <>
+    <div className="sm-sim sm-row">
+      <strong><Phone/> 전화 시뮬레이션</strong>
+      <select aria-label="가상 전화 상황" value={scenario} disabled={!!call} onChange={e=>select(Number(e.target.value))}>
+        {scenarios.map(([label],i)=><option key={i} value={i}>{label}</option>)}
+      </select>
+      {!call?<button className="sm-primary" onClick={ring}>가상 전화 수신</button>:
+        canAnswer||mine?<button className="sm-primary" onClick={()=>{show(false);expand(true)}}>{mine?(call.end?"상담 메모 계속 작성":"통화 중 · 상담 열기"):"수신 화면 열기"}</button>:
+        <small>{assigned?staff[call.owner]+" 담당 · "+(call.end?"기록 중":"통화 중"):"이 전화기에 수신된 전화 없음"}</small>}
+      <select aria-label="가상 직원 전환" value={user} onChange={e=>{
+        switchUser(e.target.value);ask(false);expand(true)
+      }}>
+        {Object.entries(staff).map(([k,v])=><option key={k} value={k}>{v} @{k} · 온라인팀 {lines[k]}번</option>)}
+      </select>
+    </div>
+    {!open&&expanded&&(mine||canAnswer)&&<aside aria-label="전화 상담" className="sm-panel sm-call">
+      <header className="sm-row">
+        <Phone/><strong>{canAnswer?"전화 수신 중":call.end?"통화 종료":"상담 중"}</strong>
+        <small>온라인팀 {call.line}번 · {call.time}</small>
+        {mine&&<Duration call={call}/>}
+        <button aria-label="전화 알림 접기" onClick={()=>expand(false)}><X/></button>
+      </header>
+      <div className="sm-body">
+        <article>
+          <div className="sm-row"><strong>{call.name||"신규 연락처"}</strong>{call.phone}</div>
+          {history.length>0&&<div className="sm-history">
+            <small>최근 상담 · {staff[history[0].by]} · {history[0].time}</small>
+            {history[0].text}
+            {history[0].thread.filter(m=>!m.system).slice(-1).map(m=><small key={m.time}>{m.text}</small>)}
+          </div>}
+          {candidates.length?candidates.map(o=><Order key={o.uniq} o={o}/>):<small>일치하는 주문이 없습니다. 안심번호라면 주문번호로 연결하세요.</small>}
+        </article>
+        {mine&&<div className="sm-form">
+          <label>고객명<input aria-label="고객명" value={call.name} onChange={e=>patch({name:e.target.value})} placeholder="이름 또는 거래처"/></label>
+          <label>상담 내용<textarea autoFocus={!!call.name} rows={3} value={call.text} onChange={e=>patch({text:e.target.value})} placeholder="요청사항과 약속한 내용을 기록하세요."/></label>
+          {!candidates.length&&<>
+            <label><input type="checkbox" checked={call.compare} onChange={e=>patch({compare:e.target.checked,auto:false})}/> 주문 접수 시 연락처 대조</label>
+            <label><input type="checkbox" disabled={!call.compare} checked={call.auto} onChange={e=>patch({auto:e.target.checked})}/> 하나만 일치하면 주문 메모 자동 등록</label>
+          </>}
+          <small>담당 {staff[user]} @{user} · 저장한 메모는 모든 직원에게 공개됩니다.</small>
+        </div>}
+      </div>
+      <footer>
+        {canAnswer?<div className="sm-row">
+          <button onClick={()=>setCall(null)}>수신 취소</button>
+          <button className="sm-primary" onClick={()=>patch({owner:user,start:Date.now()})}><Phone/>상담 시작</button>
+        </div>:!call.end?<div className="sm-row"><small>통화 종료 후 메모를 저장하세요.</small>
+          <button className="sm-end" onClick={()=>patch({end:Date.now()})}>통화 종료</button></div>:
+          discard?<div className="sm-row">작성 내용을 버릴까요?<button onClick={()=>ask(false)}>취소</button><button className="sm-end" onClick={()=>{ask(false);setCall(null)}}>저장 없이 종료</button></div>:
+          <div className="sm-row">
+            <button onClick={()=>call.text.trim()?ask(true):setCall(null)}>기록 안 함</button>
+            <button className="sm-outline" disabled={!call.name.trim()||!call.text.trim()} onClick={()=>finish(false)}>메모 저장</button>
+            <button className="sm-primary" disabled={!call.name.trim()||!call.text.trim()} onClick={()=>finish(true)}>저장 후 주문 연결</button>
+          </div>}
+      </footer>
+    </aside>}
+  </>
+}
+
+export function SharedMemo({records, notes, transfer, inspect, receiveOrder, initial}) {
   const [open,show]=useState(initial)
   const [user,as]=useState("minsu")
   const [cases,set]=useState(seed)
@@ -87,7 +188,14 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
     update({link:o.uniq,thread:[...c.thread,event]})
     navigate("detail")
   }
-  const matches=orders.filter(o=>digits(c.phone)&&[o.order_tel,o.to_tel].some(n=>digits(n)===digits(c.phone)))
+  const matches=orders.filter(o=>samePhone(o,c.phone))
+  function receive(){
+    const hits=!matches.length&&c.phone===scenarios[2][1]?[receiveOrder(c)]:matches
+    if(!hits.length)return tell("일치하는 번호가 없습니다. 안심번호라면 주문을 직접 연결하세요.")
+    if(hits.length===1&&c.auto)return connect(hits[0],true)
+    if(hits.length===1){navigate("confirm");choose(hits[0]);return}
+    navigate("link")
+  }
   // 연결 시 생성한 주문 메모의 원본 ID로 대화와 확인 요청을 이어 붙인다.
   const logs=records.flatMap(({entity:o})=>notes[o.uniq-1].map(m=>({
     o,m,x:cases.find(x=>x.id===m.sourceId),key:o.uniq+"-"+m.no,time:m.created.slice(11)
@@ -100,9 +208,10 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
         o?.shop_ord_no,o?.shop_sale_name,m?.content,m?.author].join(" "),word)
     }).sort((a,b)=>b.time.localeCompare(a.time))
   function changeFilter(mentions,unfinished){
-    filter(mentions);limit(unfinished);scroll.current=0;body.current.scrollTop=0
+    filter(mentions);limit(unfinished);scroll.current=0;if(body.current)body.current.scrollTop=0
   }
-  const candidates=orders.filter(o=>match(Object.values(o).join(" "),q))
+  const prior=c.phone&&cases.filter(x=>x.phone===c.phone).flatMap(x=>[...x.thread].reverse()).find(m=>!m.system)
+  const candidates=orders.filter(o=>match(Object.values(o).join(" "),q)).sort((a,b)=>Number(matches.includes(b))-Number(matches.includes(a)))
   function back(){
     if(screen==="confirm"&&!linked){go("link");choose(null);return}
     navigate(screen==="link"||screen==="confirm"?"detail":"list")
@@ -110,6 +219,20 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
   const badge=n=>n>0?<b className="sm-count">{n}</b>:null
   return <div className="sm-root">
     <style>{css}</style>
+    <CallPreview user={user} orders={orders} cases={cases} open={open} show={show}
+      switchUser={k=>{as(k);query("");changeFilter(false,false);navigate("list");show(false)}}
+      save={(call,link)=>{
+        const seconds=Math.floor((call.end-call.start)/1000)
+        const next={id:cases.length,name:call.name.trim(),phone:call.phone,text:call.text.trim(),
+          created:mockTime(),time:now(),by:user,compare:call.compare,auto:call.auto,
+          thread:[{system:true,by:user,time:now(),to:[],seen:[],
+            text:call.time+" · 온라인팀 "+call.line+"번 수신 · "+staff[user]+" · "+Math.floor(seconds/60)+"분 "+seconds%60+"초"}]}
+        set([next,...cases]);pick(next.id);query("");changeFilter(false,false);show(true)
+        const hits=orders.filter(o=>samePhone(o,call.phone))
+        if(link&&hits.length===1){navigate("confirm");choose(hits[0])}
+        else navigate(link?"link":"detail")
+        tell(link?"상담 메모를 저장했습니다. 연결할 주문을 확인하세요.":"상담 메모를 저장했습니다.")
+      }}/>
     <button className="sm-launch" aria-label={open?"메모 닫기":"메모 열기"} onClick={()=>show(!open)}>
       {open?<X/>:<MessagesSquare/>}{!open&&badge(total)}
     </button>
@@ -117,9 +240,7 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
       <header className="sm-row">
         {screen!=="list"&&<button aria-label="뒤로" onClick={back}><ArrowLeft/></button>}
         <strong>{{list:"메모",detail:c.name,link:"주문 연결",confirm:"연결 내용 확인",new:"새 메모"}[screen]}</strong>
-        <select aria-label="가상 직원 전환" value={user} onChange={e=>{as(e.target.value);query("");changeFilter(false,false);navigate("list")}}>
-          {Object.entries(staff).map(([k,v])=><option key={k} value={k}>{v} @{k}</option>)}
-        </select>
+        <small style={{marginLeft:"auto"}}>{staff[user]} @{user}</small>
         <button aria-label="패널 닫기" onClick={()=>show(false)}><X/></button>
       </header>
       <div className="sm-demo">가상 데이터 · 모든 직원에게 공개 · 새로고침 시 초기화</div>
@@ -179,11 +300,7 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
             <p>{c.text}</p>
             {!linked?<><div className="sm-row">
               <button className="sm-outline" onClick={()=>navigate("link")}><Link2/>주문 직접 연결</button>
-              {c.compare&&<button onClick={()=>{
-                if(!matches.length)return tell("일치하는 번호가 없습니다. 안심번호라면 주문을 직접 연결하세요.")
-                if(matches.length===1&&c.auto)return connect(matches[0],true)
-                navigate("link")
-              }}>가상 주문 접수</button>}
+              {c.compare&&<button onClick={receive}>가상 주문 접수</button>}
             </div>
             <small>{c.compare?"연락처 대조 켜짐 · 주문 메모 자동 등록 "+(c.auto?"켜짐":"꺼짐"):"연락처 대조 꺼짐"}</small></>:<>
               <Order o={linked}/>
@@ -205,6 +322,8 @@ export function SharedMemo({records, notes, transfer, inspect, initial}) {
             </article>)}
         </>}
         {screen==="link"&&<>
+          {prior&&
+            <div className="sm-event">최근 상담 · {prior.text}</div>}
           <h4>{c.name} · {c.phone} / 주문 {candidates.length}건</h4>
           {candidates.map(o=><button className="sm-item" key={o.uniq} onClick={()=>{choose(o);go("confirm");body.current.scrollTop=0}}>
             {matches.includes(o)&&<b>연락처 일치</b>}<Order o={o}/>
