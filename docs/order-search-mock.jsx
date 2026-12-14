@@ -1,3 +1,4 @@
+import { SharedMemo } from "./shared-memo"
 import { useState } from "react"
 import { DetailPanel } from "../src/ui/DetailPanel"
 import { PortalContainerContext } from "../src/lib/portal"
@@ -6,7 +7,7 @@ import { OrderTable } from "../src/ui/OrderTable"
 import { PageHeader } from "../src/ui/shell/PageHeader"
 import { EditStore } from "../src/bridge/order-edit"
 
-const mode = new URLSearchParams(location.search).get("view")
+const mode = new URLSearchParams(location.search).get("view") || (location.pathname.endsWith("shared-memo.html")?"shared":null)
 const incoming = mode === "new"
 const title = incoming ? "신규주문" : mode === "delivery" ? "배송관리" : "전체 주문 조회"
 const records = ["로지텍 MK295 무선 콤보 블랙", "로지텍 MK295 화이트", "로지텍 MK295 저소음 키보드", "실리콘 키스킨"].map((name,i) => ({
@@ -14,6 +15,11 @@ const records = ["로지텍 MK295 무선 콤보 블랙", "로지텍 MK295 화이
     memo_yn:i===2?0:1, memo_complete_yn:i===1||i===3?1:0,
     ord_status:"신규주문",shop_name:"가상몰",order_tel:"02-000-0000",order_htel:"010-0000-0000",
     shop_ord_no:"20261214-00"+(i+1),order_name:"박○○",shop_opt_name:"기본",shop_add_opt_name:"–",shop_sale_name:name,to_name:["김○○","이○○","박○○","김○○"][i],sale_cnt:1 }
+}))
+if(mode==="shared")records.forEach(({entity:e},i)=>Object.assign(e,{
+  order_name:["김하늘","김하늘","박지우","김하늘"][i],to_name:["김하늘","이현우","이서현","김하늘"][i],
+  order_tel:["0508-0000-0001","0508-0000-0002","010-0000-3344","0508-0000-0001"][i],to_tel:"010-0000-990"+i,
+  account:i===1?"온라인2":"온라인1",time:["10:31","10:42","10:55","10:31"][i],shop_opt_name:["블랙","화이트","블랙","투명"][i]
 }))
 let version=0
 const listeners = new Set()
@@ -38,7 +44,7 @@ host.append(app)
 const demo = <nav style={{display:"flex",alignItems:"center",gap:20,padding:16,background:"#f4f4f5"}}>
   <strong>로컬 시안 · 가상 데이터</strong>
   <a href="?view=new">신규주문</a><a href="?view=delivery">배송관리</a><a href="?">상품명 검색</a>
-  <a href="?view=memo">주문 메모</a>
+  <a href="?view=memo">주문 메모</a><a href="?view=shared">공동 메모</a>
   {incoming && <button style={{padding:"6px 12px",background:"#18181b",color:"white",borderRadius:6,cursor:"pointer"}}
     onClick={e=>{grid.resultData=records.slice();e.currentTarget.disabled=true;update()}}>가상 주문 4건 추가</button>}
 </nav>
@@ -57,7 +63,7 @@ const mock = {
   loadMemos:async id=>notes[id-1],
   addMemo:async (id,content)=>{
     notes[id-1].push({no:notes[id-1].length,content,status:"미완료",author:"나",created:"2026-12-14 11:00"})
-    Object.assign(records[id-1].entity,{memo_yn:1,memo_complete_yn:0})
+    Object.assign(records[id-1].entity,{memo_yn:notes[id-1].length,memo_complete_yn:0})
     update()
   }
 }
@@ -67,6 +73,8 @@ function Preview() {
   const [section,setSection]=useState("info")
   return <div style={{height:"calc(100vh - 280px)",minHeight:215,margin:20,display:"flex"}}>
     <div style={{minWidth:0,flex:1}}><OrderTable grid={grid} search={search} store={store} onActivate={(r,target="info")=>{select(r);setSection(target)}}/></div>
+    {mode==="shared"&&<SharedMemo records={records} initial transfer={(id,text)=>mock.addMemo(id,text)}
+      inspect={id=>{select(records.find(r=>r.entity.uniq===id));setSection("memo")}}/>}
     {row && <aside style={{width:360,border:"1px solid #ddd"}}><DetailPanel grid={mock} store={store} fallback={row} uniq={String(row.entity.uniq)} section={section} onSection={setSection} onCollapse={()=>select(null)}/></aside>}
   </div>
 }

@@ -1,0 +1,48 @@
+.sm-root{font:13px/1.55 "Pretendard","Malgun Gothic",sans-serif;color:var(--foreground)}
+.sm-root *{box-sizing:border-box}
+.sm-root svg{width:16px;height:16px;flex:none;display:inline-block;vertical-align:middle}
+.sm-root button,.sm-root select{cursor:pointer}
+.sm-root button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 9px;border-radius:7px;font-weight:500;transition:background .12s}
+.sm-root button:hover,.sm-root button[aria-pressed=true]{background:var(--muted)}
+.sm-root button:disabled{opacity:.4;cursor:default}
+.sm-root .sm-launch{position:fixed;right:24px;bottom:20px;width:48px;height:48px;background:var(--foreground);color:white;border-radius:50%;box-shadow:0 5px 18px #0002;z-index:99}
+.sm-root .sm-launch:hover,.sm-root .sm-primary:hover{background:var(--brand)}
+.sm-launch svg{width:22px;height:22px}
+.sm-panel{position:fixed;bottom:80px;right:24px;z-index:98;width:406px;height:min(680px,calc(100vh - 98px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--border);border-radius:16px;background:var(--background);box-shadow:0 12px 48px #18181b22,0 2px 6px #18181b0d;animation:sm-pop .14s cubic-bezier(.16,1,.3,1);transform-origin:bottom right}
+@keyframes sm-pop{from{opacity:0;transform:scale(.97)}}
+.sm-panel>*{flex:none}
+.sm-row{display:flex;align-items:center;gap:8px}
+.sm-panel header{padding:12px 12px 12px 18px}
+.sm-panel header strong{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-panel select{margin-left:auto;border-radius:6px;background:var(--muted);padding:6px;font-size:12px}
+.sm-demo,.sm-panel h4,.sm-event{font-size:12px;padding:8px 18px;color:var(--muted-foreground);background:var(--muted)}
+.sm-panel small{font-size:12px;color:var(--muted-foreground);display:block}
+.sm-panel small svg{width:13px;margin-right:4px}
+.sm-root .sm-primary{margin-left:auto;background:var(--foreground);color:white}
+.sm-root .sm-outline{border:1px solid var(--border)}
+.sm-pad{padding:12px 15px 4px}
+.sm-count{display:inline-grid;place-items:center;border-radius:20px;background:var(--destructive);color:white;font-size:11px;min-width:18px;height:18px;padding:0 5px}
+.sm-launch .sm-count{position:absolute;right:-3px;top:-3px}
+.sm-search{display:flex;align-items:center;gap:8px;margin:8px 16px 12px;padding:9px 12px;border-radius:8px;background:var(--muted);color:var(--muted-foreground)}
+.sm-root input:not([type=checkbox]),.sm-root textarea{flex:1;min-width:0;outline:0;color:var(--foreground);resize:none}
+.sm-panel .sm-body{min-height:0;overflow:auto;flex:1;overscroll-behavior:contain}
+.sm-panel .sm-item,.sm-panel article{display:block;width:100%;padding:16px 19px;text-align:left;border-top:1px solid var(--border);border-radius:0;font-weight:400;overflow-wrap:anywhere}
+.sm-item svg{margin-left:auto;color:var(--muted-foreground)}
+.sm-panel strong{font-size:14px;font-weight:650}
+.sm-panel p{margin:8px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sm-tag{font-size:11px;padding:2px 7px;background:var(--muted);border-radius:5px}
+.sm-panel .sm-empty{text-align:center;padding:28px;color:var(--muted-foreground)}
+.sm-panel article>.sm-row+small,.sm-panel article>.sm-row:last-child{margin-top:10px}
+.sm-order{display:grid;gap:3px}
+.sm-order .sm-row{justify-content:space-between}
+.sm-panel article .sm-order{border:1px solid var(--border);padding:12px;border-radius:9px;margin:10px 0}
+.sm-panel [data-pending=true]{background:var(--info-bg);box-shadow:inset 3px 0 var(--brand)}
+.sm-panel p b,.sm-item>b{color:var(--info-fg)}
+.sm-panel footer{padding:12px;position:relative;border-top:1px solid var(--border);background:var(--background)}
+.sm-panel footer>.sm-row,.sm-form input:not([type=checkbox]),.sm-form textarea{background:var(--muted);border-radius:8px;padding:8px}
+.sm-panel footer>.sm-row:focus-within,.sm-search:focus-within,.sm-form input:focus,.sm-form textarea:focus{outline:1px solid var(--brand)}
+.sm-options{position:absolute;bottom:100%;left:12px;right:12px;padding:6px;box-shadow:0 3px 20px #0002;border-radius:10px;background:var(--background)}
+.sm-options button{width:100%;justify-content:flex-start}
+.sm-form{display:grid;gap:14px;padding:18px}
+.sm-form input:not([type=checkbox]),.sm-form textarea{display:block;width:100%;margin-top:5px}
+.sm-form input[type=checkbox]{vertical-align:middle}
