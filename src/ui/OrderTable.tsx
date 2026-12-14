@@ -883,6 +883,7 @@ export function OrderTable({
         ref={scrollRef}
         tabIndex={0}
         role="grid"
+        data-loading={String(snap.loading)}
         aria-label="주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}

@@ -35,11 +35,12 @@ import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
 import { ErpSearch } from "@/bridge/erp-search"
-import { activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
+import { workTabKey, activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
+import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
@@ -436,6 +437,7 @@ function shadowParts(host: HTMLElement) {
 }
 
 function setShell(on: boolean) {
+  if (!on) previews.clear()
   shellOn = on
   try {
     localStorage.setItem(SHELL_PREF, on ? "on" : "off")
@@ -495,6 +497,7 @@ function evaluateShell() {
   // ERP 본 화면(로그인 뒤 메뉴가 있는 화면)에서만 켠다.
   const ready = !!document.querySelector(".a-sidebar .a-sidebar-ul") && !!readMenuReady()
   if (!ready) {
+    previews.clear()
     headers.forEach(unmountHeader)
     html.removeAttribute("data-whui-shell")
     return
@@ -639,11 +642,31 @@ function ensureFrameHost(): boolean {
   return true
 }
 
+function previewGrid(state: string) {
+  const view = activeView()
+  if (!view || view.getAttribute("ui-view") !== state) return null
+  const host = frame?.state === state && frame.view === view && frame.grid && !frame.original
+    ? frameMount?.host
+    : [...mounts.values()].find(m => view.contains(m.wrapper) && !m.host.hidden && m.host.getClientRects().length)?.host
+  return host?.shadowRoot?.querySelector<HTMLElement>('[role="grid"][data-loading]') ?? null
+}
+
+const previews = createTablePreview(appCss, () => shellOn && !showOriginal && !editStore.size &&
+  html.hasAttribute("data-whui-shell") ? workTabKey() ?? "" : "", previewGrid)
+
 let stateHooked = false
 function hookStateEvents() {
   if (stateHooked) return
   stateHooked = onStateChange((phase, to) => {
     diag(phase === "start" ? `화면 전환 시작 ${to}` : `화면 전환 끝 ${currentState().name}`)
+    try {
+      if (phase === "start") {
+        const from = activeView()?.getAttribute("ui-view") ?? ""
+        previews.start(from, to, stateTitle(to) || "목록")
+      } else if (pendingTarget && pendingTarget !== currentState().name) previews.stop()
+    } catch {
+      previews.clear()
+    }
     pendingTarget = phase === "start" ? to : null
     // 전환 중 표시: 틀 밖 화면 사이에서 옛 화면이 사라지고 새 화면이 오기 전에도 자리표시를 보인다(skeleton.ts).
     if (phase === "start") html.setAttribute("data-whui-switching", "")
