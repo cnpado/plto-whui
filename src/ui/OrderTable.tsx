@@ -395,6 +395,7 @@ export function OrderTable({
   grid,
   onShowOriginal,
   onActivate,
+  revealOrder,
   store,
   detailCollapsed = false,
   onOpenDetail,
@@ -406,6 +407,7 @@ export function OrderTable({
   onShowOriginal: () => void
   /** 칸을 누르거나 옮기거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
   onActivate?: (row: ErpRow, section?: "info" | "memo") => void
+  revealOrder?: ErpRow
   /** 표에서 고친 값(저장 전) */
   store: EditStore
   /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
@@ -662,6 +664,32 @@ export function OrderTable({
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
   }, [snap.page, snap.pageSize])
+
+  // 메모에서 이동한 행만 펼치고 강조한다. 업무 선택 상태는 그대로 둔다.
+  useLayoutEffect(() => {
+    if (!revealOrder) return
+    const group = String(revealOrder.entity.bundle_no ?? "")
+    setCollapsedGroups(prev => {
+      if (!prev.has(group)) return prev
+      const next = new Set(prev)
+      next.delete(group)
+      return next
+    })
+  }, [revealOrder])
+  const targetIndex = revealOrder ? displayRows.findIndex(r => r.uid === revealOrder.uid) : -1
+  useEffect(() => {
+    if (!revealOrder || targetIndex < 0) return
+    const frame = requestAnimationFrame(() => {
+      virtualizer.scrollToIndex(targetIndex, { align: "auto" })
+      const row = scrollRef.current?.querySelector("tr[data-memo-target]")
+      if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+      for (const cell of row.children) {
+        cell.animate([{ backgroundColor: "var(--info-fill)", offset: 0 },
+          { backgroundColor: "var(--info-fill)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], 2000)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [revealOrder, targetIndex, virtualizer])
 
   // ---- 우클릭 메뉴 ------------------------------------------------------
   // 행 우클릭 → ERP가 그 행을 선택에 더하고 메뉴를 만든다(ERP와 같은 동작). 행 밖 우클릭은 메뉴를 열지 않는다.
@@ -959,6 +987,7 @@ export function OrderTable({
               return (
                 <Fragment key={row.id}>
                 <TableRow
+                  data-memo-target={erpRow.uid === revealOrder?.uid || undefined}
                   data-state={selected ? "selected" : undefined}
                   className={cn(
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
@@ -966,7 +995,7 @@ export function OrderTable({
                     "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
                     bundleEven && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
-                    selected && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
+                    (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onContextMenu={() => onRowContextMenu(erpRow)}

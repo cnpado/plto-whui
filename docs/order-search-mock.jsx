@@ -21,12 +21,19 @@ if(mode==="shared")records.forEach(({entity:e},i)=>Object.assign(e,{
   order_tel:["0508-0000-0001","0508-0000-0002","010-0000-3344","0508-0000-0001"][i],to_tel:"010-0000-990"+i,
   account:i===1?"온라인2":"온라인1",time:["10:31","10:42","10:55","10:31"][i],shop_opt_name:["블랙","화이트","블랙","투명"][i]
 }))
+const current = records.slice()
+if(mode==="shared")["G304 무선 마우스","K380 블루투스 키보드"].forEach((name,i)=>{
+  const id=5+i
+  records.push({uid:String(id-1),entity:{...records[1].entity,uniq:id,bundle_no:id,shop_ord_no:"20261214-00"+id,
+    ord_status:"배송준비",shop_sale_name:name,shop_opt_name:i?"라벤더":"화이트",order_name:i?"오유진":"최민준",
+    to_name:i?"오유진":"최민준",order_tel:"010-0000-880"+i,memo_complete_yn:0}})
+})
 let version=0
 const listeners = new Set()
 const update=()=>{version++;listeners.forEach(f=>f())}
 const events={subscribe:f=>{listeners.add(f);return ()=>listeners.delete(f)},getVersion:()=>version}
-const form={search_word:mode?"":"MK295",search_key:"",search_type:"partial",selectDate:"1MONTH",sdate:"2026-11-14",edate:"2026-12-14",date_type:"order"}
-const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming,screenStatus:incoming?"신규주문":null,orderQuery:{...form},resultData:incoming?[]:mode?records:records.slice(0,3),
+const form={search_word:mode&&mode!=="shared"?"":"MK295",search_key:"",search_type:"partial",selectDate:"1MONTH",sdate:"2026-11-14",edate:"2026-12-14",date_type:"order"}
+const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming,screenStatus:incoming?"신규주문":null,orderQuery:{...form},resultData:incoming?[]:mode?current:records.slice(0,3),
   toggleRow:r=>{const next=!r.isSelected;grid.resultData.filter(t=>t.entity.bundle_no===r.entity.bundle_no).forEach(t=>t.isSelected=next);update()},setAllSelected:on=>{grid.resultData.forEach(r=>r.isSelected=on);update()},
   orderEditUnsupported:()=>incoming?null:"조회 전용",cellTemplate:()=>null,plainValue:(row,col)=>String(row.entity[col.key]??""),templateButton:()=>null,
   bundleProducts:async(id,visible)=>records.filter(r=>String(r.entity.bundle_no)===id&&!visible.has(String(r.entity.uniq))).map(r=>({name:r.entity.shop_sale_name,qty:r.entity.sale_cnt})),
@@ -58,6 +65,11 @@ const samples = [
 ]
 const notes = records.map((r,i) => samples.map(([status,author,content],no) =>
   ({no,status,author,content,created:"2026-12-14 10:0"+no})).filter(m=>i===0||(i!==2&&m.no===0)))
+if(mode==="shared"){
+  for(const [i,content] of [[4,"배송지 변경 요청이 있습니다. 출고 전 주소를 확인해 주세요."],[5,"금요일 이후 발송 요청입니다. 발송 예정일을 안내해 주세요."]]){
+    notes[i]=[{no:1,status:"미완료",author:"박지훈",content,created:"2026-12-14 10:5"+i}]
+  }
+}
 const mock = {
   ...grid, fieldColumn:key=>({key,title:key}), canSeePrice:()=>false, findAction:()=>null,
   loadMemos:async id=>notes[id-1],
@@ -69,13 +81,47 @@ const mock = {
 }
 const store = new EditStore("mock")
 function Preview() {
-  const [row,select] = useState(mode==="memo"?records[0]:null)
-  const [section,setSection]=useState("info")
-  return <div style={{height:"calc(100vh - 280px)",minHeight:215,margin:20,display:"flex"}}>
-    <div style={{minWidth:0,flex:1}}><OrderTable grid={grid} search={search} store={store} onActivate={(r,target="info")=>{select(r);setSection(target)}}/></div>
-    {mode==="shared"&&<SharedMemo records={records} initial transfer={(id,text)=>mock.addMemo(id,text)}
-      inspect={id=>{select(records.find(r=>r.entity.uniq===id));setSection("memo")}}/>}
-    {row && <aside style={{width:360,border:"1px solid #ddd"}}><DetailPanel grid={mock} store={store} fallback={row} uniq={String(row.entity.uniq)} section={section} onSection={setSection} onCollapse={()=>select(null)}/></aside>}
-  </div>
+  const shared=mode==="shared"
+  const [main,setMain]=useState({row:mode==="memo"?records[0]:null,section:"info"})
+  const [lookup,setLookup]=useState(null)
+  const [active,switchTab]=useState(false)
+  const [target,focus]=useState(null)
+  function inspect(id){
+    const row=records.find(r=>r.entity.uniq===id)
+    if(!row)return false
+    const outside=!grid.resultData.includes(row)
+    if(outside) setLookup({row,section:"memo"})
+    else setMain({row,section:"memo"})
+    switchTab(outside)
+    focus({...row})
+    return true
+  }
+  function workspace(temp,state,change){
+    const row=state.row
+    const data=temp?[state.order||row]:grid.resultData
+    const source=temp?{...mock,resultData:data,orderQuery:{},snapshot:()=>({...grid.snapshot(),rows:data,totalItems:1,selectedCount:Number(!!data[0].isSelected)}),
+      toggleRow:r=>{r.isSelected=!r.isSelected;update()},setAllSelected:v=>{data[0].isSelected=v;update()}}:mock
+    return <div key={String(temp)} hidden={active!==temp}>
+      {temp?<div className="sm-lookup"><strong>주문 조회</strong> {data[0].entity.shop_ord_no} · {data[0].entity.shop_sale_name}</div>:<PageHeader search={search} title={title}/>}
+      <div style={{height:temp?"calc(100vh - 240px)":"calc(100vh - 320px)",minHeight:215,margin:20,display:"flex"}}>
+        <div style={{minWidth:0,flex:1}}><OrderTable grid={temp?source:grid} search={temp?null:search} store={store}
+          revealOrder={active===temp?target:null}
+          onActivate={(r,section="info")=>{focus(null);change({row:r,section})}}/></div>
+        {row && <aside style={{width:360,border:"1px solid #ddd"}}><DetailPanel grid={source} store={store} fallback={row} uniq={String(row.entity.uniq)}
+          section={state.section} onSection={section=>change({...state,section})} onCollapse={()=>change({order:data[0],row:null,section:"info"})}/></aside>}
+      </div>
+    </div>
+  }
+  function activate(temp){switchTab(temp);focus(null)}
+  return <>
+    {shared&&<nav className="sm-tabs" aria-label="가상 업무 탭">
+      <button aria-pressed={!active} onClick={()=>activate(false)}>전체 주문 조회</button>
+      {lookup&&<span><button aria-pressed={active} onClick={()=>activate(true)}>주문 조회</button>
+        <button aria-label="주문 조회 닫기" onClick={()=>{activate(false);setLookup(null)}}>×</button></span>}
+    </nav>}
+    {workspace(false,main,setMain)}
+    {lookup&&workspace(true,lookup,setLookup)}
+    {shared&&<SharedMemo records={records} notes={notes} initial transfer={(id,text)=>mock.addMemo(id,text)} inspect={inspect}/>}
+  </>
 }
-createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<PageHeader search={search} title={title}/><Preview/></PortalContainerContext.Provider>)
+createRoot(app).render(<PortalContainerContext.Provider value={portal}>{demo}<Preview/></PortalContainerContext.Provider>)
