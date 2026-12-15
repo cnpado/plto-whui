@@ -1,6 +1,6 @@
 import { build } from "esbuild"
 import { readFileSync, writeFileSync } from "node:fs"
-for (const [name,title] of [["order-search","주문 검색"],["tab-motion","업무 탭 모션"]]) {
+for (const [name,title] of [["order-search","주문 검색"],["tab-motion","업무 탭 모션"],["products","쇼핑몰 상품 관리"]]) {
 const js = await build({entryPoints:["docs/"+name+"-mock.jsx"],bundle:true,write:false,minify:true,jsx:"automatic",loader:{".svg":"dataurl",".css":"text"},define:{"process.env.NODE_ENV":'"production"'}})
 const dir="node_modules/.cache/whui/"
 const properties=[]

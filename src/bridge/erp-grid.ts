@@ -93,6 +93,10 @@ export class ErpGrid {
    * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 표에서 그 상태 배지는 회색으로 낮춘다.
    */
   isOrderList = false
+  get productQuery() {
+    if (this.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") !== "main.online_product_list") return undefined
+    return this.grid.appScope.$parent?.pageData
+  }
   editScreen = false
   screenStatus: string | null = null
 

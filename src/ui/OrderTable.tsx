@@ -1,3 +1,5 @@
+import { productTree, visibleProducts } from "@/bridge/product-tree"
+import { ProductToggle } from "./ProductBranch"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
@@ -215,7 +217,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         </span>
       ) : isBundle ? (
         ctx.bundles && <button type="button"
-          title={ctx.bundles.expand ? "이 페이지 합포장 모두 펼치기" : "이 페이지 합포장 모두 접기"}
+          title={ctx.grid.productQuery ? (ctx.bundles.expand ? "쇼핑몰 상품 모두 펼치기" : "쇼핑몰 상품 모두 접기") : (ctx.bundles.expand ? "이 페이지 합포장 모두 펼치기" : "이 페이지 합포장 모두 접기")}
           className="mx-auto grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover hover:text-foreground"
           onKeyDown={e => e.stopPropagation()} onClick={ctx.bundles.toggle}>
           {ctx.bundles.expand ? <ChevronsDown className="size-4" /> : <ChevronsUp className="size-4" />}
@@ -420,21 +422,25 @@ export function OrderTable({
   const snap = useMemo(() => grid.snapshot(), [grid, version])
 
   const query = grid.orderQuery
-  const word = String(query?.search_word ?? "").trim()
+  const productQuery = grid.productQuery
+  const word = String((productQuery ?? query)?.search_word ?? "").trim()
   const match = useMemo(() => word ? new RegExp("(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined, [word])
   const [expanded, setExpanded] = useState(new Map<string, BundleResult>())
   const [collapsedGroups, setCollapsedGroups] = useState(new Set<string>())
-  const field = String(query?.search_key ?? "")
-  const exact = query?.search_type === "exact"
+  const field = String((productQuery ?? query)?.search_key ?? "")
+  const exact = (productQuery ?? query)?.search_type === "exact"
   const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows, word, field, exact) : null,
     [grid, snap.rows, word, field, exact])
-  const displayRows = useMemo(() => grouped ? visibleOrders(grouped.ordered, collapsedGroups) : snap.rows, [grouped, collapsedGroups, snap.rows])
+  const products = useMemo(() => productQuery ? productTree(snap.rows, word, field, exact) : null,
+    [snap.rows, productQuery, word, field, exact])
+  const hasTree = !!products?.ids.length
+  const displayRows = useMemo(() => products ? visibleProducts(products, collapsedGroups) : grouped ? visibleOrders(grouped.ordered, collapsedGroups) : snap.rows, [products, grouped, collapsedGroups, snap.rows])
   const requests = useRef(new Map<string, symbol>())
   useLayoutEffect(() => {
     setCollapsedGroups(prev => prev.size ? new Set() : prev)
     setExpanded(prev => prev.size ? new Map() : prev)
     return () => requests.current.clear()
-  }, [grid, grid.resultData, query, snap.page, snap.loading])
+  }, [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
   function toggleBundle(id: string, retry = false) {
     if (!retry && expanded.has(id)) {
       requests.current.delete(id)
@@ -464,7 +470,7 @@ export function OrderTable({
   const columns = useMemo<ColumnDef<ErpRow>[]>(
     () => [
       { id: SELECT_ID, size: 36, header: () => null, cell: () => null },
-      ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID].map(id => ({ id, size: 28, header: () => null, cell: () => null })) : []),
+      ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : hasTree ? [BUNDLE_ID] : []).map(id => ({ id, size: 28, header: () => null, cell: () => null })),
       ...shownColumns.map<ColumnDef<ErpRow>>((c) => ({
         id: c.key,
         size: c.width,
@@ -476,7 +482,7 @@ export function OrderTable({
     ],
     // 열 구성이 바뀔 때만 다시 만든다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [colSig, grid.isOrderList],
+    [colSig, grid.isOrderList, hasTree],
   )
   const scrollRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState(0)
@@ -490,7 +496,7 @@ export function OrderTable({
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
   const fixed = layout.active ? fitPinned(shownColumns, viewport, widthOverride) : shownColumns.filter(c => c.pinned).map(c => c.key)
-  const pinned = [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : []), ...fixed]
+  const pinned = [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : hasTree ? [BUNDLE_ID] : []), ...fixed]
 
   useEffect(() => {
     setWidthOverride((o) => {
@@ -551,7 +557,7 @@ export function OrderTable({
   const applyFilter = (id: string, values: string[]) => search?.setFilter(id, values)
 
   // 일괄 펼치기는 이미 받은 행만 대상으로 한다. 추가 조회는 각 행에서만 실행한다.
-  const localBundles = grouped ? [...grouped.groups].filter(([, group]) => group.length > 1).map(([id]) => id) : []
+  const localBundles = products ? products.ids : grouped ? [...grouped.groups].filter(([, group]) => group.length > 1).map(([id]) => id) : []
   const expandAll = localBundles.some(id => collapsedGroups.has(id))
   const headerCtx: HeaderCtx = {
     shared: layout.active,
@@ -975,7 +981,9 @@ export function OrderTable({
               const erpRow = row.original
               const selected = erpRow.isSelected
               // 띠: ERP가 묶음마다 번갈아 붙이는 bundle-even. 묶음은 한 띠를 같이 쓴다.
-              const bundleEven = /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+              const branch = products?.branches.get(erpRow.uid)
+              const closed = !!branch && collapsedGroups.has(branch.id)
+              const bundleEven = branch?.alternate ?? /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -994,6 +1002,7 @@ export function OrderTable({
                     "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
                     bundleEven && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
+                    branch?.head && "font-semibold [--row-bg:var(--color-info-bg)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
                     (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}
@@ -1040,6 +1049,15 @@ export function OrderTable({
                             window.clearTimeout(activateTimer.current)
                             onActivate?.(erpRow, "memo")
                             if (detailCollapsed) onOpenDetail?.()
+                          }} />
+                        ) : isBundle && products ? (
+                          branch && <ProductToggle branch={branch} closed={closed} toggle={() => {
+                            setCollapsedGroups(prev => {
+                              const next = new Set(prev)
+                              if (closed) next.delete(branch.id)
+                              else next.add(branch.id)
+                              return next
+                            })
                           }} />
                         ) : isBundle && link && link.part !== "head" ? (
                           <BundleLink grid={grid} row={erpRow} pos={link} focused={focused} />
@@ -1100,7 +1118,16 @@ export function OrderTable({
                               focusBox()
                             }}
                           >
-                            {emphasized(erp.key, erpRow.entity, settings) ? (
+                            {branch && erp.key === "shop_sale_name" ? (
+                              <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
+                                <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
+                                {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
+                                  className="shrink-0 rounded bg-info-fill px-1.5 text-caption text-info-fg">{branch.count}</span>}
+                                {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption text-info-fg">선택 {branch.selected}</span>}
+                              </span>
+                            ) : branch?.head && closed && erp.key === "sale_status" ? (
+                              <span title={branch.summary} className={cn("text-caption", branch.attention ? "text-warning-fg" : "text-muted-foreground")}>{branch.summary}</span>
+                            ) : emphasized(erp.key, erpRow.entity, settings) ? (
                               <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
                             ) : (
                               <CellContent grid={grid} row={erpRow} col={erp} match={match} />
