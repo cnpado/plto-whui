@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { useTableSettings } from "@/lib/table-settings"
 import { Hint } from "@/ui/Hint"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
-import { cleanText, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
+import { cleanText, labelOf, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
 import { nickOf, parseNick } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
 
@@ -127,6 +127,7 @@ function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {
 
 function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
   const { grid, row } = ctx
+  if (ctx.col === "widget" && n.tag === "button" && n.attrs["ng-click"] && labelOf(n.children) === "상세") return null
   const classes = n.attrs["ng-class"] ? n.classes.concat(activeClasses(grid.evaluate(n.attrs["ng-class"], row))) : n.classes
   const tone = toneOf(classes)
   const children: ReactNode[] =
@@ -229,7 +230,7 @@ function isBlank(v: string): boolean {
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
-  if (col.key === "shop_name") {
+  if (col.key === "shop_name" || (col.key === "shop_cd" && grid.productQuery && row.entity.shop_cd !== "Z000")) {
     // 쇼핑몰 칸: 계정 별칭이 「#법인 …」이면 법인 칩을 보인다. ERP 글자에 별칭이 들어 있으면 그 자리에서 바꾸고, 없으면 뒤에 칩과 별칭을 붙인다.
     const { corp, alias } = parseNick(nickOf(row.entity))
     if (corp) {

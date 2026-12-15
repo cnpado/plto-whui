@@ -14,7 +14,14 @@ export const defaults: Layout = {
   widths: Object.fromEntries(standard),
 }
 
-export function parseLayout(value: string | null): Layout {
+export const productDefaults: Layout = {
+  fixed: ["shop_cd", "shop_sale_name"],
+  free: ["sale_status", "shop_sale_no", "c_sale_cd", "sale_price", "sale_img1"],
+  widths: { shop_cd: 184, shop_sale_name: 310, sale_status: 166, shop_sale_no: 150, c_sale_cd: 148 },
+  visibility: {},
+}
+
+export function parseLayout(value: string | null, fallback = defaults): Layout {
   try {
     const data = JSON.parse(value ?? "null")
     if (Array.isArray(data?.fixed) && Array.isArray(data.free) &&
@@ -26,12 +33,12 @@ export function parseLayout(value: string | null): Layout {
       return data
     }
   } catch { /* 잘못된 값은 기본 배치로 복원 */ }
-  return defaults
+  return fallback
 }
 
 // 명시적 표시 설정이 우선이며, 미설정 열은 공통 기본값 또는 해당 단계의 ERP 표시 상태를 따른다.
-export function visible(c: ErpColumn, layout: Layout) {
-  return layout.visibility?.[c.key] ?? (defaults.fixed.includes(c.key) || !c.nativeHidden)
+export function visible(c: ErpColumn, layout: Layout, base = defaults) {
+  return layout.visibility?.[c.key] ?? (base.fixed.includes(c.key) || !c.nativeHidden)
 }
 
 // 가로 스크롤이 필요할 때만 상품명 한 열 정도의 공간을 남긴다.
@@ -48,14 +55,14 @@ export function fitPinned(columns: ErpColumn[], width: number, resizing: Record<
   return ids
 }
 
-export function arrange(columns: ErpColumn[], layout: Layout) {
+export function arrange(columns: ErpColumn[], layout: Layout, base = defaults) {
   if (layout.native) return columns.some(c => c.nativeHidden) ? columns.filter(c => !c.nativeHidden) : columns
   const available = new Map(columns.map(c => [c.key, c]))
   const extra = columns.find(c => /^추가(구매)?옵션수량$/.test(c.title.replace(/\s/g, "")))
   const keys = [...new Set([...layout.fixed, ...layout.free, ...(extra ? [extra.key] : []), ...available.keys()])]
   return keys.flatMap(key => {
     const c = available.get(key)
-    if (!c || !visible(c, layout)) return []
+    if (!c || !visible(c, layout, base)) return []
     const w = layout.widths[key] ?? (c === extra ? 76 : c.width)
     return [{ ...c, pinned: layout.fixed.includes(key), movable: true, resizable: true,
       width: Number.isFinite(w) ? Math.max(c.minWidth || 30, Math.min(c.maxWidth || 2000, w)) : c.width }]

@@ -1,3 +1,4 @@
+import {attachActions} from "./row-actions-mock"
 import {createRoot} from "react-dom/client"
 import {PortalContainerContext} from "../src/lib/portal"
 import {OrderTable} from "../src/ui/OrderTable"
@@ -10,7 +11,7 @@ const listings = [
   ["G304 무선 마우스", "45,000", ["업로드실패","판매중","판매중"]],
 ]
 const rows=listings.flatMap(([name,price,statuses],i)=>["",...statuses].map((status,j)=>({
-  uid:i+"-"+j,entity:{sale_no:i+1,shop_cd:["Z000","A001","A002","A003"][j],
+  isSelected:false,uid:i+"-"+j,entity:{memo_yn:j===1?1:0,memo_complete_yn:i%2,sale_no:i+1,shop_cd:["Z000","A001","A002","A003"][j],
     shop_sale_name:[name,name+" 정품",name+" 무료배송",name+" 국내배송"][j],
     sale_status:status,shop_sale_no:j?"P"+(i+1)+"00"+j:"",sale_price:price,c_sale_cd:"DEMO-00"+(i+1),
     account:["마스터상품","스마트스토어","쿠팡","G마켓"][j]}
@@ -28,6 +29,7 @@ const grid={
   snapshot:()=>({rows:grid.resultData,columns,selectedCount:grid.resultData.filter(r=>r.isSelected).length,
     page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})
 }
+attachActions(grid,notify,true)
 function search(word){
   grid.productQuery={search_word:word}
   const hits=new Set(rows.filter(r=>Object.values(r.entity).some(v=>String(v).toLowerCase().includes(word.toLowerCase()))).map(r=>r.entity.sale_no))

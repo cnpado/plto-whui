@@ -1,3 +1,4 @@
+import {attachActions} from "./row-actions-mock"
 import { SharedMemo, mockTime } from "./shared-memo"
 import { useState } from "react"
 import { DetailPanel } from "../src/ui/DetailPanel"
@@ -80,6 +81,7 @@ function receiveOrder(contact){
   update()
   return entity
 }
+attachActions(grid,update)
 const mock = {
   ...grid, fieldColumn:key=>({key,title:key}), canSeePrice:()=>false, findAction:()=>null,
   loadMemos:async id=>notes[id-1],

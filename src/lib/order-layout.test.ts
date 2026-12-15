@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { arrange, defaults, fitPinned, parseLayout, relocate } from "./order-layout"
+import { arrange, defaults, fitPinned, parseLayout, productDefaults, relocate } from "./order-layout"
 import type { ErpColumn } from "@/bridge/erp-grid"
 
 const column = (key: string, title = key) => ({ key, title, width: 100, minWidth: 30, maxWidth: 500, pinned: false } as ErpColumn)
@@ -46,4 +46,15 @@ test("이전 기본 순서만 갱신하고 사용자 너비와 사용자 배치�
   assert.equal(parseLayout(JSON.stringify(old)).widths.order_name, 125)
   old.fixed.reverse()
   assert.deepEqual(parseLayout(JSON.stringify(old)), old)
+})
+
+test("상품 배치는 주문 배치와 분리하고 상품의 숨김 설정을 반영한다", () => {
+  const source = ["sale_status", "shop_sale_name", "shop_cd", "order_name"].map(key => ({
+    ...column(key), nativeHidden: key !== "sale_status",
+  }))
+  const initial = parseLayout(null, productDefaults)
+  assert.deepEqual(arrange(source, initial, productDefaults).map(c => c.key), ["shop_cd", "shop_sale_name", "sale_status"])
+  const hidden = { ...initial, visibility: { shop_cd: false } }
+  assert.deepEqual(arrange(source, hidden, productDefaults).map(c => c.key), ["shop_sale_name", "sale_status"])
+  assert.deepEqual(parseLayout(null), defaults)
 })

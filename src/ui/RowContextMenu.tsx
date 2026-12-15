@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useRef, useEffect, type ReactNode } from "react"
 import { CircleHelp } from "lucide-react"
 
 import {
@@ -6,13 +6,17 @@ import {
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu"
 import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
+import type { RowAction } from "./RowActions"
 
 export interface RowMenuState {
+  detail: RowAction | null
+  add: RowAction | null
   row: ErpRow
   /** ERP가 만든 메뉴. 준비하지 못했으면 null. */
   entries: ErpMenuEntry[] | null
@@ -71,6 +75,22 @@ export function RowContextMenuContent({
   onSelectOnly: () => void
   onShowOriginal: () => void
 }) {
+  const item = useRef<HTMLDivElement>(null)
+  const disabled = !menu?.detail || menu.detail.disabled || menu.selected > 1
+  useEffect(() => {
+    if (!menu?.detail) return
+    function shortcut(e: KeyboardEvent) {
+      if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing ||
+          (e.code !== "KeyE" && e.key.toLowerCase() !== "e")) return
+      if (!item.current?.isConnected || e.composedPath().some(n => n instanceof HTMLElement &&
+          (n.isContentEditable || n.matches("input,textarea,select")))) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!disabled && !e.repeat) item.current.click()
+    }
+    window.addEventListener("keydown", shortcut, true)
+    return () => window.removeEventListener("keydown", shortcut, true)
+  }, [menu, disabled])
   if (!menu) return null
   return (
     <ContextMenuContent className="z-[10000] w-60" onContextMenu={(e) => e.preventDefault()}>
@@ -78,6 +98,15 @@ export function RowContextMenuContent({
         선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
       </div>
+      {menu.detail && <ContextMenuItem ref={item} className="text-table" disabled={disabled}
+        aria-keyshortcuts="E" onSelect={event => {
+          if (!disabled) window.setTimeout(() => menu.detail?.click(event), 0)
+        }}>
+        {menu.detail.label}
+        <ContextMenuShortcut>E</ContextMenuShortcut>
+      </ContextMenuItem>}
+      {menu.add && <ContextMenuItem className="text-table" disabled={menu.add.disabled || menu.selected > 1}
+        onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}
       {menu.selected > 1 && (
         <ContextMenuItem
           className="text-table"
@@ -90,11 +119,11 @@ export function RowContextMenuContent({
           이 행만 선택
         </ContextMenuItem>
       )}
-      <ContextMenuSeparator />
+      {(!menu.entries || menu.entries.length > 0) && <ContextMenuSeparator />}
       {menu.entries ? (
         menu.entries.length ? (
           renderEntries(menu.entries)
-        ) : (
+        ) : menu.detail ? null : (
           <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
       ) : (

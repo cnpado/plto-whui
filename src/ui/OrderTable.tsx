@@ -18,6 +18,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
 import { EmptyState } from "./EmptyState"
 import { SkeletonRows } from "./Skeletons"
+import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { COLUMN_EDITS, editBlockReason, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
@@ -212,7 +213,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       <div className="flex items-center gap-0.5">
       <div className="min-w-0 flex-1">
       {isMemo ? (
-        <span title="주문 메모 · 빨강은 미완료, 노랑은 모두 완료" role="img" aria-label="주문 메모">
+        <span title="메모 · 빨강은 미완료, 노랑은 모두 완료" role="img" aria-label={ctx.grid.isOrderList ? "주문 메모" : "상품 메모"}>
           <StickyNote className="mx-auto size-3.5" />
         </span>
       ) : isBundle ? (
@@ -460,9 +461,10 @@ export function OrderTable({
   const allSelected = snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
-  // 도구 열은 주문 목록 화면에서만 숨긴다(정보·메모·분할이 상세 패널·묶음 선에 있음). 다른 화면은 ERP 도구 버튼이 유일한 길이라 남긴다.
-  const sourceColumns = useMemo(() => snap.columns.filter((c) => !(grid.isOrderList && HIDDEN_COLUMNS.has(c.key))), [snap.columns, grid])
-  const layout = useOrderLayout(grid.isOrderList, sourceColumns)
+  const product = !!productQuery || grid.gridEl.closest('[ui-view="main.prod_product_list"]') !== null
+  const compactTools = grid.isOrderList || product
+  const sourceColumns = useMemo(() => snap.columns.filter((c) => !(compactTools && HIDDEN_COLUMNS.has(c.key))), [snap.columns, compactTools])
+  const layout = useOrderLayout(grid.isOrderList || !!productQuery, sourceColumns, !!productQuery)
   const shownColumns = layout.columns
   const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)
@@ -470,7 +472,7 @@ export function OrderTable({
   const columns = useMemo<ColumnDef<ErpRow>[]>(
     () => [
       { id: SELECT_ID, size: 36, header: () => null, cell: () => null },
-      ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : hasTree ? [BUNDLE_ID] : []).map(id => ({ id, size: 28, header: () => null, cell: () => null })),
+      ...(grid.isOrderList || hasTree ? [BUNDLE_ID, MEMO_ID] : product ? [MEMO_ID] : []).map(id => ({ id, size: 28, header: () => null, cell: () => null })),
       ...shownColumns.map<ColumnDef<ErpRow>>((c) => ({
         id: c.key,
         size: c.width,
@@ -482,7 +484,7 @@ export function OrderTable({
     ],
     // 열 구성이 바뀔 때만 다시 만든다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [colSig, grid.isOrderList, hasTree],
+    [colSig, grid.isOrderList, hasTree, product],
   )
   const scrollRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState(0)
@@ -496,7 +498,7 @@ export function OrderTable({
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
   const fixed = layout.active ? fitPinned(shownColumns, viewport, widthOverride) : shownColumns.filter(c => c.pinned).map(c => c.key)
-  const pinned = [SELECT_ID, ...(grid.isOrderList ? [BUNDLE_ID, MEMO_ID] : hasTree ? [BUNDLE_ID] : []), ...fixed]
+  const pinned = [SELECT_ID, ...(grid.isOrderList || hasTree ? [BUNDLE_ID, MEMO_ID] : product ? [MEMO_ID] : []), ...fixed]
 
   useEffect(() => {
     setWidthOverride((o) => {
@@ -718,7 +720,10 @@ export function OrderTable({
         if (y < top || y + ROW_H > bottom) offscreen++
       })
     }
-    return { row: erpRow, entries, selected: after.selectedCount, offscreen }
+    const actions = rowActions(grid, erpRow, product)
+    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen,
+      entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
+
   }
 
   const onRowContextMenu = (erpRow: ErpRow) => {
@@ -921,7 +926,7 @@ export function OrderTable({
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
-        layoutSettings={grid.isOrderList && <OrderLayoutSettings model={layout} />}
+        layoutSettings={(grid.isOrderList || !!productQuery) && <OrderLayoutSettings model={layout} />}
         grid={grid}
         snap={snap}
         onShowOriginal={onShowOriginal}
@@ -948,7 +953,7 @@ export function OrderTable({
         tabIndex={0}
         role="grid"
         data-loading={String(snap.loading)}
-        aria-label="주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"
+        aria-label={product ? "상품 표" : "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"}
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
@@ -1044,7 +1049,9 @@ export function OrderTable({
                           startEdit(f)
                         }}
                       >
-                        {isMemo ? (
+                        {isMemo && product ? (
+                          <ProductMemo grid={grid} row={erpRow} />
+                        ) : isMemo ? (
                           <MemoDot row={erpRow} open={() => {
                             window.clearTimeout(activateTimer.current)
                             onActivate?.(erpRow, "memo")

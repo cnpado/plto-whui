@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input"
 import { GripVertical, Pin, PinOff } from "lucide-react"
 import { workTabKey } from "@/bridge/erp-shell"
 import type { ErpColumn } from "@/bridge/erp-grid"
-import { arrange, defaults, parseLayout, relocate, type Layout } from "@/lib/order-layout"
+import { arrange, defaults, productDefaults, parseLayout, relocate, type Layout } from "@/lib/order-layout"
 import { cn } from "@/lib/utils"
 
 const event = "whui:order-layout"
@@ -18,16 +18,18 @@ function subscribe(fn: () => void) {
   }
 }
 
-export function useOrderLayout(enabled: boolean, source: ErpColumn[]) {
-  const key = enabled ? workTabKey("columns") : undefined
-  const session = key ?? "session"
+export function useOrderLayout(enabled: boolean, source: ErpColumn[], product = false) {
+  const account = enabled ? workTabKey("columns") : undefined
+  const key = product && account ? account + ":products" : account
+  const session = key ?? (product ? "products" : "session")
+  const base = product ? productDefaults : defaults
   const raw = useSyncExternalStore(subscribe, () => {
     if (memory.has(session)) return memory.get(session)!
     try { return key ? localStorage.getItem(key) : null } catch { return null }
   })
-  const layout = parseLayout(raw)
+  const layout = parseLayout(raw, base)
   const active = enabled && !layout.native
-  const columns = enabled ? arrange(source, layout) : source
+  const columns = enabled ? arrange(source, layout, base) : source
   const hidden = source.filter(c => !columns.some(v => v.key === c.key))
   function save(next: Layout) {
     const value = JSON.stringify(next)
@@ -46,11 +48,12 @@ export function useOrderLayout(enabled: boolean, source: ErpColumn[]) {
   function resize(id: string, width: number) {
     save({ ...layout, widths: { ...layout.widths, [id]: width } })
   }
-  return { layout, columns, hidden, active, save, move, resize }
+  return { base, product, layout, columns, hidden, active, save, move, resize }
 }
 
 export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrderLayout> }) {
   const { active, layout, columns, hidden, save, move } = model
+  const title = model.product ? "상품 공통 열 설정" : "주문 공통 열 설정"
   const [query, setQuery] = useState("")
   const match = (c: ErpColumn) => c.title.replace(/\s/g, "").includes(query.replace(/\s/g, ""))
   const [drag, setDrag] = useState("")
@@ -59,10 +62,10 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
   return <div className="border-b pb-2">
     <div className="flex items-center justify-between">
       <label className="flex items-center gap-2 font-semibold">
-        <Checkbox aria-label="주문 공통 열 설정" checked={active} onCheckedChange={() => save({ ...layout, native: active })} />
-        주문 공통 열 설정
+        <Checkbox aria-label={title} checked={active} onCheckedChange={() => save({ ...layout, native: active })} />
+        {title}
       </label>
-      <button type="button" className="cursor-pointer text-caption text-muted-foreground hover:underline" onClick={() => { save(defaults); setQuery("") }}>열 초기화</button>
+      <button type="button" className="cursor-pointer text-caption text-muted-foreground hover:underline" onClick={() => { save(model.base); setQuery("") }}>열 초기화</button>
     </div>
     {!active ? <p className="mt-2 text-caption text-muted-foreground">플레이오토의 기존 노출 설정을 사용합니다.</p> : <>
       <p className="my-2 text-caption text-muted-foreground">체크로 표시하고 핀으로 고정하세요. 끌어서 순서를 바꿀 수 있습니다. 좁은 표에서는 왼쪽부터 고정됩니다.</p>

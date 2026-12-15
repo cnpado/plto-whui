@@ -238,7 +238,7 @@ export class ErpGrid {
     const canMove = o.enableColumnMoving !== false && typeof this.grid.api.colMovable?.moveColumn === "function"
     const minSize = Number(o.minimumColumnSize) || 30
     return this.grid.columns
-      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || c.visible !== false))
+      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || !!this.productQuery || c.visible !== false))
       .map((c: Any): ErpColumn => {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""

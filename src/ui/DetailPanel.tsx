@@ -8,7 +8,7 @@
  * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -454,7 +454,6 @@ export function DetailPanel({
   const row = fresh ?? fallback
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
   const stale = !!row && !fresh
-  const detail = row ? grid.findAction(row, /showDetail\(/) : null
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
   const bundleNo = row ? txt(row.entity.bundle_no) : ""
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
@@ -483,11 +482,6 @@ export function DetailPanel({
           </Badge>
         )}
         <div className="ml-auto flex items-center gap-1">
-          {row && detail && (
-            <Button variant="outline" size="sm" onClick={(e) => grid.run(detail, row, e.nativeEvent)}>
-              <ExternalLink /> ERP 상세
-            </Button>
-          )}
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="패널 접기" onClick={onCollapse}>
             <PanelRightClose />
           </Button>
