@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { fieldClass } from "@/components/ui/input"
+import { Input, fieldClass } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -218,7 +218,7 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
       {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" />}
       <SimpleSelect value={form.search_type} options={MATCH_TYPES} onChange={(v) => search.set({ search_type: v })} aria-label="일치 방식" />
       <div className="relative min-w-0 flex-1">
-        <input
+        <Input
           ref={input}
           value={word}
           onChange={(e) => {
@@ -232,16 +232,16 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
           }}
           placeholder="검색어 입력"
           aria-label="검색어"
-          className={cn(fieldClass, "h-8 w-full pl-3 pr-9")}
+          className="pr-9"
         />
-        {word && <button type="button" aria-label="검색어 지우기" title="검색어 지우기"
-          className="absolute inset-y-0 right-0 grid w-8 cursor-pointer place-items-center text-muted-foreground hover:text-foreground"
+        {word && <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기" title="검색어 지우기"
+          className="absolute inset-y-0 right-0 text-muted-foreground hover:text-foreground"
           onMouseDown={e => e.preventDefault()}
           onClick={() => {
             setWord("")
             search.set({ search_word: "" })
             input.current?.focus()
-          }}><X className="size-4" /></button>}
+          }}><X className="size-4" /></Button>}
       </div>
       <Button className="w-24" onClick={submit}>
         <Search /> 검색

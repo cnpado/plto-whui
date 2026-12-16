@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Funnel, Plus, Search, X } from "lucide-react"
 
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -184,14 +185,14 @@ function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOpti
 
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="mb-1 flex h-8 items-center gap-1.5 rounded-md bg-field px-2 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-      <Search className="size-3.5 shrink-0" />
-      <input
+    <label className="relative mb-1 block">
+      <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
+      <Input
         autoFocus
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-subtle-foreground"
+        className="pl-8"
       />
     </label>
   )

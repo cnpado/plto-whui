@@ -45,7 +45,7 @@ import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
-import { overlayCss } from "./overlays"
+import { nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
 
@@ -144,8 +144,8 @@ ${view}[data-whui-detail="open"] left-content {
   display: block !important; position: fixed !important; z-index: 1020 !important;
   top: var(--whui-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
   max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
-  background: #fff !important; border: 1px solid #e4e4e7 !important; border-radius: 10px !important;
-  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.25) !important;
+  background: ${nativeColors.background} !important; border: 1px solid ${nativeColors.border} !important; border-radius: 8px !important;
+  box-shadow: none !important;
 }
 ${view}[data-whui-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
 ${view}[data-whui-detail="open"] left-content > .a-sidebar-secondary,
@@ -158,7 +158,7 @@ ${view}[data-whui-detail="open"] left-content .sidebar-content > .row.a-row,
 ${view}[data-whui-detail="open"] left-content .a-sidebar-nav-tabs,
 ${view}[data-whui-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
 ${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
-${card} { border: 1px solid #e4e4e7 !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; padding-top: 0 !important; }
+${card} { border: 1px solid ${nativeColors.border} !important; border-radius: 8px !important; background: ${nativeColors.background} !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
 #${FRAME_ID} { display: none; }
@@ -205,14 +205,14 @@ function App({ grid }: { grid: ErpGrid }) {
   if (editMode) {
     // ERP 수정 모드는 셀을 입력칸으로 바꾸고 저장할 때 그 입력칸을 읽는다. 새 표는 아직 입력칸을 그리지 않는다.
     return (
-      <div className="flex h-9 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 text-amber-900">
+      <div className="flex h-9 items-center gap-2 rounded-md border border-warning-line bg-warning-bg px-3 text-warning-fg">
         주문 정보 수정 중에는 원래 표에서 편집합니다. 수정을 저장하거나 끝내면 새 표로 돌아옵니다.
       </div>
     )
   }
   if (original) {
     return (
-      <div className="flex h-9 items-center gap-2 rounded-md border bg-neutral-50 px-3 text-muted-foreground">
+      <div className="flex h-9 items-center gap-2 rounded-md border bg-muted px-3 text-muted-foreground">
         원래 ERP 표를 보고 있습니다.
         <Button variant="outline" size="xs" className="ml-auto h-7 px-2.5" onClick={() => toggle(false)}>
           새 표로 보기

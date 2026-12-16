@@ -101,8 +101,8 @@ export function TableToolbar({
         )}
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
         {snap.selectedCount > 0 && (
-          <button type="button" className="ml-1 cursor-pointer rounded px-1.5 py-1 text-label hover:bg-field-hover"
-            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</button>
+          <Button type="button" variant="ghost" size="xs" className="ml-1"
+            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</Button>
         )}
         {tb.bundle && (
           <span className="ml-1.5">

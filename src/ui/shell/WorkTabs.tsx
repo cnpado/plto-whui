@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, PanelTopClose } from "lucide-react"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
+import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
 import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
 
@@ -256,8 +258,8 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       {panel === "add" && <button type="button" className="flex items-center gap-2 px-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </button>}
-      {panel === "add" ? <input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
-        onChange={e => search(e.target.value)} className="h-9 shrink-0 rounded-md border px-3" /> :
+      {panel === "add" ? <Input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
+        onChange={e => search(e.target.value)} className="shrink-0" /> :
         <strong className="px-2 pt-1">고정한 업무 {pins.length}</strong>}
       <div className="overflow-y-auto">
         {panel === "add" ? menu.map(group => {
@@ -266,7 +268,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           return rows.length > 0 && <section key={group.key}>
             <p className="px-2 py-1 text-caption text-muted-foreground">{group.title}</p>
             {rows.map(it => <label key={it.state} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 hover:bg-muted">
-              <input type="checkbox" checked={pins.includes(it.state!)} onChange={() => tabs.toggle(it.state!)} />{it.label}
+              <Checkbox checked={pins.includes(it.state!)} onCheckedChange={() => tabs.toggle(it.state!)} />{it.label}
             </label>)}
           </section>
         }) : pins.map(id => <div key={id} className="flex items-center rounded-md px-2 hover:bg-muted">
