@@ -9,6 +9,7 @@ import type { DateRange } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { fieldClass } from "@/components/ui/input"
@@ -28,6 +29,10 @@ const MATCH_TYPES: Option[] = [
 export function PageHeader({ search, title }: { search: ErpSearch; title: string }) {
   useSyncExternalStore(search.subscribe, search.getVersion)
   const s = search.snapshot()
+  useEffect(() => {
+    if (s.hasDate) search.initializePeriod()
+  }, [search, s.hasDate])
+
   const [detail, setDetail] = useState(false)
   const detailBtn = useRef<HTMLButtonElement>(null)
 
@@ -57,11 +62,13 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 
   // 오른쪽 위: ERP 첫 버튼(주문수집)을 맨 오른쪽 주 버튼으로, 나머지는 ERP 순서대로 그 앞에.
   const actions = s.actions.length ? [...s.actions.slice(1), s.actions[0]] : []
-  const activeState = s.states.find((t) => t.active)?.label ?? ""
-  const hasStatusRow = s.states.length > 0 || s.tools.length > 0
+  const online = search.isOnlineProductList
+  const tabs = online ? s.tabs : s.states
+  const activeState = tabs.find((t) => t.active)?.label ?? ""
+  const hasStatusRow = tabs.length > 0 || s.tools.length > 0
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
-  const overseas = s.tabs.find((t) => t.active && /해외/.test(t.label))
+  const overseas = !online && s.tabs.find((t) => t.active && /해외/.test(t.label))
   const domestic = s.tabs.find((t) => /국내/.test(t.label))
   useEffect(() => {
     if (overseas && domestic) domestic.el.click()
@@ -129,19 +136,32 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
-      {/* 4. 상태 탭 · 처리 버튼 */}
+      {online && s.states.length > 0 && (
+        <div role="group" aria-label="판매 상태" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-5 text-table">
+          <span className="mr-1 font-medium text-muted-foreground">판매 상태</span>
+          {s.states.map((state) => (
+            <label key={state.label} className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 hover:bg-field">
+              <Checkbox checked={state.active} onCheckedChange={() => state.el.click()} />
+              {state.label}
+              <span className="text-subtle-foreground tabular-nums">{state.count}</span>
+            </label>
+          ))}
+        </div>
+      )}
+
+      {/* 상품 유형 또는 주문 상태 탭 · 처리 버튼 */}
       {hasStatusRow ? (
-        <div className="my-3 flex items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
-          <div className="flex items-center">
-            {s.states.length > 0 && (
+        <div className="my-3 flex flex-wrap items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
+          <div className="min-w-0">
+            {tabs.length > 0 && (
               <ToggleGroup
                 type="single"
-                aria-label="주문 상태"
-                className="flex-wrap"
+                aria-label={online ? "상품 유형" : search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태"}
+                className="h-auto min-h-8 max-w-full flex-wrap"
                 value={activeState}
-                onValueChange={(v) => v && s.states.find((t) => t.label === v)?.el.click()}
+                onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
               >
-                {s.states.map((t) => (
+                {tabs.map((t) => (
                   <ToggleGroupItem key={t.label} value={t.label}>
                     {t.label}
                     <span
@@ -158,7 +178,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
               </ToggleGroup>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
             {s.tools.map((t) => (
               <Button key={t.label} variant="outline" className="text-table" disabled={t.disabled} onClick={() => t.el.click()}>
                 {t.label}

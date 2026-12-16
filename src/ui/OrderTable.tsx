@@ -1,5 +1,5 @@
 import { productTree, visibleProducts } from "@/bridge/product-tree"
-import { ProductToggle } from "./ProductBranch"
+import { ProductToggle, groupToggleClass } from "./ProductBranch"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
@@ -13,7 +13,7 @@ import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
+import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
 import { EmptyState } from "./EmptyState"
@@ -27,7 +27,7 @@ import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } 
 import { EditBar } from "./EditBar"
 import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
-import type { ErpSearch, HeaderFilter } from "@/bridge/erp-search"
+import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 
@@ -444,12 +444,15 @@ export function OrderTable({
   const [collapsedGroups, setCollapsedGroups] = useState(new Set<string>())
   const field = String((productQuery ?? query)?.search_key ?? "")
   const exact = (productQuery ?? query)?.search_type === "exact"
-  const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows, word, field, exact) : null,
-    [grid, snap.rows, word, field, exact])
+  const keepTimeOrder = isDefaultOrderSort(query?.orderby)
+  const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows, keepTimeOrder ? "" : word, field, exact) : null,
+    [grid, snap.rows, word, field, exact, keepTimeOrder])
   const products = useMemo(() => productQuery ? productTree(snap.rows, word, field, exact) : null,
     [snap.rows, productQuery, word, field, exact])
   const hasTree = !!products?.ids.length
-  const displayRows = useMemo(() => products ? visibleProducts(products, collapsedGroups) : grouped ? visibleOrders(grouped.ordered, collapsedGroups) : snap.rows, [products, grouped, collapsedGroups, snap.rows])
+  const displayRows = useMemo(() => products ? visibleProducts(products, collapsedGroups) : grouped
+    ? visibleOrders(grouped.ordered, collapsedGroups, keepTimeOrder ? snap.rows : undefined)
+    : snap.rows, [products, grouped, collapsedGroups, snap.rows, keepTimeOrder])
   const requests = useRef(new Map<string, symbol>())
   const resultKey = useMemo(() => ({}), [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
   const previousResult = useRef(resultKey)
@@ -484,7 +487,7 @@ export function OrderTable({
   const allSelected = snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
-  const product = !!productQuery || grid.gridEl.closest('[ui-view="main.prod_product_list"]') !== null
+  const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
   const compactTools = grid.isOrderList || product
   const sourceColumns = useMemo(() => snap.columns.filter((c) => !(compactTools && HIDDEN_COLUMNS.has(c.key))), [snap.columns, compactTools])
   const layout = useOrderLayout(grid.isOrderList || !!productQuery, sourceColumns, !!productQuery)
@@ -546,39 +549,35 @@ export function OrderTable({
   })
 
   // ---- 열 머리 필터 ---------------------------------------------------------
-  const rawFilters = useHeaderFilters(search)
-  const shopRaw = rawFilters.find((f) => f.id === "shop")
-  const shopActive = !!shopRaw?.selected.length
-  // 쇼핑몰 건수는 불러온 행에서 센다(ERP에 쇼핑몰별 건수 기능이 없다).
-  // 쇼핑몰 필터를 걸면 결과가 그 쇼핑몰로 줄어드므로, 걸기 전 결과(같은 검색 조건)를 기억해 두고 쓴다.
-  const current = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const r of snap.rows) {
-      const k = `${r.entity.shop_cd}|${r.entity.shop_id}`
-      m.set(k, (m.get(k) ?? 0) + 1)
+  const filters = useHeaderFilters(search)
+  const shop = filters.find(f => f.id === "shop")
+  const result = grid.resultData
+  const shopCounts = useMemo<FilterCounts | undefined>(() => {
+    if (!shop || snap.loading) return
+    // 한 페이지에 전부 있으면 같은 결과를 다시 요청하지 않는다.
+    if (!shop.selected.length && snap.totalPages <= 1 && snap.rows.length >= snap.totalItems &&
+        !query?.shop_cd && !query?.shop_id && !query?.multi_shop_id &&
+        !(query?.multi_type === "shop" && query.multi_search_word?.length)) {
+      const byValue = new Map<string, number>(shop.options.map(o => [o.value, 0]))
+      for (const { entity } of snap.rows) {
+        const key = String(entity.shop_cd) + "|" + String(entity.shop_id ?? "")
+        byValue.set(key, (byValue.get(key) ?? 0) + 1)
+      }
+      return { ready: { byValue, rows: snap.rows.length } }
     }
-    return { key: search?.baseKey() ?? "", fits: snap.totalPages <= 1, counts: m, rows: snap.rows.length }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snap.rows, snap.totalPages, search, rawFilters])
-  const baseRef = useRef<typeof current | null>(null)
-  const settled = !snap.loading && !shopActive
-  useEffect(() => {
-    if (settled) baseRef.current = current
-  }, [settled, current])
-  const base = settled ? current : baseRef.current && baseRef.current.key === search?.baseKey() ? baseRef.current : null
-  const filters = useMemo(
-    () =>
-      rawFilters.map((f) => {
-        if (f.id !== "shop") return f
-        // 걸기 전 결과가 한 페이지를 넘으면(또는 알 수 없고 하나만 걸려 있으면) 하나 고르기 검색으로 쓴다. 건수는 없다.
-        const search1 = base ? !base.fits : f.selected.length <= 1
-        return search1 ? { ...f, multi: false } : f
-      }),
-    [rawFilters, base],
-  )
+    if (!query) return
+    // 필터 창을 열 때만 요청한다. 같은 조회 결과에서 다시 열면 완료된 집계를 재사용한다.
+    const source: FilterCounts = {
+      load: async (signal, progress) => {
+        const counts = await grid.shopCounts(shop.options, signal, progress)
+        if (!signal.aborted) source.ready = counts
+        return counts
+      },
+    }
+    return source
+  }, [grid, result, query, shop, snap.loading, snap.totalPages, snap.totalItems, snap.rows.length])
   const filterByCol = useMemo(() => new Map(filters.map((f) => [f.column, f])), [filters])
-  const countsFor = (f: HeaderFilter): FilterCounts | undefined =>
-    f.id === "shop" && f.multi && base?.fits ? { byValue: base.counts, rows: base.rows, exact: true } : undefined
+  const countsFor = (f: HeaderFilter) => f.id === "shop" ? shopCounts : undefined
   const applyFilter = (id: string, values: string[]) => search?.setFilter(id, values)
 
   // 일괄 펼치기는 이미 받은 행만 대상으로 한다. 추가 조회는 각 행에서만 실행한다.
@@ -1031,7 +1030,8 @@ export function OrderTable({
               // 띠: ERP가 묶음마다 번갈아 붙이는 bundle-even. 묶음은 한 띠를 같이 쓴다.
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              const bundleEven = branch?.alternate ?? /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+              const bundleEven = product ? (products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1)
+                : /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1050,7 +1050,6 @@ export function OrderTable({
                     "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
                     bundleEven && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
-                    branch?.head && "font-semibold [--row-bg:var(--color-info-bg)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
                     (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}
@@ -1116,7 +1115,7 @@ export function OrderTable({
                             {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
                             {bundle && <button type="button" aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
                               aria-expanded={opened}
-                              className="grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
+                              className={groupToggleClass}
                               onClick={e => {
                                 e.stopPropagation()
                                 if (!hasLocal) return toggleBundle(bundle)
@@ -1175,8 +1174,8 @@ export function OrderTable({
                               <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
                                 <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
                                 {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
-                                  className="shrink-0 rounded bg-info-fill px-1.5 text-caption text-info-fg">{branch.count}</span>}
-                                {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption text-info-fg">선택 {branch.selected}</span>}
+                                  className="shrink-0 text-caption font-medium text-subtle-foreground tabular-nums">{branch.count}</span>}
+                                {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption text-brand">선택 {branch.selected}</span>}
                               </span>
                             ) : branch?.head && closed && erp.key === "sale_status" ? (
                               <span title={branch.summary} className={cn("text-caption", branch.attention ? "text-warning-fg" : "text-muted-foreground")}>{branch.summary}</span>

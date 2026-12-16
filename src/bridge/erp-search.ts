@@ -31,6 +31,8 @@ export interface MirrorButton {
   el: HTMLElement
 }
 
+export const PRODUCT_STATES = new Set(["main.online_product_list", "main.prod_product_list"])
+
 export interface StateTab {
   label: string
   count: string
@@ -58,7 +60,7 @@ export interface SearchSnapshot {
   actions: MirrorButton[]
   /** 상태 탭(전체·신규주문…) */
   states: StateTab[]
-  /** 국내/해외 같은 화면 탭 */
+  /** 주문 국내/해외 또는 쇼핑몰 상품 유형 탭. 판매 상태와 별개로 선택한다. */
   tabs: StateTab[]
   /** 처리 버튼(출고지시·주문보류…) */
   tools: MirrorButton[]
@@ -67,6 +69,8 @@ export interface SearchSnapshot {
 /** 열 머리 필터의 고를 값 하나 */
 export interface FilterOption {
   value: string
+  /** 직접입력 등에서 표의 계정 값과 다른 ERP 상세검색용 ID */
+  searchId?: string
   label: string
   /** 사용자가 붙인 이름(쇼핑몰 계정 별칭에서 #법인을 뺀 것). label과 sub 사이에 보인다. */
   alias?: string
@@ -122,6 +126,10 @@ const SHOP_ID = "shop_id"
 const shopValue = (o: Any) => `${o.shop_cd}|${o.shop_id ?? ""}`
 const hasWords = (v: unknown) => (Array.isArray(v) ? v.length > 0 : String(v ?? "").trim() !== "")
 
+const DEFAULT_PERIOD = "WEEK"
+// 머리말과 표가 같은 ERP 검색바에 각각 붙으므로 검색바별로 한 번만 적용한다.
+const initializedPeriods = new WeakSet<object>()
+
 export const DATE_PRESETS: { key: string; label: string }[] = [
   { key: "TODAY", label: "오늘" },
   { key: "PREDAY", label: "어제" },
@@ -173,6 +181,10 @@ function walk(scope: Any, f: (s: Any) => Any): Any {
 }
 
 export class ErpSearch {
+  get isOnlineProductList() {
+    return this.view.getAttribute("ui-view") === "main.online_product_list"
+  }
+
   private listeners = new Set<() => void>()
   private version = 0
   private offWatch: (() => void) | null = null
@@ -249,8 +261,9 @@ export class ErpSearch {
       f.sdate,
       f.edate,
       f.selectDate,
+      this.iso.searchData?.search_date_type?.length,
       this.iso.searchData?.totalCount,
-      ...Array.from(this.view.querySelectorAll(MIRROR_ROOTS)).map(
+      ...Array.from(this.view.querySelectorAll(`${MIRROR_ROOTS}, .a-content-nav-tabs > li`)).map(
         (b) => text(b) + (b.matches(".active, .disabled, [disabled]") ? "*" : "") + b.querySelectorAll(".active, .disabled, [disabled]").length,
       ),
       ...Array.from(this.lc.querySelectorAll('[ng-repeat="row in searchBtn.actions_right"]')).map((b) => text(b)),
@@ -281,6 +294,15 @@ export class ErpSearch {
     const opts = (list: Any): Option[] =>
       Array.isArray(list) ? list.map((o: Any) => ({ label: str(o.label), value: str(o.value) })) : []
     const total = Number(d.totalCount)
+    const states = this.readStates()
+    const tabs = this.readTabs()
+    // SKU상품 관리에서만 분류와 상태는 같은 countSearch를 사용하며 '전체'가 양쪽에 있다.
+    const sku = this.view.getAttribute("ui-view") === "main.prod_product_list"
+    if (sku) {
+      for (const tab of tabs) {
+        if (!states.some(state => state.label === tab.label)) states.push(tab)
+      }
+    }
     return {
       title: "",
       total: Number.isFinite(total) ? total : null,
@@ -298,8 +320,8 @@ export class ErpSearch {
       hasWord: !d.search_hide && !!this.lc.querySelector('[ng-model="searchForm.search_word"]'),
       hasDate: Array.isArray(d.search_date_type) && d.search_date_type.length > 0 && !!this.lc.querySelector('[ng-model="searchForm.sdate"]'),
       actions: this.readActions(),
-      states: this.readStates(),
-      tabs: this.readTabs(),
+      states,
+      tabs: sku ? [] : tabs,
       tools: this.readTools(),
     }
   }
@@ -314,9 +336,22 @@ export class ErpSearch {
     this.apply(() => this.iso.searchDo())
   }
 
+  initializePeriod() {
+    if (initializedPeriods.has(this.iso) || !this.searchScope()) return
+    initializedPeriods.add(this.iso)
+    if (this.iso.searchForm.selectDate !== DEFAULT_PERIOD) this.preset(DEFAULT_PERIOD)
+  }
+
   reset() {
     const s = this.searchScope()
-    if (s?.resetDo) this.apply(() => s.resetDo())
+    if (!s?.resetDo) return
+    this.apply(() => s.resetDo())
+    if (initializedPeriods.has(this.iso)) {
+      // ERP 초기화가 기본 날짜를 복원한 뒤 같은 1주 프리셋으로 다시 조회한다.
+      window.setTimeout(() => {
+        if (this.lc.isConnected && this.iso.searchForm.selectDate !== DEFAULT_PERIOD) this.preset(DEFAULT_PERIOD)
+      }, 0)
+    }
   }
 
   /** 빠른 기간(오늘·1주…)을 고르고 바로 검색한다. */
@@ -355,6 +390,7 @@ export class ErpSearch {
           const { corp, alias } = parseNick(o.seller_nick)
           return {
             value: shopValue(o),
+            searchId: o.search_shop_id,
             label: String(o.shop_name ?? ""),
             alias: alias || undefined,
             corp: corp ?? undefined,
@@ -383,28 +419,6 @@ export class ErpSearch {
       }
     }
     return out
-  }
-
-  /**
-   * 쇼핑몰 필터를 뺀 지금 검색 조건의 열쇠. 쇼핑몰 필터를 걸기 전 결과(건수·한 페이지에 다 들어오는지)를
-   * 걸고 난 뒤에도 쓰려고, 같은 조건인지 비교하는 데 쓴다.
-   */
-  baseKey(): string {
-    const f = { ...(this.iso.searchForm ?? {}) }
-    delete f.shop_cd
-    delete f.shop_id
-    if (f.multi_type === "shop" || !hasWords(f.multi_search_word)) {
-      delete f.multi_type
-      delete f.multi_search_word
-    }
-    // shopType은 ERP가 국내·해외 표를 불러올 때마다 번갈아 덮어쓴다. 지금 탭은 selectedShopType으로 본다.
-    delete f.shopType
-    for (const k of Object.keys(f)) if (k.startsWith("$$")) delete f[k]
-    try {
-      return JSON.stringify([this.iso.selectedShopType, f])
-    } catch {
-      return ""
-    }
   }
 
   /** 필터 값을 바꾸고 ERP 검색으로 다시 불러온다. 빈 배열은 풀기. */
@@ -576,11 +590,11 @@ export class ErpSearch {
 
   private readTabs(): StateTab[] {
     return Array.from(this.view.querySelectorAll<HTMLElement>(".a-content-nav-tabs > li"))
-      .filter(shown)
+      .filter(li => shown(li) && !li.closest("left-content, .ui-grid, .modal"))
       .map((li) => {
         const t = text(li.querySelector("a") ?? li)
-        const m = t.match(/^(.*?)\s*\(([\d,]+)\)/)
-        return { label: m ? m[1] : t, count: m ? m[2] : "", active: li.classList.contains("active"), el: li.querySelector<HTMLElement>("a") ?? li }
+        const m = t.match(/^(.*?)\s*(?:\(([\d,]+)\)|\s+([\d,]+))$/)
+        return { label: m ? m[1] : t, count: m ? m[2] ?? m[3] : "", active: li.classList.contains("active"), el: li.querySelector<HTMLElement>("a") ?? li }
       })
   }
 

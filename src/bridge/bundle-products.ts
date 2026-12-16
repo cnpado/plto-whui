@@ -30,7 +30,21 @@ export function groupOrders<T extends { entity: Record<string, unknown> }>(rows:
   return { groups, ordered }
 }
 
-export function visibleOrders<T extends { entity: Record<string, unknown> }>(ordered: T[][], collapsed: Set<string>) {
+export function visibleOrders<T extends { entity: Record<string, unknown> }>(
+  ordered: T[][], collapsed: Set<string>, serverRows?: T[],
+) {
+  // 최신순에서는 떨어진 합포장 행을 옮기지 않고, 접을 때만 첫 행 이후를 숨긴다.
+  if (serverRows) {
+    if (!collapsed.size) return serverRows
+    const seen = new Set<string>()
+    return serverRows.filter(row => {
+      const id = String(row.entity.bundle_no ?? "")
+      if (!collapsed.has(id)) return true
+      if (seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+  }
   return ordered.flatMap(group => group.length === 1 || !collapsed.has(String(group[0].entity.bundle_no)) ? group : [group[0]])
 }
 

@@ -15,7 +15,7 @@
  * 페이지에 남기는 것: <html data-whui, data-whui-status, data-whui-shell>,
  * <style id="whui-global">, 새 표 호스트 <div class="whui-table-host">(ERP 표 래퍼 바로 앞, 래퍼에는 data-whui-grid),
  * 틀 호스트 <div id="whui-shell">, 화면 머리말 호스트 <div class="whui-page-header">(각 ERP 탭 화면 맨 위),
- * 고정 틀 호스트 <div id="whui-frame">(주문 화면 8개, 본문 맨 앞)와 <html data-whui-frame>,
+ * 고정 틀 호스트 <div id="whui-frame">(주문·상품 화면, 본문 맨 앞)와 <html data-whui-frame>,
  * ERP 탭 화면·상자에 data-whui-view, data-whui-detail, data-whui-mirrored, data-whui-cloak(붙기 전 잠깐).
  */
 // 옛 저장 키(pa-ux…)를 whui…로 옮긴다. 다른 모듈이 저장소를 읽기 전에 돌도록 맨 먼저 불러온다.
@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
-import { ErpSearch } from "@/bridge/erp-search"
+import { PRODUCT_STATES, ErpSearch } from "@/bridge/erp-search"
 import { workTabKey, activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
@@ -64,6 +64,7 @@ const SCREEN_STATUS: Record<string, string> = {
  * 나머지 화면은 지금처럼 ERP 화면마다 머리말·새 표를 붙인다.
  */
 const FRAME_STATES = new Set([
+  ...PRODUCT_STATES,
   "main.order_shipment_payment_list",
   "main.order_shipment_order_list",
   "main.order_shipment_unstoring_list",
@@ -318,6 +319,7 @@ function classify(grid: ErpGrid, wrapper: HTMLElement) {
   grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
   grid.editScreen = grid.isOrderList && EDIT_STATES.has(state)
   grid.screenStatus = grid.isOrderList ? (SCREEN_STATUS[state] ?? null) : null
+  grid.useDefaultOrderSort()
 }
 
 function mount(wrapper: HTMLElement, grid: ErpGrid) {
@@ -673,7 +675,7 @@ function Frame() {
             </div>
           </Activity>
         ))}
-        {f && !f.grid && <WorkspaceSkeleton detail />}
+        {f && !f.grid && <WorkspaceSkeleton detail={!PRODUCT_STATES.has(f.state)} />}
       </div>
     </div>
   )

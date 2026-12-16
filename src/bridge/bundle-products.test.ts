@@ -34,6 +34,13 @@ test("합포장은 기본으로 펼치고 접어도 원본 순서와 선택을 �
   assert.equal(rows[2].isSelected, true)
 })
 
+test("수집 시각 최신순에서는 합포장을 접고 펼쳐도 서버 순서를 유지한다", () => {
+  const rows = [main, { ...main, bundle_no: 55 }, cover].map(entity => ({ entity }))
+  const { ordered } = groupOrders(rows)
+  assert.deepEqual(visibleOrders(ordered, new Set(["33"]), rows), rows.slice(0, 2))
+  assert.deepEqual(visibleOrders(ordered, new Set(), rows), rows)
+})
+
 test("검색 일치 행은 묶음 안에서만 먼저 보이고 검색 해제 시 원래 순서로 돌아간다", () => {
   const rows = [cover, { ...main, bundle_no: 44 }, main, { ...main, shop_sale_name: "MK295 블랙" }].map(entity => ({entity}))
   const view = (word: string, key = "", exact = false) => groupOrders(rows, word, key, exact).ordered.flat()

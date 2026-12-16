@@ -2,6 +2,8 @@ import { ChevronDown } from "lucide-react"
 import type { ProductBranch } from "@/bridge/product-tree"
 import { cn } from "@/lib/utils"
 
+export const groupToggleClass = "grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
+
 export function ProductToggle({ branch, closed, toggle }: {
   branch: ProductBranch
   closed: boolean
@@ -12,7 +14,7 @@ export function ProductToggle({ branch, closed, toggle }: {
   return <div className="relative flex h-[34px] items-center justify-center">
     {branch.head ? <>
       <button type="button" title={label} aria-label={label} aria-expanded={!closed}
-        className="grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover"
+        className={groupToggleClass}
         onClick={toggle} onKeyDown={e => e.stopPropagation()}>
         <ChevronDown className={cn("size-4", !closed && "rotate-180")} />
       </button>

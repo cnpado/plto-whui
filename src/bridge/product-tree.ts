@@ -4,7 +4,6 @@ export interface ProductBranch {
   id: string
   head: boolean
   last: boolean
-  alternate: boolean
   count: number
   selected: number
   summary: string
@@ -34,8 +33,13 @@ export function productTree(rows: ErpRow[], word: string, field: string, exact: 
   const branches = new Map<string, ProductBranch>()
   const ordered: ErpRow[] = []
   const ids: string[] = []
+  const alternate = new Set<string>()
+  let stripe = false
   for (const row of rows) {
     if (branches.has(row.uid)) continue
+    const shaded = stripe
+    stripe = !stripe
+    if (shaded) alternate.add(row.uid)
     const id = productId(row)
     const group = buckets.get(id)
     const heads = group?.filter(master)
@@ -45,6 +49,7 @@ export function productTree(rows: ErpRow[], word: string, field: string, exact: 
       continue
     }
     const children = group.filter(r => !master(r))
+    if (shaded) for (const member of group) alternate.add(member.uid)
     if (needle) children.sort((a,b) => Number(hit(b)) - Number(hit(a)))
     const counts = new Map<string, number>()
     for (const child of children) {
@@ -59,7 +64,7 @@ export function productTree(rows: ErpRow[], word: string, field: string, exact: 
     children.forEach((child,i) => branches.set(child.uid, { ...common, head: false, last: i === children.length - 1 }))
     ordered.push(heads[0], ...children)
   }
-  return { ids, branches, ordered }
+  return { ids, branches, ordered, alternate }
 }
 
 export function visibleProducts(tree: ReturnType<typeof productTree>, collapsed: Set<string>) {

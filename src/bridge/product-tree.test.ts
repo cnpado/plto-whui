@@ -22,3 +22,10 @@ test("상위 행이 없거나 중복되면 원본 순서와 개별 행을 유지
   assert.deepEqual(tree.ids,[])
   assert.deepEqual(tree.ordered,rows)
 })
+
+test("상품 띠는 단독 상품도 세고 한 묶음은 같은 면을 유지한다", () => {
+  const rows = [row("a", 1, "Z000"), row("b", 2, "A"), row("m", 2, "Z000"), row("c", 3, "A"), row("d", 4, "B")]
+  const tree = productTree(rows, "", "", false)
+  assert.deepEqual(tree.alternate, new Set(["b", "m", "d"]))
+  assert.deepEqual(tree.ids, ["2"])
+})

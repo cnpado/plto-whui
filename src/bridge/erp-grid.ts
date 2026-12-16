@@ -13,6 +13,7 @@ import { countSelection, reconcileSelection } from "./grid-selection"
 import { businessRows } from "./grid-rows"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
+import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
@@ -86,11 +87,19 @@ export type ErpMenuEntry =
   | { kind: "sub"; text: string; children: ErpMenuEntry[] }
 
 const REQUIRED_SCREEN_METHODS = ["reloadData", "selectedData", "setSelectedRow", "clearSelectedRows"]
+// ERP의 '주문수집일'은 초까지 포함하는 수집 시각이다.
+const DEFAULT_ORDER_SORT = ["wdate", "ord_time"] as const
+
+export function isDefaultOrderSort(orderby: unknown): boolean {
+  return Array.isArray(orderby) && orderby.length === DEFAULT_ORDER_SORT.length &&
+    DEFAULT_ORDER_SORT.every((key, i) => orderby[i]?.key === key && orderby[i]?.sort === "desc")
+}
 
 export class ErpGrid {
   private version = 0
   private listeners = new Set<() => void>()
   private unwatch: (() => void) | null = null
+  private releaseOrderSort: (() => void) | null = null
   private frame = 0
   private filterCache = new Map<string, (ctx: object) => string>()
   /**
@@ -166,7 +175,7 @@ export class ErpGrid {
     }
     return () => {
       this.listeners.delete(listener)
-      if (!this.listeners.size) this.detach()
+      if (!this.listeners.size) this.stopWatching()
     }
   }
 
@@ -198,6 +207,12 @@ export class ErpGrid {
   }
 
   detach() {
+    this.releaseOrderSort?.()
+    this.releaseOrderSort = null
+    this.stopWatching()
+  }
+
+  private stopWatching() {
     this.unwatch?.()
     this.unwatch = null
     if (this.frame) cancelAnimationFrame(this.frame)
@@ -208,10 +223,39 @@ export class ErpGrid {
 
   /** 입력 중인 검색 폼 대신 마지막 조회에 사용한 사본을 읽는다. */
   get orderQuery() {
-    return this.isOrderList ? this.grid.appScope.$parent?.pageData?.domestic : undefined
+    const page = this.wrapper.getAttribute("parent") || "domestic"
+    return this.isOrderList ? this.grid.appScope.$parent?.pageData?.[page] : undefined
   }
 
   get resultData(): unknown { return this.grid.options.data }
+
+  async shopCounts(accounts: ShopAccount[], signal: AbortSignal, progress: (counts: ShopCounts) => void) {
+    const model = this.service("shipmentModel")
+    const query = this.orderQuery
+    const scope = this.grid.appScope
+    const native = scope[this.wrapper.getAttribute("parent") || "grid"]
+    if (!query || typeof model?.list !== "function" ||
+        !native?.options?.externalRequestOptions?.requestUrl?.endsWith("/app/order/list")) {
+      throw new Error("쇼핑몰별 주문 건수를 지원하지 않는 화면입니다.")
+    }
+    return countShops(query, accounts, async params => {
+      // 계정 수가 많아도 ERP의 연속 요청 제한에 걸리지 않도록 간격을 둔다.
+      if (params.shop_cd) await new Promise(resolve => window.setTimeout(resolve, 430))
+      signal.throwIfAborted()
+      return new Promise<number>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error("건수 조회 시간 초과")), 15000)
+        model.list(params, (_state: unknown, data: Any) => {
+          window.clearTimeout(timer)
+          const total = data?.recordsTotalCount
+          if (!Array.isArray(data?.results) || !Number.isSafeInteger(total) || total < 0) {
+            reject(new Error("주문 건수 확인 실패"))
+            return
+          }
+          resolve(total)
+        })
+      })
+    }, signal, progress)
+  }
 
   /** 현재 목록과 선택을 건드리지 않고 같은 조회 범위에서 묶음번호만 완전일치로 조회한다. */
   async bundleProducts(bundle: string, visible: Set<string>) {
@@ -771,6 +815,115 @@ export class ErpGrid {
 
   private findColumn(key: string): Any {
     return this.grid.columns.find((c: Any) => !c.isRowHeader && (c.field ?? c.name) === key)
+  }
+
+  useDefaultOrderSort() {
+    if (!this.isOrderList || this.releaseOrderSort || typeof this.grid.getColumnSorting !== "function") return
+
+    const scope = this.grid.appScope
+    // pa-ui-grid는 parent 속성으로 국내/해외 요청 설정을 구분한다.
+    const parent = this.wrapper.getAttribute("parent")
+    const native = scope[parent || "grid"]
+    const methods = native?.methods
+    const request = native?.options?.externalRequestOptions
+    const reloadData = methods?.reloadData
+    const requestWillAction = request?.requestWillAction
+    const orderListApi = request?.requestUrl?.endsWith("/app/order/list")
+    const columns = DEFAULT_ORDER_SORT.map((key) => this.findColumn(key))
+    // 일부 화면은 헤더의 다중 선택을 막지만 같은 주문 목록 API가 두 시각을 정렬한다.
+    if (typeof reloadData !== "function" || typeof requestWillAction !== "function" ||
+        (this.grid.options.suppressMultiSort && !orderListApi) ||
+        columns.some((col) => !col || col.colDef?.enableSorting === false)) return
+
+    const getSorted = (): Any[] => this.grid.getColumnSorting()
+    const isDefault = (sorted: Any[]) => sorted.length === columns.length &&
+      columns.every((col, priority) => sorted[priority] === col && col.sort?.direction === "desc")
+
+    const reloadWithDefault = function (this: Any, ...args: unknown[]) {
+      const sorted = getSorted()
+      if (!isDefault(sorted)) {
+        for (const col of sorted) col.sort = {}
+        columns.forEach((col, priority) => { col.sort = { direction: "desc", priority } })
+      }
+      return reloadData.apply(this, args)
+    }
+
+    const applyRequestSort = function (this: Any, data: Any) {
+      // ERP의 sortChanged가 다중 정렬에 쓰는 형식이다. 페이지 이동도 같은 서버 정렬을 사용한다.
+      if (!isDefault(getSorted())) return requestWillAction.call(this, data)
+      data.orderby = DEFAULT_ORDER_SORT.map((key) => ({ key, sort: "desc" }))
+      const params = requestWillAction.call(this, data)
+      // ERP가 검색 폼을 합친 뒤 묶음 단위 페이징을 끈다. 묶음 단위면 서로 다른 시각의 행도 함께 내려온다.
+      if (orderListApi && Number(params?.bundle_yn) === 1) {
+        params.bundle_yn = 0
+        const query = scope.$parent?.pageData?.[parent || "domestic"]
+        if (isDefaultOrderSort(query?.orderby)) query.bundle_yn = 0
+      }
+      return params
+    }
+
+    request.requestWillAction = applyRequestSort
+    methods.reloadData = reloadWithDefault
+    const releaseDialog = this.bindOrderSortDialog(getSorted)
+    this.releaseOrderSort = () => {
+      releaseDialog()
+      if (methods.reloadData === reloadWithDefault) methods.reloadData = reloadData
+      if (request.requestWillAction === applyRequestSort) request.requestWillAction = requestWillAction
+    }
+    if (!isDefault(getSorted()) || !isDefaultOrderSort(this.orderQuery?.orderby) ||
+        (orderListApi && Number(this.orderQuery?.bundle_yn) === 1)) {
+      this.apply(() => methods.reloadData(undefined, true, true))
+    }
+  }
+
+  private bindOrderSortDialog(getSorted: () => Any[]): () => void {
+    const scope = this.grid.appScope
+    const gridId = this.wrapper.id
+    let attached = true
+    const unlisten = scope.$on("commonSVC:modalOpened", (_event: unknown, { ctrl, modal }: Any) => {
+      if (ctrl !== "OrderMultiSort") return
+      modal.rendered.then(() => {
+        if (!attached || !this.wrapper.isConnected) return
+        const root = scope.$root
+        let dialog = root.$$childTail
+        while (dialog && (!Object.hasOwn(dialog, "gridOrderDatas") || dialog.data?.grid_id !== gridId)) {
+          dialog = dialog.$$prevSibling
+        }
+        if (!dialog || typeof dialog.changeTitle !== "function") return
+
+        // ERP 창은 저장된 표 설정을 읽으므로, 창을 열 때 현재 목록의 정렬을 가져온다.
+        const initial = getSorted().map((col) => ({ key: col.name, sort: col.sort.direction }))
+        dialog.gridOrderDatas = initial.map((row) => ({ ...row }))
+        dialog.changeCheck = () => {
+          const draft = dialog.gridOrderDatas
+          return draft.length !== initial.length ||
+            initial.some((row, i) => draft[i].key !== row.key || draft[i].sort !== row.sort)
+        }
+        const changeTitle = dialog.changeTitle
+        dialog.changeTitle = (index: number) => {
+          changeTitle.call(dialog, index)
+          const row = dialog.gridOrderDatas[index]
+          if (row.key) dialog.gridOrderDatas = [row]
+        }
+        dialog.resetSort = () => {
+          dialog.gridOrderDatas = DEFAULT_ORDER_SORT.map((key) => ({ key, sort: "desc" }))
+        }
+
+        const resetButton = Array.from(document.querySelectorAll('[ng-click="resetSort()"]')).at(-1)
+        const help = resetButton?.closest(".modal-content")?.querySelectorAll("li") ?? []
+        for (const item of help) {
+          for (const node of item.childNodes) {
+            if (node.nodeType === Node.TEXT_NODE && node.nodeValue?.includes("(기본값:")) {
+              node.nodeValue = node.nodeValue.replace(/\(기본값:[^)]*\)/, "(기본값: 주문 수집 시각 최신순 → 같은 시각이면 주문 시각 최신순)")
+            }
+          }
+        }
+      })
+    })
+    return () => {
+      attached = false
+      unlisten()
+    }
   }
 
   /** 헤더 클릭과 같은 정렬 순환. ERP가 sortChanged를 받아 서버에서 다시 불러온다. */
