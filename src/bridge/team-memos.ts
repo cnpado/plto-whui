@@ -24,7 +24,9 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
       redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
       signal, body: JSON.stringify({ ...data, op, account: session.account, profile: session.profile }),
     })
-    if (res.status === 403) throw new SessionExpired(op.startsWith("admin.") ? "관리자 키와 권한을 확인하세요." : "메모 접근 권한과 서버 업데이트 상태를 확인하세요.")
+    if (res.status === 403) throw new SessionExpired(op.startsWith("admin.") ? "관리자 키와 권한을 확인하세요." :
+      op === "list" ? "사내 서버에서 메모 접근을 거부했습니다. 15초 후 다시 연결합니다." :
+      "사내 서버에서 요청을 거부했습니다. 계정 권한을 확인하세요.")
     const value = await res.json()
     if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
     return value

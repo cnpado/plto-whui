@@ -1,5 +1,5 @@
 import { ListButton } from "@/components/ui/list-button"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, AtSign, Check, Link2, MessagesSquare, Plus, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -14,7 +14,6 @@ import { PanelTabs } from "./PanelHeader"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
-const accountNow = () => memoIdentity()?.account ?? ""
 function OrderStatus({status}:{status:string}) {
   return <Badge variant="secondary" className={/보류|요청|재확인/.test(status)
     ? "bg-warning-bg text-warning-fg" : "bg-info-fill text-info-fg"}>{status}</Badge>
@@ -23,20 +22,23 @@ const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messag
 const includes = (text: string, word: string) => text.toLowerCase().replace(/[\s-]/g,"").includes(word.toLowerCase().replace(/[\s-]/g,""))
 
 export function TeamMemos({ grid }: { grid?: ErpGrid }) {
-  const [account, setAccount] = useState(accountNow)
+  const [identity, setIdentity] = useState(memoIdentity)
   useEffect(() => {
-    const timer = window.setInterval(() => setAccount(accountNow()), 1000)
+    const timer = window.setInterval(() => {
+      const next = memoIdentity()
+      setIdentity(old => old?.account === next?.account && old?.login === next?.login && old?.name === next?.name ? old : next)
+    }, 1000)
     return () => clearInterval(timer)
   }, [])
-  return account ? <Panel key={account} account={account} grid={grid}/> : null
+  return identity ? <Panel key={identity.account} identity={identity} grid={grid}/> : null
 }
 
-function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
+function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
+  const {account} = identity
   const [open, show] = useState(false)
-  const [session] = useState<Session>(() => ({
-    account, url:"https://apps.khplaza.co.kr:8743", profile:memoIdentity()
-  }))
-  const [blocked, block] = useState(false)
+  const session = useMemo<Session>(() => ({
+    account, url:"https://apps.khplaza.co.kr:8743", profile:identity
+  }),[account,identity])
   const [feed, setFeed] = useState<Feed>()
   useAdminSession(feed?.admin ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
@@ -58,7 +60,10 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     return () => { alive.current = false }
   }, [])
   useEffect(() => { active.current = grid }, [grid])
-  const current = () => alive.current && accountNow() === account && grid === active.current
+  const current = () => {
+    const user = memoIdentity()
+    return alive.current && user?.account === account && user.login === identity.login && grid === active.current
+  }
   const orders = open && session ? grid?.memoOrders(account) ?? [] : []
   const note = feed?.notes.find(n => n.id === id)
   const count = feed?.notes.filter(n => matches(n, feed.me)).length ?? 0
@@ -134,7 +139,6 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   }, [open, account, logRevision])
 
   useEffect(() => {
-    if (blocked) return
     let live = true
     let loading = false
     async function poll(s: Session) {
@@ -159,9 +163,8 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
         }
       } catch (err) {
         if (live && err instanceof SessionExpired) {
-          block(true)
           setFeed(undefined)
-          go("list")
+          if (feed) go("list")
         }
         if (live) warn(err instanceof Error ? err.message : "서버 연결을 확인하세요.")
       } finally { loading = false }
@@ -169,7 +172,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     void poll(session)
     const timer = window.setInterval(() => void poll(session), 15000)
     return () => { live = false; clearInterval(timer) }
-  }, [session, grid, revision, id, open, screen, blocked, !!feed])
+  }, [session, grid, revision, id, open, screen, !!feed])
 
   async function run(action: () => Promise<void>, automatic = false) {
     if (lock.current || !current()) return
@@ -251,7 +254,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
       <div key={screen + tab} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {screen === "list" ? <>
           {!feed && !offline && <p role="status">사내 서버 연결 중 · 로컬 네트워크 권한 요청을 허용해 주세요.</p>}
-          {offline && <Button size="sm" variant="outline" onClick={()=>{block(false);warn("");refresh(v=>v+1)}}>다시 연결</Button>}
+          {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
           {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
           <div className="flex items-center gap-2">
             <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
