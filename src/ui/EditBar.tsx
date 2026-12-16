@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useSheetSave } from "./sheet-save"
 import { cn } from "@/lib/utils"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
@@ -52,12 +53,14 @@ function FloatingBar({ bottom, onSpace, className, children }: { bottom: number;
 
 export function EditBar({
   grid,
+  sheet,
   store,
   currentEntities,
   bottom,
   onSpace,
 }: {
   grid: ErpGrid
+  sheet: React.RefObject<HTMLElement | null>
   store: EditStore
   currentEntities: () => Map<string, Record<string, unknown>>
   /** 표 영역 아래에서 띄울 거리(px) */
@@ -70,6 +73,8 @@ export function EditBar({
   const [result, setResult] = useState<Result>(null)
   const unsupported = grid.orderEditUnsupported()
   const saving = phase !== null
+  const review = useRef<HTMLButtonElement>(null)
+  useSheetSave(sheet, review, !unsupported, open || saving)
 
   const close = () => {
     if (saving) return
@@ -130,13 +135,14 @@ export function EditBar({
             >
               <Undo2 /> 모두 되돌리기
             </Button>
-            <Button size="sm" disabled={!!unsupported || saving}
+            <Button size="sm" ref={review} disabled={!!unsupported || saving}
+              aria-keyshortcuts="Control+s" title="저장 내용 확인 (Ctrl+S)"
               onClick={() => {
                 setResult(null)
                 setOpen(true)
               }}
             >
-              저장…
+              저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd>
             </Button>
           </div>
         </FloatingBar>
@@ -331,7 +337,7 @@ function SaveDialog({
           ) : offPage ? (
             <span className="text-label text-muted-foreground">이 페이지에 없는 주문 {offPage}건은 지금 ERP 값을 확인할 수 없어 저장하지 않습니다.</span>
           ) : null}
-          <Button variant="outline" size="sm" className="ml-auto" disabled={saving} onClick={onClose}>
+          <Button autoFocus variant="outline" size="sm" className="ml-auto" disabled={saving} onClick={onClose}>
             취소
           </Button>
           <Button size="sm" disabled={saving || errors.length > 0 || drafts.length - offPage === 0} onClick={onSave}>

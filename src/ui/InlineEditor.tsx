@@ -10,6 +10,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
+import { useSheetEditor } from "./sheet-save"
 
 export type EditMove = { dr: number; dc: number } | null
 
@@ -44,6 +45,11 @@ export function InlineEditor({
     if (error) return
     finish(() => onCommit(value, move))
   }
+  useSheetEditor(ref, () => {
+    if (error || done.current) return false
+    commit(null)
+    return true
+  })
 
   return (
     <>

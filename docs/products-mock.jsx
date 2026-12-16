@@ -6,6 +6,7 @@ import {OrderTable} from "../src/ui/OrderTable"
 import {EditStore} from "../src/bridge/order-edit"
 import {useRef,useState} from "react"
 import {Button} from "../src/components/ui/button"
+import {useSheetSave} from "../src/ui/sheet-save"
 import {edit,fields,review,saveDemo,validateField} from "./product-drafts.mjs"
 
 const listings = [
@@ -59,6 +60,9 @@ function Demo() {
   const [groups,setGroups]=useState([])
   const [confirmed,setConfirmed]=useState(false)
   const dialog=useRef(null)
+  const sheet=useRef(null)
+  const reviewButton=useRef(null)
+  useSheetSave(sheet,reviewButton,true,groups.length>0)
   const count=new Set([...drafts.values()].map(item=>item.rowId)).size
   const warnings=groups.some(group=>group.changes.some(item=>item.warning))
   function cellDraft(row,key) {
@@ -104,10 +108,10 @@ function Demo() {
     <button type="reset" className="cursor-pointer" onClick={()=>search("")}>초기화</button>
   </form>
   <div className="flex flex-wrap justify-between gap-2 text-label text-muted-foreground">
-    <span>상품명과 가격 4개 열을 더블클릭하거나 F2로 편집하세요. Tab으로 이동하고 Esc로 취소합니다.</span>
+    <span>더블클릭·F2 편집　Tab 이동　Esc 취소　Ctrl+S 저장 내용 확인</span>
     <span>실제 상품에는 반영되지 않으며 새로고침하면 초기화됩니다.</span>
   </div>
-  <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+  <div ref={sheet} className="min-h-0 flex-1 overflow-hidden rounded-lg border">
     <OrderTable grid={grid} store={store} cellDraft={cellDraft}/>
   </div>
   <div className="flex min-h-10 items-center justify-center gap-3" role="status">
@@ -115,10 +119,12 @@ function Demo() {
     {count>0&&<div className="flex items-center gap-2 rounded-lg border bg-warning-bg py-1 pl-3 pr-1 text-warning-fg">
       <strong>{count}개 상품 · {drafts.size}개 항목 수정됨</strong>
       <Button variant="ghost" size="sm" onClick={()=>{setDrafts(new Map());setMessage("수정을 모두 되돌렸습니다.")}}>모두 되돌리기</Button>
-      <Button size="sm" onClick={openReview}>저장…</Button>
+      <Button ref={reviewButton} size="sm" aria-keyshortcuts="Control+s" onClick={openReview}>
+        저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd>
+      </Button>
     </div>}
   </div>
-  <dialog ref={dialog} aria-labelledby="review-title" className="m-auto rounded-xl border bg-background p-5 text-foreground shadow-lg backdrop:bg-overlay" style={{width:560,maxHeight:"85vh"}}>
+  <dialog ref={dialog} onClose={()=>setGroups([])} aria-labelledby="review-title" className="m-auto rounded-xl border bg-background p-5 text-foreground shadow-lg backdrop:bg-overlay" style={{width:560,maxHeight:"85vh"}}>
     <h2 className="text-title" id="review-title">가상 상품 수정 확인</h2>
     <p className="mt-2 text-muted-foreground">편집한 행에만 적용합니다. 마스터 변경은 하위 상품에 전파되지 않습니다.</p>
     {groups.map(({entity,changes,pending})=><section key={entity.ol_shop_no} className="mt-3 border-t pt-3">

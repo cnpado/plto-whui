@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useSheetEditor } from "./sheet-save"
 import { Input } from "@/components/ui/input"
 import { EDIT_FIELDS, editTargets, raw, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 
@@ -59,6 +60,12 @@ export function CellEditor({
     if (!valid) return
     onApply(values)
   }
+  useSheetEditor(boxRef, () => {
+    if (!valid) return false
+    if (dirty) apply()
+    else onCancel()
+    return true
+  })
 
   return (
     <>

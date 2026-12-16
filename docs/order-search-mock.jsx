@@ -41,6 +41,7 @@ const grid={...events, gridEl:document.body,isOrderList:true,editScreen:incoming
   snapshot:()=>({rows:grid.resultData,columns:[["ord_status","주문상태",94],["shop_name","쇼핑몰(계정)",203],["order_tel","주문자 전화번호",150],["order_htel","주문자 휴대폰번호",150],["to_name","수령자명",160],["shop_sale_name","쇼핑몰 상품명",540],["sale_cnt","주문수량",100],["order_name","주문자",88],["shop_ord_no","쇼핑몰 주문번호",150],["shop_add_opt_name","추가옵션",150],["shop_opt_name","옵션",150]].map(([key,title,width])=>({key,title,width,nativeHidden:key.startsWith("order_")&&key!=="order_name",minWidth:30,maxWidth:2000})),
   selectedCount:grid.resultData.filter(r=>r.isSelected).length,page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})}
 const search={...events,view:document.body,filters:()=>[],baseKey:()=>"",set:v=>{Object.assign(form,v);update()},
+  initializePeriod:()=>{},showSearchTab:()=>{},
   search:()=>{grid.orderQuery={...form};const hits=records.filter(r=>(r.entity.to_name+r.entity.shop_sale_name).toLowerCase().includes(form.search_word.toLowerCase()))
     grid.resultData=mode?records.filter(r=>hits.some(hit=>hit.entity.bundle_no===r.entity.bundle_no)):hits;update()},
   preset:k=>{form.selectDate=k;search.search()},reset:()=>{form.search_word="";search.search()},
