@@ -106,7 +106,6 @@ export class ErpGrid {
   /**
    * 화면 성격(attach 뒤 main.tsx가 정한다).
    * - isOrderList: 주문 목록(배송 주문 엔티티) 화면. 오른쪽 상세 패널을 두고, 도구 열을 숨긴다(정보·메모가 패널에 있음).
-   * - editScreen: 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문 화면).
    * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 표에서 그 상태 배지는 회색으로 낮춘다.
    */
   isOrderList = false
@@ -146,7 +145,9 @@ export class ErpGrid {
     if (this.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") !== "main.online_product_list") return undefined
     return this.grid.appScope.$parent?.pageData
   }
-  editScreen = false
+  get skuProduct() {
+    return this.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") === "main.prod_product_list"
+  }
   screenStatus: string | null = null
 
   private constructor(
@@ -344,7 +345,7 @@ export class ErpGrid {
     const canMove = o.enableColumnMoving !== false && typeof this.grid.api.colMovable?.moveColumn === "function"
     const minSize = Number(o.minimumColumnSize) || 30
     return this.grid.columns
-      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || !!this.productQuery || c.visible !== false))
+      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || this.skuProduct || !!this.productQuery || c.visible !== false))
       .map((c: Any): ErpColumn => {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""
@@ -654,36 +655,47 @@ export class ErpGrid {
     })
   }
 
-  // ---- 쇼핑몰 상품 정보 수정 ------------------------------------------------
+  // ---- 쇼핑몰 상품 및 SKU상품 정보 수정 -------------------------------------
 
   productContext(): ProductContext | null {
-    if (!this.productQuery) return null
+    const sku = this.skuProduct
+    if (!sku && !this.productQuery) return null
     const page = this.grid.appScope.$parent
     const info = this.service("userInfo")
-    const permission = info?.permission?.online
+    const permission = info?.permission?.[sku ? "stock" : "online"]
     const user = info?.user
-    if (!user?.sol_no || !user.user_m_no || permission?.use_yn !== true || permission.roles?.editProd !== true ||
-        page.isSingleProd !== false || page.isGlobalProd !== false || !Number.isInteger(page.tabIndex) ||
+    if (!user?.sol_no || !user.user_m_no || permission?.use_yn !== true || !Number.isInteger(page?.tabIndex)) return null
+    const account = user.sol_no + ":" + user.user_m_no
+    if (sku) {
+      const method = this.service("productModel")?.changeProdInfo
+      if (permission.roles?.editStock !== true || typeof page.modifyProdModal !== "function" ||
+          !page.grid?.options?.externalRequestOptions?.requestUrl?.endsWith("/app/stock/base/list") ||
+          typeof method !== "function" || !String(method).includes("/app/stock/base-batch") || !String(method).includes("PATCH")) return null
+      return { sku, account, tab: page.tabIndex, stock: undefined, prices: this.canSeePrice() }
+    }
+    if (permission.roles?.editProd !== true ||
+        typeof page.isSingleProd !== "boolean" || typeof page.isGlobalProd !== "boolean" ||
         !page.grid?.options?.externalRequestOptions?.requestUrl?.endsWith("/app/product/online/list") ||
         typeof page.editProds !== "function") return null
     const method = this.service("onlineProductModel")?.editBatch
     if (typeof method !== "function" || !String(method).includes("/app/product/online/batch") ||
         !String(method).includes("PATCH")) return null
-    return { account: user.sol_no + ":" + user.user_m_no, tab: page.tabIndex,
+    return { account, tab: page.tabIndex, single: page.isSingleProd, global: page.isGlobalProd, prices: this.canSeePrice(),
       stock: this.service("$rootScope")?.user_profile?.sol_stock }
   }
 
   productEditScope = () => {
     const ctx = this.productContext()
-    return ctx ? ctx.account + ":" + ctx.tab : null
+    return ctx ? JSON.stringify([ctx.account, ctx.tab, ctx.sku, ctx.single, ctx.global, ctx.prices]) : null
   }
 
   async saveProductDrafts(drafts: ProductDrafts) {
+    const scope = this.productEditScope()
     const current = () => {
       const ctx = this.productContext()
       const rows = this.grid.options.data
       const solution = this.service("userInfo")?.user?.sol_no
-      if (!ctx || !this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") ||
+      if (!ctx || scope !== this.productEditScope() || !this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") ||
           this.grid.appScope.gridDataLoading || !Array.isArray(rows) ||
           !solution || rows.some(e => e.sol_no !== solution))
         throw new Error("현재 상품 목록과 권한을 확인할 수 없습니다.")
@@ -700,11 +712,14 @@ export class ErpGrid {
         const timer = window.setTimeout(() => reject(new Error("저장 응답이 없습니다. 반영 여부를 확인하세요.")), 30000)
         this.apply(() => {
           try {
-            this.service("onlineProductModel").editBatch(payload, (status: string, response: Any) => {
+            const { ctx } = current()
+            const done = (status: string, response: Any) => {
               window.clearTimeout(timer)
-              if (status === "success" && response?.data?.results === "success") resolve()
+              if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
               else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
-            })
+            }
+            if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
+            else this.service("onlineProductModel").editBatch(payload, done)
           } catch (error) {
             window.clearTimeout(timer)
             reject(error)
@@ -787,7 +802,14 @@ export class ErpGrid {
    * 모양이 바뀌었으면 잘못 저장하지 않도록 편집을 끈다.
    */
   orderEditUnsupported(): string | null {
-    if (!this.editScreen) return "이 화면에서는 표에서 고치지 않습니다. 신규 주문 화면에서 고쳐 주세요."
+    if (!this.isOrderList) return "주문 목록에서 수정할 수 있습니다."
+    const scope = this.grid.appScope
+    const native = scope[this.wrapper.getAttribute("parent") || "grid"] ?? scope.$parent?.grid
+    if (!native?.options?.externalRequestOptions?.requestUrl?.endsWith("/app/order/list"))
+      return "주문 정보를 다시 확인할 수 없는 목록입니다."
+    const info = this.service("userInfo")
+    if (!info?.user?.sol_no || !info.user.user_m_no || info.permission?.order?.use_yn !== true ||
+        info.permission.order.roles?.editColumn !== true) return "주문 정보 수정 권한을 확인해 주세요."
     const fn = this.service("shipmentModel")?.updateOrder
     if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
@@ -802,6 +824,13 @@ export class ErpGrid {
     const why = this.orderEditUnsupported()
     if (why) return Promise.reject(new Error(why))
     if (this.isEditMode()) return Promise.reject(new Error("ERP 「주문 정보 수정」 중에는 저장하지 않습니다."))
+    const solution = this.service("userInfo")?.user?.sol_no
+    const rows = this.grid.options.data
+    if (!this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") || this.grid.appScope.gridDataLoading ||
+        !Array.isArray(rows) || editedList.some(item => {
+          const found = rows.filter(e => String(e.uniq) === String(item.uniq))
+          return found.length !== 1 || found[0].sol_no !== solution || found[0].ord_status !== item.ord_status
+        })) return Promise.reject(new Error("현재 목록에서 같은 주문을 확인할 수 없습니다."))
     const model = this.service("shipmentModel")
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => reject(new Error("응답이 없습니다.")), 30000)

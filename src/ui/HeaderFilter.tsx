@@ -1,3 +1,5 @@
+import { RadioItem } from "@/components/ui/radio-item"
+import { ListButton } from "@/components/ui/list-button"
 /*
  * 열 머리 필터: 머리칸의 깔때기 버튼, 거를 값을 고르는 창, 도구 줄의 「걸린 필터」 칩.
  *
@@ -66,21 +68,20 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <Button variant="ghost" size="icon-xs"
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
           onKeyDown={(e) => e.stopPropagation()}
           aria-label={`${filter.label} 필터${on ? " (걸림)" : ""}`}
           title={`${filter.label} 필터`}
           className={cn(
-            "grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm text-subtle-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30",
+            "rounded-sm text-subtle-foreground hover:text-foreground",
             on && "bg-field text-foreground",
             "data-[state=open]:bg-field data-[state=open]:text-foreground",
           )}
         >
           <Funnel className={cn("size-3.5", on && "fill-current")} />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0 text-table font-normal text-foreground" {...popoverStop}>
         <FilterPanel filter={filter} counts={counts} onApply={onApply} onClose={() => setOpen(false)} />
@@ -141,20 +142,11 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
     )}
     <div role="radiogroup" aria-label={filter.label} className="max-h-80 overflow-y-auto p-1">
       {items.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={cur === o.value}
-          onClick={() => (cur === o.value ? onApply(filter.selected) : onApply(o.value ? [o.value] : []))}
-          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent"
-        >
-          <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border border-input", cur === o.value && "border-primary")}>
-            {cur === o.value && <span className="size-2 rounded-full bg-primary" />}
-          </span>
+        <RadioItem key={o.value} checked={cur === o.value}
+          onSelect={() => onApply(cur === o.value ? filter.selected : o.value ? [o.value] : [])}>
           <OptionLabel option={o} />
           {counts && <span className="ml-auto tabular-nums">{(o.value ? counts.byValue.get(o.value) : counts.rows)?.toLocaleString() ?? "…"}</span>}
-        </button>
+        </RadioItem>
       ))}
     </div>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
@@ -361,10 +353,10 @@ export function FilterChips({
   return (
     <div className="mr-1 flex flex-wrap items-center gap-1">
       {active.map((f) => (
-        <Chip key={f.id} filter={f} counts={counts?.(f)} onApply={(v) => onApply(f.id, v)}>
+        <FilterChip key={f.id} filter={f} counts={counts?.(f)} onApply={(v) => onApply(f.id, v)}>
           <span className="text-muted-foreground">{f.label}</span>
           <b className="max-w-40 truncate font-semibold">{summary(f)}</b>
-        </Chip>
+        </FilterChip>
       ))}
       {hidden.length > 0 && <AddFilter filters={hidden} counts={counts} onApply={onApply} />}
       {active.length > 1 && (
@@ -376,7 +368,7 @@ export function FilterChips({
   )
 }
 
-function Chip({ filter, counts, onApply, children }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void; children: ReactNode }) {
+function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <span className="inline-flex h-6 items-center rounded-md bg-field text-label">
@@ -429,14 +421,13 @@ function AddFilter({ filters, counts, onApply }: { filters: HeaderFilter[]; coun
         ) : (
           <div className="p-1">
             {filters.map((x) => (
-              <button
+              <ListButton
                 key={x.id}
-                type="button"
                 onClick={() => setWhich(x.id)}
-                className="flex h-8 w-full cursor-pointer items-center rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent"
+                className="h-8 w-full py-0"
               >
                 {x.label}
-              </button>
+              </ListButton>
             ))}
           </div>
         )}

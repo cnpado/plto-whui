@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import { useState, useSyncExternalStore } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -5,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { GripVertical, Pin, PinOff } from "lucide-react"
 import { workTabKey } from "@/bridge/erp-shell"
 import type { ErpColumn } from "@/bridge/erp-grid"
-import { arrange, defaults, productDefaults, parseLayout, relocate, type Layout } from "@/lib/order-layout"
+import { arrange, defaults, productDefaults, skuDefaults, parseLayout, relocate, type Layout } from "@/lib/order-layout"
 import { cn } from "@/lib/utils"
 
 const event = "whui:order-layout"
@@ -19,11 +20,11 @@ function subscribe(fn: () => void) {
   }
 }
 
-export function useOrderLayout(enabled: boolean, source: ErpColumn[], product = false) {
+export function useOrderLayout(enabled: boolean, source: ErpColumn[], product: "products" | "sku" | null) {
   const account = enabled ? workTabKey("columns") : undefined
-  const key = product && account ? account + ":products" : account
-  const session = key ?? (product ? "products" : "session")
-  const base = product ? productDefaults : defaults
+  const key = product && account ? account + ":" + product : account
+  const session = key ?? product ?? "session"
+  const base = product === "sku" ? skuDefaults : product ? productDefaults : defaults
   const raw = useSyncExternalStore(subscribe, () => {
     if (memory.has(session)) return memory.get(session)!
     try { return key ? localStorage.getItem(key) : null } catch { return null }
@@ -54,7 +55,7 @@ export function useOrderLayout(enabled: boolean, source: ErpColumn[], product = 
 
 export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrderLayout> }) {
   const { active, layout, columns, hidden, save, move } = model
-  const title = model.product ? "상품 공통 열 설정" : "주문 공통 열 설정"
+  const title = model.product === "sku" ? "SKU상품 열 설정" : model.product ? "상품 공통 열 설정" : "주문 공통 열 설정"
   const [query, setQuery] = useState("")
   const match = (c: ErpColumn) => c.title.replace(/\s/g, "").includes(query.replace(/\s/g, ""))
   const [drag, setDrag] = useState("")
@@ -66,7 +67,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
         <Checkbox aria-label={title} checked={active} onCheckedChange={() => save({ ...layout, native: active })} />
         {title}
       </label>
-      <button type="button" className="cursor-pointer text-caption text-muted-foreground hover:underline" onClick={() => { save(model.base); setQuery("") }}>열 초기화</button>
+      <Button variant="link" size="xs" className="h-auto px-0 text-caption font-normal text-muted-foreground" onClick={() => { save(model.base); setQuery("") }}>열 초기화</Button>
     </div>
     {!active ? <p className="mt-2 text-caption text-muted-foreground">플레이오토의 기존 노출 설정을 사용합니다.</p> : <>
       <p className="my-2 text-caption text-muted-foreground">체크로 표시하고 핀으로 고정하세요. 끌어서 순서를 바꿀 수 있습니다. 좁은 표에서는 왼쪽부터 고정됩니다.</p>
@@ -101,11 +102,11 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
                   onCheckedChange={() => save({ ...layout, visibility: { ...layout.visibility, [c.key]: off } })} />
                 <span className="truncate">{c.title}</span>
               </label>
-              <button type="button" className="grid size-8 cursor-pointer place-items-center rounded hover:bg-accent"
+              <Button variant="ghost" size="icon" className="rounded"
                 title={c.title + (off ? " 표시하고 고정" : fixed ? " 고정 해제" : " 고정")}
                 onClick={() => move(c.key, !fixed)}>
                 <Pin className={cn("size-3.5", fixed ? "fill-current text-brand" : "text-muted-foreground")} />
-              </button>
+              </Button>
             </div>)}
           </section>
         })}

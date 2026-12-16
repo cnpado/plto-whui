@@ -6,7 +6,7 @@
  * 조건이 깨지거나 구조가 다른 표(예: 주문 SKU상품 매칭)는 ERP 표를 그대로 보인다.
  *
  * 주문 목록 화면은 새 표와 오른쪽 상세 패널을 한 작업 영역(Resizable)에 나란히 두고, 사이 선을 끌어 폭을 바꾸거나 패널을 접는다.
- * 표에서 바로 고치기는 신규 주문 화면에서만 켠다(EDIT_STATES).
+ * 표에서 바로 고치기는 ERP 저장 기능과 권한, 행 상태를 확인한다.
  *
  * 새 화면 틀(모든 화면): 왼쪽 레일·☰ 메뉴(<div id="whui-shell">)를 띄우고 ERP 위쪽 헤더·왼쪽 메뉴·탭 줄을 숨긴다.
  * 공통 검색바가 있는 화면은 그 화면 맨 위에 머리말(제목·버튼·검색 줄·날짜 줄·상태 탭)을 넣고 ERP 검색바를 숨긴다.
@@ -56,8 +56,6 @@ const PREF_KEY = "whui:show-original"
 const SHELL_ID = "whui-shell"
 const SHELL_PREF = "whui:shell"
 const HEADER_CLASS = "whui-page-header"
-/** 표에서 바로 고치기를 허용하는 화면(ERP 「주문 정보 수정」이 있는 신규 주문). */
-const EDIT_STATES = new Set(["main.order_shipment_order_list"])
 /** 화면마다 모든 주문이 기본으로 가진 상태. 이 상태 배지는 표에서 눈에 띄지 않게 회색으로 둔다(보류처럼 다른 상태만 보이게). */
 const SCREEN_STATUS: Record<string, string> = {
   "main.order_shipment_payment_list": "결제완료",
@@ -249,7 +247,7 @@ function Workspace({
   if (shell && frameEnabled() && grid.serviceKind) {
     return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
   }
-  if (grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
+  if (grid.skuProduct || grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
     return <ProductSheet grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
   }
   // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
@@ -326,7 +324,6 @@ function classify(grid: ErpGrid, wrapper: HTMLElement) {
   const state = wrapper.closest<HTMLElement>('[ui-view^="main."]')?.getAttribute("ui-view") ?? ""
   // 주문 화면(main.order_…)이면서 배송 주문 열이 있는 표만. 정산 주문관리처럼 열이 비슷한 다른 화면은 빼고 표만 둔다.
   grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
-  grid.editScreen = grid.isOrderList && EDIT_STATES.has(state)
   grid.screenStatus = grid.isOrderList ? (SCREEN_STATUS[state] ?? null) : null
   grid.useDefaultOrderSort()
 }

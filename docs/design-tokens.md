@@ -111,7 +111,10 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 
 | 컴포넌트 | 쓰는 곳 |
 |---|---|
-| `Button` (default·outline·ghost·secondary·destructive·link / 32·28·24px) | 모든 버튼 |
+| `Button` (default·outline·ghost·secondary·destructive·link / 32·28·24px) | 일반 동작과 아이콘 버튼 |
+| `ListButton` | 메뉴 및 목록의 좌측 정렬 동작. 어두운 메뉴에는 sidebar 사용 |
+| `CellIconButton`, `MemoButton`, `ExpandButton`, `CellLink` | 표 안의 24px·20px 아이콘, 메모, 펼치기, 점선 밑줄 링크 |
+| `FieldTrigger`, `RadioItem` | 입력칸 형태의 기간 선택, 단일 선택 필터 |
 | `Input`, `Textarea` (`fieldClass`) | 검색어, 편집 창 입력칸, 메모 입력 |
 | `Select` / `SimpleSelect` | 검색 항목, 일치 방식, 날짜 종류, 페이지당 행 수 |
 | `ToggleGroup` | 기간 프리셋, 상태 탭 |
@@ -119,5 +122,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
 | `Table`, `Checkbox`, `Badge` | 주문 표 |
 | `Resizable` (react-resizable-panels v4) | 표 ↔ 상세 패널, 패널 안 정보 ↕ 메모. 사이는 `border` 1px 선, 올리면 `brand` 3px 선 |
+
+직접 작성한 `<button>`은 [승인된 전용 컴포넌트](component-state-audit.md#승인된-직접-button-사용) 안에서만 허용합니다. `npm run lint:tokens`가 검사합니다.
 
 글자 단계 이름(`text-body` 등)은 `lib/utils.ts`의 `cn`에 글자 크기로 등록되어 있습니다. 새 단계를 만들면 거기에도 넣어야 색 클래스가 지워지지 않습니다.

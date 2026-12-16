@@ -1,3 +1,4 @@
+import { ListButton } from "@/components/ui/list-button"
 /*
  * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
  * 강조·배지 값은 바로 적용·저장한다(lib/table-settings). 주문은 공통 열 설정을 사용하고 나머지는 ERP 설정 창을 연다.
@@ -44,20 +45,19 @@ function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => 
       <p className="text-caption text-muted-foreground">노출 항목 · 표에 보일 열과 순서</p>
       {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
-        <button
+        <ListButton
           key={r.label}
-          type="button"
           disabled={r.disabled}
           onClick={() => {
             onDone()
             r.el.click()
           }}
-          className="-mx-1.5 flex h-8 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:text-subtle-foreground disabled:hover:bg-transparent"
+          className="-mx-1.5 h-8 py-0 has-[>svg]:px-1.5"
         >
           <Columns3 className="size-4 text-muted-foreground" />
           <span className="flex-1">{r.label}</span>
           <ChevronRight className="size-4 text-muted-foreground" />
-        </button>
+        </ListButton>
       ))}
     </div>
   )

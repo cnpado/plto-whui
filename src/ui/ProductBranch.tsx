@@ -1,8 +1,6 @@
-import { ChevronDown } from "lucide-react"
+import { ExpandButton } from "@/components/ui/cell-button"
 import type { ProductBranch } from "@/bridge/product-tree"
 import { cn } from "@/lib/utils"
-
-export const groupToggleClass = "grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
 
 export function ProductToggle({ branch, closed, toggle }: {
   branch: ProductBranch
@@ -13,11 +11,7 @@ export function ProductToggle({ branch, closed, toggle }: {
   const label = "쇼핑몰 상품 " + branch.count + "개 " + (closed ? "펼치기" : "접기")
   return <div className="relative flex h-[34px] items-center justify-center">
     {branch.head ? <>
-      <button type="button" title={label} aria-label={label} aria-expanded={!closed}
-        className={groupToggleClass}
-        onClick={toggle} onKeyDown={e => e.stopPropagation()}>
-        <ChevronDown className={cn("size-4", !closed && "rotate-180")} />
-      </button>
+      <ExpandButton title={label} aria-label={label} expanded={!closed} onClick={toggle} />
       {!closed && <span className="absolute bottom-0 left-1/2 h-2 w-px bg-subtle-foreground" />}
     </> : <>
       <span className={cn("absolute top-0 left-1/2 w-px bg-subtle-foreground", branch.last ? "h-1/2" : "h-full")} />

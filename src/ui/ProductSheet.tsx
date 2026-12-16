@@ -10,9 +10,21 @@ type Props = ComponentProps<typeof OrderTable>
 
 export function ProductSheet(props: Props) {
   const { grid } = props
-  useSyncExternalStore(grid.subscribe, grid.productEditScope)
+  const scope = useSyncExternalStore(grid.subscribe, grid.productEditScope)
   const ctx = grid.productContext()
-  const [drafts, setDrafts] = useState<ProductDrafts>(new Map())
+  // 동일한 마스터가 일반·단일 탭에 동시에 나타나도 초안과 저장 대상을 섞지 않는다.
+  const [byScope, setByScope] = useState(new Map<string, ProductDrafts>())
+  const drafts: ProductDrafts = (scope && byScope.get(scope)) || new Map()
+  function setDrafts(update: ProductDrafts | ((prev: ProductDrafts) => ProductDrafts)) {
+    if (!scope) return
+    setByScope(prev => {
+      const next = new Map(prev)
+      const items = typeof update === "function" ? update(prev.get(scope) ?? new Map()) : update
+      if (items.size) next.set(scope, items)
+      else next.delete(scope)
+      return next
+    })
+  }
   const [messages, setMessages] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -27,16 +39,22 @@ export function ProductSheet(props: Props) {
   useSheetSave(sheet, review, !!ctx, open || saving)
 
   useEffect(() => {
-    if (!drafts.size) return
+    if (!byScope.size) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
-  }, [drafts.size])
+  }, [byScope.size])
+
+  useEffect(() => {
+    dialog.current?.close()
+    setMessages([])
+    setConfirmed(false)
+  }, [scope])
 
   const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
     const e = row.entity
-    if (!ctx || !fields.has(key) || !editableProduct(e) || saving || !(key in e)) return null
-    const item = drafts.get(productId(e) + ":" + key)
+    if (!ctx || saving || !editableProduct(e, ctx, key)) return null
+    const item = drafts.get(productId(e, ctx) + ":" + key)
     const original = productText(e, key)
     if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
     return {
@@ -70,17 +88,19 @@ export function ProductSheet(props: Props) {
 
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
     <div className="min-h-0 flex-1">
-      <OrderTable {...props} cellDraft={cellDraft} />
+      <OrderTable key={scope} {...props} cellDraft={cellDraft} />
     </div>
     {messages.length > 0 && <div role="status" className="flex max-h-32 items-start justify-between gap-3 overflow-auto border-t px-3 py-2">
       <div>{messages.map((text, i) => <p key={i} className={i ? "text-danger-fg" : ""}>{text}</p>)}</div>
       <Button size="sm" variant="ghost" onClick={() => setMessages([])}>닫기</Button>
     </div>}
+    {byScope.size > 0 && !drafts.size && <p role="status" className="border-t bg-warning-bg px-3 py-1.5 text-center text-warning-fg">
+      다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인해 주세요.
+    </p>}
     {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 border-t bg-warning-bg px-3 py-1.5 text-warning-fg">
       <span>수정 {drafts.size}칸 · 상품 {groups.length}개</span>
-      {!ctx && <span>편집한 국내 일반상품 화면으로 돌아가 주세요.</span>}
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
-        if (window.confirm("상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }
+        if (window.confirm("현재 탭의 상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }
       }}>모두 되돌리기</Button>
       <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => {
         setConfirmed(false)
@@ -93,7 +113,9 @@ export function ProductSheet(props: Props) {
       className="m-auto max-h-[85vh] w-[580px] rounded-xl border bg-background p-5 text-foreground backdrop:bg-overlay">
       {open && groups.length > 0 && <>
         <h2 className="text-title font-semibold">상품 정보 저장</h2>
-        <p className="mt-2 text-muted-foreground">플레이오토에서 편집한 행만 수정합니다. 마스터 변경을 하위 상품에 복사하거나 쇼핑몰에 전송하지 않습니다.</p>
+        <p className="mt-2 text-muted-foreground">{grid.skuProduct
+          ? "편집한 SKU상품만 수정합니다. 연결된 쇼핑몰 상품과 물류서비스에는 반영하지 않습니다."
+          : "플레이오토에서 편집한 행만 수정합니다. 마스터 변경을 하위 상품에 복사하거나 쇼핑몰에 전송하지 않습니다."}</p>
         {groups.map(({ id, items }) => {
           const first = items[0]
           return <section key={id} className="mt-3 border-t pt-3">
@@ -112,7 +134,7 @@ export function ProductSheet(props: Props) {
             </div>)}
           </section>
         })}
-        <p className="mt-4 border-t pt-3">현재 목록에서 원본이 일치하는 상품만 저장합니다. 판매중·종료대기 {pending}개는 수정대기로 바뀔 수 있습니다.</p>
+        <p className="mt-4 border-t pt-3">현재 목록에서 원본이 일치하는 상품만 저장합니다.{pending > 0 && ` 판매중·종료대기 ${pending}개는 수정대기로 바뀔 수 있습니다.`}</p>
         {warnings && <label className="mt-3 flex items-center gap-2 text-danger-fg">
           <Checkbox checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
           판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.

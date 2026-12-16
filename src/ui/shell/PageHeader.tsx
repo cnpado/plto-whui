@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input, fieldClass } from "@/components/ui/input"
+import { FieldTrigger } from "@/components/ui/field-trigger"
+import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -275,12 +276,12 @@ function DateRangePicker({ sdate, edate, onChange }: { sdate: string; edate: str
       }}
     >
       <PopoverTrigger asChild>
-        <button type="button" aria-label="기간 고르기" className={cn(fieldClass, "flex h-8 cursor-pointer items-center gap-2 px-3 tabular-nums data-[state=open]:bg-field-hover")}>
+        <FieldTrigger aria-label="기간 고르기" className="tabular-nums">
           <CalendarIcon className="size-4 text-muted-foreground" />
           {shown(sdate)}
           <span className="text-subtle-foreground">~</span>
           {shown(edate)}
-        </button>
+        </FieldTrigger>
       </PopoverTrigger>
       <PopoverContent className="w-auto">
         <Calendar

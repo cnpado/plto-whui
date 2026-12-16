@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
+import { transformSync } from "esbuild"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const dirs = ["src/ui", "src/components", "src/styles", "src/content"]
@@ -27,10 +28,43 @@ function* files(dir) {
   }
 }
 
+// docs/component-state-audit.md. 파일 전체가 아니라 해당 함수의 승인된 개수만 허용한다.
+const nativeButtons = new Map([
+  ["src/components/ui/field-trigger.tsx#FieldTrigger", 1],
+  ["src/components/ui/radio-item.tsx#RadioItem", 1],
+  ["src/ui/HeaderFilter.tsx#FilterChip", 2],
+  ["src/ui/OrderTable.tsx#SortableHeader", 1],
+  ["src/ui/PanelHeader.tsx#PanelTabs", 1],
+  ["src/ui/shell/Shell.tsx#RailButton", 1],
+  ["src/ui/shell/WorkTabs.tsx#WorkTab", 1],
+])
+
+function checkButtons(file, source) {
+  // JSX만 검사하도록 주석·문자열과 실제 태그를 esbuild로 구분한다.
+  const { code } = transformSync(source, { loader: "tsx", jsxFactory: "__uiElement", legalComments: "none" })
+  let owner = ""
+  for (const match of code.matchAll(/^(?:export )?function (\w+)|^\}|__uiElement\(\s*"button",/gm)) {
+    if (!match[0].startsWith("__uiElement")) {
+      owner = match[1] ?? ""
+      continue
+    }
+    const key = file + "#" + owner
+    const remaining = nativeButtons.get(key)
+    if (remaining) nativeButtons.set(key, remaining - 1)
+    else {
+      count++
+      console.log(`${key}  승인되지 않은 <button> 사용. 공통 Button 또는 전용 컴포넌트를 사용하세요.`)
+    }
+  }
+}
+
 let count = 0
 for (const d of dirs) {
   for (const f of files(join(root, d))) {
     const source = readFileSync(f, "utf8")
+    if (f.endsWith(".tsx") && /<\s*button\b/.test(source)) {
+      checkButtons(relative(root, f).replaceAll("\\", "/"), source)
+    }
     // 셀 편집기는 표의 높이·배경을 물려받는 전용 입력이다. 일반 폼 컨트롤은 공통 부품을 사용한다.
     if (d === "src/ui" && f.endsWith(".tsx")) {
       for (const m of source.matchAll(/<(?:select|textarea)\b|<input\b[^>]*?\btype\s*=\s*["']checkbox["']/g)) {
@@ -53,6 +87,11 @@ for (const d of dirs) {
         }
       })
   }
+}
+for (const [key, remaining] of nativeButtons) {
+  if (!remaining) continue
+  count++
+  console.log(`${key}  사용하지 않는 버튼 예외 ${remaining}건. 승인 목록을 확인하세요.`)
 }
 if (count) {
   console.log(`\n토큰 규칙 위반 ${count}건`)

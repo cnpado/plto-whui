@@ -102,7 +102,7 @@ export function readMenu(): MenuSection[] | null {
   return out.length ? out : null
 }
 
-function injector(): Any {
+export function injector(): Any {
   const ng = (window as Any).angular
   return ng?.element(document.body).injector?.()
 }

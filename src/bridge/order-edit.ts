@@ -45,6 +45,7 @@ export const COLUMN_EDITS: Record<string, EditKey[]> = {
   to_htel: ["to_htel"],
   to_tel: ["to_tel"],
   to_addr1: ["to_addr1", "to_addr2"],
+  to_addr2: ["to_addr2"],
 }
 
 /** ERP shipmentModel.updateOrder가 보내는 값(이 순서·이름 그대로). 바뀌지 않은 값도 원래 값으로 함께 보낸다. */
@@ -81,6 +82,8 @@ export function editBlockReason(entity: Entity): string | null {
   if (entity.gift_dist_seq) return "사은품 분할 주문은 수정할 수 없습니다."
   const s = String(entity.ord_status ?? "")
   if (!EDITABLE_STATUS.includes(s)) return `${s || "이"} 상태는 수정할 수 없습니다. (수정 가능: ${EDITABLE_STATUS.join(", ")})`
+  if (!entity.uniq || PAYLOAD_KEYS.some(k => k !== "editCol" && !(k in entity)))
+    return "저장에 필요한 주문 정보가 부족합니다. 주문 상세에서 확인해 주세요."
   return null
 }
 
@@ -108,6 +111,7 @@ export const raw = (entity: Entity, key: string): string => {
 
 export interface Draft {
   uniq: string
+  solution?: string
   bundle_no: string
   /** 저장 확인 창에 보일 이름(쇼핑몰 주문번호) */
   title: string
@@ -202,7 +206,7 @@ export class EditStore {
       if (!d) {
         const base: Record<string, unknown> = {}
         for (const k of PAYLOAD_KEYS) base[k] = e[k]
-        d = { uniq, bundle_no: raw(e, "bundle_no"), title: raw(e, "shop_ord_no") || uniq, base, changes: {} }
+        d = { uniq, solution: raw(e, "sol_no"), bundle_no: raw(e, "bundle_no"), title: raw(e, "shop_ord_no") || uniq, base, changes: {} }
       }
       if (value === raw(d.base, key)) delete d.changes[key]
       else d.changes[key] = value
@@ -230,6 +234,11 @@ export class EditStore {
     const out: DraftError[] = []
     this.drafts.forEach((d) => {
       const e = current.get(d.uniq)
+      if (e && (d.solution !== undefined && raw(e, "sol_no") !== d.solution ||
+          d.bundle_no !== raw(e, "bundle_no") || d.title !== (raw(e, "shop_ord_no") || d.uniq))) {
+        out.push({ uniq: d.uniq, title: d.title, key: null, message: "편집 후 업체, 주문번호 또는 묶음이 변경되었습니다. 주문을 다시 확인해 주세요." })
+        return
+      }
       const block = e ? editBlockReason(e) : null
       if (block) out.push({ uniq: d.uniq, title: d.title, key: null, message: block })
       for (const [k, v] of Object.entries(d.changes) as [EditKey, string][]) {

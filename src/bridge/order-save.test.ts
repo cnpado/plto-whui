@@ -67,6 +67,20 @@ function fakeErp(orders: Entity[], opts: { page?: string[]; apply?: (row: Entity
 
 const store = () => new EditStore("test")
 
+test("출고대기 주문을 저장하고 업체·묶음 변경과 필수 필드 누락을 차단한다", async () => {
+  const erp = fakeErp([order("1", { sol_no: 1, ord_status: "출고대기" })])
+  const s = store()
+  s.set([erp.entity("1")], "shop_sale_name", "수정 상품")
+  const base = erp.entity("1")
+  for (const patch of [{ sol_no: 2 }, { bundle_no: "other" }, { shop_ord_no: "other" }, { ord_status: "배송완료" }]) {
+    assert(s.errors(new Map([["1", { ...base, ...patch }]])).length)
+  }
+  const partial = { ...base }
+  delete partial.to_zipcd
+  assert(s.errors(new Map([["1", partial]])).length)
+  assert.equal(outcomesOf(await saveDrafts(s, erp.deps))[0].status, "saved")
+})
+
 /** 보낸 뒤의 주문별 결과. 저장 직전에 막혔으면 시험 실패. */
 function outcomesOf(report: SaveReport) {
   if (report.kind !== "done") return assert.fail(`저장 직전에 막힘: ${report.errors.map((e) => e.message).join(", ")}`)

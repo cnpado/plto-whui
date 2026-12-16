@@ -1,7 +1,10 @@
-import { amount, fields, formatProductField, validateField } from "./product-fields"
+import { amount, fields, formatProductField, skuFields, textField, validateField } from "./product-fields"
 
 type Entity = Record<string, unknown>
-export type ProductContext = { account: string; tab: number; stock: unknown }
+export type ProductContext = {
+  account: string; tab: number; stock: unknown
+  sku?: boolean; single?: boolean; global?: boolean; prices?: boolean
+}
 export type ProductChange = {
   id: string; identity: string; key: string; original: string; value: string
   name: string; account: string; code: string; status: string
@@ -10,30 +13,39 @@ export type ProductDrafts = Map<string, ProductChange>
 export type ProductGroup = { id: string; items: ProductChange[] }
 export type SaveReport = { verified: Set<string>; issues: string[] }
 
-export function productId(e: Entity) {
-  return String(e.ol_shop_no)
+export function productId(e: Entity, ctx: ProductContext) {
+  return String(ctx.sku ? e.prod_no : e.ol_shop_no)
 }
 
 export function identity(e: Entity, ctx: ProductContext) {
   // 그룹 번호나 판매자관리코드만으로는 다른 쇼핑몰을 구분할 수 없다.
-  return JSON.stringify([ctx.account, ctx.tab, e.sol_no, e.sale_no, e.ol_shop_no, e.shop_cd, e.shop_id, e.shop_sale_no])
+  if (ctx.sku) return JSON.stringify(["sku", ctx.account, ctx.tab, e.sol_no, e.prod_no, e.depot_no, e.sku_cd])
+  return JSON.stringify(["online", ctx.account, ctx.tab, !!ctx.single, !!ctx.global, e.curr_cd, e.sol_no, e.sale_no, e.ol_shop_no, e.shop_cd, e.shop_id, e.shop_sale_no])
 }
 
-export function editableProduct(e: Entity) {
+export function editableProduct(e: Entity, ctx: ProductContext, key: string) {
+  if (!(key in e) || !fields.has(key) || String(e.sol_no) !== ctx.account.split(":")[0]) return false
+  if (!textField(key) && ctx.prices === false) return false
+  if (ctx.sku) return skuFields.has(key) && e.curr_cd === "KRW" && !!e.sku_cd &&
+    Number.isSafeInteger(e.prod_no) && Number(e.prod_no) > 0 && Number.isSafeInteger(e.depot_no)
+  if (key === "prod_name" || key === "brand" || (ctx.global && key !== "shop_sale_name")) return false
+  // 단일 탭에서도 마스터 행에는 단일상품 표시가 없다.
+  const masterWithoutType = e.shop_cd === "Z000" && e.std_ol_yn == null
+  if (!masterWithoutType && Number(e.std_ol_yn ?? 0) !== Number(!!ctx.single)) return false
   return [e.sol_no, e.sale_no, e.ol_shop_no].every(n => Number.isSafeInteger(n) && Number(n) > 0) &&
-    e.curr_cd === "KRW" && !Number(e.std_ol_yn) && typeof e.shop_cd === "string" && !!e.shop_cd &&
+    (ctx.global || e.curr_cd === "KRW") && typeof e.shop_cd === "string" && !!e.shop_cd &&
     (e.shop_cd === "Z000" || (typeof e.shop_id === "string" && !!e.shop_id))
 }
 
 export function productText(e: Entity, key: string) {
   const raw = String(e[key] ?? "")
-  if (!raw || key === "shop_sale_name" || validateField(key, raw)) return raw
+  if (!raw || textField(key) || validateField(key, raw)) return raw
   return formatProductField(key, raw)
 }
 
 export function changeProduct(drafts: ProductDrafts, e: Entity, ctx: ProductContext, key: string, text: string) {
-  if (!editableProduct(e) || validateField(key, text)) return drafts
-  const id = productId(e)
+  if (!editableProduct(e, ctx, key) || validateField(key, text)) return drafts
+  const id = productId(e, ctx)
   const cell = id + ":" + key
   const next = new Map(drafts)
   const original = drafts.get(cell)?.original ?? productText(e, key)
@@ -42,9 +54,9 @@ export function changeProduct(drafts: ProductDrafts, e: Entity, ctx: ProductCont
   if (original === value) next.delete(cell)
   else next.set(cell, {
     id, key, value, original, identity: drafts.get(cell)?.identity ?? identity(e, ctx),
-    name: String(e.shop_sale_name), status: String(e.sale_status ?? ""),
-    account: master ? "마스터 상품" : String(e.shop_name || e.shop_cd) + " · " + String(e.shop_id),
-    code: String(e.shop_sale_no || e.c_sale_cd || e.ol_shop_no),
+    name: String(ctx.sku ? e.prod_name : e.shop_sale_name), status: String(e.sale_status ?? ""),
+    account: ctx.sku ? "SKU상품" : master ? "마스터 상품" : String(e.shop_name || e.shop_cd) + " · " + String(e.shop_id),
+    code: ctx.sku ? String(e.sku_cd) : String(e.shop_sale_no || e.c_sale_cd || e.ol_shop_no),
   })
   return next
 }
@@ -59,17 +71,28 @@ export function productGroups(drafts: ProductDrafts) {
 }
 
 function match(group: ProductGroup, rows: Entity[], ctx: ProductContext) {
-  const found = rows.filter(e => productId(e) === group.id)
+  const found = rows.filter(e => productId(e, ctx) === group.id)
   const row = found[0]
-  if (found.length !== 1 || !editableProduct(row) || !group.items.length ||
-      group.items.some(item => item.identity !== identity(row, ctx))) return null
+  if (found.length !== 1 || !group.items.length ||
+      group.items.some(item => !editableProduct(row, ctx, item.key) || item.identity !== identity(row, ctx))) return null
   return row
 }
 
 /** ERP 정보 일괄 수정과 같은 고정 금액 모드. 선택 목록은 읽지 않고 한 행만 보낸다. */
-export function productPayload(group: ProductGroup, rows: Entity[], ctx: ProductContext) {
+export function productPayload(group: ProductGroup, rows: Entity[], ctx: ProductContext): Entity {
   const e = match(group, rows, ctx)
   if (!e) throw new Error("현재 목록에서 동일한 상품을 확인할 수 없습니다.")
+  for (const item of group.items) {
+    if (validateField(item.key, item.value)) throw new Error("입력값을 확인하세요.")
+    if (productText(e, item.key) !== item.original || String(e.sale_status ?? "") !== item.status ||
+        String(ctx.sku ? e.prod_name : e.shop_sale_name) !== item.name) throw new Error("편집 후 상품 정보가 변경되었습니다.")
+  }
+  if (ctx.sku) return {
+    prod_nos: [e.prod_no],
+    change_data: Object.fromEntries(group.items.map(({ key, value }) => [key, textField(key) ? value : amount(value)])),
+    prod_online_set_yn: false,
+    same_depot_no_check_list: [{ prod_no: e.prod_no, depot_no: e.depot_no }],
+  }
   const target: Entity = {}
   for (const k of ["ol_shop_no","pa_shop_cd","shop_cd","shop_id","sale_no","sale_price","ebay_shop_mas_no"])
     target[k] = e[k]
@@ -77,14 +100,11 @@ export function productPayload(group: ProductGroup, rows: Entity[], ctx: Product
   const updates: Entity[] = []
   target.update_price = updates
   const data: Entity = {
-    ol_product_list: [target], std_ol_yn: false, is_master_prod: ctx.tab === 3,
-    is_global_prod: false, sol_stock: ctx.stock,
+    ol_product_list: [target], std_ol_yn: !!ctx.single, is_master_prod: ctx.tab === 3,
+    is_global_prod: !!ctx.global, sol_stock: ctx.stock,
   }
   for (const item of group.items) {
     const { key, value } = item
-    if (!fields.has(key) || validateField(key, value)) throw new Error("입력값을 확인하세요.")
-    if (productText(e, key) !== item.original || String(e.sale_status ?? "") !== item.status ||
-        String(e.shop_sale_name) !== item.name) throw new Error("편집 후 상품 정보가 변경되었습니다.")
     data[key + "_yn"] = true
     if (key === "shop_sale_name") data[key] = value
     else {

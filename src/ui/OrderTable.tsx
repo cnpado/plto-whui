@@ -1,12 +1,13 @@
+import { CellIconButton, ExpandButton, MemoButton } from "@/components/ui/cell-button"
 import { productTree, visibleProducts } from "@/bridge/product-tree"
-import { ProductToggle, groupToggleClass } from "./ProductBranch"
+import { ProductToggle } from "./ProductBranch"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -42,17 +43,40 @@ const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
 const MEMO_ID = "__memo"
 
+function SortableHeader({ erp, label, onSort, onHeaderKey }: {
+  erp: ErpColumn
+  label: React.ReactNode
+  onSort: () => void
+  onHeaderKey: React.KeyboardEventHandler<HTMLButtonElement>
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30", erp.sort && "text-foreground",
+        erp.align === "right" && "flex-row-reverse",
+      )}
+      onClick={onSort}
+      onKeyDown={onHeaderKey}
+      title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
+    >
+      <span className="truncate">{label}</span>
+      {erp.sort === "asc" ? (
+        <ArrowUp className="size-3.5 shrink-0 text-brand" />
+      ) : erp.sort === "desc" ? (
+        <ArrowDown className="size-3.5 shrink-0 text-brand" />
+      ) : (
+        <ChevronsUpDown className="size-3 shrink-0 text-subtle-foreground" />
+      )}
+    </button>
+  )
+}
+
 function MemoDot({ row, open }: { row: ErpRow; open: () => void }) {
   if (!(Number(row.entity.memo_yn) > 0)) return null
   const done = Number(row.entity.memo_complete_yn) > 0
   const label = done ? "주문 메모 보기 · 모두 완료" : "주문 메모 보기 · 미완료"
-  return (
-    <button type="button" title={label} aria-label={label}
-      className="mx-auto grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover"
-      onKeyDown={e => e.stopPropagation()} onClick={open}>
-      <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-2.5 bg-danger")} />
-    </button>
-  )
+  return <MemoButton exists done={done} title={label} aria-label={label} onClick={open} />
 }
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
@@ -170,6 +194,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 
   return (
     <TableHead
+      aria-sort={erp?.sort === "asc" ? "ascending" : erp?.sort === "desc" ? "descending" : undefined}
       style={pinStyle(h.column)}
       draggable={!!erp?.movable && !resizing}
       onDragStart={(e) => {
@@ -221,12 +246,12 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           <StickyNote className="mx-auto size-3.5" />
         </span>
       ) : isBundle ? (
-        ctx.bundles && <button type="button"
+        ctx.bundles && <Button variant="ghost" size="icon-xs"
           title={ctx.grid.productQuery ? (ctx.bundles.expand ? "쇼핑몰 상품 모두 펼치기" : "쇼핑몰 상품 모두 접기") : (ctx.bundles.expand ? "이 페이지 합포장 모두 펼치기" : "이 페이지 합포장 모두 접기")}
-          className="mx-auto grid size-6 cursor-pointer place-items-center rounded hover:bg-field-hover hover:text-foreground"
+          className="mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground"
           onKeyDown={e => e.stopPropagation()} onClick={ctx.bundles.toggle}>
           {ctx.bundles.expand ? <ChevronsDown className="size-4" /> : <ChevronsUp className="size-4" />}
-        </button>
+        </Button>
       ) : isSelect ? (
         // 아래 행의 체크 칸과 같은 상자(좌우 2px, 가운데 맞춤)라야 세로로 줄이 맞는다.
         <div className="flex h-7 items-center justify-center">
@@ -237,25 +262,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           />
         </div>
       ) : erp?.sortable ? (
-        <button
-          type="button"
-          className={cn(
-            "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30", erp.sort && "text-foreground",
-            erp.align === "right" && "flex-row-reverse",
-          )}
-          onClick={() => grid.sort(erp.key)}
-          onKeyDown={onHeaderKey}
-          title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
-        >
-          <span className="truncate">{label}</span>
-          {erp.sort === "asc" ? (
-            <ArrowUp className="size-3.5 shrink-0 text-brand" />
-          ) : erp.sort === "desc" ? (
-            <ArrowDown className="size-3.5 shrink-0 text-brand" />
-          ) : (
-            <ChevronsUpDown className="size-3 shrink-0 text-subtle-foreground" />
-          )}
-        </button>
+        <SortableHeader erp={erp} label={label} onSort={() => grid.sort(erp.key)} onHeaderKey={onHeaderKey} />
       ) : (
         <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey} title={erp?.title}>
           <span className="truncate">{label}</span>
@@ -336,8 +343,7 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
       <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "bottom-0")} />
       {last && <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />}
       {split && !split.disabled && (
-        <button
-          type="button"
+        <CellIconButton compact
           tabIndex={-1}
           title="주문분할"
           aria-label="주문분할"
@@ -346,12 +352,10 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
             split.click(e.nativeEvent)
           }}
           onDoubleClick={(e) => e.stopPropagation()}
-          className={cn(
-            "relative z-10 grid size-5 cursor-pointer place-items-center rounded bg-[var(--row-bg)] text-muted-foreground outline-none hover:bg-[var(--cell-hover)] hover:text-foreground",
-          )}
+          className="relative z-10 bg-[var(--row-bg)]"
         >
           <Unlink className="size-3.5" />
-        </button>
+        </CellIconButton>
       )}
     </div>
   )
@@ -386,7 +390,7 @@ function DataCell({
   if (editing && kind.kind === "custom") {
     return <InlineEditor initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
   }
-  const keys = COLUMN_EDITS[colKey]
+  const keys = kind.kind === "none" || kind.kind === "custom" ? undefined : COLUMN_EDITS[colKey]
   const uniq = String(row.entity.uniq)
   const draft = kind.kind === "custom" ? kind.draft : null
   const dirty = draft ? draft.value !== draft.original : !!keys && keys.some((k) => store.changed(uniq, k))
@@ -517,9 +521,8 @@ export function OrderTable({
   const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
-  const compactTools = grid.isOrderList || product
-  const sourceColumns = useMemo(() => snap.columns.filter((c) => !(compactTools && HIDDEN_COLUMNS.has(c.key))), [snap.columns, compactTools])
-  const layout = useOrderLayout(grid.isOrderList || !!productQuery, sourceColumns, !!productQuery)
+  const sourceColumns = grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns
+  const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null)
   const shownColumns = layout.columns
   const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)
@@ -798,9 +801,9 @@ export function OrderTable({
   const noticeRef = useRef<Element | null>(null)
   const anchorRef = useRef<string | null>(null)
   const activateTimer = useRef(0)
-  const editUnsupported = useMemo(() => grid.orderEditUnsupported(), [grid])
+  const editUnsupported = grid.isOrderList ? grid.orderEditUnsupported() : null
   const kindFor = (row: ErpRow, col: string): EditKind => {
-    if (!cellDraft) return editKindOf(col, row.entity, editUnsupported)
+    if (!cellDraft) return grid.isOrderList ? editKindOf(col, row.entity, editUnsupported) : { kind: "none" }
     const draft = cellDraft(row, col)
     return draft ? { kind: "custom", draft } : { kind: "none" }
   }
@@ -882,9 +885,24 @@ export function OrderTable({
   const startEdit = (f: Focus) => {
     const idx = rowIndex(f.uid)
     const r = rows[idx]
-    if (!r || f.col === SELECT_ID) return
+    if (!r || f.col === SELECT_ID || snap.loading) return
     const k = kindFor(r.original, f.col)
-    if (k.kind === "none") return
+    if (k.kind === "none") {
+      if (f.col === "widget") return
+      const row = r.original
+      if (grid.serviceKind) {
+        onActivate?.(row)
+        if (detailCollapsed) onOpenDetail?.()
+        return
+      }
+      if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
+        const action = grid.templateButton(row, "widget", "수정") ?? grid.templateButton(row, "widget", "상세")
+        if (action && !action.disabled) return action.click(new MouseEvent("click"))
+      }
+      noticeRef.current = scrollRef.current?.querySelector(cellSel(f)) ?? null
+      setNotice({ text: "이 열은 직접 수정할 수 없습니다.", key: `${f.uid}|${f.col}|${Date.now()}` })
+      return
+    }
     const el = scrollRef.current?.querySelector(cellSel(f))
     if (k.kind === "blocked") {
       noticeRef.current = el ?? null
@@ -905,7 +923,7 @@ export function OrderTable({
     const r = rows[rowIndex(f.uid)]?.original
     const col = r && f.col !== SELECT_ID ? shownColumns.find((c) => c.key === f.col) : undefined
     if (!r || !col) return
-    const keys = COLUMN_EDITS[col.key]
+    const keys = grid.isOrderList && COLUMN_EDITS[col.key]
     const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
     const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : cleanText(grid.plainValue(r, col)).trim())
     void navigator.clipboard?.writeText(text)
@@ -997,7 +1015,7 @@ export function OrderTable({
     <div className="flex h-full flex-col overflow-hidden bg-background">
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
-        layoutSettings={(grid.isOrderList || !!productQuery) && <OrderLayoutSettings model={layout} />}
+        layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
         grid={grid}
         snap={snap}
         onShowOriginal={onShowOriginal}
@@ -1024,7 +1042,7 @@ export function OrderTable({
         tabIndex={0}
         role="grid"
         data-loading={String(snap.loading)}
-        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표" : "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"}
+        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)" : "목록 표"}
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
@@ -1115,7 +1133,7 @@ export function OrderTable({
                         }}
                         onClick={(e) => !isBundle && !isMemo && onCellClick(e, erpRow, f.col)}
                         onDoubleClick={(e) => {
-                          if (isSelect || isBundle || isMemo) return
+                          if (isSelect || isBundle || isMemo || (e.target as Element).closest("button,a,input,textarea,select")) return
                           e.preventDefault()
                           getSelection()?.removeAllRanges()
                           startEdit(f)
@@ -1143,9 +1161,7 @@ export function OrderTable({
                         ) : isBundle ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
-                            {bundle && <button type="button" aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
-                              aria-expanded={opened}
-                              className={groupToggleClass}
+                            {bundle && <ExpandButton expanded={opened} aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
                               onClick={e => {
                                 e.stopPropagation()
                                 if (!hasLocal) return toggleBundle(bundle)
@@ -1156,9 +1172,7 @@ export function OrderTable({
                                   return next
                                 })
                               }}
-                              onKeyDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-                              <ChevronDown className={cn("size-4", opened && "rotate-180")} />
-                            </button>}
+                              onDoubleClick={e => e.stopPropagation()} />}
                           </div>
                         ) : isSelect ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
@@ -1241,7 +1255,7 @@ export function OrderTable({
                       style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
                       {extra === "loading" ? "불러오는 중…" : extra === "error" ?
-                        <button type="button" className="underline" onClick={() => toggleBundle(bundle, true)}>조회 실패 · 다시 시도</button> :
+                        <Button variant="link" size="xs" className="h-auto px-0 text-table underline" onClick={() => toggleBundle(bundle, true)}>조회 실패 · 다시 시도</Button> :
                         !extra.length ? "합포장 주문입니다. 현재 조회 조건에서 다른 상품은 확인되지 않습니다." :
                         extra.map((product, i) => <div key={i} className="flex items-center gap-3">
                           <span className="truncate" title={product.name}>{product.name}</span>
@@ -1285,7 +1299,7 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {!cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
+      {grid.isOrderList && !cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}
