@@ -12,6 +12,7 @@ import { Funnel, Plus, Search, X } from "lucide-react"
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -156,6 +157,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
         </button>
       ))}
     </div>
+    {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
     {filter.note && <p className="border-t px-3 py-1.5 text-caption text-muted-foreground">{filter.note}</p>}
     </div>
   )
@@ -308,7 +310,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
               </section>
             ))
           : shown.map((o) => renderOption(o, false))}
-        {shown.length === 0 && <p className="px-2 py-3 text-center text-muted-foreground">찾는 항목이 없습니다.</p>}
+        {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
       <div className="flex items-center gap-1.5 border-t p-2">
         <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>

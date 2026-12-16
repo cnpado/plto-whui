@@ -7,6 +7,7 @@ import { ChevronRight, Columns3, Plus, Settings2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -41,6 +42,7 @@ function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => 
   return (
     <div className="flex flex-col gap-0.5">
       <p className="text-caption text-muted-foreground">노출 항목 · 표에 보일 열과 순서</p>
+      {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
         <button
           key={r.label}
@@ -118,18 +120,21 @@ export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutS
               {s.shipMethods.map((m) => (
                 <span key={m} className="inline-flex h-6 items-center gap-0.5 rounded bg-field pr-0.5 pl-2 text-label">
                   {m}
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={!s.shipOn}
                     aria-label={`${m} 빼기`}
-                    className="grid size-5 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"
+                    className="size-5 rounded text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
                     onClick={() => setTableSettings({ shipMethods: s.shipMethods.filter((x) => x !== m) })}
                   >
                     <X className="size-3" />
-                  </button>
+                  </Button>
                 </span>
               ))}
               <span className="inline-flex items-center gap-1">
                 <Input
+                  disabled={!s.shipOn}
                   value={draft}
                   placeholder="추가"
                   onChange={(e) => setDraft(e.target.value)}
@@ -139,10 +144,10 @@ export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutS
                       addMethod()
                     }
                   }}
-                  className="h-6 w-20 px-2 text-label"
+                  className="h-6 w-20 px-2 text-label disabled:opacity-100"
                   aria-label="강조할 배송방법 추가"
                 />
-                <Button variant="ghost" size="icon-xs" aria-label="추가" onClick={addMethod} disabled={!draft.trim()}>
+                <Button variant="ghost" size="icon-xs" aria-label="추가" onClick={addMethod} disabled={!s.shipOn || !draft.trim()} className={cn(!s.shipOn && "disabled:opacity-100")}>
                   <Plus />
                 </Button>
               </span>

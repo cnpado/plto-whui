@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft } from "lucide-react"
 import { SellerCenter } from "../SellerCenter"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
+import { Button } from "@/components/ui/button"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
@@ -96,6 +98,12 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     }
   }
   const pins = tabs.pins.filter(id => items.has(id))
+  const keyword = query.replace(/\s/g, "").toLowerCase()
+  const matches = panel === "add" ? menu.map(group => ({
+    group,
+    rows: (group.direct ? [group.direct] : group.items).filter(it => it.state &&
+      (group.title + it.label).replace(/\s/g, "").toLowerCase().includes(keyword)),
+  })).filter(({ rows }) => rows.length > 0) : []
   // 일반 탭과 방문 순서는 현재 계정의 셸이 살아 있는 동안에만 유지한다.
   const [ids, setIds] = useState<string[]>([])
   const previousPins = useRef(tabs.pins)
@@ -131,10 +139,10 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   }
   function closeButton(id: string) {
     const name = items.get(id)!.label + " 탭 닫기"
-    return <button type="button" title={name} aria-label={name} onClick={() => dismiss([id])}
-      className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-field-hover hover:text-foreground">
+    return <Button variant="ghost" size="icon-xs" title={name} aria-label={name} onClick={() => dismiss([id])}
+      className="text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset">
       <X className="size-3.5" />
-    </button>
+    </Button>
   }
   useLayoutEffect(() => {
     function reveal() {
@@ -172,7 +180,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     }
   }, [panel])
   const visit = (item: MenuItem) => { show(null); tabs.visit(item) }
-  const icon = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-background"
+  const icon = "text-inherit hover:bg-background hover:text-foreground aria-expanded:bg-background"
   const active = "bg-background font-semibold text-foreground ring-1 ring-border"
   function renderTabs(list: string[], fixed: boolean) {
     return list.map((id, i) => {
@@ -244,15 +252,15 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     {regular.length > 0 && <div className="flex min-w-0 items-center">
       <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
       {overflow && <>
-        <button type="button" title="이전 탭 보기" className="grid size-6 shrink-0 place-items-center rounded hover:bg-background"
-          onClick={() => regularStrip.current?.scrollBy({ left: -180 })}><ChevronLeft className="size-4" /></button>
-        <button type="button" title="다음 탭 보기" className="grid size-6 shrink-0 place-items-center rounded hover:bg-background"
-          onClick={() => regularStrip.current?.scrollBy({ left: 180 })}><ChevronRight className="size-4" /></button>
+        <Button variant="ghost" size="icon-xs" title="이전 탭 보기" className={cn(icon, "rounded")}
+          onClick={() => regularStrip.current?.scrollBy({ left: -180 })}><ChevronLeft className="size-4" /></Button>
+        <Button variant="ghost" size="icon-xs" title="다음 탭 보기" className={cn(icon, "rounded")}
+          onClick={() => regularStrip.current?.scrollBy({ left: 180 })}><ChevronRight className="size-4" /></Button>
       </>}
     </div>}
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
-    <button type="button" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={!!panel}
-      onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></button>
+    <Button variant="ghost" size="icon" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={!!panel}
+      onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></Button>
     <span className="mx-1 h-5 border-l" aria-hidden />
     <SellerCenter onOpen={() => show(null)} />
     {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground">
@@ -263,16 +271,16 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         onChange={e => search(e.target.value)} className="shrink-0" /> :
         <strong className="px-2 pt-1">고정한 업무 {pins.length}</strong>}
       <div className="overflow-y-auto">
-        {panel === "add" ? menu.map(group => {
-          const rows = (group.direct ? [group.direct] : group.items).filter(it => it.state &&
-            (group.title + it.label).replace(/\s/g, "").toLowerCase().includes(query.replace(/\s/g, "").toLowerCase()))
-          return rows.length > 0 && <section key={group.key}>
+        {panel === "list" && !pins.length && <EmptyMessage>업무 탭 관리에서 자주 쓰는 업무를 고정하세요.</EmptyMessage>}
+        {panel === "add" && !matches.length && <EmptyMessage>{items.size ? "일치하는 업무가 없습니다." : "고정할 수 있는 업무가 없습니다."}</EmptyMessage>}
+        {panel === "add" ? matches.map(({ group, rows }) => (
+          <section key={group.key}>
             <p className="px-2 py-1 text-caption text-muted-foreground">{group.title}</p>
             {rows.map(it => <label key={it.state} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 hover:bg-muted">
               <Checkbox checked={pins.includes(it.state!)} onCheckedChange={() => tabs.toggle(it.state!)} />{it.label}
             </label>)}
           </section>
-        }) : pins.map(id => <div key={id} className="flex items-center rounded-md px-2 hover:bg-muted">
+        )) : pins.map(id => <div key={id} className="flex items-center rounded-md px-2 hover:bg-muted">
           <button type="button" className="flex-1 py-2 text-left" onClick={() => visit(items.get(id)!)}>{items.get(id)!.label}</button>
           <PinButton tabs={tabs} id={id} label={items.get(id)!.label} />
         </div>)}

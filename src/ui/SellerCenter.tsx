@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ChevronDown, ExternalLink, Star, Store } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { openSeller, readSellers, type Seller } from "@/bridge/seller-center"
@@ -60,7 +61,7 @@ export function SellerCenter({ onOpen }: { onOpen: () => void }) {
         onChange={event => setQuery(event.target.value)} className="shrink-0" />
       {notice && <p role="status" className="text-label text-warning-fg">{notice}</p>}
       <div className="min-h-0 overflow-y-auto">
-        {!matches.length && <p className="p-4 text-center text-muted-foreground">{items.length ? "일치하는 계정이 없습니다." : "판매자센터에 연결할 계정이 없습니다."}</p>}
+        {!matches.length && <EmptyMessage className="p-4">{items.length ? "일치하는 계정이 없습니다." : "판매자센터에 연결할 계정이 없습니다."}</EmptyMessage>}
         {[true, false].map(starred => {
           const group = matches.filter(item => stars.includes(item.key) === starred)
           if (!group.length) return null

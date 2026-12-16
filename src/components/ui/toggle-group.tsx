@@ -16,8 +16,11 @@ const groupVariants = cva("inline-flex shrink-0 items-center", {
   defaultVariants: { variant: "segmented" },
 })
 
+// 선택 테두리(ring)와 겹치지 않고, 좁은 패널 안에서도 잘리지 않게 안쪽에 표시한다.
+export const tabFocus = "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+
 const itemVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50",
+  [tabFocus, "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50"],
   {
     variants: {
       variant: {
