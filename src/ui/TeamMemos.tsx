@@ -3,16 +3,16 @@ import { ArrowLeft, AtSign, Check, Link2, MessagesSquare, Plus, RefreshCw, X } f
 import { Button } from "@/components/ui/button"
 import { Input, Textarea } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
-import { workTabKey } from "@/bridge/erp-shell"
+import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { useAdminSession } from "./SystemSettings"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
-const accountNow = () => workTabKey()?.split(":").slice(-2).join(":") ?? ""
+const accountNow = () => memoIdentity()?.account ?? ""
 const matches = (n: Note, me: string) => n.messages.some(m => m.to.includes(me) && !m.seen.includes(me))
-const title = (n: Note) => n.name || n.phone || n.messages[0].by
+const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messages[0].by
 const includes = (text: string, word: string) => text.toLowerCase().replace(/[\s-]/g,"").includes(word.toLowerCase().replace(/[\s-]/g,""))
 
 export function TeamMemos({ grid }: { grid?: ErpGrid }) {
@@ -26,9 +26,10 @@ export function TeamMemos({ grid }: { grid?: ErpGrid }) {
 
 function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   const [open, show] = useState(false)
-  const [url, setUrl] = useState("https://apps.khplaza.co.kr:8743")
-  const [key, setKey] = useState("")
-  const [session, connect] = useState<Session>()
+  const [session] = useState<Session>(() => ({
+    account, url:"https://apps.khplaza.co.kr:8743", profile:memoIdentity()
+  }))
+  const [blocked, block] = useState(false)
   const [feed, setFeed] = useState<Feed>()
   useAdminSession(feed?.admin ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
@@ -60,14 +61,14 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     includes([title(n), n.phone,n.link?.number,...n.messages.map(m=>m.text)].join(" "),query)) ?? []
 
   useEffect(() => {
-    if (!session) return
+    if (blocked) return
     let live = true
     let loading = false
     async function poll(s: Session) {
       if (loading || lock.current || !current()) return
       loading = true
       try {
-        const next = await request<Feed>(s, "list")
+        const next = feed ? await request<Feed>(s, "list") : await connectTeamServer(s)
         if (!live || lock.current || !current()) return
         setFeed(next)
         warn("")
@@ -85,17 +86,17 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
         }
       } catch (err) {
         if (live && err instanceof SessionExpired) {
-          connect(undefined)
+          block(true)
           setFeed(undefined)
           go("list")
         }
-        if (live) warn("동기화 실패 · 서버 연결과 인증을 확인하세요.")
+        if (live) warn(err instanceof Error ? err.message : "서버 연결을 확인하세요.")
       } finally { loading = false }
     }
     void poll(session)
     const timer = window.setInterval(() => void poll(session), 15000)
     return () => { live = false; clearInterval(timer) }
-  }, [session, grid, revision, id, open, screen])
+  }, [session, grid, revision, id, open, screen, blocked, !!feed])
 
   async function run(action: () => Promise<void>, automatic = false) {
     if (lock.current || !current()) return
@@ -139,8 +140,8 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
         if (e.ctrlKey && e.key === "Enter" && !e.nativeEvent.isComposing && text.trim()) save(screen === "new" ? "create" : "reply")
       }}/>
     {mention && <div className="flex max-h-24 flex-wrap gap-1 overflow-auto">
-      {feed?.staff.filter(s => s !== feed.me && s.startsWith(mention[1])).map(s =>
-        <Button key={s} variant="secondary" size="xs" onClick={() => type(text.slice(0,text.lastIndexOf("@"))+"@"+s+" ")}>@{s}</Button>)}
+      {feed?.staff.filter(s => s !== feed.me && [feed.names[s],feed.logins[s],s].some(v=>v?.startsWith(mention[1]))).map(s =>
+        <Button key={s} variant="secondary" size="xs" onClick={() => type(text.slice(0,text.lastIndexOf("@"))+"@"+feed.names[s]+" ")}>@{feed.names[s]} {feed.logins[s]}</Button>)}
     </div>}
     <div className="flex items-center gap-2">
       <Button variant="ghost" size="icon-sm" aria-label="직원 멘션" onClick={() => type(text + (text ? " @" : "@"))}><AtSign/></Button>
@@ -166,20 +167,10 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
       </div>
       {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
       <div className="min-h-0 space-y-3 overflow-y-auto p-4">
-        {!session || !feed ? <>
-          <strong>사내 메모 서버 연결</strong>
-          <p className="text-muted-foreground">계정 {account} · 사내 담당자가 발급한 개인 키를 입력하세요. 키는 이 페이지에서만 유지됩니다.</p>
-          <Input aria-label="사내 서버 주소" placeholder="https://사내서버:8743" value={url} onChange={e => setUrl(e.target.value)}/>
-          <Input aria-label="개인 연결 키" type="password" autoComplete="off" placeholder="개인 연결 키" value={key} onChange={e => setKey(e.target.value)}/>
-          <Button disabled={busy || !url || !key} onClick={() => run(async () => {
-            const s = { url: url.trim(), account, key: key.trim() }
-            const result = await connectTeamServer(s)
-            setFeed(result)
-            warn("")
-            connect(s)
-            setKey("")
-          })}>{busy ? "연결 중…" : "연결"}</Button>
-          {busy && <p role="status">브라우저에 로컬 네트워크 접근 요청이 표시되면 허용해 주세요.</p>}
+        {!feed ? <>
+          <strong>사내 메모 서버</strong>
+          {!offline && <p role="status">연결 중입니다. 브라우저에 로컬 네트워크 접근 요청이 표시되면 허용해 주세요.</p>}
+          {offline && <Button onClick={()=>{block(false);warn("");refresh(v=>v+1)}}>다시 연결</Button>}
         </> : screen === "list" ? <>
           <Input aria-label="메모 검색" placeholder="이름, 연락처, 주문번호, 내용" value={query} onChange={e => search(e.target.value)}/>
           <div className="flex items-center justify-between">
@@ -199,8 +190,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           </div>
           {!visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
           <div className="flex items-center justify-between border-t pt-2 text-label text-muted-foreground">
-            @{feed.me} · 전 직원 공개
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => {connect(undefined);setFeed(undefined);warn("");search("");error("")}}>연결 해제</Button>
+            @{feed.names[feed.me]} · 전 직원 공개
           </div>
         </> : screen === "new" || screen === "settings" ? <>
           <Input aria-label="이름 또는 거래처" value={form.name} placeholder="이름 또는 거래처 (선택)" maxLength={60} onChange={e => edit({...form,name:e.target.value})}/>
@@ -215,14 +205,14 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
             {!target && <Button size="xs" variant="outline" disabled={busy || !!text} onClick={() => go("settings",note)}>접수 설정</Button>}
           </div>
           {note.messages.map(m => <section key={m.seq} className="space-y-1 border-t pt-3">
-            <div className="flex justify-between"><strong>{m.by}</strong><small>{date(m.at)}</small></div>
+            <div className="flex justify-between"><strong>{feed.names[m.by] ?? m.by}</strong><small>{date(m.at)}</small></div>
             <p className="whitespace-pre-wrap break-all">{m.text}</p>
-            {m.to.map(s => <p key={s} className="text-label text-muted-foreground">@{s} · {m.seen.includes(s) ? "확인 완료" : "확인 대기"}</p>)}
+            {m.to.map(s => <p key={s} className="text-label text-muted-foreground">@{feed.names[s] ?? s} · {m.seen.includes(s) ? "확인 완료" : "확인 대기"}</p>)}
           </section>)}
           {matches(note,feed.me) && <Button disabled={busy} size="sm" onClick={() => save("seen")}><Check/>확인했습니다</Button>}
           {target ? <div className="space-y-2 rounded-md bg-muted p-3">
             <strong>{note.link ? "주문 메모 접수 완료" : "접수 결과 확인 필요"}</strong>
-            <p>{target.number} · 관리번호 {target.uniq}</p><small>{target.by} · {date(target.at)}</small>
+            <p>{target.number} · 관리번호 {target.uniq}</p><small>{feed.names[target.by] ?? target.by} · {date(target.at)}</small>
             {note.pending && <Button variant="outline" disabled={busy} onClick={() => run(async () => {
               const order = orders.find(o => String(o.uniq) === target.uniq)
               if (!grid || !order) throw new Error("해당 주문이 있는 표에서 다시 확인하세요.")

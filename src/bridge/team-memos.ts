@@ -1,16 +1,16 @@
 import type { ErpGrid, ErpRow } from "./erp-grid"
 
 export type Order = ErpRow["entity"]
-export type Message = { by: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
+export type Message = { by: string; author?: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
 type Receipt = { uniq: string; number: string; by: string; at: number }
 export type Settings = { name: string; phone: string; compare: boolean; auto: boolean }
 export type Note = Settings & {
   id: string; version: number; created: number; updated: number; messages: Message[]
   pending?: Receipt; link?: Receipt
 }
-export type Feed = { staff: string[]; me: string; notes: Note[]; admin?: boolean }
+export type Feed = { staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
 export class SessionExpired extends Error {}
-export type Session = { url: string; account: string; key: string }
+export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
 export async function request<T>(session: Session, op: string, data = {}, timeoutMs = 10000): Promise<T> {
   let url: URL
@@ -20,11 +20,11 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
   const signal = AbortSignal.timeout(timeoutMs)
   try {
     const res = await fetch(url.origin + "/memos", {
-      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.key },
+      method: "POST", headers: { "Content-Type": "application/json", ...(session.key ? {Authorization: "Bearer " + session.key} : {}) },
       redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
-      signal, body: JSON.stringify({ ...data, op, account: session.account }),
+      signal, body: JSON.stringify({ ...data, op, account: session.account, profile: session.profile }),
     })
-    if (res.status === 403) throw new SessionExpired("접근 권한과 연결 키를 확인하세요.")
+    if (res.status === 403) throw new SessionExpired(op.startsWith("admin.") ? "관리자 키와 권한을 확인하세요." : "메모 접근 권한과 서버 업데이트 상태를 확인하세요.")
     const value = await res.json()
     if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
     return value
@@ -58,7 +58,7 @@ export function automaticOrder(note: Note, orders: Order[]) {
 }
 
 export function receiptText(note: Note) {
-  return ["[공동메모 " + note.id + "]", ...note.messages.map(m => m.by + " · " + m.text)].join("\n")
+  return ["[공동메모 " + note.id + "]", ...note.messages.map(m => (m.author || m.by) + " · " + m.text)].join("\n")
 }
 
 // 서버에서 단 한 번 등록권을 얻는다. 저장 응답이 끊겨도 같은 요청을 재전송하지 않는다.

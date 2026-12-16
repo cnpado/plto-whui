@@ -1,13 +1,12 @@
 {
-  "host": "192.168.1.10",
+  "host": "192.168.0.15",
   "port": 8743,
   "autoUpdate": false,
   "dailyBackup": true,
-  "cert": "C:/PlayautoMemo/tls/fullchain.pem",
-  "key": "C:/PlayautoMemo/tls/key.pem",
+  "cert": "C:/PlayautoMemo/tls/apps.khplaza.co.kr-chain.pem",
+  "key": "C:/PlayautoMemo/tls/apps.khplaza.co.kr-key.pem",
   "database": "C:/PlayautoMemo/data/team.sqlite",
   "users": {
-    "100:1": { "id": "minsu", "hash": "첫 번째 직원의 hash로 교체", "admin": true },
-    "100:2": { "id": "지원", "hash": "두 번째 직원의 hash로 교체" }
+    "1042:1": { "id": "admin", "hash": "관리자의 hash로 교체", "admin": true }
   }
 }

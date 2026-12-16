@@ -30,6 +30,7 @@ export function createStore(path, users, releases) {
   if (!owner) db.prepare("INSERT INTO owner VALUES (?)").run(company)
   else check(owner.company === company, "다른 회사의 데이터베이스입니다.")
   db.exec("CREATE TABLE IF NOT EXISTS members (account TEXT PRIMARY KEY, id TEXT UNIQUE, hash TEXT, disabled INTEGER)")
+  db.exec("CREATE TABLE IF NOT EXISTS profiles (account TEXT PRIMARY KEY, login TEXT, name TEXT, alias TEXT, last INTEGER)")
   const members = () => {
     const result = {...users}
     for (const row of db.prepare("SELECT * FROM members").all()) {
@@ -37,7 +38,44 @@ export function createStore(path, users, releases) {
       check(!base || base.id === row.id, "직원 계정이 설정과 다릅니다.")
       if (!base?.admin) result[row.account] = { id:row.id, hash:row.hash ?? base?.hash, disabled:!!row.disabled }
     }
+    for (const p of db.prepare("SELECT * FROM profiles").all()) {
+      if (result[p.account]) result[p.account] = { ...result[p.account], ...p }
+    }
     return result
+  }
+
+  function syncProfile(account, profile, accounts) {
+    const login = field(profile.login,128)
+    const name = field(profile.name,80)
+    check(login && !accounts[account]?.disabled)
+    if (!accounts[account]) {
+      let id = "user_" + account.split(":")[1]
+      const used = new Set(Object.values(accounts).map(u => u.id))
+      while (used.has(id)) id += "_"
+      db.prepare("INSERT INTO members VALUES (?,?,NULL,0)").run(account,id)
+    }
+    const before = accounts[account]
+    if (before?.login !== login || before.name !== name || Date.now()-before.last >= 60000) {
+      db.prepare("INSERT INTO profiles(account,login,name,last) VALUES(?,?,?,?) ON CONFLICT(account) DO UPDATE SET login=excluded.login,name=excluded.name,last=excluded.last")
+        .run(account,login,name,Date.now())
+      return members()
+    }
+    return accounts
+  }
+
+  function mentionNames(accounts) {
+    const people = Object.values(accounts)
+    const used = new Set(people.map(u=>u.id))
+    const names = new Map()
+    for (const u of people) {
+      const base = u.alias || (u.name || u.login || u.id).replace(/[^가-힣\w.-]/gu,"").replace(/\.+$/,"").slice(0,32) || u.id
+      let tag = base
+      if (used.has(tag) && tag !== u.id) tag = base+"_"+u.account.split(":")[1]
+      while (used.has(tag) && tag !== u.id) tag += "_"
+      used.add(tag)
+      names.set(u.id,tag)
+    }
+    return Object.fromEntries(names)
   }
   const directory = join(dirname(resolve(path)), "backups")
   const latest = () => path !== ":memory:" && readdirSync(dirname(resolve(path))).includes("backups")
@@ -51,7 +89,6 @@ export function createStore(path, users, releases) {
   }
   function manage(req, accounts) {
     const { op, target } = req
-    let token
     if (op === "admin.backup") backup()
     else if (op === "admin.check" || op === "admin.apply") {
       check(releases, "업데이트 서비스가 연결되지 않았습니다.")
@@ -59,36 +96,50 @@ export function createStore(path, users, releases) {
     } else if (op !== "admin.status") {
       check(typeof target === "string" && /^\d+:\d+$/.test(target) && target.split(":")[0] === company)
       const old = accounts[target]
-      check(!old?.admin, "관리자 계정은 서버 설정에서 보호됩니다.")
-      if (op === "admin.add") {
-        check(!old && typeof req.id === "string" && /^[가-힣\w.-]{1,32}$/u.test(req.id) &&
-          !req.id.endsWith(".") && !Object.values(accounts).some(u => u.id === req.id), "계정 번호와 멘션 ID를 확인하세요.")
-      } else check(old && ["admin.rotate","admin.disable","admin.enable"].includes(op))
-      if (op === "admin.add" || op === "admin.rotate") token = randomBytes(32).toString("hex")
-      const disabled = op === "admin.disable" || (op === "admin.rotate" && old.disabled)
-      db.prepare("INSERT INTO members VALUES (?,?,?,?) ON CONFLICT(account) DO UPDATE SET hash=COALESCE(excluded.hash,members.hash),disabled=excluded.disabled")
-        .run(target,old?.id ?? req.id,token ? hash(token) : null,disabled ? 1 : 0)
+      check(old && !old.admin, "관리자 계정은 서버 설정에서 보호됩니다.")
+      if (op === "admin.rename") {
+        const alias = field(req.id,32)
+        check(/^[가-힣\w.-]+$/u.test(alias) && !alias.endsWith(".") && old.login, "표시 이름을 확인하세요.")
+        const existing = mentionNames(accounts)
+        check(!Object.values(accounts).some(u => u.id !== old.id && (u.id === alias || existing[u.id] === alias)), "이미 사용 중인 이름입니다.")
+        db.prepare("UPDATE profiles SET alias=? WHERE account=?").run(alias,target)
+      } else {
+        check(op === "admin.disable" || op === "admin.enable")
+        db.prepare("INSERT INTO members VALUES (?,?,NULL,?) ON CONFLICT(account) DO UPDATE SET disabled=excluded.disabled")
+          .run(target,old.id,op === "admin.disable" ? 1 : 0)
+      }
     }
-    return { token, uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
+    const updated = members()
+    const names = mentionNames(updated)
+    return { uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
       update:releases?.status ?? null,
-      staff:Object.entries(members()).map(([account,u]) => ({ account, id:u.id, admin:u.admin === true, disabled:!!u.disabled })),
+      staff:Object.entries(updated).map(([account,u]) => ({ account, id:names[u.id], login:u.login, name:u.name, last:u.last, admin:u.admin === true, disabled:!!u.disabled })),
       pending:all().filter(n => n.pending).length }
   }
   const all = () => db.prepare("SELECT body FROM notes").all().map(r => JSON.parse(r.body)).sort((a,b) => b.updated - a.updated)
   const read = (id) => JSON.parse(db.prepare("SELECT body FROM notes WHERE id=?").get(id)?.body ?? "null")
   function handle(account, token, req) {
-    const accounts = members()
+    const { op, id } = req
+    const admin = typeof op === "string" && op.startsWith("admin.")
+    const deny = () => { throw Object.assign(new Error("접근 권한을 확인해 주세요."),{status:403}) }
+    if (typeof account !== "string" || !/^[1-9]\d*:[1-9]\d*$/.test(account) || account.split(":")[0] !== company) deny()
+    let accounts = members()
+    if (accounts[account]?.disabled) deny()
+    if (admin) {
+      const owner = users[account]
+      if (!owner?.admin || !token || owner.hash !== hash(token)) deny()
+      return manage(req,accounts)
+    }
+    if (!token && req.profile) {
+      if (op === "list") accounts = syncProfile(account,req.profile,accounts)
+      if (!accounts[account]?.login || accounts[account].login !== req.profile.login) deny()
+    } else if (!token || accounts[account]?.hash !== hash(token)) deny()
     const user = accounts[account]
-    if (!user || user.disabled || user.hash !== hash(token))
-      throw Object.assign(new Error("계정과 연결 키를 확인해 주세요."),{status:403})
     const staff = Object.values(accounts).filter(u => !u.disabled).map(u => u.id)
     const by = user.id
-    const { op, id } = req
-    if (op === "list") return { me: by, staff, notes: all(), admin:user.admin === true }
-    if (typeof op === "string" && op.startsWith("admin.")) {
-      check(user.admin === true, "관리자 권한이 필요합니다.")
-      return manage(req, accounts)
-    }
+    const names = mentionNames(accounts)
+    const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
+    if (op === "list") return { me:by, staff, names, logins, notes:all(), admin:user.admin === true }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
@@ -118,8 +169,9 @@ export function createStore(path, users, releases) {
           const text = field(req.text, 1000)
           check(text && note.messages.length < 100)
           const tags = [...text.matchAll(/(?:^|\s)@([가-힣\w.-]+)/gu)].map(m => m[1].replace(/\.+$/, ""))
-          check(tags.every(tag => staff.includes(tag)), "등록되지 않은 @아이디가 있습니다.")
-          note.messages.push({ by, text, at: now, seq: note.messages.length+1, to: staff.filter(id => id !== by && tags.includes(id)), seen: [] })
+          const recipients = tags.map(tag => staff.find(id => names[id] === tag || id === tag))
+          check(recipients.every(Boolean), "등록되지 않은 @아이디가 있습니다.")
+          note.messages.push({ by, author:names[by], text, at: now, seq: note.messages.length+1, to: staff.filter(id => id !== by && recipients.includes(id)), seen: [] })
         } else if (op === "claim") {
           const uniq = field(req.uniq, 30)
           check(/^[1-9]\d*$/.test(uniq))
@@ -146,6 +198,8 @@ export function start(config, releases) {
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
   const store = createStore(config.database, config.users, releases)
   const listener = async (req, res) => {
+    const ip = req.socket.remoteAddress?.replace(/^::ffff:/,"")
+    if (ip !== "127.0.0.1" && ip !== "::1" && !/^192\.168\.0\.\d+$/.test(ip)) return res.writeHead(403).end()
     res.setHeader("Cache-Control", "no-store")
     res.setHeader("Content-Type", "application/json")
     if (req.headers.origin !== "https://app.playauto.io" || req.url !== "/memos") return res.writeHead(403).end()

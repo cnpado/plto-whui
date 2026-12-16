@@ -6,9 +6,9 @@ import { workTabKey } from "@/bridge/erp-shell"
 import { request, type Session } from "@/bridge/team-memos"
 
 type System = {
-  uptime: number; pending: number; version: string; backup?: string; token?: string
+  uptime: number; pending: number; version: string; backup?: string
   update: null | {state: string; available: string|null; checked: number|null}
-  staff: {account:string; id:string; admin:boolean; disabled:boolean}[]
+  staff: {account:string; id:string; login?:string; name?:string; last?:number; admin:boolean; disabled:boolean}[]
 }
 const Access = createContext<{session?: Session; set:(session?:Session)=>void}>({set:()=>{}})
 export function AccessProvider({children}:{children:ReactNode}) {
@@ -34,7 +34,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   const [message, tell] = useState("")
   const [target, account] = useState("")
   const [id, name] = useState("")
-  const [secret, reveal] = useState("")
+  const [key, setKey] = useState("")
   const [confirm, ask] = useState<{op:string;target:string;text:string}>()
   const locked = useRef(false)
   async function run(op="status", employee="", version?:string) {
@@ -44,10 +44,9 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     tell("")
     ask(undefined)
     try {
-      const result = await request<System>(session, "admin."+op, {target:employee,id,version})
+      const result = await request<System>({...session,key:key.trim()}, "admin."+op, {target:employee,id,version})
       display(result)
-      if (result.token) reveal(result.token)
-      if (op==="add") { account(""); name("") }
+      account("")
       if (op==="backup") tell("백업을 저장했습니다.")
       if (op==="check" || op==="apply") tell("요청을 보냈습니다. 잠시 후 새로고침하세요.")
     } catch (err) {
@@ -57,7 +56,6 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   useEffect(()=>{
     const node = dialog.current!
     node.showModal()
-    void run()
     return ()=>node.close()
   },[session])
   return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
@@ -65,22 +63,22 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg border bg-background p-0 text-body text-foreground backdrop:bg-foreground/20">
     <div className="flex items-center gap-2 border-b px-5 py-3">
       <strong className="flex-1 text-title">시스템 관리</strong>
-      <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>
+      {data && <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
       <Button variant="ghost" size="icon-sm" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
     </div>
-    <div className="flex gap-2 border-b px-5">
-      {labels.map((label,i)=><Button key={label} disabled={busy || !!secret} variant="ghost"
+    {data && <div className="flex gap-2 border-b px-5">
+      {labels.map((label,i)=><Button key={label} disabled={busy} variant="ghost"
         className="h-10 rounded-none border-b-2 border-transparent aria-current:border-foreground"
         aria-current={page===i ? "page":undefined} onClick={()=>{select(i);ask(undefined);tell("")}}>{label}</Button>)}
-    </div>
+    </div>}
     <div className="max-h-[65vh] min-h-56 space-y-4 overflow-auto p-5">
       {message && <p role="status" className="rounded-md bg-muted p-3">{message}</p>}
-      {secret && <section className="space-y-2 rounded-md border p-3">
-        <strong>개인 연결 키 · 한 번만 표시됩니다</strong>
-        <Input readOnly aria-label="발급된 연결 키" value={secret} onFocus={e=>e.target.select()}/>
-        <Button size="sm" onClick={()=>reveal("")}>키 확인 완료</Button>
-      </section>}
-      {!data ? busy && "서버 확인 중…" : page===0 ? <>
+      {!data ? <form className="space-y-3" onSubmit={e=>{e.preventDefault();void run()}}>
+        <label className="block">관리자 연결 키
+          <Input className="mt-2" autoComplete="off" type="password" value={key} onChange={e=>setKey(e.target.value)}/>
+        </label>
+        <Button type="submit" disabled={busy || !key.trim()}>관리자 인증</Button>
+      </form> : page===0 ? <>
         <strong>공동 메모 서버 · {new URL(session.url).host}</strong>
         <dl className="grid grid-cols-2 gap-3">
           <dt>실행 버전</dt><dd>{data.version}</dd>
@@ -89,22 +87,24 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
           <dt>주문 접수 확인 필요</dt><dd>{data.pending}건</dd>
         </dl>
       </> : page===1 ? <>
-        <div className="flex gap-2">
-          <Input aria-label="계정 번호" value={target} onChange={e=>account(e.target.value.trim())} placeholder="계정 번호 (100:2)"/>
-          <Input aria-label="멘션 ID" value={id} onChange={e=>name(e.target.value.trim())} placeholder="멘션 ID"/>
-          <Button disabled={busy||!!secret||!id||!target} onClick={()=>run("add",target)}>직원 추가</Button>
-        </div>
+        {target && <div className="flex gap-2">
+          <Input aria-label="멘션 표시 이름" value={id} onChange={e=>name(e.target.value)} maxLength={32}/>
+          <Button variant="outline" onClick={()=>account("")}>취소</Button>
+          <Button disabled={busy || !id.trim()} onClick={()=>run("rename",target)}>저장</Button>
+        </div>}
         {confirm && <div className="flex items-center gap-2 rounded-md bg-muted p-3">
           <span className="flex-1">{confirm.text}</span>
           <Button variant="outline" onClick={()=>ask(undefined)}>취소</Button>
           <Button onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
         </div>}
         <div className="divide-y">{data.staff.map(u=><div className="flex items-center gap-2 py-2" key={u.account}>
-          <strong className="flex-1 truncate">@{u.id}</strong>
-          <span className="text-muted-foreground">{u.account}</span>
+          <div className="min-w-0 flex-1">
+            <strong className="block truncate">@{u.id} · {u.name} {u.login ?? u.account}</strong>
+            <span className="text-label text-muted-foreground">최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
+          </div>
           {u.admin ? "관리자" : <>
-            <Button size="sm" variant="outline" disabled={busy||!!secret} onClick={()=>ask({op:"rotate",target:u.account,text:"@"+u.id+"의 기존 키를 폐기하고 재발급할까요?"})}>키 재발급</Button>
-            <Button size="sm" variant="ghost" disabled={busy||!!secret} onClick={()=>ask({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
+            <Button size="sm" variant="outline" disabled={busy || !u.login} onClick={()=>{account(u.account);name(u.id);ask(undefined)}}>표시 이름</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={()=>ask({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
           </>}
         </div>)}</div>
       </> : page===2 ? <>

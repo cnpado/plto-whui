@@ -11,33 +11,41 @@ const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
 const draft = { op: "create", name: "고객", phone: "010-0000-1234", text: "@bob 확인 부탁", compare: true, auto: true }
 
-test("관리자만 직원 추가·재발급·중지·백업 가능, 재시작 후에도 유지", t => {
+test("직원 자동 등록, 관리자 인증·이름 변경·중지·백업, 재시작 후에도 유지", t => {
   const folder = mkdtempSync(join(tmpdir(),"memo-test-"))
   const config = {...users, "1:1":{...users["1:1"],admin:true}}
   const db = join(folder,"test.sqlite")
   let store = createStore(db,config)
   t.after(()=>store.close())
   const admin = (op,args={}) => store.handle("1:1","alice",{op:"admin."+op,...args})
-  const other = token => store.handle("1:3",token,{op:"list"})
-  assert.throws(()=>store.handle("1:2","bob",{op:"admin.status",admin:true}))
-  assert.throws(()=>admin("add",{target:"2:1",id:"eve"}))
-  assert.throws(()=>admin("disable",{target:"1:1"}))
   const target = "1:3"
-  const first = admin("add",{target,id:"carol"}).token
-  assert.equal(other(first).admin,false)
-  const next = admin("rotate",{target}).token
-  assert.throws(()=>other(first))
+  const profile = { login:"carol", name:"직원" }
+  const employee = (op="list",data={}) => store.handle(target,"",{op,profile,...data})
+  assert.throws(()=>store.handle("1:1","",{op:"admin.status",profile}))
+  assert.throws(()=>store.handle("1:1","bob",{op:"admin.status"}))
+  assert.throws(()=>store.handle("2:3","",{op:"list",profile}))
+  assert.equal(employee().admin,false)
+  assert.throws(()=>employee("admin.backup"))
+  assert.throws(()=>admin("disable",{target:"1:1"}))
+  const by = employee().me
+  assert.equal(employee().names[by],"직원")
+  const saved = store.handle("1:1","alice",{...draft,text:"@직원 확인"})
+  assert.deepEqual(saved.messages[0].to,[by])
+  admin("rename",{target,id:"담당자"})
+  assert.equal(employee().names[by],"담당자")
   admin("disable",{target})
-  assert.throws(()=>other(next))
+  assert.throws(()=>employee())
   admin("backup")
   store.dailyBackup()
   assert.equal(readdirSync(join(folder,"backups")).length,1)
   store.close()
   store = createStore(db,config)
-  assert.throws(()=>other(next))
+  assert.throws(()=>employee())
   admin("enable",{target})
-  assert.equal(other(next).me,"carol")
-  assert.ok(!JSON.stringify(admin("status")).includes(next))
+  assert.equal(employee().me,by)
+  assert.equal(employee().names[by],"담당자")
+  assert.equal(employee("seen",{id:saved.id,through:1}).messages[0].seen[0],by)
+  assert.ok(!JSON.stringify(admin("status")).includes(users["1:1"].hash))
 })
 
 test("서명된 상위 버전만 허용하고 변조된 코드와 버전을 거절",()=>{
