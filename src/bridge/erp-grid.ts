@@ -10,6 +10,7 @@
  */
 
 import { countSelection, reconcileSelection } from "./grid-selection"
+import { businessRows } from "./grid-rows"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
 import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
@@ -39,7 +40,9 @@ export interface ErpColumn {
 /** ui-grid의 GridRow. 새 표는 이 객체를 그대로 행으로 쓴다(복사하지 않음). */
 export interface ErpRow {
   uid: string
+  visible?: boolean
   entity: Record<string, unknown> & {
+    shop_cd?: unknown
     _uiGridData?: { uiGridColTemplates?: Record<string, string>; uiGridClass?: string; uiGridRowIndex?: number }
   }
   isSelected: boolean
@@ -231,14 +234,20 @@ export class ErpGrid {
     })
   }
 
+  private businessRows(): ErpRow[] {
+    const view = this.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? ""
+    return businessRows(this.grid.rows, this.grid.options.data, view)
+  }
+
   snapshot(): ErpSnapshot {
     const g = this.grid
     const o = g.options
-    const rows: ErpRow[] = g.rows.filter((r: Any) => r.visible !== false)
+    const records = this.businessRows()
+    const rows = records.filter(r => r.visible !== false)
     return {
       rows,
       columns: this.columns(),
-      ...countSelection(g.rows, !!this.productQuery),
+      ...countSelection(records, !!this.productQuery),
       page: g.api.pagination.getPage(),
       totalPages: g.api.pagination.getTotalPages(),
       pageSize: o.paginationPageSize,
@@ -749,6 +758,11 @@ export class ErpGrid {
   }
 
   setAllSelected(selected: boolean) {
+    if (selected) {
+      const records = this.businessRows()
+      // 제목까지 선택하는 ui-grid의 전체 선택은 실제 업무 행만 있는 경우에 사용한다.
+      if (records.length !== this.grid.rows.length) return this.selectRows(records)
+    }
     this.apply(() => {
       if (selected) this.grid.api.selection.selectAllRows()
       else this.grid.api.selection.clearSelectedRows()
