@@ -12,6 +12,7 @@ export interface MenuItem {
   label: string
   /** 「작업 관리 0」 같은 끝 숫자(진행 중 작업 수 등) */
   badge: string | null
+  tabCount?: string | null
   /** 이동할 ERP 화면 이름(main.xxx). 결제 요청처럼 화면이 아닌 동작이면 null */
   state: string | null
   anchor: HTMLElement
@@ -33,11 +34,38 @@ const visible = (el: Element) => !el.classList.contains("ng-hide") && getCompute
 const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim()
 const stateOf = (el: Element) => el.getAttribute("ng-click")?.match(/mainlink\(\s*'([\w.]+)'/)?.[1] ?? null
 
-function itemOf(a: HTMLElement): MenuItem | null {
+/** 메뉴 건수가 없으면 이미 열린 목록의 조회 건수만 사용한다. 별도 조회는 하지 않는다. */
+function viewCounts() {
+  const counts = new Map<string, string>()
+  const ng = (window as Any).angular
+  if (!ng) return counts
+  for (const view of document.querySelectorAll<HTMLElement>('[ui-view^="main."]')) {
+    const state = view.getAttribute("ui-view")!
+    for (const el of view.querySelectorAll("pa-ui-grid > .ui-grid")) {
+      if (el.closest(".modal, [role=dialog]")) continue
+      try {
+        const grid = ng.element(el).controller("uiGrid")?.grid
+        const total = grid?.appScope?.$parent?.searchData?.totalCount ?? grid?.options?.totalItems
+        if (total != null && total !== "" && Number.isSafeInteger(Number(total)) && Number(total) >= 0) {
+          counts.set(state, String(total))
+          break
+        }
+      } catch { /* ERP가 화면을 교체하는 중 */ }
+    }
+  }
+  return counts
+}
+
+function itemOf(a: HTMLElement, counts: Map<string, string>): MenuItem | null {
   const t = text(a)
   if (!t) return null
-  const m = t.match(/^(.*\S)\s+(\d+)$/)
-  return { label: m ? m[1] : t, badge: m ? m[2] : null, state: stateOf(a), anchor: a }
+  const badge = text(a.querySelector(".badge"))
+  const suffix = badge && /^[0-9,]+$/.test(badge) && t.endsWith(badge) ? badge : ""
+  const m = t.match(/^(.*?)(?:\s+|\s*[(])([\d,]+)\)?$/)
+  const state = stateOf(a)
+  const label = m?.[1] ?? (suffix ? t.slice(0, -suffix.length).trim() : t)
+  const count = (m?.[2] ?? suffix).replaceAll(",", "")
+  return { label, badge: count || null, tabCount: count || (state && counts.get(state)) || null, state, anchor: a }
 }
 
 /** ERP 왼쪽 메뉴를 읽는다. 메뉴가 아직 없으면 null. */
@@ -45,6 +73,7 @@ export function readMenu(): MenuSection[] | null {
   const ul = document.querySelector(".a-sidebar .a-sidebar-ul")
   if (!ul) return null
   const out: MenuSection[] = []
+  const counts = viewCounts()
   for (const li of Array.from(ul.children)) {
     if (!visible(li)) continue
     const a = li.querySelector<HTMLElement>(":scope > a")
@@ -57,7 +86,7 @@ export function readMenu(): MenuSection[] | null {
       for (const s of Array.from(sub.children)) {
         if (!visible(s) || s.classList.contains("lnb-panel-header")) continue
         const sa = s.querySelector<HTMLElement>(":scope > a")
-        const it = sa && itemOf(sa)
+        const it = sa && itemOf(sa, counts)
         if (it) items.push(it)
       }
     }
@@ -67,7 +96,7 @@ export function readMenu(): MenuSection[] | null {
       label: label.replace(/\s+/g, ""),
       title: text(header) || label,
       items,
-      direct: items.length ? null : itemOf(a),
+      direct: items.length ? null : itemOf(a, counts),
     })
   }
   return out.length ? out : null
@@ -155,5 +184,16 @@ export function transitioning(): boolean {
     return !!injector()?.get("$state")?.transition
   } catch {
     return false
+  }
+}
+
+/** 계정이 확정되기 전에는 공용 설정을 만들지 않는다. */
+export function workTabKey(scope: "tabs" | "columns" = "tabs"): string | null {
+  try {
+    const user = injector()?.get("userInfo")?.user
+    const ids = [user?.sol_no, user?.user_m_no]
+    return ids.every(id => Number.isSafeInteger(id) && id > 0) ? "whui:" + scope + ":1:" + ids.join(":") : null
+  } catch {
+    return null
   }
 }

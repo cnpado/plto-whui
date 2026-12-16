@@ -31,9 +31,10 @@ import {
   type LucideProps,
 } from "lucide-react"
 
+import { WorkTabs, PinButton, useTabs } from "./WorkTabs"
 import logoUrl from "@/assets/playauto-logo.svg"
 import { cn } from "@/lib/utils"
-import { activeSection, currentState, go, readMenu, type MenuSection } from "@/bridge/erp-shell"
+import { activeSection, currentState, workTabKey, readMenu, type MenuSection } from "@/bridge/erp-shell"
 import { readHelp, type HelpItem, type HelpKind } from "@/bridge/erp-help"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -70,7 +71,7 @@ export function openDrawer() {
 }
 
 function useErpMenu() {
-  const read = () => ({ menu: readMenu() ?? [], state: currentState().name })
+  const read = () => ({ menu: readMenu() ?? [], ...currentState(), account: workTabKey() })
   const [v, setV] = useState(read)
   useEffect(() => {
     const on = () => setV(read())
@@ -86,11 +87,17 @@ function useErpMenu() {
 }
 
 export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
-  const [{ menu, state }, refresh] = useErpMenu()
+  const data = useErpMenu()
+  return <AccountShell key={data[0].account} data={data} onTurnOff={onTurnOff} />
+}
+
+function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>; onTurnOff: () => void }) {
+  const [{ menu, name: state, title, account }, refresh] = data
   const current = activeSection(menu, state)
   // 드로어에 보이는 묶음(test-id). null이면 닫힘.
   const [drawer, setDrawer] = useState<string | null>(null)
 
+  const tabs = useTabs(account, state, () => setDrawer(null))
   const openFor = useCallback(
     (key: string | null) => {
       refresh()
@@ -118,13 +125,15 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
 
   const pick = (s: MenuSection) => {
     if (s.direct) {
-      go(s.direct)
+      tabs.visit(s.direct)
       setDrawer(null)
     } else openFor(drawer === s.key ? null : s.key)
   }
 
   return (
     <>
+      <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
+      {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-[1031] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
       <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <button
@@ -170,16 +179,16 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
                 {shown.items.map((it) => {
                   const on = it.state === state
                   return (
-                    <li key={it.label + it.state}>
+                    <li key={it.label + it.state} className="flex items-center text-sidebar-foreground">
                       <button
                         type="button"
                         aria-current={on ? "page" : undefined}
                         onClick={() => {
-                          go(it)
+                          tabs.visit(it)
                           setDrawer(null)
                         }}
                         className={cn(
-                          "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-body font-semibold",
+                          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-body font-semibold",
                           on ? "bg-sidebar-panel-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover",
                         )}
                       >
@@ -188,12 +197,16 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
                           <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
                         )}
                       </button>
+                    {it.state && <PinButton tabs={tabs} id={it.state} label={it.label} />}
                     </li>
                   )
                 })}
               </ul>
             </div>
             <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
+              <button type="button" className="px-3 py-1.5 text-left text-table text-sidebar-foreground hover:text-sidebar-active-foreground" onClick={tabs.visibility}>
+                업무 탭 {tabs.hidden ? "표시" : "숨기기"}
+              </button>
               {ACCOUNT.map(({ testId, label, icon: I }) => {
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null

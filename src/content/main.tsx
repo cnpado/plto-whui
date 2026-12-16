@@ -15,18 +15,21 @@
  * 페이지에 남기는 것: <html data-whui, data-whui-status, data-whui-shell>,
  * <style id="whui-global">, 새 표 호스트 <div class="whui-table-host">(ERP 표 래퍼 바로 앞, 래퍼에는 data-whui-grid),
  * 틀 호스트 <div id="whui-shell">, 화면 머리말 호스트 <div class="whui-page-header">(각 ERP 탭 화면 맨 위),
- * 고정 틀 호스트 <div id="whui-frame">(주문 화면 8개, 본문 맨 앞)와 <html data-whui-frame>,
+ * 고정 틀 호스트 <div id="whui-frame">(주문·상품 화면, 본문 맨 앞)와 <html data-whui-frame>,
  * ERP 탭 화면·상자에 data-whui-view, data-whui-detail, data-whui-mirrored, data-whui-cloak(붙기 전 잠깐).
  */
 // 옛 저장 키(pa-ux…)를 whui…로 옮긴다. 다른 모듈이 저장소를 읽기 전에 돌도록 맨 먼저 불러온다.
 import "@/lib/migrate-storage"
-import { StrictMode, useEffect, useState, useSyncExternalStore } from "react"
+import { Activity, memo, StrictMode, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
 import appCss from "virtual:app-css"
 import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { OrderTable } from "@/ui/OrderTable"
+import { ProductSheet } from "@/ui/ProductSheet"
+import { ServiceSheet } from "@/ui/ServiceSheet"
+import { panelCss } from "@/styles/service-panel"
 import { DetailPanel } from "@/ui/DetailPanel"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
@@ -34,12 +37,13 @@ import { cn } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
-import { ErpSearch } from "@/bridge/erp-search"
-import { activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
+import { PRODUCT_STATES, ErpSearch } from "@/bridge/erp-search"
+import { workTabKey, activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
+import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
@@ -62,6 +66,8 @@ const SCREEN_STATUS: Record<string, string> = {
  * 나머지 화면은 지금처럼 ERP 화면마다 머리말·새 표를 붙인다.
  */
 const FRAME_STATES = new Set([
+  "main.work",
+  ...PRODUCT_STATES,
   "main.order_shipment_payment_list",
   "main.order_shipment_order_list",
   "main.order_shipment_unstoring_list",
@@ -101,7 +107,8 @@ function ensureGlobalStyle() {
   position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
-${shellCss()}`
+${shellCss()}
+${panelCss}`
   document.head.appendChild(style)
 }
 
@@ -127,7 +134,7 @@ function shellCss() {
 ${sh} body.navbar-top { padding-top: 0 !important; }
 ${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner, ${sh} .top-banner-wrap { display: none !important; }
 ${sh} .top-banner-wrap.active ~ .main-layout-wrapper { margin-top: 0 !important; height: auto !important; }
-${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; }
+${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; padding-top: var(--whui-tab-height, 0px) !important; }
 ${sh} .fixedBtn .helpWrap { display: none !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
@@ -156,9 +163,9 @@ ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
 #${FRAME_ID} { display: none; }
 ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
-${sh}[data-whui-frame="on"] #${FRAME_ID} { height: 100vh; }
+${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }
 ${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view] {
-  position: fixed !important; top: 0 !important; left: 64px !important; right: 0 !important; height: 100vh !important; margin: 0 !important;
+  position: fixed !important; top: var(--whui-tab-height, 0px) !important; left: 64px !important; right: 0 !important; height: calc(100vh - var(--whui-tab-height, 0px)) !important; margin: 0 !important;
   overflow: hidden !important; visibility: hidden !important; pointer-events: none !important;
 }
 ${sh}[data-whui-frame="on"] [data-whui-detail="open"] left-content { visibility: visible !important; pointer-events: auto !important; }
@@ -181,8 +188,11 @@ function App({ grid }: { grid: ErpGrid }) {
   // 상세 패널에 보일 주문. 다시 불러오면 행 객체가 바뀌므로 uniq로 찾고, 못 찾으면 마지막 행 객체를 그대로 보인다.
   const [active, setActive] = useState<{ uniq: string; row: ErpRow } | null>(null)
   const editMode = useSyncExternalStore(grid.subscribe, grid.isEditMode)
+  const lastEditMode = useRef(editMode)
   // 수정 모드에 들어가고 나올 때 ERP 표 숨김·높이를 다시 맞춘다.
   useEffect(() => {
+    if (lastEditMode.current === editMode) return
+    lastEditMode.current = editMode
     refreshAll()
   }, [editMode])
 
@@ -231,8 +241,15 @@ function Workspace({
   const shell = useShellMode()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
   const detailRef = usePanelRef()
+  const [section, setSection] = useState<"info" | "memo">("info")
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl)
+  if (shell && frameEnabled() && grid.serviceKind) {
+    return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
+  }
+  if (grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
+    return <ProductSheet grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
+  }
   // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
   if (!grid.isOrderList)
     return (
@@ -252,7 +269,10 @@ function Workspace({
         <OrderTable
           grid={grid}
           onShowOriginal={onShowOriginal}
-          onActivate={(row) => setActive({ uniq: String(row.entity.uniq), row })}
+          onActivate={(row, target = "info") => {
+            setSection(target)
+            setActive({ uniq: String(row.entity.uniq), row })
+          }}
           store={editStore}
           detailCollapsed={collapsed}
           onOpenDetail={() => detailRef.current?.expand()}
@@ -270,16 +290,19 @@ function Workspace({
         collapsedSize={0}
         onResize={(size) => setCollapsed(size.inPixels < 1)}
       >
-        <DetailPanel grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
+        <DetailPanel section={section} onSection={setSection} grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
       </ResizablePanel>
     </ResizablePanelGroup>
   )
 }
 
 /** ERP 목록 화면의 표 래퍼들: 직속 자식이 .ui-grid인 [id] 요소 중, 공용 검색바가 있는 탭 화면 안에 있고 창(모달) 밖인 것. */
+function gridParents(root: Document | HTMLElement): HTMLElement[] {
+  return [...new Set(Array.from(root.querySelectorAll<HTMLElement>("[id] > .ui-grid"), el => el.parentElement!))]
+}
+
 function findWrappers(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>("[id]")).filter((w) => {
-    if (!w.querySelector(":scope > .ui-grid")) return false
+  return gridParents(document).filter((w) => {
     if (w.closest(".modal, .modal-dialog, [uib-modal-window]")) return false
     const view = w.closest<HTMLElement>('[ui-view^="main."]')
     if (!view?.querySelector('left-content[id$="_searchbar"]')) return false
@@ -290,8 +313,8 @@ function findWrappers(): HTMLElement[] {
 
 /** 이 ERP 화면 안의 목록 표 래퍼(고정 틀이 쓴다). */
 function wrappersIn(view: HTMLElement): HTMLElement[] {
-  return Array.from(view.querySelectorAll<HTMLElement>("[id]")).filter(
-    (w) => !!w.querySelector(":scope > .ui-grid") && !w.closest(".modal, .modal-dialog, [uib-modal-window]"),
+  return gridParents(view).filter(
+    (w) => !w.closest(".modal, .modal-dialog, [uib-modal-window]"),
   )
 }
 
@@ -303,6 +326,7 @@ function classify(grid: ErpGrid, wrapper: HTMLElement) {
   grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
   grid.editScreen = grid.isOrderList && EDIT_STATES.has(state)
   grid.screenStatus = grid.isOrderList ? (SCREEN_STATUS[state] ?? null) : null
+  grid.useDefaultOrderSort()
 }
 
 function mount(wrapper: HTMLElement, grid: ErpGrid) {
@@ -435,7 +459,17 @@ function shadowParts(host: HTMLElement) {
   return { container, portal }
 }
 
+let resizeTimer = 0
+function scheduleShellResize() {
+  if (resizeTimer) return
+  resizeTimer = window.setTimeout(() => {
+    resizeTimer = 0
+    window.dispatchEvent(new Event("resize"))
+  }, 50)
+}
+
 function setShell(on: boolean) {
+  if (!on) previews.clear()
   shellOn = on
   try {
     localStorage.setItem(SHELL_PREF, on ? "on" : "off")
@@ -444,7 +478,7 @@ function setShell(on: boolean) {
   }
   evaluateShell()
   renderShell()
-  window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50)
+  scheduleShellResize()
 }
 
 function renderShell() {
@@ -476,7 +510,7 @@ function mountHeader(view: HTMLElement) {
   )
   headers.set(view, { view, host, root, search })
   // 위쪽 높이가 바뀌었으니 ERP가 표 높이를 다시 재게 한다.
-  window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50)
+  scheduleShellResize()
 }
 
 function unmountHeader(m: HeaderMount) {
@@ -488,13 +522,14 @@ function unmountHeader(m: HeaderMount) {
   m.view.removeAttribute("data-whui-detail")
   // ERP는 창 크기가 바뀔 때 검색바 스크롤 상자 높이를 계산해 넣는다. 숨겨진 동안 계산된 값(0 등)을 지우고 다시 재게 한다.
   m.view.querySelectorAll<HTMLElement>("left-content .a-sidebar-nav-box").forEach((b) => b.style.removeProperty("height"))
-  window.setTimeout(() => window.dispatchEvent(new Event("resize")), 60)
+  scheduleShellResize()
 }
 
 function evaluateShell() {
   // ERP 본 화면(로그인 뒤 메뉴가 있는 화면)에서만 켠다.
   const ready = !!document.querySelector(".a-sidebar .a-sidebar-ul") && !!readMenuReady()
   if (!ready) {
+    previews.clear()
     headers.forEach(unmountHeader)
     html.removeAttribute("data-whui-shell")
     return
@@ -535,7 +570,7 @@ function readMenuReady() {
 
 // ---- 고정 틀(frame) ----------------------------------------------------------------
 //
-// ERP는 화면을 바꿀 때마다 화면을 새로 그린다. 머리말·표를 ERP 화면 안에 붙이면 같이 지워지고 다시 붙어 깜빡인다.
+// ERP는 방문한 화면을 숨겨 두거나 다시 만든다. 원본 표가 그대로인 경우에만 React 작업 영역을 재사용한다.
 // 고정 틀은 본문 맨 위 한 자리(#whui-frame)에 머리말·표·상세 패널을 두고 화면을 바꿔도 그대로 둔다.
 // - 누르는 순간($stateChangeStart): 제목을 갈 화면으로 바꾸고, 머리말·표를 자리표시로 둔다.
 // - ERP가 새 화면을 그리면: 그 화면의 검색바(ErpSearch)·표(ErpGrid)를 붙여 머리말·표를 채운다.
@@ -565,11 +600,17 @@ const subscribeFrame = (l: () => void) => {
   frameListeners.add(l)
   return () => frameListeners.delete(l)
 }
-const getFrame = () => frame
+// 최근 세 화면만 보관한다. Activity가 숨은 표의 구독·이벤트·관찰자를 정리한다.
+const parked = new Map<string, FrameState>()
+let owner: string | null = null
+let snapshot = { active: frame as FrameState | null, hidden: [] as FrameState[] }
+const getFrame = () => snapshot
 
 function setFrame(f: FrameState | null) {
-  if (f === frame) return
+  if (f === frame && parked.size === snapshot.hidden.length &&
+      snapshot.hidden.every(item => parked.get(item.state) === item)) return
   frame = f
+  snapshot = { active: f, hidden: [...parked.values()] }
   frameListeners.forEach((l) => l())
 }
 
@@ -597,20 +638,51 @@ function releaseFrame(f: FrameState | null) {
   f.view?.removeAttribute("data-whui-detail")
 }
 
+function discard(state: string) {
+  const old = parked.get(state)
+  if (old) releaseFrame(old)
+  parked.delete(state)
+}
+
+function parkFrame(f: FrameState | null, target?: string) {
+  if (!f) return
+  if (!owner || !f.grid || !f.view?.isConnected || f.original || showOriginal ||
+      f.grid.isEditMode() || !f.grid.stillAttached()) return releaseFrame(f)
+  // 검색바는 Angular watch가 있어 전환마다 분리한다.
+  f.search?.detach()
+  f.view.removeAttribute("data-whui-view")
+  f.view.removeAttribute("data-whui-detail")
+  discard(f.state)
+  parked.set(f.state, { ...f, search: null })
+  // 전환 중에는 돌아갈 표가 아직 숨은 목록 안에 있다.
+  if (parked.size > 3) discard([...parked.keys()].find(state => state !== target)!)
+}
+
 function teardownFrame() {
+  for (const state of parked.keys()) discard(state)
   releaseFrame(frame)
   setFrame(null)
   html.removeAttribute("data-whui-frame")
 }
 
+const CachedApp = memo(App)
+
 function Frame() {
-  const f = useSyncExternalStore(subscribeFrame, getFrame)
-  if (!f) return null
+  const { active: f, hidden } = useSyncExternalStore(subscribeFrame, getFrame)
+  if (!f && !hidden.length) return null
+  const tables = f?.grid ? [...hidden, f] : hidden
   return (
     <div className="flex h-full flex-col bg-background">
-      {f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />}
-      <div className={cn("mx-5 mt-3", f.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border")}>
-        {f.grid ? <App key={f.gridKey} grid={f.grid} /> : <WorkspaceSkeleton detail />}
+      {f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />)}
+      <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border")}>
+        {tables.map(item => (
+          <Activity key={item.gridKey} mode={item === f ? "visible" : "hidden"}>
+            <div className="h-full" data-workspace={item.gridKey}>
+              <CachedApp grid={item.grid!} />
+            </div>
+          </Activity>
+        ))}
+        {f && !f.grid && <WorkspaceSkeleton detail={!PRODUCT_STATES.has(f.state)} />}
       </div>
     </div>
   )
@@ -639,11 +711,33 @@ function ensureFrameHost(): boolean {
   return true
 }
 
+function previewGrid(state: string) {
+  const view = activeView()
+  if (!view || view.getAttribute("ui-view") !== state) return null
+  const host = frame?.state === state && frame.view === view && frame.grid && !frame.original
+    ? frameMount?.host
+    : [...mounts.values()].find(m => view.contains(m.wrapper) && !m.host.hidden && m.host.getClientRects().length)?.host
+  const scope = host && host === frameMount?.host
+    ? host.shadowRoot?.querySelector(`[data-workspace="${frame?.gridKey}"]`) : host?.shadowRoot
+  return scope?.querySelector<HTMLElement>('[role="grid"][data-loading]') ?? null
+}
+
+const previews = createTablePreview(appCss, () => shellOn && !showOriginal && !editStore.size &&
+  html.hasAttribute("data-whui-shell") ? workTabKey() ?? "" : "", previewGrid)
+
 let stateHooked = false
 function hookStateEvents() {
   if (stateHooked) return
   stateHooked = onStateChange((phase, to) => {
     diag(phase === "start" ? `화면 전환 시작 ${to}` : `화면 전환 끝 ${currentState().name}`)
+    try {
+      if (phase === "start") {
+        const from = activeView()?.getAttribute("ui-view") ?? ""
+        previews.start(from, to, stateTitle(to) || "목록")
+      } else if (pendingTarget && pendingTarget !== currentState().name) previews.stop()
+    } catch {
+      previews.clear()
+    }
     pendingTarget = phase === "start" ? to : null
     // 전환 중 표시: 틀 밖 화면 사이에서 옛 화면이 사라지고 새 화면이 오기 전에도 자리표시를 보인다(skeleton.ts).
     if (phase === "start") html.setAttribute("data-whui-switching", "")
@@ -656,14 +750,23 @@ function hookStateEvents() {
         /* 다음 평가에서 다시 본다 */
       }
     }
-    scheduleEvaluate()
+    scheduleEvaluate(phase === "end")
   })
 }
 
 function evaluateFrame(starting = false) {
   if (!frameEnabled()) {
-    if (frame || html.hasAttribute("data-whui-frame")) teardownFrame()
+    if (frame || parked.size || html.hasAttribute("data-whui-frame")) teardownFrame()
     return
+  }
+  const account = workTabKey()
+  if (owner !== account) {
+    teardownFrame()
+    owner = account
+  }
+  for (const [state, item] of parked) {
+    if (showOriginal || !item.view?.isConnected || !item.grid?.gridEl.isConnected ||
+        item.grid.isEditMode()) discard(state)
   }
   // 막힌 전환(권한 등)은 transition이 곧 비므로 기다리던 화면을 잊는다.
   if (pendingTarget && !starting && !transitioning()) {
@@ -678,13 +781,15 @@ function evaluateFrame(starting = false) {
     // 틀 화면이 아닌 곳으로 가는 중: 그 화면이 나올 때까지 자리표시로 덮어 둔다.
     if (frame && vState !== target) {
       if (frame.state !== target) {
-        releaseFrame(frame)
+        parkFrame(frame)
         setFrame(freshFrame(target))
       }
       html.setAttribute("data-whui-frame", "on")
       return
     }
-    if (frame || html.hasAttribute("data-whui-frame")) teardownFrame()
+    parkFrame(frame)
+    setFrame(null)
+    html.removeAttribute("data-whui-frame")
     return
   }
   if (!ensureFrameHost()) return
@@ -692,7 +797,7 @@ function evaluateFrame(starting = false) {
   let f: FrameState
   if (frame && frame.state === target) f = frame
   else {
-    releaseFrame(frame)
+    parkFrame(frame, target)
     f = freshFrame(target)
   }
   const v = view && vState === target ? view : null
@@ -713,9 +818,18 @@ function evaluateFrame(starting = false) {
   if (v) {
     // 국내/해외처럼 한 화면에 표가 둘이면 보이는 쪽.
     const w = wrappersIn(v).find((x) => !x.closest(".ng-hide, [hidden]")) ?? null
-    if (f.grid && f.wrapper !== w) {
+    if (f.grid && (f.wrapper !== w || !f.grid.gridEl.isConnected)) {
       releaseGrid(f)
       f = { ...f, grid: null, wrapper: null }
+    }
+    const saved = parked.get(target)
+    if (saved && w && !f.grid) {
+      if (saved.view === v && saved.wrapper === w && saved.grid?.stillAttached()) {
+        parked.delete(target)
+        saved.grid.refreshVersion()
+        f = { ...f, grid: saved.grid, gridKey: saved.gridKey, wrapper: w }
+        diag(`틀: 표 재사용 ${target}`)
+      } else discard(target)
     }
     if (w && !f.grid) {
       const r = ErpGrid.attach(w)
@@ -723,8 +837,6 @@ function evaluateFrame(starting = false) {
         diag(`틀: 표 붙임 ${target}`)
         classify(r.grid, w)
         f = { ...f, grid: r.grid, wrapper: w, gridKey: ++keySeq }
-        // ERP가 (보이지 않는) 표 높이를 다시 재게 한다.
-        window.setTimeout(() => window.dispatchEvent(new Event("resize")), 50)
       }
     }
   }
@@ -740,7 +852,10 @@ function evaluateFrame(starting = false) {
       else tb.setAttribute("data-whui-toolbar", "hidden")
     }
   }
-  if (f.original !== original) f = { ...f, original }
+  if (f.original !== original) {
+    f = { ...f, original }
+    if (original) scheduleShellResize()
+  }
   html.setAttribute("data-whui-frame", original ? "original" : "on")
   setFrame(f)
 }
@@ -775,11 +890,9 @@ function bindingProblem(): string {
 function rebuildAll(reason: string) {
   diag(`새로 붙임: ${reason}`)
   try {
-    if (frame) {
-      const state = frame.state
-      releaseFrame(frame)
-      setFrame(freshFrame(state))
-    }
+    const state = frame?.state
+    teardownFrame()
+    if (state) setFrame(freshFrame(state))
     for (const m of [...mounts.values()]) unmount(m)
     headers.forEach(unmountHeader)
   } catch (e) {

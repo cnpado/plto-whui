@@ -5,10 +5,10 @@
  * - 안은 위(주문 정보)·아래(메모) 두 칸으로 나누고 사이 선을 끌어 비율을 바꾼다.
  * - 위 칸은 ERP 왼쪽 「요약」 탭(leftContentSummary)과 같은 데이터·구성: 같은 묶음 상품별(이미지·상품명·옵션·수량·SKU·쇼핑몰·주문번호…),
  *   그다음 주문 한 번 값(주문자·수령자·주소·금액·택배). 주문금액은 ERP와 같은 권한 조건으로만 보인다. 상태 배지는 표 셀 렌더러로 그린다.
- * - 메모는 ERP 메모 서비스에서 읽기만 한다.
+ * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ExternalLink, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -264,56 +264,75 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
 
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: ErpMemo[] }
 
-function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
+type MemoDraft = { text: string; posting?: boolean; error?: string }
+type MemoProps = { grid: ErpGrid; row: ErpRow }
+
+// 주문을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
+export function Memos({ grid, row }: MemoProps) {
+  const [drafts, setDrafts] = useState(new Map<string, MemoDraft>())
+  const id = String(row.entity.uniq)
+  function update(value: MemoDraft) {
+    setDrafts(previous => {
+      const next = new Map(previous)
+      if (value.text) next.set(id, value)
+      else next.delete(id)
+      return next
+    })
+  }
+  return <OrderMemos key={id} grid={grid} row={row} entry={drafts.get(id)} update={update} />
+}
+
+function OrderMemos({ grid, row, entry, update }: MemoProps & {
+  entry?: MemoDraft
+  update: (value: MemoDraft) => void
+}) {
   const uniq = row.entity.uniq
   // 메모가 추가·완료되면 ERP가 행을 다시 불러오며 memo_yn·memo_complete_yn이 바뀐다. 그때 다시 읽는다.
   const sig = `${String(uniq)}:${String(row.entity.memo_yn)}:${String(row.entity.memo_complete_yn)}`
   const [state, setState] = useState<MemoState>({ status: "idle" })
   const [nonce, setNonce] = useState(0)
+  const { text: draft = "", posting = false, error: postError } = entry ?? {}
+  const order = txt(row.entity.shop_ord_no)
+  const product = txt(row.entity.shop_sale_name)
 
   useEffect(() => {
-    if (uniq == null) return
+    if (uniq == null || posting) return
     let alive = true
     setState({ status: "loading" })
     grid
       .loadMemos(uniq)
-      .then((memos) => alive && setState({ status: "done", memos: [...memos].sort((a, b) => b.created.localeCompare(a.created)) }))
+      .then((memos) => alive && setState({ status: "done", memos: [...memos].sort((a, b) =>
+        Number(a.status === "완료") - Number(b.status === "완료") || b.created.localeCompare(a.created)) }))
       .catch((e: unknown) => alive && setState({ status: "error", message: e instanceof Error ? e.message : String(e) }))
     return () => {
       alive = false
     }
-  }, [grid, sig, nonce]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grid, sig, nonce, posting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
   const memoTab = isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
-  const [draft, setDraft] = useState("")
-  const [posting, setPosting] = useState(false)
-  const [postError, setPostError] = useState<string | null>(null)
   const post = async () => {
-    if (!draft.trim() || posting) return
-    setPosting(true)
-    setPostError(null)
+    if (uniq == null || !draft.trim() || posting) return
+    update({ text: draft, posting: true })
     try {
       await grid.addMemo(uniq, draft)
-      setDraft("")
-      setNonce((n) => n + 1)
+      update({ text: "" })
     } catch (e) {
-      setPostError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setPosting(false)
+      update({ text: draft, error: e instanceof Error ? e.message : String(e) })
     }
   }
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
 
-  // 메모 칸: 제목 줄은 고정, 아래(쓰기·목록)만 스크롤한다.
   return (
-    <section className="flex h-full flex-col" aria-label="메모">
-      <div className="flex h-10 shrink-0 items-center gap-2 px-4">
-        <h3 className="text-label font-semibold text-muted-foreground">
-          {state.status === "done" ? `메모 ${state.memos.length}${open ? ` · 미완료 ${open}` : ""}` : "메모"}
+    <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label="주문 메모">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
+        <h3 className="text-body font-semibold">
+          주문 메모 {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>
+        {open > 0 && <span className="rounded bg-danger-bg px-1.5 py-0.5 text-caption font-medium text-danger-fg">미완료 {open}</span>}
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="다시 불러오기" onClick={() => setNonce((n) => n + 1)}>
+          <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
+            disabled={state.status === "loading"} onClick={() => setNonce((n) => n + 1)}>
             <RefreshCw className={cn(state.status === "loading" && "animate-spin")} />
           </Button>
           {memoTab && (
@@ -323,76 +342,81 @@ function Memos({ grid, row }: { grid: ErpGrid; row: ErpRow }) {
           )}
         </div>
       </div>
-      {/* 아래 여백: 화면 오른쪽 아래 고정 버튼(AI 채팅·채널톡)에 가리지 않게 */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-16">
-      <form
-        className="mb-2.5"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void post()
-        }}
-      >
-        <Textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              void post()
-            }
-          }}
-          rows={draft.includes("\n") ? 4 : 2}
-          placeholder="새 메모 (Ctrl+Enter로 등록)"
-          disabled={posting}
-          className="block min-h-0 resize-y text-table"
-        />
-        <div className="mt-1.5 flex items-center gap-2">
-          {postError ? <span className="text-caption text-destructive">{postError}</span> : <span className="text-caption text-muted-foreground">등록하면 이 주문의 메모가 「미완료」가 됩니다.</span>}
-          <Button type="submit" size="sm" className="ml-auto" disabled={!draft.trim() || posting}>
+      <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
+        {state.status === "loading" && <p className="py-3 text-label text-muted-foreground">메모를 불러오는 중…</p>}
+        {state.status === "error" && <p role="alert" className="py-3 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</p>}
+        {state.status === "done" && (state.memos.length === 0 ? (
+          <p className="grid h-full place-items-center text-label text-muted-foreground">등록된 메모가 없습니다.</p>
+        ) : (
+          <ol className="divide-y">
+            {state.memos.map((m) => {
+              const done = m.status === "완료"
+              return (
+                <li key={m.no} className="py-3">
+                  <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                    <span className={cn("size-2 shrink-0 rounded-full", done ? "bg-warning" : "bg-danger")} />
+                    <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
+                    <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
+                    <span className={cn("ml-auto shrink-0", !done && "text-danger-fg")}>{m.status || "미완료"}</span>
+                  </div>
+                  <p className={cn("mt-1 pl-3.5 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
+                    {htmlToText(m.content)}
+                  </p>
+                </li>
+              )
+            })}
+          </ol>
+        ))}
+      </div>
+      {/* 우측 하단의 ERP 플로팅 버튼과 등록 버튼이 겹치지 않게 여백을 둔다. */}
+      <form className="shrink-0 border-t py-2 pr-16 pl-3" onSubmit={(e) => {
+        e.preventDefault()
+        void post()
+      }}>
+        {order && <div className="mb-1 flex items-center gap-2 text-caption text-muted-foreground" title={[order, product].filter(Boolean).join(" · ")}>
+          <span className="truncate tabular-nums">주문 {order}</span>
+          {draft && !posting && <span className="ml-auto shrink-0 text-brand">작성 중</span>}
+        </div>}
+        <div className="flex items-end gap-2">
+          <Textarea
+            aria-label="새 주문 메모"
+            value={draft}
+            onChange={(e) => update({ text: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                void post()
+              }
+            }}
+            rows={1}
+            placeholder="메모 작성 (Ctrl+Enter)"
+            disabled={posting || uniq == null}
+            className="max-h-20 min-h-9 flex-1 field-sizing-content text-table"
+          />
+          <Button type="submit" size="sm" className="mb-0.5" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
             {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
           </Button>
         </div>
+        {postError && <p role="alert" className="mt-1 max-h-12 overflow-auto text-caption text-destructive">{postError}</p>}
       </form>
-      {state.status === "loading" && (
-        <div className="flex items-center gap-1.5 py-2 text-label text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> 불러오는 중
-        </div>
-      )}
-      {state.status === "error" && <div className="py-2 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</div>}
-      {state.status === "done" && state.memos.length === 0 && <div className="py-2 text-label text-muted-foreground">메모가 없습니다.</div>}
-      {state.status === "done" && state.memos.length > 0 && (
-        <ol className="flex flex-col gap-2">
-          {state.memos.map((m) => {
-            const done = m.status === "완료"
-            return (
-              <li key={m.no} className={cn("rounded-md border px-2.5 py-2", done ? "bg-muted/60" : "border-warning-line bg-warning-bg/60")}>
-                <div className="mb-1 flex items-center gap-1.5 text-caption text-muted-foreground">
-                  <span className="font-medium text-foreground">{m.author || "알 수 없음"}</span>
-                  <span className="tabular-nums">{m.created.slice(0, 16)}</span>
-                  <Badge
-                    variant="secondary"
-                    className={cn(
-                      "ml-auto h-[18px] rounded px-1.5 text-caption font-medium",
-                      done ? "bg-neutral-fill text-neutral-fg" : "bg-warning-fill text-warning-fg",
-                    )}
-                  >
-                    {m.status || "등록"}
-                  </Badge>
-                </div>
-                <p className={cn("text-table whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>{htmlToText(m.content)}</p>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-      </div>
     </section>
   )
 }
 
 
 
+function observeHeight(notify: () => void) {
+  window.addEventListener("resize", notify)
+  return () => window.removeEventListener("resize", notify)
+}
+
+function detailMode() {
+  return window.innerHeight < 650 ? "tabs" : window.innerHeight < 800 ? "compact" : "normal"
+}
+
 export function DetailPanel({
+  section,
+  onSection,
   grid,
   store,
   uniq,
@@ -403,6 +427,8 @@ export function DetailPanel({
   store: EditStore
   uniq: string | null
   fallback: ErpRow | null
+  section: "info" | "memo"
+  onSection: (section: "info" | "memo") => void
   /** 패널 접기(작업 영역의 Resizable 칸을 접는다) */
   onCollapse: () => void
 }) {
@@ -419,6 +445,8 @@ export function DetailPanel({
   }
   // ERP digest마다 다시 그려 최신 행 값을 보인다.
   useSyncExternalStore(grid.subscribe, grid.getVersion)
+  const mode = useSyncExternalStore(observeHeight, detailMode)
+  const tabs = mode === "tabs"
   const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
   const rows = grid.snapshot().rows
@@ -426,7 +454,6 @@ export function DetailPanel({
   const row = fresh ?? fallback
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
   const stale = !!row && !fresh
-  const detail = row ? grid.findAction(row, /showDetail\(/) : null
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
   const bundleNo = row ? txt(row.entity.bundle_no) : ""
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
@@ -434,18 +461,27 @@ export function DetailPanel({
   return (
     <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-        <span className="font-semibold">주문 상세</span>
+        {tabs && row ? (
+          <div role="group" aria-label="상세 보기 선택" className="flex min-w-0 flex-1 gap-1">
+            {(["info", "memo"] as const).map(id => (
+              <button key={id} type="button" aria-label={id === "info" ? "주문 정보" : "메모"} aria-pressed={section === id} onClick={() => onSection(id)}
+                className={cn("flex h-8 flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-md text-label font-medium",
+                  section === id ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-field-hover")}>
+                {id === "info" ? "주문 정보" : "메모"}
+                {id === "memo" && Number(row.entity.memo_yn) > 0 && (
+                  <span role="img" aria-label={Number(row.entity.memo_complete_yn) > 0 ? "모두 완료" : "미완료"}
+                    className={cn("size-2 rounded-full", Number(row.entity.memo_complete_yn) > 0 ? "bg-warning" : "bg-danger")} />
+                )}
+              </button>
+            ))}
+          </div>
+        ) : <span className="font-semibold">주문 상세</span>}
         {stale && (
           <Badge variant="secondary" className="h-5 rounded bg-warning-fill px-1.5 text-caption text-warning-fg">
             이 페이지에 없음
           </Badge>
         )}
         <div className="ml-auto flex items-center gap-1">
-          {row && detail && (
-            <Button variant="outline" size="sm" onClick={(e) => grid.run(detail, row, e.nativeEvent)}>
-              <ExternalLink /> ERP 상세
-            </Button>
-          )}
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="패널 접기" onClick={onCollapse}>
             <PanelRightClose />
           </Button>
@@ -459,8 +495,11 @@ export function DetailPanel({
         </div>
       ) : (
         // 위: 주문 정보 / 아래: 메모. 사이 선을 끌어 나눈다(나눈 비율은 기억).
-        <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged} className="min-h-0 flex-1">
-          <ResizablePanel id="info" defaultSize="60" minSize={120}>
+        <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={mode === "normal" ? split.onLayoutChanged : undefined} className={cn("min-h-0 flex-1",
+            tabs && "[&>[data-panel]]:flex-1!",
+            tabs && (section === "info" ? "[&>#memo]:hidden!" : "[&>#info]:hidden!")
+          )}>
+          <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
               <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-2 empty:hidden">
@@ -483,9 +522,9 @@ export function DetailPanel({
               </SectionBlock>
             </div>
           </ResizablePanel>
-          <ResizableHandle />
-          <ResizablePanel id="memo" defaultSize="40" minSize={140}>
-            <Memos key={String(row.entity.uniq)} grid={grid} row={row} />
+          <ResizableHandle className={tabs ? "hidden!" : undefined} />
+          <ResizablePanel id="memo" defaultSize={mode === "compact" ? "50" : "40"} minSize={mode === "compact" ? 210 : 180}>
+            <Memos key={grid.gridEl.id} grid={grid} row={row} />
           </ResizablePanel>
         </ResizablePanelGroup>
       )}

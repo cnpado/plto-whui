@@ -11,14 +11,16 @@ import { DATE_PRESETS, type ErpSearch } from "@/bridge/erp-search"
 const noop = () => () => {}
 const zero = () => 0
 
-export function EmptyState({ search, loading }: { search: ErpSearch | null; loading: boolean }) {
+export function EmptyState({ search, loading, subject = "주문이" }: { search: ErpSearch | null; loading: boolean; subject?: string }) {
   useSyncExternalStore(search?.subscribe ?? noop, search?.getVersion ?? zero)
   if (loading) return <div className="text-muted-foreground">불러오는 중…</div>
 
+  let expand = false
   const conditions: string[] = []
   if (search) {
     const s = search.snapshot()
     if (s.hasDate) {
+      expand = s.form.selectDate !== "ALL"
       const type = s.dateTypes.find((o) => o.value === s.form.date_type)?.label
       const preset = DATE_PRESETS.find((p) => p.key === s.form.selectDate)?.label
       const range = s.form.sdate && s.form.edate ? `${s.form.sdate} ~ ${s.form.edate}` : ""
@@ -39,7 +41,7 @@ export function EmptyState({ search, loading }: { search: ErpSearch | null; load
   return (
     <div className="flex flex-col items-center gap-2 text-muted-foreground">
       <SearchX className="size-6 text-subtle-foreground" />
-      <p className="text-foreground">조건에 맞는 주문이 없습니다.</p>
+      <p className="text-foreground">조건에 맞는 {subject} 없습니다.</p>
       {conditions.length > 0 && (
         <p className="flex max-w-xl flex-wrap justify-center gap-x-2 gap-y-1 text-label">
           {conditions.map((c) => (
@@ -48,6 +50,9 @@ export function EmptyState({ search, loading }: { search: ErpSearch | null; load
             </span>
           ))}
         </p>
+      )}
+      {search && expand && (
+        <Button variant="outline" size="sm" onClick={() => search.preset("ALL")}>전체 기간으로 다시 검색</Button>
       )}
       {search && (
         <Button variant="outline" size="sm" className="mt-1" onClick={() => search.reset()}>

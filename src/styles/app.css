@@ -250,3 +250,40 @@
     -webkit-font-smoothing: antialiased !important;
   }
 }
+
+/* 업무 탭 한정. 핀만 짧게 튀어 오르고 숫자는 반동 없이 돌아온다. */
+.work-tab-slot {
+  --tab-pop: 125ms cubic-bezier(.16,1.12,.32,1.32) 15ms;
+  --tab-exit: 65ms cubic-bezier(.4,0,1,1);
+}
+.work-tab-count, .work-tab-pin {
+  transform-origin: center;
+  transition: transform var(--swap), opacity 65ms ease-out;
+}
+.work-tab-count {
+  --swap: 95ms cubic-bezier(.2,.8,.3,1) 15ms;
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: -.025em;
+  font-size: 11px;
+}
+.work-tab-pin {
+  --swap: var(--tab-exit);
+  transform: scale(.68);
+  opacity: 0;
+  pointer-events: none;
+}
+[data-tab-id].group:is(:hover, :has(:focus-visible)) .work-tab-count {
+  --swap: var(--tab-exit);
+  transform: scale(.82);
+  opacity: 0;
+}
+[data-tab-id].group:is(:hover, :has(:focus-visible)) .work-tab-pin {
+  --swap: var(--tab-pop);
+  transform: scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-tab-count, .work-tab-pin { transition: none; }
+}

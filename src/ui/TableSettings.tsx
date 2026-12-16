@@ -1,6 +1,6 @@
 /*
  * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
- * 강조·배지 값은 바로 적용·저장한다(lib/table-settings). 노출 항목은 ERP 설정 창을 연다(ERP가 저장한다).
+ * 강조·배지 값은 바로 적용·저장한다(lib/table-settings). 주문은 공통 열 설정을 사용하고 나머지는 ERP 설정 창을 연다.
  */
 import { useState, type ReactNode } from "react"
 import { ChevronRight, Columns3, Plus, Settings2, X } from "lucide-react"
@@ -61,7 +61,7 @@ function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => 
   )
 }
 
-export function TableSettingsButton({ columnSetting }: { columnSetting?: ToolGroup | null }) {
+export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutSettings?: ReactNode; columnSetting?: ToolGroup | null }) {
   const s = useTableSettings()
   const [draft, setDraft] = useState("")
   const [open, setOpen] = useState(false)
@@ -77,15 +77,16 @@ export function TableSettingsButton({ columnSetting }: { columnSetting?: ToolGro
           <Settings2 />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0 text-table text-foreground" {...popoverStop}>
+      <PopoverContent align="end" className={cn("max-h-[85vh] max-w-[95vw] overflow-y-auto p-0 text-table text-foreground", layoutSettings ? "w-96" : "w-80")} {...popoverStop}>
         <div className="flex h-10 items-center justify-between border-b px-3">
           <p className="text-label font-semibold">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
-            기본값
+            {layoutSettings ? "강조·배지 초기화" : "기본값"}
           </Button>
         </div>
         <div className="flex flex-col gap-3 p-3">
-          {columnSetting && (
+          {layoutSettings}
+          {!layoutSettings && columnSetting && (
             <>
               <ColumnSettingRows group={columnSetting} onDone={() => setOpen(false)} />
               <div className="-mx-3 border-t" />

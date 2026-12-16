@@ -5,9 +5,7 @@
  * - 여러 개 고르기(쇼핑몰): 체크박스로 고르고 「적용」. 항목에 마우스를 올리면 나오는 「이것만」은 바로 검색한다.
  * - 하나 고르기(배송처·매칭 여부 등): 누르면 바로 검색한다.
  * - 쇼핑몰: 하나는 ERP 상세검색 쇼핑몰 칸, 둘 이상은 멀티검색 칸에 넣는다(erp-search).
- *   결과가 한 페이지에 다 들어오면 여러 개 고르기 + 건수(0건은 흐리게, 맨 아래로).
- *   한 페이지를 넘으면 건수를 셀 수 없으므로 하나 고르기 검색(고르면 지금 기간·조건에 그 쇼핑몰로 바로 검색)으로 바뀐다.
- *   어느 쪽인지는 쇼핑몰 필터를 걸기 전 결과로 정한다(OrderTable).
+ *   건수는 쇼핑몰 조건을 제외한 전체 검색 결과 기준이다.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Funnel, Plus, Search, X } from "lucide-react"
@@ -17,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { ErpSearch, type FilterOption, type HeaderFilter } from "@/bridge/erp-search"
+import type { ShopCounts } from "@/bridge/shop-counts"
 import { corpGroups, pickedCorps, type CorpGroup } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
 
@@ -42,11 +41,9 @@ export function useHeaderFilters(search: ErpSearch | null): HeaderFilter[] {
   return useMemo(() => search?.filters() ?? [], [search, version])
 }
 
-/** 쇼핑몰 건수: 고를 값 → 불러온 행 수. exact가 아니면 이 페이지 기준. */
 export interface FilterCounts {
-  byValue: Map<string, number>
-  rows: number
-  exact: boolean
+  ready?: ShopCounts
+  load?: (signal: AbortSignal, progress: (counts: ShopCounts) => void) => Promise<ShopCounts>
 }
 
 // 창 안의 키·마우스가 표(칸 이동·행 선택·머리칸 끌기)로 올라가지 않게 막는다. 창은 포털이지만 React 이벤트는 부모로 전달된다.
@@ -91,15 +88,44 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
 }
 
 /** 거를 값을 고르는 창의 내용(머리칸·칩·필터 추가가 같이 쓴다). */
-function FilterPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void; onClose: () => void }) {
+function FilterPanel({ filter, counts: source, onApply, onClose }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void; onClose: () => void }) {
+  const [loaded, setLoaded] = useState<{ source: FilterCounts; result?: ShopCounts }>()
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!source?.load || source.ready) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const update = (result: ShopCounts) => {
+      if (!signal.aborted) setLoaded({ source, result })
+    }
+    source.load(signal, update).then(update, () => {
+      if (signal.aborted) return
+      controller.abort()
+      setLoaded({ source })
+    })
+    return () => controller.abort()
+  }, [source, attempt])
+  const counts = source?.ready ?? (loaded && loaded.source === source ? loaded.result : undefined)
   const apply = (v: string[]) => {
     onApply(v)
     onClose()
   }
-  return filter.multi ? <MultiPanel filter={filter} counts={counts} onApply={apply} onClose={onClose} /> : <SinglePanel filter={filter} onApply={apply} />
+  return <>
+    {source && !source.ready && (
+      <div className="flex items-center justify-between border-b px-3 py-1.5 text-caption text-muted-foreground" role="status">
+        {loaded?.source === source && !counts ? <>
+          건수를 불러오지 못했습니다.
+          <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 시도</Button>
+        </> : "전체 주문 집계 중…"}
+      </div>
+    )}
+    {filter.multi
+      ? <MultiPanel filter={filter} counts={counts} onApply={apply} onClose={onClose} />
+      : <SinglePanel filter={filter} counts={counts} onApply={apply} />}
+  </>
 }
 
-function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (values: string[]) => void }) {
+function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts?: ShopCounts; onApply: (values: string[]) => void }) {
   const cur = filter.selected[0] ?? ""
   const [q, setQ] = useState("")
   const k = q.trim().toLowerCase()
@@ -125,6 +151,7 @@ function SinglePanel({ filter, onApply }: { filter: HeaderFilter; onApply: (valu
             {cur === o.value && <span className="size-2 rounded-full bg-primary" />}
           </span>
           <OptionLabel option={o} />
+          {counts && <span className="ml-auto tabular-nums">{(o.value ? counts.byValue.get(o.value) : counts.rows)?.toLocaleString() ?? "…"}</span>}
         </button>
       ))}
     </div>
@@ -170,15 +197,15 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   )
 }
 
-function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void; onClose: () => void }) {
+function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter; counts?: ShopCounts; onApply: (values: string[]) => void; onClose: () => void }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(filter.selected))
   const [q, setQ] = useState("")
-  // 건수가 정확할 때(결과가 한 페이지에 다 들어올 때) 0건인 값은 고를 수 없게 하고 맨 아래로 내린다.
-  const isEmpty = (v: string) => !!counts?.exact && !counts.byValue.get(v)
+  const isEmpty = (v: string) => counts?.byValue.get(v) === 0
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase()
     const list = k ? filter.options.filter((o) => optionText(o).toLowerCase().includes(k)) : filter.options
-    return counts?.exact ? [...list.filter((o) => counts.byValue.get(o.value)), ...list.filter((o) => !counts.byValue.get(o.value))] : list
+    if (!counts || counts.byValue.size < filter.options.length) return list
+    return [...list.filter(o => counts.byValue.get(o.value)), ...list.filter(o => !counts.byValue.get(o.value))]
   }, [filter.options, q, counts])
   const pickable = shown.filter((o) => !isEmpty(o.value) || picked.has(o.value))
   const all = pickable.length > 0 && pickable.every((o) => picked.has(o.value))
@@ -191,7 +218,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
       else n.add(v)
       return n
     })
-  const countOf = (v: string) => (counts ? (counts.byValue.get(v) ?? 0) : null)
+  const countOf = (v: string) => counts?.byValue.get(v)
   const groups = useMemo(() => corpGroups(shown), [shown])
 
   const renderOption = (o: FilterOption, inGroup: boolean) => {
@@ -222,7 +249,8 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
     const can = g.options.filter((o) => !isEmpty(o.value) || picked.has(o.value))
     const on = can.length > 0 && can.every((o) => picked.has(o.value))
     const part = !on && can.some((o) => picked.has(o.value))
-    const n = counts ? g.options.reduce((a, o) => a + (countOf(o.value) ?? 0), 0) : null
+    const n = counts && g.options.every(o => counts.byValue.has(o.value))
+      ? g.options.reduce((a, o) => a + (countOf(o.value) ?? 0), 0) : null
     return (
       <div className={cn("group/opt sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-popover px-2 font-medium", can.length ? "hover:bg-accent" : "text-subtle-foreground")}>
         <label className={cn("flex min-w-0 flex-1 items-center gap-2", can.length > 0 && "cursor-pointer")}>
@@ -281,9 +309,6 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <p className="px-2 py-3 text-center text-muted-foreground">찾는 항목이 없습니다.</p>}
       </div>
-      {counts && !counts.exact && (
-        <p className="border-t px-3 py-1.5 text-caption text-muted-foreground">건수는 이 페이지 {counts.rows.toLocaleString()}건 기준</p>
-      )}
       <div className="flex items-center gap-1.5 border-t p-2">
         <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>
           초기화

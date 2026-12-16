@@ -64,15 +64,17 @@ function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
 }
 
 export function TableToolbar({
+  layoutSettings,
   grid,
   snap,
   onShowOriginal,
   onOpenDetail,
   filters,
 }: {
+  layoutSettings?: ReactNode
   grid: ErpGrid
   snap: ErpSnapshot
-  onShowOriginal: () => void
+  onShowOriginal?: () => void
   /** 걸린 열 머리 필터 칩 */
   filters?: ReactNode
   /** 상세 패널이 접혀 있을 때만 준다. */
@@ -80,6 +82,7 @@ export function TableToolbar({
 }) {
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
+  const masters = snap.selectedMasters ?? 0
   const right = tb.right.filter((g) => !isColumnSetting(g))
   const columnSetting = tb.right.find(isColumnSetting) ?? null
 
@@ -87,10 +90,19 @@ export function TableToolbar({
     <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
       <p className="mr-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums">
         선택 <b className={cn("font-semibold", snap.selectedCount > 0 ? "text-brand" : "text-foreground")}>{snap.selectedCount.toLocaleString()}</b>
-        <span className="text-subtle-foreground">/</span>
-        <span>
-          <b className="font-semibold text-foreground">{snap.totalItems.toLocaleString()}</b>건
-        </span>
+        {masters > 0 ? (
+          <span>건 (마스터 {masters} · 쇼핑몰 {snap.selectedCount - masters})</span>
+        ) : (
+          <>
+            <span className="text-subtle-foreground">/</span>
+            <span><b className="font-semibold text-foreground">{snap.totalItems.toLocaleString()}</b>건</span>
+          </>
+        )}
+        {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
+        {snap.selectedCount > 0 && (
+          <button type="button" className="ml-1 cursor-pointer rounded px-1.5 py-1 text-label hover:bg-field-hover"
+            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</button>
+        )}
         {tb.bundle && (
           <span className="ml-1.5">
             합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{tb.bundle.selected}</b>
@@ -100,19 +112,21 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
-      {filters}
-      {tb.left.map((g) => (
+      {grid.serviceKind !== "inquiry" && filters}
+      {tb.left.filter(g => grid.serviceKind !== "inquiry" || snap.selectedCount > 0 ||
+        !["btn-confirm", "btn-answer", "btn-send", "btn-delete"].includes(g.el.id)).map((g) => (
         <ToolButton key={g.label} group={g} />
       ))}
+      {grid.serviceKind === "inquiry" && filters}
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         {right.map((g) => (
           <ToolButton key={g.label} group={g} align="end" />
         ))}
         {right.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
+        {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
-        </Button>
-        <TableSettingsButton columnSetting={columnSetting} />
+        </Button>}
+        <TableSettingsButton layoutSettings={layoutSettings} columnSetting={columnSetting} />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
             <PanelRightOpen />

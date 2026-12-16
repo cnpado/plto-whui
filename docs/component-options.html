@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>컴포넌트 모양 시안</title>
+<style>
+@font-face{font-family:'Pretendard Variable';font-weight:45 920;src:url(../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations')}
+:root{--h:32px;--hs:28px;
+  --bg:#fff;--fg:#18181b;--muted:#f4f4f5;--muted-fg:#71717a;--subtle:#a1a1aa;--border:#e4e4e7;--input:#d4d4d8;
+  --z100:#f4f4f5;--z200:#e4e4e7;--z300:#d4d4d8;--primary:#18181b;--brand:#3b82f6;--ring:#3b82f6;
+  --danger:#dc2626;--danger-bg:#fef2f2;--edited:#fef3c7;--warning:#f59e0b;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;color:var(--fg);background:#fafafa;font-size:13px;line-height:18px;-webkit-font-smoothing:antialiased;padding:28px 28px 60px}
+h1{font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.02em}
+.lead{color:var(--muted-fg);margin-top:4px;font-size:14px;line-height:20px}
+section{background:#fff;border:1px solid var(--border);border-radius:10px;margin-top:20px;padding:20px 24px 24px}
+section.rec{border-color:#18181b}
+.sh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sh h2{font-size:16px;line-height:24px;font-weight:700;letter-spacing:-.02em}
+.tag{font-size:11px;line-height:16px;font-weight:600;padding:1px 6px;border-radius:4px;background:#18181b;color:#fff}
+.sh p{color:var(--muted-fg);font-size:13px}
+.grid{display:grid;grid-template-columns:96px 1fr;gap:14px 16px;margin-top:18px;align-items:center}
+.k{color:var(--muted-fg);font-size:12px;line-height:16px;font-weight:500}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card{--h:32px;--hs:28px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px;width:340px;display:flex;flex-direction:column;gap:10px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f>span{font-size:12px;line-height:16px;color:var(--muted-fg)}
+.f>small{font-size:11px;line-height:16px;color:var(--muted-fg)}
+.f>small.err{color:var(--danger)}
+.cards{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* 공통: 버튼 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--h);padding:0 12px;border-radius:6px;font:500 14px/20px inherit;font-family:inherit;letter-spacing:-.01em;white-space:nowrap;cursor:pointer;border:1px solid transparent;background:none;color:var(--fg)}
+.btn.sm{height:var(--hs);padding:0 10px;font-size:13px}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.ghost{color:var(--fg)}
+.btn.ghost.hover{background:var(--muted)}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn .chev{width:14px;height:14px;color:var(--subtle)}
+
+/* 공통: 입력 계열 */
+.in{display:inline-flex;align-items:center;gap:8px;height:var(--h);padding:0 10px;border-radius:6px;font:400 14px/20px inherit;font-family:inherit;letter-spacing:-.01em;color:var(--fg);min-width:0}
+.in.ph{color:var(--subtle)}
+.in .chev{width:14px;height:14px;color:var(--muted-fg);margin-left:auto}
+.in.grow{flex:1;min-width:200px}
+.in.full{width:100%}
+.seg{display:inline-flex;align-items:center;height:var(--h);padding:3px;border-radius:6px;gap:2px}
+.seg b{font-weight:500;font-size:13px;line-height:18px;padding:0 10px;height:calc(var(--h) - 6px);display:inline-flex;align-items:center;border-radius:4px;color:var(--muted-fg)}
+.seg b.on{color:var(--fg);font-weight:600}
+.tabs{display:flex;gap:4px}
+.tabs b{display:inline-flex;align-items:center;gap:6px;height:var(--h);padding:0 12px;border-radius:6px;font-size:14px;font-weight:600;color:var(--muted-fg)}
+.tabs b i{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+.tabs b.on{background:var(--primary);color:#fff}
+.tabs b .w{color:#b45309}
+
+/* A: 면 = 고르고 적는 것, 선 = 누르는 것 */
+.A .in,.A .seg{background:var(--z100)}
+.A .in.hover{background:var(--z200)}
+.A .in.focus{background:#fff;outline:1px solid var(--ring);outline-offset:-1px;box-shadow:0 0 0 3px rgb(59 130 246/.2)}
+.A .in.edited{background:var(--edited)}
+.A .in.error{background:var(--danger-bg);outline:1px solid var(--danger);outline-offset:-1px}
+.A .in.dis{opacity:.5}
+.A .seg b.on{background:#fff;outline:1px solid var(--border);outline-offset:-1px}
+.A .btn.secondary{background:#fff;border-color:var(--border)}
+.A .btn.secondary.hover{background:var(--muted)}
+.A .alt .in,.A .alt .seg{background:var(--z200)}
+
+/* B: 선 중심 (shadcn 기본) */
+.B .in{background:#fff;border:1px solid var(--input);box-shadow:0 1px 2px rgb(0 0 0/.04)}
+.B .in.hover{border-color:var(--subtle)}
+.B .in.focus{border-color:var(--ring);box-shadow:0 0 0 3px rgb(59 130 246/.2)}
+.B .in.edited{background:var(--edited);border-color:var(--warning)}
+.B .in.error{background:var(--danger-bg);border-color:var(--danger)}
+.B .in.dis{background:var(--muted);opacity:.6}
+.B .seg{border:1px solid var(--input);background:#fff}
+.B .seg b.on{background:var(--muted)}
+.B .btn.secondary{background:#fff;border-color:var(--input);box-shadow:0 1px 2px rgb(0 0 0/.04)}
+.B .btn.secondary.hover{background:var(--muted)}
+
+/* C: 면 중심 (Figma 그대로) */
+.C .in,.C .seg{background:var(--z200)}
+.C .in.hover{background:var(--z300)}
+.C .in.focus{background:var(--z200);box-shadow:0 0 0 2px var(--ring)}
+.C .in.edited{background:var(--edited)}
+.C .in.error{background:var(--danger-bg);box-shadow:0 0 0 1px var(--danger)}
+.C .in.dis{opacity:.5}
+.C .seg b.on{background:#fff}
+.C .btn.secondary{background:var(--z200)}
+.C .btn.secondary.hover{background:var(--z300)}
+
+/* 메뉴 */
+.menu{background:#fff;border:1px solid var(--border);border-radius:8px;padding:4px;width:200px}
+.menu div{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:4px;font-size:14px;letter-spacing:-.01em}
+.menu div.hl{background:var(--muted)}
+.menu div .ck{margin-left:auto;color:var(--fg)}
+.menu hr{border:0;border-top:1px solid var(--border);margin:4px -4px}
+.menu .lb{height:24px;font-size:12px;color:var(--muted-fg)}
+
+table.pol{border-collapse:collapse;width:100%;margin-top:14px;font-size:13px}
+table.pol th,table.pol td{border-bottom:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+table.pol th{font-weight:600;color:var(--muted-fg);font-size:12px;background:#fafafa}
+ol.q{margin-top:10px;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:20px}
+</style>
+</head>
+<body>
+<h1>A안 확정 모양 · 머리말 높이 비교</h1>
+<p class="lead">면은 고르고 적는 것(zinc-100), 선은 누르는 것. 그림자 없음. 위는 32px, 아래는 같은 머리말을 36px로 그린 것입니다.</p>
+
+<section class="A rec"><div class="sh"><span class="tag">32px</span><h2>A안 · 컨트롤 높이 32px (작은 것 28px)</h2><p>입력칸·선택·기간은 zinc-100 면, 보조 버튼은 흰 면 + 테두리. 그림자 없음.</p></div>
+  <div class="grid">
+    <div class="k">검색 줄</div>
+    <div class="row"><span class="in">전체<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in">부분일치<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in grow ph">검색어 입력</span><button class="btn primary"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>검색</button></div>
+    <div class="k">기간 줄</div>
+    <div class="row"><span class="in">주문 수집일<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in"><svg class="ico" viewBox="0 0 24 24" style="color:#71717a"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>2026.11.08 <span style="color:#a1a1aa">~</span> <svg class="ico" viewBox="0 0 24 24" style="color:#71717a"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>2026.12.08</span><span class="seg"><b>오늘</b><b>어제</b><b>1주</b><b class="on">1개월</b><b>3개월</b><b>1년</b><b>전체</b></span><span style="flex:1"></span><button class="btn ghost"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>상세검색</button><button class="btn ghost hover"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>조건 초기화</button></div>
+    <div class="k">상태 탭</div>
+    <div class="row"><span class="tabs"><b class="on">전체 <i>1</i></b><b>신규주문 <i>0</i></b><b>오늘수집 <i>0</i></b><b>주문보류 <i class="w">1</i></b></span><span class="seg"><b class="on">국내 1</b><b>해외 0</b></span></div>
+    <div class="k">버튼</div>
+    <div class="row"><button class="btn primary"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>주문수집</button><button class="btn secondary"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>직접입력<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button class="btn secondary hover"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7l3-2.7M21 21v-5h-5"/></svg>주문 동기화 <span style="font-size:11px;color:#71717a">(마우스 올림)</span></button><button class="btn ghost">낮은 버튼</button><button class="btn secondary" disabled>비활성</button><button class="btn secondary sm">작은 버튼 28</button></div>
+    <div class="k">편집 창</div>
+    <div class="cards">
+      <div class="card">
+        <label class="f"><span>쇼핑몰 상품명 *</span><span class="in full">로지텍 MK200</span></label>
+        <label class="f"><span>옵션 (포커스)</span><span class="in full focus">블랙 / 한글 각인</span></label>
+        <label class="f"><span>휴대폰 (고친 값)</span><span class="in full edited">010-0000-0000</span><small>원래: 010-1111-1111</small></label>
+        <label class="f"><span>주소 (오류)</span><span class="in full error">서울시 ㅁㅁ구 #12</span><small class="err">쓸 수 없는 글자: #</small></label>
+        <label class="f"><span>우편번호 (비활성)</span><span class="in full dis">04524</span></label>
+        <div class="row" style="justify-content:flex-end"><button class="btn ghost sm">취소</button><button class="btn primary sm">적용</button></div>
+      </div>
+      <div class="card" style="width:300px">
+        <span class="f"><span>메모 입력</span></span>
+        <span class="in full ph" style="height:72px;align-items:flex-start;padding-top:8px">메모를 입력하세요 (Ctrl+Enter 등록)</span>
+        <div class="row" style="justify-content:flex-end"><button class="btn primary sm">등록</button></div>
+      </div>
+    </div>
+    
+  </div></section>
+<section class="A" style="--h:36px;--hs:32px"><div class="sh"><span class="tag">36px</span><h2>A안 · 컨트롤 높이 36px (Figma)</h2><p>같은 머리말을 36px로. 편집 창 등 창 안 컨트롤은 이 경우에도 32px로 둡니다.</p></div>
+  <div class="grid">
+    <div class="k">검색 줄</div>
+    <div class="row"><span class="in">전체<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in">부분일치<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in grow ph">검색어 입력</span><button class="btn primary"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>검색</button></div>
+    <div class="k">기간 줄</div>
+    <div class="row"><span class="in">주문 수집일<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span><span class="in"><svg class="ico" viewBox="0 0 24 24" style="color:#71717a"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>2026.11.08 <span style="color:#a1a1aa">~</span> <svg class="ico" viewBox="0 0 24 24" style="color:#71717a"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>2026.12.08</span><span class="seg"><b>오늘</b><b>어제</b><b>1주</b><b class="on">1개월</b><b>3개월</b><b>1년</b><b>전체</b></span><span style="flex:1"></span><button class="btn ghost"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>상세검색</button><button class="btn ghost hover"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>조건 초기화</button></div>
+    <div class="k">상태 탭</div>
+    <div class="row"><span class="tabs"><b class="on">전체 <i>1</i></b><b>신규주문 <i>0</i></b><b>오늘수집 <i>0</i></b><b>주문보류 <i class="w">1</i></b></span><span class="seg"><b class="on">국내 1</b><b>해외 0</b></span></div>
+    <div class="k">버튼</div>
+    <div class="row"><button class="btn primary"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>주문수집</button><button class="btn secondary"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>직접입력<svg class="ico chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button class="btn secondary hover"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15-6.7L3 8M3 3v5h5M3 12a9 9 0 0 0 15 6.7l3-2.7M21 21v-5h-5"/></svg>주문 동기화 <span style="font-size:11px;color:#71717a">(마우스 올림)</span></button><button class="btn ghost">낮은 버튼</button><button class="btn secondary" disabled>비활성</button><button class="btn secondary sm">작은 버튼 28</button></div>
+    <div class="k">편집 창</div>
+    <div class="cards">
+      <div class="card">
+        <label class="f"><span>쇼핑몰 상품명 *</span><span class="in full">로지텍 MK200</span></label>
+        <label class="f"><span>옵션 (포커스)</span><span class="in full focus">블랙 / 한글 각인</span></label>
+        <label class="f"><span>휴대폰 (고친 값)</span><span class="in full edited">010-0000-0000</span><small>원래: 010-1111-1111</small></label>
+        <label class="f"><span>주소 (오류)</span><span class="in full error">서울시 ㅁㅁ구 #12</span><small class="err">쓸 수 없는 글자: #</small></label>
+        <label class="f"><span>우편번호 (비활성)</span><span class="in full dis">04524</span></label>
+        <div class="row" style="justify-content:flex-end"><button class="btn ghost sm">취소</button><button class="btn primary sm">적용</button></div>
+      </div>
+      <div class="card" style="width:300px">
+        <span class="f"><span>메모 입력</span></span>
+        <span class="in full ph" style="height:72px;align-items:flex-start;padding-top:8px">메모를 입력하세요 (Ctrl+Enter 등록)</span>
+        <div class="row" style="justify-content:flex-end"><button class="btn primary sm">등록</button></div>
+      </div>
+    </div>
+    
+  </div></section>
+
+<section>
+  <div class="sh"><h2>공통: 펼친 메뉴</h2><p>세 안 모두 같음. 흰 면 + 테두리 + 그림자, 항목 32px, 마우스 올림은 옅은 면.</p></div>
+  <div class="cards" style="margin-top:16px">
+    <div class="menu"><div class="lb">검색 항목</div><div>전체<span class="ck">✓</span></div><div class="hl">주문번호</div><div>수령자명</div><div>상품명</div></div>
+    <div class="menu"><div>파일로 직접입력</div><div class="hl">한 건씩 직접입력</div><hr><div style="color:var(--danger)">입력 기록 지우기</div></div>
+  </div>
+</section>
+
+
+</body>
+</html>

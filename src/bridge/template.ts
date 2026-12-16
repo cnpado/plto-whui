@@ -21,13 +21,14 @@ export type TNode = TText | TEl
 
 const KEEP_ATTRS = new Set(["ng-click", "ng-disabled", "ng-class", "ng-bind", "uib-tooltip", "tooltip-value", "src", "title"])
 const cache = new Map<string, TNode[]>()
-const parser = new DOMParser()
+let parser: DOMParser | undefined
+const parse = (html: string) => (parser ??= new DOMParser()).parseFromString(`<!doctype html><body>${html}</body>`, "text/html")
 
 export function parseTemplate(html: string): TNode[] {
   let nodes = cache.get(html)
   if (nodes) return nodes
   // 템플릿에는 HTML 엔터티로 이스케이프된 사용자 데이터가 들어 있다. 파서가 그대로 풀어 준다.
-  const doc = parser.parseFromString(`<!doctype html><body>${html}</body>`, "text/html")
+  const doc = parse(html)
   nodes = convert(doc.body.childNodes)
   if (cache.size > 40000) cache.clear()
   cache.set(html, nodes)
@@ -78,7 +79,7 @@ export function cleanText(v: string): string {
 export function htmlToText(html: string): string {
   if (!/[<&]/.test(html)) return html
   const withBreaks = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li)>/gi, "\n")
-  const doc = parser.parseFromString(`<!doctype html><body>${withBreaks}</body>`, "text/html")
+  const doc = parse(withBreaks)
   return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim()
 }
 
