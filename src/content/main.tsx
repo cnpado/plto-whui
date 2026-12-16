@@ -28,6 +28,8 @@ import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { OrderTable } from "@/ui/OrderTable"
 import { ProductSheet } from "@/ui/ProductSheet"
+import { ServiceSheet } from "@/ui/ServiceSheet"
+import { panelCss } from "@/styles/service-panel"
 import { DetailPanel } from "@/ui/DetailPanel"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
@@ -64,6 +66,7 @@ const SCREEN_STATUS: Record<string, string> = {
  * 나머지 화면은 지금처럼 ERP 화면마다 머리말·새 표를 붙인다.
  */
 const FRAME_STATES = new Set([
+  "main.work",
   ...PRODUCT_STATES,
   "main.order_shipment_payment_list",
   "main.order_shipment_order_list",
@@ -104,7 +107,8 @@ function ensureGlobalStyle() {
   position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
-${shellCss()}`
+${shellCss()}
+${panelCss}`
   document.head.appendChild(style)
 }
 
@@ -240,6 +244,9 @@ function Workspace({
   const [section, setSection] = useState<"info" | "memo">("info")
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl)
+  if (shell && frameEnabled() && grid.serviceKind) {
+    return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
+  }
   if (grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
     return <ProductSheet grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
   }

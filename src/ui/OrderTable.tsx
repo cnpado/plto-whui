@@ -995,7 +995,7 @@ export function OrderTable({
         tabIndex={0}
         role="grid"
         data-loading={String(snap.loading)}
-        aria-label={product ? "상품 표" : "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"}
+        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표" : "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)"}
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
@@ -1223,7 +1223,8 @@ export function OrderTable({
             </div>
           ) : (
             <div className="absolute inset-x-0 top-24 flex justify-center text-center">
-              <EmptyState search={search} loading={false} />
+              <EmptyState search={search} loading={false}
+                subject={grid.serviceKind === "work" ? "작업이" : grid.serviceKind === "inquiry" ? "문의가" : product ? "상품이" : grid.isOrderList ? "주문이" : "항목이"} />
             </div>
           ))}
       </div>

@@ -109,6 +109,38 @@ export class ErpGrid {
    * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 표에서 그 상태 배지는 회색으로 낮춘다.
    */
   isOrderList = false
+  get serviceKind() {
+    const state = this.wrapper.closest("[ui-view]")?.getAttribute("ui-view")
+    return state === "main.work" ? "work" : state === "main.order_customer_inquiry_list" ? "inquiry" : null
+  }
+
+  /** 행 포커스는 체크박스를 바꾸지 않고 원본 상세 처리기만 호출한다. */
+  showServiceRow(row: ErpRow) {
+    if (!this.stillAttached() || !this.grid.rows.includes(row) || row.visible === false ||
+        this.wrapper.closest(".ng-hide, [hidden]") || this.grid.appScope.gridDataLoading) return
+    const s = this.grid.appScope
+    const data = row.entity
+    if (this.serviceKind === "work") {
+      const id = String(data.id)
+      if (typeof s.detail === "function" && s.workData?.[s.tabIndex]?.[id])
+        this.apply(() => s.detail(data.id, data.worklog_job_no))
+    } else if (this.serviceKind === "inquiry" && data.inq_uniq != null && s.selectedInq?.inq_uniq !== data.inq_uniq) {
+      const selected = s.grid.methods.selectedData("all")
+      this.apply(() => s.$emit("OnSelectChangeBefore", {
+        id: this.wrapper.id, selectData: data, selectDataSelected: row.isSelected,
+        selectedCount: selected.length, selectedAll: false, selectedDatas: selected,
+      }))
+    }
+  }
+
+  /** 재조회 후 이전 문의의 저장 버튼이 남지 않도록 현재 목록에 속한 상세만 허용한다. */
+  serviceRow() {
+    const s = this.grid.appScope
+    const work = this.serviceKind === "work"
+    const key = work ? s.selectedJobId : s.selectedInq?.inq_uniq
+    if (key == null || s.gridDataLoading || !Array.isArray(this.grid.rows)) return null
+    return (this.grid.rows as ErpRow[]).find(r => r.visible !== false && String(work ? r.entity.id : r.entity.inq_uniq) === String(key)) ?? null
+  }
   get productQuery() {
     if (this.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") !== "main.online_product_list") return undefined
     return this.grid.appScope.$parent?.pageData

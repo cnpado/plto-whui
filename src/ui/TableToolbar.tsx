@@ -112,10 +112,12 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
-      {filters}
-      {tb.left.map((g) => (
+      {grid.serviceKind !== "inquiry" && filters}
+      {tb.left.filter(g => grid.serviceKind !== "inquiry" || snap.selectedCount > 0 ||
+        !["btn-confirm", "btn-answer", "btn-send", "btn-delete"].includes(g.el.id)).map((g) => (
         <ToolButton key={g.label} group={g} />
       ))}
+      {grid.serviceKind === "inquiry" && filters}
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         {right.map((g) => (
           <ToolButton key={g.label} group={g} align="end" />
