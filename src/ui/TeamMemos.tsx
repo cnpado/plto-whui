@@ -5,7 +5,7 @@ import { Input, Textarea } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { workTabKey } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { automaticOrder, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { automaticOrder, connectTeamServer, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { useAdminSession } from "./SystemSettings"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
@@ -26,7 +26,7 @@ export function TeamMemos({ grid }: { grid?: ErpGrid }) {
 
 function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   const [open, show] = useState(false)
-  const [url, setUrl] = useState("")
+  const [url, setUrl] = useState("https://apps.khplaza.co.kr:8743")
   const [key, setKey] = useState("")
   const [session, connect] = useState<Session>()
   const [feed, setFeed] = useState<Feed>()
@@ -173,12 +173,13 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           <Input aria-label="개인 연결 키" type="password" autoComplete="off" placeholder="개인 연결 키" value={key} onChange={e => setKey(e.target.value)}/>
           <Button disabled={busy || !url || !key} onClick={() => run(async () => {
             const s = { url: url.trim(), account, key: key.trim() }
-            const result = await request<Feed>(s, "list")
+            const result = await connectTeamServer(s)
             setFeed(result)
             warn("")
             connect(s)
             setKey("")
-          })}>연결</Button>
+          })}>{busy ? "연결 중…" : "연결"}</Button>
+          {busy && <p role="status">브라우저에 로컬 네트워크 접근 요청이 표시되면 허용해 주세요.</p>}
         </> : screen === "list" ? <>
           <Input aria-label="메모 검색" placeholder="이름, 연락처, 주문번호, 내용" value={query} onChange={e => search(e.target.value)}/>
           <div className="flex items-center justify-between">

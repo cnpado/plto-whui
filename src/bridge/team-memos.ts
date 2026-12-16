@@ -12,19 +12,33 @@ export type Feed = { staff: string[]; me: string; notes: Note[]; admin?: boolean
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key: string }
 
-export async function request<T>(session: Session, op: string, data = {}): Promise<T> {
-  const url = new URL(session.url)
+export async function request<T>(session: Session, op: string, data = {}, timeoutMs = 10000): Promise<T> {
+  let url: URL
+  try { url = new URL(session.url) } catch { throw new Error("사내 서버의 HTTPS 주소를 입력하세요.") }
   if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
     throw new Error("사내 서버의 HTTPS 주소를 입력하세요.")
-  const res = await fetch(url.origin + "/memos", {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.key },
-    redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(10000), body: JSON.stringify({ ...data, op, account: session.account }),
-  })
-  const value = await res.json()
-  if (res.status === 403) throw new SessionExpired("접근 권한과 연결 키를 확인하세요.")
-  if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
-  return value
+  const signal = AbortSignal.timeout(timeoutMs)
+  try {
+    const res = await fetch(url.origin + "/memos", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.key },
+      redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
+      signal, body: JSON.stringify({ ...data, op, account: session.account }),
+    })
+    if (res.status === 403) throw new SessionExpired("접근 권한과 연결 키를 확인하세요.")
+    const value = await res.json()
+    if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
+    return value
+  } catch (err) {
+    if (!signal.aborted && !(err instanceof TypeError) && !(err instanceof DOMException && err.name === "TimeoutError")) throw err
+    const cause = err instanceof TypeError && !signal.aborted ? "서버에 연결하지 못했습니다." : "서버 응답 시간이 초과됐습니다."
+    if (op !== "list" && op !== "admin.status") throw new Error(cause + " 다시 실행하기 전에 처리 결과를 확인하세요.")
+    throw new Error(cause + " 플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용하고 사내망과 서버 주소를 확인하세요.")
+  }
+}
+
+// 첫 요청은 브라우저의 로컬 네트워크 권한 창에서 사용자가 응답하는 시간까지 포함한다.
+export function connectTeamServer(session: Session) {
+  return request<Feed>(session, "list", {}, 60000)
 }
 
 export function samePhone(order: Order, phone: string) {
