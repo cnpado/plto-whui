@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { GripVertical, Pin, PinOff } from "lucide-react"
 import { workTabKey } from "@/bridge/erp-shell"
@@ -108,7 +109,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
             </div>)}
           </section>
         })}
-        {![...columns, ...hidden].some(match) && <p className="p-3 text-center text-muted-foreground">일치하는 열이 없습니다.</p>}
+        {![...columns, ...hidden].some(match) && <EmptyMessage className="p-3">일치하는 열이 없습니다.</EmptyMessage>}
       </div>
     </>}
   </div>

@@ -9,8 +9,8 @@ button:disabled{opacity:.42;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible,tr:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 svg{width:16px;height:16px;stroke-width:1.7;flex:none}
 input,textarea,select{border:0;border-radius:6px;background:var(--field);padding:8px 10px;min-width:0}
-input[type=checkbox],input[type=radio]{width:15px;height:15px;padding:0;cursor:pointer;accent-color:var(--primary);margin:0;vertical-align:middle}
-select{height:34px;padding:0 12px}
+input[type=checkbox],input[type=radio]{width:16px;height:16px;padding:0;cursor:pointer;accent-color:var(--primary);margin:0;vertical-align:middle}
+select{height:32px;padding:0 12px}
 h1,h2,h3,p,dl,dd{margin:0}
 h1{font-size:19px;letter-spacing:-.035em}
 h2{font-size:17px;letter-spacing:-.025em;margin:10px 0 15px}
@@ -24,7 +24,8 @@ small{display:block;margin-top:3px}
 .red{color:var(--danger-fg)}
 .spread,footer{justify-content:space-between}
 .push{margin-left:auto}
-.outline,.primary{border:1px solid var(--border);min-height:33px;background:white;padding:0 12px}
+.outline,.primary{border:1px solid var(--border);min-height:32px;background:var(--background);padding:0 12px}
+.outline:hover{background:var(--accent)}
 .primary{background:var(--primary);border-color:var(--primary);color:white}
 .primary:hover{background:var(--sidebar-border)}
 .wide{width:100%;margin-top:12px}
@@ -59,11 +60,15 @@ article{padding:0 20px 15px}
 label input[type=search]{height:100%;width:100%;padding-left:2px;color:var(--foreground)}
 label:focus-within{outline:2px solid var(--ring)}
 label input:focus-visible{outline:none}
-.categories{flex-wrap:wrap;margin-bottom:13px;gap:3px}
-.categories button,.switch button{height:32px;padding:0 12px}
-.categories button span{color:var(--muted-foreground);font-size:12px}
-.categories .active,.switch .active{background:var(--primary);color:white}
-.categories .active span{color:var(--border)}
+.categories{flex-wrap:wrap;width:fit-content;max-width:100%;margin-bottom:13px;gap:2px;background:var(--field);padding:2px;border-radius:6px}
+.categories button{height:28px;min-height:28px;padding:0 10px;border-radius:5px;color:var(--muted-foreground)}
+.categories button span{color:var(--subtle-foreground);font-weight:500}
+.categories button:hover{color:var(--foreground)}
+.categories .active{background:var(--background);color:var(--foreground);font-weight:600;box-shadow:0 0 0 1px var(--border)}
+.inquiry-detail-tabs{display:flex;margin-bottom:16px;border-bottom:1px solid var(--border)}
+.inquiry-detail-tabs button{flex:1;height:32px;border-radius:0;border-bottom:2px solid transparent;background:none;color:var(--muted-foreground);font-size:12px}
+.inquiry-detail-tabs button:hover{color:var(--foreground)}
+.inquiry-detail-tabs button[aria-pressed="true"]{border-bottom-color:var(--foreground);color:var(--foreground);font-weight:600}
 .body{display:flex;gap:12px;min-height:0;flex:1}
 .grid,aside{background:white;border:1px solid var(--border);border-radius:9px;overflow:hidden}
 .tools,aside header,footer{padding:0 12px;height:44px;flex:none}
@@ -140,10 +145,9 @@ section h3{margin:2px 0 9px}
 .event strong{font-weight:550}
 .link{font-size:12px;padding:0 4px}
 textarea{width:100%;height:125px;resize:vertical;line-height:1.55;margin-top:10px}
-.switch{display:flex;gap:4px;margin-bottom:20px}
 section input[type=search]{width:100%;margin-bottom:12px}
 .candidate{justify-content:flex-start;text-align:left;width:100%;padding:11px;gap:10px}
-.chosen{background:var(--info-bg);color:var(--info-fg)}
+.chosen{background:var(--row-selected);color:var(--foreground)}
 .summary{display:flex;gap:18px;border-block:1px solid var(--border);margin-bottom:14px;padding:12px 0}
 .summary>div{min-width:110px;padding:0 20px;flex:1;border-right:1px solid var(--border)}
 .summary>div:last-child{border:none}

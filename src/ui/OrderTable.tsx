@@ -15,8 +15,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { CellContent } from "./Cell"
+import { CellContent, highlight } from "./Cell"
+import { RelatedPopover } from "./RelatedPopover"
+import { relatedNumber } from "@/bridge/related"
 import { EmptyState } from "./EmptyState"
+import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
+import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
@@ -354,6 +358,7 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
 }
 
 function DataCell({
+  seller,
   store,
   row,
   colKey,
@@ -373,6 +378,7 @@ function DataCell({
   onCommit: (value: string, move: EditMove) => void
   onCancel: () => void
   children: React.ReactNode
+  seller?: Seller
 }) {
   if (editing && kind.kind === "inline") {
     return <InlineEditor initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
@@ -391,6 +397,7 @@ function DataCell({
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
       className={cn(
         "flex h-7 items-center rounded px-1.5",
+        seller && "relative group/seller",
         // 고칠 수 있는 칸의 hover 면: 행 바탕(흰 줄·띠 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
         editable && "hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
@@ -399,6 +406,7 @@ function DataCell({
       )}
     >
       <div className="min-w-0 flex-1 truncate">{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
+      {seller && <SellerLink item={seller} />}
     </div>
   )
 }
@@ -438,6 +446,27 @@ export function OrderTable({
 
   const query = grid.orderQuery
   const productQuery = grid.productQuery
+  const inquiry = grid.serviceKind === "inquiry"
+  const productLinks = inquiry || grid.isOrderList
+  const [sellers, setSellers] = useState(new Map<string, Seller>())
+  const showSellers = grid.isOrderList || !!productQuery
+  useEffect(() => {
+    if (!showSellers) return
+    const refresh = () => {
+      const items = readSellers().filter(item => item.matched)
+      setSellers(new Map(items.map(item => [item.key, item])))
+    }
+    refresh()
+    const header = document.querySelector("#navbarHeight")
+    if (!header) return
+    const observer = new MutationObserver(records => {
+      if (records.some(r => r.target.parentElement?.closest(".a-scm-menu") ||
+          (r.target instanceof Element && r.target.closest(".a-scm-menu")) ||
+          [...r.addedNodes, ...r.removedNodes].some(n => n instanceof Element && n.matches(".a-scm-menu")))) refresh()
+    })
+    observer.observe(header, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [showSellers, grid])
   const word = String((productQuery ?? query)?.search_word ?? "").trim()
   const match = useMemo(() => word ? new RegExp("(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined, [word])
   const [expanded, setExpanded] = useState(new Map<string, BundleResult>())
@@ -1027,11 +1056,12 @@ export function OrderTable({
               const row = rows[vi.index]
               const erpRow = row.original
               const selected = erpRow.isSelected
-              // 띠: ERP가 묶음마다 번갈아 붙이는 bundle-even. 묶음은 한 띠를 같이 쓴다.
+              // 주문·상품은 묶음마다, 나머지는 가상 스크롤 안의 실제 표시 순서마다 띠를 바꾼다.
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              const bundleEven = product ? (products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1)
-                : /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+              const alternate = grid.isOrderList
+                ? /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+                : products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1049,7 +1079,7 @@ export function OrderTable({
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
                     "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
-                    bundleEven && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
+                    alternate && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
                     (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}
@@ -1147,6 +1177,8 @@ export function OrderTable({
                           </div>
                         ) : erp ? (
                           <DataCell
+                            seller={showSellers && (erp.key === "shop_name" || (productQuery && erp.key === "shop_cd"))
+                              ? sellers.get(sellerKey(erpRow.entity.shop_cd, erpRow.entity.shop_id)) : undefined}
                             store={store}
                             row={erpRow}
                             colKey={erp.key}
@@ -1170,7 +1202,20 @@ export function OrderTable({
                               focusBox()
                             }}
                           >
-                            {branch && erp.key === "shop_sale_name" ? (
+                            {inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
+                              <RelatedPopover grid={grid} row={erpRow} kind="order">
+                                {highlight(relatedNumber(erpRow.entity, "order"), match)}
+                              </RelatedPopover>
+                            ) : productLinks && erp.key === "shop_sale_no" && relatedNumber(erpRow.entity, "product") ? (
+                              <RelatedPopover grid={grid} row={erpRow} kind="product">
+                                {highlight(relatedNumber(erpRow.entity, "product"), match)}
+                              </RelatedPopover>
+                            ) : productLinks && erp.key === "shop_sale_name" && relatedNumber(erpRow.entity, "product") ? (
+                              <span className="flex items-center gap-1">
+                                <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
+                                <RelatedPopover grid={grid} row={erpRow} kind="product" />
+                              </span>
+                            ) : branch && erp.key === "shop_sale_name" ? (
                               <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
                                 <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
                                 {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}

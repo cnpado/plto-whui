@@ -1,13 +1,13 @@
-export type Preferences = { pins: string[]; hidden: boolean }
+export type Preferences = { pins: string[] }
 
 export function parseTabs(raw: string | null): Preferences {
   try {
     const data = JSON.parse(raw ?? "null")
     if (Array.isArray(data?.pins)) {
-      return { pins: [...new Set<string>(data.pins.filter((id: unknown) => typeof id === "string"))], hidden: data.hidden === true }
+      return { pins: [...new Set<string>(data.pins.filter((id: unknown) => typeof id === "string"))] }
     }
   } catch { /* 손상된 설정은 다음 편집 때 교체한다. */ }
-  return { pins: [], hidden: false }
+  return { pins: [] }
 }
 
 export function moveTab(pins: string[], from: string, to: string) {

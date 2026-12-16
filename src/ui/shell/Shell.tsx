@@ -32,6 +32,7 @@ import {
 } from "lucide-react"
 
 import { WorkTabs, PinButton, useTabs } from "./WorkTabs"
+import { SystemSettings, useAdmin } from "../SystemSettings"
 import logoUrl from "@/assets/playauto-logo.svg"
 import { cn } from "@/lib/utils"
 import { activeSection, currentState, workTabKey, readMenu, type MenuSection } from "@/bridge/erp-shell"
@@ -94,6 +95,9 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
 function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>; onTurnOff: () => void }) {
   const [{ menu, name: state, title, account }, refresh] = data
   const current = activeSection(menu, state)
+  const admin = useAdmin()
+  const [manage, setManage] = useState(false)
+  useEffect(()=>{ if (!admin) setManage(false) },[admin])
   // 드로어에 보이는 묶음(test-id). null이면 닫힘.
   const [drawer, setDrawer] = useState<string | null>(null)
 
@@ -124,7 +128,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   const shown = drawer ? menu.find((s) => s.key === drawer) : null
 
   const pick = (s: MenuSection) => {
-    if (s.direct) {
+    if (s.direct && !(admin && s.key === "navi-settings")) {
       tabs.visit(s.direct)
       setDrawer(null)
     } else openFor(drawer === s.key ? null : s.key)
@@ -133,6 +137,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   return (
     <>
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
+      {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-[1031] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
       <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
@@ -176,7 +181,11 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
             <div className="flex min-h-0 flex-1 flex-col gap-6">
               <p className="text-title font-semibold text-sidebar-active-foreground">{shown.title}</p>
               <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
-                {shown.items.map((it) => {
+                {admin && shown.key === "navi-settings" && <li>
+                  <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-body font-semibold text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
+                    onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</button>
+                </li>}
+                {(shown.direct ? [shown.direct] : shown.items).map((it) => {
                   const on = it.state === state
                   return (
                     <li key={it.label + it.state} className="flex items-center text-sidebar-foreground">
@@ -204,9 +213,6 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
               </ul>
             </div>
             <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
-              <button type="button" className="px-3 py-1.5 text-left text-table text-sidebar-foreground hover:text-sidebar-active-foreground" onClick={tabs.visibility}>
-                업무 탭 {tabs.hidden ? "표시" : "숨기기"}
-              </button>
               {ACCOUNT.map(({ testId, label, icon: I }) => {
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null

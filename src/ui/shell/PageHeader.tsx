@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { fieldClass } from "@/components/ui/input"
+import { Input, fieldClass } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -63,12 +63,14 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   // 오른쪽 위: ERP 첫 버튼(주문수집)을 맨 오른쪽 주 버튼으로, 나머지는 ERP 순서대로 그 앞에.
   const actions = s.actions.length ? [...s.actions.slice(1), s.actions[0]] : []
   const online = search.isOnlineProductList
-  const tabs = online ? s.tabs : s.states
+  const typeLabel = search.typeTabLabel
+  const tabs = typeLabel ? s.tabs : s.states
+  const status = search.inquiryStatus
   const activeState = tabs.find((t) => t.active)?.label ?? ""
-  const hasStatusRow = tabs.length > 0 || s.tools.length > 0
+  const hasStatusRow = tabs.length > 0 || s.tools.length > 0 || !!status
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
-  const overseas = !online && s.tabs.find((t) => t.active && /해외/.test(t.label))
+  const overseas = !typeLabel && s.tabs.find((t) => t.active && /해외/.test(t.label))
   const domestic = s.tabs.find((t) => /국내/.test(t.label))
   useEffect(() => {
     if (overseas && domestic) domestic.el.click()
@@ -156,7 +158,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             {tabs.length > 0 && (
               <ToggleGroup
                 type="single"
-                aria-label={online ? "상품 유형" : search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태"}
+                aria-label={typeLabel ?? (search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태")}
                 className="h-auto min-h-8 max-w-full flex-wrap"
                 value={activeState}
                 onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
@@ -179,6 +181,11 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             )}
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            {status && !status.disabled && (
+              <SimpleSelect aria-label="문의 상태" value={status.value}
+                options={Array.from(status.options, o => ({ value: o.value, label: o.value ? o.text : "전체 상태" }))}
+                onChange={value => search.setInquiryStatus(value)} />
+            )}
             {s.tools.map((t) => (
               <Button key={t.label} variant="outline" className="text-table" disabled={t.disabled} onClick={() => t.el.click()}>
                 {t.label}
@@ -211,7 +218,7 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
       {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" />}
       <SimpleSelect value={form.search_type} options={MATCH_TYPES} onChange={(v) => search.set({ search_type: v })} aria-label="일치 방식" />
       <div className="relative min-w-0 flex-1">
-        <input
+        <Input
           ref={input}
           value={word}
           onChange={(e) => {
@@ -225,16 +232,16 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
           }}
           placeholder="검색어 입력"
           aria-label="검색어"
-          className={cn(fieldClass, "h-8 w-full pl-3 pr-9")}
+          className="pr-9"
         />
-        {word && <button type="button" aria-label="검색어 지우기" title="검색어 지우기"
-          className="absolute inset-y-0 right-0 grid w-8 cursor-pointer place-items-center text-muted-foreground hover:text-foreground"
+        {word && <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기" title="검색어 지우기"
+          className="absolute inset-y-0 right-0 text-muted-foreground hover:text-foreground"
           onMouseDown={e => e.preventDefault()}
           onClick={() => {
             setWord("")
             search.set({ search_word: "" })
             input.current?.focus()
-          }}><X className="size-4" /></button>}
+          }}><X className="size-4" /></Button>}
       </div>
       <Button className="w-24" onClick={submit}>
         <Search /> 검색

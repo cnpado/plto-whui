@@ -10,7 +10,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Funnel, Plus, Search, X } from "lucide-react"
 
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -155,6 +157,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
         </button>
       ))}
     </div>
+    {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
     {filter.note && <p className="border-t px-3 py-1.5 text-caption text-muted-foreground">{filter.note}</p>}
     </div>
   )
@@ -184,14 +187,14 @@ function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOpti
 
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="mb-1 flex h-8 items-center gap-1.5 rounded-md bg-field px-2 text-muted-foreground focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-      <Search className="size-3.5 shrink-0" />
-      <input
+    <label className="relative mb-1 block">
+      <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
+      <Input
         autoFocus
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-subtle-foreground"
+        className="pl-8"
       />
     </label>
   )
@@ -307,7 +310,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
               </section>
             ))
           : shown.map((o) => renderOption(o, false))}
-        {shown.length === 0 && <p className="px-2 py-3 text-center text-muted-foreground">찾는 항목이 없습니다.</p>}
+        {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
       <div className="flex items-center gap-1.5 border-t p-2">
         <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>

@@ -1,11 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import { PanelRightClose, PanelRightOpen } from "lucide-react"
+import { PanelHeader } from "./PanelHeader"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import type { ErpSearch } from "@/bridge/erp-search"
 import type { EditStore } from "@/bridge/order-edit"
-import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, usePanelRef } from "@/components/ui/resizable"
-import { cn } from "@/lib/utils"
 import { OrderTable } from "./OrderTable"
 
 type Section = "답변" | "요약" | "로그" | "작업 결과"
@@ -53,61 +51,29 @@ export function ServiceSheet({ grid, store, search, onShowOriginal }: {
   const panel = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
   const [section, setSection] = useState<Section>(work ? "작업 결과" : "답변")
-  const tabs = Array.from(view.querySelectorAll<HTMLElement>(work
-    ? '.a-content-nav-tabs li[ng-click^="changeTab("]' : '.a-content-nav-tabs li[ng-click^="countSearch("]'))
-    .filter(el => !el.closest(".ng-hide,.hide,[hidden]"))
-  const status = view.querySelector<HTMLSelectElement>("#search-detail-inq_status")
   const row = grid.serviceRow()
   const details: Section[] = work ? ["작업 결과"] : ["답변", "요약", "로그"]
-  return <div className="flex h-full min-w-0 flex-col bg-background">
-    <nav aria-label={work ? "작업 유형" : "문의 유형"} className="flex min-h-11 shrink-0 items-center gap-2 border-b px-3">
-      <div className="flex flex-1 gap-1 overflow-x-auto">
-        {tabs.map(tab => {
-          const active = tab.classList.contains("active")
-          const label = tab.querySelector("a")?.firstChild?.textContent?.trim() || tab.textContent?.trim()
-          const count = tab.querySelector("span")?.textContent?.trim()
-          return <button type="button" key={tab.getAttribute("ng-click")} aria-pressed={active}
-            className={cn("flex h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-2 font-medium",
-              active ? "border-brand text-brand" : "border-transparent text-muted-foreground hover:text-foreground")}
-            onClick={() => { if (!active) (tab.querySelector("a") ?? tab).click() }}>
-            {label}{count && <span className="text-label tabular-nums">{count}</span>}
-          </button>
-        })}
-      </div>
-      {status && search && <select aria-label="문의 상태" value={status.value}
-        className="h-7 rounded-md border bg-background px-2 text-label"
-        onChange={event => {
-          status.value = event.target.value
-          status.dispatchEvent(new Event("change", { bubbles: true }))
-          search.search()
-        }}>
-        {Array.from(status.options, option => <option key={option.value} value={option.value}>{option.value ? option.text : "전체 상태"}</option>)}
-      </select>}
-      {collapsed && <Button variant="ghost" size="sm" onClick={() => panel.current?.expand()}><PanelRightOpen />{work ? "작업 결과" : "문의 상세"}</Button>}
-    </nav>
-    <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+  const tabs = details.filter(item => !(item === "요약" || item === "로그") || sidebar(view, sideTabs[item]))
+  const current = tabs.includes(section) ? section : tabs[0]
+  const title = work ? "작업 결과" : "문의 상세"
+  return (
+    <ResizablePanelGroup orientation="horizontal" className="bg-background">
       <ResizablePanel minSize="40%">
         <OrderTable grid={grid} search={search} store={store} onShowOriginal={onShowOriginal}
+          detailCollapsed={collapsed} onOpenDetail={() => panel.current?.expand()}
           onActivate={r => grid.showServiceRow(r)} />
       </ResizablePanel>
       <ResizableHandle />
       <ResizablePanel panelRef={panel} collapsible defaultSize={410} minSize={320} maxSize={720}
         onResize={size => setCollapsed(size.inPixels < 1)}>
-        <aside className="flex h-full min-h-0 flex-col">
-          <div className="flex min-h-11 shrink-0 items-center gap-1 border-b px-3">
-            {details.map(item => {
-              if ((item === "요약" || item === "로그") && !sidebar(view, sideTabs[item])) return null
-              return work ? <strong key={item}>{item}</strong> :
-                <Button key={item} size="sm" variant={item === section ? "secondary" : "ghost"}
-                  aria-pressed={item === section} onClick={() => setSection(item)}>{item}</Button>
-            })}
-            <Button className="ml-auto" variant="ghost" size="icon-sm" aria-label="상세 접기" onClick={() => panel.current?.collapse()}><PanelRightClose /></Button>
-          </div>
+        <aside className="flex h-full min-h-0 flex-col" aria-label={title}>
+          <PanelHeader<Section> variant="underline" title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
+            onChange={setSection} onCollapse={() => panel.current?.collapse()} />
           {row ? <div className="min-h-0 flex-1 overflow-auto">
-            <NativePane view={view} section={section} />
+            <NativePane view={view} section={current} />
           </div> : <p className="m-auto p-5 text-center text-muted-foreground">{work ? "작업을 누르면 처리 결과가 표시됩니다." : "문의를 누르면 내용과 답변을 확인할 수 있습니다."}</p>}
         </aside>
       </ResizablePanel>
     </ResizablePanelGroup>
-  </div>
+  )
 }

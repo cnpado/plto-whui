@@ -187,8 +187,16 @@ export function transitioning(): boolean {
   }
 }
 
-/** 계정이 확정되기 전에는 공용 설정을 만들지 않는다. */
-export function workTabKey(scope: "tabs" | "columns" = "tabs"): string | null {
+/** 공동 메모를 사용하는 회사의 로그인 정보만 전달한다. */
+export function memoIdentity() {
+  try {
+    const user = injector()?.get("userInfo")?.user
+    if (String(user?.sol_no) !== "1042" || !user.user_id || !Number.isSafeInteger(user.user_m_no) || user.user_m_no <= 0) return
+    return { account: "1042:" + user.user_m_no, login: String(user.user_id).trim(), name: String(user.user_name ?? "").trim() }
+  } catch { return }
+}
+
+export function workTabKey(scope: "tabs" | "columns" | "sellers" = "tabs"): string | null {
   try {
     const user = injector()?.get("userInfo")?.user
     const ids = [user?.sol_no, user?.user_m_no]

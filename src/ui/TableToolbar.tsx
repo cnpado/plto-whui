@@ -83,6 +83,7 @@ export function TableToolbar({
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
   const masters = snap.selectedMasters ?? 0
+  const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const right = tb.right.filter((g) => !isColumnSetting(g))
   const columnSetting = tb.right.find(isColumnSetting) ?? null
 
@@ -100,8 +101,8 @@ export function TableToolbar({
         )}
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
         {snap.selectedCount > 0 && (
-          <button type="button" className="ml-1 cursor-pointer rounded px-1.5 py-1 text-label hover:bg-field-hover"
-            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</button>
+          <Button type="button" variant="ghost" size="xs" className="ml-1"
+            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</Button>
         )}
         {tb.bundle && (
           <span className="ml-1.5">
@@ -128,7 +129,7 @@ export function TableToolbar({
         </Button>}
         <TableSettingsButton layoutSettings={layoutSettings} columnSetting={columnSetting} />
         {onOpenDetail && (
-          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title={openLabel} aria-label={openLabel}>
             <PanelRightOpen />
           </Button>
         )}

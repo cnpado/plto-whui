@@ -88,15 +88,17 @@ copyFileSync(join(root, "src/assets/icon-128.png"), join(out, "icon-128.png"))
 copyFileSync(join(root, "LICENSE.md"), join(out, "LICENSE.md"))
 copyFileSync(join(root, "src/manifest.json"), join(out, "manifest.json"))
 
-// 브라우저에서 파일로 직접 여는 독립 시안. 확장 스크립트와 분리하고 네트워크 요청을 막는다.
-const demo = await esbuild.build({
-  entryPoints: [join(root, "docs/products-mock.jsx")],
-  bundle: true, write: false, minify: true, jsx: "automatic", loader: { ".svg": "dataurl" },
-  define: { "process.env.NODE_ENV": '"production"' },
-})
-writeFileSync(join(out, "products-demo.html"), `<!doctype html><html lang="ko"><meta charset="utf-8">
+// 상품 편집 시안은 npm run build -- --products-demo 로 요청한 경우에만 생성한다.
+if (process.argv.includes("--products-demo")) {
+  const demo = await esbuild.build({
+    entryPoints: [join(root, "docs/products-mock.jsx")],
+    bundle: true, write: false, minify: true, jsx: "automatic", loader: { ".svg": "dataurl" },
+    define: { "process.env.NODE_ENV": '"production"' },
+  })
+  writeFileSync(join(out, "products-demo.html"), `<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'">
 <title>쇼핑몰 상품 관리 · 가상 편집</title>
 <style>${properties.join("")}body{margin:0;font:14px 'Pretendard','Malgun Gothic',sans-serif}main{display:block;margin:24px auto;width:calc(100% - 48px);max-width:1500px;height:calc(100vh - 48px)}</style>
 <style id="app-css">${css}</style><main></main><script>${demo.outputFiles[0].text.replaceAll("</script","<\\/script")}</script></html>`)
+}
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)

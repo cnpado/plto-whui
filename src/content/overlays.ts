@@ -17,6 +17,7 @@
 const FONT = `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
 
 const C = {
+  background: "#fff",
   fg: "#18181b",
   muted: "#71717a",
   text: "#52525b",
@@ -34,6 +35,7 @@ const C = {
   warning: "#f59e0b",
   info: "#3b82f6",
 }
+export { C as nativeColors }
 
 /** lucide 아이콘을 CSS mask로 쓴다(색은 background-color). */
 function icon(body: string): string {
@@ -52,16 +54,47 @@ const ICON = {
 const mask = (url: string) => `-webkit-mask: ${url} center / contain no-repeat; mask: ${url} center / contain no-repeat;`
 
 /** 버튼 공통 모양(button.tsx default 크기). */
-const BTN = `height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;
+const BUTTON_FACE = `
   border-radius: 6px !important; font: 500 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
   box-shadow: none !important; text-shadow: none !important; outline: none !important; cursor: pointer;`
+const BTN = `${BUTTON_FACE} height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;`
 const PRIMARY = `background: ${C.fg} !important; color: #fff !important; border: 1px solid ${C.fg} !important;`
 const OUTLINE = `background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important;`
-const FIELD = `background: ${C.field} !important; border: 1px solid transparent !important; border-radius: 6px !important;
+const FIELD = `background-color: ${C.field} !important; border: 1px solid transparent !important; border-radius: 6px !important;
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}`
+}
+
+// React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
+function nativeControlsCss(sh: string) {
+  const scope = `${sh} :is([ui-view^="main."], .modal-body, #whui-frame > [slot])`
+  const button = `${scope} :is(button.btn, a.btn, input.btn, button.label, .grid-pagination-button):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *)`
+  const primary = `${button}:is(.btn-primary,.btn-success,.btn-info,.a-btn-black,.current-page,[ng-click^="inqConfirm"])`
+  const field = `${scope} :is(input.form-control,textarea.form-control,select.form-control,.select2-selection--single):not(.select2-hidden-accessible,[type=checkbox],[type=radio],[type=file],[type=color],[contenteditable] *)`
+  const tabs = `${scope} .a-content-nav-tabs > li:not(.text)`
+  return `
+${button} { ${BUTTON_FACE} ${OUTLINE} }
+${button}:hover { background: ${C.accent} !important; }
+${button}:is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button) { font-size: 12px !important; line-height: 16px !important; }
+${button}:is(.btn-danger,.a-btn-red,.btn-delete) { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
+${primary} { ${PRIMARY} }
+${primary}:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${button}:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${button}:is(:disabled,.disabled,[aria-disabled=true]) { opacity: .5 !important; cursor: not-allowed; }
+${field} { ${FIELD} }
+${field}:hover { background-color: ${C.fieldHover} !important; }
+${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${field}:is(.ng-invalid.ng-dirty,[aria-invalid=true]) { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
+${field}:disabled { opacity: .55 !important; }
+${scope} input:is([type=radio],[type=checkbox]) { accent-color: ${C.fg}; }
+${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
+${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
+  border-radius: 5px !important; font: 500 13px/18px ${FONT} !important; padding: 5px 10px !important; }
+${tabs}.active > a { color: ${C.fg} !important; background: white !important; font-weight: 600 !important; box-shadow: 0 0 0 1px ${C.border} !important; }
+${tabs} > a span { color: ${C.muted} !important; }
+`
 }
 
 /** 오른쪽 위 알림(PNotify). 쌓이는 위치·사라지는 시각·마우스를 올리면 멈추기는 ERP 그대로. */
@@ -130,7 +163,7 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 10px !important; ${FIELD} }
-${s} fieldset input:focus { background: #fff !important; border-color: ${C.input} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 10px !important; background: ${C.dangerBg} !important; border-radius: 6px; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 10px !important; }
@@ -214,10 +247,6 @@ ${c} .modal-header .close:hover { background: ${C.accent} !important; }
 ${c} .modal-header .close::before { content: ""; position: absolute; inset: 6px; background: ${C.muted}; ${mask(ICON.x)} }
 ${c} .modal-header .close > * { display: none !important; }
 ${c} .modal-body { font-family: ${FONT} !important; }
-${c} .modal-body .form-control {
-  border-color: ${C.input} !important; border-radius: 6px !important; box-shadow: none !important; font-family: ${FONT} !important;
-}
-${c} .modal-body .form-control:focus { border-color: ${C.input} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${c} .modal-footer {
   display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px;
   padding: 12px 20px !important; background: #fff !important; border: 0 !important; border-top: 1px solid ${C.border} !important;

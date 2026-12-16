@@ -1,0 +1,41 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import type { ErpGrid } from "./erp-grid"
+import { automaticOrder, register, samePhone, type Note } from "./team-memos"
+
+const order = { uniq: 123, shop_ord_no: "A-1", shop_id:"mall", ord_status:"신규주문",
+  to_htel:"010-0000-1234", wdate:"2025-01-01 10:00:00" }
+const note: Note = { id:"abc",name:"",phone:"01000001234",created:1,updated:1,version:1,
+  compare:true,auto:true,messages:[{text:"내용",by:"직원",seq:1,at:1,to:[],seen:[]}] }
+const session = { account:"1:1",key:"demo",url:"https://example.invalid" }
+
+test("자동 접수는 대조를 켠 메모보다 늦게 수집한 단일 신규주문에만 허용", () => {
+  assert.equal(automaticOrder(note,[order]), order)
+  assert.equal(samePhone({order_tel:note.phone},note.phone),true)
+  assert.equal(samePhone({order_tel:"010****1234"},note.phone),false)
+  for (const field of [{auto:false},{compare:false},{created:Date.now()}])
+    assert.equal(automaticOrder({...note,...field},[order]),undefined)
+  for (const row of [{ord_status:"취소"},{multi_bundle_yn:1},{wdate:""},{to_htel:"01000001235"}])
+    assert.equal(automaticOrder(note,[{...order,...row}]),undefined)
+  assert.equal(automaticOrder(note,[order,{...order,uniq:222}]),undefined)
+})
+
+test("등록 후 연결이 끊어지면 원본 표식을 확인해 완료하고 중복 저장하지 않는다", async () => {
+  const saved:string[] = []
+  const grid = { screenStatus:"신규주문", memoOrders:()=>[order],
+    async addMemo(_:number,text:string){saved.push(text)},
+    async loadMemos(){return saved.map(content=>({content}))} } as unknown as ErpGrid
+  const ops:string[] = []
+  const send = async <T>(_:unknown, op:string) => {
+    ops.push(op)
+    if(op==="finish" && ops.length===2) throw Error("offline")
+    return {version:2} as T
+  }
+  await assert.rejects(register(session,grid,note,order,true,()=>true,send),/offline/)
+  const pending = {...note,version:2,pending:{uniq:"123",number:"A-1",by:"직원",at:2}}
+  await register(session,grid,pending,order,false,()=>true,send)
+  assert.deepEqual(ops,["claim","finish","finish"])
+  assert.equal(saved.length,1)
+  await assert.rejects(register(session,grid,note,order,false,()=>false,send))
+  assert.equal(saved.length,1)
+})

@@ -11,6 +11,7 @@
 
 import { countSelection, reconcileSelection } from "./grid-selection"
 import { businessRows } from "./grid-rows"
+import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
@@ -714,6 +715,62 @@ export class ErpGrid {
   }
 
   // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------
+
+  memoAccount() {
+    const info = this.service("userInfo")
+    const user = info?.user
+    return user?.sol_no && user.user_m_no && info.permission?.order?.use_yn === true
+      ? String(user.sol_no) + ":" + user.user_m_no : ""
+  }
+
+  memoOrders(account: string) {
+    if (!account || this.memoAccount() !== account || !this.isOrderList || !this.stillAttached() ||
+        this.grid.appScope.gridDataLoading || this.isEditMode()) return []
+    const current = new Set(this.grid.options.data)
+    return this.businessRows().map(r => r.entity).filter(e =>
+      current.has(e) && String(e.sol_no) === account.split(":")[0] && /^[1-9]\d*$/.test(String(e.uniq)))
+  }
+
+  private relatedAccess(row: ErpRow, kind: RelatedKind) {
+    const info = this.service("userInfo")
+    const permission = info?.permission?.[kind === "order" ? "order" : "online"]
+    if (!this.stillAttached() || !this.grid.rows.includes(row) || !info?.user?.sol_no ||
+        permission?.use_yn !== true || (row.entity.sol_no && row.entity.sol_no !== info.user.sol_no))
+      throw new Error("조회 권한과 현재 계정을 확인해 주세요.")
+    return info.user.sol_no + ":" + info.user.user_m_no
+  }
+
+  async related(row: ErpRow, kind: RelatedKind, extended: boolean) {
+    const owner = this.relatedAccess(row, kind)
+    const query = relatedQuery(row.entity, kind, extended)
+    if (!query.search_word || !row.entity.shop_id || !row.entity.shop_cd)
+      throw new Error("연결할 쇼핑몰 계정이나 번호가 없습니다.")
+    const request = kind === "order"
+      ? this.service("shipmentModel")?.list?.(query)
+      : this.service("onlineProductModel")?.onlineProductList?.(query)
+    let timer: number | undefined
+    try {
+      const response = await Promise.race([request, new Promise((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error()), 15000)
+      })]).catch(() => { throw new Error("조회에 실패했습니다. 다시 시도해 주세요.") })
+      const data = response?.data
+      if (owner !== this.relatedAccess(row, kind) || !Array.isArray(data?.results))
+        throw new Error("조회 결과를 확인할 수 없습니다.")
+      return { rows: relatedRows(row.entity, kind, data.results), partial: Number(data.recordsFiltered) > query.length }
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }
+
+  openRelated(row: ErpRow, kind: RelatedKind) {
+    this.relatedAccess(row, kind)
+    const e = row.entity
+    if (kind === "order") {
+      this.apply(() => this.grid.appScope.goAnotherMenu(e.shop_ord_no, e.pa_shop_cd || e.shop_cd))
+    } else {
+      this.apply(() => this.service("commonSVC").goOnlineProductFromOrder(e.shop_sale_no, e.shop_cd, e.pa_shop_cd))
+    }
+  }
 
   private service(name: string): Any {
     try {

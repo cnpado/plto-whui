@@ -5,7 +5,7 @@ import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
-const dirs = ["src/ui", "src/components"]
+const dirs = ["src/ui", "src/components", "src/styles", "src/content"]
 
 const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
 const rules = [
@@ -15,7 +15,7 @@ const rules = [
   { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, why: "글자 단계(text-caption·label·table·body·title)" },
   { re: /\btext-\[\d+(?:\.\d+)?px\]/g, why: "임의 글자 크기 대신 글자 단계" },
   { re: /\btracking-\[[^\]]+\]/g, why: "자간은 글자 단계에 포함" },
-  { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[])/g, why: "그림자를 쓰지 않음(테두리로 구분)" },
+  { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[.]|\s*=)/g, why: "그림자를 쓰지 않음(테두리로 구분)" },
   { re: /(?<![-\w])shadow-\[(?!inset)[^\]]+\]/g, why: "그림자를 쓰지 않음(안쪽 선 표시만 inset 허용)" },
 ]
 
@@ -30,9 +30,21 @@ function* files(dir) {
 let count = 0
 for (const d of dirs) {
   for (const f of files(join(root, d))) {
-    readFileSync(f, "utf8")
+    const source = readFileSync(f, "utf8")
+    // 셀 편집기는 표의 높이·배경을 물려받는 전용 입력이다. 일반 폼 컨트롤은 공통 부품을 사용한다.
+    if (d === "src/ui" && f.endsWith(".tsx")) {
+      for (const m of source.matchAll(/<(?:select|textarea)\b|<input\b[^>]*?\btype\s*=\s*["']checkbox["']/g)) {
+        count++
+        console.log(`${relative(root, f)}:${source.slice(0, m.index).split("\n").length}  기본 폼 요소 대신 공통 Select·Textarea·Checkbox 사용`)
+      }
+    }
+    source
       .split("\n")
       .forEach((line, i) => {
+        if (/\.tsx$|service-panel\.ts$/.test(f) && /#[a-f\d]{6}\b/i.test(line)) {
+          count++
+          console.log(`${relative(root, f)}:${i + 1}  직접 지정한 색 대신 역할 토큰`)
+        }
         for (const { re, why } of rules) {
           for (const m of line.matchAll(re)) {
             count++

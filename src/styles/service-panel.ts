@@ -2,8 +2,8 @@
 export const panelCss = `
 #whui-frame > [slot] {
   display:block !important; width:100% !important; height:auto !important; min-height:0 !important;
-  margin:0 !important; padding:16px !important; background:white !important; border:0 !important;
-  font:13px/1.65 "Pretendard Variable",sans-serif; color:#27272a; overflow-wrap:anywhere;
+  margin:0 !important; padding:16px !important; background:var(--background) !important; border:0 !important;
+  font:inherit; color:var(--foreground); overflow-wrap:anywhere;
 }
 #whui-frame > [slot], #whui-frame > [slot] * { box-sizing:border-box; }
 #whui-frame > #work-detail-box[slot] { white-space:normal; overflow:auto; }
@@ -17,15 +17,12 @@ export const panelCss = `
 }
 #whui-frame > #inquiry-box[slot] > .row > .col-xs-6:last-child { flex:1 1 58%; min-height:250px; }
 #whui-frame > [slot] .a-inquiry-box-white {
-  height:100%; padding:0; background:white; border:0; overflow:auto;
+  height:100%; padding:0; background:var(--background); border:0; overflow:auto;
 }
-#whui-frame > [slot] .a-inquiry-box-title { font-size:15px; font-weight:600; margin:10px 0; white-space:normal; }
+#whui-frame > [slot] .a-inquiry-box-title { font-size:var(--text-body); font-weight:600; margin:10px 0; white-space:normal; }
 #whui-frame > [slot] .a-inquiry-box-text { height:auto; line-height:1.7; overflow:visible; }
 #whui-frame > [slot] .a-inquiry-box-reply { position:relative; min-height:0; flex:1; border:0; }
-#whui-frame > [slot] .form-control {
-  border:1px solid #e4e4e7; border-radius:6px; margin:0 0 8px; box-shadow:none; font-size:13px;
-}
-#whui-frame > [slot] .form-control:focus { border-color:#456ce8; }
-#whui-frame > [slot] .a-inquiry-box-reply button { border-radius:6px !important; font-size:13px; }
-#whui-frame > [slot] .a-inquiry-box-reply .btn-primary { background:#345fee; border-color:#345fee; }
+#whui-frame > #inquiry-box[slot] .form-control { margin:0 0 8px; }
+#whui-frame > #inquiry-box[slot] :is(select,input).form-control,
+#whui-frame > #inquiry-box[slot] .a-inquiry-box-reply button { height:32px !important; padding:0 12px !important; }
 `

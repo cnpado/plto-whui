@@ -45,7 +45,8 @@ const toneButton: Record<ToneKey, string> = {
   success: "border-success-line bg-success-bg text-success-fg hover:bg-success-bg-hover",
   danger: "border-danger-line bg-danger-bg text-danger-fg hover:bg-danger-bg-hover",
   warning: "border-warning-line bg-warning-bg text-warning-fg hover:bg-warning-bg-hover",
-  info: "border-info-line bg-info-bg text-info-fg hover:bg-info-bg-hover",
+  // ERP의 btn-primary·a-btn-blue는 정보 배지와 달리 공통 보조 버튼을 쓴다.
+  info: "",
   violet: "border-violet-line bg-violet-bg text-violet-fg hover:bg-violet-bg-hover",
   muted: "",
 }

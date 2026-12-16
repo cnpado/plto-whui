@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
 import { fields, priceWarning, validateField } from "@/bridge/product-fields"
@@ -113,7 +114,7 @@ export function ProductSheet(props: Props) {
         })}
         <p className="mt-4 border-t pt-3">현재 목록에서 원본이 일치하는 상품만 저장합니다. 판매중·종료대기 {pending}개는 수정대기로 바뀔 수 있습니다.</p>
         {warnings && <label className="mt-3 flex items-center gap-2 text-danger-fg">
-          <input type="checkbox" checked={confirmed} disabled={saving} onChange={e => setConfirmed(e.target.checked)} />
+          <Checkbox checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
           판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
         </label>}
         <div className="mt-4 flex justify-end gap-2">
