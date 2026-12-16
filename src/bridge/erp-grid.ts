@@ -168,15 +168,27 @@ export class ErpGrid {
 
   getVersion = (): number => this.version
 
+  /** 같은 DOM 자리에 ERP가 컨트롤러만 교체한 경우도 이전 표를 재사용하지 않는다. */
+  stillAttached(): boolean {
+    const ng = (window as Any).angular
+    return this.gridEl.isConnected && this.gridEl.parentElement === this.wrapper &&
+      ng?.element(this.gridEl).controller("uiGrid")?.grid === this.grid && !this.grid.appScope.$$destroyed
+  }
+
+  /** 숨긴 동안 놓친 digest를 첫 렌더 전에 반영한다. */
+  refreshVersion() {
+    if (!this.grid.appScope.gridDataLoading && Array.isArray(this.grid.rows)) {
+      reconcileSelection(this.grid.rows, this.grid.selection)
+    }
+    this.version++
+  }
+
   private schedule() {
     if (this.frame) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
       // ERP의 행 복원이 끝난 뒤 현재 표의 선택 카운터만 맞춘다.
-      if (!this.grid.appScope.gridDataLoading && Array.isArray(this.grid.rows)) {
-        reconcileSelection(this.grid.rows, this.grid.selection)
-      }
-      this.version++
+      this.refreshVersion()
       this.listeners.forEach((l) => l())
     })
   }

@@ -437,11 +437,20 @@ export function OrderTable({
   const hasTree = !!products?.ids.length
   const displayRows = useMemo(() => products ? visibleProducts(products, collapsedGroups) : grouped ? visibleOrders(grouped.ordered, collapsedGroups) : snap.rows, [products, grouped, collapsedGroups, snap.rows])
   const requests = useRef(new Map<string, symbol>())
+  const resultKey = useMemo(() => ({}), [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
+  const previousResult = useRef(resultKey)
   useLayoutEffect(() => {
-    setCollapsedGroups(prev => prev.size ? new Set() : prev)
-    setExpanded(prev => prev.size ? new Map() : prev)
+    // Activity 복귀로 효과가 다시 연결되어도 같은 조회 결과의 접힘 상태를 보존한다.
+    if (previousResult.current !== resultKey) {
+      previousResult.current = resultKey
+      setCollapsedGroups(prev => prev.size ? new Set() : prev)
+      setExpanded(prev => prev.size ? new Map() : prev)
+    } else {
+      setExpanded(prev => [...prev.values()].includes("loading")
+        ? new Map([...prev].filter(([, value]) => value !== "loading")) : prev)
+    }
     return () => requests.current.clear()
-  }, [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
+  }, [resultKey])
   function toggleBundle(id: string, retry = false) {
     if (!retry && expanded.has(id)) {
       requests.current.delete(id)
@@ -669,7 +678,11 @@ export function OrderTable({
   }, [])
 
   // 페이지가 바뀌면 맨 위로.
+  const previousPage = useRef([snap.page, snap.pageSize])
   useEffect(() => {
+    const [page, size] = previousPage.current
+    if (page === snap.page && size === snap.pageSize) return
+    previousPage.current = [snap.page, snap.pageSize]
     scrollRef.current?.scrollTo({ top: 0 })
   }, [snap.page, snap.pageSize])
 
