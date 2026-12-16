@@ -12,7 +12,7 @@ type TabProps<T extends string> = {
   onChange: (id: T) => void
 }
 
-function PanelTabs<T extends string>({ title, tabs, value, onChange, variant }: TabProps<T>) {
+export function PanelTabs<T extends string>({ title, tabs, value, onChange, variant }: TabProps<T>) {
   return (
     <div role="group" aria-label={title + " 보기 선택"} className={cn("flex min-w-0 flex-1", variant === "underline" ? "h-full" : "gap-1")}>
       {tabs.map(({ id, label, indicator }) => (
