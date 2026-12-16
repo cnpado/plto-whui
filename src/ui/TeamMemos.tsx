@@ -7,7 +7,7 @@ import { Input, Textarea } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { automaticOrder, connectTeamServer, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { automaticOrder, connectTeamServer, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
@@ -202,10 +202,13 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     view(next)
   }
   function save(op: string) {
-    if (!session) return
+    if (!feed) return
     void run(async () => {
       const data = op === "create" || op === "settings" ? form : {}
-      const saved = await request<Note>(session, op, { ...data, text, id, version: note?.version, through: note?.messages.length })
+      const payload = { ...data, text, id, version: note?.version, through: note?.messages.length }
+      const saved = op === "create" || op === "reply"
+        ? await saveMessage(session, feed.me, op, payload, current)
+        : await request<Note>(session, op, payload)
       setFeed(old => old && ({ ...old, notes: [saved, ...old.notes.filter(n => n.id !== saved.id)] }))
       if (op !== "seen") go("detail", saved)
     })

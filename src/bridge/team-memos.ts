@@ -43,6 +43,17 @@ export function connectTeamServer(session: Session) {
   return request<Feed>(session, "list", {}, 60000)
 }
 
+// 목록 조회만 서버 프로필을 동기화한다. 응답이 유실돼도 쓰기는 반복하지 않는다.
+export async function saveMessage(session: Session, me: string, op: "create"|"reply", data: object,
+  current: () => boolean, send = request) {
+  const login = session.profile?.login
+  if (!login || !current()) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
+  const feed = await send<Feed>(session, "list")
+  if (!current() || feed.me !== me || feed.logins?.[me] !== login)
+    throw Error("로그인 계정과 메모 작성자가 일치하지 않아 저장을 중단했습니다.")
+  return send<Note>(session, op, data)
+}
+
 export function samePhone(order: Order, phone: string) {
   return /^0\d{8,10}$/.test(phone) && ["order_tel","order_htel","to_tel","to_htel"].some(key =>
     String(order[key] ?? "").replace(/[\s()-]/g, "") === phone)
