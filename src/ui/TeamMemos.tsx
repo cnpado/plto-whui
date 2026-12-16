@@ -5,7 +5,8 @@ import { Input, Textarea } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { workTabKey } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { automaticOrder, register, request, samePhone, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { automaticOrder, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { useAdminSession } from "./SystemSettings"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
@@ -29,6 +30,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   const [key, setKey] = useState("")
   const [session, connect] = useState<Session>()
   const [feed, setFeed] = useState<Feed>()
+  useAdminSession(feed?.admin ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
   const [query, search] = useState("")
   const [only, filter] = useState(false)
@@ -81,7 +83,12 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           }, true)
           break
         }
-      } catch {
+      } catch (err) {
+        if (live && err instanceof SessionExpired) {
+          connect(undefined)
+          setFeed(undefined)
+          go("list")
+        }
         if (live) warn("동기화 실패 · 서버 연결과 인증을 확인하세요.")
       } finally { loading = false }
     }
@@ -168,6 +175,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
             const s = { url: url.trim(), account, key: key.trim() }
             const result = await request<Feed>(s, "list")
             setFeed(result)
+            warn("")
             connect(s)
             setKey("")
           })}>연결</Button>

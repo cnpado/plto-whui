@@ -2,8 +2,8 @@ import { DatabaseSync } from "node:sqlite"
 import { randomUUID, randomBytes, createHash } from "node:crypto"
 import { createServer as https } from "node:https"
 import { createServer as http } from "node:http"
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { readFileSync, mkdirSync, readdirSync } from "node:fs"
+import { resolve, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const hash = token => createHash("sha256").update(token).digest("hex")
@@ -15,7 +15,7 @@ function field(value, max) {
   return value.trim()
 }
 
-export function createStore(path, users) {
+export function createStore(path, users, releases) {
   const staff = Object.values(users).map(u => u.id)
   check(staff.length && new Set(staff).size === staff.length &&
     staff.every(id => /^[가-힣\w.-]{1,32}$/u.test(id)) &&
@@ -29,14 +29,66 @@ export function createStore(path, users) {
   const owner = db.prepare("SELECT company FROM owner").get()
   if (!owner) db.prepare("INSERT INTO owner VALUES (?)").run(company)
   else check(owner.company === company, "다른 회사의 데이터베이스입니다.")
+  db.exec("CREATE TABLE IF NOT EXISTS members (account TEXT PRIMARY KEY, id TEXT UNIQUE, hash TEXT, disabled INTEGER)")
+  const members = () => {
+    const result = {...users}
+    for (const row of db.prepare("SELECT * FROM members").all()) {
+      const base = users[row.account]
+      check(!base || base.id === row.id, "직원 계정이 설정과 다릅니다.")
+      if (!base?.admin) result[row.account] = { id:row.id, hash:row.hash ?? base?.hash, disabled:!!row.disabled }
+    }
+    return result
+  }
+  const directory = join(dirname(resolve(path)), "backups")
+  const latest = () => path !== ":memory:" && readdirSync(dirname(resolve(path))).includes("backups")
+    ? readdirSync(directory).filter(n => /^memo-\d{13}\.sqlite$/.test(n)).sort().at(-1) : null
+  function backup() {
+    check(path !== ":memory:", "파일 DB가 필요합니다.")
+    mkdirSync(directory, {recursive:true})
+    const name = "memo-" + Date.now() + ".sqlite"
+    db.prepare("VACUUM INTO ?").run(join(directory,name))
+    return name
+  }
+  function manage(req, accounts) {
+    const { op, target } = req
+    let token
+    if (op === "admin.backup") backup()
+    else if (op === "admin.check" || op === "admin.apply") {
+      check(releases, "업데이트 서비스가 연결되지 않았습니다.")
+      releases.command(op, req.version)
+    } else if (op !== "admin.status") {
+      check(typeof target === "string" && /^\d+:\d+$/.test(target) && target.split(":")[0] === company)
+      const old = accounts[target]
+      check(!old?.admin, "관리자 계정은 서버 설정에서 보호됩니다.")
+      if (op === "admin.add") {
+        check(!old && typeof req.id === "string" && /^[가-힣\w.-]{1,32}$/u.test(req.id) &&
+          !req.id.endsWith(".") && !Object.values(accounts).some(u => u.id === req.id), "계정 번호와 멘션 ID를 확인하세요.")
+      } else check(old && ["admin.rotate","admin.disable","admin.enable"].includes(op))
+      if (op === "admin.add" || op === "admin.rotate") token = randomBytes(32).toString("hex")
+      const disabled = op === "admin.disable" || (op === "admin.rotate" && old.disabled)
+      db.prepare("INSERT INTO members VALUES (?,?,?,?) ON CONFLICT(account) DO UPDATE SET hash=COALESCE(excluded.hash,members.hash),disabled=excluded.disabled")
+        .run(target,old?.id ?? req.id,token ? hash(token) : null,disabled ? 1 : 0)
+    }
+    return { token, uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
+      update:releases?.status ?? null,
+      staff:Object.entries(members()).map(([account,u]) => ({ account, id:u.id, admin:u.admin === true, disabled:!!u.disabled })),
+      pending:all().filter(n => n.pending).length }
+  }
   const all = () => db.prepare("SELECT body FROM notes").all().map(r => JSON.parse(r.body)).sort((a,b) => b.updated - a.updated)
   const read = (id) => JSON.parse(db.prepare("SELECT body FROM notes WHERE id=?").get(id)?.body ?? "null")
   function handle(account, token, req) {
-    const user = users[account]
-    check(user && user.hash === hash(token), "계정과 연결 키를 확인해 주세요.")
+    const accounts = members()
+    const user = accounts[account]
+    if (!user || user.disabled || user.hash !== hash(token))
+      throw Object.assign(new Error("계정과 연결 키를 확인해 주세요."),{status:403})
+    const staff = Object.values(accounts).filter(u => !u.disabled).map(u => u.id)
     const by = user.id
     const { op, id } = req
-    if (op === "list") return { me: by, staff, notes: all() }
+    if (op === "list") return { me: by, staff, notes: all(), admin:user.admin === true }
+    if (typeof op === "string" && op.startsWith("admin.")) {
+      check(user.admin === true, "관리자 권한이 필요합니다.")
+      return manage(req, accounts)
+    }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
@@ -82,13 +134,17 @@ export function createStore(path, users) {
     db.prepare("INSERT OR REPLACE INTO notes VALUES (?,?)").run(note.id, JSON.stringify(note))
     return note
   }
-  return { handle, close: () => db.close() }
+  function dailyBackup() {
+    const last = latest()
+    if (!last || Date.now() - Number(last.slice(5,18)) >= 86400000) backup()
+  }
+  return { handle, dailyBackup, close: () => db.close() }
 }
 
-export function start(config) {
+export function start(config, releases) {
   const { host = "127.0.0.1", port = 8743, cert, key } = config
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
-  const store = createStore(config.database, config.users)
+  const store = createStore(config.database, config.users, releases)
   const listener = async (req, res) => {
     res.setHeader("Cache-Control", "no-store")
     res.setHeader("Content-Type", "application/json")
@@ -116,6 +172,15 @@ export function start(config) {
   }
   const server = cert ? https({ cert: readFileSync(cert), key: readFileSync(key) }, listener) : http(listener)
   server.on("close", store.close)
+  if (config.dailyBackup === true) {
+    const run = () => {
+      try { store.dailyBackup() }
+      catch { console.error("공동 메모 백업 실패 · 저장 경로와 권한을 확인하세요.") }
+    }
+    server.once("listening",run)
+    const timer = setInterval(run,3600000)
+    server.on("close",()=>clearInterval(timer))
+  }
   return server.listen(port, host)
 }
 

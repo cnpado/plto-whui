@@ -8,7 +8,8 @@ export type Note = Settings & {
   id: string; version: number; created: number; updated: number; messages: Message[]
   pending?: Receipt; link?: Receipt
 }
-export type Feed = { staff: string[]; me: string; notes: Note[] }
+export type Feed = { staff: string[]; me: string; notes: Note[]; admin?: boolean }
+export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key: string }
 
 export async function request<T>(session: Session, op: string, data = {}): Promise<T> {
@@ -21,6 +22,7 @@ export async function request<T>(session: Session, op: string, data = {}): Promi
     signal: AbortSignal.timeout(10000), body: JSON.stringify({ ...data, op, account: session.account }),
   })
   const value = await res.json()
+  if (res.status === 403) throw new SessionExpired("접근 권한과 연결 키를 확인하세요.")
   if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
   return value
 }

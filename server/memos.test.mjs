@@ -1,11 +1,78 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createHash } from "node:crypto"
+import { createHash, generateKeyPairSync, sign } from "node:crypto"
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { signedRelease, supervise } from "./manager.mjs"
 import { createStore, start } from "./memos.mjs"
 
 const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
 const draft = { op: "create", name: "고객", phone: "010-0000-1234", text: "@bob 확인 부탁", compare: true, auto: true }
+
+test("관리자만 직원 추가·재발급·중지·백업 가능, 재시작 후에도 유지", t => {
+  const folder = mkdtempSync(join(tmpdir(),"memo-test-"))
+  const config = {...users, "1:1":{...users["1:1"],admin:true}}
+  const db = join(folder,"test.sqlite")
+  let store = createStore(db,config)
+  t.after(()=>store.close())
+  const admin = (op,args={}) => store.handle("1:1","alice",{op:"admin."+op,...args})
+  const other = token => store.handle("1:3",token,{op:"list"})
+  assert.throws(()=>store.handle("1:2","bob",{op:"admin.status",admin:true}))
+  assert.throws(()=>admin("add",{target:"2:1",id:"eve"}))
+  assert.throws(()=>admin("disable",{target:"1:1"}))
+  const target = "1:3"
+  const first = admin("add",{target,id:"carol"}).token
+  assert.equal(other(first).admin,false)
+  const next = admin("rotate",{target}).token
+  assert.throws(()=>other(first))
+  admin("disable",{target})
+  assert.throws(()=>other(next))
+  admin("backup")
+  store.dailyBackup()
+  assert.equal(readdirSync(join(folder,"backups")).length,1)
+  store.close()
+  store = createStore(db,config)
+  assert.throws(()=>other(next))
+  admin("enable",{target})
+  assert.equal(other(next).me,"carol")
+  assert.ok(!JSON.stringify(admin("status")).includes(next))
+})
+
+test("서명된 상위 버전만 허용하고 변조된 코드와 버전을 거절",()=>{
+  const {publicKey,privateKey} = generateKeyPairSync("ed25519")
+  const version="1.2.3", code="export const ok = true"
+  const signature = sign(null,Buffer.from(version+"\n"+code),privateKey).toString("base64")
+  const raw = JSON.stringify({code,version,signature})
+  assert.equal(signedRelease(raw,publicKey,"1.2.2").version,version)
+  assert.equal(signedRelease(raw,publicKey,"1.3.0"),null)
+  assert.throws(()=>signedRelease(raw.replace("true","false"),publicKey,"1.0.0"))
+  assert.throws(()=>signedRelease(raw.replace("1.2.3","2.0.0"),publicKey,"1.0.0"))
+})
+
+test("서명된 업데이트를 적용하고 다음 버전이 시작에 실패하면 이전 버전으로 재시작",async t=>{
+  const dir = mkdtempSync(join(tmpdir(),"memo-update-"))
+  const path = join(dir,"memos.json")
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
+  const updatePublicKey = join(dir,"public.pem")
+  writeFileSync(updatePublicKey,publicKey.export({type:"spki",format:"pem"}))
+  writeFileSync(path,JSON.stringify({users,port:0,database:join(dir,"db.sqlite"),updatePublicKey,autoUpdate:true}))
+  let version = "1.0.0", code = readFileSync(new URL("./memos.mjs",import.meta.url),"utf8")
+  const manager = await supervise(path,async()=>{
+    const signature = sign(null,Buffer.from(version+"\n"+code),privateKey).toString("base64")
+    return Response.json({version,code,signature})
+  })
+  t.after(()=>manager.close())
+  await manager.ready
+  assert.equal(manager.status.state,"적용 완료")
+  version = "1.0.1"
+  code = "process.exit(1)"
+  await manager.check()
+  assert.equal(manager.status.state,"적용 실패 · 기존 버전 유지")
+  assert.equal(readFileSync(join(dir,"versions","active"),"utf8"),"1.0.0")
+  assert.equal(readdirSync(join(dir,"backups")).length,2)
+})
 
 test("직원 인증, 공개 대화, 멘션 확인과 동시 접수 방지", t => {
   const store = createStore(":memory:", users)

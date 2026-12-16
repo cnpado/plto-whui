@@ -87,7 +87,18 @@ if (!existsSync(zip)) throw new Error("압축 파일을 만들지 못했습니�
 // 4) 릴리스 올리기(합친 PR 목록을 릴리스 설명에 붙인다)
 const tag = `v${version}`
 const notes = "처음 설치: plto-whui.zip을 받아 압축을 풀고 설치.cmd를 실행합니다. 설치한 PC는 이후 새 버전을 알아서 받아 두고 알림을 띄웁니다."
-const args = ["release", "create", tag, zip, versionFile, "--repo", REPO, "--title", `PLTO whUI ${version}`, "--notes", notes, "--generate-notes", "--latest"]
+const assets = [zip, versionFile]
+if (process.env.MEMO_RELEASE_KEY) {
+  const { sign, createPrivateKey } = await import("node:crypto")
+  const key = createPrivateKey(process.env.MEMO_RELEASE_KEY)
+  if (key.asymmetricKeyType !== "ed25519") throw Error("Ed25519 서명 키가 필요합니다.")
+  const code = readFileSync(join(root,"server","memos.mjs"),"utf8")
+  const signature = sign(null, Buffer.from(version+"\n"+code), key).toString("base64")
+  const asset = join(work,"memo-server.json")
+  writeFileSync(asset, JSON.stringify({version,code,signature}))
+  assets.push(asset)
+}
+const args = ["release", "create", tag, ...assets, "--repo", REPO, "--title", `PLTO whUI ${version}`, "--notes", notes, "--generate-notes", "--latest"]
 if (process.env.GITHUB_SHA) args.push("--target", process.env.GITHUB_SHA)
 execFileSync("gh", args, { stdio: "inherit", cwd: root })
 
