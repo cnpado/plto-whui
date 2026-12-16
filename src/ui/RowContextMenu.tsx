@@ -73,7 +73,7 @@ export function RowContextMenuContent({
 }: {
   menu: RowMenuState | null
   onSelectOnly: () => void
-  onShowOriginal: () => void
+  onShowOriginal?: () => void
 }) {
   const item = useRef<HTMLDivElement>(null)
   const disabled = !menu?.detail || menu.detail.disabled || menu.selected > 1
@@ -129,9 +129,9 @@ export function RowContextMenuContent({
       ) : (
         <>
           <ContextMenuLabel className="text-label font-normal text-muted-foreground">ERP 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
-          <ContextMenuItem className="text-table" onSelect={onShowOriginal}>
+          {onShowOriginal && <ContextMenuItem className="text-table" onSelect={onShowOriginal}>
             원래 표 보기
-          </ContextMenuItem>
+          </ContextMenuItem>}
         </>
       )}
     </ContextMenuContent>

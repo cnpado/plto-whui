@@ -74,7 +74,7 @@ export function TableToolbar({
   layoutSettings?: ReactNode
   grid: ErpGrid
   snap: ErpSnapshot
-  onShowOriginal: () => void
+  onShowOriginal?: () => void
   /** 걸린 열 머리 필터 칩 */
   filters?: ReactNode
   /** 상세 패널이 접혀 있을 때만 준다. */
@@ -121,9 +121,9 @@ export function TableToolbar({
           <ToolButton key={g.label} group={g} align="end" />
         ))}
         {right.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
+        {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
-        </Button>
+        </Button>}
         <TableSettingsButton layoutSettings={layoutSettings} columnSetting={columnSetting} />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">

@@ -20,7 +20,7 @@ import { EmptyState } from "./EmptyState"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { COLUMN_EDITS, editBlockReason, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
@@ -293,7 +293,14 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 // Enter·F2·더블클릭으로 고치기 시작한다. 값 하나는 칸 안 입력칸, 주소처럼 여러 값은 칸 아래 작은 창.
 // 고칠 수 없는 칸(열 자체, 또는 주문 상태 때문에)은 읽기만 하고, 고치려 하면 이유를 잠깐 보인다.
 
+type CellDraft = {
+  original: string
+  value: string
+  validate: (value: string) => string | null
+  commit: (value: string) => void
+}
 type EditKind = { kind: "none" } | { kind: "blocked"; reason: string } | { kind: "inline"; key: EditKey } | { kind: "popover"; keys: EditKey[] }
+  | { kind: "custom"; draft: CellDraft }
 
 function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported: string | null): EditKind {
   const keys = COLUMN_EDITS[colKey]
@@ -368,13 +375,17 @@ function DataCell({
   children: React.ReactNode
 }) {
   if (editing && kind.kind === "inline") {
-    return <InlineEditor initial={store.value(row.entity, kind.key)} editKey={kind.key} onCommit={onCommit} onCancel={onCancel} />
+    return <InlineEditor initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
+  }
+  if (editing && kind.kind === "custom") {
+    return <InlineEditor initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
   }
   const keys = COLUMN_EDITS[colKey]
   const uniq = String(row.entity.uniq)
-  const dirty = !!keys && keys.some((k) => store.changed(uniq, k))
-  const editable = kind.kind === "inline" || kind.kind === "popover"
-  const originals = dirty ? keys!.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : ""
+  const draft = kind.kind === "custom" ? kind.draft : null
+  const dirty = draft ? draft.value !== draft.original : !!keys && keys.some((k) => store.changed(uniq, k))
+  const editable = !!draft || kind.kind === "inline" || kind.kind === "popover"
+  const originals = draft?.original ?? (dirty ? keys!.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : "")
   return (
     <div
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
@@ -387,7 +398,7 @@ function DataCell({
         focused && (editable ? "outline-ring" : "outline-input"),
       )}
     >
-      <div className="min-w-0 flex-1 truncate">{dirty ? editedText(store, row.entity, colKey) : children}</div>
+      <div className="min-w-0 flex-1 truncate">{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
     </div>
   )
 }
@@ -396,6 +407,7 @@ type Focus = { uid: string; col: string }
 
 export function OrderTable({
   grid,
+  cellDraft,
   onShowOriginal,
   onActivate,
   revealOrder,
@@ -407,7 +419,9 @@ export function OrderTable({
   grid: ErpGrid
   /** 이 화면의 ERP 검색바. 있으면 열 머리 필터를 단다. */
   search?: ErpSearch | null
-  onShowOriginal: () => void
+  onShowOriginal?: () => void
+  /** 별도 편집기를 명시한 표는 주문 편집·저장 경로를 사용하지 않는다. */
+  cellDraft?: (row: ErpRow, col: string) => CellDraft | null
   /** 칸을 누르거나 옮기거나 체크·우클릭하면 그 주문을 상세 패널에 보인다. */
   onActivate?: (row: ErpRow, section?: "info" | "memo") => void
   revealOrder?: ErpRow
@@ -757,6 +771,11 @@ export function OrderTable({
   const anchorRef = useRef<string | null>(null)
   const activateTimer = useRef(0)
   const editUnsupported = useMemo(() => grid.orderEditUnsupported(), [grid])
+  const kindFor = (row: ErpRow, col: string): EditKind => {
+    if (!cellDraft) return editKindOf(col, row.entity, editUnsupported)
+    const draft = cellDraft(row, col)
+    return draft ? { kind: "custom", draft } : { kind: "none" }
+  }
   const entities = () => snap.rows.map((r) => r.entity)
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
@@ -803,8 +822,8 @@ export function OrderTable({
     setFocus({ uid: r.id, col: colId })
     setNotice(null)
     reveal(idx, colId)
-    const k = colId === SELECT_ID ? null : editKindOf(colId, r.original.entity, editUnsupported)
-    const edit = !!opts.edit && k?.kind === "inline"
+    const k = colId === SELECT_ID ? null : kindFor(r.original, colId)
+    const edit = !!opts.edit && (k?.kind === "inline" || k?.kind === "custom")
     setInlineEditing(edit)
     if (!edit) focusBox()
     window.clearTimeout(activateTimer.current)
@@ -815,6 +834,17 @@ export function OrderTable({
   const move = (from: Focus, dr: number, dc: number, edit = false) => {
     const i = rowIndex(from.uid)
     const j = leafIds.indexOf(from.col)
+    if (cellDraft && edit) {
+      // Tab은 읽기 전용 열을 건너뛰고 다음 행까지 이동한다.
+      const width = leafIds.length
+      const step = dc || dr * width
+      for (let n = i * width + j + step; n >= 0 && n < rows.length * width; n += step) {
+        const index = Math.floor(n / width)
+        const id = leafIds[n % width]
+        if (cellDraft(rows[index].original, id)) return moveTo(index, id, { edit: true })
+      }
+      return moveTo(i, from.col)
+    }
     const ni = Math.max(0, Math.min(rows.length - 1, i + dr))
     const nj = Math.max(0, Math.min(leafIds.length - 1, j + dc))
     moveTo(ni, leafIds[nj], { edit })
@@ -825,7 +855,7 @@ export function OrderTable({
     const idx = rowIndex(f.uid)
     const r = rows[idx]
     if (!r || f.col === SELECT_ID) return
-    const k = editKindOf(f.col, r.original.entity, editUnsupported)
+    const k = kindFor(r.original, f.col)
     if (k.kind === "none") return
     const el = scrollRef.current?.querySelector(cellSel(f))
     if (k.kind === "blocked") {
@@ -834,7 +864,7 @@ export function OrderTable({
       return
     }
     onActivate?.(r.original)
-    if (k.kind === "inline") setInlineEditing(true)
+    if (k.kind === "inline" || k.kind === "custom") setInlineEditing(true)
     else if (el) setPopover({ req: makeEditRequest(store, entities(), r.original.entity, k.keys, el), row: r.original })
   }
 
@@ -849,7 +879,7 @@ export function OrderTable({
     if (!r || !col) return
     const keys = COLUMN_EDITS[col.key]
     const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
-    const text = dirty ? editedText(store, r.entity, col.key) : cleanText(grid.plainValue(r, col)).trim()
+    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : cleanText(grid.plainValue(r, col)).trim())
     void navigator.clipboard?.writeText(text)
   }
 
@@ -1121,12 +1151,15 @@ export function OrderTable({
                             store={store}
                             row={erpRow}
                             colKey={erp.key}
-                            kind={editKindOf(erp.key, erpRow.entity, editUnsupported)}
+                            kind={kindFor(erpRow, erp.key)}
                             focused={focused}
                             editing={focused && inlineEditing}
                             onCommit={(value, mv) => {
-                              const k = COLUMN_EDITS[erp.key][0]
-                              if (value !== store.value(erpRow.entity, k)) applyEdit(store, entities(), erpRow.entity, { [k]: value })
+                              if (cellDraft) cellDraft(erpRow, erp.key)?.commit(value)
+                              else {
+                                const k = COLUMN_EDITS[erp.key][0]
+                                if (value !== store.value(erpRow.entity, k)) applyEdit(store, entities(), erpRow.entity, { [k]: value })
+                              }
                               if (mv) move(f, mv.dr, mv.dc, true)
                               else {
                                 setInlineEditing(false)

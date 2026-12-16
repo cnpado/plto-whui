@@ -10,18 +10,17 @@
 import { useLayoutEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { validate, type EditKey } from "@/bridge/order-edit"
 
 export type EditMove = { dr: number; dc: number } | null
 
 export function InlineEditor({
   initial,
-  editKey,
+  validate,
   onCommit,
   onCancel,
 }: {
   initial: string
-  editKey: EditKey
+  validate: (value: string) => string | null
   /** 값을 적용한다. move가 있으면 그 방향 칸으로 옮긴다. */
   onCommit: (value: string, move: EditMove) => void
   onCancel: () => void
@@ -29,7 +28,7 @@ export function InlineEditor({
   const [value, setValue] = useState(initial)
   const ref = useRef<HTMLInputElement>(null)
   const done = useRef(false)
-  const error = validate(editKey, value)
+  const error = validate(value)
 
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true })
