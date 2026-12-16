@@ -35,7 +35,10 @@ function Answer({r,notes,update}){
   const key="답변"+r.id
   const [log,showLog]=useState(false)
   return <>
-    <div className="switch"><button className={!log?"active":""} onClick={()=>showLog(false)}>요약</button><button className={log?"active":""} onClick={()=>showLog(true)}>로그</button></div>
+    <div className="inquiry-detail-tabs" role="group" aria-label="문의 상세 보기">
+      <button type="button" aria-pressed={!log} onClick={()=>showLog(false)}>요약</button>
+      <button type="button" aria-pressed={log} onClick={()=>showLog(true)}>로그</button>
+    </div>
     <div className="line"><Badge>{r.state}</Badge>{r.category}</div>
     <h2>{r.q[0]}</h2>
     {log?<section><h3>처리 로그</h3><p>{r.at}　문의 수집</p><p>{r.at}　담당자 배정 · 온라인팀</p>{r.state==="답변완료"&&<p>답변 전송 완료</p>}</section>:<><Pairs items={[["문의자",r.person],["쇼핑몰",r.shop],["상품명",r.item],["주문번호",r.category==="긴급메세지"?r.order:"주문 연결 없음"],["문의 시각","12.16 "+r.at]]}/>

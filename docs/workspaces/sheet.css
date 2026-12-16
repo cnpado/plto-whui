@@ -65,8 +65,10 @@ label input:focus-visible{outline:none}
 .categories button span{color:var(--subtle-foreground);font-weight:500}
 .categories button:hover{color:var(--foreground)}
 .categories .active{background:var(--background);color:var(--foreground);font-weight:600;box-shadow:0 0 0 1px var(--border)}
-.switch button{flex:1;height:32px;padding:0 12px;color:var(--muted-foreground);font-size:12px}
-.switch .active{background:var(--muted);color:var(--foreground)}
+.inquiry-detail-tabs{display:flex;margin-bottom:16px;border-bottom:1px solid var(--border)}
+.inquiry-detail-tabs button{flex:1;height:32px;border-radius:0;border-bottom:2px solid transparent;background:none;color:var(--muted-foreground);font-size:12px}
+.inquiry-detail-tabs button:hover{color:var(--foreground)}
+.inquiry-detail-tabs button[aria-pressed="true"]{border-bottom-color:var(--foreground);color:var(--foreground);font-weight:600}
 .body{display:flex;gap:12px;min-height:0;flex:1}
 .grid,aside{background:white;border:1px solid var(--border);border-radius:9px;overflow:hidden}
 .tools,aside header,footer{padding:0 12px;height:44px;flex:none}
@@ -143,7 +145,6 @@ section h3{margin:2px 0 9px}
 .event strong{font-weight:550}
 .link{font-size:12px;padding:0 4px}
 textarea{width:100%;height:125px;resize:vertical;line-height:1.55;margin-top:10px}
-.switch{display:flex;gap:4px;margin-bottom:20px}
 section input[type=search]{width:100%;margin-bottom:12px}
 .candidate{justify-content:flex-start;text-align:left;width:100%;padding:11px;gap:10px}
 .chosen{background:var(--row-selected);color:var(--foreground)}
