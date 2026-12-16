@@ -85,7 +85,7 @@ ${button}:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${button}:is(:disabled,.disabled,[aria-disabled=true]) { opacity: .5 !important; cursor: not-allowed; }
 ${field} { ${FIELD} }
 ${field}:hover { background-color: ${C.fieldHover} !important; }
-${field}:is(:focus,:focus-visible) { background-color: ${C.background} !important; outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${field}:is(.ng-invalid.ng-dirty,[aria-invalid=true]) { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
 ${field}:disabled { opacity: .55 !important; }
 ${scope} input:is([type=radio],[type=checkbox]) { accent-color: ${C.fg}; }
@@ -163,7 +163,7 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 10px !important; ${FIELD} }
-${s} fieldset input:focus { background: #fff !important; border-color: ${C.input} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 10px !important; background: ${C.dangerBg} !important; border-radius: 6px; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 10px !important; }
