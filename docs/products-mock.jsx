@@ -1,3 +1,4 @@
+import {countSelection,reconcileSelection} from "../src/bridge/grid-selection"
 import {attachActions} from "./row-actions-mock"
 import {createRoot} from "react-dom/client"
 import {PortalContainerContext} from "../src/lib/portal"
@@ -19,14 +20,15 @@ const rows=listings.flatMap(([name,price,statuses],i)=>["",...statuses].map((sta
 const columns=[["shop_cd","쇼핑몰(계정)",156],["shop_sale_name","상품명",300],["sale_status","상품상태",178],
   ["shop_sale_no","쇼핑몰 상품코드",145],["c_sale_cd","판매자관리코드",140],["sale_price","판매가",90]]
   .map(([key,title,width])=>({key,title,width,minWidth:36,maxWidth:800}))
+const selection={selectedCount:0}
 let version=0
 const listeners=new Set()
-function notify(){version++;listeners.forEach(f=>f())}
+function notify(){reconcileSelection(grid.resultData,selection);version++;listeners.forEach(f=>f())}
 const grid={
   gridEl:document.body,productQuery:{},resultData:rows,subscribe:f=>{listeners.add(f);return ()=>listeners.delete(f)},getVersion:()=>version,
   orderEditUnsupported:()=>"조회 전용",cellTemplate:()=>null,plainValue:(r,c)=>c.key==="shop_cd"?r.entity.account:r.entity[c.key],
-  toggleRow:r=>{r.isSelected=!r.isSelected;notify()},setAllSelected:v=>{grid.resultData.forEach(r=>r.isSelected=v);notify()},
-  snapshot:()=>({rows:grid.resultData,columns,selectedCount:grid.resultData.filter(r=>r.isSelected).length,
+  toggleRow:r=>{selection.selectedCount+=r.isSelected?-1:1;r.isSelected=!r.isSelected;notify()},setAllSelected:v=>{grid.resultData.forEach(r=>r.isSelected=v);notify()},
+  snapshot:()=>({rows:grid.resultData,columns,...countSelection(grid.resultData,true),
     page:1,totalPages:1,pageSize:100,pageSizes:[100],totalItems:grid.resultData.length})
 }
 attachActions(grid,notify,true)
@@ -43,6 +45,11 @@ host.append(app,portal)
 createRoot(app).render(<PortalContainerContext.Provider value={portal}>
   <form className="flex items-center gap-3 border-b px-4 py-3" onSubmit={e=>{e.preventDefault();search(e.target.elements.word.value.trim())}}>
     <strong className="text-title">쇼핑몰 상품 관리</strong><span className="text-muted-foreground">가상 데이터</span>
+    <button type="button" className="cursor-pointer rounded border px-2 py-1" onClick={()=>{
+      const row=grid.resultData.find(r=>r.isSelected)||rows[1]
+      grid.resultData=[{...row,isSelected:false,entity:{...row.entity}}]
+      notify()
+    }}>1건 갱신 시뮬레이션</button>
     <input name="word" className="ml-auto rounded bg-muted px-3 py-2" placeholder="상품명 또는 P1002"/>
     <button className="cursor-pointer rounded bg-foreground px-4 py-2 text-background">검색</button>
     <button type="reset" className="cursor-pointer" onClick={()=>search("")}>초기화</button>

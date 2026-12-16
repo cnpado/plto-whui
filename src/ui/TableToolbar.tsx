@@ -82,6 +82,7 @@ export function TableToolbar({
 }) {
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
+  const masters = snap.selectedMasters ?? 0
   const right = tb.right.filter((g) => !isColumnSetting(g))
   const columnSetting = tb.right.find(isColumnSetting) ?? null
 
@@ -89,10 +90,19 @@ export function TableToolbar({
     <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
       <p className="mr-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums">
         선택 <b className={cn("font-semibold", snap.selectedCount > 0 ? "text-brand" : "text-foreground")}>{snap.selectedCount.toLocaleString()}</b>
-        <span className="text-subtle-foreground">/</span>
-        <span>
-          <b className="font-semibold text-foreground">{snap.totalItems.toLocaleString()}</b>건
-        </span>
+        {masters > 0 ? (
+          <span>건 (마스터 {masters} · 쇼핑몰 {snap.selectedCount - masters})</span>
+        ) : (
+          <>
+            <span className="text-subtle-foreground">/</span>
+            <span><b className="font-semibold text-foreground">{snap.totalItems.toLocaleString()}</b>건</span>
+          </>
+        )}
+        {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
+        {snap.selectedCount > 0 && (
+          <button type="button" className="ml-1 cursor-pointer rounded px-1.5 py-1 text-label hover:bg-field-hover"
+            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</button>
+        )}
         {tb.bundle && (
           <span className="ml-1.5">
             합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{tb.bundle.selected}</b>

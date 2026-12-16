@@ -9,6 +9,7 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
+import { countSelection, reconcileSelection } from "./grid-selection"
 import { otherProducts } from "./bundle-products"
 import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
@@ -47,6 +48,8 @@ export interface ErpSnapshot {
   rows: ErpRow[]
   columns: ErpColumn[]
   selectedCount: number
+  selectedMasters?: number
+  hiddenSelected?: number
   page: number
   totalPages: number
   pageSize: number
@@ -169,6 +172,10 @@ export class ErpGrid {
     if (this.frame) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
+      // ERP의 행 복원이 끝난 뒤 현재 표의 선택 카운터만 맞춘다.
+      if (!this.grid.appScope.gridDataLoading && Array.isArray(this.grid.rows)) {
+        reconcileSelection(this.grid.rows, this.grid.selection)
+      }
       this.version++
       this.listeners.forEach((l) => l())
     })
@@ -218,7 +225,7 @@ export class ErpGrid {
     return {
       rows,
       columns: this.columns(),
-      selectedCount: g.api.selection.getSelectedCount?.() ?? rows.filter((r) => r.isSelected).length,
+      ...countSelection(g.rows, !!this.productQuery),
       page: g.api.pagination.getPage(),
       totalPages: g.api.pagination.getTotalPages(),
       pageSize: o.paginationPageSize,
