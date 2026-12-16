@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { tabCountLabel, parseTabs, moveTab, openTabs, returnTab } from "./work-tabs"
 
 test("invalid storage resets safely and duplicate pins collapse", () => {
-  assert.deepEqual(parseTabs("{"), { pins: [], hidden: false })
-  assert.deepEqual(parseTabs('{"pins":["a",1,"a","b"],"hidden":true}'), { pins: ["a","b"], hidden: true })
+  assert.deepEqual(parseTabs("{"), { pins: [] })
+  assert.deepEqual(parseTabs('{"pins":["a",1,"a","b"],"hidden":true}'), { pins: ["a","b"] })
 })
 
 test("move in either direction without mutating pins or accepting unknown drops", () => {

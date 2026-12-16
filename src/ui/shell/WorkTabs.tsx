@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, PanelTopClose } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft } from "lucide-react"
+import { SellerCenter } from "../SellerCenter"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -32,9 +33,9 @@ export function useTabs(key: string | null, state: string, close: () => void) {
   }, [key])
   useLayoutEffect(() => {
     const style = document.documentElement.style
-    style.setProperty("--whui-tab-height", prefs.hidden ? "0px" : "40px")
+    style.setProperty("--whui-tab-height", "40px")
     return () => { style.removeProperty("--whui-tab-height") }
-  }, [prefs.hidden])
+  }, [])
   function save(next: Preferences) {
     setPrefs(next)
     try {
@@ -51,7 +52,7 @@ export function useTabs(key: string | null, state: string, close: () => void) {
     if (item.state && item.state === state) message("현재 " + item.label + " 화면입니다")
     else go(item)
   }
-  return { ...prefs, notice, visit, toggle, visibility: () => save({ ...prefs, hidden: !prefs.hidden }),
+  return { ...prefs, notice, visit, toggle,
     move: (from: string, to: string) => save({ ...prefs, pins: moveTab(prefs.pins, from, to) }) }
 }
 
@@ -108,7 +109,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   }, [current, tabs.pins])
   const regular = ids.filter(id => items.has(id) && !pins.includes(id))
   const fallback = !current && !!title
-  const order = JSON.stringify([pins, regular, tabs.hidden])
+  const order = JSON.stringify([pins, regular])
   function dismiss(remove: string[]) {
     const remaining = [...pins, ...regular.filter(id => !remove.includes(id))]
     if (remove.includes(state)) {
@@ -160,7 +161,6 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     }
   }, [state, order, overflow])
   useEffect(() => {
-    if (tabs.hidden) { show(null); return }
     if (!panel) return
     const outside = (e: PointerEvent) => { if (root.current && !e.composedPath().includes(root.current)) show(null) }
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") show(null) }
@@ -170,7 +170,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       window.removeEventListener("pointerdown", outside, true)
       window.removeEventListener("keydown", escape, true)
     }
-  }, [panel, tabs.hidden])
+  }, [panel])
   const visit = (item: MenuItem) => { show(null); tabs.visit(item) }
   const icon = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-background"
   const active = "bg-background font-semibold text-foreground ring-1 ring-border"
@@ -236,9 +236,8 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     })
   }
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
-  if (tabs.hidden) return null
   return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground">
-    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[60%] shrink-0")}>
+    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60%,calc(100%-240px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
     {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1 h-5 border-l" />}
@@ -254,6 +253,8 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
     <button type="button" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></button>
+    <span className="mx-1 h-5 border-l" aria-hidden />
+    <SellerCenter onOpen={() => show(null)} />
     {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground">
       {panel === "add" && <button type="button" className="flex items-center gap-2 px-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
@@ -291,8 +292,6 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 hover:bg-muted" onClick={() => { search(""); show("add") }}>
           <Settings className="size-4" />업무 탭 관리
         </button>
-        <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2 hover:bg-muted" onClick={tabs.visibility}>
-          <PanelTopClose className="size-4" />업무 탭 숨기기</button>
       </div>}
     </div>}
   </nav>

@@ -204,9 +204,6 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
               </ul>
             </div>
             <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
-              <button type="button" className="px-3 py-1.5 text-left text-table text-sidebar-foreground hover:text-sidebar-active-foreground" onClick={tabs.visibility}>
-                업무 탭 {tabs.hidden ? "표시" : "숨기기"}
-              </button>
               {ACCOUNT.map(({ testId, label, icon: I }) => {
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null

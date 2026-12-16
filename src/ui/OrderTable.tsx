@@ -17,6 +17,8 @@ import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { CellContent } from "./Cell"
 import { EmptyState } from "./EmptyState"
+import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
+import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
@@ -354,6 +356,7 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
 }
 
 function DataCell({
+  seller,
   store,
   row,
   colKey,
@@ -373,6 +376,7 @@ function DataCell({
   onCommit: (value: string, move: EditMove) => void
   onCancel: () => void
   children: React.ReactNode
+  seller?: Seller
 }) {
   if (editing && kind.kind === "inline") {
     return <InlineEditor initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
@@ -391,6 +395,7 @@ function DataCell({
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
       className={cn(
         "flex h-7 items-center rounded px-1.5",
+        seller && "relative group/seller",
         // 고칠 수 있는 칸의 hover 면: 행 바탕(흰 줄·띠 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
         editable && "hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
@@ -399,6 +404,7 @@ function DataCell({
       )}
     >
       <div className="min-w-0 flex-1 truncate">{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
+      {seller && <SellerLink item={seller} />}
     </div>
   )
 }
@@ -438,6 +444,25 @@ export function OrderTable({
 
   const query = grid.orderQuery
   const productQuery = grid.productQuery
+  const [sellers, setSellers] = useState(new Map<string, Seller>())
+  const showSellers = grid.isOrderList || !!productQuery
+  useEffect(() => {
+    if (!showSellers) return
+    const refresh = () => {
+      const items = readSellers().filter(item => item.matched)
+      setSellers(new Map(items.map(item => [item.key, item])))
+    }
+    refresh()
+    const header = document.querySelector("#navbarHeight")
+    if (!header) return
+    const observer = new MutationObserver(records => {
+      if (records.some(r => r.target.parentElement?.closest(".a-scm-menu") ||
+          (r.target instanceof Element && r.target.closest(".a-scm-menu")) ||
+          [...r.addedNodes, ...r.removedNodes].some(n => n instanceof Element && n.matches(".a-scm-menu")))) refresh()
+    })
+    observer.observe(header, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [showSellers, grid])
   const word = String((productQuery ?? query)?.search_word ?? "").trim()
   const match = useMemo(() => word ? new RegExp("(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined, [word])
   const [expanded, setExpanded] = useState(new Map<string, BundleResult>())
@@ -1148,6 +1173,8 @@ export function OrderTable({
                           </div>
                         ) : erp ? (
                           <DataCell
+                            seller={showSellers && (erp.key === "shop_name" || (productQuery && erp.key === "shop_cd"))
+                              ? sellers.get(sellerKey(erpRow.entity.shop_cd, erpRow.entity.shop_id)) : undefined}
                             store={store}
                             row={erpRow}
                             colKey={erp.key}
