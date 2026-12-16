@@ -15,7 +15,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { CellContent } from "./Cell"
+import { CellContent, highlight } from "./Cell"
+import { RelatedPopover } from "./RelatedPopover"
+import { relatedNumber } from "@/bridge/related"
 import { EmptyState } from "./EmptyState"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
@@ -444,6 +446,8 @@ export function OrderTable({
 
   const query = grid.orderQuery
   const productQuery = grid.productQuery
+  const inquiry = grid.serviceKind === "inquiry"
+  const productLinks = inquiry || grid.isOrderList
   const [sellers, setSellers] = useState(new Map<string, Seller>())
   const showSellers = grid.isOrderList || !!productQuery
   useEffect(() => {
@@ -1198,7 +1202,20 @@ export function OrderTable({
                               focusBox()
                             }}
                           >
-                            {branch && erp.key === "shop_sale_name" ? (
+                            {inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
+                              <RelatedPopover grid={grid} row={erpRow} kind="order">
+                                {highlight(relatedNumber(erpRow.entity, "order"), match)}
+                              </RelatedPopover>
+                            ) : productLinks && erp.key === "shop_sale_no" && relatedNumber(erpRow.entity, "product") ? (
+                              <RelatedPopover grid={grid} row={erpRow} kind="product">
+                                {highlight(relatedNumber(erpRow.entity, "product"), match)}
+                              </RelatedPopover>
+                            ) : productLinks && erp.key === "shop_sale_name" && relatedNumber(erpRow.entity, "product") ? (
+                              <span className="flex items-center gap-1">
+                                <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
+                                <RelatedPopover grid={grid} row={erpRow} kind="product" />
+                              </span>
+                            ) : branch && erp.key === "shop_sale_name" ? (
                               <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
                                 <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
                                 {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}

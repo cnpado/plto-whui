@@ -68,7 +68,7 @@ const txt = (v: unknown) => (v == null ? "" : String(v)).trim()
 /** ERP가 사진 없는 상품에 넣는 그림(회색 X). 이 그림이거나 사진을 못 불러오면 아이콘 자리표시를 그린다. */
 const NO_IMAGE = /no[-_]?image|noimg/i
 
-function ProductImage({ src }: { src: string }) {
+export function ProductImage({ src }: { src: string }) {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [src])
   if (!src || NO_IMAGE.test(src) || failed) {
@@ -85,7 +85,7 @@ function ProductImage({ src }: { src: string }) {
  * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
  * 비어 있으면 숨긴다(고칠 수 있는 값은 채워 넣을 수 있게 「-」로 남긴다).
  */
-function SumRow({
+export function SumRow({
   label,
   value,
   copy,
@@ -531,7 +531,7 @@ export function DetailPanel({
 }
 
 /** 쇼핑몰(계정): 「쇼핑몰 [법인] 별칭 (ID)」 — 별칭과 법인은 계정 별칭(#법인 …)에서 읽는다. */
-function ShopAccount({ e }: { e: Record<string, unknown> }) {
+export function ShopAccount({ e }: { e: Record<string, unknown> }) {
   const { corp, alias } = parseNick(nickOf(e))
   const name = e.shop_name == null ? "" : String(e.shop_name)
   const id = e.shop_id == null ? "" : String(e.shop_id)
