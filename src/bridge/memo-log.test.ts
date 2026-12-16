@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { logMemo, memoTimeline } from "./memo-log"
+import { logMemo, memoTimeline, readVersion } from "./memo-log"
 import type { Note } from "./team-memos"
 
 const id = "d5c24c9d-e3de-4b60-a44d-b9a6a6be8432"
@@ -22,6 +22,21 @@ test("주문 없는 상품 메모와 미접수 상담도 한국 시간 기준 �
   const product = logMemo({memo_no:3,memo_type:"ol_shop",uniq:0,ol_shop_shop_sale_name:"키보드",wdate:"2026-12-16 10:00:00"})
   const free = {...note,id:"free",link:undefined,updated:Date.parse("2026-12-16T01:30:00Z")}
   assert.equal(product.uniq,"")
+  assert.equal(product.kind,"상품")
+  assert.equal(receipt.kind,"주문")
   assert.equal(product.title,"키보드")
   assert.deepEqual(memoTimeline([free],[product,receipt]).map(item=>item.id),["erp-1","free","erp-3"])
+})
+
+test("내 확인 요청은 읽어도 상단에 남고 확인 후 최신순으로 돌아간다",()=>{
+  const message = {at:2,seq:1,by:"A",to:["B"],seen:[] as string[],text:"확인 부탁"}
+  const ask = {...note,link:undefined,messages:[message]}
+  const list = () => memoTimeline([ask],[receipt],"B")
+  assert.equal(list()[0].id,id)
+  const version = readVersion(list()[0])
+  message.seen.push("B")
+  assert.equal(list()[1].id,id)
+  assert.equal(readVersion(list()[1]),version)
+  ask.messages.push({...message,seq:2})
+  assert.equal(readVersion(list()[1]) === version,false)
 })

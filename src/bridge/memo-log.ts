@@ -7,7 +7,8 @@ export type LogMemo = {
   by: string
   text: string
   time: number
-  status: string
+  kind: string
+  modified: string
   title: string
   product: string
   shop: string
@@ -33,7 +34,8 @@ export function logMemo(row: RecordData): LogMemo {
     text: marker ? raw.slice(marker[0].length) : raw,
     receipt: marker?.[1],
     time: Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(time) ? time : time + "+09:00") || 0,
-    status: text(row.memo_status),
+    kind: order ? "주문" : ["ol_shop","prod","depot_set"].includes(text(row.memo_type)) || product ? "상품" : "일반",
+    modified: text(row.content_mdate || row.wdate),
     title: text(row.ord_order_name) || product || text(row.mend_req_name) || text(row.depot_name) || text(row.wname) || "메모",
     product,
     shop: [row.ord_shop_name || row.ol_shop_shop_name, row.ord_shop_id || row.ol_shop_shop_id].map(text).filter(Boolean).join(" · "),
@@ -43,7 +45,14 @@ export function logMemo(row: RecordData): LogMemo {
 }
 
 export type TimelineEntry = {id:string; time:number; note?:Note; log?:LogMemo}
-export function memoTimeline(notes: Note[], logs: LogMemo[]) {
+export const requested = (n: Note, me: string) => n.messages.some(m => m.to.includes(me) && !m.seen.includes(me))
+
+export function readVersion({note,log}:TimelineEntry) {
+  const last = note?.messages.at(-1)
+  return last ? last.seq + ":" + last.at : log?.modified || log?.id || ""
+}
+
+export function memoTimeline(notes: Note[], logs: LogMemo[], me = "") {
   const items = new Map<string,TimelineEntry>()
   for (const note of notes) items.set(note.id, {id:note.id, time:note.updated, note})
   for (const log of logs) {
@@ -53,7 +62,35 @@ export function memoTimeline(notes: Note[], logs: LogMemo[]) {
       item.time = log.time || item.time
     } else items.set(log.id, { id:log.id, time:log.time, log })
   }
-  return [...items.values()].sort((a,b)=>b.time-a.time)
+  const priority = ({note}:TimelineEntry) => Number(!!note && requested(note,me))
+  return [...items.values()].sort((a,b)=>priority(b)-priority(a) || b.time-a.time)
+}
+
+export async function orderStatuses(account:string, numbers:string[], signal:AbortSignal) {
+  const statuses = new Map<string,string>()
+  if (!numbers.length || signal.aborted || memoIdentity()?.account !== account) return statuses
+  const services = injector()
+  if (services?.get("userInfo")?.permission?.order?.use_yn !== true) return statuses
+  const model = services.get("shipmentModel")
+  const edate = new Date(Date.now()+9*3600000).toISOString().slice(0,10)
+  for (let offset=0; offset<numbers.length; offset+=80) {
+    const multi_search_word = numbers.slice(offset,offset+80).join("\n")
+    for (let start=0; ; start+=100) {
+      if (signal.aborted || memoIdentity()?.account !== account) return statuses
+      const {data} = await model.list({page:"integrated",shopType:"domestic",status:["__ALL__"],delay_ship:"",
+        start,length:100,orderby:"wdate desc",search_key:"all",search_word:"",search_type:"partial",
+        date_type:"wdate",sdate:"2001-01-01",edate,all_yn:0,multi_type:"shop_ord_no",multi_search_word})
+      const rows:RecordData[] = data?.results
+      if (!Array.isArray(rows)) break
+      const before = statuses.size
+      for (const row of rows) {
+        if (text(row.sol_no) === account.split(":")[0] && row.uniq && row.ord_status)
+          statuses.set(text(row.uniq),text(row.ord_status))
+      }
+      if (rows.length < 100 || statuses.size === before) break
+    }
+  }
+  return statuses
 }
 
 export async function loadLog(account: string, start: number) {

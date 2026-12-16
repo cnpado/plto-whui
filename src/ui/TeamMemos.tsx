@@ -2,18 +2,25 @@ import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, AtSign, Check, Link2, MessagesSquare, Plus, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input, Textarea } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
-import { loadLog, memoTimeline, type LogMemo } from "@/bridge/memo-log"
+import { loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 const accountNow = () => memoIdentity()?.account ?? ""
-const matches = (n: Note, me: string) => n.messages.some(m => m.to.includes(me) && !m.seen.includes(me))
+function MemoLabel({kind,status}:{kind:string;status:string}) {
+  return <>
+    <span className="text-label font-medium text-muted-foreground">{kind}</span>
+    {kind === "주문" && <Badge variant="secondary" className={/보류|요청|재확인/.test(status)
+      ? "bg-warning-bg text-warning-fg" : "bg-info-fill text-info-fg"}>{status}</Badge>}
+  </>
+}
 const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messages[0].by
 const includes = (text: string, word: string) => text.toLowerCase().replace(/[\s-]/g,"").includes(word.toLowerCase().replace(/[\s-]/g,""))
 
@@ -64,7 +71,26 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   const [reading, setReading] = useState(false)
   const [selectedLog, selectLog] = useState<LogMemo>()
   const [logRevision, refreshLog] = useState(0)
-  const timeline = memoTimeline(feed?.notes ?? [], logs)
+  const timeline = memoTimeline(feed?.notes ?? [], logs,feed?.me)
+  const readKey = "plto.memo.read." + account
+  const [reads,setReads] = useState<Record<string,string>>(() => {
+    try { return JSON.parse(localStorage.getItem(readKey) || "{}") ?? {} } catch { return {} }
+  })
+  const numbers = [...new Set(timeline.map(({log,note}) => log?.number || note?.link?.number)
+    .filter((value):value is string => !!value && !/[\r\n]/.test(value)))].sort().join("\n")
+  const [statuses,setStatuses] = useState<Map<string,string>>()
+  useEffect(() => {
+    if (!open || reading) return
+    const controller = new AbortController()
+    const {signal} = controller
+    const timer = window.setTimeout(() => {
+      orderStatuses(account,numbers ? numbers.split("\n") : [],signal)
+        .catch(() => new Map<string,string>())
+        .then(result => { if (!signal.aborted) setStatuses(result) })
+    },100)
+    return () => { controller.abort(); clearTimeout(timer) }
+  },[open,reading,account,numbers,logs])
+  const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
   const visible = timeline.filter(({note:n,log}) => {
     if (only && !(n && feed && matches(n,feed.me))) return false
     return includes([log?.title,log?.product,log?.number,log?.shop,log?.uniq,log?.by,log?.text,
@@ -226,20 +252,35 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
             <Button size="sm" disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>
           </div>
           <div className="divide-y empty:hidden">
-            {visible.map(({id:entryId,note:n,log,time}) => {
+            {visible.map(entry => {
+              const {id:entryId,note:n,log,time} = entry
+              const version = readVersion(entry)
+              const unread = reads[entryId] !== version
+              const request = n && feed && matches(n,feed.me)
+              const kind = log?.kind ?? (n?.link ? "주문" : "일반")
               const orderNumber = log?.number || n?.link?.number
               const description = orderNumber ? "주문 " + orderNumber : log?.shop || (n?.pending ? "접수 결과 확인 필요" :
                 n?.compare && orders.some(e=>samePhone(e,n.phone)) ? "일치하는 주문 있음" : n?.auto ? "자동 접수 대기" : n?.phone)
-              return <ListButton key={entryId} className="block w-full space-y-1 rounded-none px-0 py-3 whitespace-normal"
-                onClick={() => {go("detail",n); selectLog(log); if (!n) select("")}}>
-                <div className="flex gap-2">
-                  <strong className="flex-1 truncate">{n ? title(n) : log?.title}</strong>
-                  {n && feed && matches(n,feed.me) && <span className="text-info-fg">@확인 요청</span>}
-                  {log?.status && <span className={log.status === "완료" ? "text-muted-foreground" : "text-warning-fg"}>{log.status === "등록" ? "미완료" : log.status}</span>}
-                  <small>{time ? date(time) : ""}</small>
+              return <ListButton key={entryId} className="block w-full space-y-1 rounded-none px-1 py-3 whitespace-normal"
+                onClick={() => {
+                  const next = {...reads,[entryId]:version}
+                  setReads(next)
+                  try { localStorage.setItem(readKey,JSON.stringify(next)) } catch { /* 세션에서만 유지 */ }
+                  go("detail",n); selectLog(log); if (!n) select("")
+                }}>
+                <div className="flex items-center gap-1.5">
+                  <span className={unread ? "size-2 rounded-full bg-brand" : "size-2 rounded-full bg-border"}
+                    role="img" aria-label={unread ? "읽지 않음" : "읽음"} title={unread ? "읽지 않음" : "읽음"}/>
+                  {request && <Badge variant="secondary" className="bg-warning-bg text-warning-fg">@확인 요청</Badge>}
+                  <MemoLabel kind={kind} status={statusFor(log?.uniq || n?.link?.uniq)}/>
+                  <small className="ml-auto text-muted-foreground">{time ? date(time) : ""}</small>
                 </div>
-                <p className="line-clamp-2 break-all">{log?.text ?? n?.messages.at(-1)?.text}</p>
-                <small className="block truncate text-muted-foreground">{[description,log?.product !== log?.title && log?.product,log?.by].filter(Boolean).join(" · ")}</small>
+                <div className="flex items-baseline gap-2">
+                  <strong className="truncate">{n ? title(n) : log?.title}</strong>
+                  <small className="truncate text-muted-foreground">{description}</small>
+                </div>
+                <p className="line-clamp-2 break-all text-body">{log?.text ?? n?.messages.at(-1)?.text}</p>
+                <small className="block truncate text-muted-foreground">{[log?.product !== log?.title && log?.product,log?.by || n?.messages.at(-1)?.author].filter(Boolean).join(" · ")}</small>
               </ListButton>
             })}
           </div>
@@ -247,9 +288,9 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           {!reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
           {feed && <div className="border-t pt-2 text-label text-muted-foreground">@{feed.names[feed.me]} · 전 직원 공개</div>}
         </> : selectedLog && !note ? <>
-          <div className="flex justify-between text-muted-foreground">
-            <span>{selectedLog.by} · {date(selectedLog.time)}</span>
-            <span>{selectedLog.status === "등록" ? "미완료" : selectedLog.status}</span>
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <MemoLabel kind={selectedLog.kind} status={statusFor(selectedLog.uniq)}/>
+            <small className="ml-auto">{selectedLog.by} · {date(selectedLog.time)}</small>
           </div>
           <p className="whitespace-pre-wrap break-all">{selectedLog.text}</p>
           <section className="space-y-1 border-t pt-3">
@@ -266,6 +307,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           {form.auto && <p className="text-label text-muted-foreground">연결 중인 직원의 신규주문 화면에 메모 작성 후 수집된 일치 주문이 한 건이면 전체 대화를 주문 메모로 등록합니다. 다른 페이지는 대조하지 않습니다.</p>}
           {screen === "new" ? composer : <Button disabled={busy} onClick={() => save("settings")}>저장</Button>}
         </> : note && screen === "detail" ? <>
+          {note.link && <div className="flex items-center gap-2"><MemoLabel kind="주문" status={statusFor(note.link.uniq)}/></div>}
           <div className="flex items-center justify-between">
             <span>{note.phone || "연락처 없음"}</span>
             {!target && <Button size="xs" variant="outline" disabled={busy || !!text} onClick={() => go("settings",note)}>접수 설정</Button>}
