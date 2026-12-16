@@ -8,7 +8,8 @@
  * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, PanelRightClose, Pencil, RefreshCw, Send, Truck } from "lucide-react"
+import { PanelHeader } from "./PanelHeader"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -460,33 +461,20 @@ export function DetailPanel({
 
   return (
     <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-        {tabs && row ? (
-          <div role="group" aria-label="상세 보기 선택" className="flex min-w-0 flex-1 gap-1">
-            {(["info", "memo"] as const).map(id => (
-              <button key={id} type="button" aria-label={id === "info" ? "주문 정보" : "메모"} aria-pressed={section === id} onClick={() => onSection(id)}
-                className={cn("flex h-8 flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-md text-label font-medium",
-                  section === id ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-field-hover")}>
-                {id === "info" ? "주문 정보" : "메모"}
-                {id === "memo" && Number(row.entity.memo_yn) > 0 && (
-                  <span role="img" aria-label={Number(row.entity.memo_complete_yn) > 0 ? "모두 완료" : "미완료"}
-                    className={cn("size-2 rounded-full", Number(row.entity.memo_complete_yn) > 0 ? "bg-warning" : "bg-danger")} />
-                )}
-              </button>
-            ))}
-          </div>
-        ) : <span className="font-semibold">주문 상세</span>}
+      <PanelHeader<"info" | "memo"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
+        tabs={tabs && row ? [
+          { id: "info", label: "주문 정보" },
+          { id: "memo", label: "메모", indicator: Number(row.entity.memo_yn) > 0 && (
+            <span role="img" aria-label={Number(row.entity.memo_complete_yn) > 0 ? "모두 완료" : "미완료"}
+              className={cn("size-2 rounded-full", Number(row.entity.memo_complete_yn) > 0 ? "bg-warning" : "bg-danger")} />
+          ) },
+        ] : []}>
         {stale && (
           <Badge variant="secondary" className="h-5 rounded bg-warning-fill px-1.5 text-caption text-warning-fg">
             이 페이지에 없음
           </Badge>
         )}
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="패널 접기" onClick={onCollapse}>
-            <PanelRightClose />
-          </Button>
-        </div>
-      </header>
+      </PanelHeader>
 
       {!row ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center text-muted-foreground">

@@ -83,6 +83,7 @@ export function TableToolbar({
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
   const masters = snap.selectedMasters ?? 0
+  const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const right = tb.right.filter((g) => !isColumnSetting(g))
   const columnSetting = tb.right.find(isColumnSetting) ?? null
 
@@ -128,7 +129,7 @@ export function TableToolbar({
         </Button>}
         <TableSettingsButton layoutSettings={layoutSettings} columnSetting={columnSetting} />
         {onOpenDetail && (
-          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title="주문 상세 열기" aria-label="주문 상세 열기">
+          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title={openLabel} aria-label={openLabel}>
             <PanelRightOpen />
           </Button>
         )}

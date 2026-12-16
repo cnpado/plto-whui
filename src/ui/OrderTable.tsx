@@ -1027,11 +1027,12 @@ export function OrderTable({
               const row = rows[vi.index]
               const erpRow = row.original
               const selected = erpRow.isSelected
-              // 띠: ERP가 묶음마다 번갈아 붙이는 bundle-even. 묶음은 한 띠를 같이 쓴다.
+              // 주문·상품은 묶음마다, 나머지는 가상 스크롤 안의 실제 표시 순서마다 띠를 바꾼다.
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              const bundleEven = product ? (products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1)
-                : /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+              const alternate = grid.isOrderList
+                ? /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+                : products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1049,7 +1050,7 @@ export function OrderTable({
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
                     "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
-                    bundleEven && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
+                    alternate && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
                     (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}

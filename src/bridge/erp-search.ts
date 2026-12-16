@@ -60,7 +60,7 @@ export interface SearchSnapshot {
   actions: MirrorButton[]
   /** 상태 탭(전체·신규주문…) */
   states: StateTab[]
-  /** 주문 국내/해외 또는 쇼핑몰 상품 유형 탭. 판매 상태와 별개로 선택한다. */
+  /** 주문 국내/해외 또는 상품·작업·문의 유형 탭. 상태와 별개로 선택한다. */
   tabs: StateTab[]
   /** 처리 버튼(출고지시·주문보류…) */
   tools: MirrorButton[]
@@ -185,6 +185,28 @@ export class ErpSearch {
     return this.view.getAttribute("ui-view") === "main.online_product_list"
   }
 
+  get typeTabLabel() {
+    switch (this.view.getAttribute("ui-view")) {
+      case "main.online_product_list": return "상품 유형"
+      case "main.work": return "작업 유형"
+      case "main.order_customer_inquiry_list": return "문의 유형"
+      default: return null
+    }
+  }
+
+  get inquiryStatus() {
+    if (this.view.getAttribute("ui-view") !== "main.order_customer_inquiry_list") return null
+    return this.view.querySelector<HTMLSelectElement>("#search-detail-inq_status")
+  }
+
+  setInquiryStatus(value: string) {
+    const status = this.inquiryStatus
+    if (!status || status.disabled || status.value === value) return
+    status.value = value
+    status.dispatchEvent(new Event("change", { bubbles: true }))
+    this.search()
+  }
+
   private listeners = new Set<() => void>()
   private version = 0
   private offWatch: (() => void) | null = null
@@ -272,6 +294,7 @@ export class ErpSearch {
       this.iso.selectedShopType,
       f.shop_cd,
       f.shop_id,
+      f.inq_status,
       ...FILTER_DEFS.map((d) => (d.kind === "detail" ? f[d.field] : "")),
     ].join("|")
     return k
@@ -589,7 +612,9 @@ export class ErpSearch {
   }
 
   private readTabs(): StateTab[] {
+    // 작업 안내 문구도 같은 목록의 li다. 실제 전환할 수 있는 항목만 읽는다.
     return Array.from(this.view.querySelectorAll<HTMLElement>(".a-content-nav-tabs > li"))
+      .filter(li => !li.matches(".hide, [hidden]") && (!li.matches(".text") || li.hasAttribute("ng-click") || !!li.querySelector("a, button, [ng-click]")))
       .filter(li => shown(li) && !li.closest("left-content, .ui-grid, .modal"))
       .map((li) => {
         const t = text(li.querySelector("a") ?? li)
