@@ -10,6 +10,7 @@
  */
 
 import { countSelection, reconcileSelection } from "./grid-selection"
+import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
 import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
@@ -564,6 +565,66 @@ export class ErpGrid {
         window.clearTimeout(timer)
         reject(e)
       }
+    })
+  }
+
+  // ---- 쇼핑몰 상품 정보 수정 ------------------------------------------------
+
+  productContext(): ProductContext | null {
+    if (!this.productQuery) return null
+    const page = this.grid.appScope.$parent
+    const info = this.service("userInfo")
+    const permission = info?.permission?.online
+    const user = info?.user
+    if (!user?.sol_no || !user.user_m_no || permission?.use_yn !== true || permission.roles?.editProd !== true ||
+        page.isSingleProd !== false || page.isGlobalProd !== false || !Number.isInteger(page.tabIndex) ||
+        !page.grid?.options?.externalRequestOptions?.requestUrl?.endsWith("/app/product/online/list") ||
+        typeof page.editProds !== "function") return null
+    const method = this.service("onlineProductModel")?.editBatch
+    if (typeof method !== "function" || !String(method).includes("/app/product/online/batch") ||
+        !String(method).includes("PATCH")) return null
+    return { account: user.sol_no + ":" + user.user_m_no, tab: page.tabIndex,
+      stock: this.service("$rootScope")?.user_profile?.sol_stock }
+  }
+
+  productEditScope = () => {
+    const ctx = this.productContext()
+    return ctx ? ctx.account + ":" + ctx.tab : null
+  }
+
+  async saveProductDrafts(drafts: ProductDrafts) {
+    const current = () => {
+      const ctx = this.productContext()
+      const rows = this.grid.options.data
+      const solution = this.service("userInfo")?.user?.sol_no
+      if (!ctx || !this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") ||
+          this.grid.appScope.gridDataLoading || !Array.isArray(rows) ||
+          !solution || rows.some(e => e.sol_no !== solution))
+        throw new Error("현재 상품 목록과 권한을 확인할 수 없습니다.")
+      return { rows, ctx }
+    }
+    return saveProducts(drafts, {
+      current,
+      reload: async () => {
+        const before = current().rows
+        await this.reloadAndWait()
+        if (before === current().rows) throw new Error("새 상품 목록을 확인할 수 없습니다.")
+      },
+      send: payload => new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error("저장 응답이 없습니다. 반영 여부를 확인하세요.")), 30000)
+        this.apply(() => {
+          try {
+            this.service("onlineProductModel").editBatch(payload, (status: string, response: Any) => {
+              window.clearTimeout(timer)
+              if (status === "success" && response?.data?.results === "success") resolve()
+              else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
+            })
+          } catch (error) {
+            window.clearTimeout(timer)
+            reject(error)
+          }
+        })
+      }),
     })
   }
 

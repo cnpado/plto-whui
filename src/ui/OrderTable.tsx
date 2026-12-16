@@ -1240,7 +1240,7 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />
+      {!cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}

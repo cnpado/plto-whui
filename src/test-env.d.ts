@@ -9,6 +9,7 @@ declare module "node:assert/strict" {
     equal<T>(actual: unknown, expected: T, message?: string): asserts actual is T
     deepEqual(actual: unknown, expected: unknown, message?: string): void
     rejects(block: Promise<unknown>, error?: RegExp, message?: string): Promise<void>
+    throws(block: () => unknown, error?: RegExp, message?: string): void
     fail(message?: string): never
   }
   const assert: Assert

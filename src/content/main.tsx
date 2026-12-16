@@ -27,6 +27,7 @@ import appCss from "virtual:app-css"
 import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { OrderTable } from "@/ui/OrderTable"
+import { ProductSheet } from "@/ui/ProductSheet"
 import { DetailPanel } from "@/ui/DetailPanel"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
@@ -238,6 +239,9 @@ function Workspace({
   const [section, setSection] = useState<"info" | "memo">("info")
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl)
+  if (grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
+    return <ProductSheet grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
+  }
   // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
   if (!grid.isOrderList)
     return (

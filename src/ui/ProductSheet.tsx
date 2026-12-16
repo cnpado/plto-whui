@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { Button } from "@/components/ui/button"
+import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
+import { fields, priceWarning, validateField } from "@/bridge/product-fields"
+import { OrderTable } from "./OrderTable"
+import { useSheetSave } from "./sheet-save"
+
+type Props = ComponentProps<typeof OrderTable>
+
+export function ProductSheet(props: Props) {
+  const { grid } = props
+  useSyncExternalStore(grid.subscribe, grid.productEditScope)
+  const ctx = grid.productContext()
+  const [drafts, setDrafts] = useState<ProductDrafts>(new Map())
+  const [messages, setMessages] = useState<string[]>([])
+  const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+  const sheet = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const review = useRef<HTMLButtonElement>(null)
+  const busy = useRef(false)
+  const groups = productGroups(drafts)
+  const warnings = [...drafts.values()].some(c => priceWarning(c.key, c.original, c.value))
+  const pending = groups.filter(g => ["판매중", "종료대기"].includes(g.items[0].status)).length
+  useSheetSave(sheet, review, !!ctx, open || saving)
+
+  useEffect(() => {
+    if (!drafts.size) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [drafts.size])
+
+  const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
+    const e = row.entity
+    if (!ctx || !fields.has(key) || !editableProduct(e) || saving || !(key in e)) return null
+    const item = drafts.get(productId(e) + ":" + key)
+    const original = productText(e, key)
+    if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
+    return {
+      original, value: item?.value ?? original,
+      validate: text => validateField(key, text),
+      commit: text => {
+        setMessages([])
+        setDrafts(prev => changeProduct(prev, e, ctx, key, text))
+      },
+    }
+  }
+
+  const save = async () => {
+    if (!ctx || busy.current || !drafts.size || (warnings && !confirmed)) return
+    busy.current = true
+    setSaving(true)
+    try {
+      const { verified, issues } = await grid.saveProductDrafts(drafts)
+      setDrafts(prev => new Map([...prev].filter(([, c]) => !verified.has(c.id))))
+      setMessages([verified.size + "개 상품의 저장을 확인했습니다.", ...issues])
+    } catch (error) {
+      setMessages([error instanceof Error ? error.message : "저장 결과를 확인할 수 없습니다.",
+        "초안을 유지했습니다. 다시 저장하기 전에 현재 상품 정보를 확인하세요."])
+    } finally {
+      busy.current = false
+      setSaving(false)
+      setOpen(false)
+      dialog.current?.close()
+    }
+  }
+
+  return <div ref={sheet} className="flex h-full min-h-0 flex-col">
+    <div className="min-h-0 flex-1">
+      <OrderTable {...props} cellDraft={cellDraft} />
+    </div>
+    {messages.length > 0 && <div role="status" className="flex max-h-32 items-start justify-between gap-3 overflow-auto border-t px-3 py-2">
+      <div>{messages.map((text, i) => <p key={i} className={i ? "text-danger-fg" : ""}>{text}</p>)}</div>
+      <Button size="sm" variant="ghost" onClick={() => setMessages([])}>닫기</Button>
+    </div>}
+    {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 border-t bg-warning-bg px-3 py-1.5 text-warning-fg">
+      <span>수정 {drafts.size}칸 · 상품 {groups.length}개</span>
+      {!ctx && <span>편집한 국내 일반상품 화면으로 돌아가 주세요.</span>}
+      <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
+        if (window.confirm("상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }
+      }}>모두 되돌리기</Button>
+      <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => {
+        setConfirmed(false)
+        setOpen(true)
+        dialog.current?.showModal()
+      }}>저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
+    </div>}
+    <dialog ref={dialog} aria-label="상품 정보 저장" onCancel={e => { if (busy.current) e.preventDefault() }}
+      onClose={() => setOpen(false)}
+      className="m-auto max-h-[85vh] w-[580px] rounded-xl border bg-background p-5 text-foreground backdrop:bg-overlay">
+      {open && groups.length > 0 && <>
+        <h2 className="text-title font-semibold">상품 정보 저장</h2>
+        <p className="mt-2 text-muted-foreground">플레이오토에서 편집한 행만 수정합니다. 마스터 변경을 하위 상품에 복사하거나 쇼핑몰에 전송하지 않습니다.</p>
+        {groups.map(({ id, items }) => {
+          const first = items[0]
+          return <section key={id} className="mt-3 border-t pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <strong>{first.account} · {first.name}</strong>
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
+                setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
+                setConfirmed(false)
+                if (groups.length === 1) dialog.current?.close()
+              }}>되돌리기</Button>
+            </div>
+            <div className="text-label text-muted-foreground">{first.code} · 상품 ID {id} {first.status}</div>
+            {items.map(item => <div key={item.key} className="mt-2 flex items-center gap-2 tabular-nums [overflow-wrap:anywhere]">
+              <span className="shrink-0 text-muted-foreground">{fields.get(item.key)}</span>
+              <span>{item.original || "미입력"}</span> → <strong className={priceWarning(item.key, item.original, item.value) ? "text-danger-fg" : "text-brand"}>{item.value}</strong>
+            </div>)}
+          </section>
+        })}
+        <p className="mt-4 border-t pt-3">현재 목록에서 원본이 일치하는 상품만 저장합니다. 판매중·종료대기 {pending}개는 수정대기로 바뀔 수 있습니다.</p>
+        {warnings && <label className="mt-3 flex items-center gap-2 text-danger-fg">
+          <input type="checkbox" checked={confirmed} disabled={saving} onChange={e => setConfirmed(e.target.checked)} />
+          판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
+        </label>}
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" disabled={saving} onClick={() => dialog.current?.close()}>취소</Button>
+          <Button disabled={!ctx || saving || (warnings && !confirmed)} onClick={save}>
+            {saving ? "조회 및 저장 확인 중…" : "상품 " + groups.length + "개 저장"}
+          </Button>
+        </div>
+      </>}
+    </dialog>
+  </div>
+}
