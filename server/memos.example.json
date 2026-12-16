@@ -1,0 +1,11 @@
+{
+  "host": "192.168.1.10",
+  "port": 8743,
+  "cert": "C:/PlayautoMemo/tls/fullchain.pem",
+  "key": "C:/PlayautoMemo/tls/key.pem",
+  "database": "C:/PlayautoMemo/team.sqlite",
+  "users": {
+    "100:1": { "id": "minsu", "hash": "첫 번째 직원의 hash로 교체" },
+    "100:2": { "id": "지원", "hash": "두 번째 직원의 hash로 교체" }
+  }
+}

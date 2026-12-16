@@ -716,6 +716,21 @@ export class ErpGrid {
 
   // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------
 
+  memoAccount() {
+    const info = this.service("userInfo")
+    const user = info?.user
+    return user?.sol_no && user.user_m_no && info.permission?.order?.use_yn === true
+      ? String(user.sol_no) + ":" + user.user_m_no : ""
+  }
+
+  memoOrders(account: string) {
+    if (!account || this.memoAccount() !== account || !this.isOrderList || !this.stillAttached() ||
+        this.grid.appScope.gridDataLoading || this.isEditMode()) return []
+    const current = new Set(this.grid.options.data)
+    return this.businessRows().map(r => r.entity).filter(e =>
+      current.has(e) && String(e.sol_no) === account.split(":")[0] && /^[1-9]\d*$/.test(String(e.uniq)))
+  }
+
   private relatedAccess(row: ErpRow, kind: RelatedKind) {
     const info = this.service("userInfo")
     const permission = info?.permission?.[kind === "order" ? "order" : "online"]

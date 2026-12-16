@@ -31,6 +31,7 @@ import { ProductSheet } from "@/ui/ProductSheet"
 import { ServiceSheet } from "@/ui/ServiceSheet"
 import { panelCss } from "@/styles/service-panel"
 import { DetailPanel } from "@/ui/DetailPanel"
+import { TeamMemos } from "@/ui/TeamMemos"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
 import { cn } from "@/lib/utils"
@@ -481,12 +482,18 @@ function setShell(on: boolean) {
   scheduleShellResize()
 }
 
+function MemoAnchor() {
+  const { active } = useSyncExternalStore(subscribeFrame, getFrame)
+  return <TeamMemos grid={active?.grid ?? undefined}/>
+}
+
 function renderShell() {
   if (!shellMount) return
   shellMount.root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={shellMount.portal}>
         {shellOn ? <Shell onTurnOff={() => setShell(false)} /> : <ShellOffButton onTurnOn={() => setShell(true)} />}
+        {shellOn && <MemoAnchor />}
       </PortalContainerContext.Provider>
     </StrictMode>,
   )
