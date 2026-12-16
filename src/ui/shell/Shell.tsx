@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button"
+import { ListButton } from "@/components/ui/list-button"
 /*
  * 왼쪽 레일(주문·문의·재고…)과 ☰ 메뉴(드로어). 모든 ERP 화면에 보인다.
  * 메뉴 내용은 ERP 왼쪽 메뉴에서 읽고(erp-shell), 누르면 ERP 원래 링크를 누른다.
@@ -141,14 +143,13 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-[1031] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
       <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
-          <button
-            type="button"
+          <Button variant="ghost" size="icon-xs"
             title="홈으로"
-            className="grid size-6 shrink-0 cursor-pointer place-items-center"
+            className="hover:bg-sidebar-panel"
             onClick={() => (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click()}
           >
             <img src={logoUrl} width={20} height={20} alt="플레이오토" />
-          </button>
+          </Button>
           <ul className="flex min-h-0 w-full flex-col gap-4 overflow-y-auto [scrollbar-width:none]">
             {top.map((s) => (
               <RailItem key={s.key} section={s} active={current?.key === s.key} open={drawer === s.key} onClick={() => pick(s)} />
@@ -170,42 +171,37 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
             aria-label={shown.title}
             className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3"
           >
-            <button
-              type="button"
+            <Button variant="ghost" size="icon-xs"
               aria-label="메뉴 닫기"
-              className="grid size-6 cursor-pointer place-items-center text-sidebar-foreground-hover hover:text-sidebar-active-foreground"
+              className="text-sidebar-foreground-hover hover:bg-sidebar-panel-active hover:text-sidebar-active-foreground"
               onClick={() => setDrawer(null)}
             >
               <Menu className="size-5" />
-            </button>
+            </Button>
             <div className="flex min-h-0 flex-1 flex-col gap-6">
               <p className="text-title font-semibold text-sidebar-active-foreground">{shown.title}</p>
               <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
                 {admin && shown.key === "navi-settings" && <li>
-                  <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-body font-semibold text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
-                    onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</button>
+                  <ListButton sidebar className="w-full rounded-lg px-3 text-body font-semibold has-[>svg]:px-3"
+                    onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</ListButton>
                 </li>}
                 {(shown.direct ? [shown.direct] : shown.items).map((it) => {
                   const on = it.state === state
                   return (
                     <li key={it.label + it.state} className="flex items-center text-sidebar-foreground">
-                      <button
-                        type="button"
+                      <ListButton sidebar
                         aria-current={on ? "page" : undefined}
                         onClick={() => {
                           tabs.visit(it)
                           setDrawer(null)
                         }}
-                        className={cn(
-                          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-body font-semibold",
-                          on ? "bg-sidebar-panel-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover",
-                        )}
+                        selected={on} className="flex-1 rounded-lg px-3 text-body font-semibold"
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
                         {it.badge && it.badge !== "0" && (
                           <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
                         )}
-                      </button>
+                      </ListButton>
                     {it.state && <PinButton tabs={tabs} id={it.state} label={it.label} />}
                     </li>
                   )
@@ -217,29 +213,27 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null
                 return (
-                  <button
+                  <ListButton sidebar
                     key={testId}
-                    type="button"
                     onClick={() => {
                       setDrawer(null)
                       el.click()
                     }}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-table text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
+                    className="py-1.5 has-[>svg]:px-3"
                   >
                     <I className="size-4" /> {label}
-                  </button>
+                  </ListButton>
                 )
               })}
-              <button
-                type="button"
+              <ListButton sidebar
                 onClick={() => {
                   setDrawer(null)
                   onTurnOff()
                 }}
-                className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-left text-table text-sidebar-muted-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
+                className="mt-1 py-1.5 text-sidebar-muted-foreground has-[>svg]:px-3"
               >
                 <Undo2 className="size-4" /> 원래 ERP 화면으로 보기
-              </button>
+              </ListButton>
             </div>
           </aside>
         </>
@@ -248,25 +242,29 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   )
 }
 
+function RailButton({ active, round, className, ...props }: React.ComponentProps<"button"> & { active: boolean; round?: boolean }) {
+  return <button type="button" {...props} className={cn(
+    "relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 p-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    round ? "rounded-xl" : "rounded-lg",
+    active ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
+    className,
+  )} />
+}
+
 function RailItem({ section: s, active, open, onClick, round }: { section: MenuSection; active: boolean; open: boolean; onClick: () => void; round?: boolean }) {
   const I = ICONS[s.key] ?? CircleEllipsis
   return (
     <li>
-      <button
-        type="button"
+      <RailButton
         onClick={onClick}
         aria-expanded={s.direct ? undefined : open}
         aria-current={active ? "page" : undefined}
         title={s.title}
-        className={cn(
-          "flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1",
-          round ? "rounded-xl" : "rounded-lg",
-          active || open ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
-        )}
+        round={round} active={active || open}
       >
         <I className="size-5 shrink-0" strokeWidth={1.75} />
         <span className="text-label font-semibold whitespace-nowrap">{s.label}</span>
-      </button>
+      </RailButton>
     </li>
   )
 }
@@ -274,13 +272,12 @@ function RailItem({ section: s, active, open, onClick, round }: { section: MenuS
 /** 새 화면을 껐을 때 왼쪽 아래에 남는 작은 버튼. */
 export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
-    <button
-      type="button"
+    <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-[1030] flex cursor-pointer items-center gap-1.5 rounded-full bg-sidebar px-3 py-1.5 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-[1030] rounded-full bg-sidebar px-3 py-1.5 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
     >
       <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
-    </button>
+    </Button>
   )
 }
 
@@ -317,18 +314,11 @@ function HelpMenu() {
         }}
       >
         <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            title="도움말"
-            className={cn(
-              "relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1",
-              open ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
-            )}
-          >
+          <RailButton title="도움말" round active={open}>
             <CircleHelp className="size-5 shrink-0" strokeWidth={1.75} />
             <span className="text-label font-semibold whitespace-nowrap">도움말</span>
             {unread && <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-brand" aria-label="읽지 않은 채팅" />}
-          </button>
+          </RailButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end" sideOffset={8} className="min-w-52">
           <DropdownMenuLabel>도움말 · 문의</DropdownMenuLabel>

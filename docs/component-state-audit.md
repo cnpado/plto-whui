@@ -13,21 +13,33 @@
 | 검색·편집 | Input·Textarea·Select와 날짜 선택이 fieldClass 공유 | 올리면 field-hover, 포커스 시 링 | 수정·오류는 edited·danger 계열. 표 안 직접 편집은 셀 테두리로 표시 |
 | 목록·필터 | 표는 OrderTable, 작은 목록은 EmptyMessage 공유 | 단일 선택 검색 결과가 없어도 전체 선택 유지 | 표는 로딩 중 SkeletonRows, 조회 후 0건이면 EmptyState. 메모와 연관 정보는 로딩·실패·0건을 따로 처리 |
 
-## 재사용과 예외 검토
+## 공통 버튼 전환 결과
 
-화면 JSX의 작성 위치 기준으로 Button 69곳, Checkbox 13곳, Input 8곳, Textarea 1곳, SimpleSelect 5곳, ToggleGroupItem 2곳, EmptyMessage 7곳이다. 아래는 공통 Button을 거치지 않는 기존 button 요소 36곳이다. 분류는 사용 목적을 나타내며 별도 예외 승인 기록은 확인되지 않았다.
+처음 점검한 36곳 중 13곳은 Button을 직접 사용하고 14곳은 Button 기반 컴포넌트를 사용한다. 이후 추가된 시스템 관리 메뉴 1곳과 공동 메모의 메모 목록·주문 선택 2곳도 ListButton으로 전환했다. 전체 39곳 중 30곳이 공통 Button 기반이다. 수치는 화면에 반복해 그리는 횟수가 아닌 JSX 작성 위치를 센 것이다.
 
-| 파일 | 수 | 확인할 용도 |
-|---|---:|---|
-| shell/Shell | 8 | 레일, 계정 메뉴, 도움말, 메뉴 닫기 등 |
-| shell/WorkTabs | 7 | 고정, 탭 이동·선택, 관리 목록과 하단 작업 |
-| OrderTable | 6 | 메모, 펼치기, 정렬, 주문분할, 다시 시도 등 |
-| HeaderFilter | 5 | 필터 열기, 라디오 선택, 칩과 해제, 필터 추가 |
-| OrderLayoutSettings | 2 | 열 초기화, 고정 |
-| TableSettings, Hint | 2 | 노출 항목 설정, 도움말 아이콘 |
-| Cell, ProductBranch, RelatedPopover, RowActions | 4 | 셀 링크, 트리 펼치기, 연관 정보, 메모 |
-| PanelHeader, shell/PageHeader | 2 | 상세 탭, 기간 선택 트리거 |
+| 구현 | 사용처 | 수 |
+|---|---|---:|
+| Button | 홈·메뉴 닫기·새 화면 전환, 업무 고정·뒤로가기·일반 탭 모두 닫기·탭 관리, 전체 펼치기·재시도, 필터 열기, 열 초기화·열 고정, 도움말 아이콘 | 13 |
+| ListButton | 하위 업무·계정·원래 화면·시스템 관리, 고정 및 열린 업무 목록, 필터 추가, 노출 항목, 공동 메모 목록 및 주문 선택 | 10 |
+| CellIconButton | 주문분할, MemoButton을 쓰는 주문·상품 메모, ExpandButton을 쓰는 합포장·쇼핑몰 상품 | 5 |
+| CellLink | ERP 셀 링크, 연관 주문·상품 조회. 연관 정보에 글자가 없으면 CellIconButton으로 표시 | 2 |
 
-우선 검토할 곳은 열 초기화, 메뉴 닫기, 조회 재시도, 일반 탭 모두 닫기다. 기존 공통 버튼과 목적이 겹친다. 드래그 탭, 라디오, 정렬, 셀 내부 동작은 역할과 키보드 조작을 함께 확인해야 한다. InlineEditor의 직접 input 1곳은 셀 편집 중 배경 유지 규칙과 관련된다. 이번 변경으로 직접 만든 button이나 input은 늘지 않았다.
+## 승인된 직접 button 사용
 
-ASIDE에서 로컬 모의 데이터와 실제 React 컴포넌트로 탭 포커스, 업무 검색 및 복귀, 단일 필터 검색, 표 설정과 배송방법 비활성 전환을 확인했다. 나머지는 코드 검토 결과다. 실제 ERP 데이터와 업무 탭이 넘칠 때의 스크롤은 검증하지 않았다.
+9곳의 사용처가 아래 7개 컴포넌트를 공유한다. RailButton은 두 사용처에서 같은 구현을 쓰고 FilterChip은 동작이 두 개라 실제 JSX button 태그는 총 8개다.
+
+| 파일 | 컴포넌트 | 허용 수 | 사유 |
+|---|---|---:|---|
+| src/ui/shell/Shell.tsx | RailButton | 1 | 레일 메뉴와 도움말의 정사각형 배치, 현재 위치·열림 표시와 알림 점 |
+| src/ui/shell/WorkTabs.tsx | WorkTab | 1 | 포인터 캡처, 드래그 후 클릭 억제, Alt와 방향키를 이용한 순서 변경 |
+| src/ui/OrderTable.tsx | SortableHeader | 1 | 열 이동 키와 정렬 방향, 숫자 열 정렬 및 말줄임 |
+| src/components/ui/radio-item.tsx | RadioItem | 1 | 필터의 단일 선택 역할과 선택 표시 |
+| src/ui/HeaderFilter.tsx | FilterChip | 2 | 한 칩 안에서 조건 변경과 해제를 독립적으로 조작 |
+| src/ui/PanelHeader.tsx | PanelTabs | 1 | 주문과 문의의 면형·밑줄형 선택 표시, 공통 포커스 |
+| src/components/ui/field-trigger.tsx | FieldTrigger | 1 | 기간 선택에 입력 필드의 배경과 포커스 규칙 적용 |
+
+## 검사 방법
+
+`npm run lint:tokens`는 화면 TSX의 직접 button 태그를 파일·함수별로 센다. 목록 바깥의 사용, 허용 수 초과, 사용하지 않는 예외가 있으면 실패한다. 새 예외는 승인 후 이 표와 [검사 목록](../scripts/lint-tokens.mjs)을 함께 갱신한다. CI의 검사 및 릴리스 과정에 같은 명령이 포함된다. 이 검사는 TSX 밖에서 문자열로 생성하는 HTML에는 적용되지 않는다.
+
+ASIDE의 로컬 모의 화면에서 업무 탭 이동·고정 해제, 필터 선택과 검색, 배송방법 비활성, 패널 탭 포커스, 셀 버튼 크기와 펼침·접힘 시 마우스 강조색을 확인했다. 실제 ERP 데이터 연동은 확인하지 않았다.

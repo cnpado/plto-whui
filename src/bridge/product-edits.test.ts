@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { changeProduct, productGroups, productPayload, saveProducts, type ProductDrafts } from "./product-edits"
+import { validateField } from "./product-fields"
 
 const ctx = { account: "1:2", tab: 0, stock: 1 }
 const products = () => ["Z000", "A001", "A001"].map((shop_cd, i) => ({
@@ -33,7 +34,7 @@ test("마스터·하위 상품은 같은 그룹이라도 각각 한 행과 수�
   assert.equal(rows[1].sale_price, 40000)
 })
 
-test("해외·단일 상품과 잘못된 값은 거부하고 원래 가격을 입력하면 초안을 제거한다", () => {
+test("일반 탭에서 해외·단일 상품과 잘못된 값은 거부하고 원래 가격을 입력하면 초안을 제거한다", () => {
   const [row] = products()
   for (const e of [{ ...row, curr_cd: "USD" }, { ...row, std_ol_yn: 1 }, { ...row, ol_shop_no: 0 }])
     assert.equal(changeProduct(new Map(), e, ctx, "sale_price", "9000").size, 0)
@@ -42,6 +43,47 @@ test("해외·단일 상품과 잘못된 값은 거부하고 원래 가격을 �
   const drafts = changeProduct(new Map(), row, ctx, "sale_price", "0")
   assert.equal(productPayload(productGroups(drafts)[0], [row], ctx).sale_price, "0")
   assert.equal(changeProduct(drafts, row, ctx, "sale_price", "40,000").size, 0)
+})
+
+test("단일상품은 단일 탭에서만 저장하고 해외상품명은 가격 수정 없이 보낸다", () => {
+  const single = { ...ctx, tab: 1, single: true }
+  const row = { ...products()[1], std_ol_yn: 1 }
+  const [group] = productGroups(changeProduct(new Map(), row, single, "sale_price", "12000"))
+  assert.equal(productPayload(group, [row], single).std_ol_yn, true)
+  assert.throws(() => productPayload(group, [row], ctx))
+  const foreign = { ...products()[1], curr_cd: "USD" }
+  const overseas = { ...ctx, tab: 2, global: true }
+  assert.equal(changeProduct(new Map(), foreign, overseas, "sale_price", "3000").size, 0)
+  const [named] = productGroups(changeProduct(new Map(), foreign, overseas, "shop_sale_name", "New"))
+  const payload = productPayload(named, [foreign], overseas)
+  assert.equal(payload.is_global_prod, true)
+  assert.equal(payload.sale_price_yn, undefined)
+  assert.equal(payload.shop_sale_name, "New")
+})
+
+test("SKU 저장은 해당 SKU와 배송처에만 적용하고 변경한 칸을 다시 확인한다", async () => {
+  const sku = { ...ctx, sku: true }
+  const row = { sol_no: 1, prod_no: 12, sku_cd: "ABC", depot_no: 3, prod_name: "원본", brand: "기존", curr_cd: "KRW", sale_price: 3900 }
+  const drafts = changeProduct(changeProduct(new Map(), row, sku, "prod_name", "신규"), row, sku, "sale_price", "4,900")
+  const [group] = productGroups(drafts)
+  assert.throws(() => productPayload(group, [{ ...row, depot_no: 4 }], sku))
+  assert.throws(() => productPayload(group, [row], { ...sku, prices: false }))
+  assert.throws(() => productPayload(group, [row], ctx))
+  assert.equal(changeProduct(new Map(), row, sku, "sku_cd", "new").size, 0)
+  assert(validateField("prod_name", "한".repeat(51)))
+  assert(validateField("brand", "a".repeat(41)))
+  const result = await saveProducts(drafts, {
+    current: () => ({ rows: [row], ctx: sku }),
+    reload: async () => {},
+    send: async payload => {
+      assert.deepEqual(payload, {
+        prod_nos: [12], change_data: { prod_name: "신규", sale_price: 4900 },
+        prod_online_set_yn: false, same_depot_no_check_list: [{ prod_no: 12, depot_no: 3 }],
+      })
+      Object.assign(row, payload.change_data)
+    },
+  })
+  assert.deepEqual([...result.verified], ["12"])
 })
 
 test("계정·식별자·상태·원본이 바뀌거나 행이 사라지거나 중복되면 전송하지 않는다", () => {

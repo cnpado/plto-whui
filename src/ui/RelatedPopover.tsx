@@ -1,3 +1,4 @@
+import { CellIconButton, CellLink } from "@/components/ui/cell-button"
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowUpRight, ExternalLink, Loader2, Package, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -115,6 +116,7 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
 
 export function RelatedPopover({ grid, row, kind, children }: Props & { children?: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const Trigger = children ? CellLink : CellIconButton
   const label = kind === "order" ? "주문 정보" : "상품 정보"
   const navigate = () => {
     try {
@@ -126,10 +128,9 @@ export function RelatedPopover({ grid, row, kind, children }: Props & { children
   }
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
-      <button type="button" title={label + " 보기 · Ctrl+클릭으로 이동"}
+      <Trigger title={label + " 보기 · Ctrl+클릭으로 이동"}
         aria-label={label + " " + relatedNumber(row.entity, kind)}
-        className={children ? "max-w-full cursor-pointer truncate align-middle underline decoration-dotted underline-offset-2 hover:text-info-fg" :
-          "grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-field-hover hover:text-foreground"}
+        className={children ? "inline-block truncate" : undefined}
         onDoubleClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
         onClick={e => {
           e.stopPropagation()
@@ -139,7 +140,7 @@ export function RelatedPopover({ grid, row, kind, children }: Props & { children
           }
         }}>
         {children ?? <Package className="size-3.5" />}
-      </button>
+      </Trigger>
     </PopoverTrigger>
     {open && <PopoverContent align="start" sideOffset={6} collisionPadding={12} aria-label={label}
       className="flex max-h-[min(540px,var(--radix-popover-content-available-height))] w-96 flex-col gap-2 text-left text-table font-normal whitespace-normal"

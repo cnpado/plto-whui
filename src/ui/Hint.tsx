@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 /*
  * 작은 표시(상태 점 등)의 뜻을 알려 주는 말풍선. 마우스를 올리면 뜨고, 누르면 고정된다(다시 누르거나 바깥을 누르면 닫힘).
  * title 속성은 늦게 뜨고 눌러서 볼 수 없어 이걸 쓴다.
@@ -31,9 +32,8 @@ export function Hint({ label, children, className }: { label: ReactNode; childre
       }}
     >
       <PopoverPrimitive.Trigger asChild>
-        <button
-          type="button"
-          className={cn("inline-grid size-5 cursor-pointer place-items-center rounded align-middle outline-none hover:bg-field-hover focus-visible:ring-3 focus-visible:ring-ring/30", className)}
+        <Button variant="ghost" size="icon-xs"
+          className={cn("size-5 rounded align-middle text-inherit hover:bg-field-hover", className)}
           onPointerEnter={show}
           onPointerLeave={hide}
           onPointerDown={stop}
@@ -49,7 +49,7 @@ export function Hint({ label, children, className }: { label: ReactNode; childre
           }}
         >
           {children}
-        </button>
+        </Button>
       </PopoverPrimitive.Trigger>
       <PopoverContent
         side="top"

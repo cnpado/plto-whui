@@ -16,9 +16,13 @@ export const defaults: Layout = {
 
 export const productDefaults: Layout = {
   fixed: ["shop_cd", "shop_sale_name"],
-  free: ["sale_status", "shop_sale_no", "c_sale_cd", "sale_price", "sale_img1"],
+  free: ["sale_status", "shop_sale_no", "c_sale_cd", "sale_price", "sale_etime", "sale_img1"],
   widths: { shop_cd: 184, shop_sale_name: 310, sale_status: 166, shop_sale_no: 150, c_sale_cd: 148 },
-  visibility: {},
+  visibility: { widget: false },
+}
+
+export const skuDefaults: Layout = {
+  fixed: ["sku_cd", "prod_name"], free: [], widths: {}, visibility: { widget: false },
 }
 
 export function parseLayout(value: string | null, fallback = defaults): Layout {
@@ -38,7 +42,8 @@ export function parseLayout(value: string | null, fallback = defaults): Layout {
 
 // 명시적 표시 설정이 우선이며, 미설정 열은 공통 기본값 또는 해당 단계의 ERP 표시 상태를 따른다.
 export function visible(c: ErpColumn, layout: Layout, base = defaults) {
-  return layout.visibility?.[c.key] ?? (base.fixed.includes(c.key) || !c.nativeHidden)
+  return layout.visibility?.[c.key] ?? base.visibility?.[c.key] ??
+    (base.fixed.includes(c.key) || base.free.includes(c.key) || !c.nativeHidden)
 }
 
 // 가로 스크롤이 필요할 때만 상품명 한 열 정도의 공간을 남긴다.
@@ -60,13 +65,15 @@ export function arrange(columns: ErpColumn[], layout: Layout, base = defaults) {
   const available = new Map(columns.map(c => [c.key, c]))
   const extra = columns.find(c => /^추가(구매)?옵션수량$/.test(c.title.replace(/\s/g, "")))
   const keys = [...new Set([...layout.fixed, ...layout.free, ...(extra ? [extra.key] : []), ...available.keys()])]
-  return keys.flatMap(key => {
+  const shown = keys.flatMap(key => {
     const c = available.get(key)
     if (!c || !visible(c, layout, base)) return []
     const w = layout.widths[key] ?? (c === extra ? 76 : c.width)
     return [{ ...c, pinned: layout.fixed.includes(key), movable: true, resizable: true,
       width: Number.isFinite(w) ? Math.max(c.minWidth || 30, Math.min(c.maxWidth || 2000, w)) : c.width }]
   })
+  // 다른 상품 유형에서 저장한 설정으로 현재 탭의 모든 열이 사라지지 않게 한다.
+  return shown.length ? shown : columns.filter(c => !c.nativeHidden)
 }
 
 export function relocate(layout: Layout, columns: ErpColumn[], id: string, fixed: boolean, target?: string, after = false): Layout {

@@ -1,9 +1,19 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { arrange, defaults, fitPinned, parseLayout, productDefaults, relocate } from "./order-layout"
+import { arrange, defaults, fitPinned, parseLayout, productDefaults, skuDefaults, relocate } from "./order-layout"
 import type { ErpColumn } from "@/bridge/erp-grid"
 
 const column = (key: string, title = key) => ({ key, title, width: 100, minWidth: 30, maxWidth: 500, pinned: false } as ErpColumn)
+test("판매종료일은 판매가 다음에 표시하고 명시적 숨김 및 원본 설정을 존중한다", () => {
+  const source = [column("widget"), column("sale_img1"), { ...column("sale_etime"), nativeHidden: true }, column("sale_price")]
+  const keys = (options: Partial<typeof productDefaults>) => arrange(source, { ...productDefaults, ...options }, productDefaults).map(c => c.key)
+  assert.deepEqual(keys({}), ["sale_price", "sale_etime", "sale_img1"])
+  assert.deepEqual(keys({visibility:{sale_etime:false}}), ["sale_price", "sale_img1"])
+  assert.deepEqual(keys({native:true}), ["widget", "sale_img1", "sale_price"])
+  assert(keys({visibility:{widget:true}}).includes("widget"))
+  const sku = [column("prod_name"), { ...column("cost_price"), nativeHidden: true }]
+  assert.deepEqual(arrange(sku, {...skuDefaults,visibility:{cost_price:true}}, skuDefaults).map(c=>c.key), ["prod_name","cost_price"])
+})
 const cols = ["delivery", "ord_status", "shop_name", "order_tel", "sale_cnt", "shop_add_opt_name", "shop_opt_name", "shop_sale_name", "to_name", "order_name", "shop_ord_no"].map(k => column(k))
 test("공통 열은 첨부 순서를 적용하고 주문 단계별 나머지 열을 보존한다", () => {
   const source = [...cols, column("extra", "추가옵션수량")]
