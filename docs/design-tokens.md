@@ -108,7 +108,8 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 상세에 띄운 줄 | 맨 앞 칸 왼쪽 3px `brand` 막대(`shadow-[inset_3px_0_0_…]`), 면 색은 바꾸지 않음. 다른 줄을 상세에 띄우면 이전 줄에 남은 칸 포커스는 지운다 | 주문 표, 문의 표 |
 | 표 줄 | 줄 사이 선 없음. 묶음 단위 띠(`background` / `row-alt`, 고르면 `row-selected`), 줄 모서리 없음(칸 안 상자·입력칸만 4px). 머리칸은 `background` + 아래 `border` 한 줄. 고정 열 경계선은 옆으로 밀었을 때만 | 주문 표 |
 | 표 칸 | 평소엔 줄과 같은 면. 고칠 수 있는 칸은 마우스 올림 시 줄 바탕보다 한 단계 짙은 면(흰 줄 `field`, 띠 줄 `field-hover`, 고른 줄 `row-selected-hover`; `--cell-hover`), 4px 모서리. 포커스는 2px `ring` 테두리(읽기만 하는 칸은 `input` 색). **고치는 중에도 면은 그대로**(흰 면으로 바꾸지 않음) + 같은 2px 포커스 테두리, 오류는 테두리만 `destructive` | 주문 표 |
-| 고르기 묶음 | `field` 면 위에 선택된 칸만 흰 면 + `border` 선. 하나만 고르면 `type="single"`, 여럿을 고르면 같은 모양에 `type="multiple"`(체크박스 줄을 따로 두지 않음) | 기간 프리셋, 상태 탭, 판매 상태 |
+| 고르기 묶음 | `field` 면 위에 선택된 칸만 흰 면 + `border` 선. 하나만 고르는 것(탭)에만 쓴다. 고르기 묶음을 위아래로 겹쳐 두지 않는다 | 기간 프리셋, 상태 탭, 상품 유형 |
+| 필터 칩 (`FilterChip`) | 여럿을 켜고 끄는 검색 조건. 칩마다 흰 면 + `border` 선, 켜지면 체크 표시 + `info-bg` 면·`info-line` 선·`info-fg` 글자. 검색 조건 영역(머리말 구분선 위)에 「라벨 + 칩 묶음」 한 줄로 둔다 | 판매 상태 |
 | 탭 두 가지 | 페이지에서 목록을 좁히는 것은 고르기 묶음, 패널·시트 안에서 내용을 바꾸는 것은 밑줄 탭(`PanelTabs variant="underline"`) | 상태 탭 / 문의 패널(답변·요약·로그), 메모 시트(주문·상품) |
 | 주 버튼 | `primary` 면. 한 화면에 보이는 것 기준으로 구역마다 하나. 같은 동작이 두 곳에 있으면(머리말 검색과 상세검색 드로어의 검색) 뒤의 것은 보조 버튼 | 주문수집, 검색, 저장, 등록 |
 | 보조 버튼 | 흰 면 + `border` 선 | 직접입력 ▾, 주문 동기화, 도구 버튼, ERP 상세 |
@@ -140,6 +141,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `Popover` + `Calendar` (react-day-picker) | 기간 고르기(두 달, 시작·끝 두 번 누르면 검색) |
 | `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
 | `Table`, `Checkbox`, `Badge` | 주문 표 |
+| `FilterChips` / `FilterChip` / `FilterChipCount` | 여럿을 켜고 끄는 검색 조건(판매 상태) |
 | `Resizable` (react-resizable-panels v4) | 표 ↔ 상세 패널, 패널 안 정보 ↕ 메모. 사이는 `border` 1px 선, 올리면 `brand` 3px 선 |
 
 직접 작성한 `<button>`은 [승인된 전용 컴포넌트](component-state-audit.md#승인된-직접-button-사용) 안에서만 허용합니다. `npm run lint:tokens`가 검사합니다.

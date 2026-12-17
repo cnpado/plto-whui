@@ -8,6 +8,7 @@ import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, 
 import type { DateRange } from "react-day-picker"
 
 import { cn, formatCount } from "@/lib/utils"
+import { FilterChip, FilterChipCount, FilterChips } from "@/components/ui/filter-chip"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -136,28 +137,22 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         </div>
       </div>
 
-      <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
-
+      {/* 4. 판매 상태: 여럿을 켜고 끄는 검색 조건이라 탭이 아닌 필터 칩으로, 검색 조건 영역(구분선 위)에 둔다. 누르면 ERP 체크박스를 그대로 누른다. */}
       {online && s.states.length > 0 && (
-        // 여러 개를 고르는 상태: 아래 탭 줄과 같은 칸 모양, 고른 칸이 여럿 켜진다. 누르면 ERP 체크박스를 그대로 누른다.
-        <div className="mt-3 flex flex-wrap items-center gap-2 px-5 text-table">
-          <span className="font-medium text-muted-foreground">판매 상태</span>
-          <ToggleGroup
-            type="multiple"
-            aria-label="판매 상태"
-            className="h-auto min-h-8 max-w-full flex-wrap"
-            value={s.states.filter((state) => state.active).map((state) => state.label)}
-            onValueChange={(next) => s.states.find((state) => state.active !== next.includes(state.label))?.el.click()}
-          >
+        <div className="mt-2 flex items-center gap-3 px-5 text-table">
+          <span className="w-16 shrink-0 font-medium text-muted-foreground">판매 상태</span>
+          <FilterChips label="판매 상태">
             {s.states.map((state) => (
-              <ToggleGroupItem key={state.label} value={state.label}>
+              <FilterChip key={state.label} pressed={state.active} onPressedChange={() => state.el.click()}>
                 {state.label}
-                <span className="font-medium text-subtle-foreground tabular-nums">{formatCount(state.count)}</span>
-              </ToggleGroupItem>
+                <FilterChipCount>{formatCount(state.count)}</FilterChipCount>
+              </FilterChip>
             ))}
-          </ToggleGroup>
+          </FilterChips>
         </div>
       )}
+
+      <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {/* 상품 유형 또는 주문 상태 탭 · 처리 버튼 */}
       {hasStatusRow ? (
