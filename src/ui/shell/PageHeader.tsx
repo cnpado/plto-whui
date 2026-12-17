@@ -78,7 +78,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   }, [overseas, domestic])
 
   return (
-    <div className="bg-background text-foreground">
+    <div className="border-b bg-background text-foreground">
       {/* 1. 제목 줄 */}
       <div className="flex h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:h-10">
         <div className="flex min-w-0 items-center gap-2">

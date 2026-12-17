@@ -7,9 +7,9 @@
  *   그다음 주문 한 번 값(주문자·수령자·주소·금액·택배). 주문금액은 ERP와 같은 권한 조건으로만 보인다. 상태 배지는 표 셀 렌더러로 그린다.
  * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { PanelHeader } from "./PanelHeader"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck, X } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Trash2, Truck, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
 import { isShell } from "@/lib/shell-mode"
 import { cn } from "@/lib/utils"
-import type { ErpGrid, ErpMemo, ErpRow, MemoCode } from "@/bridge/erp-grid"
+import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
@@ -294,12 +294,39 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   const sig = `${String(uniq)}:${String(row.entity.memo_yn)}:${String(row.entity.memo_complete_yn)}`
   const [state, setState] = useState<MemoState>({ status: "idle" })
   const [nonce, setNonce] = useState(0)
+  const [action, setAction] = useState<{memo:ErpMemo; change:MemoChange}>()
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState("")
+  const mounted = useRef(false)
+  const writing = useRef(false)
+  useEffect(()=>{ mounted.current = true; return ()=>{ mounted.current = false } },[])
+  function cancel() {
+    if (writing.current) return
+    setAction(undefined)
+    setFailure("")
+  }
+  async function submit(memo:ErpMemo, change:MemoChange) {
+    if (writing.current || posting) return
+    writing.current = true
+    setPending(true)
+    setFailure("")
+    try {
+      await grid.changeMemo(code,uniq,memo,change,()=>mounted.current && row.entity[code] === uniq)
+      setAction(undefined)
+      setNonce(n=>n+1)
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "메모 변경에 실패했습니다. 새로고침 후 확인해 주세요.")
+    } finally {
+      writing.current = false
+      setPending(false)
+    }
+  }
   const { text: draft = "", posting = false, error: postError } = entry ?? {}
   const order = isProduct ? "" : txt(row.entity.shop_ord_no)
   const product = txt(row.entity.shop_sale_name || row.entity.prod_name)
 
   useEffect(() => {
-    if (uniq == null || posting) return
+    if (uniq == null || posting || action || pending) return
     let alive = true
     setState({ status: "loading" })
     grid
@@ -310,7 +337,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
     return () => {
       alive = false
     }
-  }, [grid, sig, nonce, posting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grid, sig, nonce, posting, !!action, pending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
   const memoTab = isProduct || isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
@@ -341,7 +368,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         {open > 0 && <span className="rounded bg-danger-bg px-1.5 py-0.5 text-caption font-medium text-danger-fg">미완료 {open}</span>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
-            disabled={state.status === "loading"} onClick={() => setNonce((n) => n + 1)}>
+            disabled={state.status === "loading" || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
             <RefreshCw className={cn(state.status === "loading" && "animate-spin")} />
           </Button>
           {close && <Button variant="ghost" size="icon-sm" aria-label="상품 메모 닫기" onClick={close}><X/></Button>}
@@ -357,6 +384,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         <div className="truncate text-caption text-muted-foreground">{[row.entity.shop_name, row.entity.sku_cd, txt(uniq)].filter(Boolean).join(" · ")}</div>
       </div>}
       <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
+        {failure && !action && <p role="alert" className="py-2 text-label text-destructive">{failure}</p>}
         {state.status === "loading" && <p className="py-3 text-label text-muted-foreground">메모를 불러오는 중…</p>}
         {state.status === "error" && <p role="alert" className="py-3 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</p>}
         {state.status === "done" && (state.memos.length === 0 ? (
@@ -365,17 +393,52 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           <ol className="divide-y">
             {state.memos.map((m) => {
               const done = m.status === "완료"
+              const allow = grid.memoActions(m)
+              const toggle = done ? "완료 해제" : "완료 처리"
+              const current = action?.memo.no === m.no ? action.change : undefined
+              const disabled = !!action || pending || posting
               return (
-                <li key={m.no} className="py-3">
+                <li key={m.no} className="group/memo py-3" onKeyDown={e=>{
+                  if (!current || e.nativeEvent.isComposing) return
+                  e.stopPropagation()
+                  if (e.key === "Escape") {e.preventDefault(); cancel()}
+                }}>
                   <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
-                    <span className={cn("size-2 shrink-0 rounded-full", done ? "bg-warning" : "bg-danger")} />
+                    <Button variant="ghost" size="icon-xs" className="-mx-1.5 size-5" disabled={disabled || !allow.toggle}
+                      title={toggle} aria-label={toggle} onClick={()=>void submit(m,{type:"toggle"})}>
+                      <span className={cn("size-2 rounded-full", done ? "bg-warning" : "bg-danger")} />
+                    </Button>
                     <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
                     <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
-                    <span className={cn("ml-auto shrink-0", !done && "text-danger-fg")}>{m.status || "미완료"}</span>
+                    {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
+                    <div className="ml-auto flex shrink-0 items-center">
+                      {!disabled && (allow.edit || allow.delete) && <div className="hidden items-center group-hover/memo:flex group-focus-within/memo:flex">
+                        {allow.edit && <Button variant="ghost" size="icon-xs" title="메모 수정" aria-label="메모 수정"
+                          onClick={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}><Pencil/></Button>}
+                        {allow.delete && <Button variant="ghost" size="icon-xs" className="text-destructive" title="메모 삭제" aria-label="메모 삭제"
+                          onClick={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}><Trash2/></Button>}
+                      </div>}
+                      <span className={cn(!done && "text-danger-fg", !disabled && (allow.edit || allow.delete) && "group-hover/memo:hidden group-focus-within/memo:hidden")}>{m.status || "미완료"}</span>
+                    </div>
                   </div>
-                  <p className={cn("mt-1 pl-3.5 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
+                  {current?.type === "edit" ? <Textarea autoFocus aria-label="메모 수정 내용" className="mt-2 text-table"
+                    disabled={pending} value={current.text} onChange={e=>setAction({memo:m,change:{type:"edit",text:e.target.value}})}
+                    onKeyDown={e=>{
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                        e.preventDefault()
+                        if (current.text.trim() && current.text !== htmlToText(m.content)) void submit(m,current)
+                      }
+                    }}/> : <p className={cn("mt-1 pl-3.5 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
                     {htmlToText(m.content)}
-                  </p>
+                  </p>}
+                  {current && <div className="mt-2 flex items-center justify-end gap-1">
+                    {current.type === "delete" && <span className="mr-auto text-label">이 메모를 삭제할까요?</span>}
+                    <Button size="xs" variant="ghost" disabled={pending} onClick={cancel}>취소</Button>
+                    <Button size="xs" variant={current.type === "delete" ? "destructive" : "default"}
+                      disabled={pending || (current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content)))}
+                      onClick={()=>void submit(m,current)}>{current.type === "delete" ? "삭제" : "저장"}</Button>
+                  </div>}
+                  {current && failure && <p role="alert" className="mt-1 text-label text-destructive">{failure}</p>}
                 </li>
               )
             })}
@@ -383,7 +446,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         ))}
       </div>
       {/* 우측 하단의 ERP 플로팅 버튼과 등록 버튼이 겹치지 않게 여백을 둔다. */}
-      <form className="shrink-0 border-t py-2 pr-16 pl-3" onSubmit={(e) => {
+      {!action && !pending && <form className="shrink-0 border-t py-2 pr-16 pl-3" onSubmit={(e) => {
         e.preventDefault()
         void post()
       }}>
@@ -412,7 +475,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           </Button>
         </div>
         {postError && <p role="alert" className="mt-1 max-h-12 overflow-auto text-caption text-destructive">{postError}</p>}
-      </form>
+      </form>}
     </section>
   )
 }

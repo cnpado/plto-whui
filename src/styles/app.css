@@ -16,6 +16,7 @@
 
   /* 바탕·글자 (zinc) */
   --background: #ffffff;
+  --canvas: #ececee; /* zinc-100과 200 사이: 페이지 바탕(층 0). 카드·패널(흰 면)이 이 위에 놓인다 */
   --foreground: #18181b; /* zinc-900 */
   --card: #ffffff;
   --card-foreground: #18181b;
@@ -23,8 +24,8 @@
   --popover-foreground: #18181b;
   --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
   --row-alt: #f5f5f6; /* zinc-50과 100 사이: 표 띠(짝수 묶음 행). 줄 사이 선이 없어 zinc-50보다 한 단계 짙다 */
-  --row-selected: #ebebed; /* zinc-100과 200 사이: 고른 행(띠보다 한 단계 짙게) */
-  --row-selected-hover: #dfdfe2; /* 고른 행 안 칸에 마우스를 올렸을 때 */
+  --row-selected: #e6effd; /* 옅은 brand: 고른 행. 회색 띠(row-alt)와 색조로 갈린다 */
+  --row-selected-hover: #d6e4fc; /* 고른 행 안 칸에 마우스를 올렸을 때 */
   --muted-foreground: #71717a; /* zinc-500: 보조 글자 */
   --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·자리표시·비활성 */
   --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
@@ -33,7 +34,12 @@
   --input: #d4d4d8; /* zinc-300: 입력칸 테두리 */
   --field: #f4f4f5; /* zinc-100: 면 입력칸 바탕(입력 계열은 면, 테두리 없음) */
   --field-hover: #e4e4e7; /* zinc-200 */
-  --overlay: rgb(0 0 0 / 0.3);
+  --overlay: rgb(0 0 0 / 0.3); /* 층 4(모달) 뒤 가림막. 모달은 모두 이것 하나 */
+
+  /* 면 단계(그림자). 층마다 하나씩만 쓴다. docs/design-tokens.md 「면 단계」
+     세 겹(가장자리 / 가까운 그림자 / 먼 그림자), 음수 spread로 가장자리에 뭉치지 않게, 글자색(zinc-900) 기반으로 탁하지 않게. */
+  --elev-2: 0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16); /* 떠 있는 것: 메뉴·팝오버·달력·필터 */
+  --elev-3: 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22); /* 밀고 들어오는 것: 드로어·시트·☰ 메뉴·모달 창 */
 
   /* 동작 */
   --primary: #18181b; /* zinc-900: 화면의 주 동작 버튼, 선택된 탭 */
@@ -139,7 +145,11 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
+  --shadow-elev-2: var(--elev-2);
+  --shadow-elev-3: var(--elev-3);
+
   --color-background: var(--background);
+  --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);

@@ -145,7 +145,7 @@ ${view}[data-whui-detail="open"] left-content {
   top: var(--whui-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
   max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
   background: ${nativeColors.background} !important; border: 1px solid ${nativeColors.border} !important; border-radius: 8px !important;
-  box-shadow: none !important;
+  box-shadow: ${nativeColors.elev3} !important;
 }
 ${view}[data-whui-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
 ${view}[data-whui-detail="open"] left-content > .a-sidebar-secondary,
@@ -677,9 +677,9 @@ function Frame() {
   if (!f && !hidden.length) return null
   const tables = f?.grid ? [...hidden, f] : hidden
   return (
-    <div className="flex h-full flex-col bg-background">
+    <div className="flex h-full flex-col bg-canvas">
       {f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />)}
-      <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border")}>
+      <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")}>
         {tables.map(item => (
           <Activity key={item.gridKey} mode={item === f ? "visible" : "hidden"}>
             <div className="h-full" data-workspace={item.gridKey}>
