@@ -1,5 +1,7 @@
 /*
  * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 탭 · 처리 버튼.
+ * 구분선 위는 검색 조건(입력), 아래는 건수가 붙은 상태(결과를 나누는 단위)다. 화면마다 이 규칙을 지킨다.
+ * 쇼핑몰 상품은 판매 상태가 구분선 아래를 쓰고, 상품 유형은 보는 묶음을 바꾸는 것이라 제목 옆으로 올린다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
@@ -19,7 +21,7 @@ import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { DATE_PRESETS, type ErpSearch, type MirrorButton, type Option } from "@/bridge/erp-search"
+import { DATE_PRESETS, type ErpSearch, type MirrorButton, type Option, type StateTab } from "@/bridge/erp-search"
 import { openDrawer } from "./Shell"
 
 const ACTION_ICONS: Record<string, ComponentType<LucideProps>> = { 주문수집: Import, 직접입력: Plus, 동기화: RefreshCcw }
@@ -69,8 +71,11 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   const typeLabel = search.typeTabLabel
   const tabs = typeLabel ? s.tabs : s.states
   const status = search.inquiryStatus
-  const activeState = tabs.find((t) => t.active)?.label ?? ""
-  const hasStatusRow = tabs.length > 0 || s.tools.length > 0 || !!status
+  // 쇼핑몰 상품: 판매 상태(여럿 고르기 칩)가 구분선 아래를 쓰고, 상품 유형은 제목 옆 보기 전환으로.
+  const saleRow = online && s.states.length > 0
+  const typeInTitle = saleRow && !!typeLabel && s.tabs.length > 0
+  const rowTabs = typeInTitle ? [] : tabs
+  const hasStatusRow = saleRow || rowTabs.length > 0 || s.tools.length > 0 || !!status
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
   const overseas = !typeLabel && s.tabs.find((t) => t.active && /해외/.test(t.label))
@@ -91,6 +96,12 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             <span className="text-title font-semibold">{title}</span>
             {s.total != null && <span className="text-title font-semibold text-brand tabular-nums">{s.total.toLocaleString()}</span>}
           </h1>
+          {typeInTitle && (
+            <>
+              <div className="mx-2 h-5 w-px shrink-0 bg-border" aria-hidden />
+              <StateTabs tabs={s.tabs} label={typeLabel!} />
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {actions.map((a, i) => (
@@ -139,56 +150,33 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         </div>
       </div>
 
-      {/* 4. 판매 상태: 여럿을 켜고 끄는 검색 조건이라 탭이 아닌 필터 칩으로, 검색 조건 영역(구분선 위)에 둔다. 누르면 ERP 체크박스를 그대로 누른다. */}
-      {online && s.states.length > 0 && (
-        <div className="mt-2 flex items-center gap-3 px-5 text-table">
-          <span className="w-16 shrink-0 font-medium text-muted-foreground">판매 상태</span>
-          <FilterChips label="판매 상태">
-            {s.states.map((state) => {
-              // 실무 의미(bridge/sale-status.ts): 점 색은 중요도, 주의·경고 상태에 건이 있으면 건수도 그 색으로.
-              const sale = saleStatus(state.label)
-              const urgent = sale && (sale.level === "caution" || sale.level === "alert") && Number(String(state.count).replace(/,/g, "")) > 0
-              return (
-                <FilterChip key={state.label} pressed={state.active} onPressedChange={() => state.el.click()}
-                  dot={sale ? toneDot[sale.tone] : undefined} title={sale?.meaning}>
-                  {state.label}
-                  <FilterChipCount className={cn(urgent && sale && toneText[sale.tone], urgent && "font-semibold")}>{formatCount(state.count)}</FilterChipCount>
-                </FilterChip>
-              )
-            })}
-          </FilterChips>
-        </div>
-      )}
-
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {/* 상품 유형 또는 주문 상태 탭 · 처리 버튼 */}
       {hasStatusRow ? (
         <div className="my-3 flex flex-wrap items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
           <div className="min-w-0">
-            {tabs.length > 0 && (
-              <ToggleGroup
-                type="single"
-                aria-label={typeLabel ?? (search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태")}
-                className="h-auto min-h-8 max-w-full flex-wrap"
-                value={activeState}
-                onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
-              >
-                {tabs.map((t) => (
-                  <ToggleGroupItem key={t.label} value={t.label}>
-                    {t.label}
-                    <span
-                      className={cn(
-                        "font-medium tabular-nums",
-                        // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-                        /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
-                      )}
-                    >
-                      {formatCount(t.count)}
-                    </span>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
+            {saleRow ? (
+              // 판매 상태: 여럿을 켜고 끄는 조건이라 탭이 아닌 필터 칩. 누르면 ERP 체크박스를 그대로 누른다.
+              <FilterChips label="판매 상태">
+                {s.states.map((state) => {
+                  // 실무 의미(bridge/sale-status.ts): 점 색은 중요도, 주의·경고 상태에 건이 있으면 건수도 그 색으로.
+                  const sale = saleStatus(state.label)
+                  const urgent = sale && (sale.level === "caution" || sale.level === "alert") && Number(String(state.count).replace(/,/g, "")) > 0
+                  return (
+                    <FilterChip key={state.label} pressed={state.active} onPressedChange={() => state.el.click()}
+                      dot={sale ? toneDot[sale.tone] : undefined} title={sale?.meaning}>
+                      {state.label}
+                      <FilterChipCount className={cn(urgent && sale && toneText[sale.tone], urgent && "font-semibold")}>{formatCount(state.count)}</FilterChipCount>
+                    </FilterChip>
+                  )
+                })}
+              </FilterChips>
+            ) : (
+              rowTabs.length > 0 && (
+                <StateTabs tabs={rowTabs} wrap
+                  label={typeLabel ?? (search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태")} />
+              )
             )}
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
@@ -209,6 +197,35 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         <div className="h-3 [@media(height<800px)]:h-1" />
       )}
     </div>
+  )
+}
+
+/** 하나만 고르는 상태 묶음(건수 포함). 누르면 ERP 탭을 그대로 누른다. */
+function StateTabs({ tabs, label, wrap }: { tabs: StateTab[]; label: string; wrap?: boolean }) {
+  const active = tabs.find((t) => t.active)?.label ?? ""
+  return (
+    <ToggleGroup
+      type="single"
+      aria-label={label}
+      className={cn("shrink-0", wrap && "h-auto min-h-8 max-w-full flex-wrap")}
+      value={active}
+      onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
+    >
+      {tabs.map((t) => (
+        <ToggleGroupItem key={t.label} value={t.label}>
+          {t.label}
+          <span
+            className={cn(
+              "font-medium tabular-nums",
+              // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
+              /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
+            )}
+          >
+            {formatCount(t.count)}
+          </span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }
 
