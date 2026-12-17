@@ -226,7 +226,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-9 bg-table-header px-2 text-label font-semibold text-muted-foreground select-none",
+        "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
         (isSelect || isBundle || isMemo) && "px-0.5",
         erp?.movable && "cursor-grab active:cursor-grabbing",
@@ -424,7 +424,6 @@ export function OrderTable({
   onActivate,
   revealOrder,
   store,
-  activeUniq,
   detailCollapsed = false,
   onOpenDetail,
   search = null,
@@ -441,7 +440,6 @@ export function OrderTable({
   /** 표에서 고친 값(저장 전) */
   store: EditStore
   /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
-  activeUniq?: string
   detailCollapsed?: boolean
   onOpenDetail?: () => void
 }) {
@@ -1049,7 +1047,7 @@ export function OrderTable({
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
         onScroll={(e) => e.currentTarget.toggleAttribute("data-scrolled-x", e.currentTarget.scrollLeft > 0)}
-        className="group/grid relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible"
+        className="relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible"
         onContextMenu={(e) => {
           // 행에서 시작한 우클릭만 메뉴를 연다(preventDefault하면 Radix가 열지 않는다).
           if (!rowContextRef.current) e.preventDefault()
@@ -1076,7 +1074,6 @@ export function OrderTable({
               const row = rows[vi.index]
               const erpRow = row.original
               const selected = erpRow.isSelected
-              const current = !snap.selectedCount && focus?.col !== SELECT_ID && activeUniq != null && String(erpRow.entity.uniq) === activeUniq
               // 주문·상품은 묶음마다, 나머지는 가상 스크롤 안의 실제 표시 순서마다 띠를 바꾼다.
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
@@ -1102,7 +1099,7 @@ export function OrderTable({
                     "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
                     alternate && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
-                    (selected || current || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
+                    (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
@@ -1178,7 +1175,7 @@ export function OrderTable({
                               onDoubleClick={e => e.stopPropagation()} />}
                           </div>
                         ) : isSelect ? (
-                          <div className={cn("flex h-7 items-center justify-center rounded", focused && "group-focus-visible/grid:outline-2 -outline-offset-2 outline-ring")}>
+                          <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                             {(!link || link.part === "head") && <Checkbox
                               aria-label="행 선택"
                               checked={partial ? "indeterminate" : selected}

@@ -128,7 +128,7 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
   )
 }
 
-export function WorkTabs({ tabs, menu, state, title, children }: { children?: React.ReactNode; tabs: Tabs; menu: MenuSection[]; state: string; title: string }) {
+export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string }) {
   const [panel, show] = useState<"add" | "list" | null>(null)
   const [query, search] = useState("")
   const [drag, start] = useState("")
@@ -263,7 +263,7 @@ export function WorkTabs({ tabs, menu, state, title, children }: { children?: Re
     })
   }
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 bg-work-tabs px-3 text-table text-muted-foreground">
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground">
     {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60%,calc(100%-240px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
@@ -282,7 +282,6 @@ export function WorkTabs({ tabs, menu, state, title, children }: { children?: Re
       onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></Button>
     <span className="mx-1 h-5 border-l" aria-hidden />
     <SellerCenter onOpen={() => show(null)} />
-    {children}
     {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리

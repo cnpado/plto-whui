@@ -22,11 +22,9 @@
   --popover: #ffffff;
   --popover-foreground: #18181b;
   --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
-  --work-tabs: #eaeaec;
-  --table-header: #f0f0f2;
-  --row-alt: #f8f8f9; /* 줄 사이 선을 대신하는 짝수 묶음 행의 면 */
-  --row-selected: #eef4ff; /* 선택 행은 면으로만 표시 */
-  --row-selected-hover: #dceaff; /* 고른 행 안 칸에 마우스를 올렸을 때 */
+  --row-alt: #f5f5f6; /* zinc-50과 100 사이: 표 띠(짝수 묶음 행). 줄 사이 선이 없어 zinc-50보다 한 단계 짙다 */
+  --row-selected: #ebebed; /* zinc-100과 200 사이: 고른 행(띠보다 한 단계 짙게) */
+  --row-selected-hover: #dfdfe2; /* 고른 행 안 칸에 마우스를 올렸을 때 */
   --muted-foreground: #71717a; /* zinc-500: 보조 글자 */
   --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·자리표시·비활성 */
   --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
@@ -149,8 +147,6 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-work-tabs: var(--work-tabs);
-  --color-table-header: var(--table-header);
   --color-row-alt: var(--row-alt);
   --color-row-selected: var(--row-selected);
   --color-row-selected-hover: var(--row-selected-hover);
@@ -253,12 +249,6 @@
     color: var(--foreground) !important;
     -webkit-font-smoothing: antialiased !important;
   }
-}
-
-/* 검색·상세·팀 메모는 옅은 바탕 위에서 입력 면만 흰색으로 반전한다. */
-.work-surface {
-  --field: var(--background);
-  --radius: 12px;
 }
 
 /* 업무 탭 한정. 핀만 짧게 튀어 오르고 숫자는 반동 없이 돌아온다. */

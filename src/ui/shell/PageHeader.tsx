@@ -78,66 +78,66 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   }, [overseas, domestic])
 
   return (
-    <div className="shrink-0 bg-background text-foreground">
-      <div className="work-surface bg-muted pb-4 [@media(height<800px)]:pb-2">
-        {/* 1. 제목 줄 */}
-        <div className="flex h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:h-10">
-          <div className="flex min-w-0 items-center gap-2">
-            <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-1.5" onClick={openDrawer}>
-              <Menu className="size-5" />
-            </Button>
-            <h1 className="flex items-baseline gap-2 whitespace-nowrap">
-              <span className="text-title font-semibold">{title}</span>
-              {s.total != null && <span className="text-title font-semibold text-brand tabular-nums">{s.total.toLocaleString()}</span>}
-            </h1>
-          </div>
-          <div className="flex items-center gap-2">
-            {actions.map((a, i) => (
-              <ActionButton key={a.label} action={a} primary={i === actions.length - 1} />
-            ))}
-          </div>
+    <div className="bg-background text-foreground">
+      {/* 1. 제목 줄 */}
+      <div className="flex h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:h-10">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-1.5" onClick={openDrawer}>
+            <Menu className="size-5" />
+          </Button>
+          <h1 className="flex items-baseline gap-2 whitespace-nowrap">
+            <span className="text-title font-semibold">{title}</span>
+            {s.total != null && <span className="text-title font-semibold text-brand tabular-nums">{s.total.toLocaleString()}</span>}
+          </h1>
         </div>
-
-        {/* 2. 검색 줄 */}
-        {s.hasWord && <WordRow search={search} keyItems={s.keyItems} form={s.form} />}
-
-        {/* 3. 날짜 줄 */}
-        <div className={cn("flex items-center justify-between gap-3 px-5", s.hasWord ? "mt-2" : "mt-1")}>
-          {s.hasDate ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <SimpleSelect
-                value={s.form.date_type}
-                options={s.dateTypes}
-                onChange={(v) => (search.set({ date_type: v }), search.search())}
-                aria-label="날짜 종류"
-              />
-              <DateRangePicker sdate={s.form.sdate} edate={s.form.edate} onChange={(a, b) => search.setRange(a, b)} />
-              <ToggleGroup
-                type="single"
-                aria-label="기간"
-                value={s.form.selectDate}
-                onValueChange={(v) => v && search.preset(v)}
-              >
-                {DATE_PRESETS.map((p) => (
-                  <ToggleGroupItem key={p.key} value={p.key}>
-                    {p.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-          ) : (
-            <div />
-          )}
-          <div className="flex items-center gap-1">
-            <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
-              {detail ? <X /> : <SlidersHorizontal />} 상세검색
-            </Button>
-            <Button variant="ghost" onClick={() => search.reset()}>
-              <RotateCcw /> 조건 초기화
-            </Button>
-          </div>
+        <div className="flex items-center gap-2">
+          {actions.map((a, i) => (
+            <ActionButton key={a.label} action={a} primary={i === actions.length - 1} />
+          ))}
         </div>
       </div>
+
+      {/* 2. 검색 줄 */}
+      {s.hasWord && <WordRow search={search} keyItems={s.keyItems} form={s.form} />}
+
+      {/* 3. 날짜 줄 */}
+      <div className={cn("flex items-center justify-between gap-3 px-5", s.hasWord ? "mt-2" : "mt-1")}>
+        {s.hasDate ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <SimpleSelect
+              value={s.form.date_type}
+              options={s.dateTypes}
+              onChange={(v) => (search.set({ date_type: v }), search.search())}
+              aria-label="날짜 종류"
+            />
+            <DateRangePicker sdate={s.form.sdate} edate={s.form.edate} onChange={(a, b) => search.setRange(a, b)} />
+            <ToggleGroup
+              type="single"
+              aria-label="기간"
+              value={s.form.selectDate}
+              onValueChange={(v) => v && search.preset(v)}
+            >
+              {DATE_PRESETS.map((p) => (
+                <ToggleGroupItem key={p.key} value={p.key}>
+                  {p.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        ) : (
+          <div />
+        )}
+        <div className="flex items-center gap-1">
+          <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
+            {detail ? <X /> : <SlidersHorizontal />} 상세검색
+          </Button>
+          <Button variant="ghost" onClick={() => search.reset()}>
+            <RotateCcw /> 조건 초기화
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {online && s.states.length > 0 && (
         <div role="group" aria-label="판매 상태" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-5 text-table">
@@ -159,7 +159,6 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             {tabs.length > 0 && (
               <ToggleGroup
                 type="single"
-                variant="status"
                 aria-label={typeLabel ?? (search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태")}
                 className="h-auto min-h-8 max-w-full flex-wrap"
                 value={activeState}

@@ -11,7 +11,6 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { PanelHeader } from "./PanelHeader"
 import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck } from "lucide-react"
 
-import { MemoAuthor } from "./MemoAuthor"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
@@ -111,7 +110,7 @@ export function SumRow({
       className={cn(
         "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-[3px]",
         label ? "grid-cols-[88px_1fr]" : "grid-cols-1",
-        keys && !block && "hover:bg-field-hover",
+        keys && !block && "hover:bg-field",
         dirty && "bg-edited hover:bg-edited",
       )}
       onDoubleClick={(e) => keys && !block && edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget)}
@@ -326,7 +325,7 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="주문 메모">
+    <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label="주문 메모">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
         <h3 className="text-body font-semibold">
           주문 메모 {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
@@ -357,7 +356,7 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
                 <li key={m.no} className="py-3">
                   <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
                     <span className={cn("size-2 shrink-0 rounded-full", done ? "bg-warning" : "bg-danger")} />
-                    <MemoAuthor name={m.author}/>
+                    <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
                     <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
                     <span className={cn("ml-auto shrink-0", !done && "text-danger-fg")}>{m.status || "미완료"}</span>
                   </div>
@@ -370,7 +369,8 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
           </ol>
         ))}
       </div>
-      <form className={cn("shrink-0 border-t px-4 py-3", !isShell() && "pr-16")} onSubmit={(e) => {
+      {/* 우측 하단의 ERP 플로팅 버튼과 등록 버튼이 겹치지 않게 여백을 둔다. */}
+      <form className="shrink-0 border-t py-2 pr-16 pl-3" onSubmit={(e) => {
         e.preventDefault()
         void post()
       }}>
@@ -460,7 +460,7 @@ export function DetailPanel({
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
-    <aside className="work-surface flex h-full flex-col bg-muted" aria-label="주문 상세">
+    <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
       <PanelHeader<"info" | "memo"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
