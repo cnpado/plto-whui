@@ -25,7 +25,7 @@ import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { selectionTools } from "./SelectionActions"
+import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
@@ -780,7 +780,7 @@ export function OrderTable({
       })
     }
     const actions = rowActions(grid, erpRow, product)
-    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, tools: selectionTools(grid),
+    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 
   }

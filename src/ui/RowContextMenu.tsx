@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/context-menu"
 import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
 import type { RowAction } from "./RowActions"
-import { OPTIONAL_HINT, runTool, type SelectionTools } from "./SelectionActions"
+import { SelectionContextItems } from "./SelectionActions"
+import { hasSelectionActions, selectionLabels, type ActionModel } from "./action-model"
 
 export interface RowMenuState {
   detail: RowAction | null
@@ -25,8 +26,38 @@ export interface RowMenuState {
   selected: number
   /** 그중 지금 화면에 보이지 않는 건수 */
   offscreen: number
-  /** 머리말 처리 버튼 중 선택한 행에 하는 것(도구 줄 「선택한 n건 처리」와 같은 목록) */
-  tools?: SelectionTools
+  /** 화면의 작업(도구 줄 「선택한 n건 처리」와 같은 목록을 「처리」 묶음으로 보인다) */
+  actions?: ActionModel
+}
+
+/**
+ * 「처리」 묶음에 이미 있는 작업을 ERP 메뉴에서 뺀다(ERP의 주문관리·고객관리는 도구 줄 작업 ▾과 같은 항목이다).
+ * 비게 된 하위 메뉴와, 뒤따르는 항목이 없는 제목·겹친 구분선도 정리한다.
+ */
+export function withoutDuplicates(entries: ErpMenuEntry[], labels: Set<string>): ErpMenuEntry[] {
+  const norm = (t: string) => t.replace(/\s+/g, "")
+  const kept: ErpMenuEntry[] = []
+  for (const e of entries) {
+    if (e.kind === "item" && labels.has(norm(e.text))) continue
+    if (e.kind === "sub") {
+      const children = withoutDuplicates(e.children, labels)
+      if (children.some((c) => c.kind === "item" || c.kind === "sub")) kept.push({ ...e, children })
+      continue
+    }
+    kept.push(e)
+  }
+  const out: ErpMenuEntry[] = []
+  kept.forEach((e, i) => {
+    if (e.kind === "separator" && (!out.length || out[out.length - 1].kind === "separator")) return
+    // 제목은 바로 다음이 항목일 때만 남긴다(구분선이 오면 그 묶음은 비었다).
+    if (e.kind === "label") {
+      const next = kept[i + 1]
+      if (!next || (next.kind !== "item" && next.kind !== "sub")) return
+    }
+    out.push(e)
+  })
+  while (out.length && (out[out.length - 1].kind === "separator" || out[out.length - 1].kind === "label")) out.pop()
+  return out
 }
 
 /** 항목이 이만큼보다 많으면 제목(주문관리·고객관리…)으로 나뉜 묶음을 하위 메뉴로 접는다. 화면 아래로 넘치지 않게. */
@@ -149,23 +180,11 @@ export function RowContextMenuContent({
           이 행만 선택
         </ContextMenuItem>
       )}
-      {menu.tools && menu.tools.required.length + menu.tools.optional.length > 0 && (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuLabel className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">처리</ContextMenuLabel>
-          {[...menu.tools.required, ...menu.tools.optional].map((t) => (
-            <ContextMenuItem key={t.label} className="text-table" disabled={t.disabled}
-              title={menu.tools!.optional.includes(t) ? OPTIONAL_HINT : undefined}
-              onSelect={() => runTool(t)}>
-              {t.label}
-            </ContextMenuItem>
-          ))}
-        </>
-      )}
+      {menu.actions && hasSelectionActions(menu.actions) && <SelectionContextItems model={menu.actions} />}
       {(!menu.entries || menu.entries.length > 0) && <ContextMenuSeparator />}
       {menu.entries ? (
         menu.entries.length ? (
-          renderEntries(foldSections(menu.entries))
+          renderEntries(foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries))
         ) : menu.detail ? null : (
           <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )

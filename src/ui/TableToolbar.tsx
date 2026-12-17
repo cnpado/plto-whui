@@ -1,9 +1,12 @@
 /*
- * 표 위 도구 줄: 선택·합포장 요약 / ERP 표 버튼(작업·엑셀…) / 배송처 일괄지정·데이터 정렬 / 원래 표 보기·표 설정.
+ * 표 위 도구 줄: 선택·합포장 요약 · 선택 처리 입구 / (분류하지 못한 ERP 묶음) / 연락·엑셀·관리 · 데이터 정렬 / 원래 표 보기·표 설정.
+ * ERP 도구 줄의 작업은 결에 따라 자리를 나눈다(action-model.ts):
+ *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「관리 ▾」,
+ *   선택 없이도 보낼 수 있는 연락이 있으면 「연락 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
  * ERP 「노출항목설정」은 도구 줄에 두지 않고 표 설정(톱니) 창 안에 둔다.
  * 새 화면 틀에서는 ERP 도구 줄을 숨기고 여기서 다시 그린다(erp-toolbar). 원래 화면에서는 요약만 둔다.
  * 컨트롤은 28px(표 안 도구 줄).
- * 한 줄에 다 들어가지 않으면(상세 패널을 연 좁은 폭) 오른쪽 ERP 버튼 묶음을 ⋯ 메뉴 하나로 접어 두 줄이 되지 않게 한다.
+ * 한 줄에 다 들어가지 않으면(상세 패널을 연 좁은 폭) 오른쪽 메뉴 묶음을 ⋯ 메뉴 하나로 접어 두 줄이 되지 않게 한다.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
 import {
@@ -12,9 +15,11 @@ import {
   FileSpreadsheet,
   Gift,
   Loader2,
+  MessageSquareText,
   MoreHorizontal,
   PanelRightOpen,
   Puzzle,
+  Settings2,
   Undo2,
   Warehouse,
   Zap,
@@ -36,8 +41,10 @@ import {
 import { cn, formatCount } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
+import { readToolButtons } from "@/bridge/erp-search"
 import { TableSettingsButton } from "@/ui/TableSettings"
-import { SelectionActionsButton } from "@/ui/SelectionActions"
+import { ActionMenuButton, ActionSubMenu, SelectionActionsButton } from "@/ui/SelectionActions"
+import { buildActionModel, type ActionItem } from "@/ui/action-model"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
 const ICONS: [RegExp, ComponentType<LucideProps>][] = [
@@ -48,9 +55,13 @@ const ICONS: [RegExp, ComponentType<LucideProps>][] = [
   [/배송처/, Warehouse],
   [/정렬/, ArrowUpDown],
 ]
-/** 표 설정 창으로 옮기는 ERP 버튼 */
-const isColumnSetting = (g: ToolGroup) => /노출항목/.test(g.label)
 const iconOf = (label: string) => ICONS.find(([re]) => re.test(label))?.[1]
+
+interface KindMenu {
+  label: string
+  icon: ComponentType<LucideProps>
+  items: ActionItem[]
+}
 
 function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
   const empty: ToolbarSnapshot = { left: [], right: [], bundle: null }
@@ -85,18 +96,28 @@ export function TableToolbar({
 }) {
   const shell = useShellMode()
   const tb = useErpToolbar(grid, shell)
+  const count = snap.selectedCount
   const masters = snap.selectedMasters ?? 0
   const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
-  const right = tb.right.filter((g) => !isColumnSetting(g))
-  const columnSetting = tb.right.find(isColumnSetting) ?? null
-  const { rowRef, endRef, firstRef, collapsed } = useCollapseOnWrap(right.map((g) => g.label).join("|"))
+  const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
+  const model = buildActionModel(shell && view ? readToolButtons(view) : [], tb)
+  // 연락은 선택 없이도 보낼 수 있는 것(SMS·알림톡 발송)이 있을 때만 늘 보이는 자리에 둔다.
+  const contact = model.selection.contact.some((i) => i.info.need === "optional") ? model.selection.contact : []
+  const menus: KindMenu[] = [
+    { label: "연락", icon: MessageSquareText, items: contact },
+    { label: "엑셀", icon: FileSpreadsheet, items: model.file },
+    { label: "관리", icon: Settings2, items: model.manage },
+  ].filter((m) => m.items.length > 0)
+  const hasRight = menus.length > 0 || model.view.length > 0
+  const { rowRef, endRef, firstRef, collapsed } = useCollapseOnWrap(
+    [...menus.map((m) => m.label + m.items.length), ...model.view.map((g) => g.label)].join("|"))
 
   return (
     <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
       <p ref={firstRef} className="mr-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums">
-        선택 <b className={cn("font-semibold", snap.selectedCount > 0 ? "text-brand" : "text-foreground")}>{snap.selectedCount.toLocaleString()}</b>
+        선택 <b className={cn("font-semibold", count > 0 ? "text-brand" : "text-foreground")}>{count.toLocaleString()}</b>
         {masters > 0 ? (
-          <span>건 (마스터 {masters} · 쇼핑몰 {snap.selectedCount - masters})</span>
+          <span>건 (마스터 {masters} · 쇼핑몰 {count - masters})</span>
         ) : (
           <>
             <span className="text-subtle-foreground">/</span>
@@ -113,24 +134,23 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
-      <SelectionActionsButton grid={grid} count={snap.selectedCount} />
-      {grid.serviceKind !== "inquiry" && filters}
-      {tb.left.filter(g => grid.serviceKind !== "inquiry" || snap.selectedCount > 0 ||
-        !["btn-confirm", "btn-answer", "btn-send", "btn-delete"].includes(g.el.id)).map((g) => (
-        <ToolButton key={g.label} group={g} />
-      ))}
-      {grid.serviceKind === "inquiry" && filters}
+      <SelectionActionsButton grid={grid} model={model} count={count} />
+      {filters}
+      {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex items-center gap-1.5">
         {collapsed ? (
-          right.length > 0 && <MoreTools groups={right} />
+          hasRight && <MoreTools menus={menus} view={model.view} count={count} />
         ) : (
-          right.map((g) => <ToolButton key={g.label} group={g} align="end" />)
+          <>
+            {menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
+            {model.view.map((g) => <ToolButton key={g.label} group={g} align="end" />)}
+          </>
         )}
-        {right.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
+        {hasRight && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}
-        <TableSettingsButton layoutSettings={layoutSettings} columnSetting={columnSetting} />
+        <TableSettingsButton layoutSettings={layoutSettings} columnSetting={model.columnSetting} />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title={openLabel} aria-label={openLabel}>
             <PanelRightOpen />
@@ -182,17 +202,18 @@ function useCollapseOnWrap(key: string) {
   return { rowRef, endRef, firstRef, collapsed }
 }
 
-/** 접힌 오른쪽 묶음: 버튼은 항목, 펼침 버튼은 하위 메뉴로. */
-function MoreTools({ groups }: { groups: ToolGroup[] }) {
+/** 접힌 오른쪽 묶음: 결별 메뉴는 하위 메뉴, 데이터 정렬 같은 버튼은 항목으로. */
+function MoreTools({ menus, view, count }: { menus: KindMenu[]; view: ToolGroup[]; count: number }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label="표 도구 더 보기" title={groups.map((g) => g.label).join(" · ")}>
+        <Button variant="outline" size="icon-sm" aria-label="표 도구 더 보기" title={[...menus.map((m) => m.label), ...view.map((g) => g.label)].join(" · ")}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
-        {groups.map((g) => {
+        {menus.map((m) => <ActionSubMenu key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
+        {view.map((g) => {
           const I = iconOf(g.label)
           const body = (
             <>

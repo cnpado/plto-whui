@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { rowActionNeed } from "./row-actions"
+import { actionInfo, rowActionNeed } from "./row-actions"
 
 test("처리 버튼의 행 선택 필요 여부", () => {
   assert.equal(rowActionNeed("주문보류"), "required")
@@ -11,4 +11,15 @@ test("처리 버튼의 행 선택 필요 여부", () => {
   assert.equal(rowActionNeed(" 발주서  발송 "), "optional")
   assert.equal(rowActionNeed("중복의심 주문"), "none")
   assert.equal(rowActionNeed("처음 보는 버튼"), "none")
+})
+
+test("작업의 결", () => {
+  assert.deepEqual(actionInfo("주문분할"), { kind: "edit", need: "required" })
+  assert.deepEqual(actionInfo("SMS 발송"), { kind: "contact", need: "optional" })
+  assert.deepEqual(actionInfo("판매중지"), { kind: "send", need: "required" })
+  assert.deepEqual(actionInfo("운송장재출력"), { kind: "print", need: "required" })
+  assert.deepEqual(actionInfo("판매금액 관리"), { kind: "manage", need: "optional" })
+  assert.deepEqual(actionInfo("쇼핑몰상품(일반) 옵션 다운로드"), { kind: "file", need: "optional" })
+  assert.deepEqual(actionInfo("쇼핑몰 상품(단일) 추가"), { kind: "edit", need: "required" })
+  assert.equal(actionInfo("처음 보는 버튼"), null)
 })
