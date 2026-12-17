@@ -37,10 +37,22 @@ export const OPTIONAL_HINT = "머리말에도 있습니다. 선택이 없을 때
 /** ERP 동작(대개 확인 창·모달)은 메뉴가 닫히고 포커스가 정리된 뒤 연다. */
 export const runTool = (t: MirrorButton) => window.setTimeout(() => t.el.click(), 0)
 
+/**
+ * 도구 줄의 선택 처리 입구. 처리할 동작이 있는 화면에서는 늘 같은 자리에 둔다.
+ * 선택 전에는 「선택한 행 처리」로 비활성(이유는 툴팁), 선택하면 「선택한 n건 처리 ▾」로 켜진다.
+ */
 export function SelectionActionsButton({ grid, count }: { grid: ErpGrid; count: number }) {
-  if (!count) return null
   const { required, optional } = selectionTools(grid)
   if (!required.length && !optional.length) return null
+  if (!count)
+    return (
+      // 비활성 버튼은 마우스 이벤트를 받지 않으므로 툴팁은 감싼 칸에 둔다.
+      <span className="mr-1 inline-flex" title="행을 선택하면 쓸 수 있습니다." tabIndex={0} aria-label="선택한 행 처리: 행을 선택하면 쓸 수 있습니다.">
+        <Button size="sm" disabled aria-hidden tabIndex={-1}>
+          선택한 행 처리 <ChevronDown className="size-3.5" />
+        </Button>
+      </span>
+    )
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
