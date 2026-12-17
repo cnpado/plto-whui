@@ -9,6 +9,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType }
 import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, RotateCcw, Search, SlidersHorizontal, X, type LucideProps } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
+import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
+import { activeView } from "@/bridge/erp-shell"
 import { cn, formatCount } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
@@ -37,6 +39,17 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   useEffect(() => {
     if (s.hasDate) search.initializePeriod()
   }, [search, s.hasDate])
+
+  useEffect(() => {
+    function refresh(e: KeyboardEvent) {
+      if (!isRefreshKey(e) || activeView() !== search.view) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat && !e.isComposing) manualRefresh(search.view, () => search.search())
+    }
+    window.addEventListener("keydown", refresh, true)
+    return () => window.removeEventListener("keydown", refresh, true)
+  }, [search])
 
   const [detail, setDetail] = useState(false)
   const detailBtn = useRef<HTMLButtonElement>(null)
@@ -172,7 +185,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
           <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
             {detail ? <X /> : <SlidersHorizontal />} 상세검색
           </Button>
-          <Button variant="ghost" onClick={() => search.reset()}>
+          <Button variant="ghost" onClick={() => manualRefresh(search.view, () => search.reset())}>
             <RotateCcw /> 조건 초기화
           </Button>
         </div>
@@ -223,10 +236,10 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
   useEffect(() => {
     if (!focused) setWord(form.search_word)
   }, [form.search_word, focused])
-  const submit = () => {
+  const submit = () => manualRefresh(search.view, () => {
     search.set({ search_word: word })
     search.search()
-  }
+  })
   return (
     <div className="mt-1 flex items-center gap-2 px-5">
       {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" />}

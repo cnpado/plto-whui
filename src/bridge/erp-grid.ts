@@ -16,6 +16,7 @@ import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
+import { ResultClock } from "./table-refresh"
 import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
@@ -191,7 +192,17 @@ export function isDefaultOrderSort(orderby: unknown): boolean {
     DEFAULT_ORDER_SORT.every((key, i) => orderby[i]?.key === key && orderby[i]?.sort === "desc")
 }
 
+// 같은 ERP 표에 어댑터만 다시 붙는 경우에도 조회 시각을 이어 쓴다.
+const clocks = new WeakMap<object, ResultClock>()
+
 export class ErpGrid {
+  private readonly clock: ResultClock
+  private stopClock?: () => void
+
+  get refreshedAt() {
+    return this.clock.at
+  }
+
   private version = 0
   private listeners = new Set<() => void>()
   private unwatch: (() => void) | null = null
@@ -250,7 +261,20 @@ export class ErpGrid {
     readonly gridEl: HTMLElement,
     private readonly grid: Any,
     private readonly injector: Any,
-  ) {}
+  ) {
+    this.clock = clocks.get(grid) ?? new ResultClock()
+    clocks.set(grid, this.clock)
+  }
+
+  private trackResults() {
+    const grid = this.grid
+    // 탭이 숨겨진 사이 끝나는 조회도 기록한다. 로딩 해제만으로는 갱신 처리하지 않는다.
+    const observe = () => {
+      this.clock.observe(grid.options.data, !!grid.appScope.gridDataLoading)
+    }
+    observe()
+    this.stopClock = grid.appScope.$watch(observe)
+  }
 
   /** ERP 열 field 목록(화면 성격 판단용). */
   columnKeys(): string[] {
@@ -286,7 +310,9 @@ export class ErpGrid {
     const injector = angular.element(gridEl).injector()
     if (!injector) return { ok: false, reason: "no-injector" }
 
-    return { ok: true, grid: new ErpGrid(wrapper, gridEl, grid, injector) }
+    const adapter = new ErpGrid(wrapper, gridEl, grid, injector)
+    adapter.trackResults()
+    return { ok: true, grid: adapter }
   }
 
   // ---- 구독 -------------------------------------------------------------
@@ -336,6 +362,7 @@ export class ErpGrid {
   }
 
   detach() {
+    this.stopClock?.()
     this.releaseOrderSort?.()
     this.releaseOrderSort = null
     this.stopWatching()

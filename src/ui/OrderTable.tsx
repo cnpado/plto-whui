@@ -9,6 +9,8 @@ import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
 
+import { beforeRefresh } from "@/bridge/table-refresh"
+import { RefreshButton } from "./RefreshButton"
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -425,6 +427,7 @@ export function OrderTable({
   onActivate: onActivateProp,
   revealOrder,
   store,
+  pendingEdits = false,
   detailCollapsed = false,
   onOpenDetail,
   search = null,
@@ -441,6 +444,7 @@ export function OrderTable({
   /** 표에서 고친 값(저장 전) */
   store: EditStore
   /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
+  pendingEdits?: boolean
   detailCollapsed?: boolean
   onOpenDetail?: () => void
 }) {
@@ -700,8 +704,11 @@ export function OrderTable({
       return { top, height }
     })
   }, [bundleIds, expanded, collapsedGroups])
+  // Activity가 숨겨지는 동안 가상 표가 크기를 0으로 재더라도 복귀 위치를 보존한다.
+  const offset = useRef({ top: 0, left: 0 })
   const virtualizer = useVirtualizer({
     count: rows.length,
+    initialOffset: () => offset.current.top,
     getScrollElement: () => scrollRef.current,
     estimateSize: i => heights[i].height,
     overscan: 12,
@@ -721,6 +728,19 @@ export function OrderTable({
     const ro = new ResizeObserver(() => setScrollbarH(Math.max(0, el.offsetHeight - el.clientHeight)))
     ro.observe(el)
     return () => ro.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const saved = offset.current
+    el.scrollTo(saved)
+    // 숨김 해제 직후 가상 행 높이가 다시 계산되면 브라우저가 스크롤을 0으로 제한할 수 있다.
+    const restore = requestAnimationFrame(() => el.scrollTo(saved))
+    return () => {
+      cancelAnimationFrame(restore)
+      if (el.clientHeight) offset.current = { top: el.scrollTop, left: el.scrollLeft }
+    }
   }, [])
 
   // 페이지가 바뀌면 맨 위로.
@@ -830,6 +850,26 @@ export function OrderTable({
       setInlineEditing(false)
     }
   }, [snap, displayRows]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 머리말 검색, 초기화, F5, 하단 갱신이 같은 편집 보호 규칙을 사용한다.
+  useLayoutEffect(() => {
+    const view = grid.gridEl.closest('[ui-view^="main."]')
+    if (!view) return
+    function guard(e: Event) {
+      if (!scrollRef.current?.getClientRects().length) return
+      if (snap.loading) return e.preventDefault()
+      if (!inlineEditing && !popover && !pendingEdits) {
+        if (!grid.isOrderList || !store.size) return
+        const edited = new Set(store.list().map(d => d.uniq))
+        if (!snap.rows.some(row => edited.has(String(row.entity.uniq)))) return
+      }
+      e.preventDefault()
+      noticeRef.current = scrollRef.current
+      setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신해 주세요.", key: "refresh" })
+    }
+    view.addEventListener(beforeRefresh, guard)
+    return () => view.removeEventListener(beforeRefresh, guard)
+  }, [grid, snap.loading, snap.rows, inlineEditing, popover, pendingEdits, store])
 
   // 잠깐 보이는 안내(고칠 수 없는 이유)
   useEffect(() => {
@@ -1056,7 +1096,10 @@ export function OrderTable({
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
-        onScroll={(e) => e.currentTarget.toggleAttribute("data-scrolled-x", e.currentTarget.scrollLeft > 0)}
+        onScroll={({ currentTarget: el }) => {
+          if (el.clientHeight) offset.current = { top: el.scrollTop, left: el.scrollLeft }
+          el.toggleAttribute("data-scrolled-x", el.scrollLeft > 0)
+        }}
         className="relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible"
         onContextMenu={(e) => {
           // 행에서 시작한 우클릭만 메뉴를 연다(preventDefault하면 Radix가 열지 않는다).
@@ -1337,7 +1380,7 @@ export function OrderTable({
       )}
 
       {/* 아래: 페이지 */}
-      <div className="flex h-11 shrink-0 items-center gap-0.5 border-t px-3 text-muted-foreground">
+      <div className="@container relative flex h-11 shrink-0 items-center gap-0.5 border-t px-3 text-muted-foreground">
         <Button variant="ghost" size="icon-sm" aria-label="첫 페이지" disabled={snap.page <= 1} onClick={() => grid.seek(1)}>
           <ChevronsLeft />
         </Button>
@@ -1353,9 +1396,12 @@ export function OrderTable({
         <Button variant="ghost" size="icon-sm" aria-label="마지막 페이지" disabled={snap.page >= snap.totalPages} onClick={() => grid.seek(snap.totalPages)}>
           <ChevronsRight />
         </Button>
+        {search && <div className="ml-auto shrink-0 @[630px]:absolute @[630px]:left-1/2 @[630px]:-translate-x-1/2">
+          <RefreshButton at={grid.refreshedAt} search={search} loading={snap.loading} />
+        </div>}
         {snap.pageSizes.length > 1 && (
           <label className="ml-auto inline-flex items-center gap-2">
-            페이지당
+            <span className="hidden @[470px]:inline">페이지당</span>
             <SimpleSelect
               aria-label="페이지당 행 수"
               className="h-7 text-table"

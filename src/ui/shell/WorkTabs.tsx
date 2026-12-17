@@ -51,12 +51,16 @@ export function useTabs(key: string | null, state: string, close: () => void) {
     const pins = prefs.pins.includes(id) ? prefs.pins.filter(p => p !== id) : [...prefs.pins, id]
     save({ ...prefs, pins })
   }
+  // 새 셸에서 닫아도 ERP는 탭을 잠시 보관한다. 다시 열 때 한 번만 메뉴 경로를 쓴다.
+  const closed = useRef(new Set<string>())
+  useEffect(() => { closed.current.delete(state) }, [state])
   function visit(item: MenuItem) {
     close()
     if (item.state && item.state === state) message("현재 " + item.label + " 화면입니다")
-    else go(item)
+    else go(item, !!item.state && closed.current.has(item.state))
   }
   return { ...prefs, notice, visit, toggle,
+    markClosed: (id: string) => closed.current.add(id),
     move: (from: string, to: string) => save({ ...prefs, pins: moveTab(prefs.pins, from, to) }) }
 }
 
@@ -183,6 +187,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         else remove = remove.filter(id => id !== state)
       }
     }
+    remove.forEach(tabs.markClosed)
     history.current = history.current.filter(id => !remove.includes(id))
     setIds(old => old.filter(id => !remove.includes(id)))
     show(null)

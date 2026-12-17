@@ -24,15 +24,16 @@ import { corpGroups, pickedCorps, type CorpGroup } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
 
 /** 표가 있는 ERP 화면의 검색바에 붙는다. 없으면 null(필터를 그리지 않는다). */
-export function useTableSearch(gridEl: HTMLElement): ErpSearch | null {
+export function useTableSearch(gridEl: HTMLElement, shared?: ErpSearch | null): ErpSearch | null {
   const [search, setSearch] = useState<ErpSearch | null>(null)
   useEffect(() => {
+    if (shared !== undefined) return
     const view = gridEl.closest<HTMLElement>('[ui-view^="main."]')
     const s = view ? ErpSearch.attach(view) : null
     setSearch(s)
     return () => s?.detach()
-  }, [gridEl])
-  return search
+  }, [gridEl, shared])
+  return shared === undefined ? search : shared
 }
 
 const noop = () => () => {}

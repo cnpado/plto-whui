@@ -40,7 +40,7 @@ import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext, bridgeShadowFocus } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
 import { PRODUCT_STATES, TYPE_TAB_STATES, ErpSearch } from "@/bridge/erp-search"
-import { workTabKey, activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
+import { workTabKey, activeView, openErpTab, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
@@ -188,7 +188,7 @@ function wantsOriginal(grid: ErpGrid) {
   return showOriginal || grid.isEditMode()
 }
 
-function App({ grid }: { grid: ErpGrid }) {
+function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | null }) {
   const [original, setOriginal] = useState(showOriginal)
   // 상세 패널에 보일 주문. 다시 불러오면 행 객체가 바뀌므로 uniq로 찾고, 못 찾으면 마지막 행 객체를 그대로 보인다.
   const [active, setActive] = useState<{ uniq: string; row: ErpRow } | null>(null)
@@ -225,7 +225,7 @@ function App({ grid }: { grid: ErpGrid }) {
       </div>
     )
   }
-  return <Workspace grid={grid} active={active} setActive={setActive} onShowOriginal={() => toggle(true)} />
+  return <Workspace grid={grid} frameSearch={frameSearch} active={active} setActive={setActive} onShowOriginal={() => toggle(true)} />
 }
 
 /**
@@ -234,11 +234,13 @@ function App({ grid }: { grid: ErpGrid }) {
  */
 function Workspace({
   grid,
+  frameSearch,
   active,
   setActive,
   onShowOriginal,
 }: {
   grid: ErpGrid
+  frameSearch?: ErpSearch | null
   active: { uniq: string; row: ErpRow } | null
   setActive: (a: { uniq: string; row: ErpRow }) => void
   onShowOriginal: () => void
@@ -248,7 +250,7 @@ function Workspace({
   const detailRef = usePanelRef()
   const [section, setSection] = useState<"info" | "memo">("info")
   const [collapsed, setCollapsed] = useState(false)
-  const search = useTableSearch(grid.gridEl)
+  const search = useTableSearch(grid.gridEl, frameSearch)
   if (shell && frameEnabled() && grid.serviceKind) {
     return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
   }
@@ -612,7 +614,7 @@ const subscribeFrame = (l: () => void) => {
   frameListeners.add(l)
   return () => frameListeners.delete(l)
 }
-// 최근 세 화면만 보관한다. Activity가 숨은 표의 구독·이벤트·관찰자를 정리한다.
+// 같은 계정의 열린 ERP 화면마다 편집 상태를 유지한다. Activity는 숨은 표의 렌더 구독을 정리한다.
 const parked = new Map<string, FrameState>()
 let owner: string | null = null
 let snapshot = { active: frame as FrameState | null, hidden: [] as FrameState[] }
@@ -656,7 +658,7 @@ function discard(state: string) {
   parked.delete(state)
 }
 
-function parkFrame(f: FrameState | null, target?: string) {
+function parkFrame(f: FrameState | null) {
   if (!f) return
   if (!owner || !f.grid || !f.view?.isConnected || f.original || showOriginal ||
       f.grid.isEditMode() || !f.grid.stillAttached()) return releaseFrame(f)
@@ -666,8 +668,7 @@ function parkFrame(f: FrameState | null, target?: string) {
   f.view.removeAttribute("data-whui-detail")
   discard(f.state)
   parked.set(f.state, { ...f, search: null })
-  // 전환 중에는 돌아갈 표가 아직 숨은 목록 안에 있다.
-  if (parked.size > 3) discard([...parked.keys()].find(state => state !== target)!)
+  // ERP가 탭을 제거하면 evaluateFrame에서 함께 해제한다.
 }
 
 function teardownFrame() {
@@ -690,7 +691,7 @@ function Frame() {
         {tables.map(item => (
           <Activity key={item.gridKey} mode={item === f ? "visible" : "hidden"}>
             <div className="h-full" data-workspace={item.gridKey}>
-              <CachedApp grid={item.grid!} />
+              <CachedApp grid={item.grid!} frameSearch={item.search} />
             </div>
           </Activity>
         ))}
@@ -745,7 +746,8 @@ function hookStateEvents() {
     try {
       if (phase === "start") {
         const from = activeView()?.getAttribute("ui-view") ?? ""
-        previews.start(from, to, stateTitle(to) || "목록")
+        if (openErpTab(to)) previews.stop()
+        else previews.start(from, to, stateTitle(to) || "목록")
       } else if (pendingTarget && pendingTarget !== currentState().name) previews.stop()
     } catch {
       previews.clear()
@@ -809,7 +811,7 @@ function evaluateFrame(starting = false) {
   let f: FrameState
   if (frame && frame.state === target) f = frame
   else {
-    parkFrame(frame, target)
+    parkFrame(frame)
     f = freshFrame(target)
   }
   const v = view && vState === target ? view : null
