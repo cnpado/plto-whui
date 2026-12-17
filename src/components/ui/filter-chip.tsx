@@ -12,7 +12,7 @@ import { tabFocus } from "./toggle-group"
  */
 function FilterChips({ className, label, children, ...props }: React.ComponentProps<"div"> & { label: string }) {
   return (
-    <div role="group" aria-label={label} className={cn("flex flex-wrap items-center gap-1", className)} {...props}>
+    <div role="group" aria-label={label} className={cn("flex flex-wrap items-center gap-1.5", className)} {...props}>
       {children}
     </div>
   )
@@ -24,7 +24,7 @@ function FilterChip({ className, children, dot, ...props }: React.ComponentProps
       data-slot="filter-chip"
       className={cn(
         tabFocus,
-        "group/chip inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2 text-table font-medium whitespace-nowrap text-foreground transition-colors",
+        "group/chip inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-table font-medium whitespace-nowrap text-foreground transition-colors",
         "hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
         "data-[state=on]:border-info-line data-[state=on]:bg-info-bg data-[state=on]:text-info-fg data-[state=on]:hover:bg-info-bg-hover",
         className,
@@ -32,7 +32,7 @@ function FilterChip({ className, children, dot, ...props }: React.ComponentProps
       {...props}
     >
       <Check className="-ml-0.5 hidden size-3.5 shrink-0 group-data-[state=on]/chip:block" aria-hidden />
-      {dot && <span className={cn("mr-0.5 size-2 shrink-0 rounded-full group-data-[state=on]/chip:hidden", dot)} aria-hidden />}
+      {dot && <span className={cn("size-2 shrink-0 rounded-full group-data-[state=on]/chip:hidden", dot)} aria-hidden />}
       {children}
     </TogglePrimitive.Root>
   )
