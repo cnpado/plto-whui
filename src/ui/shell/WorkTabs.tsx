@@ -264,8 +264,9 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     })
   }
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground">
-    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60%,calc(100%-240px))] shrink-0")}>
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground [container-type:inline-size]">
+    <div className="relative flex h-full min-w-0 items-center gap-1">
+    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-240px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
     {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1 h-5 border-l" />}
@@ -279,12 +280,9 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       </>}
     </div>}
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
-    <MemoLauncherButton className={cn(icon, "ml-auto")} onOpen={() => show(null)} />
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
-    <span className="mx-1 h-5 border-l" aria-hidden />
-    <SellerCenter onOpen={() => show(null)} />
-    {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground shadow-elev-2">
+    {panel && <div className="absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg border bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}
@@ -323,6 +321,10 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         </Button>
       </div>}
     </div>}
+    </div>
+    <MemoLauncherButton className={cn(icon, "ml-auto")} onOpen={() => show(null)} />
+    <span className="mx-1 h-5 border-l" aria-hidden />
+    <SellerCenter onOpen={() => show(null)} />
   </nav>
 }
 
