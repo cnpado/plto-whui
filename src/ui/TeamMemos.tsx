@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { automaticOrder, connectTeamServer, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
@@ -33,6 +33,24 @@ export function TeamMemos({ grid }: { grid?: ErpGrid }) {
     return () => clearInterval(timer)
   }, [])
   return identity ? <Panel key={identity.account} identity={identity} grid={grid}/> : null
+}
+
+function ConnectionStatus() {
+  const [message, setMessage] = useState("사내 메모 서버에 연결 중…")
+  useEffect(()=>{
+    let live = true
+    async function check(slow:boolean) {
+      const permission = await localNetworkPermission()
+      if (!live) return
+      if (permission === "denied") setMessage("플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
+      else if (permission === "prompt" && !slow) setMessage("브라우저에 로컬 네트워크 접근 요청이 뜨면 허용해 주세요.")
+      else if (slow) setMessage("사내 메모 서버 응답을 기다리고 있습니다. 사내망 연결과 서버 실행 상태를 확인해 주세요.")
+    }
+    void check(false)
+    const timer = window.setTimeout(()=>void check(true),5000)
+    return ()=>{live=false;clearTimeout(timer)}
+  },[])
+  return <p role="status">{message}</p>
 }
 
 function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
@@ -250,7 +268,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       </div>}
       <div key={screen + tab} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {screen === "list" ? <>
-          {!feed && !offline && <p role="status">사내 서버 연결 중 · 로컬 네트워크 권한 요청을 허용해 주세요.</p>}
+          {!feed && !offline && <ConnectionStatus/>}
           {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
           {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
           <div className="flex items-center gap-2">
