@@ -1,14 +1,14 @@
 import type { ErpGrid, ErpRow } from "./erp-grid"
 
 export type Order = ErpRow["entity"]
-export type Message = { by: string; author?: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
+export type Message = { by: string; editedAt?: number; author?: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
 type Receipt = { uniq: string; number: string; by: string; at: number }
 export type Settings = { name: string; phone: string; compare: boolean; auto: boolean }
 export type Note = Settings & {
   id: string; version: number; created: number; updated: number; messages: Message[]
   pending?: Receipt; link?: Receipt
 }
-export type Feed = { staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
+export type Feed = { messageActions?: boolean; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
@@ -34,24 +34,33 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
     if (!signal.aborted && !(err instanceof TypeError) && !(err instanceof DOMException && err.name === "TimeoutError")) throw err
     const cause = err instanceof TypeError && !signal.aborted ? "서버에 연결하지 못했습니다." : "서버 응답 시간이 초과됐습니다."
     if (op !== "list" && op !== "admin.status") throw new Error(cause + " 다시 실행하기 전에 처리 결과를 확인하세요.")
-    throw new Error(cause + " 플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용하고 사내망과 서버 주소를 확인하세요.")
+    const permission = await localNetworkPermission()
+    if (permission === "denied") throw new Error("플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
+    throw new Error(cause + " 사내망 연결과 메모 서버(" + url.host + ")의 실행 상태를 확인해 주세요." +
+      (permission === "prompt" ? " 권한 요청이 뜨면 허용해 주세요." : ""))
   }
 }
 
-// 첫 요청은 브라우저의 로컬 네트워크 권한 창에서 사용자가 응답하는 시간까지 포함한다.
-export function connectTeamServer(session: Session) {
-  return request<Feed>(session, "list", {}, 60000)
+export async function localNetworkPermission() {
+  try {
+    return (await navigator.permissions.query({name:"local-network-access" as PermissionName})).state
+  } catch { return undefined }
+}
+
+export async function connectTeamServer(session: Session) {
+  const permission = await localNetworkPermission()
+  return request<Feed>(session, "list", {}, permission === "prompt" ? 60000 : 10000)
 }
 
 // 목록 조회만 서버 프로필을 동기화한다. 응답이 유실돼도 쓰기는 반복하지 않는다.
-export async function saveMessage(session: Session, me: string, op: "create"|"reply", data: object,
+export async function saveMessage<T = Note>(session: Session, me: string, op: "create"|"reply"|"editMessage"|"deleteMessage", data: object,
   current: () => boolean, send = request) {
   const login = session.profile?.login
   if (!login || !current()) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
   const feed = await send<Feed>(session, "list")
   if (!current() || feed.me !== me || feed.logins?.[me] !== login)
     throw Error("로그인 계정과 메모 작성자가 일치하지 않아 저장을 중단했습니다.")
-  return send<Note>(session, op, data)
+  return send<T>(session, op, data)
 }
 
 export function samePhone(order: Order, phone: string) {

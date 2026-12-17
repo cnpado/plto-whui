@@ -3,23 +3,20 @@ import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Check, Link2, Plus, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
+import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { automaticOrder, connectTeamServer, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
-import { loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
+import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { EditableMessage } from "./MemoActions"
+import { changeLog, logActions, loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
-function OrderStatus({status}:{status:string}) {
-  return <Badge variant="secondary" className={/보류|요청|재확인/.test(status)
-    ? "bg-warning-bg text-warning-fg" : "bg-info-fill text-info-fg"}>{status}</Badge>
-}
 const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messages[0].by
 const includes = (text: string, word: string) => text.toLowerCase().replace(/[\s-]/g,"").includes(word.toLowerCase().replace(/[\s-]/g,""))
 
@@ -33,6 +30,24 @@ export function TeamMemos({ grid }: { grid?: ErpGrid }) {
     return () => clearInterval(timer)
   }, [])
   return identity ? <Panel key={identity.account} identity={identity} grid={grid}/> : null
+}
+
+function ConnectionStatus() {
+  const [message, setMessage] = useState("사내 메모 서버에 연결 중…")
+  useEffect(()=>{
+    let live = true
+    async function check(slow:boolean) {
+      const permission = await localNetworkPermission()
+      if (!live) return
+      if (permission === "denied") setMessage("플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
+      else if (permission === "prompt" && !slow) setMessage("브라우저에 로컬 네트워크 접근 요청이 뜨면 허용해 주세요.")
+      else if (slow) setMessage("사내 메모 서버 응답을 기다리고 있습니다. 사내망 연결과 서버 실행 상태를 확인해 주세요.")
+    }
+    void check(false)
+    const timer = window.setTimeout(()=>void check(true),5000)
+    return ()=>{live=false;clearTimeout(timer)}
+  },[])
+  return <p role="status">{message}</p>
 }
 
 function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
@@ -149,7 +164,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     }
     void read()
     const timer = window.setInterval(read,60000)
-    return () => { live = false; clearInterval(timer) }
+    document.addEventListener("visibilitychange",read)
+    return () => {
+      live = false
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange",read)
+    }
   }, [open, account, logRevision])
 
   useEffect(() => {
@@ -161,6 +181,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       try {
         const next = feed ? await request<Feed>(s, "list") : await connectTeamServer(s)
         if (!live || lock.current || !current()) return
+        if (feed && screen === "detail" && id && !next.notes.some(n=>n.id===id)) go("list")
         setFeed(next)
         warn("")
         if (!grid || document.hidden || grid.screenStatus !== "신규주문") return
@@ -189,12 +210,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   }, [session, grid, revision, id, open, screen, !!feed])
 
   async function run(action: () => Promise<void>, automatic = false) {
-    if (lock.current || !current()) return
+    if (lock.current || !current()) return false
     lock.current = true
     wait(true)
     error("")
-    try { await action() }
-    catch (err) { error(err instanceof Error ? err.message : "연결을 확인해 주세요.") }
+    try { await action(); return true }
+    catch (err) { error(err instanceof Error ? err.message : "연결을 확인해 주세요."); return false }
     finally {
       lock.current = false
       wait(false)
@@ -219,7 +240,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     if (!feed) return
     void run(async () => {
       const data = op === "create" || op === "settings" ? form : {}
-      const payload = { ...data, text, id, version: note?.version, through: note?.messages.length }
+      const payload = { ...data, text, id, version: note?.version, through: note?.messages.at(-1)?.seq }
       const saved = op === "create" || op === "reply"
         ? await saveMessage(session, feed.me, op, payload, current)
         : await request<Note>(session, op, payload)
@@ -250,7 +271,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       </div>}
       <div key={screen + tab} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {screen === "list" ? <>
-          {!feed && !offline && <p role="status">사내 서버 연결 중 · 로컬 네트워크 권한 요청을 허용해 주세요.</p>}
+          {!feed && !offline && <ConnectionStatus/>}
           {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
           {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
           <div className="flex items-center gap-2">
@@ -281,11 +302,11 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                     role="img" aria-label={unread ? "읽지 않음" : "읽음"} title={unread ? "읽지 않음" : "읽음"}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
-                  {kind === "주문" && <span className="ml-auto"><OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/></span>}
+                  {kind === "주문" && <span className="ml-auto"><OrderStatus screenStatus={grid?.screenStatus} status={statusFor(log?.uniq || n?.link?.uniq)}/></span>}
                 </div>
                 <div className="space-y-1 pl-3.5">
                   <div className="flex items-center gap-2">
-                    {request && <Badge variant="secondary" className="bg-warning-bg text-warning-fg">@확인 요청</Badge>}
+                    {request && <StatusBadge tone="warning">@확인 요청</StatusBadge>}
                     <strong className="truncate">{heading}</strong>
                     {log?.product && log.product !== heading && <span className="min-w-0 flex-1 truncate font-medium" title={log.product}>/ {log.product}</span>}
                   </div>
@@ -299,11 +320,17 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
           {feed && <div className="border-t pt-2 text-label text-muted-foreground">@{feed.names[feed.me]} · 전 직원 공개</div>}
         </> : selectedLog && !note ? <>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <small className="mr-auto">{selectedLog.by} · {date(selectedLog.time)}</small>
-            {selectedLog.kind === "주문" && <OrderStatus status={statusFor(selectedLog.uniq)}/>}
-          </div>
-          <p className="whitespace-pre-wrap break-all">{selectedLog.text}</p>
+          <EditableMessage key={selectedLog.id} body={selectedLog.text} busy={busy} allow={logActions(selectedLog)}
+            heading={<>
+              <small className="mr-auto text-muted-foreground">{selectedLog.by} · {date(selectedLog.time)}</small>
+              {selectedLog.kind === "주문" && <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(selectedLog.uniq)}/>}
+            </>}
+            save={change=>run(async()=>{
+              await changeLog(selectedLog,change,current)
+              setLogs(old=>old.filter(l=>l.id!==selectedLog.id))
+              refreshLog(v=>v+1)
+              go("list")
+            })}/>
           <section className="space-y-1 border-t pt-3">
             {selectedLog.number && <strong>주문 {selectedLog.number}</strong>}
             {selectedLog.uniq && <p>관리번호 {selectedLog.uniq}</p>}
@@ -318,19 +345,30 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {form.auto && <p className="text-label text-muted-foreground">연결 중인 직원의 신규주문 화면에 메모 작성 후 수집된 일치 주문이 한 건이면 전체 대화를 주문 메모로 등록합니다. 다른 페이지는 대조하지 않습니다.</p>}
           {screen === "new" ? composer : <Button disabled={busy} onClick={() => save("settings")}>저장</Button>}
         </> : note && screen === "detail" ? <>
-          {note.link && <OrderStatus status={statusFor(note.link.uniq)}/>}
+          {note.link && <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(note.link.uniq)}/>}
           <div className="flex items-center justify-between">
             <span>{note.phone || "연락처 없음"}</span>
             {!target && <Button size="xs" variant="outline" disabled={busy || !!text} onClick={() => go("settings",note)}>접수 설정</Button>}
           </div>
           {note.messages.map(m => <section key={m.seq} className="space-y-1 border-t pt-3">
-            <div className="flex justify-between"><strong>{feed.names[m.by] ?? m.by}</strong><small>{date(m.at)}</small></div>
-            <p className="whitespace-pre-wrap break-all">{m.text}</p>
+            <EditableMessage key={note.id+":"+m.seq} busy={busy} body={m.text}
+              heading={<><strong className="mr-auto truncate">{feed.names[m.by] ?? m.by}</strong><small>{date(m.at)}{m.editedAt && " · 수정됨"}</small></>}
+              allow={!target && m.by===feed.me ? {edit:true,delete:true} : undefined}
+              blocked={!feed.messageActions ? "수정·삭제를 사용하려면 사내 메모 서버 업데이트가 필요합니다." : undefined}
+              confirm={note.messages.length===1 ? "마지막 메시지와 함께 이 메모 및 접수 설정을 삭제할까요?" : "이 메시지만 삭제할까요? 다른 메시지는 유지됩니다."}
+              save={change=>run(async()=>{
+                const saved = await saveMessage<Note|{deleted:true;id:string}>(session,feed.me,
+                  change.type==="edit" ? "editMessage" : "deleteMessage",
+                  {id:note.id,version:note.version,seq:m.seq,text:change.type==="edit" ? change.text : undefined},current)
+                setFeed(old=>old && ({...old,notes:old.notes.flatMap(n=>n.id!==saved.id ? [n] : "deleted" in saved ? [] : [saved])}))
+                if ("deleted" in saved) go("list")
+              })}/>
             {m.to.map(s => <p key={s} className="text-label text-muted-foreground">@{feed.names[s] ?? s} · {m.seen.includes(s) ? "확인 완료" : "확인 대기"}</p>)}
           </section>)}
           {matches(note,feed.me) && <Button disabled={busy} size="sm" onClick={() => save("seen")}><Check/>확인했습니다</Button>}
           {target ? <div className="space-y-2 rounded-md bg-muted p-3">
             <strong>{note.link ? "주문 메모 접수 완료" : "접수 결과 확인 필요"}</strong>
+            {note.link && <p>접수된 메모는 주문 상세에서 관리하세요.</p>}
             <p>{target.number} · 관리번호 {target.uniq}</p><small>{feed.names[target.by] ?? target.by} · {date(target.at)}</small>
             {note.pending && <Button variant="outline" disabled={busy} onClick={() => run(async () => {
               const order = orders.find(o => String(o.uniq) === target.uniq)

@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
 import { ExternalLink } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge, orderTone } from "./StatusBadge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useTableSettings } from "@/lib/table-settings"
@@ -60,10 +60,7 @@ function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
     const sale = saleStatus(t)
     if (sale) return sale.tone
   }
-  if (col !== "ord_status") return tone
-  if (/보류/.test(t)) return "warning"
-  if (grid.screenStatus && t === grid.screenStatus) return "muted"
-  return tone
+  return col === "ord_status" ? orderTone(t,tone,grid.screenStatus) : tone
 }
 
 /** ng-class 값(객체·문자열·배열)에서 켜진 클래스 이름만 뽑는다. */
@@ -182,9 +179,9 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     const label = n.attrs["ng-bind"] !== undefined ? cleanText(String(grid.evaluate(n.attrs["ng-bind"], row) ?? "")) : interpolate(textOf(n.children), ctx)
     const t = statusTone(ctx, label, tone)
     el = (
-      <Badge key={key} variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium", toneBadge[t ?? "muted"])}>
+      <StatusBadge key={key} tone={t}>
         {children}
-      </Badge>
+      </StatusBadge>
     )
   } else {
     el = tone ? (

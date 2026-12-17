@@ -9,6 +9,30 @@ import { createStore, start } from "./memos.mjs"
 
 const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
+
+test("구버전과 신버전이 함께 접속해도 내 이름을 제외한 세 명이 유지된다", t => {
+  const legacy = "1042:2511"
+  const store = createStore(":memory:",{[legacy]:{...user("owner"),admin:true}})
+  t.after(()=>store.close())
+  const list = (login,name,account=legacy) => store.handle(account,"",{op:"list",profile:{login,name}})
+  const key = "1042:9"+"334062".padStart(16,"0")
+  list("334061","관리자")
+  list("334062","직원가",key)
+  list("334063","직원나")
+  const last = list("334064","직원다")
+  assert.equal(last.staff.length,4)
+  assert.equal(last.admin,false)
+  assert.deepEqual(last.staff.filter(id=>id!==last.me).map(id=>last.names[id]).sort(),["관리자","직원가","직원나"])
+  assert.equal(list("334062","직원가").me,list("334062","직원가",key).me)
+  const owner = list("334061","관리자")
+  assert.equal(owner.admin,true)
+  const note = store.handle(legacy,"",{op:"create",name:"",phone:"",profile:{login:"334064",name:"직원다"},text:"@관리자 확인"})
+  assert.equal(note.messages[0].by,last.me)
+  assert.deepEqual(note.messages[0].to,[owner.me])
+  store.handle(legacy,"owner",{op:"admin.disable",target:key})
+  assert.throws(()=>list("334062","직원가"))
+  assert.throws(()=>list("invalid","직원"))
+})
 const draft = { op: "create", name: "고객", phone: "010-0000-1234", text: "@bob 확인 부탁", compare: true, auto: true }
 
 test("직원 자동 등록, 관리자 인증·이름 변경·중지·백업, 재시작 후에도 유지", t => {
@@ -124,4 +148,33 @@ test("서버는 회사 혼용과 평문 사내망 바인딩을 거절하고 출�
     method:"POST",headers:{origin,authorization:"Bearer alice"},body:JSON.stringify({account:"1:1",op:"list"})})
   assert.equal((await call("https://example.org")).status,403)
   assert.equal((await (await call("https://app.playauto.io")).json()).me,"alice")
+})
+
+test("작성자만 원글과 답글을 변경하며 삭제 후 메시지 번호를 재사용하지 않는다", t => {
+  const store = createStore(":memory:",users)
+  t.after(()=>store.close())
+  const a = req=>store.handle("1:1","alice",req)
+  const b = req=>store.handle("1:2","bob",req)
+  assert.equal(a({op:"list"}).messageActions,true)
+  const {id,version} = a(draft)
+  const edit = {op:"editMessage",id,version,seq:1,text:"변경"}
+  assert.throws(()=>b(edit))
+  assert.throws(()=>b({...edit,op:"deleteMessage"}))
+  assert.deepEqual(a(edit).messages[0].to,[])
+  assert.throws(()=>a(edit))
+  const reply = b({op:"reply",id,version:2,text:"답글"})
+  const remove = {op:"deleteMessage",id,seq:1,version:reply.version}
+  assert.deepEqual(a(remove).messages.map(m=>m.text),["답글"])
+  assert.deepEqual(b({...edit,seq:2,version:4,text:"@alice 확인"}).messages[0].to,["alice"])
+  a({op:"reply",id,version:5,text:"추가"})
+  a({...remove,seq:3,version:6})
+  assert.equal(a({op:"reply",id,version:7,text:"추가"}).messages.at(-1).seq,4)
+  a({...remove,seq:4,version:8})
+  assert.equal(b({...remove,seq:2,version:9}).deleted,true)
+  assert.equal(a({op:"list"}).notes.length,0)
+  const other = a(draft)
+  a({op:"claim",id:other.id,version:1,uniq:"111",number:"abc"})
+  assert.throws(()=>a({...edit,id:other.id,version:2}))
+  a({op:"finish",id:other.id,version:2,uniq:"111"})
+  assert.throws(()=>a({...remove,id:other.id,version:3}))
 })
