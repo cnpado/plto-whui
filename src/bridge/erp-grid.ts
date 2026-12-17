@@ -11,6 +11,7 @@
 
 import { countSelection, reconcileSelection } from "./grid-selection"
 import { businessRows } from "./grid-rows"
+import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
@@ -760,8 +761,7 @@ export class ErpGrid {
   memoAccount() {
     const info = this.service("userInfo")
     const user = info?.user
-    return user?.sol_no && user.user_m_no && info.permission?.order?.use_yn === true
-      ? String(user.sol_no) + ":" + user.user_m_no : ""
+    return info?.permission?.order?.use_yn === true ? memoMember(user)?.account ?? "" : ""
   }
 
   memoOrders(account: string) {
@@ -811,6 +811,13 @@ export class ErpGrid {
     } else {
       this.apply(() => this.service("commonSVC").goOnlineProductFromOrder(e.shop_sale_no, e.shop_cd, e.pa_shop_cd))
     }
+  }
+
+  async productContentDetail(no: number) {
+    if (!Number.isSafeInteger(no) || no <= 0) throw Error("템플릿 번호 없음")
+    const { data } = await this.service("onlineProductModel").addcontentDetail({no})
+    if (Number(data?.addcontent_no) !== no) throw Error("템플릿 조회 실패")
+    return data as Record<string, unknown>
   }
 
   private service(name: string): Any {

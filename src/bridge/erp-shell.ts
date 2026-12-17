@@ -5,6 +5,8 @@
  * 권한·솔루션 종류에 따라 ERP가 숨긴 항목은 그대로 빠지고, 누르면 ERP 원래 링크를 누른다(mainlink: 탭 열기·이동).
  */
 
+import { memoMember } from "./memo-account"
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
@@ -190,9 +192,7 @@ export function transitioning(): boolean {
 /** 공동 메모를 사용하는 회사의 로그인 정보만 전달한다. */
 export function memoIdentity() {
   try {
-    const user = injector()?.get("userInfo")?.user
-    if (String(user?.sol_no) !== "1042" || !user.user_id || !Number.isSafeInteger(user.user_m_no) || user.user_m_no <= 0) return
-    return { account: "1042:" + user.user_m_no, login: String(user.user_id).trim(), name: String(user.user_name ?? "").trim() }
+    return memoMember(injector()?.get("userInfo")?.user)
   } catch { return }
 }
 

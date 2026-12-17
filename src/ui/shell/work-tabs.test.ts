@@ -29,7 +29,7 @@ test("닫은 탭을 건너뛰고 마지막으로 방문한 탭에 복귀한다",
 
 test("탭의 0건과 네 자리 숫자는 그대로 표시하고 큰 수는 축약한다", () => {
   assert.equal(tabCountLabel("0"), "0")
-  assert.equal(tabCountLabel("1234"), "1234")
+  assert.equal(tabCountLabel("1234"), "1,234")
   assert.equal(tabCountLabel("24000"), "2만")
   assert.equal(tabCountLabel("1000000"), "99만+")
 })

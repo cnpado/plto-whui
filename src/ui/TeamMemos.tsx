@@ -1,9 +1,10 @@
+import { MemoComposer } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, AtSign, Check, Link2, Plus, RefreshCw, X } from "lucide-react"
+import { ArrowLeft, Check, Link2, Plus, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Input, Textarea } from "@/components/ui/input"
+import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
@@ -81,7 +82,6 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     if (open && !wasOpen.current && count && screen === "list") { setTab("주문"); search("") }
     wasOpen.current = open
   }, [open])
-  const mention = text.match(/(?:^|\s)@([가-힣\w.-]*)$/u)
   const target = note?.link ?? note?.pending
   const [logs, setLogs] = useState<LogMemo[]>([])
   const [logError, setLogError] = useState(false)
@@ -227,22 +227,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       if (op !== "seen") go("detail", saved)
     })
   }
-  const composer = <div className="space-y-2">
-    <Textarea aria-label="메모 내용" placeholder="메모 작성 · @아이디로 확인 요청" maxLength={1000}
-      disabled={busy} value={text} onChange={e => type(e.target.value)}
-      onKeyDown={e => {
-        if (e.ctrlKey && e.key === "Enter" && !e.nativeEvent.isComposing && text.trim()) save(screen === "new" ? "create" : "reply")
-      }}/>
-    {mention && <div className="flex max-h-24 flex-wrap gap-1 overflow-auto">
-      {feed?.staff.filter(s => s !== feed.me && [feed.names[s],feed.logins[s],s].some(v=>v?.startsWith(mention[1]))).map(s =>
-        <Button key={s} variant="secondary" size="xs" onClick={() => type(text.slice(0,text.lastIndexOf("@"))+"@"+feed.names[s]+" ")}>@{feed.names[s]} {feed.logins[s]}</Button>)}
-    </div>}
-    <div className="flex items-center gap-2">
-      <Button variant="ghost" size="icon-sm" aria-label="직원 멘션" onClick={() => type(text + (text ? " @" : "@"))}><AtSign/></Button>
-      <span className="flex-1 text-label text-muted-foreground">전 직원 공개</span>
-      <Button disabled={busy || !text.trim()} onClick={() => save(screen === "new" ? "create" : "reply")}>메모 등록</Button>
-    </div>
-  </div>
+  const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
+    save={()=>save(screen === "new" ? "create" : "reply")}/>
   if (!open) return null
   return <div className="fixed top-11 right-3 z-50 text-body text-foreground" onKeyDown={e => {
     e.stopPropagation()

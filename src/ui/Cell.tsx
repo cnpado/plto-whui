@@ -1,5 +1,6 @@
 import { CellLink } from "@/components/ui/cell-button"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, useEffect, useState, type ReactNode } from "react"
+import { appliedContent, contentParts } from "@/bridge/product-content"
 import { ExternalLink } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -9,38 +10,11 @@ import { useTableSettings } from "@/lib/table-settings"
 import { Hint } from "@/ui/Hint"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, labelOf, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
+import { saleStatus } from "@/bridge/sale-status"
 import { nickOf, parseNick } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
 
-type ToneKey = NonNullable<Tone>
-
-const toneText: Record<ToneKey, string> = {
-  success: "text-success-fg",
-  danger: "text-danger-fg",
-  warning: "text-warning-fg",
-  info: "text-info-fg",
-  violet: "text-violet-fg",
-  muted: "text-muted-foreground",
-}
-
-/** 배지는 면으로만 구분한다(테두리 없음). 누르는 셀 버튼(toneButton)은 선을 둔다. */
-const toneBadge: Record<ToneKey, string> = {
-  success: "bg-success-fill text-success-fg",
-  danger: "bg-danger-fill text-danger-fg",
-  warning: "bg-warning-fill text-warning-fg",
-  info: "bg-info-fill text-info-fg",
-  violet: "bg-violet-fill text-violet-fg",
-  muted: "bg-neutral-fill text-neutral-fg",
-}
-
-const toneDot: Record<ToneKey, string> = {
-  success: "bg-success",
-  danger: "bg-danger",
-  warning: "bg-warning",
-  info: "bg-info",
-  violet: "bg-violet",
-  muted: "bg-neutral",
-}
+import { toneBadge, toneDot, toneText, type ToneKey } from "@/ui/tone"
 
 const toneButton: Record<ToneKey, string> = {
   success: "border-success-line bg-success-bg text-success-fg hover:bg-success-bg-hover",
@@ -75,10 +49,18 @@ function dotMeaning({ row, col }: Ctx, tone: Tone): string | undefined {
   return undefined
 }
 
-/** 주문상태 배지의 색: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색. */
+/**
+ * 상태 배지의 색.
+ * - 상품 화면의 판매 상태: ERP 색 클래스 대신 실무 의미로 정한 색조(bridge/sale-status.ts).
+ * - 주문상태: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색.
+ */
 function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
-  if (col !== "ord_status") return tone
   const t = text.replace(/\s+/g, "")
+  if (!grid.isOrderList) {
+    const sale = saleStatus(t)
+    if (sale) return sale.tone
+  }
+  if (col !== "ord_status") return tone
   if (/보류/.test(t)) return "warning"
   if (grid.screenStatus && t === grid.screenStatus) return "muted"
   return tone
@@ -197,7 +179,8 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     if (!classes.some((c) => c.includes("dot"))) return null
     el = <span key={key} className={cn("inline-block size-2 rounded-full align-middle", toneDot[tone ?? "muted"])} />
   } else if (classes.includes("label") || classes.includes("badge")) {
-    const t = statusTone(ctx, interpolate(textOf(n.children), ctx), tone)
+    const label = n.attrs["ng-bind"] !== undefined ? cleanText(String(grid.evaluate(n.attrs["ng-bind"], row) ?? "")) : interpolate(textOf(n.children), ctx)
+    const t = statusTone(ctx, label, tone)
     el = (
       <Badge key={key} variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium", toneBadge[t ?? "muted"])}>
         {children}
@@ -227,9 +210,52 @@ function isBlank(v: string): boolean {
   return s === "" || s === "-"
 }
 
+// Hint가 열린 동안만 조회한다. 목록 렌더링 시에는 템플릿 본문을 요청하지 않는다.
+function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedContent>[number]}) {
+  const [parts,setParts] = useState<ReturnType<typeof contentParts> | null>()
+  useEffect(()=>{
+    let active = true
+    grid.productContentDetail(item.no).then(data=>{
+      if (active) setParts(contentParts(data))
+    }).catch(()=>{if (active) setParts(null)})
+    return ()=>{active=false}
+  },[grid,item.no])
+  return <div className="space-y-1 p-1">
+    <div className="text-caption text-muted-foreground">{item.label === "상세" ? "상세설명" : item.label} 템플릿</div>
+    <strong className="block break-all">{item.name}</strong>
+    {parts ? <div className="flex gap-3">
+      {(["header","footer"] as const).map(key=><span key={key} className="inline-flex items-center gap-1">
+        <span className={cn("size-1.5 rounded-full",parts[key] ? toneDot.success : "bg-border")}/>
+        {key === "header" ? "머리말" : "꼬리말"} {parts[key] ? "있음" : "없음"}
+      </span>)}
+    </div> : <span className="text-caption text-muted-foreground">{parts === null ? "구성 확인 불가" : "구성 확인 중…"}</span>}
+  </div>
+}
+
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "addcontent_name") {
+    if (row.entity.shop_cd === "Z000") return null
+    const items = appliedContent(row.entity)
+    if (!items.length) return <span className="text-caption text-subtle-foreground">미지정</span>
+    return <span className="flex items-center gap-1.5">
+      {items.map(item=>{
+        const expr = Number.isSafeInteger(item.no) && item.no > 0 ? `grid.appScope.addcontentRule(${item.no})` : ""
+        const link = expr && tpl?.includes(`ng-click="${expr}"`)
+        const name = highlight(item.name,match)
+        return <span key={item.label + item.no} className="flex min-w-0 flex-1 items-center gap-1">
+          <Hint label={<ContentHint grid={grid} item={item}/>} className={cn("w-auto px-1 text-caption font-medium",item.label === "상품명" ? toneBadge.violet : toneBadge.info)}>
+            {item.label}
+          </Hint>
+          {link ? <CellLink title={item.name} className="min-w-0 shrink truncate" onClick={e=>{
+            e.stopPropagation()
+            grid.run(expr,row,e.nativeEvent)
+          }}>{name}</CellLink> : <span className="truncate" title={item.name}>{name}</span>}
+        </span>
+      })}
+    </span>
+  }
   if (col.key === "sale_etime" && (!tpl?.trim() || tpl.trim() === "-")) {
     return <>{highlight(cleanText(grid.plainValue(row, col)).trim() || "-", match)}</>
   }
