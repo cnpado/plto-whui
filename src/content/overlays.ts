@@ -29,8 +29,8 @@ const C = {
   ring: "rgb(59 130 246 / 0.3)",
   overlay: "rgb(0 0 0 / 0.3)",
   /** app.css --elev-2 / --elev-3와 같은 값 */
-  elev2: "0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -4px rgb(0 0 0 / 0.18)",
-  elev3: "0 2px 8px rgb(0 0 0 / 0.10), 0 20px 48px -8px rgb(0 0 0 / 0.28)",
+  elev2: "0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16)",
+  elev3: "0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22)",
   success: "#10b981",
   danger: "#ef4444",
   dangerFg: "#b91c1c",

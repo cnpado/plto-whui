@@ -94,6 +94,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 3 밀고 들어오는 것 | `background` | `border` + `shadow-elev-3` | 상세검색 드로어, 메모 시트, ☰ 메뉴, 모달 창 본체 |
 | 4 모달 뒤 | `overlay` | – | 저장 결과 창, 상품 정보 저장, 시스템 관리, ERP 작업 창 |
 
+- 그림자는 세 겹(가장자리 1px / 가까운 그림자 / 먼 그림자)으로, 색은 검정 대신 글자색(zinc-900)을 낮은 농도로 씁니다. 먼 그림자는 음수 spread로 가장자리에 뭉치지 않고 아래로 퍼지게 합니다.
 - 그림자는 `shadow-elev-2`, `shadow-elev-3`만 씁니다(`npm run lint:tokens`). 그 밖에는 칸 왼쪽의 수정 표시, 끌어 놓을 자리 같은 안쪽 선(`shadow-[inset_…]`)만 허용합니다.
 - 문서 쪽 CSS(`content/overlays.ts`, `content/main.tsx`)는 변수를 못 쓰므로 `nativeColors.elev2`·`elev3`에 같은 값을 둡니다. 값을 바꿀 때 `app.css`와 함께 바꿉니다.
 
@@ -102,6 +103,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 구분 | 모양 | 예 |
 |---|---|---|
 | 입력 계열 | `field` 면, 테두리 없음. 마우스 올림 `field-hover`, 포커스 시 배경을 유지하고 `ring` 테두리와 옅은 링만 추가 | 검색어, 검색 항목 선택, 기간, 편집 창 입력칸, 메모 입력 |
+| 상세에 띄운 줄 | 맨 앞 칸 왼쪽 3px `brand` 막대(`shadow-[inset_3px_0_0_…]`), 면 색은 바꾸지 않음. 다른 줄을 상세에 띄우면 이전 줄에 남은 칸 포커스는 지운다 | 주문 표, 문의 표 |
 | 표 줄 | 줄 사이 선 없음. 묶음 단위 띠(`background` / `row-alt`, 고르면 `row-selected`), 줄 모서리 없음(칸 안 상자·입력칸만 4px). 머리칸은 `background` + 아래 `border` 한 줄. 고정 열 경계선은 옆으로 밀었을 때만 | 주문 표 |
 | 표 칸 | 평소엔 줄과 같은 면. 고칠 수 있는 칸은 마우스 올림 시 줄 바탕보다 한 단계 짙은 면(흰 줄 `field`, 띠 줄 `field-hover`, 고른 줄 `row-selected-hover`; `--cell-hover`), 4px 모서리. 포커스는 2px `ring` 테두리(읽기만 하는 칸은 `input` 색). **고치는 중에도 면은 그대로**(흰 면으로 바꾸지 않음) + 같은 2px 포커스 테두리, 오류는 테두리만 `destructive` | 주문 표 |
 | 고르기 묶음 | `field` 면 위에 선택된 칸만 흰 면 + `border` 선 | 기간 프리셋, 상태 탭 |

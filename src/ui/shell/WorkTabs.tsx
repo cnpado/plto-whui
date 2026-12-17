@@ -1,7 +1,8 @@
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, MessagesSquare } from "lucide-react"
 import { SellerCenter } from "../SellerCenter"
+import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -278,8 +279,9 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       </>}
     </div>}
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
-    <Button variant="ghost" size="icon" className={cn(icon, "ml-auto")} title="업무 탭 더보기" aria-expanded={!!panel}
-      onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></Button>
+    <MemoLauncherButton className={cn(icon, "ml-auto")} onOpen={() => show(null)} />
+    <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
+      onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
     <span className="mx-1 h-5 border-l" aria-hidden />
     <SellerCenter onOpen={() => show(null)} />
     {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground shadow-elev-2">
@@ -322,4 +324,18 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       </div>}
     </div>}
   </nav>
+}
+
+/** 공동 메모 시트를 여닫는 버튼. 시트(TeamMemos)는 이 줄 바로 아래 오른쪽에 펼쳐진다. */
+function MemoLauncherButton({ className, onOpen }: { className?: string; onOpen: () => void }) {
+  const memo = useMemoLauncher()
+  if (!memo.available) return null
+  return (
+    <Button variant="ghost" size="sm" className={cn(className, "gap-1.5 px-2")} aria-expanded={memo.open} aria-label={memo.count ? `메모, 확인 요청 ${memo.count}건` : "메모"}
+      onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
+      <MessagesSquare className="size-4" />메모
+      {memo.count > 0 && <span className="rounded-full bg-destructive px-1.5 text-caption text-destructive-foreground tabular-nums">{memo.count}</span>}
+      {memo.alert && <span className="size-1.5 rounded-full bg-warning" aria-label="연결 문제" />}
+    </Button>
+  )
 }

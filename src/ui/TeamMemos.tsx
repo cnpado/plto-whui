@@ -1,6 +1,6 @@
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, AtSign, Check, Link2, MessagesSquare, Plus, RefreshCw, X } from "lucide-react"
+import { ArrowLeft, AtSign, Check, Link2, Plus, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input, Textarea } from "@/components/ui/input"
@@ -11,6 +11,7 @@ import { automaticOrder, connectTeamServer, register, request, samePhone, saveMe
 import { loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
+import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
@@ -35,7 +36,9 @@ export function TeamMemos({ grid }: { grid?: ErpGrid }) {
 
 function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
   const {account} = identity
-  const [open, show] = useState(false)
+  // 여닫기는 업무 탭 줄의 메모 버튼(WorkTabs)과 같이 쓴다.
+  const { open } = useMemoLauncher()
+  const show = (next: boolean) => setMemoLauncher({ open: next })
   const session = useMemo<Session>(() => ({
     account, url:"https://apps.khplaza.co.kr:8743", profile:identity
   }),[account,identity])
@@ -67,6 +70,17 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const orders = open && session ? grid?.memoOrders(account) ?? [] : []
   const note = feed?.notes.find(n => n.id === id)
   const count = feed?.notes.filter(n => matches(n, feed.me)).length ?? 0
+  useEffect(() => {
+    setMemoLauncher({ available: true })
+    return () => setMemoLauncher({ available: false, open: false, count: 0, alert: false })
+  }, [])
+  useEffect(() => { setMemoLauncher({ count, alert: !!(problem || offline) }) }, [count, problem, offline])
+  // 열 때: 확인 요청된 메모가 있으면 주문 탭 목록을 처음부터 보인다.
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    if (open && !wasOpen.current && count && screen === "list") { setTab("주문"); search("") }
+    wasOpen.current = open
+  }, [open])
   const mention = text.match(/(?:^|\s)@([가-힣\w.-]*)$/u)
   const target = note?.link ?? note?.pending
   const [logs, setLogs] = useState<LogMemo[]>([])
@@ -229,18 +243,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       <Button disabled={busy || !text.trim()} onClick={() => save(screen === "new" ? "create" : "reply")}>메모 등록</Button>
     </div>
   </div>
-  return <div className="fixed right-5 bottom-12 z-50 text-body text-foreground" onKeyDown={e => {
+  if (!open) return null
+  return <div className="fixed top-11 right-3 z-50 text-body text-foreground" onKeyDown={e => {
     e.stopPropagation()
     if (e.key === "Escape") show(false)
   }}>
-    {!open ? <Button className="rounded-full" aria-label="메모 열기" onClick={() => {
-      if (count && screen === "list") { setTab("주문"); search("") }
-      show(true)
-    }}>
-      <MessagesSquare/>메모 {count > 0 && <span className="rounded-full bg-destructive px-1.5 text-destructive-foreground">{count}</span>}
-      {(problem || offline) && "!"}
-    </Button> :
-    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-112px)] w-96 flex-col overflow-hidden rounded-lg border bg-background shadow-elev-3">
+    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-56px)] w-96 flex-col overflow-hidden rounded-lg border bg-background shadow-elev-3">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}
@@ -372,6 +380,6 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </>}
         </>}
       </div>
-    </aside>}
+    </aside>
   </div>
 }

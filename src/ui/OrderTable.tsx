@@ -421,7 +421,7 @@ export function OrderTable({
   grid,
   cellDraft,
   onShowOriginal,
-  onActivate,
+  onActivate: onActivateProp,
   revealOrder,
   store,
   detailCollapsed = false,
@@ -796,6 +796,15 @@ export function OrderTable({
   // 포커스는 (행 uid, 열 id)로 들고, DOM 포커스는 스크롤 상자(또는 입력칸)에 둔다. 가상 스크롤로 칸이 사라져도 키 입력이 끊기지 않게.
   const [focus, setFocus] = useState<Focus | null>(null)
   const [inlineEditing, setInlineEditing] = useState(false)
+  // 상세 패널에 띄운 줄. 왼쪽 brand 막대로 표시한다(체크로 고른 줄의 면 색과 따로).
+  const [activeUid, setActiveUid] = useState<string | null>(null)
+  /** 상세 패널에 이 주문을 보인다. 칸 포커스가 다른 줄에 남아 있으면 지운다(「지금 보는 줄」 신호가 둘로 갈리지 않게). */
+  const onActivate = (row: ErpRow, section?: "info" | "memo") => {
+    if (!onActivateProp) return
+    setActiveUid(row.uid)
+    setFocus(f => (f && f.uid !== row.uid ? null : f))
+    onActivateProp(row, section)
+  }
   const [popover, setPopover] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
   const [notice, setNotice] = useState<{ text: string; key: string } | null>(null)
   const noticeRef = useRef<Element | null>(null)
@@ -1093,6 +1102,7 @@ export function OrderTable({
                 <TableRow
                   data-memo-target={erpRow.uid === revealOrder?.uid || undefined}
                   data-state={selected ? "selected" : undefined}
+                  aria-current={erpRow.uid === activeUid || undefined}
                   className={cn(
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
                     "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
@@ -1112,6 +1122,7 @@ export function OrderTable({
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
+                    const activeMark = cell === cells[0] && erpRow.uid === activeUid
                     return (
                       <TableCell
                         key={cell.id}
@@ -1123,6 +1134,8 @@ export function OrderTable({
                           // 줄 사이 선 없이 띠(zebra)로만 나눈다.
                           "h-[34px] overflow-hidden bg-[var(--row-bg)] px-0.5 py-0",
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
+                          // 상세 패널에 띄운 줄: 맨 앞 칸 왼쪽 3px brand 막대
+                          activeMark && "shadow-[inset_3px_0_0_var(--color-brand)]",
                           cell.column.getIsPinned() && "z-10",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
