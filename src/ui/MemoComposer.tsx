@@ -5,6 +5,7 @@ import type { Feed } from "@/bridge/team-memos"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { PopoverContent } from "@/components/ui/popover"
 
 function matches(value: string, query: string) {
@@ -23,13 +24,14 @@ export function MemoComposer({feed,text,type,busy,save}:{
   const [cursor, setCursor] = useState(-1)
   const [index, select] = useState(0)
   const query = cursor < 0 ? undefined : text.slice(0,cursor).match(/(?:^|\s)@([가-힣ㄱ-ㅎ\w.-]*)$/u)?.[1]
-  const options = query === undefined ? [] : feed.staff.filter(id => id !== feed.me &&
+  const staff = feed.staff.filter(id => id !== feed.me)
+  const options = query === undefined ? [] : staff.filter(id =>
     [feed.names[id],feed.logins[id],id].some(v=>v && matches(v,query)))
-  const open = !busy && options.length > 0
+  const open = !busy && query !== undefined
   const selected = index < options.length ? index : 0
   useEffect(()=>{
     if (open) active.current?.scrollIntoView({block:"nearest"})
-  },[selected,open,query])
+  },[selected,open,query,options.length])
 
   function insert(start:number,end:number,value:string,back=0) {
     const next = text.slice(0,start) + value + text.slice(end)
@@ -54,7 +56,7 @@ export function MemoComposer({feed,text,type,busy,save}:{
       <Primitive.Anchor asChild>
         <Textarea ref={input} aria-label="메모 내용" placeholder="메모 작성 · @아이디로 확인 요청" maxLength={1000}
           aria-autocomplete="list" aria-controls={open ? listId : undefined}
-          aria-activedescendant={open ? listId+"-"+selected : undefined}
+          aria-activedescendant={open && options.length ? listId+"-"+selected : undefined}
           disabled={busy} value={text} onChange={e=>{dismissed.current=-1;type(e.target.value);setCursor(e.target.selectionStart);select(0)}}
           onBlur={()=>setCursor(-1)}
           onSelect={e=>{
@@ -67,6 +69,7 @@ export function MemoComposer({feed,text,type,busy,save}:{
             if (e.nativeEvent.isComposing || e.keyCode === 229) { e.stopPropagation(); return }
             if (e.ctrlKey && e.key === "Enter" && text.trim()) { e.preventDefault(); save(); return }
             if (!open || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return
+            if (!options.length && e.key !== "Escape") return
             if (!["ArrowDown","ArrowUp","Enter","Tab","Escape"].includes(e.key)) return
             e.preventDefault()
             e.stopPropagation()
@@ -75,10 +78,13 @@ export function MemoComposer({feed,text,type,busy,save}:{
             else select((selected + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length)
           }}/>
       </Primitive.Anchor>
-      <PopoverContent side="top" sideOffset={6} avoidCollisions={false} role="listbox" id={listId}
+      <PopoverContent side="top" sideOffset={6} avoidCollisions={false} role={options.length ? "listbox" : "group"} id={listId}
         aria-label="직원 추천" className="max-h-[min(12rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain p-1"
         onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}
         onEscapeKeyDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()}>
+        {!options.length && <EmptyMessage className="text-label leading-relaxed break-keep">
+          {staff.length ? "일치하는 직원이 없습니다." : "멘션할 직원이 없습니다. 다른 직원이 확장 프로그램으로 플레이오토에 접속하면 여기에 표시됩니다."}
+        </EmptyMessage>}
         {options.map((id,i)=><ListButton key={id} ref={i===selected ? active : undefined}
           tabIndex={-1} role="option" aria-selected={i===selected} id={listId+"-"+i}
           className="flex w-full aria-selected:bg-muted" onClick={()=>choose(id)}>

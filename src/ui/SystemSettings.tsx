@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { workTabKey } from "@/bridge/erp-shell"
+import { memoIdentity } from "@/bridge/erp-shell"
 import { request, type Session } from "@/bridge/team-memos"
 
 type System = {
@@ -21,7 +21,7 @@ export function useAdminSession(session?:Session) {
 }
 export function useAdmin() {
   const {session} = useContext(Access)
-  return session && workTabKey()?.endsWith(":"+session.account) ? session : undefined
+  return session && memoIdentity()?.account === session.account ? session : undefined
 }
 
 const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트"]
@@ -38,7 +38,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   const [confirm, ask] = useState<{op:string;target:string;text:string}>()
   const locked = useRef(false)
   async function run(op="status", employee="", version?:string) {
-    if (locked.current || !workTabKey()?.endsWith(":"+session.account)) return
+    if (locked.current || memoIdentity()?.account !== session.account) return
     locked.current = true
     wait(true)
     tell("")
