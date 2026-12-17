@@ -131,6 +131,14 @@ export function createStore(path, users, releases) {
       return manage(req,accounts)
     }
     if (!token && req.profile) {
+      // v0.1.9 이전 탭은 직원별 user_id와 함께 공용 user_m_no를 보낸다.
+      // 목록 및 쓰기 모두 v0.1.10의 직원 키로 연결해 관리자 프로필 덮어쓰기를 막는다.
+      if (account === "1042:2511" && req.profile.login !== "334061") {
+        const login = req.profile.login
+        if (typeof login !== "string" || !/^[1-9]\d{0,15}$/.test(login) || !Number.isSafeInteger(Number(login))) deny()
+        account = "1042:9" + login.padStart(16,"0")
+        if (accounts[account]?.disabled) deny()
+      }
       if (op === "list") accounts = syncProfile(account,req.profile,accounts)
       if (!accounts[account]?.login || accounts[account].login !== req.profile.login) deny()
     } else if (!token || accounts[account]?.hash !== hash(token)) deny()
@@ -139,7 +147,7 @@ export function createStore(path, users, releases) {
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
-    if (op === "list") return { me:by, staff, names, logins, notes:all(), admin:user.admin === true }
+    if (op === "list") return { messageActions:true, me:by, staff, names, logins, notes:all(), admin:user.admin === true }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
@@ -165,13 +173,29 @@ export function createStore(path, users, releases) {
           note.auto = note.compare && req.auto === true
           check((!note.phone && !note.compare) || /^0\d{8,10}$/.test(note.phone), "연락처를 확인해 주세요.")
         }
-        if (op === "create" || op === "reply") {
+        const changing = op === "editMessage" || op === "deleteMessage"
+        const message = changing && note.messages.find(m => m.seq === req.seq)
+        if (changing) check(message && message.by === by, "본인이 작성한 메시지만 변경할 수 있습니다.")
+        if (op === "deleteMessage") {
+          note.lastSeq ??= note.messages.at(-1).seq
+          note.messages = note.messages.filter(m => m !== message)
+          if (!note.messages.length) {
+            db.prepare("DELETE FROM notes WHERE id=?").run(note.id)
+            return {id:note.id,deleted:true}
+          }
+        } else if (op === "create" || op === "reply" || op === "editMessage") {
           const text = field(req.text, 1000)
-          check(text && note.messages.length < 100)
+          check(text && (message || note.messages.length < 100))
           const tags = [...text.matchAll(/(?:^|\s)@([가-힣\w.-]+)/gu)].map(m => m[1].replace(/\.+$/, ""))
           const recipients = tags.map(tag => staff.find(id => names[id] === tag || id === tag))
           check(recipients.every(Boolean), "등록되지 않은 @아이디가 있습니다.")
-          note.messages.push({ by, author:names[by], text, at: now, seq: note.messages.length+1, to: staff.filter(id => id !== by && recipients.includes(id)), seen: [] })
+          const to = staff.filter(id => id !== by && recipients.includes(id))
+          if (message) {
+            Object.assign(message,{text,to,seen:message.seen.filter(id => to.includes(id)),editedAt:now})
+          } else {
+            note.lastSeq = (note.lastSeq ?? note.messages.at(-1)?.seq ?? 0) + 1
+            note.messages.push({ by, author:names[by], text, at:now, seq:note.lastSeq, to, seen:[] })
+          }
         } else if (op === "claim") {
           const uniq = field(req.uniq, 30)
           check(/^[1-9]\d*$/.test(uniq))
