@@ -24,7 +24,9 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
       redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer",
       signal, body: JSON.stringify({ ...data, op, account: session.account, profile: session.profile }),
     })
-    if (res.status === 403) throw new SessionExpired(op.startsWith("admin.") ? "관리자 키와 권한을 확인하세요." : "메모 접근 권한과 서버 업데이트 상태를 확인하세요.")
+    if (res.status === 403) throw new SessionExpired(op.startsWith("admin.") ? "관리자 키와 권한을 확인하세요." :
+      op === "list" ? "사내 서버에서 메모 접근을 거부했습니다. 15초 후 다시 연결합니다." :
+      "사내 서버에서 요청을 거부했습니다. 계정 권한을 확인하세요.")
     const value = await res.json()
     if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
     return value
@@ -39,6 +41,17 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
 // 첫 요청은 브라우저의 로컬 네트워크 권한 창에서 사용자가 응답하는 시간까지 포함한다.
 export function connectTeamServer(session: Session) {
   return request<Feed>(session, "list", {}, 60000)
+}
+
+// 목록 조회만 서버 프로필을 동기화한다. 응답이 유실돼도 쓰기는 반복하지 않는다.
+export async function saveMessage(session: Session, me: string, op: "create"|"reply", data: object,
+  current: () => boolean, send = request) {
+  const login = session.profile?.login
+  if (!login || !current()) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
+  const feed = await send<Feed>(session, "list")
+  if (!current() || feed.me !== me || feed.logins?.[me] !== login)
+    throw Error("로그인 계정과 메모 작성자가 일치하지 않아 저장을 중단했습니다.")
+  return send<Note>(session, op, data)
 }
 
 export function samePhone(order: Order, phone: string) {

@@ -67,6 +67,11 @@ export interface ErpSnapshot {
 }
 
 /** 주문 메모(memoModel.list 결과에서 쓰는 값만). */
+export type MemoCode = "uniq" | "ol_shop_no" | "prod_no"
+export function memoTarget(uniq: unknown, memo_code: MemoCode) {
+  if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인해 주세요.")
+  return { uniq, memo_code, memo_type: memo_code === "uniq" ? "ord" : memo_code === "prod_no" ? "prod" : "ol_shop" }
+}
 export interface ErpMemo {
   no: number
   /** ERP 상태 글자: 등록, 완료 */
@@ -619,7 +624,7 @@ export class ErpGrid {
    * 주문 메모 목록. 왼쪽 「메모」 탭과 같은 ERP 서비스(memoModel.list → POST /app/memos/list)를 쓴다.
    * 인증·주소는 ERP가 처리한다. 읽기만 한다.
    */
-  loadMemos(uniq: unknown): Promise<ErpMemo[]> {
+  loadMemos(uniq: unknown, code: MemoCode = "uniq"): Promise<ErpMemo[]> {
     let model: Any
     try {
       model = this.injector.get("memoModel")
@@ -647,7 +652,7 @@ export class ErpGrid {
         )
       }
       try {
-        model.list({ uniq, memo_code: "uniq", memo_type: "ord" }, done)
+        model.list(memoTarget(uniq, code), done)
       } catch (e) {
         window.clearTimeout(timer)
         reject(e)
@@ -891,7 +896,8 @@ export class ErpGrid {
    * 등록 후 ERP처럼 그 주문의 메모 버튼 상태(memo_yn=1, memo_complete_yn=0)를 갱신한다.
    * 글은 HTML로 저장되므로(ERP는 줄바꿈을 <br>로 바꿔 보냄) 꺾쇠 등을 이스케이프한다.
    */
-  async addMemo(uniq: unknown, text: string): Promise<void> {
+  async addMemo(uniq: unknown, text: string, code: MemoCode = "uniq"): Promise<void> {
+    const target = memoTarget(uniq, code)
     const model = this.service("memoModel")
     if (typeof model?.add !== "function") throw new Error("ERP 메모 함수(memoModel.add)를 찾지 못했습니다.")
     const content = text
@@ -903,7 +909,7 @@ export class ErpGrid {
     if (!content) throw new Error("내용을 적어 주세요.")
     let res: Any
     try {
-      res = await model.add({ content, memo_code: "uniq", uniq, memo_type: "ord" })
+      res = await model.add({ content, ...target })
     } catch (e: Any) {
       throw new Error(e?.data?.error ?? e?.data?.messages?.[0] ?? "메모 등록에 실패했습니다.")
     }
@@ -911,8 +917,8 @@ export class ErpGrid {
     const scope = this.grid.appScope
     this.apply(() => {
       try {
-        scope.setMemoBtnActive?.("uniq", uniq)
-        scope.setMemoCompleteActive?.("uniq", uniq, true)
+        scope.setMemoBtnActive?.(code, uniq)
+        scope.setMemoCompleteActive?.(code, uniq, true)
       } catch {
         /* 표에 없는 주문이면 버튼 갱신은 건너뛴다 */
       }

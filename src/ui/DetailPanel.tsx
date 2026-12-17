@@ -9,7 +9,7 @@
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { PanelHeader } from "./PanelHeader"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck, X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
 import { isShell } from "@/lib/shell-mode"
 import { cn } from "@/lib/utils"
-import type { ErpGrid, ErpMemo, ErpRow } from "@/bridge/erp-grid"
+import type { ErpGrid, ErpMemo, ErpRow, MemoCode } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
@@ -266,12 +266,12 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: ErpMemo[] }
 
 type MemoDraft = { text: string; posting?: boolean; error?: string }
-type MemoProps = { grid: ErpGrid; row: ErpRow }
+type MemoProps = { grid: ErpGrid; row: ErpRow; code?: MemoCode; close?: () => void }
 
 // 주문을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
-export function Memos({ grid, row }: MemoProps) {
+export function Memos({ grid, row, code = "uniq", close }: MemoProps) {
   const [drafts, setDrafts] = useState(new Map<string, MemoDraft>())
-  const id = String(row.entity.uniq)
+  const id = code + ":" + String(row.entity[code])
   function update(value: MemoDraft) {
     setDrafts(previous => {
       const next = new Map(previous)
@@ -280,28 +280,30 @@ export function Memos({ grid, row }: MemoProps) {
       return next
     })
   }
-  return <OrderMemos key={id} grid={grid} row={row} entry={drafts.get(id)} update={update} />
+  return <RowMemos key={id} grid={grid} row={row} code={code} close={close} entry={drafts.get(id)} update={update} />
 }
 
-function OrderMemos({ grid, row, entry, update }: MemoProps & {
+function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps & {
   entry?: MemoDraft
   update: (value: MemoDraft) => void
 }) {
-  const uniq = row.entity.uniq
+  const uniq = row.entity[code]
+  const isProduct = code !== "uniq"
+  const label = isProduct ? "상품 메모" : "주문 메모"
   // 메모가 추가·완료되면 ERP가 행을 다시 불러오며 memo_yn·memo_complete_yn이 바뀐다. 그때 다시 읽는다.
   const sig = `${String(uniq)}:${String(row.entity.memo_yn)}:${String(row.entity.memo_complete_yn)}`
   const [state, setState] = useState<MemoState>({ status: "idle" })
   const [nonce, setNonce] = useState(0)
   const { text: draft = "", posting = false, error: postError } = entry ?? {}
-  const order = txt(row.entity.shop_ord_no)
-  const product = txt(row.entity.shop_sale_name)
+  const order = isProduct ? "" : txt(row.entity.shop_ord_no)
+  const product = txt(row.entity.shop_sale_name || row.entity.prod_name)
 
   useEffect(() => {
     if (uniq == null || posting) return
     let alive = true
     setState({ status: "loading" })
     grid
-      .loadMemos(uniq)
+      .loadMemos(uniq, code)
       .then((memos) => alive && setState({ status: "done", memos: [...memos].sort((a, b) =>
         Number(a.status === "완료") - Number(b.status === "완료") || b.created.localeCompare(a.created)) }))
       .catch((e: unknown) => alive && setState({ status: "error", message: e instanceof Error ? e.message : String(e) }))
@@ -311,12 +313,18 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
   }, [grid, sig, nonce, posting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
-  const memoTab = isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
+  const memoTab = isProduct || isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
   const post = async () => {
     if (uniq == null || !draft.trim() || posting) return
     update({ text: draft, posting: true })
     try {
-      await grid.addMemo(uniq, draft)
+      if (isProduct) {
+        const snap = grid.snapshot()
+        const action = grid.templateButton(row, "widget", "메모")
+        if (snap.loading || !snap.rows.includes(row) || row.entity[code] !== uniq || !action || action.disabled)
+          throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택해 주세요.")
+      }
+      await grid.addMemo(uniq, draft, code)
       update({ text: "" })
     } catch (e) {
       update({ text: draft, error: e instanceof Error ? e.message : String(e) })
@@ -325,10 +333,10 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label="주문 메모">
+    <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label={label}>
       <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
         <h3 className="text-body font-semibold">
-          주문 메모 {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
+          {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>
         {open > 0 && <span className="rounded bg-danger-bg px-1.5 py-0.5 text-caption font-medium text-danger-fg">미완료 {open}</span>}
         <div className="ml-auto flex items-center gap-1">
@@ -336,6 +344,7 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
             disabled={state.status === "loading"} onClick={() => setNonce((n) => n + 1)}>
             <RefreshCw className={cn(state.status === "loading" && "animate-spin")} />
           </Button>
+          {close && <Button variant="ghost" size="icon-sm" aria-label="상품 메모 닫기" onClick={close}><X/></Button>}
           {memoTab && (
             <Button variant="outline" size="xs" title="왼쪽 메모 탭에서 쓰기·완료 처리" onClick={(e) => grid.run(memoTab, row, e.nativeEvent)}>
               <MessageSquareText /> 메모 탭
@@ -343,6 +352,10 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
           )}
         </div>
       </div>
+      {isProduct && <div className="shrink-0 border-b px-4 py-2">
+        <strong className="block truncate text-body" title={product}>{product}</strong>
+        <div className="truncate text-caption text-muted-foreground">{[row.entity.shop_name, row.entity.sku_cd, txt(uniq)].filter(Boolean).join(" · ")}</div>
+      </div>}
       <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
         {state.status === "loading" && <p className="py-3 text-label text-muted-foreground">메모를 불러오는 중…</p>}
         {state.status === "error" && <p role="alert" className="py-3 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</p>}
@@ -380,7 +393,7 @@ function OrderMemos({ grid, row, entry, update }: MemoProps & {
         </div>}
         <div className="flex items-end gap-2">
           <Textarea
-            aria-label="새 주문 메모"
+            aria-label={"새 " + label}
             value={draft}
             onChange={(e) => update({ text: e.target.value })}
             onKeyDown={(e) => {

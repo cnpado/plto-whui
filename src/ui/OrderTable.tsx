@@ -1140,7 +1140,10 @@ export function OrderTable({
                         }}
                       >
                         {isMemo && product ? (
-                          <ProductMemo grid={grid} row={erpRow} />
+                          <ProductMemo grid={grid} row={erpRow} open={() => {
+                            window.clearTimeout(activateTimer.current)
+                            onActivate?.(erpRow, "memo")
+                          }} />
                         ) : isMemo ? (
                           <MemoDot row={erpRow} open={() => {
                             window.clearTimeout(activateTimer.current)

@@ -4,12 +4,27 @@ import { Button } from "@/components/ui/button"
 import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
 import { fields, priceWarning, validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
+import { Memos } from "./DetailPanel"
+import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
 
 type Props = ComponentProps<typeof OrderTable>
 
+function ProductMemoPanel({grid, row, close}: {grid: ErpGrid; row: ErpRow; close: () => void}) {
+  useSyncExternalStore(grid.subscribe, grid.getVersion)
+  const code = grid.skuProduct ? "prod_no" : "ol_shop_no"
+  const snap = grid.snapshot()
+  const active = snap.rows.includes(row) && !snap.loading
+  useEffect(() => { if (!active) close() }, [active, close])
+  if (!active) return null
+  return <aside className="w-96 max-w-[40%] shrink-0 border-l">
+    <Memos grid={grid} row={row} code={code} close={close}/>
+  </aside>
+}
+
 export function ProductSheet(props: Props) {
   const { grid } = props
+  const [memoRow, setMemoRow] = useState<ErpRow>()
   const scope = useSyncExternalStore(grid.subscribe, grid.productEditScope)
   const ctx = grid.productContext()
   // 동일한 마스터가 일반·단일 탭에 동시에 나타나도 초안과 저장 대상을 섞지 않는다.
@@ -87,8 +102,13 @@ export function ProductSheet(props: Props) {
   }
 
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
-    <div className="min-h-0 flex-1">
-      <OrderTable key={scope} {...props} cellDraft={cellDraft} />
+    <div className="flex min-h-0 flex-1">
+      <div className="min-w-0 flex-1">
+        <OrderTable key={scope} {...props} cellDraft={cellDraft} onActivate={(row, section) => {
+          if (section === "memo") setMemoRow(row)
+        }}/>
+      </div>
+      {memoRow && <ProductMemoPanel grid={grid} row={memoRow} close={() => setMemoRow(undefined)}/>}
     </div>
     {messages.length > 0 && <div role="status" className="flex max-h-32 items-start justify-between gap-3 overflow-auto border-t px-3 py-2">
       <div>{messages.map((text, i) => <p key={i} className={i ? "text-danger-fg" : ""}>{text}</p>)}</div>

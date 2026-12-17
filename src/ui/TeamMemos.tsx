@@ -1,5 +1,5 @@
 import { ListButton } from "@/components/ui/list-button"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, AtSign, Check, Link2, MessagesSquare, Plus, RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -7,43 +7,43 @@ import { Input, Textarea } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { automaticOrder, connectTeamServer, register, request, samePhone, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { automaticOrder, connectTeamServer, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
+import { PanelTabs } from "./PanelHeader"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
-const accountNow = () => memoIdentity()?.account ?? ""
-function MemoLabel({kind,status}:{kind:string;status:string}) {
-  return <>
-    <span className="text-label font-medium text-muted-foreground">{kind}</span>
-    {kind === "주문" && <Badge variant="secondary" className={/보류|요청|재확인/.test(status)
-      ? "bg-warning-bg text-warning-fg" : "bg-info-fill text-info-fg"}>{status}</Badge>}
-  </>
+function OrderStatus({status}:{status:string}) {
+  return <Badge variant="secondary" className={/보류|요청|재확인/.test(status)
+    ? "bg-warning-bg text-warning-fg" : "bg-info-fill text-info-fg"}>{status}</Badge>
 }
 const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messages[0].by
 const includes = (text: string, word: string) => text.toLowerCase().replace(/[\s-]/g,"").includes(word.toLowerCase().replace(/[\s-]/g,""))
 
 export function TeamMemos({ grid }: { grid?: ErpGrid }) {
-  const [account, setAccount] = useState(accountNow)
+  const [identity, setIdentity] = useState(memoIdentity)
   useEffect(() => {
-    const timer = window.setInterval(() => setAccount(accountNow()), 1000)
+    const timer = window.setInterval(() => {
+      const next = memoIdentity()
+      setIdentity(old => old?.account === next?.account && old?.login === next?.login && old?.name === next?.name ? old : next)
+    }, 1000)
     return () => clearInterval(timer)
   }, [])
-  return account ? <Panel key={account} account={account} grid={grid}/> : null
+  return identity ? <Panel key={identity.account} identity={identity} grid={grid}/> : null
 }
 
-function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
+function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
+  const {account} = identity
   const [open, show] = useState(false)
-  const [session] = useState<Session>(() => ({
-    account, url:"https://apps.khplaza.co.kr:8743", profile:memoIdentity()
-  }))
-  const [blocked, block] = useState(false)
+  const session = useMemo<Session>(() => ({
+    account, url:"https://apps.khplaza.co.kr:8743", profile:identity
+  }),[account,identity])
   const [feed, setFeed] = useState<Feed>()
   useAdminSession(feed?.admin ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
   const [query, search] = useState("")
-  const [only, filter] = useState(false)
+  const [tab, setTab] = useState<"주문"|"상품">("주문")
   const [id, select] = useState("")
   const [chosen, choose] = useState<Order>()
   const [form, edit] = useState<Settings>(blank)
@@ -60,7 +60,10 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     return () => { alive.current = false }
   }, [])
   useEffect(() => { active.current = grid }, [grid])
-  const current = () => alive.current && accountNow() === account && grid === active.current
+  const current = () => {
+    const user = memoIdentity()
+    return alive.current && user?.account === account && user.login === identity.login && grid === active.current
+  }
   const orders = open && session ? grid?.memoOrders(account) ?? [] : []
   const note = feed?.notes.find(n => n.id === id)
   const count = feed?.notes.filter(n => matches(n, feed.me)).length ?? 0
@@ -92,7 +95,8 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   },[open,reading,account,numbers,logs])
   const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
   const visible = timeline.filter(({note:n,log}) => {
-    if (only && !(n && feed && matches(n,feed.me))) return false
+    // 주문 전 상담도 연결 후 같은 탭에서 계속 찾을 수 있도록 한다.
+    if ((log?.kind === "상품") !== (tab === "상품")) return false
     return includes([log?.title,log?.product,log?.number,log?.shop,log?.uniq,log?.by,log?.text,
       n && title(n),n?.phone,n?.link?.number,...(n?.messages.map(m=>m.text) ?? [])].join(" "),query)
   })
@@ -135,7 +139,6 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
   }, [open, account, logRevision])
 
   useEffect(() => {
-    if (blocked) return
     let live = true
     let loading = false
     async function poll(s: Session) {
@@ -160,9 +163,8 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
         }
       } catch (err) {
         if (live && err instanceof SessionExpired) {
-          block(true)
           setFeed(undefined)
-          go("list")
+          if (feed) go("list")
         }
         if (live) warn(err instanceof Error ? err.message : "서버 연결을 확인하세요.")
       } finally { loading = false }
@@ -170,7 +172,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     void poll(session)
     const timer = window.setInterval(() => void poll(session), 15000)
     return () => { live = false; clearInterval(timer) }
-  }, [session, grid, revision, id, open, screen, blocked, !!feed])
+  }, [session, grid, revision, id, open, screen, !!feed])
 
   async function run(action: () => Promise<void>, automatic = false) {
     if (lock.current || !current()) return
@@ -200,10 +202,13 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     view(next)
   }
   function save(op: string) {
-    if (!session) return
+    if (!feed) return
     void run(async () => {
       const data = op === "create" || op === "settings" ? form : {}
-      const saved = await request<Note>(session, op, { ...data, text, id, version: note?.version, through: note?.messages.length })
+      const payload = { ...data, text, id, version: note?.version, through: note?.messages.length }
+      const saved = op === "create" || op === "reply"
+        ? await saveMessage(session, feed.me, op, payload, current)
+        : await request<Note>(session, op, payload)
       setFeed(old => old && ({ ...old, notes: [saved, ...old.notes.filter(n => n.id !== saved.id)] }))
       if (op !== "seen") go("detail", saved)
     })
@@ -228,12 +233,15 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
     e.stopPropagation()
     if (e.key === "Escape") show(false)
   }}>
-    {!open ? <Button className="rounded-full" aria-label="메모 열기" onClick={() => show(true)}>
+    {!open ? <Button className="rounded-full" aria-label="메모 열기" onClick={() => {
+      if (count && screen === "list") { setTab("주문"); search("") }
+      show(true)
+    }}>
       <MessagesSquare/>메모 {count > 0 && <span className="rounded-full bg-destructive px-1.5 text-destructive-foreground">{count}</span>}
       {(problem || offline) && "!"}
     </Button> :
-    <aside aria-label="메모" className="flex max-h-[calc(100vh-112px)] w-96 flex-col overflow-hidden rounded-lg border bg-background">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
+    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-112px)] w-96 flex-col overflow-hidden rounded-lg border bg-background">
+      <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}
         <strong className="flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
@@ -241,15 +249,19 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </div>
       {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
-      <div className="min-h-0 space-y-3 overflow-y-auto p-4">
+      {screen === "list" && <div className="flex h-11 shrink-0 border-b px-4">
+        <PanelTabs<"주문"|"상품"> title="메모" variant="underline" value={tab}
+          tabs={[{id:"주문",label:"주문",indicator:count > 0 && <span className="text-brand">{count}</span>},{id:"상품",label:"상품"}]}
+          onChange={next=>{setTab(next);search("")}}/>
+      </div>}
+      <div key={screen + tab} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {screen === "list" ? <>
           {!feed && !offline && <p role="status">사내 서버 연결 중 · 로컬 네트워크 권한 요청을 허용해 주세요.</p>}
-          {offline && <Button size="sm" variant="outline" onClick={()=>{block(false);warn("");refresh(v=>v+1)}}>다시 연결</Button>}
+          {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
           {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
-          <Input aria-label="메모 검색" placeholder="이름, 연락처, 주문번호, 내용" value={query} onChange={e => search(e.target.value)}/>
-          <div className="flex items-center justify-between">
-            <Button size="sm" variant="ghost" aria-pressed={only} onClick={() => filter(!only)}><AtSign/>확인 요청 {count}</Button>
-            <Button size="sm" disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>
+          <div className="flex items-center gap-2">
+            <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
+            {tab === "주문" && <Button size="sm" disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
           </div>
           <div className="divide-y empty:hidden">
             {visible.map(entry => {
@@ -259,7 +271,9 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
               const request = n && feed && matches(n,feed.me)
               const kind = log?.kind ?? (n?.link ? "주문" : "일반")
               const orderNumber = log?.number || n?.link?.number
-              const description = orderNumber ? "주문 " + orderNumber : log?.shop || (n?.pending ? "접수 결과 확인 필요" :
+              const author = log?.by || n?.messages.at(-1)?.author || n?.messages.at(-1)?.by || "작성자 미상"
+              const heading = log?.title || (n && title(n))
+              const description = [log?.shop,orderNumber].filter(Boolean).join(" · ") || (n?.pending ? "접수 결과 확인 필요" :
                 n?.compare && orders.some(e=>samePhone(e,n.phone)) ? "일치하는 주문 있음" : n?.auto ? "자동 접수 대기" : n?.phone)
               return <ListButton key={entryId} className="block w-full space-y-1 rounded-none px-1 py-3 whitespace-normal"
                 onClick={() => {
@@ -268,19 +282,22 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
                   try { localStorage.setItem(readKey,JSON.stringify(next)) } catch { /* 세션에서만 유지 */ }
                   go("detail",n); selectLog(log); if (!n) select("")
                 }}>
-                <div className="flex items-center gap-1.5">
-                  <span className={unread ? "size-2 rounded-full bg-brand" : "size-2 rounded-full bg-border"}
+                <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                  <span className={unread ? "size-2 shrink-0 rounded-full bg-brand" : "size-2 shrink-0 rounded-full bg-border"}
                     role="img" aria-label={unread ? "읽지 않음" : "읽음"} title={unread ? "읽지 않음" : "읽음"}/>
-                  {request && <Badge variant="secondary" className="bg-warning-bg text-warning-fg">@확인 요청</Badge>}
-                  <MemoLabel kind={kind} status={statusFor(log?.uniq || n?.link?.uniq)}/>
-                  <small className="ml-auto text-muted-foreground">{time ? date(time) : ""}</small>
+                  <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
+                  <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
+                  {kind === "주문" && <span className="ml-auto"><OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/></span>}
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <strong className="truncate">{n ? title(n) : log?.title}</strong>
-                  <small className="truncate text-muted-foreground">{description}</small>
+                <div className="space-y-1 pl-3.5">
+                  <div className="flex items-center gap-2">
+                    {request && <Badge variant="secondary" className="bg-warning-bg text-warning-fg">@확인 요청</Badge>}
+                    <strong className="truncate">{heading}</strong>
+                    {log?.product && log.product !== heading && <span className="min-w-0 flex-1 truncate font-medium" title={log.product}>/ {log.product}</span>}
+                  </div>
+                  <p className="line-clamp-2 break-all text-table leading-relaxed">{log?.text ?? n?.messages.at(-1)?.text}</p>
+                  {description && <div className="truncate text-caption text-muted-foreground" title={description}>{description}</div>}
                 </div>
-                <p className="line-clamp-2 break-all text-body">{log?.text ?? n?.messages.at(-1)?.text}</p>
-                <small className="block truncate text-muted-foreground">{[log?.product !== log?.title && log?.product,log?.by || n?.messages.at(-1)?.author].filter(Boolean).join(" · ")}</small>
               </ListButton>
             })}
           </div>
@@ -289,8 +306,8 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           {feed && <div className="border-t pt-2 text-label text-muted-foreground">@{feed.names[feed.me]} · 전 직원 공개</div>}
         </> : selectedLog && !note ? <>
           <div className="flex items-center gap-2 text-muted-foreground">
-            <MemoLabel kind={selectedLog.kind} status={statusFor(selectedLog.uniq)}/>
-            <small className="ml-auto">{selectedLog.by} · {date(selectedLog.time)}</small>
+            <small className="mr-auto">{selectedLog.by} · {date(selectedLog.time)}</small>
+            {selectedLog.kind === "주문" && <OrderStatus status={statusFor(selectedLog.uniq)}/>}
           </div>
           <p className="whitespace-pre-wrap break-all">{selectedLog.text}</p>
           <section className="space-y-1 border-t pt-3">
@@ -307,7 +324,7 @@ function Panel({ account, grid }: { account: string; grid?: ErpGrid }) {
           {form.auto && <p className="text-label text-muted-foreground">연결 중인 직원의 신규주문 화면에 메모 작성 후 수집된 일치 주문이 한 건이면 전체 대화를 주문 메모로 등록합니다. 다른 페이지는 대조하지 않습니다.</p>}
           {screen === "new" ? composer : <Button disabled={busy} onClick={() => save("settings")}>저장</Button>}
         </> : note && screen === "detail" ? <>
-          {note.link && <div className="flex items-center gap-2"><MemoLabel kind="주문" status={statusFor(note.link.uniq)}/></div>}
+          {note.link && <OrderStatus status={statusFor(note.link.uniq)}/>}
           <div className="flex items-center justify-between">
             <span>{note.phone || "연락처 없음"}</span>
             {!target && <Button size="xs" variant="outline" disabled={busy || !!text} onClick={() => go("settings",note)}>접수 설정</Button>}
