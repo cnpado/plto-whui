@@ -1,3 +1,6 @@
+import type { Tone } from "./template"
+import { SALE_STATUS } from "./sale-status"
+
 /**
  * ERP 작업(머리말 처리 버튼·표 도구 줄 메뉴 항목)의 결(kind)과 행 선택 필요 여부(need).
  * 근거: docs/row-actions-2026-12-17.md(각 작업의 ERP 함수 본문), 분류와 배치: docs/action-taxonomy-2026-12-17.md.
@@ -74,15 +77,51 @@ export function rowActionNeed(label: string): RowActionNeed {
 export const SELECTION_KINDS = ["advance", "send", "print", "edit", "contact"] as const
 export type SelectionKind = (typeof SELECTION_KINDS)[number]
 
+/**
+ * 메뉴에 보이는 결 이름. 무엇을 하는지 동사로 말한다.
+ * edit는 화면의 대상(주문·상품·문의)을 앞에 붙여 「주문 편집」처럼 쓴다(editLabel).
+ */
 export const KIND_LABEL: Record<ActionKind, string> = {
-  import: "들여오기",
-  create: "새로 만들기",
-  advance: "진행",
-  send: "쇼핑몰로 보내기",
-  print: "출력",
-  edit: "고쳐 쓰기",
-  contact: "연락",
+  import: "가져오기",
+  create: "등록",
+  advance: "상태 변경",
+  send: "쇼핑몰 전송",
+  print: "인쇄",
+  edit: "편집",
+  contact: "메시지 발송",
   file: "엑셀",
-  manage: "관리",
+  manage: "규칙 관리",
   view: "보기",
+}
+
+export const editLabel = (noun: string) => `${noun} ${KIND_LABEL.edit}`
+
+/**
+ * 작업을 마치면 바뀌는 상태와 그 색. 누르기 전에 「이 행이 이 색의 상태가 된다」를 알려 준다.
+ * 상품은 판매 상태 색(sale-status.ts)과 같게, 주문은 보류만 노랑(표의 주문상태 배지와 같게)이고 나머지 단계는 파랑, 끝난 단계는 초록.
+ * 상태를 바꾸지 않는 작업(배송지연전송·상품동기화·판매기간변경…)은 없다.
+ */
+export interface ActionResult {
+  status: string
+  tone: Exclude<Tone, null>
+}
+
+const RESULT: Record<string, ActionResult> = {
+  // 주문
+  주문확인: { status: "신규주문", tone: "info" },
+  출고지시: { status: "출고대기", tone: "info" },
+  출고완료: { status: "출고완료", tone: "success" },
+  운송장전송: { status: "배송중", tone: "success" },
+  주문보류: { status: "주문보류", tone: "warning" },
+  출고보류: { status: "출고보류", tone: "warning" },
+  // 상품
+  상품전송: { status: "판매중", tone: SALE_STATUS.판매중.tone },
+  부분수정: { status: "판매중", tone: SALE_STATUS.판매중.tone },
+  재판매: { status: "판매중", tone: SALE_STATUS.판매중.tone },
+  일시품절: { status: "일시품절", tone: SALE_STATUS.일시품절.tone },
+  판매중지: { status: "판매중지", tone: SALE_STATUS.판매중지.tone },
+}
+
+export function actionResult(label: string): ActionResult | null {
+  return RESULT[key(label)] ?? null
 }

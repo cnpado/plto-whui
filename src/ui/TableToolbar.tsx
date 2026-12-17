@@ -1,8 +1,8 @@
 /*
- * 표 위 도구 줄: 선택·합포장 요약 · 선택 처리 입구 / (분류하지 못한 ERP 묶음) / 연락·엑셀·관리 · 데이터 정렬 / 원래 표 보기·표 설정.
+ * 표 위 도구 줄: 선택·합포장 요약 · 선택 처리 입구 / (분류하지 못한 ERP 묶음) / 메시지·엑셀·규칙 관리 · 데이터 정렬 / 원래 표 보기·표 설정.
  * ERP 도구 줄의 작업은 결에 따라 자리를 나눈다(action-model.ts):
- *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「관리 ▾」,
- *   선택 없이도 보낼 수 있는 연락이 있으면 「연락 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
+ *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「규칙 관리 ▾」,
+ *   선택 없이도 보낼 수 있는 연락이 있으면 「메시지 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
  * ERP 「노출항목설정」은 도구 줄에 두지 않고 표 설정(톱니) 창 안에 둔다.
  * 새 화면 틀에서는 ERP 도구 줄을 숨기고 여기서 다시 그린다(erp-toolbar). 원래 화면에서는 요약만 둔다.
  * 컨트롤은 28px(표 안 도구 줄).
@@ -42,9 +42,10 @@ import { cn, formatCount } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
 import { readToolButtons } from "@/bridge/erp-search"
+import { KIND_LABEL } from "@/bridge/row-actions"
 import { TableSettingsButton } from "@/ui/TableSettings"
 import { ActionMenuButton, ActionSubMenu, SelectionActionsButton } from "@/ui/SelectionActions"
-import { buildActionModel, type ActionItem } from "@/ui/action-model"
+import { buildActionModel, gridNoun, type ActionItem } from "@/ui/action-model"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
 const ICONS: [RegExp, ComponentType<LucideProps>][] = [
@@ -100,13 +101,13 @@ export function TableToolbar({
   const masters = snap.selectedMasters ?? 0
   const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
-  const model = buildActionModel(shell && view ? readToolButtons(view) : [], tb)
+  const model = buildActionModel(shell && view ? readToolButtons(view) : [], tb, gridNoun(grid).noun)
   // 연락은 선택 없이도 보낼 수 있는 것(SMS·알림톡 발송)이 있을 때만 늘 보이는 자리에 둔다.
   const contact = model.selection.contact.some((i) => i.info.need === "optional") ? model.selection.contact : []
   const menus: KindMenu[] = [
-    { label: "연락", icon: MessageSquareText, items: contact },
-    { label: "엑셀", icon: FileSpreadsheet, items: model.file },
-    { label: "관리", icon: Settings2, items: model.manage },
+    { label: "메시지", icon: MessageSquareText, items: contact },
+    { label: KIND_LABEL.file, icon: FileSpreadsheet, items: model.file },
+    { label: KIND_LABEL.manage, icon: Settings2, items: model.manage },
   ].filter((m) => m.items.length > 0)
   const hasRight = menus.length > 0 || model.view.length > 0
   const { rowRef, endRef, firstRef, collapsed } = useCollapseOnWrap(

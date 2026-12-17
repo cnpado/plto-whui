@@ -340,7 +340,7 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
   host.className = HOST_CLASS
   wrapper.parentElement!.insertBefore(host, wrapper)
   const shadow = host.attachShadow({ mode: "open" })
-  bridgeShadowFocus(shadow)
+  bridgeShadowFocus(host.shadowRoot!)
   const style = document.createElement("style")
   style.textContent = appCss
   const container = document.createElement("div")
@@ -456,7 +456,7 @@ const headers = new Map<HTMLElement, HeaderMount>()
 /** Shadow DOM 호스트 안에 앱 스타일·React 자리·팝업 자리를 만든다. */
 function shadowParts(host: HTMLElement) {
   const shadow = host.attachShadow({ mode: "open" })
-  bridgeShadowFocus(shadow)
+  bridgeShadowFocus(host.shadowRoot!)
   const style = document.createElement("style")
   style.textContent = appCss
   const container = document.createElement("div")

@@ -22,6 +22,8 @@ export interface ActionItem {
 }
 
 export interface ActionModel {
+  /** 화면의 대상: 주문·상품·문의. 「주문 편집」처럼 메뉴 이름에 붙인다. */
+  noun: string
   selection: Record<SelectionKind, ActionItem[]>
   file: ActionItem[]
   manage: ActionItem[]
@@ -55,8 +57,19 @@ function tidy(entries: ToolEntry[]): ToolEntry[] {
   return out
 }
 
-export function buildActionModel(headerTools: MirrorButton[], tb: ToolbarSnapshot): ActionModel {
+const PRODUCT_VIEWS = new Set(["main.online_product_list", "main.prod_product_list"])
+
+/** 표의 대상 이름(주문·상품·문의)과 셀 단위(건·개). */
+export function gridNoun(grid: ErpGrid): { noun: string; unit: string } {
+  const view = grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? ""
+  if (PRODUCT_VIEWS.has(view)) return { noun: "상품", unit: "개" }
+  if (grid.serviceKind === "inquiry") return { noun: "문의", unit: "건" }
+  return { noun: "주문", unit: "건" }
+}
+
+export function buildActionModel(headerTools: MirrorButton[], tb: ToolbarSnapshot, noun = "주문"): ActionModel {
   const model: ActionModel = {
+    noun,
     selection: { advance: [], send: [], print: [], edit: [], contact: [] },
     file: [],
     manage: [],
@@ -131,5 +144,5 @@ export function hasSelectionActions(model: ActionModel) {
 /** 표 하나가 있는 화면의 작업을 지금 DOM에서 바로 읽는다(우클릭 메뉴를 열 때). */
 export function readActionModel(grid: ErpGrid): ActionModel {
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
-  return buildActionModel(view ? readToolButtons(view) : [], readToolbar(toolbarRow(grid.gridEl)))
+  return buildActionModel(view ? readToolButtons(view) : [], readToolbar(toolbarRow(grid.gridEl)), gridNoun(grid).noun)
 }
