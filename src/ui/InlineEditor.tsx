@@ -116,7 +116,7 @@ export function CellBubble({ anchor, text, tone = "neutral" }: { anchor: React.R
       role={tone === "danger" ? "alert" : "status"}
       style={pos}
       className={cn(
-        "pointer-events-none fixed z-[10003] max-w-72 rounded-md border bg-background px-2 py-1 text-label",
+        "pointer-events-none fixed z-[10003] max-w-72 rounded-md border bg-background px-2 py-1 text-label shadow-elev-2",
         tone === "danger" ? "border-danger-line text-danger-fg" : "text-muted-foreground",
       )}
     >

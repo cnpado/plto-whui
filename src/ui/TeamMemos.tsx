@@ -240,7 +240,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       <MessagesSquare/>메모 {count > 0 && <span className="rounded-full bg-destructive px-1.5 text-destructive-foreground">{count}</span>}
       {(problem || offline) && "!"}
     </Button> :
-    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-112px)] w-96 flex-col overflow-hidden rounded-lg border bg-background">
+    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-112px)] w-96 flex-col overflow-hidden rounded-lg border bg-background shadow-elev-3">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}

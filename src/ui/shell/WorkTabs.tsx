@@ -282,7 +282,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       onClick={() => show(panel ? null : "list")}><Ellipsis className="size-4" /></Button>
     <span className="mx-1 h-5 border-l" aria-hidden />
     <SellerCenter onOpen={() => show(null)} />
-    {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground">
+    {panel && <div className="absolute top-full right-2 flex max-h-[75vh] w-72 max-w-full flex-col gap-2 rounded-lg border bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}

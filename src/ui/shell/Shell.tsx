@@ -169,7 +169,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
           <div className="fixed inset-0 left-16 z-[1029]" onPointerDown={() => setDrawer(null)} />
           <aside
             aria-label={shown.title}
-            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3"
+            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
           >
             <Button variant="ghost" size="icon-xs"
               aria-label="메뉴 닫기"
