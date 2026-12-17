@@ -294,6 +294,13 @@
   opacity: 1;
   pointer-events: auto;
 }
+@keyframes memo-mention-pulse {
+  0%, 55%, 100% { opacity: 1; }
+  78% { opacity: .48; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .memo-mention-count { animation: memo-mention-pulse 1.6s ease-in-out infinite; }
+}
 @media (prefers-reduced-motion: reduce) {
   .work-tab-count, .work-tab-pin { transition: none; }
 }

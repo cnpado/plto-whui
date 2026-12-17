@@ -336,7 +336,7 @@ function MemoLauncherButton({ className, onOpen }: { className?: string; onOpen:
     <Button variant="ghost" size="sm" className={cn(className, "gap-1.5 px-2")} aria-expanded={memo.open} aria-label={memo.count ? `메모, 확인 요청 ${memo.count}건` : "메모"}
       onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
       <MessagesSquare className="size-4" />메모
-      {memo.count > 0 && <span className="rounded-full bg-destructive px-1.5 text-caption text-destructive-foreground tabular-nums">{memo.count}</span>}
+      {memo.count > 0 && <span className="memo-mention-count rounded-full bg-destructive px-1.5 text-caption text-destructive-foreground tabular-nums">{memo.count}</span>}
       {memo.alert && <span className="size-1.5 rounded-full bg-warning" aria-label="연결 문제" />}
     </Button>
   )

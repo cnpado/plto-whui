@@ -59,8 +59,8 @@ await esbuild.build({
 
 // 4-1) 자동 업데이트 서비스 워커(src/background.ts → background.js)
 await esbuild.build({
-  entryPoints: [join(root, "src/background.ts")],
-  outfile: join(out, "background.js"),
+  entryPoints: [join(root, "src/background.ts"), join(root, "src/mention-bridge.ts")],
+  outdir: out,
   bundle: true,
   format: "iife",
   target: "chrome116",

@@ -1,4 +1,5 @@
 /// <reference types="chrome" />
+import { newMentions } from "./bridge/mentions"
 /**
  * 사내 배포용 업데이트(서비스 워커). GitHub 릴리스에서 받아 둔 새 버전을, 알림을 눌렀을 때 적용한다.
  *
@@ -60,8 +61,48 @@ async function apply() {
   chrome.runtime.reload()
 }
 
+// 여러 ERP 탭이 동시에 조회해도 확인 요청 한 건은 한 번만 알린다.
+let notificationQueue = Promise.resolve()
+async function notifyMentions(account:string, ids:string[], tabId:number) {
+  const key = "whui-mentions:" + account
+  const stored = (await chrome.storage.local.get(key))[key]
+  const previous:string[] = Array.isArray(stored) ? stored : []
+  const fresh = newMentions(ids,previous)
+  if (!fresh.length) return
+  await chrome.notifications.create(key, {
+    type:"basic", iconUrl:"icon-128.png", title:"PLTO · 메모 확인 요청",
+    message:fresh.length === 1 ? "공동 메모에서 나를 멘션했습니다." : `새 멘션이 ${fresh.length}건 있습니다.`,
+    priority:1,
+  })
+  await chrome.storage.session.set({[key]:tabId})
+  await chrome.storage.local.set({[key]:[...new Set([...ids,...previous])].slice(0,1024)})
+}
+chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+  if (msg?.type !== "whui-mentions" || sender.frameId !== 0 || !sender.url?.startsWith("https://app.playauto.io/")) return
+  const tabId = sender.tab?.id
+  const {account,ids} = msg
+  if (tabId == null || typeof account !== "string" || !/^1042:\d{1,20}$/.test(account) ||
+      !Array.isArray(ids) || !ids.length || ids.length > 512 ||
+      !ids.every(id=>typeof id === "string" && /^[a-f0-9-]{36}:\d{1,6}$/i.test(id))) return
+  notificationQueue = notificationQueue.then(()=>notifyMentions(account,ids,tabId)).catch(()=>{})
+  void notificationQueue.then(()=>respond(true))
+  return true
+})
+
+async function openMentions(key:string) {
+  const tabId = (await chrome.storage.session.get(key))[key]
+  const tabs = await chrome.tabs.query({url:ERP_TABS})
+  const tab = tabs.find(t=>t.id === tabId) ?? tabs.find(t=>t.active) ?? tabs[0]
+  if (tab?.id == null) return
+  await chrome.windows.update(tab.windowId,{focused:true})
+  await chrome.tabs.update(tab.id,{active:true})
+  await chrome.tabs.sendMessage(tab.id,{type:"whui-open-mentions",account:key.slice("whui-mentions:".length)})
+  await chrome.notifications.clear(key)
+}
+
 chrome.notifications.onClicked.addListener((id) => {
   if (id === NOTIFY_ID) void apply()
+  if (id.startsWith("whui-mentions:")) void openMentions(id).catch(()=>{})
 })
 chrome.notifications.onButtonClicked.addListener((id) => {
   if (id === NOTIFY_ID) void apply()
