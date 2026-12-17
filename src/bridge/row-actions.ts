@@ -13,7 +13,7 @@ const REQUIRED = [
   "상품전송", "부분수정", "판매중지", "일시품절", "재판매", "판매기간변경", "상품동기화",
   "SKU 전송",
 ]
-const OPTIONAL = ["출고지시", "발주서 발송", "출고완료"]
+const OPTIONAL = ["주문확인", "출고지시", "발주서 발송", "출고완료"]
 
 const key = (label: string) => label.replace(/\s+/g, "")
 const NEED = new Map<string, RowActionNeed>([
