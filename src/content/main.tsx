@@ -37,7 +37,7 @@ import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
 import { cn } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
-import { PortalContainerContext } from "@/lib/portal"
+import { PortalContainerContext, bridgeShadowFocus } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
 import { PRODUCT_STATES, ErpSearch } from "@/bridge/erp-search"
 import { workTabKey, activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
@@ -340,6 +340,7 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
   host.className = HOST_CLASS
   wrapper.parentElement!.insertBefore(host, wrapper)
   const shadow = host.attachShadow({ mode: "open" })
+  bridgeShadowFocus(shadow)
   const style = document.createElement("style")
   style.textContent = appCss
   const container = document.createElement("div")
@@ -455,6 +456,7 @@ const headers = new Map<HTMLElement, HeaderMount>()
 /** Shadow DOM 호스트 안에 앱 스타일·React 자리·팝업 자리를 만든다. */
 function shadowParts(host: HTMLElement) {
   const shadow = host.attachShadow({ mode: "open" })
+  bridgeShadowFocus(shadow)
   const style = document.createElement("style")
   style.textContent = appCss
   const container = document.createElement("div")
