@@ -1,5 +1,7 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 탭 · 처리 버튼.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄(+ 상태 칸) / 구분선 / 유형 탭 · 처리 버튼.
+ * 주문·판매·상품·문의 상태는 모든 화면에서 날짜 줄의 같은 상태 칸(StatusField)으로 고른다.
+ * 구분선 아래 탭은 화면의 최상위 묶음(상품·작업·문의 유형)만 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
@@ -8,9 +10,8 @@ import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, 
 import type { DateRange } from "react-day-picker"
 
 import { cn, formatCount } from "@/lib/utils"
-import { FilterChip, FilterChipCount, FilterChips } from "@/components/ui/filter-chip"
 import { saleStatus } from "@/bridge/sale-status"
-import { toneDot, toneText } from "@/ui/tone"
+import { StatusField, type StatusOption } from "./StatusField"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -67,10 +68,39 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   const actions = s.actions.length ? [...s.actions.slice(1), s.actions[0]] : []
   const online = search.isOnlineProductList
   const typeLabel = search.typeTabLabel
-  const tabs = typeLabel ? s.tabs : s.states
-  const status = search.inquiryStatus
+  const tabs = typeLabel ? s.tabs : []
   const activeState = tabs.find((t) => t.active)?.label ?? ""
-  const hasStatusRow = tabs.length > 0 || s.tools.length > 0 || !!status
+  const hasStatusRow = tabs.length > 0 || s.tools.length > 0
+
+  // 상태 칸: 화면마다 이름만 다르고 같은 칸이다. 판매 상태만 여럿을 고른다.
+  const view = search.view.getAttribute("ui-view")
+  const inquiry = search.inquiryStatus
+  const statusLabel = online ? "판매 상태" : typeLabel ? null : view === "main.prod_product_list" ? "상품 상태" : "주문 상태"
+  const statusOptions: StatusOption[] = statusLabel
+    ? s.states.map((st) => {
+        // 판매 상태는 실무 의미(bridge/sale-status.ts)의 색, 주문 상태는 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)만 노랑.
+        const sale = online ? saleStatus(st.label) : null
+        const needsHand = !online && /보류|지연|요청|재확인/.test(st.label)
+        return {
+          label: st.label,
+          count: st.count,
+          active: st.active,
+          tone: sale ? sale.tone : needsHand ? "warning" : undefined,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : needsHand,
+          hint: sale?.meaning,
+          select: () => st.el.click(),
+        }
+      })
+    : inquiry && !inquiry.disabled
+      ? Array.from(inquiry.options, (o) => ({
+          label: o.value ? o.text : "전체",
+          active: o.value === inquiry.value,
+          select: () => search.setInquiryStatus(o.value),
+        }))
+      : []
+  const statusField = statusOptions.length > 0 && (
+    <StatusField label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />
+  )
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
   const overseas = !typeLabel && s.tabs.find((t) => t.active && /해외/.test(t.label))
@@ -125,9 +155,10 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
+            {statusField}
           </div>
         ) : (
-          <div />
+          <div className="flex items-center gap-2">{statusField}</div>
         )}
         <div className="flex items-center gap-1">
           <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
@@ -139,27 +170,6 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         </div>
       </div>
 
-      {/* 4. 판매 상태: 여럿을 켜고 끄는 검색 조건이라 탭이 아닌 필터 칩으로, 검색 조건 영역(구분선 위)에 둔다. 누르면 ERP 체크박스를 그대로 누른다. */}
-      {online && s.states.length > 0 && (
-        <div className="mt-2 flex items-center gap-3 px-5 text-table">
-          <span className="w-16 shrink-0 font-medium text-muted-foreground">판매 상태</span>
-          <FilterChips label="판매 상태">
-            {s.states.map((state) => {
-              // 실무 의미(bridge/sale-status.ts): 점 색은 중요도, 주의·경고 상태에 건이 있으면 건수도 그 색으로.
-              const sale = saleStatus(state.label)
-              const urgent = sale && (sale.level === "caution" || sale.level === "alert") && Number(String(state.count).replace(/,/g, "")) > 0
-              return (
-                <FilterChip key={state.label} pressed={state.active} onPressedChange={() => state.el.click()}
-                  dot={sale ? toneDot[sale.tone] : undefined} title={sale?.meaning}>
-                  {state.label}
-                  <FilterChipCount className={cn(urgent && sale && toneText[sale.tone], urgent && "font-semibold")}>{formatCount(state.count)}</FilterChipCount>
-                </FilterChip>
-              )
-            })}
-          </FilterChips>
-        </div>
-      )}
-
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {/* 상품 유형 또는 주문 상태 탭 · 처리 버튼 */}
@@ -169,7 +179,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             {tabs.length > 0 && (
               <ToggleGroup
                 type="single"
-                aria-label={typeLabel ?? (search.view.getAttribute("ui-view") === "main.prod_product_list" ? "상품 상태" : "주문 상태")}
+                aria-label={typeLabel ?? ""}
                 className="h-auto min-h-8 max-w-full flex-wrap"
                 value={activeState}
                 onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
@@ -192,11 +202,6 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             )}
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-            {status && !status.disabled && (
-              <SimpleSelect aria-label="문의 상태" value={status.value}
-                options={Array.from(status.options, o => ({ value: o.value, label: o.value ? o.text : "전체 상태" }))}
-                onChange={value => search.setInquiryStatus(value)} />
-            )}
             {s.tools.map((t) => (
               <Button key={t.label} variant="outline" className="text-table" disabled={t.disabled} onClick={() => t.el.click()}>
                 {t.label}

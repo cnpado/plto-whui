@@ -1,4 +1,4 @@
-/** 색조(Tone)별 글자·배지·점 클래스. 표 칸(Cell)과 머리말 필터 칩이 같이 쓴다. */
+/** 색조(Tone)별 글자·배지·점 클래스. 표 칸(Cell)과 머리말 상태 칸이 같이 쓴다. */
 import type { Tone } from "@/bridge/template"
 
 export type ToneKey = NonNullable<Tone>

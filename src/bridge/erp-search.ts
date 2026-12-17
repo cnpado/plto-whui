@@ -607,7 +607,9 @@ export class ErpSearch {
         // .pui-order-desc: 이름 .mb-5 · 수 .pui-order-data / 전체 주문 조회: 이름 span · 수 나머지 글자 / 클레임: 이름 span · 수 p
         const label = text(el.querySelector(".mb-5, span")) || text(el)
         const count = text(el.querySelector(".pui-order-data, p")) || text(el).replace(label, "").trim()
-        return { label, count, active: el.classList.contains("active"), el }
+        // 이름 칸에 수까지 들어 있는 화면(「전체 50」)은 끝의 수를 떼어 건수로 둔다.
+        const m = !count ? label.match(/^(.*?)\s+([\d,]+)$/) : null
+        return { label: m ? m[1] : label, count: m ? m[2] : count, active: el.classList.contains("active"), el }
       })
   }
 
