@@ -30,6 +30,7 @@ import { cleanText } from "@/bridge/template"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
+import { SelectionBar } from "./SelectionBar"
 import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
 import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
@@ -711,7 +712,10 @@ export function OrderTable({
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
 
   // 아래에 떠 있는 수정 안내 줄: 표를 밀지 않고 겹친다. 그 높이만큼 표 끝에 빈자리를 두어 마지막 행도 줄 위로 올릴 수 있게 한다.
-  const [barSpace, setBarSpace] = useState(0)
+  // 수정 안내 줄과 선택 바가 함께 뜨면 선택 바를 안내 줄 위에 쌓는다. 표 끝 빈자리는 둘 중 높은 쪽.
+  const [editSpace, setEditSpace] = useState(0)
+  const [selectSpace, setSelectSpace] = useState(0)
+  const barSpace = Math.max(editSpace, selectSpace)
   // 가로 스크롤 막대 높이(안내 줄을 그 위에 띄운다)
   const [scrollbarH, setScrollbarH] = useState(0)
   useEffect(() => {
@@ -1315,7 +1319,8 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {grid.isOrderList && !cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
+      {grid.isOrderList && !cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setEditSpace} />}
+      <SelectionBar grid={grid} snap={snap} bottom={editSpace || scrollbarH + 12} onSpace={setSelectSpace} />
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}

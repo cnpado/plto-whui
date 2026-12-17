@@ -626,11 +626,16 @@ export class ErpSearch {
   }
 
   private readTools(): MirrorButton[] {
-    return Array.from(this.view.querySelectorAll<HTMLElement>("button.pui-order-btn"))
-      .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))
-      .map((btn) => {
-        const badge = btn.parentElement?.querySelector(".badge")
-        return { label: text(btn.querySelector("div")) || text(btn), disabled: isDisabled(btn), badge: badge && shown(badge) ? text(badge) : null, el: btn }
-      })
+    return readToolButtons(this.view)
   }
+}
+
+/** 화면(view)의 머리말 처리 버튼(출고지시·주문보류…). 선택 바도 같은 버튼을 읽는다. */
+export function readToolButtons(view: HTMLElement): MirrorButton[] {
+  return Array.from(view.querySelectorAll<HTMLElement>("button.pui-order-btn"))
+    .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))
+    .map((btn) => {
+      const badge = btn.parentElement?.querySelector(".badge")
+      return { label: text(btn.querySelector("div")) || text(btn), disabled: isDisabled(btn), badge: badge && shown(badge) ? text(badge) : null, el: btn }
+    })
 }

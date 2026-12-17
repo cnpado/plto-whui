@@ -6,6 +6,7 @@ import { ListButton } from "@/components/ui/list-button"
  */
 import { useCallback, useEffect, useState, type ComponentType } from "react"
 import {
+  ArrowUpCircle,
   Bot,
   ChartPie,
   CircleHelp,
@@ -160,6 +161,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
           {bottom.map((s) => (
             <RailItem key={s.key} section={s} active={current?.key === s.key} open={drawer === s.key} onClick={() => pick(s)} round />
           ))}
+          <UpdateRailItem />
           <HelpMenu />
         </ul>
       </nav>
@@ -264,6 +266,38 @@ function RailItem({ section: s, active, open, onClick, round }: { section: MenuS
       >
         <I className="size-5 shrink-0" strokeWidth={1.75} />
         <span className="text-label font-semibold whitespace-nowrap">{s.label}</span>
+      </RailButton>
+    </li>
+  )
+}
+
+/** 새 버전이 받아져 있을 때만 보이는 레일 버튼. 배경 스크립트가 html에 data-whui-update(버전)를 단다(background.ts). */
+function useUpdateVersion() {
+  const read = () => document.documentElement.dataset.whuiUpdate ?? null
+  const [version, setVersion] = useState(read)
+  useEffect(() => {
+    const mo = new MutationObserver(() => setVersion(read()))
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-whui-update"] })
+    return () => mo.disconnect()
+  }, [])
+  return version
+}
+
+function UpdateRailItem() {
+  const version = useUpdateVersion()
+  const [applying, setApplying] = useState(false)
+  if (!version) return null
+  return (
+    <li>
+      <RailButton round active={false} disabled={applying}
+        title={`새 버전 ${version}이 있습니다. 누르면 업데이트하고 이 탭을 새로고침합니다.`}
+        onClick={() => {
+          setApplying(true)
+          window.dispatchEvent(new Event("whui:apply-update"))
+        }}>
+        <ArrowUpCircle className="size-5 shrink-0" strokeWidth={1.75} />
+        <span className="text-label font-semibold whitespace-nowrap">{applying ? "적용 중" : "업데이트"}</span>
+        <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-brand" aria-label="새 버전 있음" />
       </RailButton>
     </li>
   )

@@ -6,7 +6,8 @@
  *    압축해제 확장은 다시 읽기 전까지 이전 버전으로 돈다(표 스크립트는 읽어 들일 때 메모리에 올라가 있다).
  * 2. 여기서 1분마다 폴더의 manifest.json 버전을 본다. 지금 돌고 있는 버전과 다르면 「업데이트 있음」을 알린다.
  *    - Windows 알림(버전마다 한 번): 누르면 업데이트
- *    - 열려 있는 플토 탭 아래쪽 안내: [지금 업데이트] 버튼
+ *    - 열려 있는 플토 탭: <html data-whui-update="버전">을 달아 두면 새 화면 사이드바에 「업데이트」 버튼과 강조 점이 보인다.
+ *      (표 아래 선택 바·저장 안내 줄과 겹치지 않게 떠 있는 안내는 두지 않는다.)
  * 3. 누르면 확장을 다시 읽고(chrome.runtime.reload), 다시 켜지면 플토 탭을 새로고침한다.
  *    저장하지 않은 표 수정이 있으면 새로고침 전에 브라우저가 묻는다(content 스크립트의 beforeunload).
  */
@@ -89,41 +90,22 @@ chrome.alarms.onAlarm.addListener((a) => {
 async function bannerToTabs(version: string) {
   for (const t of await chrome.tabs.query({ url: ERP_TABS })) {
     if (t.id == null) continue
-    chrome.scripting.executeScript({ target: { tabId: t.id }, func: showUpdateBanner, args: [version, APPLY] }).catch(() => {})
+    chrome.scripting.executeScript({ target: { tabId: t.id }, func: announceUpdate, args: [version, APPLY] }).catch(() => {})
   }
 }
 
-/** 플토 탭 아래쪽 안내(격리된 world에서 실행). 확장 코드와 따로 돌므로 이 함수 안에서 모두 끝낸다. 닫으면 그 버전은 다시 띄우지 않는다. */
-function showUpdateBanner(version: string, applyType: string) {
-  const ID = "whui-update-banner"
-  const shown = document.getElementById(ID)
-  if (shown?.dataset.version === version) return
-  if (sessionStorage.getItem(ID) === version) return
-  shown?.remove()
-  const host = document.createElement("div")
-  host.id = ID
-  host.dataset.version = version
-  host.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647"
-  const root = host.attachShadow({ mode: "open" })
-  root.innerHTML = `
-    <style>
-      .t{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:10px;background:#18181b;color:#fff;
-        font:500 13px/20px "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;box-shadow:0 12px 32px -8px rgb(0 0 0/.35)}
-      button{all:unset;cursor:pointer;padding:4px 10px;border-radius:6px;font-weight:600}
-      .go{background:#fff;color:#18181b}.go:hover{background:#e4e4e7}.x{color:#a1a1aa}.x:hover{color:#fff}
-    </style>
-    <div class="t" role="status">
-      <span>PLTO whUI 새 버전(${version})이 있습니다. 업데이트하면 이 탭이 새로고침됩니다.</span>
-      <button class="go" type="button">지금 업데이트</button>
-      <button class="x" type="button">나중에</button>
-    </div>`
-  root.querySelector(".go")!.addEventListener("click", () => {
-    ;(root.querySelector(".go") as HTMLElement).textContent = "업데이트 중…"
+/**
+ * 플토 탭에 새 버전을 알린다(격리된 world에서 실행). 확장 코드와 따로 돌므로 이 함수 안에서 모두 끝낸다.
+ * 사이드바(MAIN world)는 html의 data-whui-update를 보고 버튼을 띄우고, 누르면 window에 whui:apply-update를 보낸다.
+ * DOM 속성과 이벤트는 두 world가 함께 보므로, 여기서 그 이벤트를 받아 서비스 워커로 넘긴다.
+ */
+function announceUpdate(version: string, applyType: string) {
+  document.documentElement.dataset.whuiUpdate = version
+  const w = window as unknown as { __whuiUpdateListener?: boolean }
+  if (w.__whuiUpdateListener) return
+  w.__whuiUpdateListener = true
+  window.addEventListener("whui:apply-update", () => {
+    document.documentElement.dataset.whuiUpdateApplying = "1"
     chrome.runtime.sendMessage({ type: applyType })
   })
-  root.querySelector(".x")!.addEventListener("click", () => {
-    sessionStorage.setItem(ID, version)
-    host.remove()
-  })
-  document.documentElement.append(host)
 }
