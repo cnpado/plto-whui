@@ -7,6 +7,7 @@ import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { memoIdentity } from "@/bridge/erp-shell"
+import { pendingMentions } from "@/bridge/mentions"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { EditableMessage } from "./MemoActions"
@@ -86,6 +87,26 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const orders = open && session ? grid?.memoOrders(account) ?? [] : []
   const note = feed?.notes.find(n => n.id === id)
   const count = feed?.notes.filter(n => matches(n, feed.me)).length ?? 0
+  useEffect(()=>{
+    if (!feed || !count) return
+    const ids = pendingMentions(feed).slice(0,512)
+    if (ids.length) window.dispatchEvent(new CustomEvent("whui:mentions",{detail:JSON.stringify({account,ids})}))
+  },[feed,count,account])
+  useEffect(()=>{
+    const onMention = (e:Event)=>{
+      if ((e as CustomEvent).detail !== account || memoIdentity()?.account !== account) return
+      setMemoLauncher({open:true})
+      if (busy || text || screen === "settings" || screen === "link" || screen === "new") return
+      setTab("주문")
+      search("")
+      view("list")
+      select("")
+      selectLog(undefined)
+      refresh(v=>v+1)
+    }
+    window.addEventListener("whui:open-mentions",onMention)
+    return ()=>window.removeEventListener("whui:open-mentions",onMention)
+  },[account,busy,text,screen])
   useEffect(() => {
     setMemoLauncher({ available: true })
     return () => setMemoLauncher({ available: false, open: false, count: 0, alert: false })

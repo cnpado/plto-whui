@@ -9,6 +9,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType }
 import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, RotateCcw, Search, SlidersHorizontal, X, type LucideProps } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
+import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
+import { activeView } from "@/bridge/erp-shell"
 import { cn, formatCount } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
@@ -37,6 +39,17 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   useEffect(() => {
     if (s.hasDate) search.initializePeriod()
   }, [search, s.hasDate])
+
+  useEffect(() => {
+    function refresh(e: KeyboardEvent) {
+      if (!isRefreshKey(e) || activeView() !== search.view) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat && !e.isComposing) manualRefresh(search.view, () => search.search())
+    }
+    window.addEventListener("keydown", refresh, true)
+    return () => window.removeEventListener("keydown", refresh, true)
+  }, [search])
 
   const [detail, setDetail] = useState(false)
   const detailBtn = useRef<HTMLButtonElement>(null)
@@ -71,7 +84,9 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   const typeLabel = search.typeTabLabel
   const tabs = typeLabel ? s.tabs : []
   const activeState = tabs.find((t) => t.active)?.label ?? ""
-  const hasStatusRow = tabs.length > 0 || s.tools.length > 0
+  // 행 선택이 꼭 필요한 처리 버튼은 머리말에서 빼고 선택 처리 메뉴(도구 줄 「선택한 n건 처리」·우클릭)에만 둔다.
+  // 처리 버튼(출고지시·발주서 발송…)은 머리말에 두지 않고 표 도구 줄(TableToolbar)에 둔다.
+  const hasStatusRow = tabs.length > 0
 
   // 상태 칸: 화면마다 이름만 다르고 같은 칸이다. 판매 상태만 여럿을 고른다.
   const view = search.view.getAttribute("ui-view")
@@ -170,7 +185,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
           <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
             {detail ? <X /> : <SlidersHorizontal />} 상세검색
           </Button>
-          <Button variant="ghost" onClick={() => search.reset()}>
+          <Button variant="ghost" onClick={() => manualRefresh(search.view, () => search.reset())}>
             <RotateCcw /> 조건 초기화
           </Button>
         </div>
@@ -178,7 +193,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
-      {/* 상품 유형 또는 주문 상태 탭 · 처리 버튼 */}
+      {/* 상품 유형 탭 */}
       {hasStatusRow ? (
         <div className="my-3 flex flex-wrap items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
           <div className="min-w-0">
@@ -207,18 +222,8 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
               </ToggleGroup>
             )}
           </div>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-            {s.tools.map((t) => (
-              <Button key={t.label} variant="outline" className="text-table" disabled={t.disabled} onClick={() => t.el.click()}>
-                {t.label}
-                {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
-              </Button>
-            ))}
-          </div>
         </div>
-      ) : (
-        <div className="h-3 [@media(height<800px)]:h-1" />
-      )}
+      ) : null}
     </div>
   )
 }
@@ -231,10 +236,10 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
   useEffect(() => {
     if (!focused) setWord(form.search_word)
   }, [form.search_word, focused])
-  const submit = () => {
+  const submit = () => manualRefresh(search.view, () => {
     search.set({ search_word: word })
     search.search()
-  }
+  })
   return (
     <div className="mt-1 flex items-center gap-2 px-5">
       {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" />}

@@ -5,10 +5,11 @@
  * 저장은 order-save.ts가 한다: 저장 직전 다시 불러와 확인하고, 저장 뒤 다시 불러와 주문별로 확인한 주문의 초안만 지운다.
  * 결과는 주문별로 「저장 확인 / 반영 안 됨 / 확인 못 함 / 이번에 빠짐」으로 보인다.
  */
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { FloatingBar } from "@/components/ui/floating-bar"
 import { useSheetSave } from "./sheet-save"
 import { cn } from "@/lib/utils"
 import type { ErpGrid } from "@/bridge/erp-grid"
@@ -25,30 +26,6 @@ const PHASE_TEXT: Record<SavePhase, string> = {
   checking: "저장 직전 ERP 값을 다시 불러오는 중…",
   sending: "ERP에 저장하는 중…",
   verifying: "저장됐는지 주문별로 확인하는 중…",
-}
-
-/** 표 아래쪽에 겹쳐 뜨는 줄. 자기 높이에 띄운 거리를 더한 값을 onSpace로 알려 표가 그만큼 빈자리를 두게 한다. */
-function FloatingBar({ bottom, onSpace, className, children }: { bottom: number; onSpace: (px: number) => void; className: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const report = () => onSpace(el.offsetHeight + bottom + 8)
-    report()
-    const ro = new ResizeObserver(report)
-    ro.observe(el)
-    return () => {
-      ro.disconnect()
-      onSpace(0)
-    }
-  }, [bottom, onSpace])
-  return (
-    <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3" style={{ bottom }}>
-      <div ref={ref} role="status" className={cn("pointer-events-auto flex min-h-10 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border py-1 pr-1.5 pl-3", className)}>
-        {children}
-      </div>
-    </div>
-  )
 }
 
 export function EditBar({

@@ -122,9 +122,20 @@ export function currentState(): { name: string; title: string } {
   }
 }
 
-/** ERP 원래 메뉴 링크를 누른다. */
-export function go(item: MenuItem) {
-  item.anchor.click()
+/** 저장된 탭 제목만 있고 화면이 아직 없는 경우는 첫 조회가 필요하다. */
+export function openErpTab(state: string) {
+  if (!/^main\.\w+$/.test(state)) return null
+  const view = document.querySelector(`.content-wrapper-main [ui-view="${state}"]`)
+  if (!view) return null
+  const id = "tab_" + state.slice(5)
+  return document.querySelector<HTMLElement>(`.chrome-tabs .chrome-tab[tab-id="${id}"] .chrome-tab-title`)
+}
+
+/** 원래 메뉴는 이미 열린 목록도 다시 조회한다. 활성화만 할 때는 ERP 탭을 누른다. */
+export function go(item: MenuItem, reopen = false) {
+  const tab = item.state && !reopen ? openErpTab(item.state) : null
+  if (tab) tab.click()
+  else item.anchor.click()
 }
 
 /** 지금 화면이 속한 메뉴 묶음. */

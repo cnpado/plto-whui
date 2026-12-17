@@ -85,8 +85,10 @@ export function InlineEditor({
               break
           }
         }}
-        onBlur={() => {
+        onBlur={(e) => {
           if (done.current) return
+          // 업무 탭이나 메뉴로 이동할 때는 유효성 오류가 있는 입력도 원래 칸에 둔다.
+          if (error && e.relatedTarget instanceof Element && e.relatedTarget.id === "whui-shell") return
           if (error) finish(onCancel)
           else finish(() => onCommit(value, null))
         }}

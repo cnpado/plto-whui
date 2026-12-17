@@ -104,7 +104,7 @@ export function ProductSheet(props: Props) {
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
     <div className="flex min-h-0 flex-1">
       <div className="min-w-0 flex-1">
-        <OrderTable key={scope} {...props} cellDraft={cellDraft} onActivate={(row, section) => {
+        <OrderTable key={scope} {...props} pendingEdits={!!byScope.size || saving} cellDraft={cellDraft} onActivate={(row, section) => {
           if (section === "memo") setMemoRow(row)
         }}/>
       </div>

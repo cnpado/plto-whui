@@ -1,10 +1,10 @@
 import { ListButton } from "@/components/ui/list-button"
 /*
- * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
+ * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 데이터 정렬(ERP 「데이터 정렬」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
  * 강조·배지 값은 바로 적용·저장한다(lib/table-settings). 주문은 공통 열 설정을 사용하고 나머지는 ERP 설정 창을 연다.
  */
 import { useState, type ReactNode } from "react"
-import { ChevronRight, Columns3, Plus, Settings2, X } from "lucide-react"
+import { ArrowUpDown, ChevronRight, Columns3, Plus, Settings2, X, type LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -35,14 +35,15 @@ const flatItems = (items: ToolEntry[]): Extract<ToolEntry, { kind: "item" }>[] =
   items.flatMap((e) => (e.kind === "item" ? [e] : e.kind === "sub" ? flatItems(e.items) : []))
 
 /**
- * 노출 항목: ERP 「노출항목설정」 버튼(펼침 목록이면 그 항목들)을 창 안에서 누르게 한다.
+ * ERP 설정 버튼(노출항목설정·데이터 정렬. 펼침 목록이면 그 항목들)을 창 안에서 누르게 한다.
  * 누르면 표 설정 창을 닫고 ERP 원래 요소를 누른다. ERP가 버튼을 보이지 않으면 이 줄도 없다.
  */
-function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => void }) {
-  const rows = group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }]
+function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: LucideIcon; groups: ToolGroup[]; onDone: () => void }) {
+  const rows = groups.flatMap((group) =>
+    group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
   return (
     <div className="flex flex-col gap-0.5">
-      <p className="text-caption text-muted-foreground">노출 항목 · 표에 보일 열과 순서</p>
+      <p className="text-caption text-muted-foreground">{title}</p>
       {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
         <ListButton
@@ -54,7 +55,7 @@ function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => 
           }}
           className="-mx-1.5 h-8 py-0 has-[>svg]:px-1.5"
         >
-          <Columns3 className="size-4 text-muted-foreground" />
+          <I className="size-4 text-muted-foreground" />
           <span className="flex-1">{r.label}</span>
           <ChevronRight className="size-4 text-muted-foreground" />
         </ListButton>
@@ -63,7 +64,12 @@ function ColumnSettingRows({ group, onDone }: { group: ToolGroup; onDone: () => 
   )
 }
 
-export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutSettings?: ReactNode; columnSetting?: ToolGroup | null }) {
+export function TableSettingsButton({ columnSetting, sortTools = [], layoutSettings }: {
+  layoutSettings?: ReactNode
+  columnSetting?: ToolGroup | null
+  /** ERP 「데이터 정렬」처럼 표를 보는 방식만 바꾸는 ERP 버튼. 도구 줄 대신 이 창 안에 둔다. */
+  sortTools?: ToolGroup[]
+}) {
   const s = useTableSettings()
   const [draft, setDraft] = useState("")
   const [open, setOpen] = useState(false)
@@ -93,7 +99,14 @@ export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutS
           {layoutSettings}
           {!layoutSettings && columnSetting && (
             <>
-              <ColumnSettingRows group={columnSetting} onDone={() => setOpen(false)} />
+              <ErpToolRows title="노출 항목 · 표에 보일 열과 순서" icon={Columns3} groups={[columnSetting]} onDone={() => setOpen(false)} />
+              <div className="-mx-3 border-t" />
+            </>
+          )}
+          {sortTools.length > 0 && (
+            <>
+              {layoutSettings && <div className="-mx-3 border-t" />}
+              <ErpToolRows title="데이터 정렬 · ERP가 목록을 불러오는 순서" icon={ArrowUpDown} groups={sortTools} onDone={() => setOpen(false)} />
               <div className="-mx-3 border-t" />
             </>
           )}

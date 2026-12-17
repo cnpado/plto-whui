@@ -326,19 +326,24 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   const order = isProduct ? "" : txt(row.entity.shop_ord_no)
   const product = txt(row.entity.shop_sale_name || row.entity.prod_name)
 
+  // Activity 복귀 시 같은 행의 진행 중인 요청과 완료된 결과를 이어 쓴다.
+  const request = useRef<{ key: string; result: Promise<ErpMemo[]> } | null>(null)
+  const memoKey = JSON.stringify([code, sig, grid.refreshedAt, nonce])
   useEffect(() => {
     if (uniq == null || posting || action || pending) return
     let alive = true
-    setState({ status: "loading" })
-    grid
-      .loadMemos(uniq, code)
+    if (request.current?.key !== memoKey) {
+      setState({ status: "loading" })
+      request.current = { key: memoKey, result: grid.loadMemos(uniq, code) }
+    }
+    request.current.result
       .then((memos) => alive && setState({ status: "done", memos: [...memos].sort((a, b) =>
         Number(a.status === "완료") - Number(b.status === "완료") || b.created.localeCompare(a.created)) }))
       .catch((e: unknown) => alive && setState({ status: "error", message: e instanceof Error ? e.message : String(e) }))
     return () => {
       alive = false
     }
-  }, [grid, sig, nonce, posting, !!action, pending]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grid, memoKey, posting, !!action, pending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
   const memoTab = isProduct || isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
@@ -353,6 +358,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택해 주세요.")
       }
       await grid.addMemo(uniq, draft, code)
+      setNonce(n => n + 1)
       update({ text: "" })
     } catch (e) {
       update({ text: draft, error: e instanceof Error ? e.message : String(e) })

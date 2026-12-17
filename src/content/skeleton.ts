@@ -1,5 +1,6 @@
 /*
- * 화면을 바꾸는 동안 보이는 자리표시(스켈레톤): 머리말(제목·검색 줄·날짜 줄·상태 탭)과 표 카드 모양.
+ * 화면을 바꾸는 동안 보이는 자리표시(스켈레톤): 머리말(제목·검색 줄·날짜 줄)과 표 카드 모양.
+ * 구분선 아래 유형 탭 줄은 몇 화면에만 있어 그리지 않는다(대부분의 화면에서 없는 줄이 보였다 사라지지 않게).
  *
  * 화면을 바꾸면 ERP는 옛 화면을 버리고 빈 자리(ui-view="{{row.sref}}")를 넣은 뒤 0.3~0.7초 뒤에 새 화면을 그린다.
  * 새 화면은 머리말·새 표가 붙을 때까지 가려 둔다(data-whui-cloak). 두 때 모두 본문이 비므로 이 자리표시를 보인다.
@@ -56,7 +57,6 @@ function html(): string {
 <div class="r" style="margin-top:4px">${box(72)}${box(96)}${box("g")}${box(96)}</div>
 <div class="r" style="margin-top:8px">${box(111)}${box(222)}${Array.from({ length: 7 }, () => box(40, "s")).join("")}<div class="g"></div>${box(90)}${box(105)}</div>
 <div class="hr"></div>
-<div class="r" style="margin-top:14px">${Array.from({ length: 6 }, () => box(82, "s")).join("")}<div class="g"></div>${box(96)}${box(96)}${box(96)}</div>
 <div class="card">
   <div class="r tb">${box(160, "t")}<div class="g"></div>${box(120, "t")}</div>
   <div class="r th">${COLS.map((w) => box(Math.round(w * 0.6), "t")).join("")}</div>
