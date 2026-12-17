@@ -131,6 +131,14 @@ export function createStore(path, users, releases) {
       return manage(req,accounts)
     }
     if (!token && req.profile) {
+      // v0.1.9 이전 탭은 직원별 user_id와 함께 공용 user_m_no를 보낸다.
+      // 목록 및 쓰기 모두 v0.1.10의 직원 키로 연결해 관리자 프로필 덮어쓰기를 막는다.
+      if (account === "1042:2511" && req.profile.login !== "334061") {
+        const login = req.profile.login
+        if (typeof login !== "string" || !/^[1-9]\d{0,15}$/.test(login) || !Number.isSafeInteger(Number(login))) deny()
+        account = "1042:9" + login.padStart(16,"0")
+        if (accounts[account]?.disabled) deny()
+      }
       if (op === "list") accounts = syncProfile(account,req.profile,accounts)
       if (!accounts[account]?.login || accounts[account].login !== req.profile.login) deny()
     } else if (!token || accounts[account]?.hash !== hash(token)) deny()
