@@ -88,12 +88,11 @@ export interface ErpMemo {
 export type MemoChange = {type:"edit"; text:string} | {type:"delete" | "toggle"}
 
 export function memoActions(m: ErpMemo, user?: {user_grade?:string; m_no?:unknown}, login?:unknown) {
-  const master = user?.user_grade === "마스터"
   const owner = /^[1-9]\d*$/.test(m.writer) && m.writer === String(user?.m_no)
   const valid = Number.isSafeInteger(m.no) && m.no > 0 && !!user
   return {
-    edit: valid && m.status === "등록" && (master || owner),
-    delete: valid && (master || (owner && m.writer === String(login))),
+    edit: valid && owner && m.status === "등록",
+    delete: valid && owner && m.writer === String(login),
     toggle: valid && (m.status === "등록" || m.status === "완료"),
   }
 }

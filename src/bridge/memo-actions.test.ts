@@ -4,11 +4,13 @@ import { ErpGrid, memoActions, type ErpMemo } from "./erp-grid"
 
 const memo: ErpMemo = {no:12,writer:"7",status:"등록",content:"내용",author:"직원",created:"",modified:""}
 
-test("메모 수정·삭제는 기본 패널의 작성자와 마스터 조건을 따르고 완료한 메모는 수정할 수 없다",()=>{
+test("마스터도 본인 메모만 수정·삭제하며 완료한 메모는 수정할 수 없다",()=>{
   assert.deepEqual(memoActions(memo,{m_no:7},7),{edit:true,delete:true,toggle:true})
   assert.deepEqual(memoActions(memo,{m_no:7},8),{edit:true,delete:false,toggle:true})
   assert.deepEqual(memoActions(memo,{m_no:8},8),{edit:false,delete:false,toggle:true})
-  assert.deepEqual(memoActions({...memo,status:"완료"},{user_grade:"마스터"}),{edit:false,delete:true,toggle:true})
+  assert.deepEqual(memoActions(memo,{user_grade:"마스터",m_no:8},8),{edit:false,delete:false,toggle:true})
+  assert.deepEqual(memoActions({...memo,status:"완료"},{user_grade:"마스터",m_no:7},7),{edit:false,delete:true,toggle:true})
+  assert.deepEqual(memoActions({...memo,writer:""},{user_grade:"마스터"}),{edit:false,delete:false,toggle:true})
 })
 
 test("메모 변경 직전 원문과 권한을 검사하고 해당 메모 번호만 전달한다",async()=>{
