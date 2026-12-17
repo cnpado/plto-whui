@@ -20,7 +20,7 @@ export function PanelTabs<T extends string>({ title, tabs, value, onChange, vari
           className={cn(tabFocus, "flex flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2 text-label font-medium text-muted-foreground aria-pressed:text-foreground",
             variant === "underline"
               ? "border-b-2 border-transparent hover:text-foreground aria-pressed:border-foreground aria-pressed:font-semibold"
-              : "h-8 rounded-md hover:bg-field-hover aria-pressed:bg-muted")}>
+              : "h-8 rounded-full hover:bg-field-hover aria-pressed:bg-background")}>
           {label}{indicator}
         </button>
       ))}

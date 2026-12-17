@@ -89,12 +89,12 @@ function useErpMenu() {
   return [v, () => setV(read())] as const
 }
 
-export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
+export function Shell({ onTurnOff, children }: { children?: React.ReactNode; onTurnOff: () => void }) {
   const data = useErpMenu()
-  return <AccountShell key={data[0].account} data={data} onTurnOff={onTurnOff} />
+  return <AccountShell key={data[0].account} data={data} onTurnOff={onTurnOff}>{children}</AccountShell>
 }
 
-function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>; onTurnOff: () => void }) {
+function AccountShell({ data, onTurnOff, children }: { children?: React.ReactNode; data: ReturnType<typeof useErpMenu>; onTurnOff: () => void }) {
   const [{ menu, name: state, title, account }, refresh] = data
   const current = activeSection(menu, state)
   const admin = useAdmin()
@@ -138,7 +138,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
 
   return (
     <>
-      <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
+      <WorkTabs tabs={tabs} menu={menu} state={state} title={title}>{children}</WorkTabs>
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-[1031] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
       <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">

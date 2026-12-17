@@ -31,6 +31,7 @@ import { ProductSheet } from "@/ui/ProductSheet"
 import { ServiceSheet } from "@/ui/ServiceSheet"
 import { panelCss } from "@/styles/service-panel"
 import { DetailPanel } from "@/ui/DetailPanel"
+import { closeTeamPanel, useTeamPanel } from "@/ui/team-panel"
 import { TeamMemos } from "@/ui/TeamMemos"
 import { AccessProvider } from "@/ui/SystemSettings"
 import { Button } from "@/components/ui/button"
@@ -135,6 +136,14 @@ ${sh} body.navbar-top { padding-top: 0 !important; }
 ${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner, ${sh} .top-banner-wrap { display: none !important; }
 ${sh} .top-banner-wrap.active ~ .main-layout-wrapper { margin-top: 0 !important; height: auto !important; }
 ${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; padding-top: var(--whui-tab-height, 0px) !important; }
+${sh}[data-whui-team] { --whui-team-width: clamp(338px, 26vw, 400px); }
+@media (min-width: 1111px) {
+  ${sh}[data-whui-team] .content-wrapper.content-wrapper-main { padding-right: var(--whui-team-width) !important; }
+}
+@media (max-width: 1110px) {
+  ${sh}[data-whui-team] { --whui-team-width: calc(100vw - 64px); }
+  ${sh}[data-whui-team] .content-wrapper.content-wrapper-main { visibility: hidden !important; }
+}
 ${sh} .fixedBtn .helpWrap { display: none !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
@@ -142,7 +151,7 @@ ${view} [data-whui-mirrored] { display: none !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
 ${view}[data-whui-detail="open"] left-content {
   display: block !important; position: fixed !important; z-index: 1020 !important;
-  top: var(--whui-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
+  top: var(--whui-detail-top, 140px) !important; right: calc(20px + var(--whui-team-width, 0px)) !important; width: 300px !important;
   max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
   background: ${nativeColors.background} !important; border: 1px solid ${nativeColors.border} !important; border-radius: 8px !important;
   box-shadow: none !important;
@@ -183,7 +192,7 @@ function wantsOriginal(grid: ErpGrid) {
   return showOriginal || grid.isEditMode()
 }
 
-function App({ grid }: { grid: ErpGrid }) {
+function App({ grid, header }: { grid: ErpGrid; header?: React.ReactNode }) {
   const [original, setOriginal] = useState(showOriginal)
   // 상세 패널에 보일 주문. 다시 불러오면 행 객체가 바뀌므로 uniq로 찾고, 못 찾으면 마지막 행 객체를 그대로 보인다.
   const [active, setActive] = useState<{ uniq: string; row: ErpRow } | null>(null)
@@ -220,25 +229,28 @@ function App({ grid }: { grid: ErpGrid }) {
       </div>
     )
   }
-  return <Workspace grid={grid} active={active} setActive={setActive} onShowOriginal={() => toggle(true)} />
+  return <Workspace header={header} grid={grid} active={active} setActive={setActive} onShowOriginal={() => toggle(true)} />
 }
 
 /**
  * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널(주문 목록 화면만). 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
- * 폭·접힘은 localStorage(whui:workspace)에 남는다. 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
+ * 폭·접힘은 localStorage(whui:workspace)에 남는다. 팀 메모를 열면 상세 내용을 유지한 채 표만 보인다.
  */
 function Workspace({
+  header,
   grid,
   active,
   setActive,
   onShowOriginal,
 }: {
+  header?: React.ReactNode
   grid: ErpGrid
   active: { uniq: string; row: ErpRow } | null
   setActive: (a: { uniq: string; row: ErpRow }) => void
   onShowOriginal: () => void
 }) {
   const shell = useShellMode()
+  const team = useTeamPanel()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
   const detailRef = usePanelRef()
   const [section, setSection] = useState<"info" | "memo">("info")
@@ -260,24 +272,33 @@ function Workspace({
   return (
     <ResizablePanelGroup
       id="whui-workspace"
+      firstOnly={team}
       orientation="horizontal"
       defaultLayout={layout.defaultLayout}
-      onLayoutChanged={layout.onLayoutChanged}
+      onLayoutChanged={team ? undefined : layout.onLayoutChanged}
       className={cn("bg-background", !shell && "overflow-hidden rounded-md border")}
     >
-      <ResizablePanel id="table" minSize={480}>
-        <OrderTable
-          grid={grid}
-          onShowOriginal={onShowOriginal}
-          onActivate={(row, target = "info") => {
-            setSection(target)
-            setActive({ uniq: String(row.entity.uniq), row })
-          }}
-          store={editStore}
-          detailCollapsed={collapsed}
-          onOpenDetail={() => detailRef.current?.expand()}
-          search={search}
-        />
+      <ResizablePanel id="table" minSize={team ? 0 : 480}>
+        <div className="flex h-full flex-col">
+          {header}
+          <div className="min-h-0 flex-1">
+            <OrderTable
+              grid={grid}
+              onShowOriginal={onShowOriginal}
+              onActivate={(row, target = "info") => {
+                closeTeamPanel()
+                if (team && collapsed) detailRef.current?.expand()
+                setSection(target)
+                setActive({ uniq: String(row.entity.uniq), row })
+              }}
+              store={editStore}
+              activeUniq={collapsed || team ? undefined : active?.uniq}
+              detailCollapsed={collapsed || team}
+              onOpenDetail={() => { closeTeamPanel(); detailRef.current?.expand() }}
+              search={search}
+            />
+          </div>
+        </div>
       </ResizablePanel>
       <ResizableHandle />
       <ResizablePanel
@@ -288,7 +309,7 @@ function Workspace({
         maxSize={720}
         collapsible
         collapsedSize={0}
-        onResize={(size) => setCollapsed(size.inPixels < 1)}
+        onResize={(size) => { if (!team) setCollapsed(size.inPixels < 1) }}
       >
         <DetailPanel section={section} onSection={setSection} grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
       </ResizablePanel>
@@ -490,7 +511,7 @@ function renderShell() {
   shellMount.root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={shellMount.portal}>
-        {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /></AccessProvider> :
+        {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)}><MemoAnchor /></Shell></AccessProvider> :
           <ShellOffButton onTurnOn={() => setShell(true)} />}
       </PortalContainerContext.Provider>
     </StrictMode>,
@@ -675,15 +696,17 @@ const CachedApp = memo(App)
 function Frame() {
   const { active: f, hidden } = useSyncExternalStore(subscribeFrame, getFrame)
   if (!f && !hidden.length) return null
+  const orderHeader = f?.grid?.isOrderList && !f.grid.serviceKind && !f.original
+  const header = f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />)
   const tables = f?.grid ? [...hidden, f] : hidden
   return (
     <div className="flex h-full flex-col bg-background">
-      {f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />)}
-      <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border")}>
+      {!orderHeader && header}
+      <div className={f?.original ? "mx-5 my-2" : "min-h-0 flex-1 overflow-hidden"}>
         {tables.map(item => (
           <Activity key={item.gridKey} mode={item === f ? "visible" : "hidden"}>
             <div className="h-full" data-workspace={item.gridKey}>
-              <CachedApp grid={item.grid!} />
+              <CachedApp grid={item.grid!} header={item === f && orderHeader ? header : undefined} />
             </div>
           </Activity>
         ))}

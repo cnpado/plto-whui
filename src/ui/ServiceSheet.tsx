@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { closeTeamPanel, useTeamPanel } from "./team-panel"
 import { PanelHeader } from "./PanelHeader"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import type { ErpSearch } from "@/bridge/erp-search"
@@ -48,6 +49,7 @@ export function ServiceSheet({ grid, store, search, onShowOriginal }: {
   useSyncExternalStore(grid.subscribe, grid.getVersion)
   const view = grid.wrapper.closest("[ui-view]")!
   const work = grid.serviceKind === "work"
+  const team = useTeamPanel()
   const panel = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
   const [section, setSection] = useState<Section>(work ? "작업 결과" : "답변")
@@ -57,16 +59,16 @@ export function ServiceSheet({ grid, store, search, onShowOriginal }: {
   const current = tabs.includes(section) ? section : tabs[0]
   const title = work ? "작업 결과" : "문의 상세"
   return (
-    <ResizablePanelGroup orientation="horizontal" className="bg-background">
-      <ResizablePanel minSize="40%">
+    <ResizablePanelGroup firstOnly={team} orientation="horizontal" className="bg-background">
+      <ResizablePanel minSize={team ? 0 : "40%"}>
         <OrderTable grid={grid} search={search} store={store} onShowOriginal={onShowOriginal}
-          detailCollapsed={collapsed} onOpenDetail={() => panel.current?.expand()}
-          onActivate={r => grid.showServiceRow(r)} />
+          detailCollapsed={collapsed || team} onOpenDetail={() => { closeTeamPanel(); panel.current?.expand() }}
+          onActivate={r => { closeTeamPanel(); grid.showServiceRow(r) }} />
       </ResizablePanel>
       <ResizableHandle />
       <ResizablePanel panelRef={panel} collapsible defaultSize={410} minSize={320} maxSize={720}
-        onResize={size => setCollapsed(size.inPixels < 1)}>
-        <aside className="flex h-full min-h-0 flex-col" aria-label={title}>
+        onResize={size => { if (!team) setCollapsed(size.inPixels < 1) }}>
+        <aside className="work-surface flex h-full min-h-0 flex-col bg-muted" aria-label={title}>
           <PanelHeader<Section> variant="underline" title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
             onChange={setSection} onCollapse={() => panel.current?.collapse()} />
           {row ? <div className="min-h-0 flex-1 overflow-auto">

@@ -75,13 +75,16 @@ function dotMeaning({ row, col }: Ctx, tone: Tone): string | undefined {
   return undefined
 }
 
-/** 주문상태 배지의 색: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색. */
-function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
-  if (col !== "ord_status") return tone
-  const t = text.replace(/\s+/g, "")
-  if (/보류/.test(t)) return "warning"
-  if (grid.screenStatus && t === grid.screenStatus) return "muted"
-  return tone
+function OrderStatus({ text, tone, children }: { text: string; tone?: Tone; children: ReactNode }) {
+  const status = text.replace(/\s+/g, "")
+  const color = /보류|지연/.test(status) ? "danger" : status === "신규주문" ? "info"
+    : status === "출고대기" ? "warning" : status === "배송중" ? "success"
+    : status === "배송완료" ? "muted" : tone ?? "muted"
+  return <span className={cn("inline-flex items-center gap-1.5 align-middle text-label font-medium",
+    color === "danger" && "text-danger-fg", color === "muted" && "text-muted-foreground")}>
+    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", toneDot[color])} />
+    {children}
+  </span>
 }
 
 /** ng-class 값(객체·문자열·배열)에서 켜진 클래스 이름만 뽑는다. */
@@ -197,9 +200,9 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     if (!classes.some((c) => c.includes("dot"))) return null
     el = <span key={key} className={cn("inline-block size-2 rounded-full align-middle", toneDot[tone ?? "muted"])} />
   } else if (classes.includes("label") || classes.includes("badge")) {
-    const t = statusTone(ctx, interpolate(textOf(n.children), ctx), tone)
-    el = (
-      <Badge key={key} variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium", toneBadge[t ?? "muted"])}>
+    const text = interpolate(textOf(n.children), ctx)
+    el = ctx.col === "ord_status" ? <OrderStatus key={key} text={text} tone={tone}>{children}</OrderStatus> : (
+      <Badge key={key} variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium", toneBadge[tone ?? "muted"])}>
         {children}
       </Badge>
     )
@@ -230,6 +233,10 @@ function isBlank(v: string): boolean {
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "ord_status" && !tpl?.trim()) {
+    const text = cleanText(grid.plainValue(row, col))
+    return text ? <OrderStatus text={text}>{highlight(text, match)}</OrderStatus> : null
+  }
   if (col.key === "sale_etime" && (!tpl?.trim() || tpl.trim() === "-")) {
     return <>{highlight(cleanText(grid.plainValue(row, col)).trim() || "-", match)}</>
   }

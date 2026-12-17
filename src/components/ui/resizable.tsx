@@ -8,8 +8,14 @@ import * as ResizablePrimitive from "react-resizable-panels"
 
 import { cn } from "@/lib/utils"
 
-function ResizablePanelGroup({ className, ...props }: ResizablePrimitive.GroupProps) {
-  return <ResizablePrimitive.Group data-slot="resizable-panel-group" className={cn("h-full w-full", className)} {...props} />
+// 패널을 접거나 언마운트하지 않고 첫 칸만 보여 상세 폭과 메모 초안을 보존한다.
+// Panel의 className은 내부 div에 붙으므로 바깥 flex 항목은 Group에서 지정한다.
+function ResizablePanelGroup({ className, firstOnly, ...props }: ResizablePrimitive.GroupProps & { firstOnly?: boolean }) {
+  return <ResizablePrimitive.Group data-slot="resizable-panel-group" className={cn(
+    "h-full w-full",
+    firstOnly && "[&>[data-panel]:first-child]:flex-1! [&>[data-panel]:not(:first-child)]:hidden! [&>[data-slot=resizable-handle]]:hidden!",
+    className,
+  )} {...props} />
 }
 
 function ResizablePanel({ className, ...props }: ResizablePrimitive.PanelProps) {
