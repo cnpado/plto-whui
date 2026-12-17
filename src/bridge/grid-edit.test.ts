@@ -1,6 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ErpGrid } from "./erp-grid"
+import { ErpGrid, memoTarget } from "./erp-grid"
+
+test("같은 번호라도 주문·쇼핑몰 상품·SKU 메모의 조회와 등록 대상을 구분한다", () => {
+  assert.deepEqual(memoTarget(42,"uniq"),{uniq:42,memo_code:"uniq",memo_type:"ord"})
+  assert.deepEqual(memoTarget(42,"ol_shop_no"),{uniq:42,memo_code:"ol_shop_no",memo_type:"ol_shop"})
+  assert.deepEqual(memoTarget(42,"prod_no"),{uniq:42,memo_code:"prod_no",memo_type:"prod"})
+  assert.throws(()=>memoTarget(undefined,"ol_shop_no"))
+})
 
 function fixture(view: string, path: string) {
   const request = { requestUrl: "/app/" + path }
