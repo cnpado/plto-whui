@@ -26,6 +26,33 @@ export interface RowMenuState {
   offscreen: number
 }
 
+/** 항목이 이만큼보다 많으면 제목(주문관리·고객관리…)으로 나뉜 묶음을 하위 메뉴로 접는다. 화면 아래로 넘치지 않게. */
+const FOLD_OVER = 10
+
+const countItems = (entries: ErpMenuEntry[]): number =>
+  entries.reduce((n, e) => n + (e.kind === "item" ? 1 : e.kind === "sub" ? countItems(e.children) : 0), 0)
+
+/** 제목 아래 항목들을 그 제목의 하위 메뉴 하나로 바꾼다. 제목 앞 항목과 제목 없는 묶음은 그대로 둔다. */
+export function foldSections(entries: ErpMenuEntry[]): ErpMenuEntry[] {
+  if (countItems(entries) <= FOLD_OVER) return entries
+  const out: ErpMenuEntry[] = []
+  let section: { kind: "sub"; text: string; children: ErpMenuEntry[] } | null = null
+  for (const e of entries) {
+    if (e.kind === "label") {
+      section = { kind: "sub", text: e.text, children: [] }
+      out.push(section)
+    } else if (e.kind === "separator") {
+      section = null
+      out.push(e)
+    } else if (section) {
+      section.children.push(e)
+    } else {
+      out.push(e)
+    }
+  }
+  return out.filter((e) => e.kind !== "sub" || e.children.length > 0)
+}
+
 function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
   return entries.map((e, i) => {
     const key = `${prefix}${i}`
@@ -122,7 +149,7 @@ export function RowContextMenuContent({
       {(!menu.entries || menu.entries.length > 0) && <ContextMenuSeparator />}
       {menu.entries ? (
         menu.entries.length ? (
-          renderEntries(menu.entries)
+          renderEntries(foldSections(menu.entries))
         ) : menu.detail ? null : (
           <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
