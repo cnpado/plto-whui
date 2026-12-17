@@ -1,5 +1,5 @@
 /*
- * 표 위 도구 줄: 선택·합포장 요약 · 처리 버튼(선택 없이도 쓰는 것) / 필터 · (분류하지 못한 ERP 묶음) / 메시지·엑셀·규칙 관리 · 데이터 정렬 · 선택 처리 입구 / 원래 표 보기·표 설정.
+ * 표 위 도구 줄: 선택·합포장 요약 / 필터 · (분류하지 못한 ERP 묶음) / 처리 버튼(선택 없이도 쓰는 것) · 메시지·엑셀·규칙 관리 · 데이터 정렬 · 선택 처리 입구 / 원래 표 보기·표 설정.
  * ERP 도구 줄의 작업은 결에 따라 자리를 나눈다(action-model.ts):
  *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「규칙 관리 ▾」,
  *   선택 없이도 보낼 수 있는 연락이 있으면 「메시지 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
@@ -106,7 +106,7 @@ export function TableToolbar({
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
   const headerTools = shell && view ? readToolButtons(view) : []
   const model = buildActionModel(headerTools, tb, gridNoun(grid).noun)
-  // ERP 머리말의 처리 버튼 중 선택 없이도 쓰는 것(출고지시·발주서 발송·중복의심 주문…)은 늘 보이게 요약 옆에 둔다.
+  // ERP 머리말의 처리 버튼 중 선택 없이도 쓰는 것(출고지시·발주서 발송·중복의심 주문…)은 늘 보이게 오른쪽 묶음 맨 앞에 둔다.
   // 선택이 꼭 필요한 것은 선택 처리 메뉴에만 있다.
   const stageTools = headerTools.filter((t) => rowActionNeed(t.label) !== "required")
   // 연락은 선택 없이도 보낼 수 있는 것(SMS·알림톡 발송)이 있을 때만 늘 보이는 자리에 둔다.
@@ -118,7 +118,7 @@ export function TableToolbar({
   ].filter((m) => m.items.length > 0)
   const hasRight = menus.length > 0 || model.view.length > 0
   const { rowRef, endRef, firstRef, collapsed } = useCollapseOnWrap(
-    [...menus.map((m) => m.label + m.items.length), ...model.view.map((g) => g.label)].join("|"))
+    [...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...model.view.map((g) => g.label)].join("|"))
 
   return (
     <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
@@ -142,16 +142,16 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
-      {stageTools.map((t) => (
-        <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
-          {t.label}
-          {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
-        </Button>
-      ))}
-      {stageTools.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
       {filters}
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex items-center gap-1.5">
+        {/* 처리 버튼은 접히지 않게 결별 메뉴(메시지…) 왼쪽에 둔다. */}
+        {stageTools.map((t) => (
+          <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
+            {t.label}
+            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
+          </Button>
+        ))}
         {collapsed ? (
           hasRight && <MoreTools menus={menus} view={model.view} count={count} />
         ) : (
