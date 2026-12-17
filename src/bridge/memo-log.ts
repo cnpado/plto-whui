@@ -1,5 +1,6 @@
 import { injector, memoIdentity } from "./erp-shell"
 import { htmlToText } from "./template"
+import { changeErpMemo, loadErpMemos, memoActions, type ErpMemo, type MemoCode, type MemoChange } from "./erp-grid"
 import type { Note } from "./team-memos"
 
 export type LogMemo = {
@@ -15,6 +16,7 @@ export type LogMemo = {
   number: string
   uniq: string
   receipt?: string
+  source?: {code:MemoCode; target:string; memo:ErpMemo}
 }
 type RecordData = Record<string, unknown>
 function text(value: unknown) {
@@ -30,6 +32,7 @@ export function logMemo(row: RecordData): LogMemo {
   const time = text(row.wdate).replace(" ","T")
   return {
     id: "erp-" + row.memo_no,
+    source: marker ? undefined : logSource(row),
     by: text(row.wname),
     text: marker ? raw.slice(marker[0].length) : raw,
     receipt: marker?.[1],
@@ -44,12 +47,37 @@ export function logMemo(row: RecordData): LogMemo {
   }
 }
 
+function logSource(row:RecordData):LogMemo["source"] {
+  const code = row.memo_type === "ord" ? "uniq" : row.memo_type === "ol_shop" ? "ol_shop_no" : row.memo_type === "prod" ? "prod_no" : undefined
+  if (!code || !/^[1-9]\d*$/.test(text(row[code]))) return
+  return {code,target:text(row[code]),memo:{
+    no:Number(row.memo_no), writer:text(row.wm_no), status:text(row.memo_status),
+    content:String(row.content ?? ""), author:text(row.wname), created:text(row.wdate), modified:text(row.content_mdate),
+  }}
+}
+
+function permissions(m:ErpMemo) {
+  const services = injector()
+  return memoActions(m,services?.get("userInfo")?.user,services?.get("$rootScope")?.user_profile?.user_id)
+}
+
+export function logActions(log:LogMemo) {
+  return log.source && permissions(log.source.memo)
+}
+
+export async function changeLog(log:LogMemo,change:MemoChange,current:()=>boolean) {
+  const services = injector()
+  if (!services || !log.source) throw Error("메모 원본을 확인할 수 없습니다.")
+  const {code,target,memo} = log.source
+  await changeErpMemo(services.get("memoModel"),memo,change,()=>loadErpMemos(services,target,code),permissions,current)
+}
+
 export type TimelineEntry = {id:string; time:number; note?:Note; log?:LogMemo}
 export const requested = (n: Note, me: string) => n.messages.some(m => m.to.includes(me) && !m.seen.includes(me))
 
 export function readVersion({note,log}:TimelineEntry) {
   const last = note?.messages.at(-1)
-  return last ? last.seq + ":" + last.at : log?.modified || log?.id || ""
+  return last ? last.seq + ":" + last.at + (note?.messages.map(m=>m.editedAt ? ":"+m.seq+"-"+m.editedAt : "").join("") ?? "") : log?.modified || log?.id || ""
 }
 
 export function memoTimeline(notes: Note[], logs: LogMemo[], me = "") {

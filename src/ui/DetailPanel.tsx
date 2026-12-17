@@ -9,9 +9,10 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { PanelHeader } from "./PanelHeader"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Trash2, Truck, X } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck, X } from "lucide-react"
+import { MemoActions } from "./MemoActions"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "./StatusBadge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
@@ -365,7 +366,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         <h3 className="text-body font-semibold">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>
-        {open > 0 && <span className="rounded bg-danger-bg px-1.5 py-0.5 text-caption font-medium text-danger-fg">미완료 {open}</span>}
+        {open > 0 && <StatusBadge tone="danger">미완료 {open}</StatusBadge>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
             disabled={state.status === "loading" || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
@@ -411,14 +412,11 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
                     <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
                     <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
-                    <div className="ml-auto flex shrink-0 items-center">
-                      {!disabled && (allow.edit || allow.delete) && <div className="hidden items-center group-hover/memo:flex group-focus-within/memo:flex">
-                        {allow.edit && <Button variant="ghost" size="icon-xs" title="메모 수정" aria-label="메모 수정"
-                          onClick={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}><Pencil/></Button>}
-                        {allow.delete && <Button variant="ghost" size="icon-xs" className="text-destructive" title="메모 삭제" aria-label="메모 삭제"
-                          onClick={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}><Trash2/></Button>}
-                      </div>}
-                      <span className={cn(!done && "text-danger-fg", !disabled && (allow.edit || allow.delete) && "group-hover/memo:hidden group-focus-within/memo:hidden")}>{m.status || "미완료"}</span>
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
+                      <StatusBadge tone={done ? "muted" : "danger"}>{m.status || "미완료"}</StatusBadge>
+                      {!disabled && <MemoActions allow={allow}
+                        onEdit={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}
+                        onDelete={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}/>}
                     </div>
                   </div>
                   {current?.type === "edit" ? <Textarea autoFocus aria-label="메모 수정 내용" className="mt-2 text-table"
@@ -546,9 +544,9 @@ export function DetailPanel({
           ) },
         ] : []}>
         {stale && (
-          <Badge variant="secondary" className="h-5 rounded bg-warning-fill px-1.5 text-caption text-warning-fg">
+          <StatusBadge tone="warning">
             이 페이지에 없음
-          </Badge>
+          </StatusBadge>
         )}
       </PanelHeader>
 

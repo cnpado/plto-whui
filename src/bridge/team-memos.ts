@@ -1,14 +1,14 @@
 import type { ErpGrid, ErpRow } from "./erp-grid"
 
 export type Order = ErpRow["entity"]
-export type Message = { by: string; author?: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
+export type Message = { by: string; editedAt?: number; author?: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
 type Receipt = { uniq: string; number: string; by: string; at: number }
 export type Settings = { name: string; phone: string; compare: boolean; auto: boolean }
 export type Note = Settings & {
   id: string; version: number; created: number; updated: number; messages: Message[]
   pending?: Receipt; link?: Receipt
 }
-export type Feed = { staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
+export type Feed = { messageActions?: boolean; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
@@ -53,14 +53,14 @@ export async function connectTeamServer(session: Session) {
 }
 
 // 목록 조회만 서버 프로필을 동기화한다. 응답이 유실돼도 쓰기는 반복하지 않는다.
-export async function saveMessage(session: Session, me: string, op: "create"|"reply", data: object,
+export async function saveMessage<T = Note>(session: Session, me: string, op: "create"|"reply"|"editMessage"|"deleteMessage", data: object,
   current: () => boolean, send = request) {
   const login = session.profile?.login
   if (!login || !current()) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
   const feed = await send<Feed>(session, "list")
   if (!current() || feed.me !== me || feed.logins?.[me] !== login)
     throw Error("로그인 계정과 메모 작성자가 일치하지 않아 저장을 중단했습니다.")
-  return send<Note>(session, op, data)
+  return send<T>(session, op, data)
 }
 
 export function samePhone(order: Order, phone: string) {
