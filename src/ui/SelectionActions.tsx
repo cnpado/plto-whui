@@ -33,7 +33,7 @@ const hintOf = (i: ActionItem, count: number) => {
 const offOf = (i: ActionItem, count: number) => i.disabled || (i.info.need === "required" && !count)
 
 /** 펼침(묶음 제목) 결과 하위 메뉴 결 */
-const OPEN_KINDS = ["advance", "print"] as const
+const OPEN_KINDS = ["advance", "purchase", "print"] as const
 const SUB_KINDS = ["send", "edit", "contact"] as const
 
 const subLabel = (k: SelectionKind, noun: string) => (k === "edit" ? editLabel(noun) : KIND_LABEL[k])

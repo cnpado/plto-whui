@@ -17,6 +17,7 @@ test("작업의 결", () => {
   assert.deepEqual(actionInfo("부분수정"), { kind: "edit", need: "required" })
   assert.deepEqual(actionInfo("주문분할"), { kind: "edit", need: "required" })
   assert.deepEqual(actionInfo("SMS 발송"), { kind: "contact", need: "optional" })
+  assert.deepEqual(actionInfo("발주서 발송"), { kind: "purchase", need: "optional" })
   assert.deepEqual(actionInfo("판매중지"), { kind: "send", need: "required" })
   assert.deepEqual(actionInfo("운송장재출력"), { kind: "print", need: "required" })
   assert.deepEqual(actionInfo("판매금액 관리"), { kind: "manage", need: "optional" })

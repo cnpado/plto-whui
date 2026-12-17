@@ -11,7 +11,6 @@ import type { DateRange } from "react-day-picker"
 
 import { cn, formatCount } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
-import { rowActionNeed } from "@/bridge/row-actions"
 import { StatusField, type StatusOption } from "./StatusField"
 import type { ToneKey } from "@/ui/tone"
 import { Button } from "@/components/ui/button"
@@ -73,8 +72,8 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   const tabs = typeLabel ? s.tabs : []
   const activeState = tabs.find((t) => t.active)?.label ?? ""
   // 행 선택이 꼭 필요한 처리 버튼은 머리말에서 빼고 선택 처리 메뉴(도구 줄 「선택한 n건 처리」·우클릭)에만 둔다.
-  const tools = s.tools.filter((t) => rowActionNeed(t.label) !== "required")
-  const hasStatusRow = tabs.length > 0 || tools.length > 0
+  // 처리 버튼(출고지시·발주서 발송…)은 머리말에 두지 않고 표 도구 줄(TableToolbar)에 둔다.
+  const hasStatusRow = tabs.length > 0
 
   // 상태 칸: 화면마다 이름만 다르고 같은 칸이다. 판매 상태만 여럿을 고른다.
   const view = search.view.getAttribute("ui-view")
@@ -181,7 +180,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
-      {/* 상품 유형 또는 주문 상태 탭 · 처리 버튼 */}
+      {/* 상품 유형 탭 */}
       {hasStatusRow ? (
         <div className="my-3 flex flex-wrap items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
           <div className="min-w-0">
@@ -209,14 +208,6 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
                 ))}
               </ToggleGroup>
             )}
-          </div>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-            {tools.map((t) => (
-              <Button key={t.label} variant="outline" className="text-table" disabled={t.disabled} onClick={() => t.el.click()}>
-                {t.label}
-                {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
-              </Button>
-            ))}
           </div>
         </div>
       ) : (

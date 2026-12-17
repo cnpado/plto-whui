@@ -16,10 +16,10 @@ export type RowActionNeed = "required" | "optional" | "none"
 /**
  * 결. 자리를 정한다.
  * - import 들여오기·맞추기, create 새로 만들기: 머리말 오른쪽 위(ERP가 그 자리에 둔다)
- * - advance 진행시키기, send 쇼핑몰로 보내기, print 출력하기, edit 고쳐 쓰기, contact 연락하기: 선택 처리 메뉴
+ * - advance 진행시키기, purchase 발주(매입처에 발주서 보내기), send 쇼핑몰로 보내기, print 출력하기, edit 고쳐 쓰기, contact 고객에게 메시지: 선택 처리 메뉴
  * - file 파일 주고받기: 도구 줄 「엑셀 ▾」, manage 규칙·도구 관리: 도구 줄 「관리 ▾」, view 보기: 표 설정 쪽
  */
-export type ActionKind = "import" | "create" | "advance" | "send" | "print" | "edit" | "contact" | "file" | "manage" | "view"
+export type ActionKind = "import" | "create" | "advance" | "purchase" | "send" | "print" | "edit" | "contact" | "file" | "manage" | "view"
 
 export interface ActionInfo {
   kind: ActionKind
@@ -45,7 +45,9 @@ const TABLE: [ActionKind, RowActionNeed, string[]][] = [
     "머리말/꼬리말 적용", "머리말/꼬리말 해제", "마스터상품 임의분류 설정", "마스터상품 임의분류 해제",
     "판매자관리코드 선택 수정", "부분수정", "안전 재고 수정", "답변 작성(일괄)", "삭제",
   ]],
-  ["contact", O, ["SMS 발송", "알림톡 발송", "발주서 발송"]],
+  // 발주서 발송은 고객이 아니라 물건을 발주할 매입처(거래처)에 보낸다.
+  ["purchase", O, ["발주서 발송"]],
+  ["contact", O, ["SMS 발송", "알림톡 발송"]],
   ["contact", R, ["알림톡 그룹 회원 추가"]],
   ["file", O, ["통합 엑셀 다운"]],
   ["file", R, ["선택엑셀 다운로드"]],
@@ -74,7 +76,7 @@ export function rowActionNeed(label: string): RowActionNeed {
 }
 
 /** 선택 처리 메뉴에 들어가는 결과 그 순서 */
-export const SELECTION_KINDS = ["advance", "send", "print", "edit", "contact"] as const
+export const SELECTION_KINDS = ["advance", "purchase", "send", "print", "edit", "contact"] as const
 export type SelectionKind = (typeof SELECTION_KINDS)[number]
 
 /**
@@ -85,6 +87,7 @@ export const KIND_LABEL: Record<ActionKind, string> = {
   import: "가져오기",
   create: "등록",
   advance: "상태 변경",
+  purchase: "발주",
   send: "쇼핑몰 전송",
   print: "인쇄",
   edit: "편집",

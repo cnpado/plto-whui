@@ -1,5 +1,5 @@
 /*
- * 표 위 도구 줄: 선택·합포장 요약 / (분류하지 못한 ERP 묶음) / 메시지·엑셀·규칙 관리 · 데이터 정렬 · 선택 처리 입구 / 원래 표 보기·표 설정.
+ * 표 위 도구 줄: 선택·합포장 요약 · 처리 버튼(선택 없이도 쓰는 것) / 필터 · (분류하지 못한 ERP 묶음) / 메시지·엑셀·규칙 관리 · 데이터 정렬 · 선택 처리 입구 / 원래 표 보기·표 설정.
  * ERP 도구 줄의 작업은 결에 따라 자리를 나눈다(action-model.ts):
  *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「규칙 관리 ▾」,
  *   선택 없이도 보낼 수 있는 연락이 있으면 「메시지 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
@@ -42,7 +42,7 @@ import { cn, formatCount } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
 import { readToolButtons } from "@/bridge/erp-search"
-import { KIND_LABEL } from "@/bridge/row-actions"
+import { KIND_LABEL, rowActionNeed } from "@/bridge/row-actions"
 import { TableSettingsButton } from "@/ui/TableSettings"
 import { ActionMenuButton, ActionSubMenu, SelectionActionsButton } from "@/ui/SelectionActions"
 import { buildActionModel, gridNoun, hasSelectionActions, type ActionItem } from "@/ui/action-model"
@@ -56,6 +56,9 @@ const ICONS: [RegExp, ComponentType<LucideProps>][] = [
   [/배송처/, Warehouse],
   [/정렬/, ArrowUpDown],
 ]
+/** 선택 사항인 처리 버튼은 선택이 없을 때 전체에 동작함을 알린다. */
+const actionTitle = (label: string) =>
+  rowActionNeed(label) === "optional" ? "선택한 행이 있으면 그 행에, 없으면 조건에 맞는 전체에 동작합니다." : undefined
 const iconOf = (label: string) => ICONS.find(([re]) => re.test(label))?.[1]
 
 interface KindMenu {
@@ -101,7 +104,11 @@ export function TableToolbar({
   const masters = snap.selectedMasters ?? 0
   const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
-  const model = buildActionModel(shell && view ? readToolButtons(view) : [], tb, gridNoun(grid).noun)
+  const headerTools = shell && view ? readToolButtons(view) : []
+  const model = buildActionModel(headerTools, tb, gridNoun(grid).noun)
+  // ERP 머리말의 처리 버튼 중 선택 없이도 쓰는 것(출고지시·발주서 발송·중복의심 주문…)은 늘 보이게 요약 옆에 둔다.
+  // 선택이 꼭 필요한 것은 선택 처리 메뉴에만 있다.
+  const stageTools = headerTools.filter((t) => rowActionNeed(t.label) !== "required")
   // 연락은 선택 없이도 보낼 수 있는 것(SMS·알림톡 발송)이 있을 때만 늘 보이는 자리에 둔다.
   const contact = model.selection.contact.some((i) => i.info.need === "optional") ? model.selection.contact : []
   const menus: KindMenu[] = [
@@ -135,6 +142,13 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
+      {stageTools.map((t) => (
+        <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
+          {t.label}
+          {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
+        </Button>
+      ))}
+      {stageTools.length > 0 && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
       {filters}
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex items-center gap-1.5">
