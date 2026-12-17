@@ -74,6 +74,7 @@ export function memoTarget(uniq: unknown, memo_code: MemoCode) {
 }
 export interface ErpMemo {
   no: number
+  writer: string
   /** ERP 상태 글자: 등록, 완료 */
   status: string
   /** HTML일 수 있다. 화면에는 글자로만 보인다. */
@@ -81,6 +82,25 @@ export interface ErpMemo {
   author: string
   created: string
   modified: string
+}
+
+export type MemoChange = {type:"edit"; text:string} | {type:"delete" | "toggle"}
+
+export function memoActions(m: ErpMemo, user?: {user_grade?:string; m_no?:unknown}, login?:unknown) {
+  const master = user?.user_grade === "마스터"
+  const owner = /^[1-9]\d*$/.test(m.writer) && m.writer === String(user?.m_no)
+  const valid = Number.isSafeInteger(m.no) && m.no > 0 && !!user
+  return {
+    edit: valid && m.status === "등록" && (master || owner),
+    delete: valid && (master || (owner && m.writer === String(login))),
+    toggle: valid && (m.status === "등록" || m.status === "완료"),
+  }
+}
+
+function memoContent(text:string) {
+  const content = text.trim().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>")
+  if (!content) throw Error("내용을 적어 주세요.")
+  return content
 }
 
 export type AttachResult = { ok: true; grid: ErpGrid } | { ok: false; reason: string }
@@ -642,11 +662,12 @@ export class ErpGrid {
           list.map(
             (m: Any): ErpMemo => ({
               no: Number(m.memo_no),
+              writer: String(m.wm_no ?? ""),
               status: String(m.memo_status ?? ""),
               content: String(m.content ?? ""),
               author: String(m.name ?? ""),
               created: String(m.wdate ?? ""),
-              modified: String(m.mdate ?? ""),
+              modified: String(m.content_mdate ?? ""),
             }),
           ),
         )
@@ -896,17 +917,55 @@ export class ErpGrid {
    * 등록 후 ERP처럼 그 주문의 메모 버튼 상태(memo_yn=1, memo_complete_yn=0)를 갱신한다.
    * 글은 HTML로 저장되므로(ERP는 줄바꿈을 <br>로 바꿔 보냄) 꺾쇠 등을 이스케이프한다.
    */
+  memoActions(m: ErpMemo) {
+    return memoActions(m, this.service("userInfo")?.user, this.service("$rootScope")?.user_profile?.user_id)
+  }
+
+  async changeMemo(code:MemoCode, uniq:unknown, original:ErpMemo, change:MemoChange, active:()=>boolean) {
+    const model = this.service("memoModel")
+    const method = change.type === "toggle" ? "end" : change.type
+    if (!active() || typeof model?.[method] !== "function") throw Error("메모 화면을 다시 확인해 주세요.")
+    const rows = await this.loadMemos(uniq,code)
+    const m = rows.find(item=>item.no === original.no)
+    if (!active() || !this.stillAttached() || !m || m.writer !== original.writer || m.status !== original.status ||
+        m.content !== original.content || m.modified !== original.modified)
+      throw Error("메모가 변경되었습니다. 새로고침 후 다시 확인해 주세요.")
+    if (!this.memoActions(m)[change.type]) throw Error("이 메모를 변경할 권한이 없습니다.")
+    const status = m.status === "완료" ? "등록" : "완료"
+    const memo_no = m.no
+    if (change.type === "delete") {
+      await new Promise<void>((resolve,reject)=>{
+        const timer = setTimeout(()=>reject(Error("삭제 응답이 없습니다. 새로고침해 결과를 확인해 주세요.")),15000)
+        const fail = () => { clearTimeout(timer); reject(Error("메모 삭제 결과를 확인하지 못했습니다.")) }
+        try {
+          model.delete({memo_no:[memo_no]}, (_state:unknown,data:Any)=>{
+            clearTimeout(timer)
+            if (data?.results === "success") resolve()
+            else fail()
+          })?.catch?.(fail)
+        } catch { fail() }
+      })
+    } else {
+      const res = change.type === "edit"
+        ? await model.edit({memo_no, content:memoContent(change.text)})
+        : await model.end({memo_no:[memo_no], memo_status:status})
+      if (!res || res.data?.error || (res.status && res.status !== 200)) throw Error("메모 변경 결과를 확인해 주세요.")
+    }
+    if (change.type === "edit" || !this.stillAttached()) return
+    const remaining = rows.filter(item=>item.no !== memo_no)
+    const scope = this.grid.appScope
+    this.apply(()=>{
+      if (change.type === "delete" && !remaining.length) scope.setMemoBtnActive?.(code,uniq,true)
+      else scope.setMemoCompleteActive?.(code,uniq,
+        (change.type === "toggle" && status === "등록") || remaining.some(item=>item.status !== "완료"))
+    })
+  }
+
   async addMemo(uniq: unknown, text: string, code: MemoCode = "uniq"): Promise<void> {
     const target = memoTarget(uniq, code)
     const model = this.service("memoModel")
     if (typeof model?.add !== "function") throw new Error("ERP 메모 함수(memoModel.add)를 찾지 못했습니다.")
-    const content = text
-      .trim()
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/\r?\n/g, "<br>")
-    if (!content) throw new Error("내용을 적어 주세요.")
+    const content = memoContent(text)
     let res: Any
     try {
       res = await model.add({ content, ...target })
