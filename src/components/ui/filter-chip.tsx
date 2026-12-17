@@ -8,6 +8,7 @@ import { tabFocus } from "./toggle-group"
 /*
  * 여럿을 켜고 끄는 검색 조건(필터 칩). 하나만 고르는 탭(ToggleGroup)과 모양을 다르게 둔다:
  * 칩마다 떨어진 테두리 상자, 켜지면 체크 표시 + 옅은 info 면. 묶음은 FilterChips(role=group)로 감싼다.
+ * dot: 값의 의미 색(예: 판매 상태 색조의 점 클래스). 꺼져 있을 때 글자 앞에 점으로 보이고, 켜지면 체크 표시가 대신한다.
  */
 function FilterChips({ className, label, children, ...props }: React.ComponentProps<"div"> & { label: string }) {
   return (
@@ -17,7 +18,7 @@ function FilterChips({ className, label, children, ...props }: React.ComponentPr
   )
 }
 
-function FilterChip({ className, children, ...props }: React.ComponentProps<typeof TogglePrimitive.Root>) {
+function FilterChip({ className, children, dot, ...props }: React.ComponentProps<typeof TogglePrimitive.Root> & { dot?: string }) {
   return (
     <TogglePrimitive.Root
       data-slot="filter-chip"
@@ -31,6 +32,7 @@ function FilterChip({ className, children, ...props }: React.ComponentProps<type
       {...props}
     >
       <Check className="-ml-0.5 hidden size-3.5 shrink-0 group-data-[state=on]/chip:block" aria-hidden />
+      {dot && <span className={cn("size-2 shrink-0 rounded-full group-data-[state=on]/chip:hidden", dot)} aria-hidden />}
       {children}
     </TogglePrimitive.Root>
   )

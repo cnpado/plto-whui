@@ -9,38 +9,11 @@ import { useTableSettings } from "@/lib/table-settings"
 import { Hint } from "@/ui/Hint"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, labelOf, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
+import { saleStatus } from "@/bridge/sale-status"
 import { nickOf, parseNick } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
 
-type ToneKey = NonNullable<Tone>
-
-const toneText: Record<ToneKey, string> = {
-  success: "text-success-fg",
-  danger: "text-danger-fg",
-  warning: "text-warning-fg",
-  info: "text-info-fg",
-  violet: "text-violet-fg",
-  muted: "text-muted-foreground",
-}
-
-/** 배지는 면으로만 구분한다(테두리 없음). 누르는 셀 버튼(toneButton)은 선을 둔다. */
-const toneBadge: Record<ToneKey, string> = {
-  success: "bg-success-fill text-success-fg",
-  danger: "bg-danger-fill text-danger-fg",
-  warning: "bg-warning-fill text-warning-fg",
-  info: "bg-info-fill text-info-fg",
-  violet: "bg-violet-fill text-violet-fg",
-  muted: "bg-neutral-fill text-neutral-fg",
-}
-
-const toneDot: Record<ToneKey, string> = {
-  success: "bg-success",
-  danger: "bg-danger",
-  warning: "bg-warning",
-  info: "bg-info",
-  violet: "bg-violet",
-  muted: "bg-neutral",
-}
+import { toneBadge, toneDot, toneText, type ToneKey } from "@/ui/tone"
 
 const toneButton: Record<ToneKey, string> = {
   success: "border-success-line bg-success-bg text-success-fg hover:bg-success-bg-hover",
@@ -77,12 +50,15 @@ function dotMeaning({ row, col }: Ctx, tone: Tone): string | undefined {
 
 /**
  * 상태 배지의 색.
- * - 쇼핑몰 상품 「판매중」은 정상 상태라 초록(ERP는 주황 클래스를 쓰지만 주황은 주의가 필요한 상태에만 둔다).
+ * - 상품 화면의 판매 상태: ERP 색 클래스 대신 실무 의미로 정한 색조(bridge/sale-status.ts).
  * - 주문상태: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색.
  */
 function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
   const t = text.replace(/\s+/g, "")
-  if (t === "판매중") return "success"
+  if (!grid.isOrderList) {
+    const sale = saleStatus(t)
+    if (sale) return sale.tone
+  }
   if (col !== "ord_status") return tone
   if (/보류/.test(t)) return "warning"
   if (grid.screenStatus && t === grid.screenStatus) return "muted"

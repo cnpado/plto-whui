@@ -9,6 +9,8 @@ import type { DateRange } from "react-day-picker"
 
 import { cn, formatCount } from "@/lib/utils"
 import { FilterChip, FilterChipCount, FilterChips } from "@/components/ui/filter-chip"
+import { saleStatus } from "@/bridge/sale-status"
+import { toneDot, toneText } from "@/ui/tone"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -142,12 +144,18 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
         <div className="mt-2 flex items-center gap-3 px-5 text-table">
           <span className="w-16 shrink-0 font-medium text-muted-foreground">판매 상태</span>
           <FilterChips label="판매 상태">
-            {s.states.map((state) => (
-              <FilterChip key={state.label} pressed={state.active} onPressedChange={() => state.el.click()}>
-                {state.label}
-                <FilterChipCount>{formatCount(state.count)}</FilterChipCount>
-              </FilterChip>
-            ))}
+            {s.states.map((state) => {
+              // 실무 의미(bridge/sale-status.ts): 점 색은 중요도, 주의·경고 상태에 건이 있으면 건수도 그 색으로.
+              const sale = saleStatus(state.label)
+              const urgent = sale && (sale.level === "caution" || sale.level === "alert") && Number(String(state.count).replace(/,/g, "")) > 0
+              return (
+                <FilterChip key={state.label} pressed={state.active} onPressedChange={() => state.el.click()}
+                  dot={sale ? toneDot[sale.tone] : undefined} title={sale?.meaning}>
+                  {state.label}
+                  <FilterChipCount className={cn(urgent && sale && toneText[sale.tone], urgent && "font-semibold")}>{formatCount(state.count)}</FilterChipCount>
+                </FilterChip>
+              )
+            })}
           </FilterChips>
         </div>
       )}
