@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/context-menu"
 import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
 import type { RowAction } from "./RowActions"
+import { OPTIONAL_HINT, runTool, type SelectionTools } from "./SelectionActions"
 
 export interface RowMenuState {
   detail: RowAction | null
@@ -24,6 +25,8 @@ export interface RowMenuState {
   selected: number
   /** 그중 지금 화면에 보이지 않는 건수 */
   offscreen: number
+  /** 머리말 처리 버튼 중 선택한 행에 하는 것(도구 줄 「선택한 n건 처리」와 같은 목록) */
+  tools?: SelectionTools
 }
 
 /** 항목이 이만큼보다 많으면 제목(주문관리·고객관리…)으로 나뉜 묶음을 하위 메뉴로 접는다. 화면 아래로 넘치지 않게. */
@@ -145,6 +148,19 @@ export function RowContextMenuContent({
         >
           이 행만 선택
         </ContextMenuItem>
+      )}
+      {menu.tools && menu.tools.required.length + menu.tools.optional.length > 0 && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuLabel className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">처리</ContextMenuLabel>
+          {[...menu.tools.required, ...menu.tools.optional].map((t) => (
+            <ContextMenuItem key={t.label} className="text-table" disabled={t.disabled}
+              title={menu.tools!.optional.includes(t) ? OPTIONAL_HINT : undefined}
+              onSelect={() => runTool(t)}>
+              {t.label}
+            </ContextMenuItem>
+          ))}
+        </>
       )}
       {(!menu.entries || menu.entries.length > 0) && <ContextMenuSeparator />}
       {menu.entries ? (

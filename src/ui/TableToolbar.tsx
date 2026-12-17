@@ -37,6 +37,7 @@ import { cn, formatCount } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
 import { TableSettingsButton } from "@/ui/TableSettings"
+import { SelectionActionsButton } from "@/ui/SelectionActions"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
 const ICONS: [RegExp, ComponentType<LucideProps>][] = [
@@ -112,6 +113,7 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
+      <SelectionActionsButton grid={grid} count={snap.selectedCount} />
       {grid.serviceKind !== "inquiry" && filters}
       {tb.left.filter(g => grid.serviceKind !== "inquiry" || snap.selectedCount > 0 ||
         !["btn-confirm", "btn-answer", "btn-send", "btn-delete"].includes(g.el.id)).map((g) => (
