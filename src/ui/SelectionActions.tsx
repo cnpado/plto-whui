@@ -19,7 +19,7 @@ import {
   ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger,
 } from "@/components/ui/context-menu"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { actionResult, editLabel, KIND_LABEL, type SelectionKind } from "@/bridge/row-actions"
+import { actionNote, actionResult, editLabel, KIND_LABEL, type SelectionKind } from "@/bridge/row-actions"
 import { toneBadge } from "./tone"
 import { gridNoun, hasSelectionActions, runAction, type ActionItem, type ActionModel } from "./action-model"
 
@@ -29,7 +29,7 @@ const OPTIONAL_HINT = "선택이 없을 때는 조건에 맞는 전체에 동작
 const hintOf = (i: ActionItem, count: number) => {
   const r = actionResult(i.label)
   const hint = i.info.need === "required" && !count ? NEED_SELECTION : i.info.need === "optional" ? OPTIONAL_HINT : undefined
-  return [r && `누르면 「${r.status}」 상태가 됩니다.`, hint].filter(Boolean).join(" ") || undefined
+  return [actionNote(i.label), r && `누르면 「${r.status}」 상태가 됩니다.`, hint].filter(Boolean).join(" ") || undefined
 }
 const offOf = (i: ActionItem, count: number) => i.disabled || (i.info.need === "required" && !count)
 

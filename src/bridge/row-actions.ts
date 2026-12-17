@@ -116,10 +116,22 @@ const RESULT: Record<string, ActionResult> = {
   출고보류: { status: "출고보류", tone: "warning" },
   // 상품
   상품전송: { status: "판매중", tone: SALE_STATUS.판매중.tone },
-  부분수정: { status: "판매중", tone: SALE_STATUS.판매중.tone },
   재판매: { status: "판매중", tone: SALE_STATUS.판매중.tone },
   일시품절: { status: "일시품절", tone: SALE_STATUS.일시품절.tone },
   판매중지: { status: "판매중지", tone: SALE_STATUS.판매중지.tone },
+}
+
+/**
+ * 이름만으로 무엇을 하는지 알기 어려운 작업의 설명(메뉴 항목 툴팁).
+ * 부분수정: ERP prodEdit. 수정대기 상품에만 열리고, 창에서 상품명·가격·옵션·상세·이미지 중 바꾼 항목을 골라 쇼핑몰에 반영한다.
+ * 판매 상태를 바꾸는 작업이 아니라 바뀐 내용을 반영하는 작업이라 바뀔 상태 배지를 달지 않는다.
+ */
+const NOTE: Record<string, string> = {
+  부분수정: "수정대기 상품만. 창에서 바꾼 항목(상품명·가격·옵션·상세·이미지)을 골라 쇼핑몰에 반영합니다.",
+}
+
+export function actionNote(label: string): string | null {
+  return NOTE[key(label)] ?? null
 }
 
 export function actionResult(label: string): ActionResult | null {

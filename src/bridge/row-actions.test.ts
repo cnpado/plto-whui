@@ -29,4 +29,5 @@ test("작업을 마치면 바뀔 상태와 색", () => {
   assert.deepEqual(actionResult("일시품절"), { status: "일시품절", tone: "danger" })
   assert.deepEqual(actionResult("주문보류"), { status: "주문보류", tone: "warning" })
   assert.equal(actionResult("상품동기화"), null)
+  assert.equal(actionResult("부분수정"), null)
 })
