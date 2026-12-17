@@ -19,7 +19,7 @@ function Ctl({ w, className }: { w?: number; className?: string }) {
 }
 
 /** 머리말 자리표시. 제목과 ☰는 진짜로 그린다(화면을 바꾸자마자 제목이 바뀌어 보이게). */
-export function HeaderSkeleton({ title }: { title: string }) {
+export function HeaderSkeleton({ title, tabs = false }: { title: string; tabs?: boolean }) {
   return (
     <div className="bg-background text-foreground" aria-busy="true">
       <div className="flex h-12 items-center justify-between gap-4 px-5">
@@ -54,18 +54,14 @@ export function HeaderSkeleton({ title }: { title: string }) {
         </div>
       </div>
       <div className="mt-4 h-px bg-border" />
-      <div className="my-3 flex items-center justify-between gap-4 px-5">
-        <div className="flex items-center gap-1">
-          {Array.from({ length: 6 }, (_, i) => (
+      {/* 구분선 아래 줄은 최상위 유형 탭이 있는 화면에만 있다(PageHeader와 같게). */}
+      {tabs && (
+        <div className="my-3 flex items-center gap-1 px-5">
+          {Array.from({ length: 4 }, (_, i) => (
             <Bar key={i} w={82} className="h-7 rounded-md" />
           ))}
         </div>
-        <div className="flex items-center gap-1.5">
-          <Ctl w={96} />
-          <Ctl w={96} />
-          <Ctl w={96} />
-        </div>
-      </div>
+      )}
     </div>
   )
 }

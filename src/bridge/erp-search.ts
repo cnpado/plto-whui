@@ -33,6 +33,13 @@ export interface MirrorButton {
 
 export const PRODUCT_STATES = new Set(["main.online_product_list", "main.prod_product_list"])
 
+/** 머리말 구분선 아래에 최상위 유형 탭이 있는 화면과 그 탭 이름. 다른 화면은 구분선 아래 줄이 없다. */
+export const TYPE_TAB_STATES: Record<string, string> = {
+  "main.online_product_list": "상품 유형",
+  "main.work": "작업 유형",
+  "main.order_customer_inquiry_list": "문의 유형",
+}
+
 export interface StateTab {
   label: string
   count: string
@@ -186,12 +193,7 @@ export class ErpSearch {
   }
 
   get typeTabLabel() {
-    switch (this.view.getAttribute("ui-view")) {
-      case "main.online_product_list": return "상품 유형"
-      case "main.work": return "작업 유형"
-      case "main.order_customer_inquiry_list": return "문의 유형"
-      default: return null
-    }
+    return TYPE_TAB_STATES[this.view.getAttribute("ui-view") ?? ""] ?? null
   }
 
   get inquiryStatus() {

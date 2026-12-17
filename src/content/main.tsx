@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext, bridgeShadowFocus } from "@/lib/portal"
 import { EditStore } from "@/bridge/order-edit"
-import { PRODUCT_STATES, ErpSearch } from "@/bridge/erp-search"
+import { PRODUCT_STATES, TYPE_TAB_STATES, ErpSearch } from "@/bridge/erp-search"
 import { workTabKey, activeView, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { PageHeader } from "@/ui/shell/PageHeader"
@@ -685,7 +685,7 @@ function Frame() {
   const tables = f?.grid ? [...hidden, f] : hidden
   return (
     <div className="flex h-full flex-col bg-canvas">
-      {f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} />)}
+      {f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} tabs={f.state in TYPE_TAB_STATES} />)}
       <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")}>
         {tables.map(item => (
           <Activity key={item.gridKey} mode={item === f ? "visible" : "hidden"}>

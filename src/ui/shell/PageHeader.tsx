@@ -210,9 +210,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
             )}
           </div>
         </div>
-      ) : (
-        <div className="h-3 [@media(height<800px)]:h-1" />
-      )}
+      ) : null}
     </div>
   )
 }
