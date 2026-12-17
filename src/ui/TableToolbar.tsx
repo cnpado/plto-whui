@@ -1,5 +1,5 @@
 /*
- * 표 위 도구 줄: 선택·합포장 요약 · 선택 처리 입구 / (분류하지 못한 ERP 묶음) / 메시지·엑셀·규칙 관리 · 데이터 정렬 / 원래 표 보기·표 설정.
+ * 표 위 도구 줄: 선택·합포장 요약 / (분류하지 못한 ERP 묶음) / 메시지·엑셀·규칙 관리 · 데이터 정렬 · 선택 처리 입구 / 원래 표 보기·표 설정.
  * ERP 도구 줄의 작업은 결에 따라 자리를 나눈다(action-model.ts):
  *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「규칙 관리 ▾」,
  *   선택 없이도 보낼 수 있는 연락이 있으면 「메시지 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
@@ -45,7 +45,7 @@ import { readToolButtons } from "@/bridge/erp-search"
 import { KIND_LABEL } from "@/bridge/row-actions"
 import { TableSettingsButton } from "@/ui/TableSettings"
 import { ActionMenuButton, ActionSubMenu, SelectionActionsButton } from "@/ui/SelectionActions"
-import { buildActionModel, gridNoun, type ActionItem } from "@/ui/action-model"
+import { buildActionModel, gridNoun, hasSelectionActions, type ActionItem } from "@/ui/action-model"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
 const ICONS: [RegExp, ComponentType<LucideProps>][] = [
@@ -135,7 +135,6 @@ export function TableToolbar({
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
       </p>
-      <SelectionActionsButton grid={grid} model={model} count={count} />
       {filters}
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex items-center gap-1.5">
@@ -147,7 +146,9 @@ export function TableToolbar({
             {model.view.map((g) => <ToolButton key={g.label} group={g} align="end" />)}
           </>
         )}
-        {hasRight && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
+        {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
+        <SelectionActionsButton grid={grid} model={model} count={count} />
+        {(hasRight || hasSelectionActions(model)) && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}

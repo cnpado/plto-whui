@@ -2,7 +2,7 @@
  * 작업 메뉴들. 자리 나누기는 action-model.ts, 결과 선택 필요 여부는 bridge/row-actions.ts.
  * - SelectionActionsButton: 도구 줄의 선택 처리 입구. 늘 같은 자리, 선택 전에는 비활성.
  *   메뉴는 상태 변경 → 인쇄(묶음 제목으로 펼침) → 쇼핑몰 전송 ▸ → 주문(상품·문의) 편집 ▸ → 메시지 발송 ▸(하위 메뉴).
- *   상태를 바꾸는 작업은 오른쪽에 바뀔 상태를 표의 상태 배지 모양으로 보인다(bridge/row-actions.ts actionResult).
+ *   상태를 바꾸는 작업은 툴팁으로 바뀔 상태를 알린다(bridge/row-actions.ts actionResult).
  *   쇼핑몰 전송은 상태를 바꾸는 것 → 그 밖의 전송 → 스케줄러 예약 순으로 나눈다.
  * - ActionMenuButton: 도구 줄 오른쪽 「메시지 ▾」「엑셀 ▾」「규칙 관리 ▾」.
  * - SelectionContextItems: 행 우클릭 메뉴의 같은 목록.
@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/context-menu"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { actionNote, actionResult, editLabel, KIND_LABEL, type SelectionKind } from "@/bridge/row-actions"
-import { toneBadge } from "./tone"
 import { gridNoun, hasSelectionActions, runAction, type ActionItem, type ActionModel } from "./action-model"
 
 const NEED_SELECTION = "행을 선택하면 쓸 수 있습니다."
@@ -53,13 +52,6 @@ export function subGroups(k: SelectionKind, items: ActionItem[]): ActionItem[][]
   ].filter((g) => g.length > 0)
 }
 
-/** 작업을 마치면 바뀔 상태. 표의 상태 배지와 같은 모양·색이라 「누르면 이 배지가 된다」로 읽힌다. */
-function ResultMark({ label }: { label: string }) {
-  const r = actionResult(label)
-  if (!r) return null
-  return <span className={`ml-auto shrink-0 rounded px-1.5 py-px text-caption ${toneBadge[r.tone]}`}>{r.status}</span>
-}
-
 // ---- 드롭다운(도구 줄) ---------------------------------------------------------
 
 function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
@@ -77,7 +69,6 @@ function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
   return (
     <DropdownMenuItem disabled={offOf(i, count)} title={hintOf(i, count)} onSelect={() => i.el && runAction(i.el)}>
       {i.label}
-      <ResultMark label={i.label} />
       {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{i.badge}</span>}
     </DropdownMenuItem>
   )
@@ -119,7 +110,7 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
   if (!count)
     return (
       // 비활성 버튼은 마우스 이벤트를 받지 않으므로 툴팁은 감싼 칸에 둔다.
-      <span className="mr-1 inline-flex" title={NEED_SELECTION} tabIndex={0} aria-label={`선택한 행 처리: ${NEED_SELECTION}`}>
+      <span className="inline-flex" title={NEED_SELECTION} tabIndex={0} aria-label={`선택한 행 처리: ${NEED_SELECTION}`}>
         <Button size="sm" disabled aria-hidden tabIndex={-1}>
           선택한 행 처리 <ChevronDown className="size-3.5" />
         </Button>
@@ -128,11 +119,11 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" className="mr-1">
+        <Button size="sm">
           선택한 {count.toLocaleString()}{gridNoun(grid).unit} 처리 <ChevronDown className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[min(560px,var(--radix-dropdown-menu-content-available-height))] min-w-56">
+      <DropdownMenuContent align="end" className="max-h-[min(560px,var(--radix-dropdown-menu-content-available-height))] min-w-56">
         <SelectionMenuItems model={model} count={count} />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -195,7 +186,6 @@ function CtxItem({ item: i }: { item: ActionItem }) {
     <ContextMenuItem className="text-table" disabled={i.disabled} title={hintOf(i, 1)}
       onSelect={() => i.el && runAction(i.el)}>
       {i.label}
-      <ResultMark label={i.label} />
     </ContextMenuItem>
   )
 }

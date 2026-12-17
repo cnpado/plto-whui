@@ -14,6 +14,7 @@ test("처리 버튼의 행 선택 필요 여부", () => {
 })
 
 test("작업의 결", () => {
+  assert.deepEqual(actionInfo("부분수정"), { kind: "edit", need: "required" })
   assert.deepEqual(actionInfo("주문분할"), { kind: "edit", need: "required" })
   assert.deepEqual(actionInfo("SMS 발송"), { kind: "contact", need: "optional" })
   assert.deepEqual(actionInfo("판매중지"), { kind: "send", need: "required" })
