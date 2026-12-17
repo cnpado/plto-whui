@@ -1,6 +1,3 @@
-import type { Tone } from "./template"
-import { SALE_STATUS } from "./sale-status"
-
 /**
  * ERP 작업(머리말 처리 버튼·표 도구 줄 메뉴 항목)의 결(kind)과 행 선택 필요 여부(need).
  * 근거: docs/row-actions-2026-12-17.md(각 작업의 ERP 함수 본문), 분류와 배치: docs/action-taxonomy-2026-12-17.md.
@@ -15,7 +12,7 @@ export type RowActionNeed = "required" | "optional" | "none"
 
 /**
  * 결. 자리를 정한다.
- * - import 들여오기·맞추기, create 새로 만들기: 머리말 오른쪽 위(ERP가 그 자리에 둔다)
+ * - import 들여오기·맞추기, create 새로 만들기: 머리말 오른쪽 위(ERP가 그 자리에 둔다). 고른 행으로 만드는 등록(쇼핑몰 상품 추가)은 선택 처리 메뉴
  * - advance 진행시키기, purchase 발주(매입처에 발주서 보내기), send 쇼핑몰로 보내기, print 출력하기, edit 고쳐 쓰기, contact 고객에게 메시지: 선택 처리 메뉴
  * - file 파일 주고받기: 도구 줄 「엑셀 ▾」, manage 규칙·도구 관리: 도구 줄 「관리 ▾」, view 보기: 표 설정 쪽
  */
@@ -66,8 +63,8 @@ export function actionInfo(label: string): ActionInfo | null {
   if (hit) return hit
   // 쇼핑몰상품(일반·단일…) 다운로드·옵션 다운로드: 선택이 있으면 선택, 없으면 전체
   if (/^쇼핑몰상품\(.+\)(옵션)?다운로드$/.test(k)) return { kind: "file", need: O }
-  // 쇼핑몰 상품(일반·단일…) 추가: 고른 마스터상품에서 만든다
-  if (/^쇼핑몰상품\(.+\)추가$/.test(k)) return { kind: "edit", need: R }
+  // 쇼핑몰 상품(일반·단일…) 추가: 고른 마스터상품으로 쇼핑몰 상품을 새로 만든다(등록)
+  if (/^쇼핑몰상품\(.+\)추가$/.test(k)) return { kind: "create", need: R }
   return null
 }
 
@@ -76,7 +73,7 @@ export function rowActionNeed(label: string): RowActionNeed {
 }
 
 /** 선택 처리 메뉴에 들어가는 결과 그 순서 */
-export const SELECTION_KINDS = ["advance", "purchase", "send", "print", "edit", "contact"] as const
+export const SELECTION_KINDS = ["create", "advance", "purchase", "send", "print", "edit", "contact"] as const
 export type SelectionKind = (typeof SELECTION_KINDS)[number]
 
 /**
@@ -100,30 +97,12 @@ export const KIND_LABEL: Record<ActionKind, string> = {
 export const editLabel = (noun: string) => `${noun} ${KIND_LABEL.edit}`
 
 /**
- * 작업을 마치면 바뀌는 상태와 그 색. 메뉴 항목 툴팁(「누르면 판매중 상태가 됩니다」)과
- * 쇼핑몰 전송 하위 메뉴의 묶음 나누기(상태를 바꾸는 것을 위로)에 쓴다. 메뉴에 배지로 달지는 않는다.
- * 상품은 판매 상태 색(sale-status.ts)과 같게, 주문은 보류만 노랑(표의 주문상태 배지와 같게)이고 나머지 단계는 파랑, 끝난 단계는 초록.
- * 상태를 바꾸지 않는 작업(배송지연전송·상품동기화·판매기간변경…)은 없다.
+ * 판매·주문 상태를 바꾸는 작업. 쇼핑몰 전송 하위 메뉴에서 이것들을 위 묶음으로 모은다.
+ * (바뀔 상태를 배지·툴팁으로 보이던 것은 메뉴가 지저분해 뺐다.)
  */
-export interface ActionResult {
-  status: string
-  tone: Exclude<Tone, null>
-}
+const STATUS_CHANGING = new Set(["주문확인", "출고지시", "출고완료", "운송장전송", "주문보류", "출고보류", "상품전송", "재판매", "일시품절", "판매중지"])
 
-const RESULT: Record<string, ActionResult> = {
-  // 주문
-  주문확인: { status: "신규주문", tone: "info" },
-  출고지시: { status: "출고대기", tone: "info" },
-  출고완료: { status: "출고완료", tone: "success" },
-  운송장전송: { status: "배송중", tone: "success" },
-  주문보류: { status: "주문보류", tone: "warning" },
-  출고보류: { status: "출고보류", tone: "warning" },
-  // 상품
-  상품전송: { status: "판매중", tone: SALE_STATUS.판매중.tone },
-  재판매: { status: "판매중", tone: SALE_STATUS.판매중.tone },
-  일시품절: { status: "일시품절", tone: SALE_STATUS.일시품절.tone },
-  판매중지: { status: "판매중지", tone: SALE_STATUS.판매중지.tone },
-}
+export const changesStatus = (label: string) => STATUS_CHANGING.has(key(label))
 
 /**
  * 이름만으로 무엇을 하는지 알기 어려운 작업의 설명(메뉴 항목 툴팁).
@@ -138,6 +117,3 @@ export function actionNote(label: string): string | null {
   return NOTE[key(label)] ?? null
 }
 
-export function actionResult(label: string): ActionResult | null {
-  return RESULT[key(label)] ?? null
-}

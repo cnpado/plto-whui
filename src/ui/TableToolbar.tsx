@@ -2,8 +2,8 @@
  * 표 위 도구 줄: 선택·합포장 요약 / 필터 · (분류하지 못한 ERP 묶음) / 처리 버튼(선택 없이도 쓰는 것) · 메시지·엑셀·규칙 관리 · 데이터 정렬 · 선택 처리 입구 / 원래 표 보기·표 설정.
  * ERP 도구 줄의 작업은 결에 따라 자리를 나눈다(action-model.ts):
  *   고른 행에 하는 것은 「선택한 n건 처리 ▾」, 파일은 「엑셀 ▾」, 규칙·도구 창은 「규칙 관리 ▾」,
- *   선택 없이도 보낼 수 있는 연락이 있으면 「메시지 ▾」. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
- * ERP 「노출항목설정」은 도구 줄에 두지 않고 표 설정(톱니) 창 안에 둔다.
+ *   선택 없이도 보낼 수 있는 메시지(SMS·알림톡)는 잘 쓰지 않아 늘 ⋯ 안에 둔다. 표에 없는 작업은 ERP 묶음 그대로 남긴다.
+ * ERP 「노출항목설정」「데이터 정렬」은 도구 줄에 두지 않고 표 설정(톱니) 창 안에 둔다.
  * 새 화면 틀에서는 ERP 도구 줄을 숨기고 여기서 다시 그린다(erp-toolbar). 원래 화면에서는 요약만 둔다.
  * 컨트롤은 28px(표 안 도구 줄).
  * 한 줄에 다 들어가지 않으면(상세 패널을 연 좁은 폭) 오른쪽 메뉴 묶음을 ⋯ 메뉴 하나로 접어 두 줄이 되지 않게 한다.
@@ -111,14 +111,16 @@ export function TableToolbar({
   const stageTools = headerTools.filter((t) => rowActionNeed(t.label) !== "required")
   // 연락은 선택 없이도 보낼 수 있는 것(SMS·알림톡 발송)이 있을 때만 늘 보이는 자리에 둔다.
   const contact = model.selection.contact.some((i) => i.info.need === "optional") ? model.selection.contact : []
+  // 늘 보이는 메뉴(엑셀·규칙 관리)와, 잘 쓰지 않아 늘 ⋯ 안에 두는 메뉴(메시지). 좁아지면 모두 ⋯로 접는다.
   const menus: KindMenu[] = [
-    { label: "메시지", icon: MessageSquareText, items: contact },
     { label: KIND_LABEL.file, icon: FileSpreadsheet, items: model.file },
     { label: KIND_LABEL.manage, icon: Settings2, items: model.manage },
   ].filter((m) => m.items.length > 0)
-  const hasRight = menus.length > 0 || model.view.length > 0
+  const overflow: KindMenu[] = [{ label: "메시지", icon: MessageSquareText, items: contact }].filter((m) => m.items.length > 0)
+  const folded = collapsedMenus(menus, overflow)
+  const hasRight = menus.length > 0 || overflow.length > 0
   const { rowRef, endRef, firstRef, collapsed } = useCollapseOnWrap(
-    [...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...model.view.map((g) => g.label)].join("|"))
+    [...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...overflow.map((m) => m.label)].join("|"))
 
   return (
     <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
@@ -152,21 +154,15 @@ export function TableToolbar({
             {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
           </Button>
         ))}
-        {collapsed ? (
-          hasRight && <MoreTools menus={menus} view={model.view} count={count} />
-        ) : (
-          <>
-            {menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
-            {model.view.map((g) => <ToolButton key={g.label} group={g} align="end" />)}
-          </>
-        )}
+        {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
+        {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
         <SelectionActionsButton grid={grid} model={model} count={count} />
         {(hasRight || hasSelectionActions(model)) && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}
-        <TableSettingsButton layoutSettings={layoutSettings} columnSetting={model.columnSetting} />
+        <TableSettingsButton layoutSettings={layoutSettings} columnSetting={model.columnSetting} sortTools={model.view} />
         {onOpenDetail && (
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={onOpenDetail} title={openLabel} aria-label={openLabel}>
             <PanelRightOpen />
@@ -218,38 +214,19 @@ function useCollapseOnWrap(key: string) {
   return { rowRef, endRef, firstRef, collapsed }
 }
 
-/** 접힌 오른쪽 묶음: 결별 메뉴는 하위 메뉴, 데이터 정렬 같은 버튼은 항목으로. */
-function MoreTools({ menus, view, count }: { menus: KindMenu[]; view: ToolGroup[]; count: number }) {
+const collapsedMenus = (menus: KindMenu[], overflow: KindMenu[]) => [...menus, ...overflow]
+
+/** ⋯ 메뉴: 늘 넣어 두는 메뉴(메시지), 좁아지면 엑셀·규칙 관리까지. 각 메뉴는 하위 메뉴로. */
+function MoreTools({ menus, count }: { menus: KindMenu[]; count: number }) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label="표 도구 더 보기" title={[...menus.map((m) => m.label), ...view.map((g) => g.label)].join(" · ")}>
+        <Button variant="outline" size="icon-sm" aria-label="표 도구 더 보기" title={menus.map((m) => m.label).join(" · ")}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
         {menus.map((m) => <ActionSubMenu key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
-        {view.map((g) => {
-          const I = iconOf(g.label)
-          const body = (
-            <>
-              {I ? <I className="text-muted-foreground" /> : <span className="size-4" />}
-              {g.label}
-            </>
-          )
-          return g.items ? (
-            <DropdownMenuSub key={g.label}>
-              <DropdownMenuSubTrigger disabled={g.disabled || g.items.length === 0}>{body}</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="max-h-[min(480px,var(--radix-dropdown-menu-content-available-height))] min-w-48">
-                <Entries items={g.items} />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ) : (
-            <DropdownMenuItem key={g.label} disabled={g.disabled} onSelect={() => g.el.click()}>
-              {body}
-            </DropdownMenuItem>
-          )
-        })}
       </DropdownMenuContent>
     </DropdownMenu>
   )

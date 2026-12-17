@@ -70,7 +70,7 @@ export function gridNoun(grid: ErpGrid): { noun: string; unit: string } {
 export function buildActionModel(headerTools: MirrorButton[], tb: ToolbarSnapshot, noun = "주문"): ActionModel {
   const model: ActionModel = {
     noun,
-    selection: { advance: [], purchase: [], send: [], print: [], edit: [], contact: [] },
+    selection: { create: [], advance: [], purchase: [], send: [], print: [], edit: [], contact: [] },
     file: [],
     manage: [],
     view: [],

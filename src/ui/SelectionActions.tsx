@@ -1,8 +1,7 @@
 /*
  * 작업 메뉴들. 자리 나누기는 action-model.ts, 결과 선택 필요 여부는 bridge/row-actions.ts.
  * - SelectionActionsButton: 도구 줄의 선택 처리 입구. 늘 같은 자리, 선택 전에는 비활성.
- *   메뉴는 상태 변경 → 인쇄(묶음 제목으로 펼침) → 쇼핑몰 전송 ▸ → 주문(상품·문의) 편집 ▸ → 메시지 발송 ▸(하위 메뉴).
- *   상태를 바꾸는 작업은 툴팁으로 바뀔 상태를 알린다(bridge/row-actions.ts actionResult).
+ *   메뉴는 등록 → 상태 변경 → 발주 → 인쇄(묶음 제목으로 펼침) → 쇼핑몰 전송 ▸ → 주문(상품·문의) 편집 ▸ → 메시지 발송 ▸(하위 메뉴).
  *   쇼핑몰 전송은 상태를 바꾸는 것 → 그 밖의 전송 → 스케줄러 예약 순으로 나눈다.
  * - ActionMenuButton: 도구 줄 오른쪽 「메시지 ▾」「엑셀 ▾」「규칙 관리 ▾」.
  * - SelectionContextItems: 행 우클릭 메뉴의 같은 목록.
@@ -19,21 +18,20 @@ import {
   ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger,
 } from "@/components/ui/context-menu"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { actionNote, actionResult, editLabel, KIND_LABEL, type SelectionKind } from "@/bridge/row-actions"
+import { actionNote, changesStatus, editLabel, KIND_LABEL, type SelectionKind } from "@/bridge/row-actions"
 import { gridNoun, hasSelectionActions, runAction, type ActionItem, type ActionModel } from "./action-model"
 
 const NEED_SELECTION = "행을 선택하면 쓸 수 있습니다."
 const OPTIONAL_HINT = "선택이 없을 때는 조건에 맞는 전체에 동작합니다."
 
 const hintOf = (i: ActionItem, count: number) => {
-  const r = actionResult(i.label)
   const hint = i.info.need === "required" && !count ? NEED_SELECTION : i.info.need === "optional" ? OPTIONAL_HINT : undefined
-  return [actionNote(i.label), r && `누르면 「${r.status}」 상태가 됩니다.`, hint].filter(Boolean).join(" ") || undefined
+  return [actionNote(i.label), hint].filter(Boolean).join(" ") || undefined
 }
 const offOf = (i: ActionItem, count: number) => i.disabled || (i.info.need === "required" && !count)
 
 /** 펼침(묶음 제목) 결과 하위 메뉴 결 */
-const OPEN_KINDS = ["advance", "purchase", "print"] as const
+const OPEN_KINDS = ["create", "advance", "purchase", "print"] as const
 const SUB_KINDS = ["send", "edit", "contact"] as const
 
 const subLabel = (k: SelectionKind, noun: string) => (k === "edit" ? editLabel(noun) : KIND_LABEL[k])
@@ -46,8 +44,8 @@ export function subGroups(k: SelectionKind, items: ActionItem[]): ActionItem[][]
   if (k !== "send") return [items]
   const sched = (i: ActionItem) => /스케줄러/.test(i.label)
   return [
-    items.filter((i) => !sched(i) && actionResult(i.label)),
-    items.filter((i) => !sched(i) && !actionResult(i.label)),
+    items.filter((i) => !sched(i) && changesStatus(i.label)),
+    items.filter((i) => !sched(i) && !changesStatus(i.label)),
     items.filter(sched),
   ].filter((g) => g.length > 0)
 }
