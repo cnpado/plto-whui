@@ -630,7 +630,7 @@ export class ErpSearch {
   }
 }
 
-/** 화면(view)의 머리말 처리 버튼(출고지시·주문보류…). 선택 바도 같은 버튼을 읽는다. */
+/** 화면(view)의 머리말 처리 버튼(출고지시·주문보류…). 선택 처리 메뉴(ui/SelectionActions)도 같은 버튼을 읽는다. */
 export function readToolButtons(view: HTMLElement): MirrorButton[] {
   return Array.from(view.querySelectorAll<HTMLElement>("button.pui-order-btn"))
     .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))

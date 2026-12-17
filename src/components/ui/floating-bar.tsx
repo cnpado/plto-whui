@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * 표 아래쪽 가운데에 겹쳐 뜨는 줄(저장 안내 줄·선택 바). 표를 밀지 않는다.
+ * 표 아래쪽 가운데에 겹쳐 뜨는 줄(저장 안내 줄). 표를 밀지 않는다.
  * 자기 높이에 띄운 거리를 더한 값을 onSpace로 알려, 표가 그만큼 빈자리를 두게 한다.
  */
 export function FloatingBar({ bottom, onSpace, className, children, role = "status", label }: {

@@ -72,7 +72,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   const typeLabel = search.typeTabLabel
   const tabs = typeLabel ? s.tabs : []
   const activeState = tabs.find((t) => t.active)?.label ?? ""
-  // 행 선택이 꼭 필요한 처리 버튼은 머리말에서 빼고 선택 바(SelectionBar)의 동작 메뉴에만 둔다.
+  // 행 선택이 꼭 필요한 처리 버튼은 머리말에서 빼고 선택 처리 메뉴(도구 줄 「선택한 n건 처리」·우클릭)에만 둔다.
   const tools = s.tools.filter((t) => rowActionNeed(t.label) !== "required")
   const hasStatusRow = tabs.length > 0 || tools.length > 0
 
