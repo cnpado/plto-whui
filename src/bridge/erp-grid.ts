@@ -813,6 +813,13 @@ export class ErpGrid {
     }
   }
 
+  async productContentDetail(no: number) {
+    if (!Number.isSafeInteger(no) || no <= 0) throw Error("템플릿 번호 없음")
+    const { data } = await this.service("onlineProductModel").addcontentDetail({no})
+    if (Number(data?.addcontent_no) !== no) throw Error("템플릿 조회 실패")
+    return data as Record<string, unknown>
+  }
+
   private service(name: string): Any {
     try {
       return this.injector.get(name)

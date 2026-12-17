@@ -1,5 +1,6 @@
 import { CellLink } from "@/components/ui/cell-button"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, useEffect, useState, type ReactNode } from "react"
+import { appliedContent, contentParts } from "@/bridge/product-content"
 import { ExternalLink } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -209,9 +210,52 @@ function isBlank(v: string): boolean {
   return s === "" || s === "-"
 }
 
+// Hint가 열린 동안만 조회한다. 목록 렌더링 시에는 템플릿 본문을 요청하지 않는다.
+function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedContent>[number]}) {
+  const [parts,setParts] = useState<ReturnType<typeof contentParts> | null>()
+  useEffect(()=>{
+    let active = true
+    grid.productContentDetail(item.no).then(data=>{
+      if (active) setParts(contentParts(data))
+    }).catch(()=>{if (active) setParts(null)})
+    return ()=>{active=false}
+  },[grid,item.no])
+  return <div className="space-y-1 p-1">
+    <div className="text-caption text-muted-foreground">{item.label === "상세" ? "상세설명" : item.label} 템플릿</div>
+    <strong className="block break-all">{item.name}</strong>
+    {parts ? <div className="flex gap-3">
+      {(["header","footer"] as const).map(key=><span key={key} className="inline-flex items-center gap-1">
+        <span className={cn("size-1.5 rounded-full",parts[key] ? toneDot.success : "bg-border")}/>
+        {key === "header" ? "머리말" : "꼬리말"} {parts[key] ? "있음" : "없음"}
+      </span>)}
+    </div> : <span className="text-caption text-muted-foreground">{parts === null ? "구성 확인 불가" : "구성 확인 중…"}</span>}
+  </div>
+}
+
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "addcontent_name") {
+    if (row.entity.shop_cd === "Z000") return null
+    const items = appliedContent(row.entity)
+    if (!items.length) return <span className="text-caption text-subtle-foreground">미지정</span>
+    return <span className="flex items-center gap-1.5">
+      {items.map(item=>{
+        const expr = Number.isSafeInteger(item.no) && item.no > 0 ? `grid.appScope.addcontentRule(${item.no})` : ""
+        const link = expr && tpl?.includes(`ng-click="${expr}"`)
+        const name = highlight(item.name,match)
+        return <span key={item.label + item.no} className="flex min-w-0 flex-1 items-center gap-1">
+          <Hint label={<ContentHint grid={grid} item={item}/>} className={cn("w-auto px-1 text-caption font-medium",item.label === "상품명" ? toneBadge.violet : toneBadge.info)}>
+            {item.label}
+          </Hint>
+          {link ? <CellLink title={item.name} className="min-w-0 shrink truncate" onClick={e=>{
+            e.stopPropagation()
+            grid.run(expr,row,e.nativeEvent)
+          }}>{name}</CellLink> : <span className="truncate" title={item.name}>{name}</span>}
+        </span>
+      })}
+    </span>
+  }
   if (col.key === "sale_etime" && (!tpl?.trim() || tpl.trim() === "-")) {
     return <>{highlight(cleanText(grid.plainValue(row, col)).trim() || "-", match)}</>
   }
