@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { cn } from "@/lib/utils"
 import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
 
@@ -142,6 +143,17 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   const strip = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState(false)
   const regularStrip = useRef<HTMLDivElement>(null)
+  // 누른 탭을 바로 활성으로 보인다. ERP 라우터는 새 화면 데이터를 다 불러온 뒤에야 전환을 확정하므로($state.current·주소가
+  // 그때 바뀐다) state만 따르면 로딩 내내 예전 탭이 활성으로 남는다. ERP가 전환을 마치면(state가 바뀌면) 지우고,
+  // 전환이 막히거나 실패해도 남지 않게 10초 뒤에는 지운다.
+  const [pending, setPending] = useState<string | null>(null)
+  useEffect(() => { setPending(null) }, [state])
+  useEffect(() => {
+    if (!pending) return
+    const t = window.setTimeout(() => setPending(null), 10000)
+    return () => window.clearTimeout(t)
+  }, [pending])
+  const shown = pending ?? state
   function hitTest(x: number, y: number) {
     const hit = Array.from(root.current?.querySelectorAll("[data-tab-id]") ?? []).find(el => {
       const box = el.getBoundingClientRect()
@@ -226,7 +238,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       observer.disconnect()
       el?.removeEventListener("wheel", wheel)
     }
-  }, [state, order, overflow])
+  }, [shown, order, overflow])
   useEffect(() => {
     if (!panel) return
     const outside = (e: PointerEvent) => { if (root.current && !e.composedPath().includes(root.current)) show(null) }
@@ -238,34 +250,47 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       window.removeEventListener("keydown", escape, true)
     }
   }, [panel])
-  const visit = (item: MenuItem) => { show(null); tabs.visit(item) }
+  const visit = (item: MenuItem) => {
+    show(null)
+    if (item.state && item.state !== state) setPending(item.state)
+    tabs.visit(item)
+  }
   const icon = "text-inherit hover:bg-background hover:text-foreground aria-expanded:bg-background"
   const active = "bg-background font-semibold text-foreground ring-1 ring-border"
   function renderTabs(list: string[], fixed: boolean) {
     return list.map((id, i) => {
       const item = items.get(id)!
-      return <div key={id} data-tab-id={id}
-        onMouseDown={e => {
-          if (e.button !== 1) return
-          e.preventDefault()
-          if (!fixed) dismiss([id])
-        }}
-        className={cn("flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
-          !drag && "group",
-          id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
-        <WorkTab item={item} current={id === state} list={list} index={i} visit={visit}
-          move={move} hitTest={hitTest} start={start} over={over} />
-        <div className="work-tab-slot relative grid h-7 min-w-7 shrink-0 place-items-center">
-          {item.tabCount != null && <span className={cn("work-tab-count text-caption font-medium tabular-nums",
-            "text-muted-foreground")}>
-            {tabCountLabel(item.tabCount)}
-          </span>}
-          <div className="work-tab-pin absolute inset-0">
-            <PinButton tabs={tabs} id={id} label={item.label} />
+      const pinned = pins.includes(id)
+      return <ContextMenu key={id} modal={false}>
+        <ContextMenuTrigger asChild>
+          <div data-tab-id={id}
+            onMouseDown={e => {
+              if (e.button !== 1) return
+              e.preventDefault()
+              if (!fixed) dismiss([id])
+            }}
+            className={cn("flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
+              id === shown && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
+            <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
+              move={move} hitTest={hitTest} start={start} over={over} />
+            {item.tabCount != null && <span className="work-tab-count grid h-7 min-w-7 shrink-0 place-items-center text-caption font-medium tabular-nums text-muted-foreground">
+              {tabCountLabel(item.tabCount)}
+            </span>}
+            {!fixed && closeButton(id)}
           </div>
-        </div>
-        {!fixed && closeButton(id)}
-      </div>
+        </ContextMenuTrigger>
+        {/* 고정은 우클릭으로. 마우스를 올릴 때마다 핀이 튀어나오던 것은 거슬려서 뺐다. */}
+        <ContextMenuContent className="w-44">
+          <ContextMenuItem className="text-table" onSelect={() => tabs.toggle(id)}>
+            <Pin className={cn("size-4", pinned && "fill-current")} />
+            {pinned ? "고정 해제" : "탭 고정"}
+          </ContextMenuItem>
+          {!fixed && <ContextMenuItem className="text-table" onSelect={() => dismiss([id])}>
+            <X className="size-4" />
+            탭 닫기
+          </ContextMenuItem>}
+        </ContextMenuContent>
+      </ContextMenu>
     })
   }
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
