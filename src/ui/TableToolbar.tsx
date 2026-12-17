@@ -103,10 +103,6 @@ export function TableToolbar({
           </>
         )}
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
-        {snap.selectedCount > 0 && (
-          <Button type="button" variant="ghost" size="xs" className="ml-1"
-            disabled={snap.loading} onClick={() => grid.setAllSelected(false)}>전체 선택 해제</Button>
-        )}
         {tb.bundle && (
           <span className="ml-1.5">
             합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{formatCount(tb.bundle.selected)}</b>
