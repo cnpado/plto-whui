@@ -7,9 +7,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType }
 import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, RotateCcw, Search, SlidersHorizontal, X, type LucideProps } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldTrigger } from "@/components/ui/field-trigger"
@@ -140,15 +139,23 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {online && s.states.length > 0 && (
-        <div role="group" aria-label="판매 상태" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-5 text-table">
-          <span className="mr-1 font-medium text-muted-foreground">판매 상태</span>
-          {s.states.map((state) => (
-            <label key={state.label} className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 hover:bg-field">
-              <Checkbox checked={state.active} onCheckedChange={() => state.el.click()} />
-              {state.label}
-              <span className="text-subtle-foreground tabular-nums">{state.count}</span>
-            </label>
-          ))}
+        // 여러 개를 고르는 상태: 아래 탭 줄과 같은 칸 모양, 고른 칸이 여럿 켜진다. 누르면 ERP 체크박스를 그대로 누른다.
+        <div className="mt-3 flex flex-wrap items-center gap-2 px-5 text-table">
+          <span className="font-medium text-muted-foreground">판매 상태</span>
+          <ToggleGroup
+            type="multiple"
+            aria-label="판매 상태"
+            className="h-auto min-h-8 max-w-full flex-wrap"
+            value={s.states.filter((state) => state.active).map((state) => state.label)}
+            onValueChange={(next) => s.states.find((state) => state.active !== next.includes(state.label))?.el.click()}
+          >
+            {s.states.map((state) => (
+              <ToggleGroupItem key={state.label} value={state.label}>
+                {state.label}
+                <span className="font-medium text-subtle-foreground tabular-nums">{formatCount(state.count)}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
       )}
 
@@ -174,7 +181,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
                         /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
                       )}
                     >
-                      {t.count}
+                      {formatCount(t.count)}
                     </span>
                   </ToggleGroupItem>
                 ))}

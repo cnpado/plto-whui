@@ -148,6 +148,11 @@ ${view}[data-whui-detail="open"] left-content {
   box-shadow: ${nativeColors.elev3} !important;
 }
 ${view}[data-whui-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
+/* 드로어의 검색은 바로 위 머리말 검색(주 버튼)과 겹치므로 보조 버튼 모양으로. 공통 주 버튼 규칙(overlayCss)보다 앞서도록 :not(#id)로 우선순위를 올린다. */
+${view}[data-whui-detail="open"] left-content :is(button,a).btn.a-btn-black:not(#whui-x):not(#whui-y) {
+  background: ${nativeColors.background} !important; color: ${nativeColors.fg} !important; border: 1px solid ${nativeColors.border} !important;
+}
+${view}[data-whui-detail="open"] left-content :is(button,a).btn.a-btn-black:not(#whui-x):not(#whui-y):hover { background: ${nativeColors.accent} !important; }
 ${view}[data-whui-detail="open"] left-content > .a-sidebar-secondary,
 ${view}[data-whui-detail="open"] left-content .sidebar-content,
 ${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { width: 100% !important; min-height: 0 !important; }

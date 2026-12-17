@@ -75,10 +75,15 @@ function dotMeaning({ row, col }: Ctx, tone: Tone): string | undefined {
   return undefined
 }
 
-/** 주문상태 배지의 색: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색. */
+/**
+ * 상태 배지의 색.
+ * - 쇼핑몰 상품 「판매중」은 정상 상태라 초록(ERP는 주황 클래스를 쓰지만 주황은 주의가 필요한 상태에만 둔다).
+ * - 주문상태: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색.
+ */
 function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
-  if (col !== "ord_status") return tone
   const t = text.replace(/\s+/g, "")
+  if (t === "판매중") return "success"
+  if (col !== "ord_status") return tone
   if (/보류/.test(t)) return "warning"
   if (grid.screenStatus && t === grid.screenStatus) return "muted"
   return tone
@@ -197,7 +202,8 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
     if (!classes.some((c) => c.includes("dot"))) return null
     el = <span key={key} className={cn("inline-block size-2 rounded-full align-middle", toneDot[tone ?? "muted"])} />
   } else if (classes.includes("label") || classes.includes("badge")) {
-    const t = statusTone(ctx, interpolate(textOf(n.children), ctx), tone)
+    const label = n.attrs["ng-bind"] !== undefined ? cleanText(String(grid.evaluate(n.attrs["ng-bind"], row) ?? "")) : interpolate(textOf(n.children), ctx)
+    const t = statusTone(ctx, label, tone)
     el = (
       <Badge key={key} variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium", toneBadge[t ?? "muted"])}>
         {children}

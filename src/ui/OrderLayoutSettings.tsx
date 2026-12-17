@@ -105,7 +105,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
               <Button variant="ghost" size="icon" className="rounded"
                 title={c.title + (off ? " 표시하고 고정" : fixed ? " 고정 해제" : " 고정")}
                 onClick={() => move(c.key, !fixed)}>
-                <Pin className={cn("size-3.5", fixed ? "fill-current text-brand" : "text-muted-foreground")} />
+                <Pin className={cn("size-3.5", fixed ? "fill-current text-foreground" : "text-subtle-foreground")} />
               </Button>
             </div>)}
           </section>

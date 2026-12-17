@@ -31,7 +31,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
 import { TableSettingsButton } from "@/ui/TableSettings"
@@ -106,9 +106,9 @@ export function TableToolbar({
         )}
         {tb.bundle && (
           <span className="ml-1.5">
-            합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{tb.bundle.selected}</b>
+            합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{formatCount(tb.bundle.selected)}</b>
             <span className="text-subtle-foreground"> / </span>
-            <b className="font-semibold text-foreground">{tb.bundle.total}</b>
+            <b className="font-semibold text-foreground">{formatCount(tb.bundle.total)}</b>
           </span>
         )}
         {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}

@@ -250,9 +250,9 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           id === state && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
         <WorkTab item={item} current={id === state} list={list} index={i} visit={visit}
           move={move} hitTest={hitTest} start={start} over={over} />
-        <div className="work-tab-slot relative grid size-7 shrink-0 place-items-center">
+        <div className="work-tab-slot relative grid h-7 min-w-7 shrink-0 place-items-center">
           {item.tabCount != null && <span className={cn("work-tab-count text-caption font-medium tabular-nums",
-            id === state ? "text-brand" : "text-muted-foreground")}>
+            "text-muted-foreground")}>
             {tabCountLabel(item.tabCount)}
           </span>}
           <div className="work-tab-pin absolute inset-0">

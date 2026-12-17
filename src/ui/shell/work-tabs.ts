@@ -32,7 +32,7 @@ export function returnTab(history: string[], available: string[]) {
 /** 28px 안에서 네 자리 이하로 표시하고 원래 건수는 탭 제목에 둔다. */
 export function tabCountLabel(raw: string) {
   const n = Number(raw)
-  if (n < 10000) return String(n)
+  if (n < 10000) return n.toLocaleString("ko-KR")
   if (n < 1000000) return Math.floor(n / 10000) + "만"
   return "99만+"
 }
