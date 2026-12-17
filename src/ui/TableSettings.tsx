@@ -79,8 +79,11 @@ export function TableSettingsButton({ columnSetting, layoutSettings }: { layoutS
           <Settings2 />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className={cn("max-h-[85vh] max-w-[95vw] overflow-y-auto p-0 text-table text-foreground", layoutSettings ? "w-96" : "w-80")} {...popoverStop}>
-        <div className="flex h-10 items-center justify-between border-b px-3">
+      <PopoverContent align="end" collisionPadding={12} className={cn(
+        "max-h-[min(85vh,var(--radix-popover-content-available-height))] max-w-[95vw] overflow-y-auto overscroll-contain p-0 text-table text-foreground",
+        layoutSettings ? "w-96" : "w-80",
+      )} {...popoverStop}>
+        <div className="sticky top-0 z-20 flex h-10 items-center justify-between border-b bg-popover px-3">
           <p className="text-label font-semibold">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
             {layoutSettings ? "강조·배지 초기화" : "기본값"}
