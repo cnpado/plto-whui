@@ -10,6 +10,53 @@ import { createStore, start } from "./memos.mjs"
 const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
 
+test("서버 PC에서만 관리자 지정, 사내 계정 자동 연결과 재시작 후 즉시 해제", t => {
+  const db = join(mkdtempSync(join(tmpdir(),"memo-role-")),"db.sqlite")
+  let store = createStore(db,{},undefined,"1")
+  t.after(()=>store.close())
+  const target = "1:2"
+  const call = (account,login,op,local=false,data={}) =>
+    store.handle(account,"",{op,profile:{login,name:login},...data},local)
+  const local = (op,data={}) => call("1:1","alice",op,true,data)
+  const remote = (op,data={}) => call(target,"bob",op,false,data)
+  const grant = {target,login:"bob"}
+  assert.equal(local("list").assignRoles,true)
+  assert.equal(remote("list").assignRoles,false)
+  assert.equal(local("admin.status").rolesOnly,true)
+  assert.throws(()=>local("admin.backup"),{status:403})
+  assert.throws(()=>remote("admin.grant",{...grant,local:true}),{status:403})
+  assert.throws(()=>local("admin.grant",{...grant,login:"alice"}))
+  assert.throws(()=>local("admin.grant",{...grant,target:"2:2"}))
+  local("admin.grant",grant)
+  assert.equal(remote("list").admin,true)
+  assert.throws(()=>remote("admin.revoke",grant),{status:403})
+  assert.throws(()=>remote("admin.disable",{target}))
+  assert.throws(()=>call(target,"other","admin.status"),{status:403})
+  assert.equal(call("1:3","bob","list").admin,false)
+  remote("admin.disable",{target:"1:3"})
+  assert.throws(()=>local("admin.grant",{...grant,target:"1:3"}))
+  store.close()
+  store = createStore(db,{},undefined,"1")
+  assert.ok(remote("admin.backup").backup)
+  local("admin.revoke",grant)
+  assert.throws(()=>remote("admin.status"),{status:403})
+  assert.equal(remote("list").admin,false)
+  assert.equal(local("admin.grant",{target:"1:1",login:"alice"}).rolesOnly,undefined)
+  assert.equal(local("admin.revoke",{target:"1:1"}).rolesOnly,true)
+})
+
+test("기존 관리자 키를 계정으로 전환하면 해제 후에도 키로 관리할 수 없다", t => {
+  const target = "1:1"
+  const store = createStore(":memory:",{[target]:{...user("alice"),admin:true}})
+  t.after(()=>store.close())
+  const call = op => store.handle(target,"",{op,target,login:"alice",profile:{login:"alice",name:"직원"}},true)
+  assert.equal(call("list").admin,false)
+  call("admin.grant")
+  assert.equal(call("list").admin,true)
+  call("admin.revoke")
+  assert.throws(()=>store.handle(target,"alice",{op:"admin.status"}),{status:403})
+})
+
 test("구버전과 신버전이 함께 접속해도 내 이름을 제외한 세 명이 유지된다", t => {
   const legacy = "1042:2511"
   const store = createStore(":memory:",{[legacy]:{...user("owner"),admin:true}})
@@ -25,7 +72,7 @@ test("구버전과 신버전이 함께 접속해도 내 이름을 제외한 세 
   assert.deepEqual(last.staff.filter(id=>id!==last.me).map(id=>last.names[id]).sort(),["관리자","직원가","직원나"])
   assert.equal(list("334062","직원가").me,list("334062","직원가",key).me)
   const owner = list("334061","관리자")
-  assert.equal(owner.admin,true)
+  assert.equal(owner.admin,false) // 기존 키를 계정 권한으로 자동 전환하지 않는다.
   const note = store.handle(legacy,"",{op:"create",name:"",phone:"",profile:{login:"334064",name:"직원다"},text:"@관리자 확인"})
   assert.equal(note.messages[0].by,last.me)
   assert.deepEqual(note.messages[0].to,[owner.me])
@@ -148,6 +195,12 @@ test("서버는 회사 혼용과 평문 사내망 바인딩을 거절하고 출�
     method:"POST",headers:{origin,authorization:"Bearer alice"},body:JSON.stringify({account:"1:1",op:"list"})})
   assert.equal((await call("https://example.org")).status,403)
   assert.equal((await (await call("https://app.playauto.io")).json()).me,"alice")
+  const list = async headers => (await fetch("http://127.0.0.1:"+server.address().port+"/memos", {
+    method:"POST",headers:{origin:"https://app.playauto.io",...headers},
+    body:JSON.stringify({account:"1:1",profile:{login:"alice",name:"직원"},op:"list",local:true})
+  })).json()
+  assert.equal((await list({})).assignRoles,true)
+  assert.equal((await list({"x-forwarded-for":"127.0.0.1"})).assignRoles,false)
 })
 
 test("작성자만 원글과 답글을 변경하며 삭제 후 메시지 번호를 재사용하지 않는다", t => {

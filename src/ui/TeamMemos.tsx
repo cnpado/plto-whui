@@ -30,7 +30,7 @@ export function TeamMemos({ grid }: { grid?: ErpGrid }) {
     }, 1000)
     return () => clearInterval(timer)
   }, [])
-  return identity ? <Panel key={identity.account} identity={identity} grid={grid}/> : null
+  return identity ? <Panel key={JSON.stringify([identity.account,identity.login])} identity={identity} grid={grid}/> : null
 }
 
 function ConnectionStatus() {
@@ -60,7 +60,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     account, url:"https://apps.khplaza.co.kr:8743", profile:identity
   }),[account,identity])
   const [feed, setFeed] = useState<Feed>()
-  useAdminSession(feed?.admin ? session : undefined)
+  useAdminSession(feed?.admin || feed?.assignRoles ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
   const [query, search] = useState("")
   const [tab, setTab] = useState<MemoTab>("일반")

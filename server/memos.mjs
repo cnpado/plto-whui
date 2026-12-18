@@ -15,14 +15,15 @@ function field(value, max) {
   return value.trim()
 }
 
-export function createStore(path, users, releases) {
+export function createStore(path, users = {}, releases, configuredCompany) {
   const staff = Object.values(users).map(u => u.id)
-  check(staff.length && new Set(staff).size === staff.length &&
+  check(new Set(staff).size === staff.length &&
     staff.every(id => /^[가-힣\w.-]{1,32}$/u.test(id)) &&
     new Set(Object.values(users).map(u => u.hash)).size === staff.length &&
     Object.values(users).every(u => /^[a-f0-9]{64}$/.test(u.hash)), "직원 ID와 키 해시 설정을 확인하세요.")
   const tenants = new Set(Object.keys(users).map(key => key.split(":")[0]))
-  check(tenants.size === 1 && Object.keys(users).every(key => /^\d+:\d+$/.test(key)), "한 서버에는 같은 회사의 계정만 등록하세요.")
+  if (configuredCompany !== undefined) tenants.add(String(configuredCompany))
+  check(tenants.size === 1 && /^[1-9]\d*$/.test([...tenants][0]) && Object.keys(users).every(key => /^\d+:\d+$/.test(key)), "한 서버에는 같은 회사의 계정만 등록하세요.")
   const db = new DatabaseSync(path)
   db.exec("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, body TEXT); CREATE TABLE IF NOT EXISTS owner (company TEXT PRIMARY KEY)")
   const company = [...tenants][0]
@@ -31,6 +32,13 @@ export function createStore(path, users, releases) {
   else check(owner.company === company, "다른 회사의 데이터베이스입니다.")
   db.exec("CREATE TABLE IF NOT EXISTS members (account TEXT PRIMARY KEY, id TEXT UNIQUE, hash TEXT, disabled INTEGER)")
   db.exec("CREATE TABLE IF NOT EXISTS profiles (account TEXT PRIMARY KEY, login TEXT, name TEXT, alias TEXT, last INTEGER)")
+  // login이 NULL이면 기존 설정 파일의 관리자 키도 해제한 계정이다.
+  db.exec("CREATE TABLE IF NOT EXISTS admins (account TEXT PRIMARY KEY, login TEXT)")
+  const role = db.prepare("SELECT login FROM admins WHERE account=?")
+  function access(account) {
+    const row = role.get(account)
+    return { login:row?.login, legacy:!row && users[account]?.admin === true && !!users[account].hash }
+  }
   // 원래 화면 전환 기록(src/lib/fallback-log.ts). 직원은 서버마다 다른 소금으로 만든 8자 별칭으로만 구분하고, 90일 뒤 지운다.
   db.exec("CREATE TABLE IF NOT EXISTS events (at INTEGER, who TEXT, body TEXT); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
   if (!db.prepare("SELECT value FROM meta WHERE key='salt'").get()) db.prepare("INSERT INTO meta VALUES ('salt',?)").run(randomBytes(16).toString("hex"))
@@ -109,16 +117,26 @@ export function createStore(path, users, releases) {
     db.prepare("VACUUM INTO ?").run(join(directory,name))
     return name
   }
-  function manage(req, accounts) {
+  function manage(req, accounts, local=false, actor) {
     const { op, target } = req
-    if (op === "admin.backup") backup()
+    if (op === "admin.grant" || op === "admin.revoke") {
+      check(local && typeof target === "string" && Object.hasOwn(accounts,target))
+      const user = accounts[target]
+      const current = access(target)
+      const granting = op === "admin.grant"
+      if (granting) {
+        check(!user.disabled && !current.login && user.login && user.login === req.login,
+          "접속 정보가 변경되었습니다. 새로고침 후 다시 확인하세요.")
+      } else check(current.legacy || current.login, "이미 해제된 계정입니다.")
+      db.prepare("INSERT OR REPLACE INTO admins VALUES (?,?)").run(target,granting ? user.login : null)
+    } else if (op === "admin.backup") backup()
     else if (op === "admin.check" || op === "admin.apply") {
       check(releases, "업데이트 서비스가 연결되지 않았습니다.")
       releases.command(op, req.version)
     } else if (op !== "admin.status") {
       check(typeof target === "string" && /^\d+:\d+$/.test(target) && target.split(":")[0] === company)
       const old = accounts[target]
-      check(old && !old.admin, "관리자 계정은 서버 설정에서 보호됩니다.")
+      check(old && !old.admin && !access(target).login, "관리자 계정은 보호됩니다.")
       if (op === "admin.rename") {
         const alias = field(req.id,32)
         check(/^[가-힣\w.-]+$/u.test(alias) && !alias.endsWith(".") && old.login, "표시 이름을 확인하세요.")
@@ -133,23 +151,28 @@ export function createStore(path, users, releases) {
     }
     const updated = members()
     const names = mentionNames(updated)
-    return { uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
+    const staff = Object.entries(updated).map(([account,u]) => {
+      const role = access(account)
+      return { account, id:names[u.id], login:role.login ?? u.login, name:u.name, last:u.last,
+        admin:!!role.login, legacy:role.legacy, protected:!!u.admin, disabled:!!u.disabled }
+    })
+    if (actor && access(actor).login !== accounts[actor].login) return { staff, local, rolesOnly:true }
+    return { staff, local, uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
       update:releases?.status ?? null,
-      staff:Object.entries(updated).map(([account,u]) => ({ account, id:names[u.id], login:u.login, name:u.name, last:u.last, admin:u.admin === true, disabled:!!u.disabled })),
       pending:all().filter(n => n.pending).length, fallbacks:fallbacks() }
   }
   const all = () => db.prepare("SELECT body FROM notes").all().map(r => JSON.parse(r.body)).sort((a,b) => b.updated - a.updated)
   const read = (id) => JSON.parse(db.prepare("SELECT body FROM notes WHERE id=?").get(id)?.body ?? "null")
-  function handle(account, token, req) {
+  function handle(account, token, req, local=false) {
     const { op, id } = req
     const admin = typeof op === "string" && op.startsWith("admin.")
     const deny = () => { throw Object.assign(new Error("접근 권한을 확인해 주세요."),{status:403}) }
     if (typeof account !== "string" || !/^[1-9]\d*:[1-9]\d*$/.test(account) || account.split(":")[0] !== company) deny()
     let accounts = members()
     if (accounts[account]?.disabled) deny()
-    if (admin) {
+    if (admin && token) {
       const owner = users[account]
-      if (!owner?.admin || !token || owner.hash !== hash(token)) deny()
+      if (!access(account).legacy || owner.hash !== hash(token)) deny()
       return manage(req,accounts)
     }
     if (!token && req.profile) {
@@ -165,12 +188,19 @@ export function createStore(path, users, releases) {
       if (!accounts[account]?.login || accounts[account].login !== req.profile.login) deny()
     } else if (!token || accounts[account]?.hash !== hash(token)) deny()
     const user = accounts[account]
+    const authorized = !!user.login && access(account).login === user.login
+    if (admin) {
+      const assignment = op === "admin.grant" || op === "admin.revoke"
+      if (assignment ? !local : !authorized && !(local && op === "admin.status")) deny()
+      return manage(req,accounts,local,account)
+    }
     const staff = Object.values(accounts).filter(u => !u.disabled).map(u => u.id)
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { completionActions:true, messageActions:true, me:by, staff, names, logins, notes:all(), admin:user.admin === true }
+    if (op === "list") return { completionActions:true, messageActions:true, me:by, staff, names, logins, notes:all(),
+      admin:token ? access(account).legacy : authorized, assignRoles:local }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
@@ -249,7 +279,7 @@ export function createStore(path, users, releases) {
 export function start(config, releases) {
   const { host = "127.0.0.1", port = 8743, cert, key } = config
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
-  const store = createStore(config.database, config.users, releases)
+  const store = createStore(config.database, config.users, releases, config.company)
   const listener = async (req, res) => {
     const ip = req.socket.remoteAddress?.replace(/^::ffff:/,"")
     if (ip !== "127.0.0.1" && ip !== "::1" && !/^192\.168\.0\.\d+$/.test(ip)) return res.writeHead(403).end()
@@ -271,7 +301,10 @@ export function start(config, releases) {
         parts.push(chunk)
       }
       const body = JSON.parse(Buffer.concat(parts).toString())
-      const result = store.handle(body.account, req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "", body)
+      // 직접 연결된 서버 PC만 권한을 지정한다. 요청 본문이나 전달 헤더로 로컬 여부를 결정하지 않는다.
+      const local = ip === req.socket.localAddress?.replace(/^::ffff:/,"") &&
+        !("forwarded" in req.headers || "x-forwarded-for" in req.headers || "x-real-ip" in req.headers)
+      const result = store.handle(body.account, req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "", body, local)
       res.end(JSON.stringify(result))
     } catch (err) {
       res.writeHead(err.status || 400).end(JSON.stringify({ error: err.status ? err.message : "메모 요청을 처리하지 못했습니다." }))
