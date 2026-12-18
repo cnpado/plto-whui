@@ -197,3 +197,24 @@ test("동료가 일반 메모를 완료하고 다시 열어도 작성자 권한�
   a({op:"claim",id:auto.id,version:1,uniq:"1",number:"1",auto:true})
   assert.equal(a({op:"reopen",id,version:2}).completed,undefined)
 })
+
+test("원래 화면 전환 기록은 별칭으로 저장되고 관리자 상태에 30일치가 실린다", t => {
+  const owner = "1:1"
+  const store = createStore(":memory:",{[owner]:{...user("owner"),admin:true},"1:2":user("bob")})
+  t.after(()=>store.close())
+  const ok = store.handle("1:2","bob",{op:"event",event:{kind:"table",screen:"main.order_list",title:"신규 주문",reason:"missing",note:"합포장 수정",actions:["화면: 신규 주문","표"],screenMs:4200}})
+  assert.deepEqual(ok,{ok:true})
+  store.handle("1:2","bob",{op:"event",event:{kind:"return",from:"table",screen:"main.order_list",title:"신규 주문",actions:[],backMs:9000}})
+  assert.throws(()=>store.handle("1:2","bob",{op:"event",event:{kind:"table",screen:"bad screen!",title:"",actions:[]}}))
+  assert.throws(()=>store.handle("1:2","bob",{op:"event",event:{kind:"table",screen:"main.x",title:"",actions:["a","b","c","d","e","f"]}}))
+  assert.throws(()=>store.handle("1:2","wrong",{op:"event",event:{kind:"table",screen:"main.x",title:"",actions:[]}}))
+  const status = store.handle(owner,"owner",{op:"admin.status"})
+  assert.equal(status.fallbacks.length,2)
+  const [back, first] = status.fallbacks
+  assert.equal(first.reason,"missing")
+  assert.equal(first.note,"합포장 수정")
+  assert.equal(back.backMs,9000)
+  assert.match(first.who,/^[a-f0-9]{8}$/)
+  assert.notEqual(first.who,"1:2")
+  assert.equal(JSON.stringify(status.fallbacks).includes("bob"),false)
+})

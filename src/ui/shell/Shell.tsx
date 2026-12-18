@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { ListButton } from "@/components/ui/list-button"
+import { useFallbackPrompt } from "@/ui/FallbackReason"
 /*
  * 왼쪽 레일(주문·문의·재고…)과 ☰ 메뉴(드로어). 모든 ERP 화면에 보인다.
  * 메뉴 내용은 ERP 왼쪽 메뉴에서 읽고(erp-shell), 누르면 ERP 원래 링크를 누른다.
@@ -103,6 +104,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   useEffect(()=>{ if (!admin) setManage(false) },[admin])
   // 드로어에 보이는 묶음(test-id). null이면 닫힘.
   const [drawer, setDrawer] = useState<string | null>(null)
+  const [reasonPrompt, askReason] = useFallbackPrompt()
 
   const tabs = useTabs(account, state, () => setDrawer(null))
   const openFor = useCallback(
@@ -139,6 +141,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
 
   return (
     <>
+      {reasonPrompt}
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-[1031] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
@@ -230,7 +233,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
               <ListButton sidebar
                 onClick={() => {
                   setDrawer(null)
-                  onTurnOff()
+                  askReason("shell", onTurnOff)
                 }}
                 className="mt-1 py-2 text-sidebar-muted-foreground has-[>svg]:px-3"
               >

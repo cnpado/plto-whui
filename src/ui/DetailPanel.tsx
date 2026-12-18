@@ -540,7 +540,7 @@ export function DetailPanel({
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
-    <aside className="flex h-full flex-col bg-background" aria-label="주문 상세">
+    <aside className="flex h-full flex-col bg-background" aria-label="주문 상세" data-whui-area="주문 상세">
       <PanelHeader<"info" | "memo"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },

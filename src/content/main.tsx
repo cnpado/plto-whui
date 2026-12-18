@@ -51,6 +51,8 @@ import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
+import { logFallback, logReturn, noteScreen, startFallbackLog } from "@/lib/fallback-log"
+import { useFallbackPrompt } from "@/ui/FallbackReason"
 
 const HOST_CLASS = "whui-table-host"
 const PREF_KEY = "whui:show-original"
@@ -201,10 +203,14 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
   useEffect(() => {
     if (lastEditMode.current === editMode) return
     lastEditMode.current = editMode
+    // ERP 수정 모드는 설계상 원래 표로 바뀐다. 이유는 묻지 않고 횟수만 남긴다.
+    if (editMode) logFallback("edit")
     refreshAll()
   }, [editMode])
+  const [reasonPrompt, askReason] = useFallbackPrompt()
 
   const toggle = (next: boolean) => {
+    if (!next) logReturn("table")
     showOriginal = next
     localStorage.setItem(PREF_KEY, next ? "1" : "0")
     setOriginal(next)
@@ -228,7 +234,10 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
       </div>
     )
   }
-  return <Workspace grid={grid} frameSearch={frameSearch} active={active} setActive={setActive} onShowOriginal={() => toggle(true)} />
+  return <>
+    {reasonPrompt}
+    <Workspace grid={grid} frameSearch={frameSearch} active={active} setActive={setActive} onShowOriginal={() => askReason("table", () => toggle(true))} />
+  </>
 }
 
 /**
@@ -503,7 +512,7 @@ function renderShell() {
     <StrictMode>
       <PortalContainerContext.Provider value={shellMount.portal}>
         {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /></AccessProvider> :
-          <ShellOffButton onTurnOn={() => setShell(true)} />}
+          <ShellOffButton onTurnOn={() => { logReturn("shell"); setShell(true) }} />}
       </PortalContainerContext.Provider>
     </StrictMode>,
   )
@@ -746,6 +755,7 @@ function hookStateEvents() {
   if (stateHooked) return
   stateHooked = onStateChange((phase, to) => {
     diag(phase === "start" ? `화면 전환 시작 ${to}` : `화면 전환 끝 ${currentState().name}`)
+    if (phase === "end") noteScreen()
     try {
       if (phase === "start") {
         const from = activeView()?.getAttribute("ui-view") ?? ""
@@ -1159,6 +1169,7 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
   window.addEventListener("hashchange", () => scheduleEvaluate())
   hookReturn()
+  startFallbackLog()
   diag(`시작 ${location.hash}${document.hidden ? " (숨은 탭에서 읽힘)" : ""}`)
   // 저장하지 않은 수정이 있으면 새로고침·창 닫기 전에 묻는다. (화면 이동은 막지 않고, 돌아오면 sessionStorage에서 되살린다)
   window.addEventListener("beforeunload", (e) => {

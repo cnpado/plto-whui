@@ -283,7 +283,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
     save={()=>save(screen === "new" ? "create" : "reply")}/>
   if (!open) return null
-  return <div className="fixed top-11 right-3 z-50 text-body text-foreground" onKeyDown={e => {
+  return <div className="fixed top-11 right-3 z-50 text-body text-foreground" data-whui-area="공동 메모" onKeyDown={e => {
     e.stopPropagation()
     if (e.key === "Escape") show(false)
   }}>

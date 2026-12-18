@@ -4,11 +4,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { memoIdentity } from "@/bridge/erp-shell"
 import { request, type Session } from "@/bridge/team-memos"
+import type { FallbackEvent } from "@/lib/fallback-log"
 
 type System = {
   uptime: number; pending: number; version: string; backup?: string
   update: null | {state: string; available: string|null; checked: number|null}
   staff: {account:string; id:string; login?:string; name?:string; last?:number; admin:boolean; disabled:boolean}[]
+  fallbacks?: (FallbackEvent & {at:number; who:string})[]
 }
 const Access = createContext<{session?: Session; set:(session?:Session)=>void}>({set:()=>{}})
 export function AccessProvider({children}:{children:ReactNode}) {
@@ -24,7 +26,7 @@ export function useAdmin() {
   return session && memoIdentity()?.account === session.account ? session : undefined
 }
 
-const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트"]
+const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트","원래 화면 전환"]
 const time = (n:number) => new Date(n).toLocaleString("ko-KR")
 export function SystemSettings({session,close}:{session:Session;close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -111,7 +113,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         <p>최근 백업　{data.backup ? time(Number(data.backup.slice(5,18))) : "아직 없음"}</p>
         <Button disabled={busy} onClick={()=>run("backup")}>지금 백업</Button>
         <p className="text-muted-foreground">메모와 직원 설정을 서버의 backups 폴더에 저장합니다. 복구는 서버를 중지한 뒤 관리자가 백업 파일을 확인하고 진행합니다.</p>
-      </> : <>
+      </> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
         <p>현재 버전　{data.version}</p>
         <p>{data.update?.state ?? "서버 관리 프로그램으로 실행해야 업데이트할 수 있습니다."}</p>
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
@@ -124,4 +126,40 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       </>}
     </div>
   </dialog>
+}
+
+const REASON_LABEL: Record<string,string> = { missing:"기능 없음", hard:"찾기 어려움", error:"오류", habit:"원래 화면이 편함", skip:"건너뜀" }
+const KIND_LABEL: Record<string,string> = { shell:"전체 화면", table:"표", edit:"ERP 수정 모드" }
+const seconds = (ms?:number) => ms === undefined ? "" : ms < 60000 ? Math.round(ms/1000)+"초" : Math.round(ms/60000)+"분"
+
+/** 최근 30일 원래 화면 전환: 화면별 횟수와 이유, 그리고 최근 기록(직전 동작 포함). */
+function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}) {
+  const switches = events.filter(e => e.kind !== "return")
+  if (!switches.length) return <p className="text-muted-foreground">최근 30일 동안 원래 화면으로 바꾼 기록이 없습니다.</p>
+  const byScreen = new Map<string,{title:string; count:number; people:Set<string>; reasons:Record<string,number>}>()
+  for (const e of switches) {
+    const key = e.screen || "알 수 없음"
+    const row = byScreen.get(key) ?? {title:e.title || key, count:0, people:new Set(), reasons:{}}
+    row.count++
+    row.people.add(e.who)
+    const reason = e.kind === "edit" ? "edit" : e.reason ?? "물음 없음"
+    row.reasons[reason] = (row.reasons[reason] ?? 0) + 1
+    byScreen.set(key,row)
+  }
+  const label = (r:string) => r === "edit" ? "ERP 수정 모드" : REASON_LABEL[r] ?? r
+  return <>
+    <p className="text-muted-foreground">최근 30일 · 이유는 같은 화면에서 하루 한 번만 묻습니다. 직원은 별칭으로만 구분합니다.</p>
+    <div className="divide-y">{[...byScreen.values()].sort((a,b)=>b.count-a.count).map(r=><div key={r.title} className="py-2">
+      <strong className="block">{r.title} · {r.count}회 · {r.people.size}명</strong>
+      <span className="text-label text-muted-foreground">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
+    </div>)}</div>
+    <strong className="block pt-2">최근 기록</strong>
+    <div className="divide-y">{events.slice(0,30).map((e,i)=><div key={e.at+":"+i} className="py-2">
+      <span className="block">{time(e.at)} · {e.title || e.screen} · {e.kind === "return"
+        ? (KIND_LABEL[e.from ?? ""] ?? "")+" 새 화면으로 돌아옴 · 원래 화면에서 "+seconds(e.backMs)
+        : KIND_LABEL[e.kind]+(e.reason ? " · "+REASON_LABEL[e.reason] : "")+" · 화면에 들어온 뒤 "+seconds(e.screenMs)}</span>
+      {e.note && <span className="block">“{e.note}”</span>}
+      {e.kind !== "return" && e.actions.length > 0 && <span className="block text-label text-muted-foreground">{e.actions.join(" → ")}</span>}
+    </div>)}</div>
+  </>
 }
