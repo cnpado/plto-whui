@@ -94,7 +94,7 @@ ${field}:disabled { opacity: .55 !important; }
 ${scope} input:is([type=radio],[type=checkbox]) { accent-color: ${C.fg}; }
 ${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
-  border-radius: 5px !important; font: 500 13px/18px ${FONT} !important; padding: 5px 10px !important; }
+  border-radius: 5px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
 ${tabs}.active > a { color: ${C.fg} !important; background: white !important; font-weight: 600 !important; box-shadow: 0 0 0 1px ${C.border} !important; }
 ${tabs} > a span { color: ${C.muted} !important; }
 `
@@ -107,8 +107,8 @@ function toastCss(sh: string): string {
   return `
 ${n} { width: 360px !important; right: 20px !important; }
 ${box} {
-  display: grid !important; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: start;
-  position: relative !important; min-height: 0 !important; padding: 14px 40px 14px 14px !important;
+  display: grid !important; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start;
+  position: relative !important; min-height: 0 !important; padding: 16px 40px 16px 16px !important;
   background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important; border-radius: 8px !important;
   box-shadow: ${C.elev2} !important; font-family: ${FONT} !important; text-align: left !important;
 }
@@ -124,19 +124,19 @@ ${box} .ui-pnotify-title {
 }
 ${box} .ui-pnotify-text {
   grid-column: 2; margin: 0 !important; padding: 0 !important; color: ${C.text} !important;
-  font: 13px/18px ${FONT} !important; overflow-wrap: anywhere;
+  font: 13px/20px ${FONT} !important; overflow-wrap: anywhere;
 }
 ${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; font-size: 14px !important; line-height: 20px !important; }
 ${box} .ui-pnotify-sticker { display: none !important; }
 ${box} .ui-pnotify-closer {
-  position: absolute !important; top: 10px; right: 10px; float: none !important; margin: 0 !important; padding: 0 !important;
+  position: absolute !important; top: 12px; right: 12px; float: none !important; margin: 0 !important; padding: 0 !important;
   width: 24px; height: 24px; border-radius: 6px;
 }
 /* ERP는 닫기 단추를 꺼 두었다(closer: false). 단추와 닫기 동작은 남아 있으니 마우스를 올리면 보인다. */
 ${n}:hover .ui-pnotify-closer { display: block !important; visibility: visible !important; }
 ${box} .ui-pnotify-closer:hover { background: ${C.accent}; }
 ${box} .ui-pnotify-closer > span { display: none !important; }
-${box} .ui-pnotify-closer::before { content: ""; position: absolute; inset: 5px; background: ${C.muted}; ${mask(ICON.x)} }
+${box} .ui-pnotify-closer::before { content: ""; position: absolute; inset: 4px; background: ${C.muted}; ${mask(ICON.x)} }
 `
 }
 
@@ -165,17 +165,17 @@ ${s} > p, ${s} .lead {
   font: 14px/20px ${FONT} !important; overflow-wrap: anywhere;
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
-${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 10px !important; ${FIELD} }
+${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
 ${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${s} .sa-input-error { display: none !important; }
-${s} .sa-error-container { margin: 0 !important; padding: 0 10px !important; background: ${C.dangerBg} !important; border-radius: 6px; }
-${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 10px !important; }
+${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: 6px; }
+${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
 ${s} .sa-error-container .icon { display: none !important; }
-${s} .sa-error-container p { margin: 0 !important; color: ${C.dangerFg} !important; font: 13px/18px ${FONT} !important; }
+${s} .sa-error-container p { margin: 0 !important; color: ${C.dangerFg} !important; font: 13px/20px ${FONT} !important; }
 ${s} .sa-button-container { display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 20px !important; }
 ${s} .sa-confirm-button-container { display: inline-flex !important; gap: 8px; margin: 0 !important; }
 ${s} .sa-button-container button, ${s} .divbutton { ${BTN} }
-${s} .divbutton { line-height: 30px !important; }
+${s} .divbutton { line-height: 30px !important; /* grid4-ok: 32px 버튼의 위아래 테두리 1px를 뺀 값 */ }
 ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
 ${s} button.confirm:hover, ${s} .divbutton:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
@@ -203,10 +203,10 @@ ${p} .swal2-html-container {
   margin: 0 !important; padding: 0 !important; text-align: left !important; color: ${C.text} !important;
   font: 14px/20px ${FONT} !important; overflow-wrap: anywhere;
 }
-${p} .swal2-input, ${p} .swal2-select, ${p} .swal2-textarea { margin: 12px 0 0 !important; padding: 0 10px !important; ${FIELD} }
+${p} .swal2-input, ${p} .swal2-select, ${p} .swal2-textarea { margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
 ${p} .swal2-input, ${p} .swal2-select { height: 32px !important; }
 ${p} .swal2-checkbox { margin: 12px 0 0 !important; justify-content: flex-start !important; background: none !important; font: 14px/20px ${FONT} !important; }
-${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: 6px; font: 13px/18px ${FONT} !important; }
+${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: 6px; font: 13px/20px ${FONT} !important; }
 ${p} .swal2-actions { flex-direction: row-reverse !important; justify-content: flex-start !important; gap: 8px; width: 100% !important; margin: 20px 0 0 !important; padding: 0 !important; }
 ${p} .swal2-actions button { ${BTN} }
 ${p} .swal2-confirm { ${PRIMARY} }
@@ -243,11 +243,11 @@ ${c} .modal-header .modal-title {
   font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
 }
 ${c} .modal-header .close {
-  order: 1; position: relative; float: none !important; flex: none; width: 28px; height: 28px; margin: 0 0 0 auto !important; padding: 0 !important;
+  order: 1; position: relative; float: none !important; flex: none; width: 24px; height: 24px; margin: 0 0 0 auto !important; padding: 0 !important;
   border-radius: 6px; font-size: 0 !important; color: transparent !important; opacity: 1 !important; text-shadow: none !important; background: none;
 }
 ${c} .modal-header .close:hover { background: ${C.accent} !important; }
-${c} .modal-header .close::before { content: ""; position: absolute; inset: 6px; background: ${C.muted}; ${mask(ICON.x)} }
+${c} .modal-header .close::before { content: ""; position: absolute; inset: 4px; background: ${C.muted}; ${mask(ICON.x)} }
 ${c} .modal-header .close > * { display: none !important; }
 ${c} .modal-body { font-family: ${FONT} !important; }
 ${c} .modal-footer {

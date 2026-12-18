@@ -29,7 +29,7 @@ export function FloatingBar({ bottom, onSpace, className, children, role = "stat
   }, [bottom, onSpace])
   return (
     <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3" style={{ bottom }}>
-      <div ref={ref} role={role} aria-label={label} className={cn("pointer-events-auto flex min-h-10 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border py-1 pr-1.5 pl-3", className)}>
+      <div ref={ref} role={role} aria-label={label} className={cn("pointer-events-auto flex min-h-10 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border py-1 pr-2 pl-3", className)}>
         {children}
       </div>
     </div>

@@ -135,7 +135,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
       {/* 1. 제목 줄 */}
       <div className="flex h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:h-10">
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-1.5" onClick={openDrawer}>
+          <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
           </Button>
           <h1 className="flex items-baseline gap-2 whitespace-nowrap">
@@ -346,7 +346,7 @@ function ActionButton({ action: a, primary }: { action: MirrorButton; primary: b
         <DropdownMenuTrigger asChild>
           <Button variant={variant} disabled={a.disabled}>
             {body}
-            <ChevronDown className="size-3.5 text-muted-foreground" />
+            <ChevronDown className="size-4 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">

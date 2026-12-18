@@ -169,6 +169,8 @@ ${sh} [data-whui-cloak] { visibility: hidden !important; }
 #${FRAME_ID} { display: none; }
 ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
 ${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }
+/* ERP의 body 최소 폭(1399px)을 풀어 좁은 창에서도 표가 창 안에 맞게 줄고 고정 열이 풀리게 한다. */
+${sh}[data-whui-frame="on"] body { min-width: 0 !important; }
 ${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view] {
   position: fixed !important; top: var(--whui-tab-height, 0px) !important; left: 64px !important; right: 0 !important; height: calc(100vh - var(--whui-tab-height, 0px)) !important; margin: 0 !important;
   overflow: hidden !important; visibility: hidden !important; pointer-events: none !important;
@@ -219,7 +221,7 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
     return (
       <div className="flex h-9 items-center gap-2 rounded-md border bg-muted px-3 text-muted-foreground">
         원래 ERP 표를 보고 있습니다.
-        <Button variant="outline" size="xs" className="ml-auto h-7 px-2.5" onClick={() => toggle(false)}>
+        <Button variant="outline" size="xs" className="ml-auto h-7 px-3" onClick={() => toggle(false)}>
           새 표로 보기
         </Button>
       </div>

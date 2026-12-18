@@ -10,11 +10,13 @@ export type MemoLauncher = {
   open: boolean
   /** 나에게 확인 요청된 메모 수 */
   count: number
+  /** 완료되지 않은 일반 메모 또는 주문 연결 대기 */
+  attention: boolean
   /** 서버 연결 문제 */
   alert: boolean
 }
 
-let state: MemoLauncher = { available: false, open: false, count: 0, alert: false }
+let state: MemoLauncher = { available: false, open: false, count: 0, attention:false, alert: false }
 const listeners = new Set<() => void>()
 
 export function setMemoLauncher(next: Partial<MemoLauncher>) {

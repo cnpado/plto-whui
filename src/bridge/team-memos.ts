@@ -6,9 +6,10 @@ type Receipt = { uniq: string; number: string; by: string; at: number }
 export type Settings = { name: string; phone: string; compare: boolean; auto: boolean }
 export type Note = Settings & {
   id: string; version: number; created: number; updated: number; messages: Message[]
+  completed?: {by:string; at:number; author?:string}
   pending?: Receipt; link?: Receipt
 }
-export type Feed = { messageActions?: boolean; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
+export type Feed = { completionActions?: boolean; messageActions?: boolean; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
@@ -69,7 +70,7 @@ export function samePhone(order: Order, phone: string) {
 }
 
 export function automaticOrder(note: Note, orders: Order[]) {
-  if (!note.compare || !note.auto || note.pending || note.link) return
+  if (note.completed || !note.compare || !note.auto || note.pending || note.link) return
   const matches = orders.filter(e => samePhone(e, note.phone))
   if (matches.length !== 1) return
   const e = matches[0]

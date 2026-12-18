@@ -171,7 +171,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
           <div className="fixed inset-0 left-16 z-[1029]" onPointerDown={() => setDrawer(null)} />
           <aside
             aria-label={shown.title}
-            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[233px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
+            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[232px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
           >
             <Button variant="ghost" size="icon-xs"
               aria-label="메뉴 닫기"
@@ -201,7 +201,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
                         {it.badge && it.badge !== "0" && (
-                          <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
+                          <span className="rounded-full bg-brand px-2 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
                         )}
                       </ListButton>
                     {it.state && <PinButton tabs={tabs} id={it.state} label={it.label} />}
@@ -210,7 +210,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                 })}
               </ul>
             </div>
-            <div className="flex flex-col gap-0.5 border-t border-sidebar-border pt-3">
+            <div className="flex flex-col gap-1 border-t border-sidebar-border pt-3">
               {ACCOUNT.map(({ testId, label, icon: I }) => {
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null
@@ -221,7 +221,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                       setDrawer(null)
                       el.click()
                     }}
-                    className="py-1.5 has-[>svg]:px-3"
+                    className="py-2 has-[>svg]:px-3"
                   >
                     <I className="size-4" /> {label}
                   </ListButton>
@@ -232,7 +232,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                   setDrawer(null)
                   onTurnOff()
                 }}
-                className="mt-1 py-1.5 text-sidebar-muted-foreground has-[>svg]:px-3"
+                className="mt-1 py-2 text-sidebar-muted-foreground has-[>svg]:px-3"
               >
                 <Undo2 className="size-4" /> 원래 ERP 화면으로 보기
               </ListButton>
@@ -297,7 +297,7 @@ function UpdateRailItem() {
         }}>
         <ArrowUpCircle className="size-5 shrink-0" strokeWidth={1.75} />
         <span className="text-label font-semibold whitespace-nowrap">{applying ? "적용 중" : "업데이트"}</span>
-        <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-brand" aria-label="새 버전 있음" />
+        <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" aria-label="새 버전 있음" />
       </RailButton>
     </li>
   )
@@ -308,7 +308,7 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-[1030] rounded-full bg-sidebar px-3 py-1.5 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-[1030] rounded-full bg-sidebar px-3 py-2 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
     >
       <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
     </Button>
@@ -351,7 +351,7 @@ function HelpMenu() {
           <RailButton title="도움말" round active={open}>
             <CircleHelp className="size-5 shrink-0" strokeWidth={1.75} />
             <span className="text-label font-semibold whitespace-nowrap">도움말</span>
-            {unread && <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-brand" aria-label="읽지 않은 채팅" />}
+            {unread && <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" aria-label="읽지 않은 채팅" />}
           </RailButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end" sideOffset={8} className="min-w-52">
@@ -365,7 +365,7 @@ function HelpMenu() {
                   <span>{it.label}</span>
                   {it.sub && <span className="text-caption text-muted-foreground tabular-nums select-text">{it.sub}</span>}
                 </span>
-                {it.badge && <span className="rounded-full bg-brand px-1.5 text-caption text-brand-foreground tabular-nums">{it.badge}</span>}
+                {it.badge && <span className="rounded-full bg-brand px-2 text-caption text-brand-foreground tabular-nums">{it.badge}</span>}
               </DropdownMenuItem>
             )
           })}

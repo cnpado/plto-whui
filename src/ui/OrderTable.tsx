@@ -39,7 +39,7 @@ import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 
-const ROW_H = 34
+const ROW_H = 36
 const EXTRA_H = 80
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
@@ -65,9 +65,9 @@ function SortableHeader({ erp, label, onSort, onHeaderKey }: {
     >
       <span className="truncate">{label}</span>
       {erp.sort === "asc" ? (
-        <ArrowUp className="size-3.5 shrink-0 text-brand" />
+        <ArrowUp className="size-4 shrink-0 text-brand" />
       ) : erp.sort === "desc" ? (
-        <ArrowDown className="size-3.5 shrink-0 text-brand" />
+        <ArrowDown className="size-4 shrink-0 text-brand" />
       ) : (
         <ChevronsUpDown className="size-3 shrink-0 text-subtle-foreground" />
       )}
@@ -143,7 +143,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   const { grid, dragKey, dropHint } = ctx
   const isDragging = !!erp && dragKey === erp.key
   const hint = erp && dropHint?.key === erp.key ? dropHint.side : null
-  const canDrop = !!erp && (ctx.shared || !pinned) && !!dragKey && dragKey !== erp.key
+  const canDrop = !!erp && (ctx.shared || !erp.pinned) && !!dragKey && dragKey !== erp.key
 
   // ---- 폭 조절: 오른쪽 경계를 끈다. 끄는 동안은 화면에만, 손을 떼면 ERP에 저장한다.
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -231,7 +231,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       className={cn(
         "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
         pinned && "z-30",
-        (isSelect || isBundle || isMemo) && "px-0.5",
+        (isSelect || isBundle || isMemo) && "px-1",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
@@ -242,11 +242,11 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         erp?.align === "right" && "text-right",
       )}
     >
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
       <div className="min-w-0 flex-1">
       {isMemo ? (
         <span title="메모 · 빨강은 미완료, 노랑은 모두 완료" role="img" aria-label={ctx.grid.isOrderList ? "주문 메모" : "상품 메모"}>
-          <StickyNote className="mx-auto size-3.5" />
+          <StickyNote className="mx-auto size-4" />
         </span>
       ) : isBundle ? (
         ctx.bundles && <Button variant="ghost" size="icon-xs"
@@ -357,7 +357,7 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
           onDoubleClick={(e) => e.stopPropagation()}
           className="relative z-10 bg-[var(--row-bg)]"
         >
-          <Unlink className="size-3.5" />
+          <Unlink className="size-4" />
         </CellIconButton>
       )}
     </div>
@@ -403,7 +403,7 @@ function DataCell({
     <div
       title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
       className={cn(
-        "flex h-7 items-center rounded px-1.5",
+        "flex h-7 items-center rounded px-1",
         seller && "relative group/seller",
         // 고칠 수 있는 칸의 hover 면: 행 바탕(흰 줄·띠 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
         editable && "hover:bg-[var(--cell-hover)]",
@@ -553,14 +553,14 @@ export function OrderTable({
   const [viewport, setViewport] = useState(0)
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el || !layout.active) return
+    if (!el) return
     const observe = new ResizeObserver(() => setViewport(el.clientWidth))
     observe.observe(el)
     return () => observe.disconnect()
-  }, [layout.active])
+  }, [])
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
-  const fixed = layout.active ? fitPinned(shownColumns, viewport, widthOverride) : shownColumns.filter(c => c.pinned).map(c => c.key)
+  const fixed = fitPinned(shownColumns, viewport, widthOverride)
   const pinned = [SELECT_ID, ...(grid.isOrderList || hasTree ? [BUNDLE_ID, MEMO_ID] : product ? [MEMO_ID] : []), ...fixed]
 
   useEffect(() => {
@@ -1176,7 +1176,7 @@ export function OrderTable({
                         style={pinStyle(cell.column)}
                         className={cn(
                           // 줄 사이 선 없이 띠(zebra)로만 나눈다.
-                          "h-[34px] overflow-hidden bg-[var(--row-bg)] px-0.5 py-0",
+                          "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           // 상세 패널에 띄운 줄: 맨 앞 칸 왼쪽 3px brand 막대
                           activeMark && "shadow-[inset_3px_0_0_var(--color-brand)]",
@@ -1220,7 +1220,7 @@ export function OrderTable({
                           <BundleLink grid={grid} row={erpRow} pos={link} focused={focused} />
                         ) : isBundle ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
-                            {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+9px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
+                            {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+8px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
                             {bundle && <ExpandButton expanded={opened} aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
                               onClick={e => {
                                 e.stopPropagation()
@@ -1380,7 +1380,7 @@ export function OrderTable({
       )}
 
       {/* 아래: 페이지 */}
-      <div className="@container relative flex h-11 shrink-0 items-center gap-0.5 border-t px-3 text-muted-foreground">
+      <div className="@container relative flex h-11 shrink-0 items-center gap-1 border-t px-3 text-muted-foreground">
         <Button variant="ghost" size="icon-sm" aria-label="첫 페이지" disabled={snap.page <= 1} onClick={() => grid.seek(1)}>
           <ChevronsLeft />
         </Button>

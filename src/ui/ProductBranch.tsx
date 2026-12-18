@@ -9,7 +9,7 @@ export function ProductToggle({ branch, closed, toggle }: {
 }) {
   if (!branch.count) return null
   const label = "쇼핑몰 상품 " + branch.count + "개 " + (closed ? "펼치기" : "접기")
-  return <div className="relative flex h-[34px] items-center justify-center">
+  return <div className="relative flex h-9 items-center justify-center">
     {branch.head ? <>
       <ExpandButton title={label} aria-label={label} expanded={!closed} onClick={toggle} />
       {!closed && <span className="absolute bottom-0 left-1/2 h-2 w-px bg-subtle-foreground" />}

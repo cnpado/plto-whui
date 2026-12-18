@@ -66,7 +66,7 @@ export function SellerCenter({ onOpen }: { onOpen: () => void }) {
           const group = matches.filter(item => stars.includes(item.key) === starred)
           if (!group.length) return null
           return <section key={String(starred)}>
-            <h3 className="px-2 py-1.5 text-label font-medium text-muted-foreground">{starred ? "즐겨찾기" : "전체 쇼핑몰"}</h3>
+            <h3 className="px-2 py-2 text-label font-medium text-muted-foreground">{starred ? "즐겨찾기" : "전체 쇼핑몰"}</h3>
             {group.map((item, index) => {
               const label = [item.name, item.id, item.nick].filter(Boolean).join(" · ")
               return <div key={item.key + ":" + index} className="flex items-center gap-1 rounded-md hover:bg-accent">
@@ -87,7 +87,7 @@ export function SellerCenter({ onOpen }: { onOpen: () => void }) {
                     </span>
                     <span className="block truncate text-label font-normal text-muted-foreground">{item.id}</span>
                   </span>
-                  <ExternalLink className="size-3.5 text-muted-foreground" />
+                  <ExternalLink className="size-4 text-muted-foreground" />
                 </Button>
               </div>
             })}

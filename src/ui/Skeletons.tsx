@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { openDrawer } from "@/ui/shell/Shell"
 
 export function Bar({ w, className }: { w?: number; className?: string }) {
-  return <span className={cn("block h-3.5 shrink-0 animate-pulse rounded bg-muted", className)} style={w ? { width: w } : undefined} />
+  return <span className={cn("block h-4 shrink-0 animate-pulse rounded bg-muted", className)} style={w ? { width: w } : undefined} />
 }
 
 /** 컨트롤 자리(버튼·입력칸, 32px). */
@@ -24,7 +24,7 @@ export function HeaderSkeleton({ title, tabs = false }: { title: string; tabs?: 
     <div className="bg-background text-foreground" aria-busy="true">
       <div className="flex h-12 items-center justify-between gap-4 px-5">
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-1.5" onClick={openDrawer}>
+          <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
           </Button>
           <h1 className="text-title font-semibold whitespace-nowrap">{title}</h1>
@@ -69,12 +69,12 @@ export function HeaderSkeleton({ title, tabs = false }: { title: string; tabs?: 
 /** 열마다 다른 폭(실제 표처럼 보이게). */
 const COLS = [64, 40, 120, 88, 88, 110, 72, 220, 120, 56, 160]
 
-/** 표 본문 행 자리표시(행 높이 34px, 실제 표와 같음). */
+/** 표 본문 행 자리표시(행 높이 36px, 실제 표와 같음). */
 export function SkeletonRows({ count = 24 }: { count?: number }) {
   return (
     <div aria-busy="true" aria-label="불러오는 중">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex h-[34px] items-center gap-6 border-b border-border/60 px-3">
+        <div key={i} className="flex h-9 items-center gap-6 border-b border-border/60 px-3">
           <Bar w={16} />
           {COLS.map((w, j) => (
             <Bar key={j} w={Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10))} />

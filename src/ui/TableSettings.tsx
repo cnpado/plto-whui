@@ -21,7 +21,7 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   return (
     <span
       className={cn(
-        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-1.5 text-label font-semibold text-danger-fg tabular-nums",
+        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-2 text-label font-semibold text-danger-fg tabular-nums",
         className,
       )}
     >
@@ -42,7 +42,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
   const rows = groups.flatMap((group) =>
     group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       <p className="text-caption text-muted-foreground">{title}</p>
       {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
@@ -53,7 +53,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
             onDone()
             r.el.click()
           }}
-          className="-mx-1.5 h-8 py-0 has-[>svg]:px-1.5"
+          className="-mx-2 h-8 py-0 has-[>svg]:px-2"
         >
           <I className="size-4 text-muted-foreground" />
           <span className="flex-1">{r.label}</span>
@@ -134,7 +134,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
             </label>
             <div className={cn("ml-6 flex flex-wrap items-center gap-1", !s.shipOn && "pointer-events-none opacity-50")}>
               {s.shipMethods.map((m) => (
-                <span key={m} className="inline-flex h-6 items-center gap-0.5 rounded bg-field pr-0.5 pl-2 text-label">
+                <span key={m} className="inline-flex h-6 items-center gap-1 rounded bg-field pr-1 pl-2 text-label">
                   {m}
                   <Button
                     variant="ghost"

@@ -48,7 +48,7 @@ export function StatusField({ label, options, multiple }: { label: string; optio
           {alert && (
             <span className={cn("flex shrink-0 items-center gap-1 text-label font-semibold tabular-nums", alert.tone && toneText[alert.tone])}
               title={alerts.map((o) => `${o.label} ${formatCount(o.count ?? "")}`).join(" · ")}>
-              <span className={cn("size-1.5 rounded-full", alert.tone && toneDot[alert.tone])} aria-hidden />
+              <span className={cn("size-2 rounded-full", alert.tone && toneDot[alert.tone])} aria-hidden />
               {alert.label} {formatCount(alert.count ?? "")}
               {alerts.length > 1 && <span className="font-normal text-muted-foreground">외 {alerts.length - 1}</span>}
             </span>
@@ -70,7 +70,7 @@ export function StatusField({ label, options, multiple }: { label: string; optio
             {multiple ? (
               <span className={cn("grid size-4 shrink-0 place-content-center rounded-[4px] border border-input",
                 o.active && "border-primary bg-primary text-primary-foreground")} aria-hidden>
-                {o.active && <Check className="size-3.5" />}
+                {o.active && <Check className="size-4" />}
               </span>
             ) : (
               <Check className={cn("size-4", !o.active && "invisible")} aria-hidden />

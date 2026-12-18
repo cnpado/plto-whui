@@ -22,8 +22,8 @@ function Checkbox({
         className="grid place-content-center text-current transition-none"
       >
         {/* 일부만 고른 상태(indeterminate)는 ✓ 대신 −로 보인다. */}
-        <CheckIcon className="size-3.5 group-data-[state=indeterminate]/cb:hidden" />
-        <MinusIcon className="hidden size-3.5 group-data-[state=indeterminate]/cb:block" />
+        <CheckIcon className="size-3 group-data-[state=indeterminate]/cb:hidden" />
+        <MinusIcon className="hidden size-3 group-data-[state=indeterminate]/cb:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )

@@ -6,7 +6,7 @@ import { toneBadge } from "./tone"
 import { cn } from "@/lib/utils"
 
 export function StatusBadge({tone,children,className}:{tone:Tone; children:ReactNode; className?:string}) {
-  return <Badge variant="secondary" className={cn("h-5 rounded px-1.5 text-caption font-medium",toneBadge[tone ?? "muted"],className)}>
+  return <Badge variant="secondary" className={cn("h-5 rounded px-2 text-caption font-medium",toneBadge[tone ?? "muted"],className)}>
     {children}
   </Badge>
 }

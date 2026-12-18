@@ -16,7 +16,7 @@ export function CorpChip({ corp, className }: { corp: string; className?: string
     <span
       title={`법인 ${corp}`}
       className={cn(
-        "inline-flex h-5 max-w-40 shrink-0 items-center truncate rounded px-1.5 align-[1px] text-caption font-medium",
+        "inline-flex h-5 max-w-40 shrink-0 items-center truncate rounded px-2 align-[1px] text-caption font-medium",
         TONE[corpTone(corp, knownCorps())],
         className,
       )}

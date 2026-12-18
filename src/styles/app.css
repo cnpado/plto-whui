@@ -130,7 +130,7 @@
   --text-label: 12px; /* 레일 글자, 작은 버튼, 표 머리칸 */
   --text-label--line-height: 16px;
   --text-table: 13px; /* 표 본문, 상세 패널 값 */
-  --text-table--line-height: 18px;
+  --text-table--line-height: 20px;
   --text-body: 14px; /* 입력칸·버튼·메뉴 */
   --text-body--line-height: 20px;
   --text-body--letter-spacing: -0.01em;

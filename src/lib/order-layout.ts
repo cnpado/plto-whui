@@ -46,15 +46,16 @@ export function visible(c: ErpColumn, layout: Layout, base = defaults) {
     (base.fixed.includes(c.key) || base.free.includes(c.key) || !c.nativeHidden)
 }
 
-// 가로 스크롤이 필요할 때만 상품명 한 열 정도의 공간을 남긴다.
+// 가로 스크롤이 필요하면 고정 영역은 표 폭의 절반까지만 쓴다. 좁은 화면에서는 스크롤 영역을 최소 320px 남긴다.
+// 넘치는 고정 열은 화면에서만 풀고, 저장한 설정은 바꾸지 않는다.
 export function fitPinned(columns: ErpColumn[], width: number, resizing: Record<string, number> = {}) {
   let room = width - 92 // 선택, 합포장, 메모
   const size = (c: ErpColumn) => resizing[c.key] ?? c.width
-  const reserve = columns.reduce((sum, c) => sum + size(c), 0) > room ? 320 : 0
+  const reserve = columns.reduce((sum, c) => sum + size(c), 0) > room ? Math.max(320, width / 2) : 0
   const ids: string[] = []
-  for (const c of columns) {
+  for (const c of columns.filter(c => c.pinned)) {
     room -= size(c)
-    if (!c.pinned || room < reserve) break
+    if (room < reserve) break
     ids.push(c.key)
   }
   return ids

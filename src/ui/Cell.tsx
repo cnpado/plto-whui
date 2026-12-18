@@ -222,7 +222,7 @@ function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedCon
     <strong className="block break-all">{item.name}</strong>
     {parts ? <div className="flex gap-3">
       {(["header","footer"] as const).map(key=><span key={key} className="inline-flex items-center gap-1">
-        <span className={cn("size-1.5 rounded-full",parts[key] ? toneDot.success : "bg-border")}/>
+        <span className={cn("size-2 rounded-full",parts[key] ? toneDot.success : "bg-border")}/>
         {key === "header" ? "머리말" : "꼬리말"} {parts[key] ? "있음" : "없음"}
       </span>)}
     </div> : <span className="text-caption text-muted-foreground">{parts === null ? "구성 확인 불가" : "구성 확인 중…"}</span>}
@@ -236,7 +236,7 @@ export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: E
     if (row.entity.shop_cd === "Z000") return null
     const items = appliedContent(row.entity)
     if (!items.length) return <span className="text-caption text-subtle-foreground">미지정</span>
-    return <span className="flex items-center gap-1.5">
+    return <span className="flex items-center gap-2">
       {items.map(item=>{
         const expr = Number.isSafeInteger(item.no) && item.no > 0 ? `grid.appScope.addcontentRule(${item.no})` : ""
         const link = expr && tpl?.includes(`ng-click="${expr}"`)
