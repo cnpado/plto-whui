@@ -6,7 +6,5 @@
   "cert": "C:/PlayautoMemo/tls/apps.khplaza.co.kr-chain.pem",
   "key": "C:/PlayautoMemo/tls/apps.khplaza.co.kr-key.pem",
   "database": "C:/PlayautoMemo/data/team.sqlite",
-  "users": {
-    "1042:1": { "id": "admin", "hash": "관리자의 hash로 교체", "admin": true }
-  }
+  "company": "1042"
 }

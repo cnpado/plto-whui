@@ -3,13 +3,14 @@ import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { memoIdentity } from "@/bridge/erp-shell"
-import { request, type Session } from "@/bridge/team-memos"
+import { request, SessionExpired, type Session } from "@/bridge/team-memos"
 import type { FallbackEvent } from "@/lib/fallback-log"
 
 type System = {
+  local:boolean; rolesOnly?:boolean
   uptime: number; pending: number; version: string; backup?: string
   update: null | {state: string; available: string|null; checked: number|null}
-  staff: {account:string; id:string; login?:string; name?:string; last?:number; admin:boolean; disabled:boolean}[]
+  staff: {account:string; id:string; login?:string; name?:string; last?:number; admin:boolean; legacy:boolean; protected:boolean; disabled:boolean}[]
   fallbacks?: (FallbackEvent & {at:number; who:string})[]
 }
 const Access = createContext<{session?: Session; set:(session?:Session)=>void}>({set:()=>{}})
@@ -23,7 +24,11 @@ export function useAdminSession(session?:Session) {
 }
 export function useAdmin() {
   const {session} = useContext(Access)
-  return session && memoIdentity()?.account === session.account ? session : undefined
+  return session && matches(session) ? session : undefined
+}
+function matches(session:Session) {
+  const current = memoIdentity()
+  return current?.account === session.account && current.login === session.profile?.login
 }
 
 const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트","원래 화면 전환"]
@@ -36,28 +41,33 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   const [message, tell] = useState("")
   const [target, account] = useState("")
   const [id, name] = useState("")
-  const [key, setKey] = useState("")
   const [confirm, ask] = useState<{op:string;target:string;text:string}>()
   const locked = useRef(false)
   async function run(op="status", employee="", version?:string) {
-    if (locked.current || memoIdentity()?.account !== session.account) return
+    if (locked.current || !matches(session)) return
     locked.current = true
     wait(true)
     tell("")
     ask(undefined)
     try {
-      const result = await request<System>({...session,key:key.trim()}, "admin."+op, {target:employee,id,version})
+      const login = data?.staff.find(u=>u.account===employee)?.login
+      const result = await request<System>(session, "admin."+op, {target:employee,id,version,login})
+      if (!matches(session)) return
+      if (result.rolesOnly) select(1)
+      if (op==="grant" || op==="revoke") tell((login || employee)+" 계정의 관리자 권한을 "+(op==="grant"?"지정":"해제")+"했습니다.")
       display(result)
       account("")
       if (op==="backup") tell("백업을 저장했습니다.")
       if (op==="check" || op==="apply") tell("요청을 보냈습니다. 잠시 후 새로고침하세요.")
     } catch (err) {
+      if (err instanceof SessionExpired) display(undefined)
       tell(err instanceof Error ? err.message : "연결을 확인하세요.")
     } finally { locked.current=false; wait(false) }
   }
   useEffect(()=>{
     const node = dialog.current!
     node.showModal()
+    void run()
     return ()=>node.close()
   },[session])
   return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
@@ -68,19 +78,15 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       {data && <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
       <Button variant="ghost" size="icon-sm" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
     </div>
-    {data && <div className="flex gap-2 border-b px-5">
+    {data && !data.rolesOnly && <div className="flex gap-2 overflow-x-auto border-b px-5">
       {labels.map((label,i)=><Button key={label} disabled={busy} variant="ghost"
         className="h-10 rounded-none border-b-2 border-transparent aria-current:border-foreground"
         aria-current={page===i ? "page":undefined} onClick={()=>{select(i);ask(undefined);tell("")}}>{label}</Button>)}
     </div>}
     <div className="max-h-[65vh] min-h-56 space-y-4 overflow-auto p-5">
       {message && <p role="status" className="rounded-md bg-muted p-3">{message}</p>}
-      {!data ? <form className="space-y-3" onSubmit={e=>{e.preventDefault();void run()}}>
-        <label className="block">관리자 연결 키
-          <Input className="mt-2" autoComplete="off" type="password" value={key} onChange={e=>setKey(e.target.value)}/>
-        </label>
-        <Button type="submit" disabled={busy || !key.trim()}>관리자 인증</Button>
-      </form> : page===0 ? <>
+      {!data ? busy ? <p role="status">관리 권한을 확인하고 있습니다…</p> :
+        <Button onClick={()=>run()}>다시 연결</Button> : page===0 ? <>
         <strong>공동 메모 서버 · {new URL(session.url).host}</strong>
         <dl className="grid grid-cols-2 gap-3">
           <dt>실행 버전</dt><dd>{data.version}</dd>
@@ -89,25 +95,39 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
           <dt>주문 접수 확인 필요</dt><dd>{data.pending}건</dd>
         </dl>
       </> : page===1 ? <>
+        {data.rolesOnly && <strong>직원 및 권한</strong>}
+        <p className="text-muted-foreground">{data.local
+          ? "서버 PC에서 관리자를 지정하면 해당 계정은 사내 어느 PC에서든 시스템을 관리할 수 있습니다."
+          : "관리자 지정과 해제는 메모 서버 PC에서 할 수 있습니다."}</p>
         {target && <div className="flex gap-2">
           <Input aria-label="멘션 표시 이름" value={id} onChange={e=>name(e.target.value)} maxLength={32}/>
           <Button variant="outline" onClick={()=>account("")}>취소</Button>
           <Button disabled={busy || !id.trim()} onClick={()=>run("rename",target)}>저장</Button>
         </div>}
-        {confirm && <div className="flex items-center gap-2 rounded-md bg-muted p-3">
-          <span className="flex-1">{confirm.text}</span>
-          <Button variant="outline" onClick={()=>ask(undefined)}>취소</Button>
-          <Button onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
-        </div>}
-        <div className="divide-y">{data.staff.map(u=><div className="flex items-center gap-2 py-2" key={u.account}>
-          <div className="min-w-0 flex-1">
-            <strong className="block truncate">@{u.id} · {u.name} {u.login ?? u.account}</strong>
-            <span className="text-label text-muted-foreground">최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
+        <div className="divide-y">{data.staff.map(u=><div className="space-y-2 py-3" key={u.account}>
+          <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-44 flex-1">
+            <strong className="block break-all">@{u.id} · {u.login ?? u.account}{u.account===session.account && " (나)"}</strong>
+            <span className="text-label text-muted-foreground">{u.name} · 최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
           </div>
-          {u.admin ? "관리자" : <>
+          {u.admin && <strong className="text-primary">관리자</strong>}
+          {u.legacy && <span>기존 키 사용</span>}
+          {data.local && <>
+            {!u.admin && <Button size="sm" variant="outline" disabled={busy || u.disabled || !u.login}
+              onClick={()=>{account("");ask({op:"grant",target:u.account,text:(u.login+" 계정에 직원 관리, 백업, 서버 업데이트 권한을 줄까요?"+(u.legacy?" 기존 키는 만료됩니다.":""))})}}>관리자 지정</Button>}
+            {(u.admin || u.legacy) && <Button size="sm" variant="outline" disabled={busy}
+              onClick={()=>{account("");ask({op:"revoke",target:u.account,text:(u.login || u.account)+" 계정의 관리자 권한을 해제할까요?"})}}>권한 해제</Button>}
+          </>}
+          {!data.rolesOnly && !u.admin && !u.protected && <>
             <Button size="sm" variant="outline" disabled={busy || !u.login} onClick={()=>{account(u.account);name(u.id);ask(undefined)}}>표시 이름</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={()=>ask({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
           </>}
+          </div>
+          {confirm?.target===u.account && <div className="flex items-center gap-2 rounded-md bg-muted p-3">
+            <span className="flex-1">{confirm.text}</span>
+            <Button variant="outline" onClick={()=>ask(undefined)}>취소</Button>
+            <Button disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
+          </div>}
         </div>)}</div>
       </> : page===2 ? <>
         <p>최근 백업　{data.backup ? time(Number(data.backup.slice(5,18))) : "아직 없음"}</p>
