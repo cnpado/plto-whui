@@ -16,6 +16,7 @@ test("새 화면 밖을 누르면 남기지 않는다", () => {
 test("버튼은 aria-label을 먼저, 없으면 글자를 남긴다", () => {
   assert.equal(actionLabel([el("SPAN"), el("BUTTON", { "aria-label": "새로고침" }, "x"), table]), "새로고침")
   assert.equal(actionLabel([el("DIV", { role: "menuitem" }, "  송장   출력 "), table]), "송장 출력")
+  assert.equal(actionLabel([el("BUTTON", {}, "원래 표"), el("DIV", { id: "whui-frame" })]), "원래 표")
 })
 
 test("표 행과 개인 정보 영역은 내용 대신 자리 이름만 남긴다", () => {

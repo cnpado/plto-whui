@@ -51,7 +51,7 @@ type Node = { tagName?: string; id?: string; classList?: { contains(c: string): 
 /** 누른 곳(composedPath)을 기록할 이름으로. 새 화면 밖이면 null. */
 export function actionLabel(path: readonly unknown[]): string | null {
   const nodes = path.filter((n): n is Node => !!n && typeof (n as Node).getAttribute === "function")
-  const ours = nodes.some((n) => n.id === "whui-shell" || n.classList?.contains("whui-table-host") || n.classList?.contains("whui-page-header"))
+  const ours = nodes.some((n) => n.id === "whui-shell" || n.id === "whui-frame" || n.classList?.contains("whui-table-host") || n.classList?.contains("whui-page-header"))
   if (!ours) return null
   // 표 행과 개인 정보가 보이는 영역은 내용 대신 자리 이름만.
   if (nodes.some((n) => n.tagName === "TR" || n.getAttribute!("role") === "row" || n.getAttribute!("role") === "gridcell")) return "표"
