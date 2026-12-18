@@ -147,7 +147,7 @@ export function createStore(path, users, releases) {
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
-    if (op === "list") return { messageActions:true, me:by, staff, names, logins, notes:all(), admin:user.admin === true }
+    if (op === "list") return { completionActions:true, messageActions:true, me:by, staff, names, logins, notes:all(), admin:user.admin === true }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
@@ -156,7 +156,12 @@ export function createStore(path, users, releases) {
       for (const m of note.messages) if (m.to.includes(by) && req.through >= m.seq && !m.seen.includes(by)) m.seen.push(by)
     } else {
       check(op === "create" || note.version === req.version, "다른 직원이 먼저 변경했습니다. 새로고침 후 확인해 주세요.")
-      if (op === "release") {
+      if (op === "complete" || op === "reopen") {
+        check(!note.link && !note.pending && !note.auto, "일반 메모만 완료할 수 있습니다.")
+        check(Boolean(note.completed) === (op === "reopen"), "메모 상태를 다시 확인해 주세요.")
+        if (op === "complete") note.completed = {by,at:now,author:names[by]}
+        else delete note.completed
+      } else if (op === "release") {
         check(note.pending?.by === by && req.uniq === note.pending.uniq)
         delete note.pending
         note.auto = false
@@ -166,6 +171,7 @@ export function createStore(path, users, releases) {
         delete note.pending
       } else {
         check(!note.pending && !note.link, "이미 주문 접수가 진행되었어요.")
+        if (note.completed) check(op === "editMessage" || op === "deleteMessage", "먼저 완료를 취소해 주세요.")
         if (op === "create" || op === "settings") {
           note.name = field(req.name, 60)
           note.phone = field(req.phone, 24).replace(/[\s()-]/g, "")
@@ -199,7 +205,7 @@ export function createStore(path, users, releases) {
         } else if (op === "claim") {
           const uniq = field(req.uniq, 30)
           check(/^[1-9]\d*$/.test(uniq))
-          if (req.auto) check(note.auto && all().filter(n => n.compare && !n.link && n.phone === note.phone).length === 1,
+          if (req.auto) check(note.auto && all().filter(n => n.compare && !n.completed && !n.link && n.phone === note.phone).length === 1,
             "같은 번호의 메모가 여러 건입니다. 직접 연결해 주세요.")
           note.pending = { uniq, number: field(req.number, 128), by, at: now }
         } else check(op === "settings")

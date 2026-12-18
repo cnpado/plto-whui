@@ -80,6 +80,17 @@ export function readVersion({note,log}:TimelineEntry) {
   return last ? last.seq + ":" + last.at + (note?.messages.map(m=>m.editedAt ? ":"+m.seq+"-"+m.editedAt : "").join("") ?? "") : log?.modified || log?.id || ""
 }
 
+export type MemoTab = "일반" | "주문" | "상품"
+
+export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
+  if (log?.kind === "상품") return "상품"
+  return log?.kind === "주문" || note?.link || note?.pending || note?.auto ? "주문" : "일반"
+}
+
+export function archived({note}:TimelineEntry,me:string) {
+  return !!note?.completed && !requested(note,me)
+}
+
 export function memoTimeline(notes: Note[], logs: LogMemo[], me = "") {
   const items = new Map<string,TimelineEntry>()
   for (const note of notes) items.set(note.id, {id:note.id, time:note.updated, note})
@@ -90,7 +101,7 @@ export function memoTimeline(notes: Note[], logs: LogMemo[], me = "") {
       item.time = log.time || item.time
     } else items.set(log.id, { id:log.id, time:log.time, log })
   }
-  const priority = ({note}:TimelineEntry) => Number(!!note && requested(note,me))
+  const priority = ({note}:TimelineEntry) => note && requested(note,me) ? 2 : note?.completed ? -1 : !note?.link && (note?.pending || note?.auto) ? 1 : 0
   return [...items.values()].sort((a,b)=>priority(b)-priority(a) || b.time-a.time)
 }
 

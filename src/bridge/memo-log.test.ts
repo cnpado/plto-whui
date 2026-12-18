@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { logMemo, memoTimeline, readVersion } from "./memo-log"
+import { archived, memoTab, logMemo, memoTimeline, readVersion } from "./memo-log"
 import type { Note } from "./team-memos"
 
 const id = "d5c24c9d-e3de-4b60-a44d-b9a6a6be8432"
@@ -39,4 +39,17 @@ test("내 확인 요청은 읽어도 상단에 남고 확인 후 최신순으로
   assert.equal(readVersion(list()[1]),version)
   ask.messages.push({...message,seq:2})
   assert.equal(readVersion(list()[1]) === version,false)
+})
+
+test("자동 연결 대기만 주문 상단에 두고 완료된 일반 메모의 미확인 멘션은 접지 않는다",()=>{
+  const free = {...note,id:"free",link:undefined,compare:true}
+  const waiting = {...free,id:"auto",auto:true,updated:1}
+  const done = {...free,id:"done",completed:{by:"A",at:3},updated:3}
+  const ask = {...done,id:"ask",messages:[{at:1,seq:1,by:"A",to:["B"],seen:[],text:"@B"}]}
+  const list = memoTimeline([free,waiting,done,ask,note],[receipt],"B")
+  assert.deepEqual(list.filter(e=>memoTab(e)==="주문").map(e=>e.id),["auto",id])
+  assert.deepEqual(list.filter(e=>memoTab(e)==="일반" && !archived(e,"B")).map(e=>e.id),["ask","free"])
+  assert.equal(archived(list[0],"A"),true)
+  assert.equal(memoTab({note:{...free,pending:note.link}}),"주문")
+  assert.equal(memoTab({log:logMemo({memo_type:"prod"})}),"상품")
 })
