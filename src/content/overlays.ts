@@ -14,7 +14,7 @@
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
  */
 
-const FONT = `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
+const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
 
 const C = {
   background: "#fff",

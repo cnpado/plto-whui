@@ -17,7 +17,7 @@
 
 ## 라이선스
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). 비상업 목적으로만 쓰고 고치고 나눌 수 있습니다. 함께 묶인 라이브러리와 글꼴(Pretendard, SIL OFL)은 각자의 라이선스를 따릅니다.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). 비상업 목적으로만 쓰고 고치고 나눌 수 있습니다. 함께 묶인 라이브러리와 글꼴(Asta Sans, SIL OFL)은 각자의 라이선스를 따릅니다.
 
 ## 새 화면 틀 (모든 ERP 화면)
 
@@ -37,7 +37,7 @@ ERP 위쪽 헤더, 왼쪽 메뉴, 크롬 탭 줄, 맨 위 띠 배너(`.top-banne
 - 메뉴가 아직 없거나 오류가 나면 틀을 띄우지 않고 ERP 화면을 그대로 둡니다(`<html data-whui-shell="on">`일 때만 숨김 CSS가 적용됨).
 - 디자인에 없던 것: 레일의 「결제」, 드로어 아래 계정 항목, 도구 버튼. ERP 헤더의 알림·빠른 검색·AI 채팅 진입점은 지금 숨겨져 있습니다.
 
-색·글자(Pretendard)·크기 규칙은 [docs/design-tokens.md](docs/design-tokens.md)에 있습니다. 화면 코드는 역할 토큰만 쓰고 `npm run lint:tokens`로 검사합니다.
+색·글자(Asta Sans)·크기 규칙은 [docs/design-tokens.md](docs/design-tokens.md)에 있습니다. 화면 코드는 역할 토큰만 쓰고 `npm run lint:tokens`로 검사합니다.
 
 이전 CSS 리스킨(P0/P1/B2)은 `main` 브랜치에 있습니다. 이 브랜치(`ux-overhaul`)는 빈 상태에서 새로 시작했습니다.
 
@@ -233,7 +233,7 @@ src/ui/shell/Shell.tsx    왼쪽 레일, ☰ 메뉴(드로어)
 src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
 src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
 src/styles/app.css        Tailwind v4 + 디자인 토큰(:host)
-scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Pretendard fonts/)
+scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Asta Sans fonts/)
 scripts/lint-tokens.mjs   화면 코드가 디자인 토큰만 쓰는지 검사
 scripts/release.mjs       배포(Actions가 실행: 버전 정하기 → 빌드 → GitHub 릴리스), scripts/deploy/ 각 PC 설치·업데이트 스크립트
 .github/workflows/        check.yml(PR 검사), release.yml(main에 합치면 배포)

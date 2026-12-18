@@ -40,13 +40,14 @@ import {pages} from "./catalog"
 const index=Number(location.hash.slice(1))
 createRoot(document.getElementById("root")).render(<App initial={index>0?pages[index-1]?.name:undefined}/>)`)
 const tokens=read("src/styles/app.css").match(/:host\s*\{[^}]+\}/)[0].replace(":host",":root")
-const font=readFileSync(resolve(root,"node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2")).toString("base64")
-const license=read("node_modules/pretendard/dist/LICENSE.txt")
+const fontDir="node_modules/@fontsource-variable/asta-sans/"
+const font=read(fontDir+"index.css").replace(/url\(\.\/files\/([^)]+)\)/g,(_,file)=>"url(data:font/woff2;base64,"+readFileSync(resolve(root,fontDir+"files/"+file)).toString("base64")+")")
+const license=read(fontDir+"LICENSE")
 const html=`<!DOCTYPE html><html lang="ko"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PLTO whUI · 업무 화면 시안</title>
-<style>@font-face{font-family:Pretendard;font-weight:100 900;src:url(data:font/woff2;base64,${font}) format("woff2")}
+<style>${font}
 ${tokens}
 ${read("docs/workspaces/sheet.css")}</style>
 <!-- ${license.replaceAll("--","—")} -->

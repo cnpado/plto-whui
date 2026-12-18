@@ -1,4 +1,4 @@
-.sm-root{font:13px/1.55 "Pretendard","Malgun Gothic",sans-serif;color:var(--foreground)}
+.sm-root{font:13px/1.55 "Asta Sans Variable","Malgun Gothic",sans-serif;color:var(--foreground)}
 .sm-root *{box-sizing:border-box}
 .sm-root svg{width:16px;height:16px;flex:none;display:inline-block;vertical-align:middle}
 .sm-root button,.sm-root select{cursor:pointer}

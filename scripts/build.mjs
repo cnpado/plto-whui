@@ -70,15 +70,15 @@ await esbuild.build({
   logLevel: "info",
 })
 
-// 5) Pretendard(가변 글꼴, 글자 범위별 조각). Shadow DOM 안의 @font-face는 무시되므로
+// 5) Asta Sans(가변 글꼴, 글자 범위별 조각). Shadow DOM 안의 @font-face는 무시되므로
 //    확장 CSS(content_scripts.css)로 문서에 등록한다. 조각은 쓰는 글자가 있을 때만 받는다.
-const fontSrc = join(root, "node_modules", "pretendard", "dist", "web", "variable")
+const fontSrc = join(root, "node_modules", "@fontsource-variable", "asta-sans")
 const fontOut = join(out, "fonts")
 mkdirSync(fontOut, { recursive: true })
-for (const f of readdirSync(join(fontSrc, "woff2-dynamic-subset"))) copyFileSync(join(fontSrc, "woff2-dynamic-subset", f), join(fontOut, f))
-copyFileSync(join(root, "node_modules", "pretendard", "dist", "LICENSE.txt"), join(fontOut, "LICENSE.txt"))
-const fontCss = readFileSync(join(fontSrc, "pretendardvariable-dynamic-subset.css"), "utf8").replace(
-  /url\(\.\/woff2-dynamic-subset\//g,
+for (const f of readdirSync(join(fontSrc, "files"))) if (f.endsWith(".woff2")) copyFileSync(join(fontSrc, "files", f), join(fontOut, f))
+copyFileSync(join(fontSrc, "LICENSE"), join(fontOut, "LICENSE.txt"))
+const fontCss = readFileSync(join(fontSrc, "index.css"), "utf8").replace(
+  /url\(\.\/files\//g,
   "url(chrome-extension://__MSG_@@extension_id__/fonts/",
 )
 writeFileSync(join(out, "fonts.css"), fontCss)
@@ -98,7 +98,7 @@ if (process.argv.includes("--products-demo")) {
   writeFileSync(join(out, "products-demo.html"), `<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'">
 <title>쇼핑몰 상품 관리 · 가상 편집</title>
-<style>${properties.join("")}body{margin:0;font:14px 'Pretendard','Malgun Gothic',sans-serif}main{display:block;margin:24px auto;width:calc(100% - 48px);max-width:1500px;height:calc(100vh - 48px)}</style>
+<style>${fontCss.replace(/chrome-extension:\/\/[^)]+\/fonts\/([^)]+)/g, (_,file)=>"data:font/woff2;base64,"+readFileSync(join(fontOut,file)).toString("base64"))}${properties.join("")}body{margin:0;font:14px 'Asta Sans Variable','Malgun Gothic',sans-serif}main{display:block;margin:24px auto;width:calc(100% - 48px);max-width:1500px;height:calc(100vh - 48px)}</style>
 <style id="app-css">${css}</style><main></main><script>${demo.outputFiles[0].text.replaceAll("</script","<\\/script")}</script></html>`)
 }
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)

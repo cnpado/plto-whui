@@ -120,8 +120,8 @@
 }
 
 @theme {
-  /* 글꼴: Pretendard(문서에 등록, fonts.css). 없으면 시스템 한글 글꼴. */
-  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  /* 글꼴: Asta Sans(문서에 등록, fonts.css). 없으면 시스템 한글 글꼴. */
+  --font-sans: "Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
 
   /* 글자 단계. Tailwind 기본 크기(text-xs, text-sm …)는 끄고 역할 이름만 둔다. */
   --text-*: initial;
