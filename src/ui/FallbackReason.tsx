@@ -47,7 +47,7 @@ function ReasonDialog({ onDone }: { onDone: (reason: FallbackReason, note?: stri
     <dialog ref={dialog} aria-label="원래 화면으로 바꾸는 이유"
       onCancel={(e) => { e.preventDefault(); onDone("skip", note) }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 m-auto w-[400px] max-w-[94vw] rounded-lg border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
+      className="visible pointer-events-auto fixed inset-0 m-auto w-[400px] max-w-[94vw] rounded-lg border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
       <div className="space-y-4 p-5">
         <div className="space-y-1">
           <strong className="block text-title">원래 화면으로 바꾸는 이유가 있나요?</strong>
