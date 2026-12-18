@@ -143,7 +143,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   const { grid, dragKey, dropHint } = ctx
   const isDragging = !!erp && dragKey === erp.key
   const hint = erp && dropHint?.key === erp.key ? dropHint.side : null
-  const canDrop = !!erp && (ctx.shared || !pinned) && !!dragKey && dragKey !== erp.key
+  const canDrop = !!erp && (ctx.shared || !erp.pinned) && !!dragKey && dragKey !== erp.key
 
   // ---- 폭 조절: 오른쪽 경계를 끈다. 끄는 동안은 화면에만, 손을 떼면 ERP에 저장한다.
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
