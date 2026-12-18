@@ -95,7 +95,7 @@ export function CellEditor({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           {req.keys.map((k, i) => {
             const f = EDIT_FIELDS[k]
             const v = values[k] ?? ""

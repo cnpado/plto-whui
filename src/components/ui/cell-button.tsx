@@ -22,8 +22,8 @@ export function CellLink({ className, ...props }: Props) {
 
 export function MemoButton({ exists, done, ...props }: Props & { exists: boolean; done: boolean }) {
   return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
-    {exists ? <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-2.5 bg-danger")} />
-      : <StickyNote className="size-3.5 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
+    {exists ? <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-3 bg-danger")} />
+      : <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
   </CellIconButton>
 }
 

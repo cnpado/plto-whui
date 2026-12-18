@@ -123,7 +123,7 @@ export function TableToolbar({
     [...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...overflow.map((m) => m.label)].join("|"))
 
   return (
-    <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5">
+    <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1">
       <p ref={firstRef} className="mr-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums">
         선택 <b className={cn("font-semibold", count > 0 ? "text-brand" : "text-foreground")}>{count.toLocaleString()}</b>
         {masters > 0 ? (
@@ -136,22 +136,22 @@ export function TableToolbar({
         )}
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
         {tb.bundle && (
-          <span className="ml-1.5">
+          <span className="ml-2">
             합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{formatCount(tb.bundle.selected)}</b>
             <span className="text-subtle-foreground"> / </span>
             <b className="font-semibold text-foreground">{formatCount(tb.bundle.total)}</b>
           </span>
         )}
-        {snap.loading && <Loader2 className="ml-1 size-3.5 animate-spin" aria-label="불러오는 중" />}
+        {snap.loading && <Loader2 className="ml-1 size-4 animate-spin" aria-label="불러오는 중" />}
       </p>
       {filters}
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
-      <div ref={endRef} className="ml-auto flex items-center gap-1.5">
+      <div ref={endRef} className="ml-auto flex items-center gap-2">
         {/* 처리 버튼은 접히지 않게 결별 메뉴(메시지…) 왼쪽에 둔다. */}
         {stageTools.map((t) => (
           <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
             {t.label}
-            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
+            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
           </Button>
         ))}
         {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
@@ -248,7 +248,7 @@ function ToolButton({ group: g, align = "start" }: { group: ToolGroup; align?: "
         <Button variant="outline" size="sm" disabled={g.disabled || g.items.length === 0}>
           {I && <I />}
           {g.label}
-          <ChevronDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="size-4 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="max-h-[min(480px,var(--radix-dropdown-menu-content-available-height))] min-w-48">

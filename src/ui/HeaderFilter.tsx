@@ -81,7 +81,7 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
             "data-[state=open]:bg-field data-[state=open]:text-foreground",
           )}
         >
-          <Funnel className={cn("size-3.5", on && "fill-current")} />
+          <Funnel className={cn("size-4", on && "fill-current")} />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0 text-table font-normal text-foreground" {...popoverStop}>
@@ -116,7 +116,7 @@ function FilterPanel({ filter, counts: source, onApply, onClose }: { filter: Hea
   }
   return <>
     {source && !source.ready && (
-      <div className="flex items-center justify-between border-b px-3 py-1.5 text-caption text-muted-foreground" role="status">
+      <div className="flex items-center justify-between border-b px-3 py-2 text-caption text-muted-foreground" role="status">
         {loaded?.source === source && !counts ? <>
           건수를 불러오지 못했습니다.
           <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 시도</Button>
@@ -137,7 +137,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
   return (
     <div className="flex flex-col">
     {filter.options.length > 8 && (
-      <div className="p-1.5 pb-0">
+      <div className="p-2 pb-0">
         <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />
       </div>
     )}
@@ -151,7 +151,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
       ))}
     </div>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
-    {filter.note && <p className="border-t px-3 py-1.5 text-caption text-muted-foreground">{filter.note}</p>}
+    {filter.note && <p className="border-t px-3 py-2 text-caption text-muted-foreground">{filter.note}</p>}
     </div>
   )
 }
@@ -169,7 +169,7 @@ function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOpti
       {showCorp && o.corp && (
         <>
           {" "}
-          <CorpChip corp={o.corp} className={cn("mr-0.5", muted && "opacity-50")} />
+          <CorpChip corp={o.corp} className={cn("mr-1", muted && "opacity-50")} />
         </>
       )}
       {o.alias && <span className={muted ? undefined : "font-medium text-foreground"}> {o.alias}</span>}
@@ -232,7 +232,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
         </label>
         {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
         {!off && (
-          <Button variant="outline" size="xs" className="hidden h-5 px-1.5 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
+          <Button variant="outline" size="xs" className="hidden h-5 px-2 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
             이것만
           </Button>
         )}
@@ -267,7 +267,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
         </label>
         {n != null && <span className={cn("text-label font-normal tabular-nums text-muted-foreground", can.length > 0 && "group-hover/opt:hidden")}>{n.toLocaleString()}</span>}
         {can.length > 0 && (
-          <Button variant="outline" size="xs" className="hidden h-5 px-1.5 font-normal group-hover/opt:inline-flex" onClick={() => onApply(can.map((o) => o.value))}>
+          <Button variant="outline" size="xs" className="hidden h-5 px-2 font-normal group-hover/opt:inline-flex" onClick={() => onApply(can.map((o) => o.value))}>
             이것만
           </Button>
         )}
@@ -277,7 +277,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
 
   return (
     <div className="flex flex-col">
-      <div className="p-1.5 pb-1">
+      <div className="p-2 pb-1">
         {filter.options.length > 8 && <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />}
         <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent">
           <Checkbox
@@ -294,7 +294,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           {counts && <span className="text-label text-muted-foreground tabular-nums">{counts.rows.toLocaleString()}</span>}
         </label>
       </div>
-      <div className="max-h-72 overflow-y-auto px-1.5 pb-1.5">
+      <div className="max-h-72 overflow-y-auto px-2 pb-2">
         {groups
           ? groups.map((g) => (
               <section key={g.corp ?? ""} aria-label={g.corp ? `법인 ${g.corp}` : "법인 없음"}>
@@ -305,7 +305,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
-      <div className="flex items-center gap-1.5 border-t p-2">
+      <div className="flex items-center gap-2 border-t p-2">
         <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>
           초기화
         </Button>
