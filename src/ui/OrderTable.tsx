@@ -810,7 +810,7 @@ export function OrderTable({
         if (y < top || y + ROW_H > bottom) offscreen++
       })
     }
-    const actions = rowActions(grid, erpRow, product)
+    const actions = rowActions(grid, erpRow, product, after)
     return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 

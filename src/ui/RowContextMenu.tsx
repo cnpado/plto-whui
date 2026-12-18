@@ -137,7 +137,7 @@ export function RowContextMenuContent({
   onShowOriginal?: () => void
 }) {
   const item = useRef<HTMLDivElement>(null)
-  const disabled = !menu?.detail || menu.detail.disabled || menu.selected > 1
+  const disabled = !menu?.detail || menu.detail.disabled
   useEffect(() => {
     if (!menu?.detail) return
     function shortcut(e: KeyboardEvent) {
