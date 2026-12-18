@@ -114,10 +114,10 @@ export function ProductSheet(props: Props) {
       <div>{messages.map((text, i) => <p key={i} className={i ? "text-danger-fg" : ""}>{text}</p>)}</div>
       <Button size="sm" variant="ghost" onClick={() => setMessages([])}>닫기</Button>
     </div>}
-    {byScope.size > 0 && !drafts.size && <p role="status" className="border-t bg-warning-bg px-3 py-1.5 text-center text-warning-fg">
+    {byScope.size > 0 && !drafts.size && <p role="status" className="border-t bg-warning-bg px-3 py-2 text-center text-warning-fg">
       다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인해 주세요.
     </p>}
-    {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 border-t bg-warning-bg px-3 py-1.5 text-warning-fg">
+    {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 border-t bg-warning-bg px-3 py-2 text-warning-fg">
       <span>수정 {drafts.size}칸 · 상품 {groups.length}개</span>
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
         if (window.confirm("현재 탭의 상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }

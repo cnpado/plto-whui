@@ -120,7 +120,7 @@ function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
             }}
           >
             {e.text}
-            {e.tooltip && <CircleHelp className="ml-auto size-3.5 text-muted-foreground" />}
+            {e.tooltip && <CircleHelp className="ml-auto size-4 text-muted-foreground" />}
           </ContextMenuItem>
         )
     }
@@ -155,7 +155,7 @@ export function RowContextMenuContent({
   if (!menu) return null
   return (
     <ContextMenuContent className="z-[10000] w-60" onContextMenu={(e) => e.preventDefault()}>
-      <div className="px-2 pt-1.5 pb-1 text-label text-muted-foreground">
+      <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
         선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
       </div>

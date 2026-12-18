@@ -318,14 +318,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   try { localStorage.setItem(readKey,JSON.stringify(next)) } catch { /* 세션에서만 유지 */ }
                   go("detail",n); selectLog(log); if (!n) select("")
                 }}>
-                <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                <div className="flex items-center gap-2 text-caption text-muted-foreground">
                   <span className={unread ? "size-2 shrink-0 rounded-full bg-brand" : "size-2 shrink-0 rounded-full bg-border"}
                     role="img" aria-label={unread ? "읽지 않음" : "읽음"} title={unread ? "읽지 않음" : "읽음"}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
                   {kind === "주문" && <span className="ml-auto"><OrderStatus screenStatus={grid?.screenStatus} status={statusFor(log?.uniq || n?.link?.uniq)}/></span>}
                 </div>
-                <div className="space-y-1 pl-3.5">
+                <div className="space-y-1 pl-4">
                   <div className="flex items-center gap-2">
                     {request && <StatusBadge tone="warning">@확인 요청</StatusBadge>}
                     <strong className="truncate">{heading}</strong>

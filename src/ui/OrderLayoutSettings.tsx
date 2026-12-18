@@ -96,7 +96,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
                 move(drag, fixed, c.key, e.clientY > rect.top + rect.height / 2)
                 clear()
               }}>
-              <GripVertical className="size-3.5 text-muted-foreground" />
+              <GripVertical className="size-4 text-muted-foreground" />
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                 <Checkbox checked={!off} disabled={!off && columns.length === 1} aria-label={c.title + " 표시"}
                   onCheckedChange={() => save({ ...layout, visibility: { ...layout.visibility, [c.key]: off } })} />
@@ -105,7 +105,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
               <Button variant="ghost" size="icon" className="rounded"
                 title={c.title + (off ? " 표시하고 고정" : fixed ? " 고정 해제" : " 고정")}
                 onClick={() => move(c.key, !fixed)}>
-                <Pin className={cn("size-3.5", fixed ? "fill-current text-foreground" : "text-subtle-foreground")} />
+                <Pin className={cn("size-4", fixed ? "fill-current text-foreground" : "text-subtle-foreground")} />
               </Button>
             </div>)}
           </section>

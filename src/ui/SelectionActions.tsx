@@ -67,7 +67,7 @@ function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
   return (
     <DropdownMenuItem disabled={offOf(i, count)} title={hintOf(i, count)} onSelect={() => i.el && runAction(i.el)}>
       {i.label}
-      {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning px-1.5 text-caption text-primary-foreground tabular-nums">{i.badge}</span>}
+      {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{i.badge}</span>}
     </DropdownMenuItem>
   )
 }
@@ -110,7 +110,7 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
       // 비활성 버튼은 마우스 이벤트를 받지 않으므로 툴팁은 감싼 칸에 둔다.
       <span className="inline-flex" title={NEED_SELECTION} tabIndex={0} aria-label={`선택한 행 처리: ${NEED_SELECTION}`}>
         <Button size="sm" disabled aria-hidden tabIndex={-1}>
-          선택한 행 처리 <ChevronDown className="size-3.5" />
+          선택한 행 처리 <ChevronDown className="size-4" />
         </Button>
       </span>
     )
@@ -118,7 +118,7 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button size="sm">
-          선택한 {count.toLocaleString()}{gridNoun(grid).unit} 처리 <ChevronDown className="size-3.5" />
+          선택한 {count.toLocaleString()}{gridNoun(grid).unit} 처리 <ChevronDown className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[min(560px,var(--radix-dropdown-menu-content-available-height))] min-w-56">
@@ -143,7 +143,7 @@ export function ActionMenuButton({ label, icon: I, items, count, align = "end" }
         <Button variant="outline" size="sm">
           {I && <I />}
           {label}
-          <ChevronDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="size-4 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-48">

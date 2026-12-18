@@ -219,7 +219,7 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
     return (
       <div className="flex h-9 items-center gap-2 rounded-md border bg-muted px-3 text-muted-foreground">
         원래 ERP 표를 보고 있습니다.
-        <Button variant="outline" size="xs" className="ml-auto h-7 px-2.5" onClick={() => toggle(false)}>
+        <Button variant="outline" size="xs" className="ml-auto h-7 px-3" onClick={() => toggle(false)}>
           새 표로 보기
         </Button>
       </div>

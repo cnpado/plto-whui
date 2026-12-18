@@ -11,7 +11,7 @@ import { Slot } from "radix-ui"
  * 크기: default 32px, sm 28px, xs 24px(셀 안).
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -23,12 +23,12 @@ const buttonVariants = cva(
         link: "text-info-fg underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-8 px-3 text-body has-[>svg]:px-2.5",
-        sm: "h-7 px-2.5 text-table has-[>svg]:px-2",
-        xs: "h-6 gap-1 px-2 text-label has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        default: "h-8 px-3 text-body has-[>svg]:px-3",
+        sm: "h-7 px-3 text-table has-[>svg]:px-2",
+        xs: "h-6 gap-1 px-2 text-label has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
         icon: "size-8",
         "icon-sm": "size-7",
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-4",
       },
     },
     defaultVariants: {

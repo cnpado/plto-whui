@@ -173,9 +173,9 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
           <p className="mt-1 text-label text-muted-foreground">
             저장 뒤 ERP 목록을 다시 불러와 주문마다 고친 칸을 확인했습니다. 확인된 주문만 수정 내역을 지웠습니다.
           </p>
-          <p className="mt-2 flex flex-wrap gap-1.5">
+          <p className="mt-2 flex flex-wrap gap-2">
             {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
-              <span key={s} className={cn("inline-flex h-5 items-center rounded px-1.5 text-caption font-medium", OUTCOME_STYLE[s].className)}>
+              <span key={s} className={cn("inline-flex h-5 items-center rounded px-2 text-caption font-medium", OUTCOME_STYLE[s].className)}>
                 {OUTCOME_STYLE[s].label} {count(s)}
               </span>
             ))}
@@ -189,15 +189,15 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
               return (
                 <li key={o.uniq} className="rounded-md border px-3 py-2 text-table">
                   <div className="flex items-center gap-2">
-                    <span className={cn("inline-flex h-5 items-center gap-1 rounded px-1.5 text-caption font-medium", st.className)}>
+                    <span className={cn("inline-flex h-5 items-center gap-1 rounded px-2 text-caption font-medium", st.className)}>
                       <Icon className="size-3" /> {st.label}
                     </span>
                     <span className="font-medium">{o.title}</span>
                   </div>
                   {o.status === "mismatch" && (
-                    <dl className="mt-1.5">
+                    <dl className="mt-2">
                       {o.fields.map((f) => (
-                        <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0.5">
+                        <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0">
                           <dt className="text-label text-muted-foreground">{EDIT_FIELDS[f.key].label}</dt>
                           <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
                             보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 ERP 값{" "}
@@ -268,7 +268,7 @@ function SaveDialog({
               const blocked = errs.find((e) => e.key === null)
               return (
                 <li key={d.uniq} className={cn("rounded-md border", errs.length && "border-danger-line")}>
-                  <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-1.5 text-label">
+                  <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-2 text-label">
                     <span className="font-medium text-foreground">{d.title}</span>
                     {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음 — 이번에 저장하지 않음</span>}
                     <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
@@ -284,9 +284,9 @@ function SaveDialog({
                         <div key={k} className="grid grid-cols-[96px_1fr] gap-2 py-1 text-table">
                           <dt className="text-label text-muted-foreground">{EDIT_FIELDS[k].label}</dt>
                           <dd className="min-w-0">
-                            <div className="flex items-start gap-1.5 [overflow-wrap:anywhere]">
+                            <div className="flex items-start gap-2 [overflow-wrap:anywhere]">
                               <span className="text-subtle-foreground line-through">{before || "(비어 있음)"}</span>
-                              <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-subtle-foreground" />
+                              <ArrowRight className="mt-[2px] size-4 shrink-0 text-subtle-foreground" />
                               <span className="font-medium">{v || "(비어 있음)"}</span>
                             </div>
                             {err && <p className="text-caption text-destructive">{err.message}</p>}
@@ -303,13 +303,13 @@ function SaveDialog({
         <footer className="flex items-center gap-2 border-t px-5 py-3">
           {errors.length > 0 ? (
             <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <AlertTriangle className="size-3.5" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
+              <AlertTriangle className="size-4" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
             </span>
           ) : phase ? (
             <span className="inline-flex items-center gap-1 text-label text-muted-foreground">{PHASE_TEXT[phase]}</span>
           ) : error ? (
             <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <AlertTriangle className="size-3.5" /> {error}
+              <AlertTriangle className="size-4" /> {error}
             </span>
           ) : offPage ? (
             <span className="text-label text-muted-foreground">이 페이지에 없는 주문 {offPage}건은 지금 ERP 값을 확인할 수 없어 저장하지 않습니다.</span>

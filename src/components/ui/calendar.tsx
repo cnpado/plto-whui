@@ -24,7 +24,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: R
         month_grid: "border-collapse",
         weekdays: "flex",
         weekday: "w-8 text-center text-label font-normal text-muted-foreground",
-        week: "mt-0.5 flex",
+        week: "mt-1 flex",
         day: "relative size-8 p-0 text-center text-table",
         day_button:
           "size-8 cursor-pointer rounded-md tabular-nums outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/30",

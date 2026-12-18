@@ -15,11 +15,11 @@ export const panelCss = `
 #whui-frame > #inquiry-box[slot] > .row > .col-xs-6 {
   width:100%; padding:0; float:none; min-height:0; flex:1 1 42%;
 }
-#whui-frame > #inquiry-box[slot] > .row > .col-xs-6:last-child { flex:1 1 58%; min-height:250px; }
+#whui-frame > #inquiry-box[slot] > .row > .col-xs-6:last-child { flex:1 1 58%; min-height:248px; }
 #whui-frame > [slot] .a-inquiry-box-white {
   height:100%; padding:0; background:var(--background); border:0; overflow:auto;
 }
-#whui-frame > [slot] .a-inquiry-box-title { font-size:var(--text-body); font-weight:600; margin:10px 0; white-space:normal; }
+#whui-frame > [slot] .a-inquiry-box-title { font-size:var(--text-body); font-weight:600; margin:12px 0; white-space:normal; }
 #whui-frame > [slot] .a-inquiry-box-text { height:auto; line-height:1.7; overflow:visible; }
 #whui-frame > [slot] .a-inquiry-box-reply { position:relative; min-height:0; flex:1; border:0; }
 #whui-frame > #inquiry-box[slot] .form-control { margin:0 0 8px; }

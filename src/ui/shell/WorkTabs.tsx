@@ -71,7 +71,7 @@ export function PinButton({ tabs, id, label }: { tabs: Tabs; id: string; label: 
   return <Button variant="ghost" size="icon-sm" title={label + (on ? " 고정 해제" : " 업무 탭에 고정")} aria-pressed={on}
     className="text-inherit hover:bg-current/10 aria-pressed:bg-transparent aria-pressed:hover:bg-current/10"
     onClick={() => tabs.toggle(id)}>
-    <Pin className={cn("size-3.5", on && "fill-current")} />
+    <Pin className={cn("size-4", on && "fill-current")} />
   </Button>
 }
 
@@ -212,7 +212,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     const name = items.get(id)!.label + " 탭 닫기"
     return <Button variant="ghost" size="icon-xs" title={name} aria-label={name} onClick={() => dismiss([id])}
       className="text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset">
-      <X className="size-3.5" />
+      <X className="size-4" />
     </Button>
   }
   useLayoutEffect(() => {
@@ -363,11 +363,11 @@ function MemoLauncherButton({ className, onOpen }: { className?: string; onOpen:
   const memo = useMemoLauncher()
   if (!memo.available) return null
   return (
-    <Button variant="ghost" size="sm" className={cn(className, "gap-1.5 px-2")} aria-expanded={memo.open} aria-label={memo.count ? `메모, 확인 요청 ${memo.count}건` : "메모"}
+    <Button variant="ghost" size="sm" className={cn(className, "gap-2 px-2")} aria-expanded={memo.open} aria-label={memo.count ? `메모, 확인 요청 ${memo.count}건` : "메모"}
       onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
       <MessagesSquare className="size-4" />메모
-      {memo.count > 0 && <span className="memo-mention-count rounded-full bg-destructive px-1.5 text-caption text-destructive-foreground tabular-nums">{memo.count}</span>}
-      {memo.alert && <span className="size-1.5 rounded-full bg-warning" aria-label="연결 문제" />}
+      {memo.count > 0 && <span className="memo-mention-count rounded-full bg-destructive px-2 text-caption text-destructive-foreground tabular-nums">{memo.count}</span>}
+      {memo.alert && <span className="size-2 rounded-full bg-warning" aria-label="연결 문제" />}
     </Button>
   )
 }

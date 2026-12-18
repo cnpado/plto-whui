@@ -109,7 +109,7 @@ export function SumRow({
   return (
     <div
       className={cn(
-        "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-[3px]",
+        "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-1",
         label ? "grid-cols-[88px_1fr]" : "grid-cols-1",
         keys && !block && "hover:bg-field",
         dirty && "bg-edited hover:bg-edited",
@@ -136,8 +136,8 @@ export function SumRow({
         {copy && <CopyButton text={copy} />}
         {keys &&
           (block ? (
-            <span className="hidden shrink-0 pt-0.5 text-subtle-foreground group-hover/field:inline-flex" title={block}>
-              <Lock className="size-3.5" />
+            <span className="hidden shrink-0 pt-[2px] text-subtle-foreground group-hover/field:inline-flex" title={block}>
+              <Lock className="size-4" />
             </span>
           ) : (
             <Button
@@ -166,7 +166,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
   const addOpt = `${txt(e.shop_add_opt_name)}${e.shop_add_opt_sales ? `: ${txt(e.shop_add_opt_sales)}원` : ""}`
   return (
     <div className="border-t py-3 first:border-t-0 first:pt-0">
-      <div className="mb-1.5 flex items-start gap-3">
+      <div className="mb-2 flex items-start gap-3">
         <ProductImage src={txt(e.sale_img)} />
         <dl className="min-w-0 flex-1">
           {!current && <div className="text-caption text-muted-foreground">같은 묶음</div>}
@@ -191,7 +191,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
           value={
             e.set_no ? (
               <>
-                <span className="mr-1 inline-flex h-[18px] items-center rounded bg-success-fill px-1 text-caption text-success-fg">세트</span>
+                <span className="mr-1 inline-flex h-5 items-center rounded bg-success-fill px-1 text-caption text-success-fg">세트</span>
                 {sku}
               </>
             ) : (
@@ -255,7 +255,7 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
 function SectionBlock({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="border-t px-4 py-3">
-      <div className="mb-1.5 flex items-center gap-2">
+      <div className="mb-2 flex items-center gap-2">
         <h3 className="text-label font-semibold text-muted-foreground">{title}</h3>
         {aside && <div className="ml-auto flex items-center gap-1">{aside}</div>}
       </div>
@@ -410,8 +410,8 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
                   e.stopPropagation()
                   if (e.key === "Escape") {e.preventDefault(); cancel()}
                 }}>
-                  <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
-                    <Button variant="ghost" size="icon-xs" className="-mx-1.5 size-5" disabled={disabled || !allow.toggle}
+                  <div className="flex items-center gap-2 text-caption text-muted-foreground">
+                    <Button variant="ghost" size="icon-xs" className="-mx-2 size-5" disabled={disabled || !allow.toggle}
                       title={toggle} aria-label={toggle} onClick={()=>void submit(m,{type:"toggle"})}>
                       <span className={cn("size-2 rounded-full", done ? "bg-warning" : "bg-danger")} />
                     </Button>
@@ -432,7 +432,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
                         e.preventDefault()
                         if (current.text.trim() && current.text !== htmlToText(m.content)) void submit(m,current)
                       }
-                    }}/> : <p className={cn("mt-1 pl-3.5 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
+                    }}/> : <p className={cn("mt-1 pl-4 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
                     {htmlToText(m.content)}
                   </p>}
                   {current && <div className="mt-2 flex items-center justify-end gap-1">
@@ -474,7 +474,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
             disabled={posting || uniq == null}
             className="max-h-20 min-h-9 flex-1 field-sizing-content text-table"
           />
-          <Button type="submit" size="sm" className="mb-0.5" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
+          <Button type="submit" size="sm" className="mb-1" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
             {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
           </Button>
         </div>
@@ -570,7 +570,7 @@ export function DetailPanel({
           <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
-              <div className="flex flex-wrap items-center gap-1.5 px-4 pt-3 pb-2 empty:hidden">
+              <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2 empty:hidden">
                 {BADGES.map((k) =>
                   isEmpty(grid, row, k) ? null : (
                     <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
@@ -621,7 +621,7 @@ export function ShopAccount({ e }: { e: Record<string, unknown> }) {
       {corp && (
         <>
           {" "}
-          <CorpChip corp={corp} className="mr-0.5" />
+          <CorpChip corp={corp} className="mr-1" />
         </>
       )}
       {alias && <span className="font-medium"> {alias}</span>}

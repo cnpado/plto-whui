@@ -58,10 +58,36 @@ function checkButtons(file, source) {
   }
 }
 
+// 4px 단위(docs/design-tokens.md 「크기」). 3px 이하(선·테두리·시각 보정)는 허용한다. 예외 줄에는 grid4-ok: 이유를 적는다.
+// 글자 크기·모서리·그림자·컨테이너 쿼리 기준 폭은 검사하지 않는다.
+const offGrid = (v) => Number(v) > 3 && Number(v) % 4 !== 0
+const SIZE = "p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|gap-x|gap-y|h|w|size|min-h|min-w|max-h|max-w|top|right|bottom|left|inset|leading"
+const halfStep = new RegExp(`(?<![\\w-])-?(?:${SIZE})-(?:0\\.5|1\\.5|2\\.5|3\\.5|4\\.5)(?![\\w.\\[/])`, "g")
+const classPx = new RegExp(`(?<![\\w@-])-?(?:${SIZE})-\\[[^\\]\\s]*?\\]`, "g")
+const cssDecl = /(?<![-\w@[])(?:padding|margin|gap|row-gap|column-gap|width|height|min-width|min-height|max-width|max-height|top|right|bottom|left|inset|line-height)(?:-(?:top|right|bottom|left))?\s*:[^;{}"`]*/g
+
+function checkGrid(file, source) {
+  source.split("\n").forEach((line, i) => {
+    if (line.includes("grid4-ok:") || /^\s*(\/\/|\*|\/\*)/.test(line)) return
+    const found = [...line.matchAll(halfStep)].map((m) => m[0]).filter((c) => c !== "w-0.5" && c !== "h-0.5")
+    for (const re of [classPx, cssDecl]) {
+      for (const [text] of line.matchAll(re)) {
+        if ([...text.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)px/g)].some((m) => offGrid(m[1]))) found.push(text.trim())
+      }
+    }
+    for (const text of found) {
+      count++
+      console.log(`${relative(root, file)}:${i + 1}  ${text}  → 4px 단위`)
+    }
+  })
+}
+
 let count = 0
+for (const f of [join(root, "src/styles/app.css")]) checkGrid(f, readFileSync(f, "utf8"))
 for (const d of dirs) {
   for (const f of files(join(root, d))) {
     const source = readFileSync(f, "utf8")
+    if (!/\.test\./.test(f)) checkGrid(f, source)
     if (f.endsWith(".tsx") && /<\s*button\b/.test(source)) {
       checkButtons(relative(root, f).replaceAll("\\", "/"), source)
     }

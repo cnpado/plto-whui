@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 const groupVariants = cva("inline-flex shrink-0 items-center", {
   variants: {
     variant: {
-      segmented: "h-8 gap-0.5 rounded-md bg-field p-0.5",
+      segmented: "h-8 gap-1 rounded-md bg-field p-1",
     },
   },
   defaultVariants: { variant: "segmented" },
@@ -20,12 +20,12 @@ const groupVariants = cva("inline-flex shrink-0 items-center", {
 export const tabFocus = "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
 
 const itemVariants = cva(
-  [tabFocus, "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50"],
+  [tabFocus, "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50"],
   {
     variants: {
       variant: {
         segmented:
-          "h-7 rounded-[5px] px-2.5 text-table font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-background data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border",
+          "h-6 rounded-[5px] px-3 text-table font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-background data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border",
       },
     },
     defaultVariants: { variant: "segmented" },

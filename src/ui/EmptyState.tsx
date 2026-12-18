@@ -45,7 +45,7 @@ export function EmptyState({ search, loading, subject = "주문이" }: { search:
       {conditions.length > 0 && (
         <p className="flex max-w-xl flex-wrap justify-center gap-x-2 gap-y-1 text-label">
           {conditions.map((c) => (
-            <span key={c} className="rounded bg-field px-1.5 py-0.5">
+            <span key={c} className="rounded bg-field px-2 py-1">
               {c}
             </span>
           ))}

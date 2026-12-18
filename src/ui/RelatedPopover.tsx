@@ -139,7 +139,7 @@ export function RelatedPopover({ grid, row, kind, children }: Props & { children
             navigate()
           }
         }}>
-        {children ?? <Package className="size-3.5" />}
+        {children ?? <Package className="size-4" />}
       </Trigger>
     </PopoverTrigger>
     {open && <PopoverContent align="start" sideOffset={6} collisionPadding={12} aria-label={label}
