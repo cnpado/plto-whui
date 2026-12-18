@@ -17,7 +17,7 @@
 
 ## 라이선스
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). 비상업 목적으로만 쓰고 고치고 나눌 수 있습니다. 함께 묶인 라이브러리와 글꼴(Pretendard, SIL OFL)은 각자의 라이선스를 따릅니다.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). 비상업 목적으로만 쓰고 고치고 나눌 수 있습니다. 함께 묶인 라이브러리와 글꼴(Asta Sans, SIL OFL)은 각자의 라이선스를 따릅니다.
 
 ## 새 화면 틀 (모든 ERP 화면)
 
@@ -37,7 +37,7 @@ ERP 위쪽 헤더, 왼쪽 메뉴, 크롬 탭 줄, 맨 위 띠 배너(`.top-banne
 - 메뉴가 아직 없거나 오류가 나면 틀을 띄우지 않고 ERP 화면을 그대로 둡니다(`<html data-whui-shell="on">`일 때만 숨김 CSS가 적용됨).
 - 디자인에 없던 것: 레일의 「결제」, 드로어 아래 계정 항목, 도구 버튼. ERP 헤더의 알림·빠른 검색·AI 채팅 진입점은 지금 숨겨져 있습니다.
 
-색·글자(Pretendard)·크기 규칙은 [docs/design-tokens.md](docs/design-tokens.md)에 있습니다. 화면 코드는 역할 토큰만 쓰고 `npm run lint:tokens`로 검사합니다.
+색·글자(Asta Sans)·크기 규칙은 [docs/design-tokens.md](docs/design-tokens.md)에 있습니다. 화면 코드는 역할 토큰만 쓰고 `npm run lint:tokens`로 검사합니다.
 
 이전 CSS 리스킨(P0/P1/B2)은 `main` 브랜치에 있습니다. 이 브랜치(`ux-overhaul`)는 빈 상태에서 새로 시작했습니다.
 
@@ -78,6 +78,17 @@ ERP (AngularJS 1.7 · angular-ui-grid · <pa-ui-grid>)          새 표 (React �
   shipmentModel.updateOrder (PATCH /app/order/list-info)  ◀── 쓰기 ──── 표·패널에서 고친 주문 정보 저장
   검색바 searchForm·searchDetail(Multi) + searchDo  ◀── 쓰기 ──── 열 머리 필터(ERP 서버 검색)
 ```
+
+### 주문 엑셀과 CJ·로젠 송장 등록
+
+1. 주문 표에서 **엑셀 → 통합 엑셀 다운**으로 들어가 **CJ대한통운 양식** 또는 **로젠택배 양식**을 선택합니다. 비밀번호 없이 받는 단일 XLSX의 상품명 맨 앞에서 `[판매자스타배송]`을 지웁니다. 직송 양식도 상품명 정리가 적용됩니다. 암호화, 이메일 발송, CSV, 분할 다운로드는 원래 동작을 유지합니다.
+2. 내려받은 파일을 택배사에 접수하고 송장을 출력합니다. 자동으로 열린 창에 CJ는 **파일접수 상세내역**, 로젠은 하루치 **주문등록 출력완료** XLSX를 놓습니다. 로젠은 주문 파일 생성 시각과 송장 출력 시각, 파일명, 주문 내용을 대조해 차수를 찾습니다. **나중에 등록**으로 닫았다면 같은 탭의 **송장 등록**에서 다시 엽니다. 새로고침했다면 플레이오토 원본부터 선택합니다.
+3. 이름·전화번호·주소가 양쪽에서 하나씩만 일치하고 모든 묶음에 출력확정 송장이 연결되면 자동 접수합니다. 공백·괄호·쉼표와 일부 시도 표기는 정리하며 번지, 동·호수는 구분합니다. 상품명은 사람이 확인할 때 표시합니다. 같은 고객의 다른 날짜 파일을 넣지 않도록 주의하세요. 파일을 넣기 전에 자동 접수를 끌 수 있습니다. 원본을 직접 연 경우 기본값은 수동 접수입니다.
+4. 미연결 건이 있으면 상품과 배송지를 비교하고 직접 연결하거나 제외한 뒤 **연결한 건 접수**를 누릅니다. 같은 묶음은 한 번만 등록합니다. 기존 송장은 덮어쓰지 않으며 쇼핑몰 전송을 실행하지 않습니다. **작업 관리 → 엑셀 작업**에서 처리 결과를 확인합니다.
+
+로젠은 주문 파일 생성 이후 출력된 차수에서 수하인 정보가 75% 이상 일치하는 후보를 찾습니다. 유력한 후보들의 출력 시각이 5분 이내이거나 내용으로 구분하기 어렵거나 시각을 검증할 수 없으면 차수 확인을 요청합니다. 전화번호 뒤 네 자리나 주소 일부가 별표여도 이름, 보이는 연락처와 주소, 상품이 일치하고 쇼핑몰 정보가 서로 충돌하지 않으면 양쪽에서 유일한 주문을 연결합니다. 순번만으로 연결하지 않습니다. 하루치 파일 안에서 중복된 운송장번호는 다른 차수에 있어도 모두 접수에서 제외합니다.
+
+대기 중인 주문·송장 정보는 현재 탭의 메모리에만 둡니다. 접수할 때는 운송장번호·택배사·묶음번호 세 열만 플레이오토 배송정보 엑셀 작업에 보냅니다. 16MB 이하 XLSX의 첫 시트를 읽습니다. 로젠 결과 파일은 2~3행에, 다른 파일은 첫 행에 열 제목이 있어야 합니다. 묶음당 운송장 하나를 지원합니다.
 
 ### 주문 정렬과 페이지 범위
 
@@ -233,7 +244,7 @@ src/ui/shell/Shell.tsx    왼쪽 레일, ☰ 메뉴(드로어)
 src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
 src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
 src/styles/app.css        Tailwind v4 + 디자인 토큰(:host)
-scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Pretendard fonts/)
+scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Asta Sans fonts/)
 scripts/lint-tokens.mjs   화면 코드가 디자인 토큰만 쓰는지 검사
 scripts/release.mjs       배포(Actions가 실행: 버전 정하기 → 빌드 → GitHub 릴리스), scripts/deploy/ 각 PC 설치·업데이트 스크립트
 .github/workflows/        check.yml(PR 검사), release.yml(main에 합치면 배포)

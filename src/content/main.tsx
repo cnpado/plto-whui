@@ -24,6 +24,7 @@ import { Activity, memo, StrictMode, useEffect, useRef, useState, useSyncExterna
 import { createRoot, type Root } from "react-dom/client"
 
 import appCss from "virtual:app-css"
+import { setupShipments } from "@/ui/Shipments"
 import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { OrderTable } from "@/ui/OrderTable"
@@ -1140,6 +1141,7 @@ function scheduleEvaluate(now = false) {
 
 if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui) {
   ;(window as unknown as { __whui?: boolean }).__whui = true
+  setupShipments(appCss)
   new MutationObserver((records) => {
     // 새 표 안쪽 변화는 무시한다.
     if (

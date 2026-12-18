@@ -80,7 +80,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 
 ## 글자
 
-글꼴은 **Pretendard**(가변, 글자 범위별 조각)입니다. 확장의 `fonts.css`가 문서에 등록합니다(Shadow DOM 안의 `@font-face`는 무시됨). ERP 화면 자체의 글꼴은 바꾸지 않습니다. Shadow DOM 호스트 요소에는 ERP CSS(`font-family: playauto` 등)가 먼저 걸리므로, `:host`의 글꼴·자간·글자 크기는 `!important`로 둡니다(없으면 ERP 글꼴이 안으로 물려 들어와 「신규  주문」처럼 띄어쓰기·자간이 벌어집니다).
+글꼴은 **Asta Sans**(가변, 글자 범위별 조각)입니다. 확장의 `fonts.css`가 문서에 등록합니다(Shadow DOM 안의 `@font-face`는 무시됨). ERP 화면 자체의 글꼴은 바꾸지 않습니다. Shadow DOM 호스트 요소에는 ERP CSS(`font-family: playauto` 등)가 먼저 걸리므로, `:host`의 글꼴·자간·글자 크기는 `!important`로 둡니다(없으면 ERP 글꼴이 안으로 물려 들어와 「신규  주문」처럼 띄어쓰기·자간이 벌어집니다).
 
 | 단계 | 크기 / 줄 높이 | 자간 | 쓰는 곳 |
 |---|---|---|---|

@@ -5,6 +5,7 @@ import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
+import { contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
@@ -111,7 +112,8 @@ function pinStyle(column: Column<ErpRow>): CSSProperties {
 interface HeaderCtx {
   grid: ErpGrid
   bundles: { expand: boolean; toggle: () => void } | null
-  shared: boolean
+  offsets: Map<string,number>
+  fit: (col:ErpColumn,header:HTMLTableCellElement)=>void
   move: (id: string, target: string, side: "before" | "after") => void
   resize: (id: string, width: number) => void
   allSelected: boolean
@@ -119,9 +121,8 @@ interface HeaderCtx {
   /** 고정되지 않은(옮길 수 있는 영역의) 열 순서 */
   centerKeys: string[]
   dragKey: string | null
-  dropHint: { key: string; side: "before" | "after" } | null
   setDragKey: (k: string | null) => void
-  setDropHint: (h: { key: string; side: "before" | "after" } | null) => void
+  setDropHint: (h: DropHint | null) => void
   setWidth: (key: string, w: number) => void
   clearWidth: (key: string) => void
   /** 이 열의 머리 필터 버튼(없으면 null) */
@@ -140,10 +141,13 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   const [resizing, setResizing] = useState(false)
   // 폭 조절 중에는 머리칸 끌기(순서 이동)가 시작되지 않게 막는다. 상태 갱신을 기다리지 않도록 ref로 둔다.
   const resizingRef = useRef(false)
-  const { grid, dragKey, dropHint } = ctx
+  const { grid, dragKey } = ctx
   const isDragging = !!erp && dragKey === erp.key
-  const hint = erp && dropHint?.key === erp.key ? dropHint.side : null
-  const canDrop = !!erp && (ctx.shared || !erp.pinned) && !!dragKey && dragKey !== erp.key
+  const shift = ctx.offsets.get(h.column.id)
+  const fit = (el:HTMLElement) => {
+    const head = el.closest("th")
+    if (head && erp) ctx.fit(erp,head)
+  }
 
   // ---- 폭 조절: 오른쪽 경계를 끈다. 끄는 동안은 화면에만, 손을 떼면 ERP에 저장한다.
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -177,6 +181,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   }
 
   const onResizeKey = (e: React.KeyboardEvent) => {
+    if (e.key==="Enter") { e.preventDefault(); e.stopPropagation(); fit(e.currentTarget as HTMLElement); return }
     if (!erp || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return
     e.preventDefault()
     const step = (e.shiftKey ? 50 : 10) * (e.key === "ArrowLeft" ? -1 : 1)
@@ -198,7 +203,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   return (
     <TableHead
       aria-sort={erp?.sort === "asc" ? "ascending" : erp?.sort === "desc" ? "descending" : undefined}
-      style={pinStyle(h.column)}
+      data-column={erp?.key}
+      style={{...pinStyle(h.column),transform:shift ? `translateX(${shift}px)` : undefined}}
       draggable={!!erp?.movable && !resizing}
       onDragStart={(e) => {
         if (!erp?.movable || resizingRef.current) {
@@ -207,24 +213,10 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         }
         e.dataTransfer.effectAllowed = "move"
         e.dataTransfer.setData("text/plain", erp.key)
+        e.dataTransfer.setDragImage(document.createElement("canvas"),0,0)
         ctx.setDragKey(erp.key)
       }}
       onDragEnd={() => {
-        ctx.setDragKey(null)
-        ctx.setDropHint(null)
-      }}
-      onDragOver={(e) => {
-        if (!canDrop) return
-        e.preventDefault()
-        e.dataTransfer.dropEffect = "move"
-        const r = e.currentTarget.getBoundingClientRect()
-        const side = e.clientX < r.left + r.width / 2 ? "before" : "after"
-        if (dropHint?.key !== erp!.key || dropHint.side !== side) ctx.setDropHint({ key: erp!.key, side })
-      }}
-      onDrop={(e) => {
-        if (!canDrop || !hint) return
-        e.preventDefault()
-        ctx.move(dragKey!, erp!.key, hint)
         ctx.setDragKey(null)
         ctx.setDropHint(null)
       }}
@@ -235,9 +227,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-        isDragging && "opacity-40",
-        hint === "before" && "shadow-[inset_3px_0_0_var(--color-brand)]",
-        hint === "after" && "shadow-[inset_-3px_0_0_var(--color-brand)]",
+        isDragging && "z-40 bg-accent text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -279,13 +269,15 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label={`${erp.title} 열 폭 (←/→, Shift로 크게)`}
+          aria-label={`${erp.title} 열 폭 (←/→, Shift로 크게, Enter로 자동 맞춤)`}
           aria-valuenow={h.column.getSize()}
           aria-valuemin={erp.minWidth}
           aria-valuemax={erp.maxWidth}
           tabIndex={0}
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
+          title="끌어서 폭 조절 · 더블클릭으로 내용에 맞춤"
+          onDoubleClick={e=>{e.stopPropagation();fit(e.currentTarget)}}
           onPointerDown={onResizeStart}
           onKeyDown={onResizeKey}
           onClick={(e) => e.stopPropagation()}
@@ -572,7 +564,7 @@ export function OrderTable({
   }, [colSig]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [dragKey, setDragKey] = useState<string | null>(null)
-  const [dropHint, setDropHint] = useState<{ key: string; side: "before" | "after" } | null>(null)
+  const [dropHint, setDropHint] = useState<DropHint | null>(null)
   const centerKeys = useMemo(() => shownColumns.filter((c) => layout.active || !c.pinned).map((c) => c.key), [colSig, layout.active]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const table = useReactTable({
@@ -620,8 +612,28 @@ export function OrderTable({
   // 일괄 펼치기는 이미 받은 행만 대상으로 한다. 추가 조회는 각 행에서만 실행한다.
   const localBundles = products ? products.ids : grouped ? [...grouped.groups].filter(([, group]) => group.length > 1).map(([id]) => id) : []
   const expandAll = localBundles.some(id => collapsedGroups.has(id))
+  const offsets = previewOffsets(dragKey ? table.getVisibleLeafColumns().map(c=>({id:c.id,width:c.getSize()})) : [],dragKey,dropHint)
+  // 이동한 열이 포인터 아래에 다시 들어와도 원래 좌표를 기준으로 판정한다.
+  function targetAt(el:HTMLTableElement,x:number):DropHint|null {
+    const row = el.tHead?.rows[0]
+    if (!row) return null
+    for (const cell of Array.from(row.cells)) {
+      const key = cell.dataset.column
+      const rect = cell.getBoundingClientRect()
+      const left = rect.left - (offsets.get(key ?? "") ?? 0)
+      if (x<left || x>=left+rect.width) continue
+      if (!key || key===dragKey || !centerKeys.includes(key)) return null
+      return {key,side:x<left+rect.width/2 ? "before" : "after"}
+    }
+    return null
+  }
   const headerCtx: HeaderCtx = {
-    shared: layout.active,
+    offsets,
+    fit: (col,head)=>{
+      const values = displayRows.map(row=>String(grid.plainValue(row,col) ?? ""))
+      const width = contentWidth(head,values,col.minWidth,col.maxWidth)
+      if (width!==table.getColumn(col.key)?.getSize()) headerCtx.resize(col.key,width)
+    },
     move: (id, target, side) => {
       if (!layout.active) return grid.moveColumn(id, target, side)
       layout.move(id, !!shownColumns.find(c => c.key === target)?.pinned, target, side === "after")
@@ -649,7 +661,6 @@ export function OrderTable({
     someSelected,
     centerKeys,
     dragKey,
-    dropHint,
     setDragKey,
     setDropHint,
     setWidth: (key, w) => setWidthOverride((o) => ({ ...o, [key]: w })),
@@ -1107,7 +1118,24 @@ export function OrderTable({
           rowContextRef.current = false
         }}
       >
-        <Table className="table-fixed border-separate border-spacing-0 text-table" style={{ width: tableWidth }}>
+        <Table className="table-fixed border-separate border-spacing-0 text-table" style={{ width: tableWidth }}
+          onDragOver={e=>{
+            if (!dragKey) return
+            const next = targetAt(e.currentTarget,e.clientX)
+            if (next) { e.preventDefault(); e.dataTransfer.dropEffect="move" }
+            if (next?.key!==dropHint?.key || next?.side!==dropHint?.side) setDropHint(next)
+          }}
+          onDragLeave={e=>{
+            if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDropHint(null)
+          }}
+          onDrop={e=>{
+            if (!dragKey) return
+            e.preventDefault()
+            const target = targetAt(e.currentTarget,e.clientX)
+            if (target) headerCtx.move(dragKey,target.key,target.side)
+            setDragKey(null)
+            setDropHint(null)
+          }}>
           <TableHeader className="[&_tr]:border-b-0">
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id} className="hover:bg-transparent">
@@ -1163,6 +1191,7 @@ export function OrderTable({
                     const isSelect = cell.column.id === SELECT_ID
                     const isBundle = cell.column.id === BUNDLE_ID
                     const isMemo = cell.column.id === MEMO_ID
+                    const shift = offsets.get(cell.column.id)
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
@@ -1173,7 +1202,7 @@ export function OrderTable({
                         data-cell={`${f.uid}|${f.col}`}
                         role="gridcell"
                         aria-selected={focused || undefined}
-                        style={pinStyle(cell.column)}
+                        style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
                         className={cn(
                           // 줄 사이 선 없이 띠(zebra)로만 나눈다.
                           "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
@@ -1181,6 +1210,7 @@ export function OrderTable({
                           // 상세 패널에 띄운 줄: 맨 앞 칸 왼쪽 3px brand 막대
                           activeMark && "shadow-[inset_3px_0_0_var(--color-brand)]",
                           cell.column.getIsPinned() && "z-10",
+                          dragKey===cell.column.id && "relative z-[15] bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
                         )}

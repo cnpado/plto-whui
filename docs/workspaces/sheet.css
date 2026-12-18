@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-body{margin:0;color:var(--foreground);font:400 13px/1.45 Pretendard,"Malgun Gothic",sans-serif;letter-spacing:-.012em;min-width:900px;font-variant-numeric:tabular-nums}
+body{margin:0;color:var(--foreground);font:400 13px/1.45 "Asta Sans Variable","Malgun Gothic",sans-serif;letter-spacing:-.012em;min-width:900px;font-variant-numeric:tabular-nums}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button,select{cursor:pointer}
 button,.line{display:flex;align-items:center;gap:7px}

@@ -36,7 +36,7 @@ const listeners=new Set()
 function notify(){reconcileSelection(grid.resultData,selection);version++;listeners.forEach(f=>f())}
 const grid={
   gridEl:document.body,productQuery:{},resultData:rows,subscribe:f=>{listeners.add(f);return ()=>listeners.delete(f)},getVersion:()=>version,
-  orderEditUnsupported:()=>"조회 전용",cellTemplate:()=>null,plainValue:(r,c)=>c.key==="shop_cd"?r.entity.account:r.entity[c.key],
+  orderEditUnsupported:()=>"조회 전용",cellTemplate:()=>null,plainValue:(r,c)=>String((c.key==="shop_cd"?r.entity.account:r.entity[c.key])??""),
   toggleRow:r=>{selection.selectedCount+=r.isSelected?-1:1;r.isSelected=!r.isSelected;notify()},setAllSelected:v=>{grid.resultData.forEach(r=>r.isSelected=v);notify()},
   selectRows:list=>{list.forEach(r=>r.isSelected=true);notify()},
   snapshot:()=>({rows:grid.resultData,columns,...countSelection(grid.resultData,true),
