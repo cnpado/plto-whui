@@ -87,7 +87,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `text-caption` | 11 / 16 | 0 | 배지, 보조 설명, 단축키 |
 | `text-label` | 12 / 16 | 0 | 레일 글자, 작은 버튼, 표 머리칸 보조 |
 | `text-table` | 13 / 20 | 0 | 표 본문, 상세 패널 값 (Shadow DOM 기본) |
-| `text-body` | 14 / 20 | -0.01em | 입력칸, 버튼, 메뉴 |
+| `text-body` | 14 / 20 | -0.01em | 입력칸, 버튼, 메뉴, 패널 제목 |
 | `text-title` | 16 / 24 | -0.02em | 화면 제목, 창 제목 |
 
 - 굵기: 400 본문, 500(`font-medium`) 컨트롤·라벨, 600(`font-semibold`) 제목·선택된 항목·강조 숫자.
@@ -168,5 +168,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `Resizable` (react-resizable-panels v4) | 표 ↔ 상세 패널, 패널 안 정보 ↕ 메모. 사이는 `border` 1px 선, 올리면 `brand` 3px 선 |
 
 직접 작성한 `<button>`은 [승인된 전용 컴포넌트](component-state-audit.md#승인된-직접-button-사용) 안에서만 허용합니다. `npm run lint:tokens`가 검사합니다.
+
+패널 제목과 선택된 패널 탭은 상품 메모 기준의 `panel-heading`(`text-body font-semibold`, 600)을 사용합니다. 다른 크기·굵기 토큰을 함께 쓰지 않습니다. 글자색은 패널 배경에 맞추고 비활성 탭은 같은 크기에 `font-medium text-muted-foreground`를 씁니다.
 
 글자 단계 이름(`text-body` 등)은 `lib/utils.ts`의 `cn`에 글자 크기로 등록되어 있습니다. 새 단계를 만들면 거기에도 넣어야 색 클래스가 지워지지 않습니다.

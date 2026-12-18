@@ -283,7 +283,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
     save={()=>save(screen === "new" ? "create" : "reply")}/>
   if (!open) return null
-  return <div className="fixed top-11 right-3 z-50 text-body text-foreground" onKeyDown={e => {
+  return <div className="fixed top-11 right-3 z-50 text-body text-foreground" data-whui-area="공동 메모" onKeyDown={e => {
     e.stopPropagation()
     if (e.key === "Escape") show(false)
   }}>
@@ -291,7 +291,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}
-        <strong className="flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
+        <strong className="panel-heading flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
         {session && <Button variant="ghost" size="icon-sm" aria-label="새로고침" onClick={() => {refresh(n => n+1);refreshLog(n=>n+1)}}><RefreshCw/></Button>}
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </div>

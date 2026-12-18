@@ -31,6 +31,28 @@ export function createStore(path, users, releases) {
   else check(owner.company === company, "다른 회사의 데이터베이스입니다.")
   db.exec("CREATE TABLE IF NOT EXISTS members (account TEXT PRIMARY KEY, id TEXT UNIQUE, hash TEXT, disabled INTEGER)")
   db.exec("CREATE TABLE IF NOT EXISTS profiles (account TEXT PRIMARY KEY, login TEXT, name TEXT, alias TEXT, last INTEGER)")
+  // 원래 화면 전환 기록(src/lib/fallback-log.ts). 직원은 서버마다 다른 소금으로 만든 8자 별칭으로만 구분하고, 90일 뒤 지운다.
+  db.exec("CREATE TABLE IF NOT EXISTS events (at INTEGER, who TEXT, body TEXT); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+  if (!db.prepare("SELECT value FROM meta WHERE key='salt'").get()) db.prepare("INSERT INTO meta VALUES ('salt',?)").run(randomBytes(16).toString("hex"))
+  const salt = db.prepare("SELECT value FROM meta WHERE key='salt'").get().value
+  const KINDS = ["shell","table","edit","return"], REASONS = ["missing","hard","error","habit","skip"]
+  const ms = v => v === undefined || (Number.isSafeInteger(v) && v >= 0 && v <= 30*86400000)
+  function record(account, event) {
+    check(event && typeof event === "object" && KINDS.includes(event.kind))
+    check(event.kind !== "return" || KINDS.slice(0,2).includes(event.from))
+    check(event.reason === undefined || REASONS.includes(event.reason))
+    check(typeof event.screen === "string" && /^[\w.]{0,80}$/.test(event.screen))
+    check(Array.isArray(event.actions) && event.actions.length <= 5 && event.actions.every(a => typeof a === "string" && a.length <= 40))
+    check(ms(event.screenMs) && ms(event.backMs))
+    const body = { kind:event.kind, from:event.from, screen:event.screen, title:field(event.title ?? "",40), reason:event.reason,
+      note:event.note === undefined ? undefined : field(event.note,100), actions:event.actions, screenMs:event.screenMs, backMs:event.backMs }
+    const now = Date.now()
+    db.prepare("DELETE FROM events WHERE at < ?").run(now - 90*86400000)
+    db.prepare("INSERT INTO events VALUES (?,?,?)").run(now, hash(salt+account).slice(0,8), JSON.stringify(body))
+    return { ok:true }
+  }
+  const fallbacks = () => db.prepare("SELECT at, who, body FROM events WHERE at >= ? ORDER BY at DESC, rowid DESC LIMIT 500")
+    .all(Date.now() - 30*86400000).map(r => ({ at:r.at, who:r.who, ...JSON.parse(r.body) }))
   const members = () => {
     const result = {...users}
     for (const row of db.prepare("SELECT * FROM members").all()) {
@@ -114,7 +136,7 @@ export function createStore(path, users, releases) {
     return { uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
       update:releases?.status ?? null,
       staff:Object.entries(updated).map(([account,u]) => ({ account, id:names[u.id], login:u.login, name:u.name, last:u.last, admin:u.admin === true, disabled:!!u.disabled })),
-      pending:all().filter(n => n.pending).length }
+      pending:all().filter(n => n.pending).length, fallbacks:fallbacks() }
   }
   const all = () => db.prepare("SELECT body FROM notes").all().map(r => JSON.parse(r.body)).sort((a,b) => b.updated - a.updated)
   const read = (id) => JSON.parse(db.prepare("SELECT body FROM notes WHERE id=?").get(id)?.body ?? "null")
@@ -147,6 +169,7 @@ export function createStore(path, users, releases) {
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
+    if (op === "event") return record(account, req.event)
     if (op === "list") return { completionActions:true, messageActions:true, me:by, staff, names, logins, notes:all(), admin:user.admin === true }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()

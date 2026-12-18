@@ -47,7 +47,7 @@ function ProductInfo({ item, grid, row }: { item: RecordData; grid: ErpGrid; row
       <ProductImage src={/^https:\/\//i.test(src) ? src : ""} />
       <div className="min-w-0">
         <Badge variant="secondary">{text(item.sale_status)}</Badge>
-        <p className="mt-1 font-semibold">{name}</p>
+        <p className="panel-heading mt-1">{name}</p>
       </div>
     </div>
     <dl>
@@ -86,7 +86,7 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
   }, [grid, row, kind, extended, attempt])
   return <>
     <header className="flex items-center gap-2">
-      <strong>{order ? "주문 정보" : "상품 정보"}</strong>
+      <strong className="panel-heading">{order ? "주문 정보" : "상품 정보"}</strong>
       {order && <span className="text-label text-muted-foreground">수집일 기준 최근 {extended ? "1년" : "90일"}</span>}
       <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label="닫기" onClick={close}><X /></Button>
     </header>

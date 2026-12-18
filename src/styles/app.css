@@ -261,6 +261,11 @@
   }
 }
 
+/* 상품 메모와 같은 패널 제목. 색은 패널 배경과 탭 선택 상태에 따른다. */
+@utility panel-heading {
+  @apply text-body font-semibold;
+}
+
 /* 업무 탭 건수. 탭 고정은 우클릭 메뉴로 하므로 마우스를 올려도 바뀌지 않는다. */
 .work-tab-count {
   white-space: nowrap;
