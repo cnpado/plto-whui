@@ -311,7 +311,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           ]}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
       </div>}
-      <div key={screen + tab} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <div key={screen + tab} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 [scrollbar-gutter:stable]">
         {screen === "list" ? <>
           {!feed && !offline && <ConnectionStatus/>}
           {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
@@ -321,7 +321,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             {tab !== "상품" && <Button size="sm" disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
           </div>
           <div className="divide-y empty:hidden">
-            {[activeEntries,closed].map((group,index)=>group.length>0 && <div className="divide-y" key={index}>
+            {[activeEntries,closed].map((group,index)=>group.length>0 && <div key={index}>
               {index===1 && <Button variant="ghost" className="w-full justify-start text-muted-foreground"
                 aria-expanded={expanded || !!query.trim()} disabled={!!query.trim()} onClick={()=>setExpanded(!expanded)}>
                 완료됨 {closed.length}<span className="ml-auto">{expanded || query.trim() ? <ChevronUp/> : <ChevronDown/>}</span>
@@ -337,14 +337,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               const heading = log?.title || (n && title(n))
               const description = [log?.shop,orderNumber].filter(Boolean).join(" · ") || (n?.pending ? "접수 결과 확인 필요" :
                 n?.compare && orders.some(e=>samePhone(e,n.phone)) ? "일치하는 주문 있음" : n?.phone)
-              return <ListButton key={entryId} className="block w-full space-y-1 rounded-none px-1 py-3 whitespace-normal"
+              return <ListButton key={entryId} className="block w-full space-y-1 rounded-none border-b px-1 py-2 whitespace-normal last:border-transparent"
                 onClick={() => {
                   const next = {...reads,[entryId]:version}
                   setReads(next)
                   try { localStorage.setItem(readKey,JSON.stringify(next)) } catch { /* 세션에서만 유지 */ }
                   go("detail",n); selectLog(log); if (!n) select("")
                 }}>
-                <div className="flex items-center gap-2 text-caption text-muted-foreground">
+                <div className="flex h-[20px] items-center gap-2 text-caption text-muted-foreground">
                   <span className={unread ? "size-2 shrink-0 rounded-full bg-brand" : "size-2 shrink-0 rounded-full bg-border"}
                     role="img" aria-label={unread ? "읽지 않음" : "읽음"} title={unread ? "읽지 않음" : "읽음"}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
@@ -355,13 +355,15 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                     : <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(log?.uniq || n?.link?.uniq)}/>}</span>}
                 </div>
                 <div className="space-y-1 pl-4">
-                  <div className="flex items-center gap-2">
+                  <div className="flex h-[20px] items-center gap-2">
                     {request && <StatusBadge tone="warning">@확인 요청</StatusBadge>}
                     <strong className="truncate">{heading}</strong>
                     {log?.product && log.product !== heading && <span className="min-w-0 flex-1 truncate font-medium" title={log.product}>/ {log.product}</span>}
                   </div>
-                  <p className="line-clamp-2 break-all text-table leading-relaxed">{log?.text ?? n?.messages.at(-1)?.text}</p>
-                  {description && <div className="truncate text-caption text-muted-foreground" title={description}>{description}</div>}
+                  <div className="h-[60px] space-y-1">
+                    <p className={description ? "line-clamp-2 break-all text-table" : "line-clamp-3 break-all text-table"}>{log?.text ?? n?.messages.at(-1)?.text}</p>
+                    {description && <div className="truncate text-caption text-muted-foreground" title={description}>{description}</div>}
+                  </div>
                 </div>
               </ListButton>
               })}
