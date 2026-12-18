@@ -95,7 +95,7 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
     over("")
   }
   return (
-    <button type="button" className="h-8 max-w-48 cursor-pointer truncate rounded-md pl-3 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    <button type="button" className="h-8 min-w-0 flex-1 cursor-pointer truncate text-left text-label tracking-tight rounded-md pl-2 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       aria-current={current ? "page" : undefined}
       title={item.label + (item.tabCount != null ? " · " + Number(item.tabCount).toLocaleString("ko-KR") + "건" : "") + " · 드래그 또는 Alt + 방향키로 이동"}
       onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
@@ -208,10 +208,10 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     if (pins.includes(from)) tabs.move(from, to)
     else setIds(old => moveTab(old, from, to))
   }
-  function closeButton(id: string) {
+  function closeButton(id: string, compact = false) {
     const name = items.get(id)!.label + " 탭 닫기"
     return <Button variant="ghost" size="icon-xs" title={name} aria-label={name} onClick={() => dismiss([id])}
-      className="text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset">
+      className={cn("text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset", compact && "w-5")}>
       <X className="size-4" />
     </Button>
   }
@@ -269,14 +269,14 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
               e.preventDefault()
               if (!fixed) dismiss([id])
             }}
-            className={cn("flex h-8 shrink-0 items-center rounded-md pr-1 hover:text-foreground",
+            className={cn("flex h-8 w-36 shrink-0 items-center rounded-md hover:text-foreground", fixed && "pr-2",
               id === shown && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
-            {item.tabCount != null && <span className="work-tab-count grid h-7 min-w-7 shrink-0 place-items-center text-caption font-medium tabular-nums text-muted-foreground">
+            {item.tabCount != null && <span className="work-tab-count grid h-7 w-9 shrink-0 place-items-center text-caption font-medium tabular-nums text-muted-foreground">
               {tabCountLabel(item.tabCount)}
             </span>}
-            {!fixed && closeButton(id)}
+            {!fixed && closeButton(id, true)}
           </div>
         </ContextMenuTrigger>
         {/* 고정은 우클릭으로. 마우스를 올릴 때마다 핀이 튀어나오던 것은 거슬려서 뺐다. */}
@@ -304,9 +304,9 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
       {overflow && <>
         <Button variant="ghost" size="icon-xs" title="이전 탭 보기" className={cn(icon, "rounded")}
-          onClick={() => regularStrip.current?.scrollBy({ left: -180 })}><ChevronLeft className="size-4" /></Button>
+          onClick={() => regularStrip.current?.scrollBy({ left: -148 })}><ChevronLeft className="size-4" /></Button>
         <Button variant="ghost" size="icon-xs" title="다음 탭 보기" className={cn(icon, "rounded")}
-          onClick={() => regularStrip.current?.scrollBy({ left: 180 })}><ChevronRight className="size-4" /></Button>
+          onClick={() => regularStrip.current?.scrollBy({ left: 148 })}><ChevronRight className="size-4" /></Button>
       </>}
     </div>}
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
