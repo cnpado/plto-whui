@@ -154,6 +154,8 @@ export function TableToolbar({
             {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
           </Button>
         ))}
+        {model.file.some(item => item.label === "통합 엑셀 다운") &&
+          <Button variant="outline" size="sm" onClick={() => window.dispatchEvent(new Event("whui:shipments"))}>송장 등록</Button>}
         {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
         {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}

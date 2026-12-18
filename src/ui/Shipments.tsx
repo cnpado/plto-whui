@@ -1,0 +1,200 @@
+import { useRef, useState } from "react"
+import { createRoot } from "react-dom/client"
+import { FileSpreadsheet, X, CheckCircle2, Truck } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { ShipmentReview } from "./ShipmentReview"
+import { workTabKey } from "@/bridge/erp-shell"
+import { installShipments, submitShipment, type OrderBatch } from "@/bridge/shipment"
+import { match, type Label, type Round } from "@/lib/shipment"
+import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
+import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
+
+function Panel({ initial, warning, minimize, finish }: {
+  initial?: OrderBatch; warning?: string; minimize: () => void; finish: () => void
+}) {
+  const [batch, setBatch] = useState(initial)
+  const [results, setResults] = useState<Label[]>([])
+  const [rounds,setRounds] = useState<Assessment[]>([])
+  const [round,setRound] = useState<Round>()
+  const [ids, setIds] = useState<string[]>([])
+  const [auto, setAuto] = useState(!!initial)
+  const [message, setMessage] = useState(warning)
+  const [sent, setSent] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const lock = useRef(false)
+  const groups = batch?.groups ?? []
+  const selected = new Set(ids.filter(Boolean))
+  const available = groups.filter(g => !g.locked)
+  const byId = new Map(groups.map(g => [g.id,g]))
+  const pending = available.filter(g => !selected.has(g.id))
+  const reviewing = !!results.length && !sent
+  const logen = batch?.carrier === "로젠택배"
+
+  function resetResults(keepRounds = false) {
+    setIds([])
+    setResults([])
+    setRound(undefined)
+    if (!keepRounds) setRounds([])
+    setMessage("")
+    setAuto(false)
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (lock.current || sent) return
+    lock.current = true
+    setBusy(true)
+    setMessage("")
+    try { await action() }
+    catch (e) { setMessage(e instanceof Error ? e.message : "파일과 엑셀 작업 내역을 확인하세요.") }
+    finally { lock.current = false; setBusy(false) }
+  }
+
+  async function send(order: OrderBatch, rows: Label[], choices: string[]) {
+    const pairs: [string,string][] = []
+    choices.forEach((id,i) => { if (id && !rows[i].problem) pairs.push([id, rows[i].tracking]) })
+    await submitShipment(order, pairs)
+    setSent(pairs.length)
+  }
+
+  async function compare(order: OrderBatch, rows: Label[], choices = match(order.groups, rows)) {
+    setResults(rows)
+    setIds(choices)
+    if (auto && choices.length === order.groups.length && choices.every(Boolean))
+      await send(order, rows, choices)
+  }
+
+  function load(files: FileList | null, trusted: boolean) {
+    const file = files?.[0]
+    if (!file || !trusted) return
+    void run(async () => {
+      if (files.length !== 1 || !/\.xlsx$/i.test(file.name) || file.size > 16 * 1024 * 1024)
+        throw Error("16MB 이하의 .xlsx 파일 하나를 선택하세요.")
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      if (!batch) {
+        const account = workTabKey()
+        if (!account) throw Error("로그인 계정을 확인하세요.")
+        const {groups, count, carrier, created} = prepareOrders(bytes, "detect")
+        if (!carrier) throw Error("택배사를 확인하세요.")
+        setBatch({ name: file.name, groups, count, account, carrier, created })
+        return
+      }
+      if (!logen) return compare(batch,readLabels(bytes))
+      const result = readLogen(bytes)
+      const {list,chosen} = assessRounds(batch,result.rounds,fileTime(file.name,result.created))
+      setRounds(list)
+      if (chosen) {
+        setRound(chosen.round)
+        await compare(batch,chosen.round.rows,chosen.ids)
+      } else {
+        setMessage("출력 시각이나 주문 내용만으로 차수를 확정하기 어렵습니다. 출력 내역을 확인하세요.")
+      }
+    })
+  }
+
+  return <div className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[960px]" : "w-[648px]"}`}>
+    <header className="flex items-center gap-3 border-b px-5 py-4">
+      <Truck className="size-5" />
+      <div className="min-w-0 flex-1">
+        <h2 className="text-title font-semibold">{batch?.carrier} 송장 등록{sent > 0 && round && " · " + round.number + "차"}</h2>
+        {batch && <p className="truncate text-table text-muted-foreground" title={batch.name}>주문 {batch.count}행 · 묶음 {groups.length}건　{batch.name}</p>}
+      </div>
+      <Button size="icon-sm" variant="ghost" aria-label="닫기" disabled={busy} onClick={sent ? finish : minimize}><X /></Button>
+    </header>
+    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto p-5"}>
+      {message && <p className="m-3 rounded-md bg-warning-bg p-3 text-warning-fg" role="alert">{message}</p>}
+      {sent ? <div className="space-y-3 py-6 text-center" role="status">
+        <CheckCircle2 className="mx-auto size-8 text-success-fg" />
+        <h3 className="text-title font-semibold">배송정보 {sent}건을 접수했습니다</h3>
+        <p>작업 관리 → 엑셀 작업에서 최종 성공 여부를 확인하세요.</p>
+        {!!pending.length && <p className="text-warning-fg">미접수 묶음 {pending.length}건은 따로 처리하세요.</p>}
+      </div> : <>
+        <input ref={picker} type="file" accept=".xlsx" className="hidden" disabled={busy}
+          onChange={e => { load(e.currentTarget.files, e.nativeEvent.isTrusted); e.currentTarget.value = "" }} />
+        {!results.length ? <>
+          {batch && rounds.length ? <>
+            <div className="mb-3 flex items-center justify-between">
+              <b>이번 주문을 출력한 차수를 선택하세요</b>
+              <Button size="sm" variant="outline" disabled={busy} onClick={()=>resetResults()}>파일 변경</Button>
+            </div>
+            <div className="space-y-2">
+              {rounds.map(({round:item,ids:choices,delay},i)=>{
+                const blocked = item.rows.filter(r=>r.problem).length
+                const exact = choices.filter(Boolean).length
+                return <Button key={i} variant="outline" disabled={busy} className="h-auto w-full justify-between gap-3 py-3 text-left"
+                  onClick={e=>{if (e.nativeEvent.isTrusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices)})}}>
+                  <strong>{item.number}차</strong>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{item.file || "파일명 없음"}</span>
+                    <span className="text-table text-muted-foreground">{item.time} · 출력 {item.rows.length}건 · 일치 {exact}건
+                      {Number.isFinite(delay) && (delay < 0 ? " · 주문 파일 생성 전" : " · 생성 후 "+Math.floor(delay/60000)+"분")}
+                    </span>
+                  </span>
+                  {!!blocked && <span className="text-warning-fg">접수 제외 {blocked}건</span>}
+                  <span>선택</span>
+                </Button>
+              })}
+            </div>
+          </> : <Button variant="outline" type="button" disabled={busy} className="h-auto w-full flex-col rounded-lg border-dashed bg-muted px-4 py-9"
+            onClick={() => picker.current?.click()} onDragOver={e => e.preventDefault()}
+            onDrop={e => { e.preventDefault(); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
+            <FileSpreadsheet className="mb-1 size-7 text-success-fg" />
+            <strong>{batch ? logen ? "로젠 하루치 출력완료 파일" : "CJ 파일접수 상세내역" : "플레이오토 CJ·로젠 주문 파일"}을 놓으세요</strong>
+            <span className="text-muted-foreground">또는 클릭해서 엑셀 파일 선택 (.xlsx)</span>
+          </Button>}
+          {batch && <label className="mt-4 flex items-center gap-2">
+            <Checkbox aria-label="모든 묶음이 정확히 일치하면 바로 접수" checked={auto} disabled={busy} onCheckedChange={v => setAuto(v === true)} />
+            모든 묶음이 정확히 일치하면 바로 접수
+          </label>}
+          <p className="mt-2 text-table text-muted-foreground">{batch
+            ? "이름·전화번호·주소를 함께 비교합니다. 기존 송장은 덮어쓰지 않습니다."
+            : "원본 주문 파일을 먼저 선택한 뒤 택배사 결과 파일을 불러오세요."}</p>
+        </> : <ShipmentReview rows={results} pending={pending} byId={byId} ids={ids} round={round}
+          busy={busy} reset={()=>resetResults(logen)} change={(index,id)=>setIds(ids.map((v,i)=>i===index ? id : v))} />}
+      </>}
+    </div>
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
+      {busy && <span role="status">처리 중…</span>}
+      {!sent && batch && <Button variant="ghost" disabled={busy} className="text-muted-foreground" onClick={finish}>작업 지우기</Button>}
+      <div className="mr-auto text-table text-muted-foreground" aria-live="polite">
+        {reviewing && !!pending.length && <span>미연결 주문 {pending.length}건은 접수에서 제외됩니다.</span>}
+        {reviewing && groups.length > available.length && <span> 기존 송장 {groups.length-available.length}건 제외</span>}
+      </div>
+      <Button disabled={busy} variant="outline" onClick={sent || !batch ? finish : minimize}>{sent || !batch ? "닫기" : "나중에 등록"}</Button>
+      {!!results.length && !sent && batch && <Button disabled={busy || !selected.size}
+        onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>송장 {selected.size}건 접수</Button>}
+    </footer>
+  </div>
+}
+
+export function setupShipments(css: string) {
+  const host = document.createElement("div")
+  const shadow = host.attachShadow({mode:"open"})
+  const style = document.createElement("style")
+  style.textContent = css
+  const dialog = document.createElement("dialog")
+  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg border bg-background p-0 shadow-elev-3 backdrop:bg-foreground/30"
+  dialog.setAttribute("aria-label","송장 등록")
+  dialog.oncancel = e => { e.preventDefault(); dialog.close() }
+  shadow.append(style,dialog)
+  document.body.append(host)
+  const tasks: {initial?:OrderBatch; warning?:string; key:number; account:string|null}[] = []
+  let seq = 0
+  const root = createRoot(dialog)
+  function show(initial?:OrderBatch, warning?:string) {
+    const account = workTabKey()
+    if (tasks[0]?.account !== account) tasks.length = 0
+    if (initial || warning || !tasks.length) tasks.unshift({initial,warning,key:++seq,account})
+    root.render(<>{tasks.map((task,i)=><div hidden={i!==0} key={task.key}>
+      <Panel {...{initial:task.initial,warning:task.warning}} minimize={()=>dialog.close()} finish={()=>{
+        tasks.splice(tasks.indexOf(task),1)
+        if (tasks.length) show()
+        else { dialog.close(); root.render(null) }
+      }} />
+    </div>)}</>)
+    if (!dialog.open) dialog.showModal()
+  }
+  installShipments(show)
+  window.addEventListener("whui:shipments",()=>show())
+}
