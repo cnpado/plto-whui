@@ -243,11 +243,11 @@ ${c} .modal-header .modal-title {
   font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
 }
 ${c} .modal-header .close {
-  order: 1; position: relative; float: none !important; flex: none; width: 28px; height: 28px; margin: 0 0 0 auto !important; padding: 0 !important;
+  order: 1; position: relative; float: none !important; flex: none; width: 24px; height: 24px; margin: 0 0 0 auto !important; padding: 0 !important;
   border-radius: 6px; font-size: 0 !important; color: transparent !important; opacity: 1 !important; text-shadow: none !important; background: none;
 }
 ${c} .modal-header .close:hover { background: ${C.accent} !important; }
-${c} .modal-header .close::before { content: ""; position: absolute; inset: 8px; background: ${C.muted}; ${mask(ICON.x)} }
+${c} .modal-header .close::before { content: ""; position: absolute; inset: 4px; background: ${C.muted}; ${mask(ICON.x)} }
 ${c} .modal-header .close > * { display: none !important; }
 ${c} .modal-body { font-family: ${FONT} !important; }
 ${c} .modal-footer {
