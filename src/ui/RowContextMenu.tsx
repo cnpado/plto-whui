@@ -153,6 +153,8 @@ export function RowContextMenuContent({
     return () => window.removeEventListener("keydown", shortcut, true)
   }, [menu, disabled])
   if (!menu) return null
+  // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
+  const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
   return (
     <ContextMenuContent className="z-[10000] w-60" onContextMenu={(e) => e.preventDefault()}>
       <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
@@ -181,10 +183,10 @@ export function RowContextMenuContent({
         </ContextMenuItem>
       )}
       {menu.actions && hasSelectionActions(menu.actions) && <SelectionContextItems model={menu.actions} />}
-      {(!menu.entries || menu.entries.length > 0) && <ContextMenuSeparator />}
-      {menu.entries ? (
-        menu.entries.length ? (
-          renderEntries(foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries))
+      {(!entries || entries.length > 0) && <ContextMenuSeparator />}
+      {entries ? (
+        menu.entries!.length ? (
+          renderEntries(entries)
         ) : menu.detail ? null : (
           <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
