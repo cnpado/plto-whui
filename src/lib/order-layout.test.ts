@@ -49,6 +49,8 @@ test("좁은 화면의 고정 축소는 설정을 바꾸지 않는다", () => {
   assert.deepEqual(fitPinned(arranged, 506, {ord_status:95}), [])
   assert.deepEqual(fitPinned(arranged.slice(0, 2), 389), ["ord_status", "shop_name"])
   assert.deepEqual(fitPinned(arranged, 2000), defaults.fixed)
+  // 넓은 화면에서도 선택·합포장·메모(92px)를 더한 고정 영역은 절반을 넘지 않는다.
+  assert.deepEqual(fitPinned(arranged, 1400), ["ord_status", "shop_name", "shop_ord_no", "order_name"])
 })
 test("이전 기본 순서만 갱신하고 사용자 너비와 사용자 배치를 유지한다", () => {
   const old = {fixed:["shop_ord_no","order_name","to_name"],free:["shop_sale_name","shop_opt_name","sale_cnt","shop_add_opt_name"],widths:{order_name:125}}

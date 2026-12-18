@@ -553,14 +553,14 @@ export function OrderTable({
   const [viewport, setViewport] = useState(0)
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el || !layout.active) return
+    if (!el) return
     const observe = new ResizeObserver(() => setViewport(el.clientWidth))
     observe.observe(el)
     return () => observe.disconnect()
-  }, [layout.active])
+  }, [])
   // 끄는 동안의 폭. 손을 떼면 ERP에 저장하고, ERP 값이 같아지면 지운다.
   const [widthOverride, setWidthOverride] = useState<Record<string, number>>({})
-  const fixed = layout.active ? fitPinned(shownColumns, viewport, widthOverride) : shownColumns.filter(c => c.pinned).map(c => c.key)
+  const fixed = fitPinned(shownColumns, viewport, widthOverride)
   const pinned = [SELECT_ID, ...(grid.isOrderList || hasTree ? [BUNDLE_ID, MEMO_ID] : product ? [MEMO_ID] : []), ...fixed]
 
   useEffect(() => {
