@@ -256,7 +256,7 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
   return (
     <section className="border-t px-4 py-3">
       <div className="mb-2 flex items-center gap-2">
-        <h3 className="text-label font-semibold text-muted-foreground">{title}</h3>
+        <h3 className="panel-heading">{title}</h3>
         {aside && <div className="ml-auto flex items-center gap-1">{aside}</div>}
       </div>
       {children}
@@ -369,7 +369,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   return (
     <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label={label}>
       <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
-        <h3 className="text-body font-semibold">
+        <h3 className="panel-heading">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>
         {open > 0 && <StatusBadge tone="danger">미완료 {open}</StatusBadge>}
@@ -387,7 +387,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         </div>
       </div>
       {isProduct && <div className="shrink-0 border-b px-4 py-2">
-        <strong className="block truncate text-body" title={product}>{product}</strong>
+        <strong className="panel-heading block truncate" title={product}>{product}</strong>
         <div className="truncate text-caption text-muted-foreground">{[row.entity.shop_name, row.entity.sku_cd, txt(uniq)].filter(Boolean).join(" · ")}</div>
       </div>}
       <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">

@@ -184,7 +184,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
               <Menu className="size-5" />
             </Button>
             <div className="flex min-h-0 flex-1 flex-col gap-6">
-              <p className="text-title font-semibold text-sidebar-active-foreground">{shown.title}</p>
+              <p className="panel-heading text-sidebar-active-foreground">{shown.title}</p>
               <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
                 {admin && shown.key === "navi-settings" && <li>
                   <ListButton sidebar className="w-full rounded-lg px-3 text-body font-semibold has-[>svg]:px-3"
