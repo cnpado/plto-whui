@@ -11,7 +11,7 @@ import { pendingMentions } from "@/bridge/mentions"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { EditableMessage } from "./MemoActions"
-import { archived, memoTab, type MemoTab, changeLog, logActions, loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
+import { archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoTimeline, orderStatuses, readVersion, requested as matches, type LogMemo } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
@@ -112,9 +112,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   },[account,busy,text,screen,mentionTab])
   useEffect(() => {
     setMemoLauncher({ available: true })
-    return () => setMemoLauncher({ available: false, open: false, count: 0, alert: false })
+    return () => setMemoLauncher({ available: false, open: false, count: 0, attention:false, alert: false })
   }, [])
-  useEffect(() => { setMemoLauncher({ count, alert: !!(problem || offline) }) }, [count, problem, offline])
   // 미확인 멘션이 있으면 해당 탭, 그 외에는 일반 탭을 먼저 연다.
   const wasOpen = useRef(open)
   useEffect(() => {
@@ -147,7 +146,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     return () => { controller.abort(); clearTimeout(timer) }
   },[open,reading,account,numbers,logs])
   const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
-  const generalCount = timeline.filter(e=>memoTab(e)==="일반" && !e.note?.completed).length
+  const {generalCount,waiting} = memoHighlights(timeline)
+  const attention = generalCount > 0 || waiting > 0
+  useEffect(() => { setMemoLauncher({ count, attention, alert: !!(problem || offline) }) }, [count, attention, problem, offline])
   const orderRequests = timeline.filter(e=>memoTab(e)==="주문" && e.note && feed && matches(e.note,feed.me)).length
   const visible = timeline.filter(({note:n,log}) => {
     if (memoTab({note:n,log}) !== tab) return false
@@ -298,8 +299,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       {screen === "list" && <div className="flex h-11 shrink-0 border-b px-4">
         <PanelTabs<MemoTab> title="메모" variant="underline" value={tab}
           tabs={[
-            {id:"일반",label:"일반",indicator:<>{generalCount>0 && <span title="완료되지 않은 일반 메모">{generalCount}</span>}{count>orderRequests && <span aria-label="미확인 멘션" className="size-2 rounded-full bg-destructive"/>}</>},
-            {id:"주문",label:"주문",indicator:orderRequests > 0 && <span className="text-brand">{orderRequests}</span>},
+            {id:"일반",label:"일반",indicator:<>
+              {generalCount>0 && <span title="완료되지 않은 일반 메모" className="text-destructive">{generalCount}</span>}
+              {count>orderRequests && <span aria-label="미확인 멘션" className="memo-mention-count size-2 rounded-full bg-destructive"/>}
+            </>},
+            {id:"주문",label:"주문",indicator:<>
+              {orderRequests>0 && <span className="memo-mention-count text-destructive" title="미확인 멘션">{orderRequests}</span>}
+              {waiting>0 && <span title={`주문 연결 대기 ${waiting}건`} className="size-2 rounded-full bg-destructive"/>}
+            </>},
             {id:"상품",label:"상품"}
           ]}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>

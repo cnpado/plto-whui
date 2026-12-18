@@ -87,6 +87,17 @@ export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
   return log?.kind === "주문" || note?.link || note?.pending || note?.auto ? "주문" : "일반"
 }
 
+export function memoHighlights(entries:TimelineEntry[]) {
+  let generalCount = 0
+  let waiting = 0
+  for (const entry of entries) {
+    const {note} = entry
+    if (memoTab(entry)==="일반" && !note?.completed) generalCount++
+    if (note && !note.link && (note.auto || note.pending)) waiting++
+  }
+  return {generalCount,waiting}
+}
+
 export function archived({note}:TimelineEntry,me:string) {
   return !!note?.completed && !requested(note,me)
 }
