@@ -43,6 +43,7 @@ import { EditStore } from "@/bridge/order-edit"
 import { PRODUCT_STATES, TYPE_TAB_STATES, ErpSearch } from "@/bridge/erp-search"
 import { workTabKey, activeView, openErpTab, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
+import { UpdateDialog } from "@/ui/UpdateDialog"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
@@ -511,6 +512,7 @@ function renderShell() {
   shellMount.root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={shellMount.portal}>
+        <UpdateDialog />
         {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /></AccessProvider> :
           <ShellOffButton onTurnOn={() => { logReturn("shell"); setShell(true) }} />}
       </PortalContainerContext.Provider>

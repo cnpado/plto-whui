@@ -1,4 +1,5 @@
 /// <reference types="chrome" />
+import { afterInstall, createClaim } from "./lib/changelog"
 import { newMentions } from "./bridge/mentions"
 /**
  * 사내 배포용 업데이트(서비스 워커). GitHub 릴리스에서 받아 둔 새 버전을, 알림을 눌렀을 때 적용한다.
@@ -134,9 +135,23 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === APPLY) void apply()
 })
 
-chrome.runtime.onInstalled.addListener(async () => {
+const claimChanges = createClaim(
+  async () => (await chrome.storage.local.get("changelog")).changelog ?? {},
+  state => chrome.storage.local.set({ changelog: state }),
+)
+chrome.runtime.onMessage.addListener((msg, sender, respond) => {
+  if (msg?.type !== "whui-changelog" || sender.frameId !== 0 || !sender.url?.startsWith("https://app.playauto.io/")) return
+  void claimChanges(chrome.runtime.getManifest().version).then(respond, () => respond(null))
+  return true
+})
+
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   chrome.alarms.create(ALARM, { periodInMinutes: 1 })
-  const { reloadTabs } = await chrome.storage.local.get("reloadTabs")
+  const { reloadTabs, changelog } = await chrome.storage.local.get(["reloadTabs", "changelog"])
+  const version = chrome.runtime.getManifest().version
+  if (reloadTabs || reason === "install" || (reason === "update" && previousVersion !== version)) {
+    await chrome.storage.local.set({ changelog: afterInstall(changelog ?? {}, version, reason === "install" && !reloadTabs) })
+  }
   if (reloadTabs) {
     await chrome.storage.local.remove("reloadTabs")
     for (const t of await chrome.tabs.query({ url: ERP_TABS })) if (t.id != null) chrome.tabs.reload(t.id)

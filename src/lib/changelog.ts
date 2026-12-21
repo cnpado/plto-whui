@@ -1,5 +1,10 @@
 export const changes = [
   {
+    "id": "update-dialog",
+    "title": "업데이트 안내",
+    "body": "업데이트 후 플레이오토가 새로고침되면 이전에 확인한 버전 이후의 변경 사항을 한 번에 볼 수 있습니다."
+  },
+  {
     "id": "hold-memo-auto-pin",
     "title": "보류 사유 메모 자동 고정",
     "body": "주문·출고 보류 사유를 중요 메모로 고정합니다. 출고 완료나 배송이 확인되면 해당 메모가 자동으로 완료됩니다."
@@ -30,3 +35,30 @@ export const changes = [
     "body": "전화 연동에서 회선별 연결 상태와 최근 신호를 확인할 수 있습니다. 통신이 끊기면 자동으로 재연결합니다. 로그인 오류가 표시되면 해당 전화기의 설정에서 로그인 정보를 교체해 주세요."
   }
 ] as const
+
+export function unreadChanges(seen: string | undefined) {
+  const index = changes.findIndex(change => change.id === seen)
+  return index < 0 ? changes : changes.slice(0, index)
+}
+
+export type ChangeState = { seen?: string; pending?: string }
+
+export function afterInstall(previous: ChangeState, version: string, firstInstall: boolean): ChangeState {
+  if (firstInstall || !unreadChanges(previous.seen).length) return { seen: changes[0]?.id }
+  return { ...previous, pending: version }
+}
+
+// 동시에 새로고침된 탭들이 같은 안내를 가져가지 않도록 읽기와 저장을 직렬화한다.
+export function createClaim(read: () => Promise<ChangeState>, save: (state: ChangeState) => Promise<void>) {
+  let queue = Promise.resolve()
+  return (version: string) => {
+    const result = queue.then(async () => {
+      const state = await read()
+      if (state.pending !== version) return null
+      await save({ seen: changes[0]?.id })
+      return { version, seen: state.seen }
+    })
+    queue = result.then(() => {}, () => {})
+    return result
+  }
+}
