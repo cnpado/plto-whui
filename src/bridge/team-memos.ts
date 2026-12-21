@@ -7,9 +7,10 @@ export type Settings = { name: string; phone: string; compare: boolean; auto: bo
 export type Note = Settings & {
   id: string; version: number; created: number; updated: number; messages: Message[]
   completed?: {by:string; at:number; author?:string}
+  important?: {by:string; at:number; author?:string}
   pending?: Receipt; link?: Receipt
 }
-export type Feed = { completionActions?: boolean; messageActions?: boolean; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 

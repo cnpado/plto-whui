@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { archived, memoHighlights, memoTab, logMemo, memoTimeline, readVersion } from "./memo-log"
+import { archived, memoHighlights, memoTab, logMemo, memoTimeline, pinned, readVersion } from "./memo-log"
 import { pendingMentions } from "./mentions"
 import type { Note } from "./team-memos"
 
@@ -65,4 +65,15 @@ test("자동 연결 대기만 주문 상단에 두고 완료된 일반 메모의
   assert.equal(archived(list[0],"A"),true)
   assert.equal(memoTab({note:{...free,pending:note.link}}),"주문")
   assert.equal(memoTab({log:logMemo({memo_type:"prod"})}),"상품")
+})
+
+test("중요 메모는 완료하거나 주문에 연결하기 전까지만 고정한다",()=>{
+  const important = {by:"A",at:1}
+  const free = {...note,link:undefined,important}
+  assert.equal(pinned(free),true)
+  assert.equal(pinned({...free,pending:note.link}),true)
+  assert.equal(pinned({...free,completed:{by:"B",at:2}}),false)
+  assert.equal(pinned({...free,link:note.link}),false)
+  assert.equal(pinned({...free,important:undefined}),false)
+  assert.equal(pinned(undefined),false)
 })

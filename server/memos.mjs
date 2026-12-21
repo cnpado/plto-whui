@@ -199,7 +199,7 @@ export function createStore(path, users = {}, releases, configuredCompany) {
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { completionActions:true, messageActions:true, me:by, staff, names, logins, notes:all(),
+    if (op === "list") return { completionActions:true, messageActions:true, importantActions:true, me:by, staff, names, logins, notes:all(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
@@ -214,6 +214,12 @@ export function createStore(path, users = {}, releases, configuredCompany) {
         check(Boolean(note.completed) === (op === "reopen"), "메모 상태를 다시 확인해 주세요.")
         if (op === "complete") note.completed = {by,at:now,author:names[by]}
         else delete note.completed
+      } else if (op === "important") {
+        // 중요 표시는 완료 전까지 모든 직원의 메모 창 상단에 고정된다.
+        check(!note.completed && !note.link, "진행 중인 메모만 중요 표시를 바꿀 수 있습니다.")
+        check(typeof req.important === "boolean" && Boolean(note.important) !== req.important, "메모 상태를 다시 확인해 주세요.")
+        if (req.important) note.important = {by,at:now,author:names[by]}
+        else delete note.important
       } else if (op === "release") {
         check(note.pending?.by === by && req.uniq === note.pending.uniq)
         delete note.pending
@@ -232,6 +238,7 @@ export function createStore(path, users = {}, releases, configuredCompany) {
           note.auto = note.compare && req.auto === true
           check((!note.phone && !note.compare) || /^0\d{8,10}$/.test(note.phone), "연락처를 확인해 주세요.")
         }
+        if (op === "create" && req.important === true) note.important = {by,at:now,author:names[by]}
         const changing = op === "editMessage" || op === "deleteMessage"
         const message = changing && note.messages.find(m => m.seq === req.seq)
         if (changing) check(message && message.by === by, "본인이 작성한 메시지만 변경할 수 있습니다.")
