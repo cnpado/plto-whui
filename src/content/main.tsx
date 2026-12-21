@@ -39,6 +39,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout,
 import { cn } from "@/lib/utils"
 import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext, bridgeShadowFocus } from "@/lib/portal"
+import { installScrollbars } from "@/lib/overlay-scrollbars"
 import { EditStore } from "@/bridge/order-edit"
 import { PRODUCT_STATES, TYPE_TAB_STATES, ErpSearch } from "@/bridge/erp-search"
 import { workTabKey, activeView, openErpTab, currentState, hasErpView, menuLinkFor, onStateChange, readMenu, stateTitle, transitioning } from "@/bridge/erp-shell"
@@ -355,6 +356,7 @@ function mount(wrapper: HTMLElement, grid: ErpGrid) {
   host.className = HOST_CLASS
   wrapper.parentElement!.insertBefore(host, wrapper)
   const shadow = host.attachShadow({ mode: "open" })
+  installScrollbars(host.shadowRoot!)
   bridgeShadowFocus(host.shadowRoot!)
   const style = document.createElement("style")
   style.textContent = appCss
@@ -471,6 +473,7 @@ const headers = new Map<HTMLElement, HeaderMount>()
 /** Shadow DOM 호스트 안에 앱 스타일·React 자리·팝업 자리를 만든다. */
 function shadowParts(host: HTMLElement) {
   const shadow = host.attachShadow({ mode: "open" })
+  installScrollbars(host.shadowRoot!)
   bridgeShadowFocus(host.shadowRoot!)
   const style = document.createElement("style")
   style.textContent = appCss
