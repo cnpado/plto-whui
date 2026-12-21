@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { assessRounds, fileTime } from "./logen"
 import type { Bundle, Label, Round } from "./shipment"
+import { bundles } from "./shipment"
 
 const group: Bundle = {id:"1234567890123456",locked:false,name:"테스트",phone:"010-1234-5678",
   address:"서울특별시 강남구 예시로 15 (예시동 10) 101동",product:"마우스",shop:"쇼핑몰"}
@@ -11,6 +12,37 @@ const order = {name:"로젠택배 양식_20261218111000001.xlsx",created:NaN, gr
 const exported = fileTime("출력완료 (2026-12-18 12시31분14초).xlsx",NaN)
 const first: Round = {number:"1",file:"첫차.xlsx",time:"11:14:35",rows:[label]}
 const second = {...first, number:"2",file:"둘째.xlsx",time:"12:00:00"}
+
+test("상품명이 다른 추가 박스는 단일 주문에만 연결하고 별도 주문은 유지한다",()=>{
+  const printer={...group,product:"프린터"}
+  const toner={...group,id:"2234567890123456",product:"토너"}
+  const extra={...label,sequence:"1",product:"토너"}
+  const main={...label,sequence:"2",product:"프린터",tracking:"22345678901"}
+  const decide=(groups:Bundle[],rows:Label[])=>assessRounds({...order,groups},[{...first,rows}],exported).list[0]
+  const split=decide([printer],[extra,main])
+  assert.deepEqual(split.ids,[printer.id,printer.id])
+  assert.deepEqual(split.added,[0])
+  const separate=decide([printer,toner],[extra,main])
+  assert.deepEqual(separate.ids,[toner.id,printer.id])
+  assert.deepEqual(separate.added,[])
+  const unknown={...extra,product:"추가용지",tracking:"32345678901"}
+  assert.deepEqual(decide([printer,toner],[unknown,extra,main]).ids,["",toner.id,printer.id])
+  for(const change of [{shop:"다른몰"},{phone:"0100000****"},{address:"서울 강남구 다른길 ****"},{problem:"번호 오류"}]){
+    assert.deepEqual(decide([printer],[{...extra,...change},main]).ids,["",printer.id])
+  }
+  assert.deepEqual(decide([printer],[extra]).ids,[""])
+})
+
+test("같은 묶음번호로 행을 복제한 주문 파일도 개별 물품명으로 대조한다",()=>{
+  const groups=bundles(["프린터","토너"].map(온라인상품명=>({
+    온라인상품명,묶음번호:group.id,수령자명:group.name,주소:group.address,수령자휴대폰번호:group.phone,
+    택배사:"로젠택배",운송장번호:"",쇼핑몰:"쇼핑몰",추가구매옵션:"토너"
+  })),"로젠택배")
+  assert.equal(groups.length,1)
+  assert.equal(groups[0].addOn,"토너")
+  const rows=["프린터","토너"].map((product,i)=>({...label,product,tracking:String(12345678901+i)}))
+  assert.deepEqual(assessRounds({...order,groups},[{...first,rows}],exported).chosen?.ids,[group.id,group.id])
+})
 
 test("로젠은 결과 생성 시각 대신 한국 날짜와 송장 출력 시각으로 비교한다",()=>{
   assert.equal(exported,Date.parse("2026-12-18T03:31:14Z"))
