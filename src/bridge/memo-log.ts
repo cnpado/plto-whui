@@ -15,6 +15,13 @@ export type LogMemo = {
   shop: string
   number: string
   uniq: string
+  /** 플레이오토 상태: 등록, 완료 */
+  status: string
+  /** 주문(uniq)·상품(ol_shop_no, prod_no) 번호와 주문 수집일. 화면 이동에 쓴다. */
+  target?: {code:MemoCode; value:string}
+  ordered?: string
+  shopSaleNo?: string
+  saleCode?: string
   receipt?: string
   source?: {code:MemoCode; target:string; memo:ErpMemo}
 }
@@ -44,11 +51,24 @@ export function logMemo(row: RecordData): LogMemo {
     shop: [row.ord_shop_name || row.ol_shop_shop_name, row.ord_shop_id || row.ol_shop_shop_id].map(text).filter(Boolean).join(" · "),
     number: order ? text(row.ord_shop_ord_no) : "",
     uniq: order ? text(row.uniq) : "",
+    status: text(row.memo_status),
+    target: memoTarget(row),
+    ordered: order ? text(row.ord_wdate).slice(0,10) : undefined,
+    shopSaleNo: text(row.ord_shop_sale_no || row.ol_shop_shop_sale_no) || undefined,
+    saleCode: text(row.ol_shop_c_sale_cd || row.prod_sku_cd) || undefined,
   }
 }
 
+function memoCode(row:RecordData):MemoCode|undefined {
+  return row.memo_type === "ord" ? "uniq" : row.memo_type === "ol_shop" ? "ol_shop_no" : row.memo_type === "prod" ? "prod_no" : undefined
+}
+function memoTarget(row:RecordData):LogMemo["target"] {
+  const code = memoCode(row)
+  if (code && /^[1-9]\d*$/.test(text(row[code]))) return {code,value:text(row[code])}
+}
+
 function logSource(row:RecordData):LogMemo["source"] {
-  const code = row.memo_type === "ord" ? "uniq" : row.memo_type === "ol_shop" ? "ol_shop_no" : row.memo_type === "prod" ? "prod_no" : undefined
+  const code = memoCode(row)
   if (!code || !/^[1-9]\d*$/.test(text(row[code]))) return
   return {code,target:text(row[code]),memo:{
     no:Number(row.memo_no), writer:text(row.wm_no), status:text(row.memo_status),
@@ -98,8 +118,12 @@ export function memoHighlights(entries:TimelineEntry[]) {
   return {generalCount,waiting}
 }
 
-// 중요 표시된 메모는 완료하거나 주문에 연결되기 전까지 메모 창 상단에 고정한다.
-export const pinned = (note?: Note) => !!note?.important && !note.completed && !note.link
+// 중요 표시된 메모는 완료하기 전까지 메모 창 상단에 고정한다.
+// 주문에 접수된 공동 메모는 플레이오토 주문 메모가 완료되면 함께 내려간다.
+export function pinned({note,log}:Pick<TimelineEntry,"note"|"log">, flagged:(memo:string)=>boolean = ()=>false) {
+  if (note) return !!note.important && !note.completed && (!note.link || log?.status !== "완료")
+  return !!log && log.status !== "완료" && flagged(log.id.slice(4))
+}
 
 export function archived({note}:TimelineEntry,me:string) {
   return !!note?.completed && !requested(note,me)

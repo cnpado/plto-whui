@@ -361,6 +361,11 @@ export class ErpSearch {
     this.apply(() => this.iso.searchDo())
   }
 
+  /** 다른 화면에서 검색 조건을 정해 열 때, 머리말의 기본 기간(1주)이 그 검색을 덮어쓰지 않게 한다. */
+  keepPeriod() {
+    initializedPeriods.add(this.iso)
+  }
+
   initializePeriod() {
     if (initializedPeriods.has(this.iso) || !this.searchScope()) return
     initializedPeriods.add(this.iso)

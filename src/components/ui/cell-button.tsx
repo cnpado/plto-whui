@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react"
-import { ChevronDown, StickyNote } from "lucide-react"
+import { ChevronDown, Flag, StickyNote } from "lucide-react"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
 
@@ -20,9 +20,9 @@ export function CellLink({ className, ...props }: Props) {
   )} />
 }
 
-export function MemoButton({ exists, done, ...props }: Props & { exists: boolean; done: boolean }) {
+export function MemoButton({ exists, done, important, ...props }: Props & { exists: boolean; done: boolean; important?: boolean }) {
   return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
-    {exists ? <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-3 bg-danger")} />
+    {important ? <Flag className="size-4 fill-destructive text-destructive" /> : exists ? <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-3 bg-danger")} />
       : <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
   </CellIconButton>
 }

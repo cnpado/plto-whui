@@ -1,4 +1,5 @@
 import { MemoButton } from "@/components/ui/cell-button"
+import { targetImportant, useMemoFlags } from "./memo-flags"
 import type { ErpGrid, ErpRow, ErpSnapshot } from "@/bridge/erp-grid"
 
 export type RowAction = { label: string; disabled: boolean; click: (event: Event) => void }
@@ -29,11 +30,14 @@ export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapsho
 }
 
 export function ProductMemo({ grid, row, open }: { grid: ErpGrid; row: ErpRow; open: () => void }) {
+  const flags = useMemoFlags()
   const memo = grid.templateButton(row, "widget", "메모")
   if (!memo) return null
   const exists = Number(row.entity.memo_yn) > 0
   const done = Number(row.entity.memo_complete_yn) > 0
-  const label = "상품 메모" + (exists ? done ? " · 모두 완료" : " · 미완료" : " 열기")
-  return <MemoButton exists={exists} done={done} disabled={memo.disabled} title={label} aria-label={label}
+  const code = grid.skuProduct ? "prod_no" : "ol_shop_no"
+  const important = exists && targetImportant(flags, code, row.entity[code], done)
+  const label = "상품 메모" + (important ? " · 중요" : "") + (exists ? done ? " · 모두 완료" : " · 미완료" : " 열기")
+  return <MemoButton exists={exists} done={done} important={important} disabled={memo.disabled} title={label} aria-label={label}
     onClick={e => { e.stopPropagation(); open() }} />
 }

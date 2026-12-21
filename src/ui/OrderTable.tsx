@@ -28,6 +28,7 @@ import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
+import { targetImportant, useMemoFlags } from "./memo-flags"
 import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
@@ -78,9 +79,11 @@ function SortableHeader({ erp, label, onSort, onHeaderKey }: {
 
 function MemoDot({ row, open }: { row: ErpRow; open: () => void }) {
   if (!(Number(row.entity.memo_yn) > 0)) return null
+  const flags = useMemoFlags()
   const done = Number(row.entity.memo_complete_yn) > 0
-  const label = done ? "주문 메모 보기 · 모두 완료" : "주문 메모 보기 · 미완료"
-  return <MemoButton exists done={done} title={label} aria-label={label} onClick={open} />
+  const important = targetImportant(flags, "uniq", row.entity.uniq, done)
+  const label = "주문 메모 보기" + (important ? " · 중요" : "") + (done ? " · 모두 완료" : " · 미완료")
+  return <MemoButton exists done={done} important={important} title={label} aria-label={label} onClick={open} />
 }
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
