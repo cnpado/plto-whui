@@ -1,0 +1,6 @@
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="PLTO.CentrexCheck" version="1.0.0.0" processorArchitecture="x86"/>
+  <file name="LGUBaseOpenApi.ocx">
+    <comClass clsid="{86019f2f-2899-4c4c-a6fe-24cff7cd6d4c}" threadingModel="Apartment"/>
+  </file>
+</assembly>
