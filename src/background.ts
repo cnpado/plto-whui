@@ -62,6 +62,29 @@ async function apply() {
 }
 
 // 여러 ERP 탭이 동시에 조회해도 확인 요청 한 건은 한 번만 알린다.
+// 브라우저 프로필마다 임의 키 하나를 만든다. 설치 경로나 PC 이름은 보내지 않는다.
+let devicePromise:Promise<string>|undefined
+async function deploymentDevice() {
+  const {deploymentId}=await chrome.storage.local.get("deploymentId")
+  if (typeof deploymentId==="string" && /^[a-f0-9]{32}$/.test(deploymentId)) return deploymentId
+  const id=crypto.randomUUID().replaceAll("-","")
+  await chrome.storage.local.set({deploymentId:id})
+  return id
+}
+let lastProbe=0
+chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+  if(msg?.type!=="whui-deployment" || sender.frameId!==0 || !sender.url?.startsWith("https://app.playauto.io/")) return
+  if(Date.now()-lastProbe<800) return
+  lastProbe=Date.now()
+  devicePromise??=deploymentDevice()
+  void Promise.all([devicePromise,diskVersion()]).then(([device,disk])=>{
+    const running=chrome.runtime.getManifest().version
+    respond({device,running,disk})
+    if(disk && disk!==running) void check()
+  }).catch(()=>{devicePromise=undefined;respond(null)})
+  return true
+})
+
 let notificationQueue = Promise.resolve()
 async function notifyMentions(account:string, ids:string[], tabId:number) {
   const key = "whui-mentions:" + account

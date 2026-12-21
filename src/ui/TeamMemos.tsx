@@ -1,3 +1,4 @@
+import { useDeployment } from "./useDeployment"
 import { MemoComposer } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -119,6 +120,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     account, url:"https://apps.khplaza.co.kr:8743", profile:identity
   }),[account,identity])
   const [feed, setFeed] = useState<Feed>()
+  useDeployment(session,!!feed?.deployment)
   useAdminSession(feed?.admin || feed?.assignRoles ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
   const [query, search] = useState("")
