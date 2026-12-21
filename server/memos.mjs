@@ -288,8 +288,18 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     db.prepare("VACUUM INTO ?").run(join(directory,name))
     return name
   }
-  const phones=phoneLines(db,runtime)
+  let phones=phoneLines(db,runtime)
+  // 서버 업데이트 후 LG 모듈을 설치해도 다음 관리 요청에서 인식한다.
+  function detectPhones() {
+    if (runtime) return
+    runtime=centrexRuntime(path)
+    if (runtime) {
+      phones.close()
+      phones=phoneLines(db,runtime)
+    }
+  }
   function manage(req, accounts, local=false, actor) {
+    if (req.op==="admin.phones" || req.op==="admin.phoneSave") detectPhones()
     if (req.op==="admin.phones") return phones.status()
     if (req.op==="admin.phoneSave") return phones.save(req,()=>{
       const current=members()

@@ -10,8 +10,7 @@ function Test-CentrexModule([string]$Path) {
         throw 'LG 모듈의 BMLINK 전자서명을 확인할 수 없습니다.'
     }
 }
-$source = Join-Path $PSScriptRoot 'LGUBaseOpenApi.ocx'
-Test-CentrexModule $source
+$action = $null
 $base = $null
 if (!$ConfigPath) {
     $task = Get-ScheduledTask -TaskName 'PLTO Memo Server'
@@ -24,7 +23,8 @@ if (!$ConfigPath) {
     } else { throw '예약 작업의 memos.json 경로를 확인하세요.' }
 }
 $config = Get-Item -LiteralPath $ConfigPath
-$database = (Get-Content -LiteralPath $config.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).database
+$settings = Get-Content -LiteralPath $config.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+$database = $settings.database
 if (!$database) { throw '메모 DB 설정이 없습니다.' }
 if (![IO.Path]::IsPathRooted($database)) {
     if (!$base) { $base = $config.DirectoryName }
@@ -38,9 +38,33 @@ if ((Get-Item -LiteralPath $dir).Attributes -band [IO.FileAttributes]::ReparsePo
     throw '연결된 폴더에는 설치하지 않습니다.'
 }
 $target = Join-Path $dir 'LGUBaseOpenApi.ocx'
+$source = Join-Path $PSScriptRoot 'LGUBaseOpenApi.ocx'
 if (!(Test-Path -LiteralPath $target)) {
-    [IO.File]::Copy($source,$target,$false)
+    if (Test-Path -LiteralPath $source) {
+        Test-CentrexModule $source
+        [IO.File]::Copy($source,$target,$false)
+    } else {
+        $node = if ($action) { $action.Execute.Trim('"') } else { (Get-Command node.exe -CommandType Application).Source }
+        if ([IO.Path]::GetFileName($node) -ne 'node.exe') { throw '메모 서버 Node.js 경로를 확인하세요.' }
+        $temp = Join-Path $dir (([guid]::NewGuid()).ToString()+'.ocx')
+        $key = Read-Host '전달받은 모듈 설치 키를 붙여 넣고 Enter를 누르세요' -AsSecureString
+        $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($key)
+        try {
+            [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) | & $node (Join-Path $PSScriptRoot 'unpack-centrex.mjs') $temp
+            if ($LASTEXITCODE -ne 0) { throw '설치 키와 압축 해제된 파일을 확인하세요.' }
+            Test-CentrexModule $temp
+            [IO.File]::Move($temp,$target)
+        } finally {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+            $key.Dispose()
+            if (Test-Path -LiteralPath $temp) {Remove-Item -LiteralPath $temp}
+        }
+    }
 }
 Test-CentrexModule $target
 Write-Host "설치 확인 완료  $target" -ForegroundColor Green
-Write-Host '메모 서버와 기존 설정은 변경하지 않았습니다. 전화 연동 서버 업데이트가 적용되면 모듈을 불러옵니다.'
+if ($settings.autoUpdate -eq $true -and $settings.updatePublicKey) {
+    Write-Host '메모 서버의 자동 업데이트 설정이 켜져 있습니다.'
+} else {
+    Write-Warning '메모 서버의 서명 공개 키와 자동 업데이트 설정을 확인하세요.'
+}
