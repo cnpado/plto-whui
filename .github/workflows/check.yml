@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - run: node scripts/branch-policy.mjs check
+      - run: node --test scripts/branch-policy.test.mjs
       - run: npm ci
       - name: PR 사용자 변경 사항 확인
         run: npm run changelog -- --check
