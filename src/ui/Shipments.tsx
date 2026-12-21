@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ShipmentReview } from "./ShipmentReview"
 import { workTabKey } from "@/bridge/erp-shell"
-import { installShipments, submitShipment, type OrderBatch } from "@/bridge/shipment"
+import { installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
 import { match, type Label, type Round } from "@/lib/shipment"
 import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
@@ -77,7 +77,7 @@ function Panel({ initial, warning, minimize, finish }: {
         if (!account) throw Error("로그인 계정을 확인하세요.")
         const {groups, count, carrier, created} = prepareOrders(bytes, "detect")
         if (!carrier) throw Error("택배사를 확인하세요.")
-        setBatch({ name: file.name, groups, count, account, carrier, created })
+        setBatch({ name: file.name, groups, count, account, carrier, created, type: shipmentType() })
         return
       }
       if (!logen) return compare(batch,readLabels(bytes))
