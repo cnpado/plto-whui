@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ShipmentReview } from "./ShipmentReview"
 import { workTabKey } from "@/bridge/erp-shell"
+import { isDispatchAccount } from "./dispatch-mode"
 import { installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
 import { match, type Label, type Round } from "@/lib/shipment"
 import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
@@ -12,7 +13,8 @@ import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
 import { parcels, shipmentPlan, type MemoJob } from "@/lib/split-shipment"
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 
-function Panel({ initial, warning, minimize, finish }: {
+function Panel({ initial, warning, minimize, finish, expected }: {
+  expected?: string[]
   initial?: OrderBatch; warning?: string; minimize: () => void; finish: () => void
 }) {
   const [batch, setBatch] = useState(initial)
@@ -25,7 +27,7 @@ function Panel({ initial, warning, minimize, finish }: {
   const [noteCount,setNoteCount] = useState(0)
   const packages = parcels(results,ids,preferred)
   const extras = ids.filter(Boolean).length - packages.size
-  const [auto, setAuto] = useState(!!initial)
+  const [auto, setAuto] = useState(!!initial && !expected)
   const [message, setMessage] = useState(warning)
   const [sent, setSent] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -60,10 +62,12 @@ function Panel({ initial, warning, minimize, finish }: {
   }
 
   async function send(order: OrderBatch, rows: Label[], choices: string[]) {
+    if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
     const {pairs,splits} = shipmentPlan(order.carrier,rows,choices,preferred)
     const jobs = await prepareNotes(order.account,splits)
     await submitShipment(order, pairs)
     setSent(pairs.length)
+    window.dispatchEvent(new Event("whui:shipment-submitted"))
     setNoteCount(jobs.length)
     if (jobs.length) setNotes(await finishNotes(order.account,jobs))
   }
@@ -86,7 +90,7 @@ function Panel({ initial, warning, minimize, finish }: {
     }
     setResults(rows)
     setIds(choices)
-    if (auto && choices.length === order.groups.length && choices.every(Boolean) &&
+    if (!expected && auto && choices.length === order.groups.length && choices.every(Boolean) &&
         new Set(choices).size === choices.length)
       await send(order, rows, choices)
   }
@@ -104,6 +108,7 @@ function Panel({ initial, warning, minimize, finish }: {
         const {groups, count, carrier, created} = prepareOrders(bytes, "detect")
         if (!carrier) throw Error("택배사를 확인하세요.")
         const order = { name: file.name, groups, count, account, carrier, created, type: shipmentType() }
+        if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
         setBatch(order)
         return
       }
@@ -177,7 +182,7 @@ function Panel({ initial, warning, minimize, finish }: {
             <strong>{batch ? logen ? "로젠 하루치 출력완료 파일" : "CJ 파일접수 상세내역" : "플레이오토 CJ·로젠 주문 파일"}을 놓으세요</strong>
             <span className="text-muted-foreground">또는 클릭해서 엑셀 파일 선택 (.xlsx)</span>
           </Button>}
-          {batch && <label className="mt-4 flex items-center gap-2">
+          {batch && !expected && <label className="mt-4 flex items-center gap-2">
             <Checkbox aria-label="모든 묶음이 정확히 일치하면 바로 접수" checked={auto} disabled={busy} onCheckedChange={v => setAuto(v === true)} />
             모든 묶음이 정확히 일치하면 바로 접수
           </label>}
@@ -209,6 +214,11 @@ function Panel({ initial, warning, minimize, finish }: {
   </div>
 }
 
+function sameBundles(order:OrderBatch, expected:string[]) {
+  const ids = new Set(expected)
+  return ids.size === order.groups.length && order.groups.every(g => ids.has(g.id))
+}
+
 export function setupShipments(css: string) {
   const host = document.createElement("div")
   const shadow = host.attachShadow({mode:"open"})
@@ -220,22 +230,39 @@ export function setupShipments(css: string) {
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)
   document.body.append(host)
-  const tasks: {initial?:OrderBatch; warning?:string; key:number; account:string|null}[] = []
+  const tasks: {initial?:OrderBatch; warning?:string; key:number; account:string|null; expected?:string[]}[] = []
+  const downloads: OrderBatch[] = []
   let seq = 0
   const root = createRoot(dialog)
-  function show(initial?:OrderBatch, warning?:string) {
+  function show(initial?:OrderBatch, warning?:string, expected?:string[]) {
     const account = workTabKey()
     if (tasks[0]?.account !== account) tasks.length = 0
-    if (initial || warning || !tasks.length) tasks.unshift({initial,warning,key:++seq,account})
+    if (expected) {
+      const index = tasks.findIndex(t => t.expected?.length === expected.length && expected.every(id=>t.expected?.includes(id)))
+      if (index >= 0) tasks.unshift(...tasks.splice(index,1))
+      else tasks.unshift({initial:downloads.find(b=>b.account===account && sameBundles(b,expected)),expected,key:++seq,account})
+    } else if (initial || warning || !tasks.length) tasks.unshift({initial,warning,key:++seq,account})
     root.render(<>{tasks.map((task,i)=><div hidden={i!==0} key={task.key}>
-      <Panel {...{initial:task.initial,warning:task.warning}} minimize={()=>dialog.close()} finish={()=>{
+      <Panel {...{initial:task.initial,warning:task.warning,expected:task.expected}} minimize={()=>dialog.close()} finish={()=>{
         tasks.splice(tasks.indexOf(task),1)
-        if (tasks.length) show()
-        else { dialog.close(); root.render(null) }
+        if (tasks.length && !task.expected) show()
+        else { dialog.close(); if (!tasks.length) root.render(null) }
       }} />
     </div>)}</>)
     if (!dialog.open) dialog.showModal()
   }
-  installShipments(show)
+  installShipments((batch,warning,manual)=>{
+    if (!manual || !batch) return show(batch,warning)
+    // 통합 화면에서는 사용자가 송장 등록을 누를 때까지 파일만 보관한다.
+    downloads.unshift(batch)
+    downloads.splice(8)
+    for (const t of [...tasks]) {
+      if (t.expected && sameBundles(batch,t.expected)) tasks.splice(tasks.indexOf(t),1)
+    }
+  },isDispatchAccount)
   window.addEventListener("whui:shipments",()=>show())
+  window.addEventListener("whui:dispatch-shipments",event=>{
+    const ids = (event as CustomEvent).detail
+    if (Array.isArray(ids) && ids.length && ids.every(id=>/^\d{16}$/.test(id))) show(undefined,undefined,ids)
+  })
 }

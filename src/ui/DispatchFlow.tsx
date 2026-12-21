@@ -1,0 +1,76 @@
+import { createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import { RefreshCw } from "lucide-react"
+import { actionsFor, targets, type DispatchAction } from "@/lib/dispatch-job"
+import { readJob, runAction } from "@/bridge/dispatch-job"
+import type { DispatchGrid } from "@/bridge/dispatch"
+
+type Rows = Awaited<ReturnType<typeof readJob>>
+export const DispatchToolbarActions = createContext<ReactNode>(null)
+
+export function DispatchFlow({ account, grid, update }: {
+  account:string; grid:DispatchGrid; update:(rows:Rows,selected:string[])=>void
+}) {
+  useSyncExternalStore(grid.subscribe,grid.getVersion)
+  const [busy,setBusy] = useState(false)
+  const [message,setMessage] = useState("")
+  const running = useRef<AbortController|null>(null)
+  const selected = grid.selectedEntities()
+  const actions = actionsFor(selected)
+  const storage = account + ":dispatch:sent"
+  const [submitted,setSubmitted] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(sessionStorage.getItem(storage) || "[]")) }
+    catch { return new Set() }
+  })
+  useEffect(() => {
+    setBusy(false)
+    return () => { running.current?.abort(); running.current = null }
+  },[grid])
+  useEffect(() => {
+    const submitted = () => setMessage("송장 등록 접수 · 작업 결과를 확인한 뒤 선택 상태를 갱신하세요.")
+    window.addEventListener("whui:shipment-submitted",submitted)
+    return () => window.removeEventListener("whui:shipment-submitted",submitted)
+  },[])
+  async function run(action?:DispatchAction) {
+    if (running.current || !selected.length) return
+    const ctrl = new AbortController()
+    running.current = ctrl
+    setBusy(true)
+    setMessage("")
+    try {
+      const orders = targets(selected)
+      if (action) {
+        if (!action.includes("보류") && selected.some(r=>r.dispatch_mixed))
+          throw Error("분류가 다른 묶음은 분할 여부를 먼저 확인하세요.")
+        if (selected.some(r=>r.dispatch_overlap) && !window.confirm("다른 탭과 겹치는 주문이 있습니다. 선택한 주문을 처리할까요?")) return
+        const result = await runAction(account,grid,selected,action,ctrl.signal,ids=>{
+          const next = new Set([...submitted,...ids])
+          sessionStorage.setItem(storage,JSON.stringify([...next]))
+          setSubmitted(next)
+        })
+        if (ctrl.signal.aborted) return
+        setMessage(result)
+        if (action === "엑셀 다운로드" || action === "송장 등록" || result.includes("취소")) return
+      }
+      const data = await readJob(account,orders,ctrl.signal)
+      if (!ctrl.signal.aborted) update(data,grid.selectedIds())
+    } catch(e) {
+      if (!ctrl.signal.aborted) setMessage(e instanceof Error ? e.message : "작업 결과를 확인하지 못했습니다. 작업 관리에서 확인하세요.")
+    } finally {
+      if (running.current === ctrl) { running.current = null; setBusy(false) }
+    }
+  }
+  const pending = selected.some(r=>submitted.has(String(r.uniq)))
+  return <>
+    {!!selected.length && !actions.length && <span className="text-warning-fg">같은 작업을 할 수 있는 주문만 선택하세요.</span>}
+    {actions.map(action => <Button key={action} size="sm" variant="outline"
+      disabled={busy || (pending && action==="운송장 전송")} onClick={e=>{
+        if (e.nativeEvent.isTrusted) void run(action)
+      }}>{action}</Button>)}
+    {!!selected.length && <Button variant="ghost" size="sm" disabled={busy} onClick={()=>void run()}>
+      <RefreshCw className={busy ? "animate-spin" : ""}/>선택 상태 갱신
+    </Button>}
+    {pending && <span className="text-warning-fg">전송 요청한 주문입니다. 작업 관리에서 결과를 확인하세요.</span>}
+    {message && <span role="status" className="text-muted-foreground">{message}</span>}
+  </>
+}

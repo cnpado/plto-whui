@@ -29,7 +29,8 @@ export function orderFile(url: string) {
 }
 
 // ERP가 권한·비밀번호와 선택 주문을 확인한 뒤 반환하는 이번 다운로드 한 건에만 적용한다.
-export function installShipments(open: (batch?: OrderBatch, warning?: string) => void) {
+export function installShipments(open: (batch?: OrderBatch, warning?: string, manual?:boolean) => void,
+  manualFor:(account:string)=>boolean = () => false) {
   document.addEventListener("click", event => {
     const button = event.target instanceof Element && event.target.closest("button#downloadBtn")
     if (!button || !button.closest(".modal")?.textContent?.includes("주문 Excel 다운로드")) return
@@ -37,6 +38,7 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string) =>
     const model = services?.get("commonModel")
     const account = workTabKey()
     if (!model || !account || typeof model.excelDownload !== "function") return
+    const manual = manualFor(account)
     const type = shipmentType()
     const original: Download = model.excelDownload
     const restore = () => { if (model.excelDownload === intercept) model.excelDownload = original }
@@ -59,12 +61,12 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string) =>
           if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type }
         } catch {
           const fallback = done(state, result)
-          open(undefined, "엑셀을 가공하지 못해 원본 다운로드를 요청했습니다. 주문 원본 파일을 직접 선택할 수 있습니다.")
+          if (!manual) open(undefined, "엑셀을 가공하지 못해 원본 다운로드를 요청했습니다. 주문 원본 파일을 직접 선택할 수 있습니다.")
           return fallback
         }
         // 원래 성공 콜백은 같은 파일을 다시 연다. 다운로드 창만 닫는다.
         button.closest(".modal-content")?.querySelector<HTMLButtonElement>('button[ng-click="cancel()"]')?.click()
-        if (batch) open(batch)
+        if (batch) open(batch,undefined,manual)
       })
     }
     model.excelDownload = intercept

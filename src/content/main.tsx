@@ -46,6 +46,9 @@ import { workTabKey, activeView, openErpTab, currentState, hasErpView, menuLinkF
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { UpdateDialog } from "@/ui/UpdateDialog"
 import { PageHeader } from "@/ui/shell/PageHeader"
+import { Dispatch } from "@/ui/Dispatch"
+import { dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "@/ui/dispatch-mode"
+import type { DispatchGrid } from "@/bridge/dispatch"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
@@ -257,7 +260,7 @@ function Workspace({
   frameSearch?: ErpSearch | null
   active: { uniq: string; row: ErpRow } | null
   setActive: (a: { uniq: string; row: ErpRow }) => void
-  onShowOriginal: () => void
+  onShowOriginal?: () => void
 }) {
   const shell = useShellMode()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
@@ -265,7 +268,7 @@ function Workspace({
   const [section, setSection] = useState<"info" | "memo">("info")
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl, frameSearch)
-  if (shell && frameEnabled() && grid.serviceKind) {
+  if (shell && frameEnabled() && grid.serviceKind && onShowOriginal) {
     return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
   }
   if (grid.skuProduct || grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
@@ -697,16 +700,27 @@ function teardownFrame() {
 
 const CachedApp = memo(App)
 
+function DispatchWorkspace({ grid, search }: { grid: DispatchGrid; search: ErpSearch }) {
+  const [selection, select] = useState<{grid: DispatchGrid; uniq: string; row: ErpRow} | null>(null)
+  return <Workspace grid={grid} frameSearch={search} active={selection?.grid === grid ? selection : null}
+    setActive={a => select({grid,...a})} />
+}
+
 function Frame() {
   const { active: f, hidden } = useSyncExternalStore(subscribeFrame, getFrame)
+  const account = useDispatchAccount()
   if (!f && !hidden.length) return null
   const tables = f?.grid ? [...hidden, f] : hidden
+  const dispatch = account && f?.state === dispatchSource && !f.original && account === workTabKey()
+  const panel = cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")
   return (
     <div className="flex h-full flex-col bg-canvas">
-      {f && (f.search ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={f.title} tabs={f.state in TYPE_TAB_STATES} />)}
-      <div className={cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")}>
+      {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>
+        {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
+      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} tabs={f.state in TYPE_TAB_STATES} />)}
+      <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
         {tables.map(item => (
-          <Activity key={item.gridKey} mode={item === f ? "visible" : "hidden"}>
+          <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>
             <div className="h-full" data-workspace={item.gridKey}>
               <CachedApp grid={item.grid!} frameSearch={item.search} />
             </div>
@@ -759,6 +773,7 @@ let stateHooked = false
 function hookStateEvents() {
   if (stateHooked) return
   stateHooked = onStateChange((phase, to) => {
+    if ((phase === "start" ? to : currentState().name) !== dispatchSource) setDispatchAccount(null)
     diag(phase === "start" ? `화면 전환 시작 ${to}` : `화면 전환 끝 ${currentState().name}`)
     if (phase === "end") noteScreen()
     try {
