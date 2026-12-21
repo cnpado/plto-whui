@@ -53,12 +53,31 @@ function sameAddress(g: Bundle, row: Label) {
 }
 
 function sameGoods(g: Bundle, row: Label) {
-  return !!row.product.trim() && compact(cleanProduct(row.product)) === compact(g.product) &&
+  return !!row.product.trim() && [g.product,...(g.products ?? [])].some(p=>compact(cleanProduct(row.product)) === compact(p)) &&
     (!row.shop || !g.shop || compact(row.shop) === compact(g.shop))
 }
 
 export type Assessment = {
-  round: Round; ids: string[]; hits: number; delay: number; sameFile: boolean
+  round: Round; ids: string[]; hits: number; delay: number; sameFile: boolean; added: number[]
+}
+
+// 상품명이 바뀐 행은 기존 주문에 각각 대표 후보가 확보된 뒤에만 추가한다.
+// 로젠이 돌려준 두 행의 표시값까지 대조해 주소 일부만 겹치는 주문을 구분한다.
+function attachExtraRows(groups:Bundle[], rows:Label[], ids:string[], candidates:Bundle[][]) {
+  const added:number[]=[]
+  if (rows.length <= groups.length || new Set(ids.filter(Boolean)).size !== groups.length) return added
+  const anchors = new Map<string,Label>()
+  ids.forEach((id,i)=>{if(id) anchors.set(id,rows[i])})
+  rows.forEach((row,i)=>{
+    if (ids[i] || row.problem || !row.product.trim() || candidates[i].length !== 1) return
+    const g=candidates[i][0], main=anchors.get(g.id)
+    if (!main || !main.product.trim() || sameGoods(g,row) || !g.shop?.trim() ||
+        compact(g.shop)!==compact(row.shop ?? "") || row.shop!==main.shop ||
+        digits(row.phone)!==digits(main.phone) || address(row.address)!==address(main.address)) return
+    ids[i]=g.id
+    added.push(i)
+  })
+  return added
 }
 
 // 차수 판별용 일치 건수와 실제 등록 가능한 일대일 연결을 구분한다.
@@ -86,20 +105,22 @@ export function assessRounds(order: {groups: Bundle[]; name: string; created: nu
     })
     const ids = strong.map((options,i)=>{
       const g = options[0]
-      return options.length === 1 && uses.get(g.id) === 1 && !g.locked && !round.rows[i].problem &&
+      const split = round.rows.length > order.groups.length && candidates[i].length === 1
+      return options.length === 1 && (uses.get(g.id) === 1 || split) && !g.locked && !round.rows[i].problem &&
         (!g.product || !round.rows[i].product || sameGoods(g,round.rows[i])) ? g.id : ""
     })
+    const added = attachExtraRows(order.groups,round.rows,ids,candidates)
     // 원본 파일명과 행 수까지 맞으면 주소 변환으로 보류한 행도 차수 식별에는 쓸 수 있다.
     // 개별 송장 연결(ids)에는 여전히 주소 검증을 통과한 후보만 쓴다.
     const hits = candidates.filter((options,i)=>options.length ||
       (sameFile && round.rows.length === order.groups.length && contacts[i].some(g=>sameGoods(g,round.rows[i])))).length
-    return { round, ids, hits, sameFile, delay: printed > exported + minute ? NaN : delay }
+    return { round, ids, added, hits, sameFile, delay: printed > exported + minute ? NaN : delay }
   })
   const count = order.groups.length
   const eligible = (a: Assessment) => a.delay >= 0 && a.hits > 0 &&
     a.hits >= Math.ceil(Math.max(count,a.round.rows.length)*0.75)
   const score = (a: Assessment) => Number(a.sameFile)*2 + a.hits / Math.max(count,a.round.rows.length)
-    + a.ids.filter(Boolean).length / count
+    + new Set(a.ids.filter(Boolean)).size / count
   list.sort((a,b)=>Number(eligible(b))-Number(eligible(a)) || score(b)-score(a) || a.delay-b.delay)
   const [best] = list
   const ambiguous = list.slice(1).some(next => eligible(next) && (
