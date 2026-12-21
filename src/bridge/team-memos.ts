@@ -11,7 +11,7 @@ export type Note = Settings & {
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string }
-export type Feed = { phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 

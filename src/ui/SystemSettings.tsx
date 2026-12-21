@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { Deployments, type Deployment } from "./Deployments"
 import { PhoneSettings } from "./PhoneSettings"
 import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -8,6 +9,7 @@ import { request, SessionExpired, type Session } from "@/bridge/team-memos"
 import type { FallbackEvent } from "@/lib/fallback-log"
 
 type System = {
+  deployment?:Deployment
   local:boolean; rolesOnly?:boolean; phoneAlerts?:string[]
   uptime: number; pending: number; version: string; backup?: string
   update: null | {state: string; available: string|null; checked: number|null}
@@ -32,7 +34,7 @@ function matches(session:Session) {
   return current?.account === session.account && current.login === session.profile?.login
 }
 
-const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트","원래 화면 전환","전화 연동"]
+const labels = ["서버 상태","직원 및 권한","백업 및 복구","배포 현황","원래 화면 전환","전화 연동"]
 const time = (n:number) => new Date(n).toLocaleString("ko-KR")
 export function SystemSettings({session,close}:{session:Session;close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -71,6 +73,26 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     void run()
     return ()=>node.close()
   },[session])
+  useEffect(()=>{
+    if(page!==3) return
+    let live=true,loading=false
+    const timer=window.setInterval(async()=>{
+      if(loading || locked.current || !matches(session)) return
+      loading=true
+      try {
+        const next=await request<System>(session,"admin.status")
+        if(live && matches(session) && !locked.current) {
+          display(next)
+          if(next.rolesOnly) select(1)
+          tell("")
+        }
+      } catch(err) {
+        if(live && err instanceof SessionExpired) display(undefined)
+        if(live) tell("배포 현황을 갱신할 수 없습니다. 마지막 조회 결과입니다.")
+      } finally {loading=false}
+    },10000)
+    return ()=>{live=false;clearInterval(timer)}
+  },[page,session])
   return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     onKeyDown={e=>e.stopPropagation()}
     className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
@@ -138,7 +160,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         <Button disabled={busy} onClick={()=>run("backup")}>지금 백업</Button>
         <p className="text-muted-foreground">메모와 직원 설정을 서버의 backups 폴더에 저장합니다. 복구는 서버를 중지한 뒤 관리자가 백업 파일을 확인하고 진행합니다.</p>
       </> : page===5 ? <PhoneSettings session={session} staff={data.staff}/> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
-        <p>현재 버전　{data.version}</p>
+        <Deployments data={data.deployment} version={data.version} available={data.update?.available}/>
         <p>{data.update?.state ?? "서버 관리 프로그램으로 실행해야 업데이트할 수 있습니다."}</p>
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
         {data.update && <div className="flex gap-2">

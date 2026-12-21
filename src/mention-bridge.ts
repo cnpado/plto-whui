@@ -1,5 +1,12 @@
 /// <reference types="chrome" />
 // MAIN에서 확장 API를 직접 쓸 수 없으므로 메모 본문 없이 식별자만 전달한다.
+window.addEventListener("whui:deployment-probe",()=>{
+  if (!chrome.runtime.id) return
+  void chrome.runtime.sendMessage({type:"whui-deployment"}).then(info=>{
+    if(info) window.dispatchEvent(new CustomEvent("whui:deployment-info",{detail:JSON.stringify(info)}))
+  }).catch(()=>{})
+})
+
 window.addEventListener("whui:mentions", event => {
   if (!chrome.runtime.id) return
   const data = (event as CustomEvent).detail

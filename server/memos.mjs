@@ -1,3 +1,4 @@
+import { createPublicKey, verify } from "node:crypto"
 import { execFile, spawn } from "node:child_process"
 import { createInterface } from "node:readline"
 import { writeFileSync, existsSync } from "node:fs"
@@ -209,6 +210,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   check(tenants.size === 1 && /^[1-9]\d*$/.test([...tenants][0]) && Object.keys(users).every(key => /^\d+:\d+$/.test(key)), "한 서버에는 같은 회사의 계정만 등록하세요.")
   const db = new DatabaseSync(path)
   db.exec("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, body TEXT); CREATE TABLE IF NOT EXISTS owner (company TEXT PRIMARY KEY)")
+  db.exec("CREATE TABLE IF NOT EXISTS deployments (device TEXT PRIMARY KEY, account TEXT, running TEXT, disk TEXT, seen INTEGER)")
   const company = [...tenants][0]
   const owner = db.prepare("SELECT company FROM owner").get()
   if (!owner) db.prepare("INSERT INTO owner VALUES (?)").run(company)
@@ -364,6 +366,8 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     })
     if (actor && access(actor).login !== accounts[actor].login) return { staff, local, rolesOnly:true }
     return { staff, local, uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
+      deployment:{signal:releases?.signal,now:Date.now(),devices:db.prepare("SELECT * FROM deployments ORDER BY seen DESC LIMIT 200").all()
+        .map(({device,account,running,disk,seen})=>({id:device.slice(0,8),name:updated[account]?.name || "직원",running,disk,seen}))},
       phoneAlerts:phones.status().lines.filter(line=>line.enabled && (line.blocked || line.state==="module")).map(line=>line.slot),
       update:releases?.status ?? null,
       pending:all().filter(n => n.pending).length, fallbacks:fallbacks() }
@@ -401,13 +405,24 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       if (assignment ? !local : !authorized && !(local && op === "admin.status")) deny()
       return manage(req,accounts,local,account)
     }
+    if (op==="deployment.report") {
+      const {device,running,disk,observed}=req
+      check(typeof device==="string" && /^[a-f0-9]{32}$/.test(device) && releaseVersion(running) &&
+        (disk===null || releaseVersion(disk)) && releaseVersion(observed))
+      const previous=db.prepare("SELECT * FROM deployments WHERE device=?").get(device)
+      if (!previous || previous.account!==account || previous.running!==running || previous.disk!==disk || Date.now()-previous.seen>=15000) {
+        db.prepare("INSERT OR REPLACE INTO deployments VALUES (?,?,?,?,?)").run(device,account,running,disk,Date.now())
+        db.exec("DELETE FROM deployments WHERE device IN (SELECT device FROM deployments ORDER BY seen DESC LIMIT -1 OFFSET 200)")
+      }
+      return {version:releases?.version}
+    }
     if (op==="phone.incoming") return phones.incoming(account)
     const staff = Object.values(accounts).filter(u => !u.disabled).map(u => u.id)
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
+    if (op === "list") return { deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       const memo = field(req.memo, 20), target = field(req.target, 30)
@@ -503,15 +518,90 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   return { handle, dailyBackup, close: () => {phones.close();db.close()} }
 }
 
+const relayOrigin = "https://plto-release-signal.master-b5e.workers.dev"
+const releaseVersion = value => typeof value==="string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(value)
+const newer = (a,b) => releaseVersion(a) && (!releaseVersion(b) || a.localeCompare(b,"en",{numeric:true})>0)
+
+export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket) {
+  const state={status:"연결 중",target:releases.version}
+  const waiting=new Set()
+  let ws,retry,pulse,recheck,closed=false,attempt=0,alive
+  function wait(version,res) {
+    const finish=()=>{
+      clearTimeout(timer)
+      waiting.delete(finish)
+      if(!res.destroyed) res.end(JSON.stringify({version:state.target}))
+    }
+    const timer=setTimeout(finish,20000)
+    if (newer(state.target,version)) return finish()
+    waiting.add(finish)
+    res.once("close",()=>{clearTimeout(timer);waiting.delete(finish)})
+  }
+  function connect() {
+    if(closed) return
+    let socket
+    function reconnect() {
+      if(closed || socket!==ws) return
+      ws=undefined
+      clearInterval(pulse)
+      state.status="재연결 대기"
+      retry=setTimeout(connect,Math.min(60000,2000*2**Math.min(attempt++,5)))
+    }
+    try {
+      socket=ws=new Socket(origin.replace(/^https:/,"wss:")+"/updates")
+      alive=true
+      pulse=setInterval(()=>{
+        if(!alive || socket.readyState!==1) {reconnect();socket.close();return}
+        alive=false
+        socket.send("ping")
+      },30000)
+      socket.onopen=()=>{if(socket===ws){attempt=0;state.status="연결됨"}}
+      socket.onclose=reconnect
+      socket.onerror=()=>{reconnect();socket.close()}
+      socket.onmessage=({data})=>{
+        if (closed || ws!==socket || typeof data!=="string" || data.length>512) return
+        if (data==="pong") {alive=true;return}
+        try {
+          const {version,signature}=JSON.parse(data)
+          if(!newer(version,state.target) || !verify(null,Buffer.from("plto-release-v1\n"+version),key,Buffer.from(signature,"base64"))) return
+          state.target=version
+          state.received=Date.now()
+          for(const finish of waiting) finish()
+          releases.command("admin.check")
+          // GitHub 최신 파일 전파가 늦거나 기존 확인과 겹친 경우 한 번만 재시도한다.
+          clearTimeout(recheck)
+          recheck=setTimeout(()=>{
+            if(!closed && !releases.status?.available && newer(state.target,releases.version)) releases.command("admin.check")
+          },30000)
+        } catch { /* ignore invalid messages */ }
+      }
+    } catch { reconnect() }
+  }
+  if(key && /^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(origin)) connect()
+  else state.status="주기 확인"
+  return {state,wait,close(){
+    closed=true
+    clearTimeout(retry)
+    clearTimeout(recheck)
+    clearInterval(pulse)
+    ws?.close()
+    for(const finish of waiting) finish()
+  }}
+}
+
 export function start(config, releases) {
   const { host = "127.0.0.1", port = 8743, cert, key } = config
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
   const store = createStore(config.database, config.users, releases, config.company, centrexRuntime(config.database))
+  const channel=releases && releaseListener(releases,config.updatePublicKey ? createPublicKey(readFileSync(config.updatePublicKey)) : null,config.releaseSignal ?? relayOrigin)
+  if(channel) releases.signal=channel.state
   const listener = async (req, res) => {
     const ip = req.socket.remoteAddress?.replace(/^::ffff:/,"")
     if (ip !== "127.0.0.1" && ip !== "::1" && !/^192\.168\.0\.\d+$/.test(ip)) return res.writeHead(403).end()
     res.setHeader("Cache-Control", "no-store")
     res.setHeader("Content-Type", "application/json")
+    if (channel && req.method==="GET" && req.url==="/deployment" && !req.headers.origin &&
+        releaseVersion(req.headers["x-plto-version"])) return channel.wait(req.headers["x-plto-version"],res)
     if (req.headers.origin !== "https://app.playauto.io" || req.url !== "/memos") return res.writeHead(403).end()
     res.setHeader("Access-Control-Allow-Origin", req.headers.origin)
     res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type")
@@ -532,6 +622,10 @@ export function start(config, releases) {
       const local = ip === req.socket.localAddress?.replace(/^::ffff:/,"") &&
         !("forwarded" in req.headers || "x-forwarded-for" in req.headers || "x-real-ip" in req.headers)
       const result = await store.handle(body.account, req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "", body, local)
+      if (body.op==="deployment.report" && channel) {
+        if (body.quick===true) return res.end(JSON.stringify({version:channel.state.target}))
+        return channel.wait(body.observed,res)
+      }
       res.end(JSON.stringify(result))
     } catch (err) {
       res.writeHead(err.status || 400).end(JSON.stringify({ error: err.status ? err.message : "메모 요청을 처리하지 못했습니다." }))
@@ -547,6 +641,11 @@ export function start(config, releases) {
     server.once("listening",run)
     const timer = setInterval(run,3600000)
     server.on("close",()=>clearInterval(timer))
+  }
+  // 관리자에 의한 교체 시 장기 요청이 서버 종료와 백업을 지연시키지 않도록 해제한다.
+  if (channel) {
+    const close=server.close.bind(server)
+    server.close=callback=>{channel.close();return close(callback)}
   }
   return server.listen(port, host)
 }

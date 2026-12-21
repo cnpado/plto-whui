@@ -8,6 +8,7 @@
 //   version.txt    각 PC가 5분마다 이것만 받아 보고, 바뀌었으면 plto-whui.zip을 받는다
 //
 // 손으로 돌릴 일은 없다. 꼭 이 PC에서 올려야 하면 gh 로그인 후: npm run release -- --local
+import { signedSignal, publishSignal } from "./signal.mjs"
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -88,6 +89,8 @@ if (!existsSync(zip)) throw new Error("압축 파일을 만들지 못했습니�
 const tag = `v${version}`
 const notes = "처음 설치: plto-whui.zip을 받아 압축을 풀고 설치.cmd를 실행합니다. 설치한 PC는 이후 새 버전을 알아서 받아 두고 알림을 띄웁니다."
 const assets = [zip, versionFile]
+let signal
+if (inCi && !process.env.MEMO_RELEASE_KEY) throw Error("서버 서명 키를 확인하세요.")
 if (process.env.MEMO_RELEASE_KEY) {
   const { sign, createPrivateKey } = await import("node:crypto")
   const key = createPrivateKey(process.env.MEMO_RELEASE_KEY)
@@ -98,9 +101,16 @@ if (process.env.MEMO_RELEASE_KEY) {
   const asset = join(work,"memo-server.json")
   writeFileSync(asset, JSON.stringify({version,code,signature}))
   assets.push(asset)
+  signal=signedSignal(version,key)
 }
 const args = ["release", "create", tag, ...assets, "--repo", REPO, "--title", `PLTO whUI ${version}`, "--notes", notes, "--generate-notes", "--latest"]
 if (process.env.GITHUB_SHA) args.push("--target", process.env.GITHUB_SHA)
 execFileSync("gh", args, { stdio: "inherit", cwd: root })
+
+if (inCi && signal) {
+  const sent=await publishSignal("https://plto-release-signal.master-b5e.workers.dev",signal)
+  if (!sent) console.warn("::warning::배포 신호 전송 실패. 사내 서버와 PC가 주기적으로 확인합니다.")
+  else console.log("배포 신호 전송 완료")
+}
 
 console.log(`\n배포했습니다: ${version} → https://github.com/${REPO}/releases/tag/${tag}`)
