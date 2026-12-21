@@ -29,6 +29,7 @@ import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { targetImportant, useMemoFlags } from "./memo-flags"
+import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
 import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
@@ -131,6 +132,9 @@ interface HeaderCtx {
   /** 이 열의 머리 필터 버튼(없으면 null) */
   filterFor: (key: string) => ReactNode
 }
+  /** 메모 열 정렬(중요 > 메모 있음 > 없음). 페이지 안에서만 옮긴다. */
+  memoSort: boolean
+  setMemoSort: (on: boolean) => void
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
@@ -205,7 +209,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 
   return (
     <TableHead
-      aria-sort={erp?.sort === "asc" ? "ascending" : erp?.sort === "desc" ? "descending" : undefined}
+      aria-sort={isMemo ? (ctx.memoSort ? "other" : undefined) : erp?.sort === "asc" ? "ascending" : erp?.sort === "desc" ? "descending" : undefined}
       data-column={erp?.key}
       style={{...pinStyle(h.column),transform:shift ? `translateX(${shift}px)` : undefined}}
       draggable={!!erp?.movable && !resizing}
@@ -238,9 +242,13 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       <div className="flex items-center gap-1">
       <div className="min-w-0 flex-1">
       {isMemo ? (
-        <span title="메모 · 빨강은 미완료, 노랑은 모두 완료" role="img" aria-label={ctx.grid.isOrderList ? "주문 메모" : "상품 메모"}>
-          <StickyNote className="mx-auto size-4" />
-        </span>
+        <Button variant="ghost" size="icon-xs" aria-pressed={ctx.memoSort}
+          aria-label={(ctx.grid.isOrderList ? "주문 메모" : "상품 메모") + (ctx.memoSort ? " 정렬 해제" : " 정렬")}
+          title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨강은 미완료, 노랑은 모두 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
+          className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-brand")}
+          onKeyDown={e => e.stopPropagation()} onClick={() => ctx.setMemoSort(!ctx.memoSort)}>
+          <StickyNote className="size-4" />
+        </Button>
       ) : isBundle ? (
         ctx.bundles && <Button variant="ghost" size="icon-xs"
           title={ctx.grid.productQuery ? (ctx.bundles.expand ? "쇼핑몰 상품 모두 펼치기" : "쇼핑몰 상품 모두 접기") : (ctx.bundles.expand ? "이 페이지 합포장 모두 펼치기" : "이 페이지 합포장 모두 접기")}
@@ -258,7 +266,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           />
         </div>
       ) : erp?.sortable ? (
-        <SortableHeader erp={erp} label={label} onSort={() => grid.sort(erp.key)} onHeaderKey={onHeaderKey} />
+        <SortableHeader erp={erp} label={label} onSort={() => { ctx.setMemoSort(false); grid.sort(erp.key) }} onHeaderKey={onHeaderKey} />
       ) : (
         <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey} title={erp?.title}>
           <span className="truncate">{label}</span>
@@ -483,9 +491,22 @@ export function OrderTable({
   const products = useMemo(() => productQuery ? productTree(snap.rows, word, field, exact) : null,
     [snap.rows, productQuery, word, field, exact])
   const hasTree = !!products?.ids.length
-  const displayRows = useMemo(() => products ? visibleProducts(products, collapsedGroups) : grouped
-    ? visibleOrders(grouped.ordered, collapsedGroups, keepTimeOrder ? snap.rows : undefined)
-    : snap.rows, [products, grouped, collapsedGroups, snap.rows, keepTimeOrder])
+  const [memoSort, setMemoSort] = useState(false)
+  const memoFlags = useMemoFlags()
+  const displayRows = useMemo(() => {
+    if (!memoSort) return products ? visibleProducts(products, collapsedGroups) : grouped
+      ? visibleOrders(grouped.ordered, collapsedGroups, keepTimeOrder ? snap.rows : undefined)
+      : snap.rows
+    const code = grid.isOrderList ? "uniq" : grid.skuProduct ? "prod_no" : "ol_shop_no"
+    const rank = (row: ErpRow) => {
+      const done = Number(row.entity.memo_complete_yn) > 0
+      return memoRank(row.entity, targetImportant(memoFlags, code, row.entity[code], done))
+    }
+    if (products) return visibleProducts({ ...products,
+      ordered: sortGroups(segments(products.ordered, r => products.branches.get(r.uid)?.id), rank).flat() }, collapsedGroups)
+    if (grouped) return visibleOrders(sortGroups(grouped.ordered, rank), collapsedGroups)
+    return sortGroups(snap.rows.map(r => [r]), rank).flat()
+  }, [products, grouped, collapsedGroups, snap.rows, keepTimeOrder, memoSort, memoFlags, grid])
   const requests = useRef(new Map<string, symbol>())
   const resultKey = useMemo(() => ({}), [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
   const previousResult = useRef(resultKey)
@@ -636,6 +657,8 @@ export function OrderTable({
       const values = displayRows.map(row=>String(grid.plainValue(row,col) ?? ""))
       const width = contentWidth(head,values,col.minWidth,col.maxWidth)
       if (width!==table.getColumn(col.key)?.getSize()) headerCtx.resize(col.key,width)
+    memoSort,
+    setMemoSort,
     },
     move: (id, target, side) => {
       if (!layout.active) return grid.moveColumn(id, target, side)
