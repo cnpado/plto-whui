@@ -1,3 +1,6 @@
+import { execFile, spawn } from "node:child_process"
+import { createInterface } from "node:readline"
+import { writeFileSync, existsSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { randomUUID, randomBytes, createHash } from "node:crypto"
 import { createServer as https } from "node:https"
@@ -15,7 +18,172 @@ function field(value, max) {
   return value.trim()
 }
 
-export function createStore(path, users = {}, releases, configuredCompany) {
+// 서명된 서버 릴리스에서만 실행 파일을 채운다. OCX는 사내 서버에 별도 설치한다.
+const centrexBinary = ""
+const ocxDigest = "91067999bb25a33bf499d6189db47b2a193fe97029997ac1f3c6c9d27cdad1c8"
+
+export function centrexRuntime(database, binary=centrexBinary) {
+  if (!binary || process.platform!=="win32" || !database || database===":memory:") return
+  try {
+    const dir=join(dirname(resolve(database)),"centrex")
+    const ocx=join(dir,"LGUBaseOpenApi.ocx")
+    if (!existsSync(ocx) || hash(readFileSync(ocx))!==ocxDigest) return
+    const bytes=Buffer.from(binary,"base64")
+    const exe=join(dir,"line-"+hash(bytes).slice(0,16)+".exe")
+    if (!existsSync(exe)) writeFileSync(exe,bytes,{flag:"wx"})
+    if (hash(readFileSync(exe))!==hash(bytes)) return
+    const opts={cwd:dir,windowsHide:true,env:{SystemRoot:process.env.SystemRoot,USERPROFILE:process.env.USERPROFILE,LOCALAPPDATA:process.env.LOCALAPPDATA,TEMP:process.env.TEMP,TMP:process.env.TMP}}
+    return {
+      seal(login,password) {
+        return new Promise((ok,fail)=>{
+          const child=execFile(exe,["seal"],{...opts,timeout:5000,maxBuffer:8192},(err,out)=>{
+            if (err || !/^[A-Za-z0-9+/]+=*$/.test(out.trim())) fail(Error("seal"))
+            else ok(out.trim())
+          })
+          child.stdin.on("error",fail)
+          child.stdin.end(Buffer.from(login+"\0"+password).toString("base64")+"\n")
+        })
+      },
+      launch(secret,event,exit) {
+        const child=spawn(exe,["run"],{...opts,stdio:["pipe","pipe","ignore"]})
+        const lines=createInterface({input:child.stdout})
+        lines.on("line",event)
+        lines.on("error",()=>child.kill())
+        child.stdin.on("error",()=>child.kill())
+        child.on("error",exit)
+        child.once("close",exit)
+        child.stdin.write(secret+"\n")
+        return ()=>{
+          child.stdin.end()
+          const timeout=setTimeout(()=>child.kill(),2500)
+          timeout.unref()
+          child.once("close",()=>clearTimeout(timeout))
+        }
+      }
+    }
+  } catch { return }
+}
+
+export function phoneLines(db,runtime,delay=5000) {
+  db.exec("CREATE TABLE IF NOT EXISTS centrex (slot TEXT PRIMARY KEY, body TEXT NOT NULL)")
+  const slots=["A","B"]
+  const lines=new Map(), busy=new Set()
+  let closed=false
+  const persist=line=>db.prepare("INSERT OR REPLACE INTO centrex VALUES (?,?)").run(line.data.slot,JSON.stringify(line.data))
+  function stop(line) {
+    ++line.generation
+    clearTimeout(line.timer)
+    line.kill?.()
+    line.kill=null
+  }
+  function connect(line) {
+    stop(line)
+    const d=line.data
+    if (!d.enabled || d.block || !runtime) {
+      line.state=d.block || (!d.enabled ? "off" : "module")
+      return
+    }
+    const generation=line.generation
+    const current=()=>!closed && generation===line.generation
+    const retry=()=>{
+      if (!current()) return
+      stop(line)
+      line.state="retry"
+      line.timer=setTimeout(()=>connect(line),Math.min(120000,delay*2**Math.min(6,line.attempt++)))
+    }
+    const watchdog=ms=>{
+      clearTimeout(line.timer)
+      line.timer=setTimeout(retry,ms)
+    }
+    line.state="connecting"
+    watchdog(40000)
+    try {
+      line.kill=runtime.launch(d.secret,message=>{
+        if (!current()) return
+        if (["auth","locked","module"].includes(message)) {
+          stop(line)
+          line.state=message
+          if (message!=="module") {
+            line.data={...line.data,block:message,revision:line.data.revision+1}
+            try {persist(line)} catch {line.state="storage"}
+          }
+        } else if (message==="network") retry()
+        else if (message==="online" || message==="alive") {
+          line.state="online"
+          line.attempt=0
+          watchdog(20000)
+        } else if (line.state==="online" && ["ring","call","end"].includes(message)) {
+          line.last={kind:message,at:Date.now()}
+        }
+      },retry)
+    } catch {retry()}
+  }
+  slots.forEach((slot,i)=>{
+    const row=db.prepare("SELECT body FROM centrex WHERE slot=?").get(slot)
+    let data={slot,name:"온라인팀 "+(i+1),revision:0,enabled:false,accounts:[]}
+    if (row) {
+      try {
+        const stored=JSON.parse(row.body)
+        if (stored.slot!==slot || !Array.isArray(stored.accounts) || (stored.enabled && typeof stored.secret!=="string")) throw Error()
+        data=stored
+      } catch {data.block="storage"}
+    }
+    const line={data,generation:0,attempt:0}
+    lines.set(slot,line)
+  })
+  for(const line of lines.values()) connect(line)
+  function status() {
+    return {ready:!!runtime,lines:Array.from(lines.values(),({data:d,state,last})=>({
+      slot:d.slot,name:d.name,accounts:d.accounts,revision:d.revision,enabled:d.enabled,
+      configured:!!d.secret,blocked:!!d.block,state,last
+    }))}
+  }
+  async function save(req,authorize) {
+    const line=lines.get(req.slot)
+    check(line && !busy.has(req.slot),"회선 설정을 다시 확인하세요.")
+    const old=line.data
+    const name=field(req.name,32)
+    const accounts=req.accounts
+    check(name && typeof req.enabled==="boolean" && Array.isArray(accounts) && accounts.length<=100 &&
+      accounts.every(k=>typeof k==="string") && new Set(accounts).size===accounts.length)
+    const replace=req.login!==undefined || req.password!==undefined
+    check(!req.enabled || runtime,"서버에서 전화 모듈을 확인하세요.")
+    const login=replace ? field(req.login,100) : ""
+    if (replace) check(runtime && login && typeof req.password==="string" && req.password.length>0 &&
+      req.password.length<=128 && !/[\0\r\n]/.test(login+req.password),"전화기 ID와 비밀번호를 모두 입력하세요.")
+    check(!req.enabled || replace || (old.secret && !old.block),"전화기 ID와 비밀번호를 다시 입력하세요.")
+    const digest=replace ? hash(login.toLowerCase()) : old.digest
+    function validate() {
+      check(!closed && old===line.data && old.revision===req.revision,"다른 변경이 있습니다. 새로고침하세요.")
+      const staff=authorize()
+      check(accounts.every(k=>Object.hasOwn(staff,k) && !staff[k].disabled && staff[k].login),"담당 직원 목록을 갱신하세요.")
+      check(!digest || !Array.from(lines.values()).some(other=>other!==line && other.data.digest===digest),
+        "다른 회선에 등록된 ID입니다.")
+    }
+    validate()
+    busy.add(req.slot)
+    try {
+      let secret=old.secret
+      if (replace) {
+        try {secret=await runtime.seal(login,req.password)}
+        catch {check(false,"서버에서 회선 정보를 보호하지 못했습니다.")}
+      }
+      validate()
+      const data={slot:old.slot,name,accounts,enabled:req.enabled,revision:old.revision+1,digest,secret,block:replace ? null : old.block}
+      persist({data})
+      line.data=data
+      if (replace || old.enabled!==data.enabled || line.state==="module") {
+        line.last=undefined
+        line.attempt=0
+        connect(line)
+      }
+      return status()
+    } finally {busy.delete(req.slot)}
+  }
+  return {status,save,close(){closed=true;for(const line of lines.values()) stop(line)}}
+}
+
+export function createStore(path, users = {}, releases, configuredCompany, runtime) {
   const staff = Object.values(users).map(u => u.id)
   check(new Set(staff).size === staff.length &&
     staff.every(id => /^[가-힣\w.-]{1,32}$/u.test(id)) &&
@@ -120,7 +288,27 @@ export function createStore(path, users = {}, releases, configuredCompany) {
     db.prepare("VACUUM INTO ?").run(join(directory,name))
     return name
   }
+  let phones=phoneLines(db,runtime)
+  // 서버 업데이트 후 LG 모듈을 설치해도 다음 관리 요청에서 인식한다.
+  function detectPhones() {
+    if (runtime) return
+    runtime=centrexRuntime(path)
+    if (runtime) {
+      phones.close()
+      phones=phoneLines(db,runtime)
+    }
+  }
   function manage(req, accounts, local=false, actor) {
+    if (req.op==="admin.phones" || req.op==="admin.phoneSave") detectPhones()
+    if (req.op==="admin.phones") return phones.status()
+    if (req.op==="admin.phoneSave") return phones.save(req,()=>{
+      const current=members()
+      const key=actor ?? req.account
+      const role=access(key)
+      check(current[key] && !current[key].disabled && (actor ? !!role.login && role.login===current[key].login : role.legacy),
+        "관리 권한이 변경되었습니다.")
+      return current
+    })
     const { op, target } = req
     if (op === "admin.grant" || op === "admin.revoke") {
       check(local && typeof target === "string" && Object.hasOwn(accounts,target))
@@ -161,6 +349,7 @@ export function createStore(path, users = {}, releases, configuredCompany) {
     })
     if (actor && access(actor).login !== accounts[actor].login) return { staff, local, rolesOnly:true }
     return { staff, local, uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
+      phoneAlerts:phones.status().lines.filter(line=>line.enabled && (line.blocked || line.state==="module")).map(line=>line.slot),
       update:releases?.status ?? null,
       pending:all().filter(n => n.pending).length, fallbacks:fallbacks() }
   }
@@ -176,7 +365,7 @@ export function createStore(path, users = {}, releases, configuredCompany) {
     if (admin && token) {
       const owner = users[account]
       if (!access(account).legacy || owner.hash !== hash(token)) deny()
-      return manage(req,accounts)
+      return manage({...req,account},accounts)
     }
     if (!token && req.profile) {
       // v0.1.9 이전 탭은 직원별 user_id와 함께 공용 user_m_no를 보낸다.
@@ -295,13 +484,13 @@ export function createStore(path, users = {}, releases, configuredCompany) {
     const last = latest()
     if (!last || Date.now() - Number(last.slice(5,18)) >= 86400000) backup()
   }
-  return { handle, dailyBackup, close: () => db.close() }
+  return { handle, dailyBackup, close: () => {phones.close();db.close()} }
 }
 
 export function start(config, releases) {
   const { host = "127.0.0.1", port = 8743, cert, key } = config
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
-  const store = createStore(config.database, config.users, releases, config.company)
+  const store = createStore(config.database, config.users, releases, config.company, centrexRuntime(config.database))
   const listener = async (req, res) => {
     const ip = req.socket.remoteAddress?.replace(/^::ffff:/,"")
     if (ip !== "127.0.0.1" && ip !== "::1" && !/^192\.168\.0\.\d+$/.test(ip)) return res.writeHead(403).end()
@@ -326,7 +515,7 @@ export function start(config, releases) {
       // 직접 연결된 서버 PC만 권한을 지정한다. 요청 본문이나 전달 헤더로 로컬 여부를 결정하지 않는다.
       const local = ip === req.socket.localAddress?.replace(/^::ffff:/,"") &&
         !("forwarded" in req.headers || "x-forwarded-for" in req.headers || "x-real-ip" in req.headers)
-      const result = store.handle(body.account, req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "", body, local)
+      const result = await store.handle(body.account, req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "", body, local)
       res.end(JSON.stringify(result))
     } catch (err) {
       res.writeHead(err.status || 400).end(JSON.stringify({ error: err.status ? err.message : "메모 요청을 처리하지 못했습니다." }))

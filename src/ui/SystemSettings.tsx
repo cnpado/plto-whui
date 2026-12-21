@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { PhoneSettings } from "./PhoneSettings"
 import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -7,7 +8,7 @@ import { request, SessionExpired, type Session } from "@/bridge/team-memos"
 import type { FallbackEvent } from "@/lib/fallback-log"
 
 type System = {
-  local:boolean; rolesOnly?:boolean
+  local:boolean; rolesOnly?:boolean; phoneAlerts?:string[]
   uptime: number; pending: number; version: string; backup?: string
   update: null | {state: string; available: string|null; checked: number|null}
   staff: {account:string; id:string; login?:string; name?:string; last?:number; admin:boolean; legacy:boolean; protected:boolean; disabled:boolean}[]
@@ -31,7 +32,7 @@ function matches(session:Session) {
   return current?.account === session.account && current.login === session.profile?.login
 }
 
-const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트","원래 화면 전환"]
+const labels = ["서버 상태","직원 및 권한","백업 및 복구","업데이트","원래 화면 전환","전화 연동"]
 const time = (n:number) => new Date(n).toLocaleString("ko-KR")
 export function SystemSettings({session,close}:{session:Session;close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -88,6 +89,9 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       {!data ? busy ? <p role="status">관리 권한을 확인하고 있습니다…</p> :
         <Button onClick={()=>run()}>다시 연결</Button> : page===0 ? <>
         <strong>공동 메모 서버 · {new URL(session.url).host}</strong>
+        {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>select(5)}>
+          전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
+        </Button>}
         <dl className="grid grid-cols-2 gap-3">
           <dt>실행 버전</dt><dd>{data.version}</dd>
           <dt>가동 시간</dt><dd>{Math.floor(data.uptime/3600)}시간 {Math.floor(data.uptime/60)%60}분</dd>
@@ -133,7 +137,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         <p>최근 백업　{data.backup ? time(Number(data.backup.slice(5,18))) : "아직 없음"}</p>
         <Button disabled={busy} onClick={()=>run("backup")}>지금 백업</Button>
         <p className="text-muted-foreground">메모와 직원 설정을 서버의 backups 폴더에 저장합니다. 복구는 서버를 중지한 뒤 관리자가 백업 파일을 확인하고 진행합니다.</p>
-      </> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
+      </> : page===5 ? <PhoneSettings session={session} staff={data.staff}/> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
         <p>현재 버전　{data.version}</p>
         <p>{data.update?.state ?? "서버 관리 프로그램으로 실행해야 업데이트할 수 있습니다."}</p>
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
