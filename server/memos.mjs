@@ -34,6 +34,9 @@ export function createStore(path, users = {}, releases, configuredCompany) {
   db.exec("CREATE TABLE IF NOT EXISTS profiles (account TEXT PRIMARY KEY, login TEXT, name TEXT, alias TEXT, last INTEGER)")
   // login이 NULL이면 기존 설정 파일의 관리자 키도 해제한 계정이다.
   db.exec("CREATE TABLE IF NOT EXISTS admins (account TEXT PRIMARY KEY, login TEXT)")
+  // 플레이오토 메모(주문·상품)의 중요 표시. 메모 자체는 플레이오토에 있고 여기에는 메모 번호와 대상만 둔다.
+  db.exec("CREATE TABLE IF NOT EXISTS flags (memo TEXT PRIMARY KEY, body TEXT)")
+  const flags = () => db.prepare("SELECT memo, body FROM flags").all().map(r => ({ memo:r.memo, ...JSON.parse(r.body) }))
   const role = db.prepare("SELECT login FROM admins WHERE account=?")
   function access(account) {
     const row = role.get(account)
@@ -199,8 +202,18 @@ export function createStore(path, users = {}, releases, configuredCompany) {
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { completionActions:true, messageActions:true, importantActions:true, me:by, staff, names, logins, notes:all(),
+    if (op === "list") return { completionActions:true, messageActions:true, importantActions:true, erpFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
+    if (op === "flag") {
+      const memo = field(req.memo, 20), target = field(req.target, 30)
+      check(/^[1-9]\d*$/.test(memo) && /^[1-9]\d*$/.test(target) && ["uniq","ol_shop_no","prod_no"].includes(req.code))
+      check(typeof req.important === "boolean")
+      const exists = !!db.prepare("SELECT memo FROM flags WHERE memo=?").get(memo)
+      check(exists !== req.important, "메모 상태를 다시 확인해 주세요.")
+      if (req.important) db.prepare("INSERT INTO flags VALUES (?,?)").run(memo, JSON.stringify({ code:req.code, target, by, at:Date.now(), author:names[by] }))
+      else db.prepare("DELETE FROM flags WHERE memo=?").run(memo)
+      return { flags:flags() }
+    }
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
@@ -212,11 +225,13 @@ export function createStore(path, users = {}, releases, configuredCompany) {
       if (op === "complete" || op === "reopen") {
         check(!note.link && !note.pending && !note.auto, "일반 메모만 완료할 수 있습니다.")
         check(Boolean(note.completed) === (op === "reopen"), "메모 상태를 다시 확인해 주세요.")
-        if (op === "complete") note.completed = {by,at:now,author:names[by]}
-        else delete note.completed
+        if (op === "complete") {
+          note.completed = {by,at:now,author:names[by]}
+          delete note.important
+        } else delete note.completed
       } else if (op === "important") {
         // 중요 표시는 완료 전까지 모든 직원의 메모 창 상단에 고정된다.
-        check(!note.completed && !note.link, "진행 중인 메모만 중요 표시를 바꿀 수 있습니다.")
+        check(!note.completed, "진행 중인 메모만 중요 표시를 바꿀 수 있습니다.")
         check(typeof req.important === "boolean" && Boolean(note.important) !== req.important, "메모 상태를 다시 확인해 주세요.")
         if (req.important) note.important = {by,at:now,author:names[by]}
         else delete note.important

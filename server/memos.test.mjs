@@ -266,9 +266,28 @@ test("중요 메모는 작성하거나 나중에 표시하고 완료 전까지�
   assert.equal(b({op:"important",id:plain.id,version:1,important:true}).important.by,"bob")
   assert.equal(a({op:"important",id:plain.id,version:2,important:false}).important,undefined)
   const done=b({op:"complete",id:marked.id,version:1})
-  assert.equal(done.important.by,"alice")
-  assert.throws(()=>a({op:"important",id:marked.id,version:2,important:false}))
-  assert.equal(a({op:"reopen",id:marked.id,version:2}).important.by,"alice")
+  assert.equal(done.important,undefined)
+  assert.throws(()=>a({op:"important",id:marked.id,version:2,important:true}))
+  assert.equal(a({op:"reopen",id:marked.id,version:2}).important,undefined)
+})
+
+test("플레이오토 메모 중요 표시는 메모 번호로 공유하고 중복 요청을 거절한다",t=>{
+  const store=createStore(":memory:",users)
+  t.after(()=>store.close())
+  const a=req=>store.handle("1:1","alice",req)
+  const b=req=>store.handle("1:2","bob",req)
+  const flag={op:"flag",memo:"27150548",code:"uniq",target:"1205676835031281603"}
+  assert.equal(a({op:"list"}).erpFlags,true)
+  assert.deepEqual(a({op:"list"}).flags,[])
+  const [saved]=a({...flag,important:true}).flags
+  assert.deepEqual([saved.memo,saved.code,saved.target,saved.by],["27150548","uniq","1205676835031281603","alice"])
+  assert.equal(b({op:"list"}).flags.length,1)
+  assert.throws(()=>b({...flag,important:true}))
+  assert.throws(()=>b({...flag,code:"order",important:false}))
+  assert.throws(()=>b({...flag,memo:"x1",important:false}))
+  assert.throws(()=>b({...flag,important:"no"}))
+  assert.deepEqual(b({...flag,important:false}).flags,[])
+  assert.throws(()=>a({...flag,important:false}))
 })
 
 test("원래 화면 전환 기록은 별칭으로 저장되고 관리자 상태에 30일치가 실린다", t => {
