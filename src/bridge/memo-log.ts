@@ -98,6 +98,9 @@ export function memoHighlights(entries:TimelineEntry[]) {
   return {generalCount,waiting}
 }
 
+// 중요 표시된 메모는 완료하거나 주문에 연결되기 전까지 메모 창 상단에 고정한다.
+export const pinned = (note?: Note) => !!note?.important && !note.completed && !note.link
+
 export function archived({note}:TimelineEntry,me:string) {
   return !!note?.completed && !requested(note,me)
 }

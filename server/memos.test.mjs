@@ -251,6 +251,26 @@ test("동료가 일반 메모를 완료하고 다시 열어도 작성자 권한�
   assert.equal(a({op:"reopen",id,version:2}).completed,undefined)
 })
 
+test("중요 메모는 작성하거나 나중에 표시하고 완료 전까지만 바꿀 수 있다",t=>{
+  const store=createStore(":memory:",users)
+  t.after(()=>store.close())
+  const a=req=>store.handle("1:1","alice",req)
+  const b=req=>store.handle("1:2","bob",req)
+  assert.equal(a({op:"list"}).importantActions,true)
+  const marked=a({...draft,auto:false,important:true})
+  assert.equal(marked.important.by,"alice")
+  const plain=a({...draft,auto:false})
+  assert.equal(plain.important,undefined)
+  assert.throws(()=>b({op:"important",id:plain.id,version:1,important:false}))
+  assert.throws(()=>b({op:"important",id:plain.id,version:1,important:"yes"}))
+  assert.equal(b({op:"important",id:plain.id,version:1,important:true}).important.by,"bob")
+  assert.equal(a({op:"important",id:plain.id,version:2,important:false}).important,undefined)
+  const done=b({op:"complete",id:marked.id,version:1})
+  assert.equal(done.important.by,"alice")
+  assert.throws(()=>a({op:"important",id:marked.id,version:2,important:false}))
+  assert.equal(a({op:"reopen",id:marked.id,version:2}).important.by,"alice")
+})
+
 test("원래 화면 전환 기록은 별칭으로 저장되고 관리자 상태에 30일치가 실린다", t => {
   const owner = "1:1"
   const store = createStore(":memory:",{[owner]:{...user("owner"),admin:true},"1:2":user("bob")})
