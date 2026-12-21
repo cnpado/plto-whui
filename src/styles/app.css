@@ -72,6 +72,11 @@
   --warning-bg-hover: #fef3c7;
   --warning-fill: #fef3c7;
   --warning-line: #fde68a;
+  /* 메모 표시: 고정(중요)은 danger, 진행 중·태그는 주황, 완료·확인은 회색(subtle-foreground) */
+  --memo-open: #f97316; /* orange-500: 점 */
+  --memo-open-fg: #c2410c; /* orange-700: 글자 */
+  --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
+  --memo-open-foreground: #ffffff; /* 주황 면 위 글자(@, 건수) */
   --info: #3b82f6;
   --info-fg: #1d4ed8;
   --info-bg: #eff6ff;
@@ -196,6 +201,10 @@
   --color-warning-bg-hover: var(--warning-bg-hover);
   --color-warning-fill: var(--warning-fill);
   --color-warning-line: var(--warning-line);
+  --color-memo-open: var(--memo-open);
+  --color-memo-open-fg: var(--memo-open-fg);
+  --color-memo-open-fill: var(--memo-open-fill);
+  --color-memo-open-foreground: var(--memo-open-foreground);
   --color-info: var(--info);
   --color-info-fg: var(--info-fg);
   --color-info-bg: var(--info-bg);

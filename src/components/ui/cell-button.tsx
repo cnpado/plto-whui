@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { ChevronDown, StickyNote } from "lucide-react"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
@@ -20,10 +20,10 @@ export function CellLink({ className, ...props }: Props) {
   )} />
 }
 
-export function MemoButton({ exists, done, ...props }: Props & { exists: boolean; done: boolean }) {
+/** 표의 메모 칸. 메모가 있으면 상태 점(mark)을, 없으면 마우스를 올렸을 때만 메모 아이콘을 보인다. */
+export function MemoButton({ mark, ...props }: Props & { mark?: ReactNode }) {
   return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
-    {exists ? <span className={cn("rounded-full", done ? "size-2 bg-warning" : "size-3 bg-danger")} />
-      : <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
+    {mark ?? <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
   </CellIconButton>
 }
 

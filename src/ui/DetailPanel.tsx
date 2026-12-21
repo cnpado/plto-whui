@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { PanelHeader } from "./PanelHeader"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck, X } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
 import { MemoActions } from "./MemoActions"
 
 import { StatusBadge } from "./StatusBadge"
@@ -21,6 +21,9 @@ import { cn } from "@/lib/utils"
 import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
+import { injector } from "@/bridge/erp-shell"
+import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
+import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { Emphasis } from "./TableSettings"
@@ -266,7 +269,7 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
 
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: ErpMemo[] }
 
-type MemoDraft = { text: string; posting?: boolean; error?: string }
+type MemoDraft = { text: string; posting?: boolean; error?: string; important?: boolean }
 type MemoProps = { grid: ErpGrid; row: ErpRow; code?: MemoCode; close?: () => void }
 
 // 주문을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
@@ -276,7 +279,7 @@ export function Memos({ grid, row, code = "uniq", close }: MemoProps) {
   function update(value: MemoDraft) {
     setDrafts(previous => {
       const next = new Map(previous)
-      if (value.text) next.set(id, value)
+      if (value.text || value.important || value.posting || value.error) next.set(id, value)
       else next.delete(id)
       return next
     })
@@ -300,6 +303,9 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   const [failure, setFailure] = useState("")
   const mounted = useRef(false)
   const writing = useRef(false)
+  const flags = useMemoFlags()
+  const latestFlags = useRef(flags)
+  latestFlags.current = flags
   useEffect(()=>{ mounted.current = true; return ()=>{ mounted.current = false } },[])
   function cancel() {
     if (writing.current) return
@@ -313,6 +319,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
     setFailure("")
     try {
       await grid.changeMemo(code,uniq,memo,change,()=>mounted.current && row.entity[code] === uniq)
+      if (change.type === "toggle" && memo.status !== "완료") await clearAfterComplete(latestFlags.current, memo, code, uniq)
       setAction(undefined)
       setNonce(n=>n+1)
     } catch (err) {
@@ -322,7 +329,16 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
       setPending(false)
     }
   }
-  const { text: draft = "", posting = false, error: postError } = entry ?? {}
+  async function flag(memo:ErpMemo, important:boolean) {
+    if (writing.current || posting) return
+    writing.current = true
+    setPending(true)
+    setFailure("")
+    try { await setImportant(latestFlags.current, memo, code, uniq, important) }
+    catch (err) { setFailure(err instanceof Error ? err.message : "중요 표시를 바꾸지 못했습니다.") }
+    finally { writing.current = false; setPending(false) }
+  }
+  const { text: draft = "", posting = false, error: postError, important = false } = entry ?? {}
   const order = isProduct ? "" : txt(row.entity.shop_ord_no)
   const product = txt(row.entity.shop_sale_name || row.entity.prod_name)
 
@@ -349,7 +365,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   const memoTab = isProduct || isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
   const post = async () => {
     if (uniq == null || !draft.trim() || posting) return
-    update({ text: draft, posting: true })
+    update({ text: draft, posting: true, important })
     try {
       if (isProduct) {
         const snap = grid.snapshot()
@@ -358,10 +374,21 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택해 주세요.")
       }
       await grid.addMemo(uniq, draft, code)
+      update({ text: "", posting: important })
+      if (important) {
+        // 등록 결과에 메모 번호가 없어 다시 읽고 방금 쓴 메모를 찾는다.
+        const me = String(injector()?.get("userInfo")?.user?.m_no ?? "")
+        const added = (await grid.loadMemos(uniq, code)).filter(m => m.writer === me && htmlToText(m.content).trim() === draft.trim())
+          .sort((a, b) => b.no - a.no)[0]
+        try {
+          if (!added) throw Error()
+          await setImportant(latestFlags.current, added, code, uniq, true)
+          update({ text: "" })
+        } catch { update({ text: "", error: "메모는 등록했지만 중요 표시를 하지 못했습니다. 메모에서 깃발을 눌러 주세요." }) }
+      }
       setNonce(n => n + 1)
-      update({ text: "" })
     } catch (e) {
-      update({ text: draft, error: e instanceof Error ? e.message : String(e) })
+      update({ text: draft, important, error: e instanceof Error ? e.message : String(e) })
     }
   }
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
@@ -372,7 +399,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         <h3 className="panel-heading">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>
-        {open > 0 && <StatusBadge tone="danger">미완료 {open}</StatusBadge>}
+        {open > 0 && <MemoBadge level="open">미완료 {open}</MemoBadge>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
             disabled={state.status === "loading" || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
@@ -398,28 +425,38 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           <p className="grid h-full place-items-center text-label text-muted-foreground">등록된 메모가 없습니다.</p>
         ) : (
           <ol className="divide-y">
-            {state.memos.map((m) => {
+            {[...state.memos].sort((a, b) => Number(pinnedMemo(flags, b)) - Number(pinnedMemo(flags, a))).map((m) => {
               const done = m.status === "완료"
+              const mark = markOf(flags, m)
+              const pinned = !done && !!mark
+              const markable = canMark(flags, m)
               const allow = grid.memoActions(m)
               const toggle = done ? "완료 해제" : "완료 처리"
               const current = action?.memo.no === m.no ? action.change : undefined
               const disabled = !!action || pending || posting
               return (
-                <li key={m.no} className="group/memo py-3" onKeyDown={e=>{
+                <li key={m.no} className={cn("group/memo py-3", pinned && "-mx-4 bg-destructive/5 px-4")} onKeyDown={e=>{
                   if (!current || e.nativeEvent.isComposing) return
                   e.stopPropagation()
                   if (e.key === "Escape") {e.preventDefault(); cancel()}
                 }}>
                   <div className="flex items-center gap-2 text-caption text-muted-foreground">
-                    <Button variant="ghost" size="icon-xs" className="-mx-2 size-5" disabled={disabled || !allow.toggle}
-                      title={toggle} aria-label={toggle} onClick={()=>void submit(m,{type:"toggle"})}>
-                      <span className={cn("size-2 rounded-full", done ? "bg-warning" : "bg-danger")} />
-                    </Button>
+                    <ConfirmComplete important={pinned} busy={pending} onConfirm={()=>void submit(m,{type:"toggle"})}>
+                      <Button variant="ghost" size="icon-xs" className="-mx-2 size-5" disabled={disabled || !allow.toggle}
+                        title={toggle} aria-label={toggle}>
+                        <MemoDot level={erpMemoLevel(flags, m)} label={toggle}/>
+                      </Button>
+                    </ConfirmComplete>
                     <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
                     <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
                     <div className="ml-auto flex shrink-0 items-center gap-1">
-                      <StatusBadge tone={done ? "muted" : "danger"}>{m.status || "미완료"}</StatusBadge>
+                      {markable && <Button variant="ghost" size="icon-xs" disabled={disabled}
+                        title={mark ? "중요 해제" : "중요 표시 · 완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정"}
+                        aria-label={mark ? "중요 해제" : "중요 표시"} aria-pressed={!!mark} onClick={()=>void flag(m,!mark)}>
+                        {mark ? <PinOff className="text-danger-fg"/> : <Pin className="text-muted-foreground"/>}
+                      </Button>}
+                      <MemoBadge level={done ? "done" : pinned ? "pinned" : "open"}>{pinned ? "중요" : m.status || "미완료"}</MemoBadge>
                       {!disabled && <MemoActions allow={allow}
                         onEdit={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}
                         onDelete={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}/>}
@@ -462,7 +499,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           <Textarea
             aria-label={"새 " + label}
             value={draft}
-            onChange={(e) => update({ text: e.target.value })}
+            onChange={(e) => update({ text: e.target.value, important })}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
                 e.preventDefault()
@@ -474,6 +511,11 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
             disabled={posting || uniq == null}
             className="max-h-20 min-h-9 flex-1 field-sizing-content text-table"
           />
+          {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting}
+            title={important ? "중요 메모로 등록 · 누르면 해제" : "중요 메모로 등록"} aria-label="중요 메모로 등록" aria-pressed={important}
+            onClick={() => update({ text: draft, important: !important })}>
+            <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
+          </Button>}
           <Button type="submit" size="sm" className="mb-1" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
             {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
           </Button>
@@ -535,6 +577,8 @@ export function DetailPanel({
   const row = fresh ?? fallback
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
   const stale = !!row && !fresh
+  const flags = useMemoFlags()
+  const memoLevel = row && targetLevel(flags, "uniq", row.entity.uniq, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
   const bundleNo = row ? txt(row.entity.bundle_no) : ""
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
@@ -544,10 +588,7 @@ export function DetailPanel({
       <PanelHeader<"info" | "memo"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
-          { id: "memo", label: "메모", indicator: Number(row.entity.memo_yn) > 0 && (
-            <span role="img" aria-label={Number(row.entity.memo_complete_yn) > 0 ? "모두 완료" : "미완료"}
-              className={cn("size-2 rounded-full", Number(row.entity.memo_complete_yn) > 0 ? "bg-warning" : "bg-danger")} />
-          ) },
+          { id: "memo", label: "메모", indicator: memoLevel && <MemoDot level={memoLevel} label={"메모 · " + MEMO_LEVEL_LABEL[memoLevel]}/> },
         ] : []}>
         {stale && (
           <StatusBadge tone="warning">

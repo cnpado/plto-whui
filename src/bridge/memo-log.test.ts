@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { archived, memoHighlights, memoTab, logMemo, memoTimeline, pinned, readVersion } from "./memo-log"
+import { archived, memoHighlights, memoTab, logMemo, memoThread, memoTimeline, pinned, readVersion } from "./memo-log"
 import { pendingMentions } from "./mentions"
 import type { Note } from "./team-memos"
 
@@ -67,13 +67,26 @@ test("자동 연결 대기만 주문 상단에 두고 완료된 일반 메모의
   assert.equal(memoTab({log:logMemo({memo_type:"prod"})}),"상품")
 })
 
-test("중요 메모는 완료하거나 주문에 연결하기 전까지만 고정한다",()=>{
+test("중요 메모는 완료하기 전까지만 고정하고 플레이오토 메모는 표시된 번호만 고정한다",()=>{
   const important = {by:"A",at:1}
   const free = {...note,link:undefined,important}
-  assert.equal(pinned(free),true)
-  assert.equal(pinned({...free,pending:note.link}),true)
-  assert.equal(pinned({...free,completed:{by:"B",at:2}}),false)
-  assert.equal(pinned({...free,link:note.link}),false)
-  assert.equal(pinned({...free,important:undefined}),false)
-  assert.equal(pinned(undefined),false)
+  assert.equal(pinned({note:free}),true)
+  assert.equal(pinned({note:{...free,pending:note.link}}),true)
+  assert.equal(pinned({note:{...free,completed:{by:"B",at:2}}}),false)
+  assert.equal(pinned({note:{...free,link:note.link},log:receipt}),true)
+  assert.equal(pinned({note:{...free,link:note.link},log:{...receipt,status:"완료"}}),false)
+  assert.equal(pinned({note:{...free,important:undefined}}),false)
+  const order = logMemo({memo_no:7, memo_type:"ord", uniq:"55", memo_status:"등록", ord_wdate:"2026-12-01 10:00:00", wdate:"2026-12-16 11:00:00", content:"확인"})
+  assert.deepEqual([order.status,order.target,order.ordered],["등록",{code:"uniq",value:"55"},"2026-12-01"])
+  assert.equal(pinned({log:order},memo=>memo==="7"),true)
+  assert.equal(pinned({log:order},memo=>memo==="8"),false)
+  assert.equal(pinned({log:{...order,status:"완료"}},()=>true),false)
+  assert.equal(pinned({}),false)
+})
+
+test("같은 주문의 메모를 오래된 순으로 모은다",()=>{
+  const memo = (no:number,uniq:string,wdate:string) => logMemo({memo_no:no, memo_type:"ord", uniq, memo_status:"등록", wdate, content:"메모 "+no})
+  const first = memo(1,"55","2026-12-01 10:00:00"), second = memo(2,"55","2026-12-02 10:00:00"), other = memo(3,"66","2026-12-03 10:00:00")
+  assert.deepEqual(memoThread([second,other,first],second).map(l=>l.id),["erp-1","erp-2"])
+  assert.deepEqual(memoThread([other],first).map(l=>l.id),["erp-1"])
 })
