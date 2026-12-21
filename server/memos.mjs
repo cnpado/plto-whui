@@ -71,6 +71,7 @@ export function phoneLines(db,runtime,delay=5000) {
   let closed=false
   const persist=line=>db.prepare("INSERT OR REPLACE INTO centrex VALUES (?,?)").run(line.data.slot,JSON.stringify(line.data))
   function stop(line) {
+    line.incoming=undefined
     ++line.generation
     clearTimeout(line.timer)
     line.kill?.()
@@ -113,7 +114,11 @@ export function phoneLines(db,runtime,delay=5000) {
           line.attempt=0
           watchdog(20000)
         } else if (line.state==="online" && ["ring","call","end"].includes(message)) {
-          line.last={kind:message,at:Date.now()}
+          const at=Date.now()
+          line.last={kind:message,at}
+          line.history=[line.last,...(line.history??[])].slice(0,12)
+          if (message==="ring") line.incoming={id:randomUUID(),kind:message,at}
+          else if (line.incoming && line.incoming.kind!=="end") line.incoming={...line.incoming,kind:message,at}
         }
       },retry)
     } catch {retry()}
@@ -133,7 +138,7 @@ export function phoneLines(db,runtime,delay=5000) {
   })
   for(const line of lines.values()) connect(line)
   function status() {
-    return {ready:!!runtime,lines:Array.from(lines.values(),({data:d,state,last})=>({
+    return {ready:!!runtime,lines:Array.from(lines.values(),({data:d,state,last,history})=>({history,
       slot:d.slot,name:d.name,accounts:d.accounts,revision:d.revision,enabled:d.enabled,
       configured:!!d.secret,blocked:!!d.block,state,last
     }))}
@@ -173,6 +178,7 @@ export function phoneLines(db,runtime,delay=5000) {
       persist({data})
       line.data=data
       if (replace || old.enabled!==data.enabled || line.state==="module") {
+        line.history=[]
         line.last=undefined
         line.attempt=0
         connect(line)
@@ -180,7 +186,16 @@ export function phoneLines(db,runtime,delay=5000) {
       return status()
     } finally {busy.delete(req.slot)}
   }
-  return {status,save,close(){closed=true;for(const line of lines.values()) stop(line)}}
+  function incoming(account) {
+    const calls=[]
+    for (const {data,state,incoming:c} of lines.values()) {
+      if (state!=="online" || !data.accounts.includes(account) || !c) continue
+      const ttl={ring:120000,call:14400000,end:5000}[c.kind]
+      if (Date.now()-c.at < ttl) calls.push({...c,slot:data.slot,name:data.name})
+    }
+    return calls
+  }
+  return {status,incoming,save,close(){closed=true;for(const line of lines.values()) stop(line)}}
 }
 
 export function createStore(path, users = {}, releases, configuredCompany, runtime) {
@@ -386,12 +401,13 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       if (assignment ? !local : !authorized && !(local && op === "admin.status")) deny()
       return manage(req,accounts,local,account)
     }
+    if (op==="phone.incoming") return phones.incoming(account)
     const staff = Object.values(accounts).filter(u => !u.disabled).map(u => u.id)
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { completionActions:true, messageActions:true, importantActions:true, erpFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
+    if (op === "list") return { phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       const memo = field(req.memo, 20), target = field(req.target, 30)

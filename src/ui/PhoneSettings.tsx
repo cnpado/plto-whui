@@ -14,6 +14,7 @@ const events = {ring:"전화 수신",call:"통화 연결",end:"채널 종료"}
 type Line = {
   slot:string; name:string; accounts:string[]; revision:number; enabled:boolean
   configured:boolean; blocked:boolean; state:keyof typeof states
+  history?:{kind:keyof typeof events;at:number}[]
   last?:{kind:keyof typeof events;at:number}
 }
 type Phones = {ready:boolean;lines:Line[]}
@@ -116,7 +117,10 @@ export function PhoneSettings({session,staff}:{session:Session;staff:Staff[]}) {
           }}>{line.configured ? "설정" : "등록"}</Button>
         </div>
         <p className="text-table">{employees.filter(u=>line.accounts.includes(u.account)).map(u=>"@"+u.id).join(", ") || "담당 직원 미배정"}</p>
-        {line.last && <p className="text-label text-muted-foreground">최근 신호 · {events[line.last.kind]} · {new Date(line.last.at).toLocaleString("ko-KR")}</p>}
+        {line.last && <details className="text-label text-muted-foreground">
+          <summary className="cursor-pointer">최근 신호 · {events[line.last.kind]} · {new Date(line.last.at).toLocaleString("ko-KR")}</summary>
+          {line.history?.slice(1).map((e,i)=><p key={i}>{events[e.kind]} · {new Date(e.at).toLocaleString("ko-KR")}</p>)}
+        </details>}
       </div>)}
     </>}
   </section>

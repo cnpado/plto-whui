@@ -70,6 +70,46 @@ function ConnectionStatus() {
   return <p role="status">{message}</p>
 }
 
+type Incoming = {id:string; slot:string; name:string; kind:"ring"|"call"|"end"; at:number}
+
+function PhoneAlerts({session,write}:{session:Session;write:()=>void}) {
+  const [calls,setCalls]=useState<Incoming[]>([])
+  const [hidden,hide]=useState<Record<string,string>>({})
+  useEffect(()=>{
+    let live=true, loading=false
+    async function read(){
+      if(loading || document.hidden) return
+      loading=true
+      try {
+        const next=await request<Incoming[]>(session,"phone.incoming",{},4000)
+        if(live) setCalls(next)
+      } catch { if(live) setCalls([]) }
+      finally { loading=false }
+    }
+    void read()
+    const timer=window.setInterval(read,1000)
+    document.addEventListener("visibilitychange",read)
+    return ()=>{live=false;clearInterval(timer);document.removeEventListener("visibilitychange",read)}
+  },[session])
+  const visible=calls.filter(c=>hidden[c.slot]!==c.id && (c.kind!=="end" || !calls.some(other=>other.kind!=="end")))
+  if(!visible.length) return null
+  return <div className="fixed bottom-4 right-4 z-[100] grid gap-2 text-body text-foreground" aria-live="polite">
+    {visible.map(c=>{
+      const close=()=>hide(prev=>({...prev,[c.slot]:c.id}))
+      return <section key={c.id} className="w-80 rounded-lg border bg-background p-4 shadow-elev-3">
+        <div className="flex items-center justify-between gap-2">
+          <strong className="truncate">{c.name} · {{ring:"전화 수신 중",call:"통화 중인가요?",end:"수신 종료"}[c.kind]}</strong>
+          <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={close}><X/></Button>
+        </div>
+        {c.kind==="call" && <div className="mt-2 flex gap-2">
+          <Button size="sm" onClick={()=>{close();write()}}>제가 통화 중</Button>
+          <Button size="sm" variant="outline" onClick={close}>다른 직원이 통화 중</Button>
+        </div>}
+      </section>
+    })}
+  </div>
+}
+
 function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
   const {account} = identity
   // 여닫기는 업무 탭 줄의 메모 버튼(WorkTabs)과 같이 쓴다.
@@ -342,8 +382,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const activeEntries = visible.slice(0,visible.length-closed.length)
   const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
     save={()=>save(screen === "new" ? "create" : "reply")}/>
-  if (!open) return null
-  return <div className="fixed top-11 right-3 z-50 text-body text-foreground" data-whui-area="공동 메모" onKeyDown={e => {
+  const alerts=feed?.phoneAssigned && <PhoneAlerts session={session} write={()=>{
+    if(!busy && !text && screen==="list") go("new")
+    show(true)
+  }}/>
+  if (!open) return <>{alerts}</>
+  return <>{alerts}<div className="fixed top-11 right-3 z-50 text-body text-foreground" data-whui-area="공동 메모" onKeyDown={e => {
     e.stopPropagation()
     if (e.key === "Escape") show(false)
   }}>
@@ -608,5 +652,5 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!note.completed && !target && composer}
         </div>}
     </aside>
-  </div>
+  </div></>
 }
