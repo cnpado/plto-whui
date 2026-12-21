@@ -12,6 +12,7 @@ import { memoIdentity } from "@/bridge/erp-shell"
 import { pendingMentions } from "@/bridge/mentions"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type FlagRecord, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
+import { completeShippedHolds, findHoldMemo, watchOrderHold } from "@/bridge/hold-memo"
 import { EditableMessage } from "./MemoActions"
 import { archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
@@ -224,6 +225,42 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     })
   }, [feed, session])
   useEffect(() => () => setMemoFlags({ready:false, flags:[], notes:[], flag:undefined, note:undefined}), [])
+  // 보류 사유 메모는 저장되는 즉시 고정하고, 주문이 발송되면 완료한다.
+  const holdFeed = useRef(feed)
+  useEffect(() => { holdFeed.current = feed }, [feed])
+  const erpFlags = !!feed?.erpFlags && !!feed?.holdFlags
+  useEffect(() => {
+    if (!session || !erpFlags) return
+    return watchOrderHold(({uniqs, reason}) => void (async () => {
+      for (const uniq of uniqs) {
+        const memo = await findHoldMemo(uniq, reason)
+        if (!memo || holdFeed.current?.flags?.some(f => f.memo === String(memo.no))) continue
+        try {
+          const result = await request<{flags:FlagRecord[]}>(session, "flag", {memo:String(memo.no), code:"uniq", target:uniq, important:true, reason:"hold"})
+          setFeed(old => old && ({...old, flags: result.flags}))
+        } catch { /* 이미 고정됐거나 서버 연결이 없으면 건너뛴다 */ }
+      }
+      refreshLog(v => v + 1)
+    })())
+  }, [session, erpFlags])
+  const holdKey = (feed?.holdFlags ? feed.flags ?? [] : []).filter(f => f.reason === "hold" && f.code === "uniq")
+    .map(f => f.memo + ":" + f.target).sort().join(",")
+  useEffect(() => {
+    if (!holdKey) return
+    const holds = holdKey.split(",").map(s => { const [memo, target] = s.split(":"); return {memo, target} })
+    const controller = new AbortController()
+    let running = false
+    const check = async () => {
+      if (running || document.hidden || memoIdentity()?.account !== account) return
+      running = true
+      try {
+        if ((await completeShippedHolds(account, holds, controller.signal)).length) refreshLog(v => v + 1)
+      } catch { /* 다음 확인 때 다시 시도 */ } finally { running = false }
+    }
+    const first = window.setTimeout(check, 10000)
+    const timer = window.setInterval(check, 300000)
+    return () => { controller.abort(); clearTimeout(first); clearInterval(timer) }
+  }, [holdKey, account])
   // 중요 메모는 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
   const pins = timeline.filter(e => pinned(e,flagged))
   const tabPins = pins.filter(e => memoTab(e) === tab)
