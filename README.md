@@ -39,7 +39,7 @@ ERP 위쪽 헤더, 왼쪽 메뉴, 크롬 탭 줄, 맨 위 띠 배너(`.top-banne
 
 색·글자(Asta Sans)·크기 규칙은 [docs/design-tokens.md](docs/design-tokens.md)에 있습니다. 화면 코드는 역할 토큰만 쓰고 `npm run lint:tokens`로 검사합니다.
 
-이전 CSS 리스킨(P0/P1/B2)은 `main` 브랜치에 있습니다. 이 브랜치(`ux-overhaul`)는 빈 상태에서 새로 시작했습니다.
+개발은 기본 프로젝트 폴더의 `dev` 브랜치에 누적합니다. 배포 시점에 최신 `dev`에서 `main`으로 PR을 엽니다.
 
 ## 어떻게 동작하나
 

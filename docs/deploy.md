@@ -5,7 +5,7 @@
 저장소는 공개이고 [PolyForm Noncommercial 1.0.0](../LICENSE.md)입니다. 각 PC가 인터넷으로 GitHub에 닿기만 하면 되고, 공유 폴더·계정·토큰은 필요 없습니다.
 
 ```
-작업 브랜치 → PR ─ Check(타입 검사·토큰 규칙·빌드)
+dev → main PR ─ Check(타입 검사·토큰 규칙·빌드)
               └ main에 합치기 ─ Release(Actions, Windows)
                                  버전 = 마지막 릴리스 +1 → 빌드 → 릴리스 v0.1.x
                                    plto-whui.zip · version.txt
@@ -39,9 +39,10 @@ Chrome 확장(background.js, 1분마다)
 
 ## 업데이트 배포 (매번)
 
-1. 작업 브랜치에서 고치고 PR을 엽니다. **Check**가 타입 검사·디자인 토큰 규칙·빌드를 돌립니다.
-2. PR을 `main`에 합칩니다. **Release**가 돌아 몇 분 안에 새 릴리스가 올라갑니다(Actions 탭에서 진행 확인).
-3. 각 PC는 5분 안에 받아 두고, 1분 안에 알림을 띄웁니다.
+1. 기본 프로젝트 폴더의 `dev`에서 작업 단위로 검증하고 커밋합니다. `npm run build`로 기존 `dist`를 갱신해 ASIDE에서 확인합니다.
+2. 배포 요청이 오면 `origin/main...dev`의 변경 사항과 업데이트 안내를 검토합니다. `git push -u origin dev` 후 `dev`에서 `main`으로 배포 PR 하나를 열거나 기존 PR을 갱신합니다.
+3. `gh pr view dev --json headRefOid --jq .headRefOid`가 `git rev-parse dev`와 일치하는지 확인합니다. 해당 커밋의 **check**가 통과하고 사용자가 병합을 요청하면 병합합니다. **Release**가 새 릴리스를 만들고 각 PC에 업데이트 알림이 표시됩니다.
+4. 병합 후에도 `dev`를 유지합니다. `git fetch origin --prune` 후 `dev`에서 `git merge origin/main`으로 배포 기준을 반영합니다.
 
 - 버전: 마지막 릴리스의 마지막 자리 +1을 자동으로 씁니다. 크게 올리려면(예: 0.2.0) PR에서 `src/manifest.json`의 버전을 그 번호로 바꿉니다. 정한 버전은 빌드에만 쓰고 저장소에 다시 커밋하지 않습니다.
 - 문서(`docs/`, `*.md`)만 바꾼 PR은 배포하지 않습니다. `LICENSE.md`는 확장에 같이 들어가므로 배포합니다.

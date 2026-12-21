@@ -5,10 +5,9 @@ import {fileURLToPath} from "node:url"
 
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8"}).trim()
 const lines=s=>s.split(/\r?\n/).filter(Boolean)
-const work=/^codex\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 export function validate(head,base) {
-  if (!work.test(head) || (base!=="main" && !work.test(base)) || head===base)
-    throw Error("PR 브랜치는 codex/<영문-작업명>, 대상은 main 또는 선행 작업 브랜치여야 합니다.")
+  if (head!=="dev" || base!=="main")
+    throw Error("배포 PR은 dev에서 main으로만 열 수 있습니다.")
 }
 
 export function eligible(name,sha,remote,merged,protectedNames) {
