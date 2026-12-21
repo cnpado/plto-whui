@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { canMark, markOf, pinnedMemo, targetImportant, type MemoFlags } from "./memo-flags"
+import { canMark, markOf, noteLevel, pinnedMemo, targetImportant, targetLevel, type MemoFlags } from "./memo-flags"
 import type { Note } from "@/bridge/team-memos"
 
 const id = "d5c24c9d-e3de-4b60-a44d-b9a6a6be8432"
@@ -24,4 +24,20 @@ test("표에서는 모두 완료된 주문·상품을 강조하지 않는다",()
   assert.equal(targetImportant(s,"uniq","5",true),false)
   assert.equal(targetImportant(s,"uniq","9",false),true)
   assert.equal(targetImportant(s,"ol_shop_no","5",false),false)
+})
+
+test("메모 표시 단계: 고정 > 태그 > 진행 중 > 완료·확인함, 열어 봐도 그대로", () => {
+  const note = (extra: Partial<Note>): Note => ({ id: "n", version: 1, phone: "", messages: [], createdAt: 0, ...extra } as unknown as Note)
+  const msg = (to: string[], seen: string[]) => ({ by: "B", text: "t", at: 1, seq: 1, to, seen })
+  assert.equal(noteLevel(note({ important: { by: "A", at: 1 } }), "me"), "pinned")
+  assert.equal(noteLevel(note({ important: { by: "A", at: 1 }, completed: { by: "A", at: 2 } } as Partial<Note>), "me"), "done")
+  assert.equal(noteLevel(note({ messages: [msg(["me"], [])] }), "me"), "mention")
+  assert.equal(noteLevel(note({ messages: [msg(["me"], ["me"])] }), "me"), "done")
+  assert.equal(noteLevel(note({ messages: [msg(["other"], [])] }), "me"), "open")
+  const s: MemoFlags = { ready: true, flags: [], names: {}, me: "me",
+    notes: [note({ id: "x", link: { uniq: "7" }, messages: [msg(["me"], [])] } as Partial<Note>)] }
+  assert.equal(targetLevel(s, "uniq", "7", true, false), "mention")
+  assert.equal(targetLevel(s, "uniq", "8", true, false), "open")
+  assert.equal(targetLevel(s, "uniq", "8", true, true), "done")
+  assert.equal(targetLevel(s, "uniq", "8", false, false), undefined)
 })

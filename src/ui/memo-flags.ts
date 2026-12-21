@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react"
 import type { MemoCode } from "@/bridge/erp-grid"
 import type { Note } from "@/bridge/team-memos"
+import { requested } from "@/bridge/memo-log"
 
 export type Mark = { by: string; at: number; author?: string }
 export type Flag = Mark & { memo: string; code: MemoCode; target: string }
@@ -17,6 +18,8 @@ export type MemoFlags = {
   flags: Flag[]
   notes: Note[]
   names: Record<string, string>
+  /** 내 직원 키. 나를 태그한 메모를 가린다. */
+  me?: string
   flag?: (memo: string, code: MemoCode, target: string, important: boolean) => Promise<void>
   note?: (note: Note, important: boolean) => Promise<void>
 }
@@ -92,4 +95,41 @@ export function targetImportant(s: MemoFlags, code: MemoCode, target: unknown, a
   const key = String(target)
   return s.flags.some(f => f.code === code && f.target === key) ||
     (code === "uniq" && s.notes.some(n => !!n.important && !n.completed && n.link?.uniq === key))
+}
+
+/**
+ * 메모 표시 단계. 모든 화면이 같은 순서로 하나만 보인다.
+ * 고정(중요, 빨강) > 태그(나에게 확인 요청, 주황 @) > 진행 중(주황) > 완료·확인함(회색).
+ * 열어 본 것만으로는 단계가 내려가지 않는다.
+ */
+export type MemoLevel = "pinned" | "mention" | "open" | "done"
+
+export const MEMO_LEVEL_LABEL: Record<MemoLevel, string> = {
+  pinned: "중요 · 완료 전까지 고정", mention: "나에게 확인 요청", open: "진행 중", done: "완료 또는 확인함",
+}
+
+/** 공동 메모. 나를 태그한 메모를 확인했으면 완료와 같이 회색으로 둔다. */
+export function noteLevel(n: Note, me = ""): MemoLevel {
+  if (n.important && !n.completed) return "pinned"
+  if (me && requested(n, me)) return "mention"
+  if (n.completed) return "done"
+  if (me && n.messages.some(m => m.to.includes(me))) return "done"
+  return "open"
+}
+
+/** 플레이오토 메모 한 건. 공동 메모에서 접수한 메모는 그 대화의 태그를 따른다. */
+export function erpMemoLevel(s: MemoFlags, memo: MemoRef): MemoLevel {
+  if (pinnedMemo(s, memo)) return "pinned"
+  const note = receiptNote(s, memo)
+  if (note && s.me && requested(note, s.me)) return "mention"
+  return memo.status === "완료" ? "done" : "open"
+}
+
+/** 주문·상품 한 건(표 칸, 상세 탭). 행에는 메모별 상태가 없어 모두 완료 여부로 가른다. */
+export function targetLevel(s: MemoFlags, code: MemoCode, target: unknown, exists: boolean, allDone: boolean): MemoLevel | undefined {
+  if (!exists) return
+  if (targetImportant(s, code, target, allDone)) return "pinned"
+  const key = String(target)
+  if (code === "uniq" && s.me && s.notes.some(n => n.link?.uniq === key && requested(n, s.me!))) return "mention"
+  return allDone ? "done" : "open"
 }

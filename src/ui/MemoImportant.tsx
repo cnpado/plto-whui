@@ -1,24 +1,50 @@
-import { useState, type ReactElement } from "react"
-import { Check, Flag } from "lucide-react"
+import { useState, type ReactElement, type ReactNode } from "react"
+import { AtSign, Check, Pin, PinOff } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import type { Mark } from "./memo-flags"
+import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
 
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 
-/** 중요 메모 표시. 메모 창, 주문 상세, 주문 표, 상품 메모에서 같은 모양을 쓴다. */
+const DOT: Record<MemoLevel, string> = { pinned: "bg-danger", mention: "bg-memo-open", open: "bg-memo-open", done: "bg-subtle-foreground" }
+const BADGE: Record<MemoLevel, string> = {
+  pinned: "bg-danger-fill text-danger-fg", mention: "bg-memo-open-fill text-memo-open-fg",
+  open: "bg-memo-open-fill text-memo-open-fg", done: "bg-muted text-muted-foreground",
+}
+
+/**
+ * 메모 상태 점. 메모 창, 주문 상세, 주문·상품 표, 메모 버튼이 모두 이것만 쓴다.
+ * 고정은 빨강, 진행 중은 주황, 태그는 주황 원 안의 @, 완료·확인함은 회색이다.
+ */
+export function MemoDot({ level, size = "sm", label, className }: { level: MemoLevel; size?: "sm" | "md"; label?: string; className?: string }) {
+  const text = label ?? MEMO_LEVEL_LABEL[level]
+  if (level === "mention") return <span role="img" aria-label={text} title={text}
+    className={cn("flex size-4 shrink-0 items-center justify-center rounded-full bg-memo-open text-memo-open-foreground", className)}>
+    <AtSign className="size-3" strokeWidth={3}/>
+  </span>
+  return <span role="img" aria-label={text} title={text}
+    className={cn("shrink-0 rounded-full", size === "md" ? "size-3" : "size-2", DOT[level], className)}/>
+}
+
+/** 상태 글자 배지. 색은 점과 같은 단계를 따른다. */
+export function MemoBadge({ level, children, className }: { level: MemoLevel; children: ReactNode; className?: string }) {
+  return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[level], className)}>
+    {level === "mention" && <AtSign className="size-3"/>}{children}
+  </Badge>
+}
+
+/** 중요(고정) 메모 표시. 빨간 점이며 누가 언제 고정했는지 알려 준다. */
 export function ImportantMark({ mark, className }: { mark?: Mark; className?: string }) {
   const label = "중요" + (mark ? " · " + (mark.author || mark.by) + " · " + date(mark.at) : "") + " · 완료 전까지 고정"
-  return <Flag role="img" aria-label={label} className={cn("size-4 shrink-0 fill-destructive text-destructive", className)}>
-    <title>{label}</title>
-  </Flag>
+  return <MemoDot level="pinned" label={label} className={className}/>
 }
 
 export function ImportantToggle({ important, disabled, onToggle }: { important: boolean; disabled?: boolean; onToggle: () => void }) {
   return <Button variant="outline" size="xs" disabled={disabled} onClick={onToggle}
     title={important ? "상단 고정을 해제합니다." : "완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정합니다."}>
-    <Flag className={cn(important && "fill-destructive text-destructive")}/>{important ? "중요 해제" : "중요 표시"}
+    {important ? <PinOff/> : <Pin/>}{important ? "중요 해제" : "중요 표시"}
   </Button>
 }
 

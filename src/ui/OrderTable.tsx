@@ -28,7 +28,8 @@ import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { targetImportant, useMemoFlags } from "./memo-flags"
+import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
+import { MemoDot } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
 import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
@@ -78,13 +79,12 @@ function SortableHeader({ erp, label, onSort, onHeaderKey }: {
   )
 }
 
-function MemoDot({ row, open }: { row: ErpRow; open: () => void }) {
-  if (!(Number(row.entity.memo_yn) > 0)) return null
+function OrderMemo({ row, open }: { row: ErpRow; open: () => void }) {
   const flags = useMemoFlags()
-  const done = Number(row.entity.memo_complete_yn) > 0
-  const important = targetImportant(flags, "uniq", row.entity.uniq, done)
-  const label = "주문 메모 보기" + (important ? " · 중요" : "") + (done ? " · 모두 완료" : " · 미완료")
-  return <MemoButton exists done={done} important={important} title={label} aria-label={label} onClick={open} />
+  if (!(Number(row.entity.memo_yn) > 0)) return null
+  const level = targetLevel(flags, "uniq", row.entity.uniq, true, Number(row.entity.memo_complete_yn) > 0)!
+  const label = "주문 메모 보기 · " + MEMO_LEVEL_LABEL[level]
+  return <MemoButton mark={<MemoDot level={level} size="md" label={label}/>} title={label} aria-label={label} onClick={open} />
 }
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
@@ -131,10 +131,10 @@ interface HeaderCtx {
   clearWidth: (key: string) => void
   /** 이 열의 머리 필터 버튼(없으면 null) */
   filterFor: (key: string) => ReactNode
-}
   /** 메모 열 정렬(중요 > 메모 있음 > 없음). 페이지 안에서만 옮긴다. */
   memoSort: boolean
   setMemoSort: (on: boolean) => void
+}
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
@@ -244,7 +244,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       {isMemo ? (
         <Button variant="ghost" size="icon-xs" aria-pressed={ctx.memoSort}
           aria-label={(ctx.grid.isOrderList ? "주문 메모" : "상품 메모") + (ctx.memoSort ? " 정렬 해제" : " 정렬")}
-          title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨강은 미완료, 노랑은 모두 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
+          title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨강 중요(고정), 주황 진행 중, @ 나에게 확인 요청, 회색 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
           className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-brand")}
           onKeyDown={e => e.stopPropagation()} onClick={() => ctx.setMemoSort(!ctx.memoSort)}>
           <StickyNote className="size-4" />
@@ -652,13 +652,13 @@ export function OrderTable({
     return null
   }
   const headerCtx: HeaderCtx = {
+    memoSort,
+    setMemoSort,
     offsets,
     fit: (col,head)=>{
       const values = displayRows.map(row=>String(grid.plainValue(row,col) ?? ""))
       const width = contentWidth(head,values,col.minWidth,col.maxWidth)
       if (width!==table.getColumn(col.key)?.getSize()) headerCtx.resize(col.key,width)
-    memoSort,
-    setMemoSort,
     },
     move: (id, target, side) => {
       if (!layout.active) return grid.moveColumn(id, target, side)
@@ -1258,7 +1258,7 @@ export function OrderTable({
                             onActivate?.(erpRow, "memo")
                           }} />
                         ) : isMemo ? (
-                          <MemoDot row={erpRow} open={() => {
+                          <OrderMemo row={erpRow} open={() => {
                             window.clearTimeout(activateTimer.current)
                             onActivate?.(erpRow, "memo")
                             if (detailCollapsed) onOpenDetail?.()

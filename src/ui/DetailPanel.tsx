@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { PanelHeader } from "./PanelHeader"
-import { Check, Copy, Flag, ImageOff, Loader2, Lock, MessageSquareText, Pencil, RefreshCw, Send, Truck, X } from "lucide-react"
+import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
 import { MemoActions } from "./MemoActions"
 
 import { StatusBadge } from "./StatusBadge"
@@ -22,8 +22,8 @@ import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/er
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
-import { canMark, clearAfterComplete, markOf, pinnedMemo, setImportant, targetImportant, useMemoFlags } from "./memo-flags"
-import { ConfirmComplete, ImportantMark } from "./MemoImportant"
+import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
+import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { Emphasis } from "./TableSettings"
@@ -399,7 +399,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
         <h3 className="panel-heading">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>
-        {open > 0 && <StatusBadge tone="danger">미완료 {open}</StatusBadge>}
+        {open > 0 && <MemoBadge level="open">미완료 {open}</MemoBadge>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
             disabled={state.status === "loading" || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
@@ -444,10 +444,9 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
                     <ConfirmComplete important={pinned} busy={pending} onConfirm={()=>void submit(m,{type:"toggle"})}>
                       <Button variant="ghost" size="icon-xs" className="-mx-2 size-5" disabled={disabled || !allow.toggle}
                         title={toggle} aria-label={toggle}>
-                        <span className={cn("size-2 rounded-full", done ? "bg-warning" : "bg-danger")} />
+                        <MemoDot level={erpMemoLevel(flags, m)} label={toggle}/>
                       </Button>
                     </ConfirmComplete>
-                    {pinned && !markable && <ImportantMark mark={mark}/>}
                     <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
                     <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
@@ -455,9 +454,9 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
                       {markable && <Button variant="ghost" size="icon-xs" disabled={disabled}
                         title={mark ? "중요 해제" : "중요 표시 · 완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정"}
                         aria-label={mark ? "중요 해제" : "중요 표시"} aria-pressed={!!mark} onClick={()=>void flag(m,!mark)}>
-                        <Flag className={cn(mark ? "fill-destructive text-destructive" : "text-muted-foreground")}/>
+                        {mark ? <PinOff className="text-danger-fg"/> : <Pin className="text-muted-foreground"/>}
                       </Button>}
-                      <StatusBadge tone={done ? "muted" : "danger"}>{m.status || "미완료"}</StatusBadge>
+                      <MemoBadge level={done ? "done" : pinned ? "pinned" : "open"}>{pinned ? "중요" : m.status || "미완료"}</MemoBadge>
                       {!disabled && <MemoActions allow={allow}
                         onEdit={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}
                         onDelete={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}/>}
@@ -515,7 +514,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
           {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting}
             title={important ? "중요 메모로 등록 · 누르면 해제" : "중요 메모로 등록"} aria-label="중요 메모로 등록" aria-pressed={important}
             onClick={() => update({ text: draft, important: !important })}>
-            <Flag className={cn(important ? "fill-destructive text-destructive" : "text-muted-foreground")}/>
+            <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}
           <Button type="submit" size="sm" className="mb-1" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
             {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
@@ -579,7 +578,7 @@ export function DetailPanel({
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
   const stale = !!row && !fresh
   const flags = useMemoFlags()
-  const memoImportant = !!row && targetImportant(flags, "uniq", row.entity.uniq, Number(row.entity.memo_complete_yn) > 0)
+  const memoLevel = row && targetLevel(flags, "uniq", row.entity.uniq, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
   const bundleNo = row ? txt(row.entity.bundle_no) : ""
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
@@ -589,10 +588,7 @@ export function DetailPanel({
       <PanelHeader<"info" | "memo"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
-          { id: "memo", label: "메모", indicator: Number(row.entity.memo_yn) > 0 && (memoImportant ? <ImportantMark className="size-3"/> :
-            <span role="img" aria-label={Number(row.entity.memo_complete_yn) > 0 ? "모두 완료" : "미완료"}
-              className={cn("size-2 rounded-full", Number(row.entity.memo_complete_yn) > 0 ? "bg-warning" : "bg-danger")} />
-          ) },
+          { id: "memo", label: "메모", indicator: memoLevel && <MemoDot level={memoLevel} label={"메모 · " + MEMO_LEVEL_LABEL[memoLevel]}/> },
         ] : []}>
         {stale && (
           <StatusBadge tone="warning">
