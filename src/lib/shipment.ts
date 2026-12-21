@@ -20,7 +20,7 @@ const regions: Record<string, string> = {
   전북특별자치도: "전북", 전라남도: "전남",
 }
 export function address(s: string) {
-  return text(s).replace(/^\S+(?=\s)/, a => regions[a] ?? a)
+  return text(s).replace(/·/g, " ").replace(/^\S+(?=\s)/, a => regions[a] ?? a)
     .replace(/(\d)[\s(),]+(?=\d)/g, "$1|").replace(/[\s(),]/g, "")
 }
 
