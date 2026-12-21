@@ -3,18 +3,22 @@ name: Check
 
 on:
   pull_request:
-    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 jobs:
   check:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: PR 사용자 변경 사항 확인
+        run: npm run changelog -- --check
       - run: npm run typecheck
       - run: npm run lint:tokens
       - run: node --test server/memos.test.mjs server/centrex.test.mjs server/deployment.test.mjs

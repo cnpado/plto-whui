@@ -1,6 +1,42 @@
 @import "tailwindcss";
+@import "overlayscrollbars/overlayscrollbars.css" layer(base);
 
 @source "../";
+
+/* 표의 고정 열과 헤더 위, 팝업 아래에 표시한다. */
+.os-theme-app {
+  z-index: 45;
+  /* 스크롤 방향이 바뀌면 이전 막대가 남지 않도록 즉시 전환한다. */
+  transition: none;
+  --os-size: 12px;
+  --os-handle-perpendicular-size: 4px;
+  --os-handle-perpendicular-size-hover: var(--os-size);
+  --os-handle-perpendicular-size-active: var(--os-size);
+  --os-padding-axis: 4px;
+  --os-handle-min-size: 32px;
+  --os-handle-border-radius: 4px;
+  --os-handle-bg: color-mix(in srgb, currentColor 32%, transparent);
+  --os-handle-bg-hover: color-mix(in srgb, currentColor 52%, transparent);
+  --os-handle-bg-active: color-mix(in srgb, currentColor 70%, transparent);
+}
+
+.os-theme-app .os-scrollbar-handle {
+  transition-duration: 60ms;
+  transition-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .os-theme-app .os-scrollbar-handle { transition: none; }
+}
+
+/* 막대가 넓어지는 중에도 트랙 전체 폭에서 드래그를 시작할 수 있다. */
+.os-theme-app.os-scrollbar-vertical .os-scrollbar-handle::before {
+  inset: 0 0 0 auto;
+  width: var(--os-size);
+}
+.os-theme-app.os-scrollbar-horizontal .os-scrollbar-handle::before {
+  inset: auto 0 0;
+  height: var(--os-size);
+}
 
 @custom-variant dark (&:is(.dark *));
 

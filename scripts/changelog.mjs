@@ -22,7 +22,7 @@ function entries(source) {
 
 const check = process.argv.includes("--check")
 const pr = check && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).pull_request
-const base = pr ? pr.base.sha : git("merge-base", "origin/main", "HEAD")
+const base = pr ? pr.base.sha : git("merge-base", process.env.CHANGELOG_BASE || "origin/main", "HEAD")
 const previous = git("ls-tree", "--name-only", base, "--", file)
   ? entries(git("show", base + ":" + file)) : []
 const current = entries(readFileSync(file, "utf8"))

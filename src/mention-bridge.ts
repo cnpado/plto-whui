@@ -1,4 +1,12 @@
 /// <reference types="chrome" />
+// 로그인 뒤 화면이 준비된 탭에서만 새 소식을 요청한다.
+window.addEventListener("whui:request-changelog", () => {
+  if (!chrome.runtime.id || document.visibilityState !== "visible") return
+  void chrome.runtime.sendMessage({ type: "whui-changelog" }).then(detail => {
+    if (detail) window.dispatchEvent(new CustomEvent("whui:changelog", { detail }))
+  }).catch(() => {})
+})
+
 // MAIN에서 확장 API를 직접 쓸 수 없으므로 메모 본문 없이 식별자만 전달한다.
 window.addEventListener("whui:deployment-probe",()=>{
   if (!chrome.runtime.id) return
