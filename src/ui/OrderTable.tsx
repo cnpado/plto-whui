@@ -11,6 +11,7 @@ import { useVirtualizer } from "@tanstack/react-virtual"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
+import { DispatchGrid } from "@/bridge/dispatch"
 import { RefreshButton } from "./RefreshButton"
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
@@ -27,10 +28,10 @@ import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { rowActions, ProductMemo } from "./RowActions"
-import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoDot } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
+import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
@@ -260,7 +261,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         // 아래 행의 체크 칸과 같은 상자(좌우 2px, 가운데 맞춤)라야 세로로 줄이 맞는다.
         <div className="flex h-7 items-center justify-center">
           <Checkbox
-            aria-label="이 페이지 전체 선택"
+            aria-label={grid instanceof DispatchGrid ? "검색 결과 전체 선택" : "이 페이지 전체 선택"}
+            title={grid instanceof DispatchGrid ? "모든 페이지의 검색 결과 선택" : undefined}
             checked={ctx.allSelected ? true : ctx.someSelected ? "indeterminate" : false}
             onCheckedChange={() => grid.setAllSelected(!ctx.allSelected)}
           />
@@ -459,6 +461,7 @@ export function OrderTable({
   const query = grid.orderQuery
   const productQuery = grid.productQuery
   const inquiry = grid.serviceKind === "inquiry"
+  const dispatch = grid instanceof DispatchGrid
   const productLinks = inquiry || grid.isOrderList
   const [sellers, setSellers] = useState(new Map<string, Seller>())
   const showSellers = grid.isOrderList || !!productQuery
@@ -538,8 +541,9 @@ export function OrderTable({
     grid.bundleProducts(id, visible).then(update, () => update("error"))
   }
 
-  const allSelected = snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
-  const someSelected = !allSelected && snap.rows.some((r) => r.isSelected)
+  const allSelected = dispatch ? snap.totalItems > 0 && snap.selectedCount === snap.totalItems
+    : snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
+  const someSelected = !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
   const sourceColumns = grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns
@@ -607,6 +611,7 @@ export function OrderTable({
   const result = grid.resultData
   const shopCounts = useMemo<FilterCounts | undefined>(() => {
     if (!shop || snap.loading) return
+    if (grid instanceof DispatchGrid) return { ready: grid.templateShopCounts(shop.options) }
     // 한 페이지에 전부 있으면 같은 결과를 다시 요청하지 않는다.
     if (!shop.selected.length && snap.totalPages <= 1 && snap.rows.length >= snap.totalItems &&
         !query?.shop_cd && !query?.shop_id && !query?.multi_shop_id &&
@@ -824,7 +829,7 @@ export function OrderTable({
     const entries = grid.prepareContextMenu(erpRow)
     const after = grid.snapshot()
     const el = scrollRef.current
-    let offscreen = 0
+    let offscreen = after.hiddenSelected ?? 0
     if (el) {
       const headH = el.querySelector("thead")?.getBoundingClientRect().height ?? 36
       const top = el.scrollTop
@@ -837,6 +842,22 @@ export function OrderTable({
       })
     }
     const actions = rowActions(grid, erpRow, product, after)
+    if (dispatch) {
+      const show = (section:"info"|"memo") => {
+        onActivate(erpRow,section)
+        if (detailCollapsed) onOpenDetail?.()
+      }
+      const ids = grid.selectedIds()
+      return {row:erpRow, ...actions, selected:after.selectedCount, offscreen,
+        detail: actions.detail ?? {label:"주문 상세",disabled:false,click:()=>show("info")},
+        entries:[
+          {kind:"item",text:"주문 메모",enabled:true,run:()=>show("memo")},
+          {kind:"item",text:"관리번호 복사",enabled:!!ids.length,run:()=>{
+            void navigator.clipboard.writeText(ids.join("\n")).catch(()=>window.alert("클립보드 권한을 확인하세요."))
+          }},
+          ...(entries?.filter(e=>e.kind!=="item" || !/^(주문)?상세(보기)?$/.test(e.text.replace(/\s/g,""))) ?? []),
+        ]}
+    }
     return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 

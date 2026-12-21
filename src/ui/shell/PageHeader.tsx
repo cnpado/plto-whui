@@ -33,7 +33,10 @@ const MATCH_TYPES: Option[] = [
   { label: "완전일치", value: "exact" },
 ]
 
-export function PageHeader({ search, title }: { search: ErpSearch; title: string }) {
+export function PageHeader({ search, title, total, children, statuses, onReset }: {
+  search: ErpSearch; title: string; total?: number; children?: React.ReactNode
+  statuses?: StatusOption[]; onReset?: () => void
+}) {
   useSyncExternalStore(search.subscribe, search.getVersion)
   const s = search.snapshot()
   useEffect(() => {
@@ -92,7 +95,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
   const view = search.view.getAttribute("ui-view")
   const inquiry = search.inquiryStatus
   const statusLabel = online ? "판매 상태" : typeLabel ? null : view === "main.prod_product_list" ? "상품 상태" : "주문 상태"
-  const statusOptions: StatusOption[] = statusLabel
+  const statusOptions: StatusOption[] = statuses ?? (statusLabel
     ? s.states.map((st) => {
         // 판매 상태는 실무 의미(bridge/sale-status.ts)의 색.
         // 상품 상태(SKU)는 품절 빨강·재고부족 노랑, 주문 상태는 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)만 노랑.
@@ -118,7 +121,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
           active: o.value === inquiry.value,
           select: () => search.setInquiryStatus(o.value),
         }))
-      : []
+      : [])
   const statusField = statusOptions.length > 0 && (
     <StatusField label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />
   )
@@ -140,7 +143,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
           </Button>
           <h1 className="flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-title font-semibold">{title}</span>
-            {s.total != null && <span className="text-title font-semibold text-brand tabular-nums">{s.total.toLocaleString()}</span>}
+            {(total ?? s.total) != null && <span className="text-title font-semibold text-brand tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -185,7 +188,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
           <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
             {detail ? <X /> : <SlidersHorizontal />} 상세검색
           </Button>
-          <Button variant="ghost" onClick={() => manualRefresh(search.view, () => search.reset())}>
+          <Button variant="ghost" onClick={() => manualRefresh(search.view, () => { onReset?.(); search.reset() })}>
             <RotateCcw /> 조건 초기화
           </Button>
         </div>
@@ -193,6 +196,7 @@ export function PageHeader({ search, title }: { search: ErpSearch; title: string
 
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
+      {children}
       {/* 상품 유형 탭 */}
       {hasStatusRow ? (
         <div className="my-3 flex flex-wrap items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">

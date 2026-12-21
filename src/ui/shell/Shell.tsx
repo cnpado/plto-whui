@@ -37,6 +37,7 @@ import {
 
 import { WorkTabs, PinButton, useTabs } from "./WorkTabs"
 import { SystemSettings, useAdmin } from "../SystemSettings"
+import { dispatchId, dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "../dispatch-mode"
 import logoUrl from "@/assets/playauto-logo.svg"
 import { cn } from "@/lib/utils"
 import { activeSection, currentState, workTabKey, readMenu, type MenuSection } from "@/bridge/erp-shell"
@@ -97,7 +98,18 @@ export function Shell({ onTurnOff }: { onTurnOff: () => void }) {
 }
 
 function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>; onTurnOff: () => void }) {
-  const [{ menu, name: state, title, account }, refresh] = data
+  const [{ menu: native, name, title, account }, refresh] = data
+  const dispatch = useDispatchAccount() === account && !!account && name === dispatchSource
+  useEffect(() => () => setDispatchAccount(null), [account])
+  const menu = native.map(section => {
+    const source = section.items.find(item => item.state === dispatchSource)
+    if (!source || !account) return section
+    const items = [...section.items]
+    items.splice(items.indexOf(source), 0, { label: dispatchTitle, badge: "β", state: dispatchId, anchor: source.anchor })
+    return { ...section, items }
+  })
+  const orderMenu = menu.find(section => section.items.some(item => item.state === dispatchId))
+  const state = dispatch && orderMenu ? dispatchId : name
   const current = activeSection(menu, state)
   const admin = useAdmin()
   const [manage, setManage] = useState(false)
@@ -106,7 +118,18 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   const [drawer, setDrawer] = useState<string | null>(null)
   const [reasonPrompt, askReason] = useFallbackPrompt()
 
-  const tabs = useTabs(account, state, () => setDrawer(null))
+  const base = useTabs(account, state, () => setDrawer(null))
+  const tabs: typeof base = { ...base, visit(item) {
+    setDrawer(null)
+    if (item.state === dispatchId) {
+      setDispatchAccount(account)
+      const source = orderMenu?.items.find(it => it.state === dispatchSource)
+      if (source && name !== dispatchSource) base.visit(source)
+      return
+    }
+    setDispatchAccount(null)
+    if (!dispatch || item.state !== name) base.visit(item)
+  } }
   const openFor = useCallback(
     (key: string | null) => {
       refresh()
@@ -150,7 +173,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
           <Button variant="ghost" size="icon-xs"
             title="홈으로"
             className="hover:bg-sidebar-panel"
-            onClick={() => (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click()}
+            onClick={() => { setDispatchAccount(null); (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click() }}
           >
             <img src={logoUrl} width={20} height={20} alt="플레이오토" />
           </Button>
@@ -185,7 +208,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
             </Button>
             <div className="flex min-h-0 flex-1 flex-col gap-6">
               <p className="panel-heading text-sidebar-active-foreground">{shown.title}</p>
-              <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
+              <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1">
                 {admin && shown.key === "navi-settings" && <li>
                   <ListButton sidebar className="w-full rounded-lg px-3 text-body font-semibold has-[>svg]:px-3"
                     onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</ListButton>
@@ -222,6 +245,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                     key={testId}
                     onClick={() => {
                       setDrawer(null)
+                      setDispatchAccount(null)
                       el.click()
                     }}
                     className="py-2 has-[>svg]:px-3"
