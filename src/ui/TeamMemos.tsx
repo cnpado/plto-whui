@@ -12,7 +12,7 @@ import { pendingMentions } from "@/bridge/mentions"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type FlagRecord, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { EditableMessage } from "./MemoActions"
-import { archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoTimeline, orderStatuses, pinned, readVersion, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
+import { archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, readVersion, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
@@ -333,6 +333,11 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   }
   // 목록 화면이 가려지지 않게 메모 창을 닫고 이동한다. 다시 열면 보던 메모가 그대로 있다.
   const navigate = (d:MemoDestination) => void run(async () => { await openDestination(d); show(false) })
+  // 같은 주문의 메모를 모아 보일 때 누른 메모로 스크롤한다.
+  const threadRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (screen === "detail" && selectedLog) threadRef.current?.querySelector(`[data-memo="${CSS.escape(selectedLog.id)}"]`)?.scrollIntoView({block:"nearest"})
+  }, [screen, selectedLog])
   const notePinned = note ? pinned({note, log:timeline.find(e=>e.id===note.id)?.log}) : false
   const closed = visible.filter(e=>archived(e,feed?.me ?? ""))
   const activeEntries = visible.slice(0,visible.length-closed.length)
@@ -439,48 +444,63 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
           {feed && <div className="border-t pt-2 text-label text-muted-foreground">@{feed.names[feed.me]} · 전 직원 공개</div>}
         </> : selectedLog && !note ? (() => {
-          const ref = logRef(selectedLog)
-          const mark = markOf(memoFlags, ref)
-          const done = selectedLog.status === "완료"
-          const isPinned = pinned({log:selectedLog}, flagged)
-          const allow = logActions(selectedLog)
-          const goal = selectedLog.target
+          const thread = memoThread(logs, selectedLog)
+          const pinnedIn = (l:LogMemo) => l.status !== "완료" && !!markOf(memoFlags, logRef(l))
           const destination = destinationOf(selectedLog)
+          const open = thread.filter(l => l.status !== "완료").length
           const facts:[string,string|undefined][] = [["주문번호",selectedLog.number],["관리번호",selectedLog.uniq],["쇼핑몰",selectedLog.shop],["상품",selectedLog.product]]
           return <>
-            <section aria-label="메모 정보" className={cn("space-y-3 rounded-lg border p-3", isPinned && "border-destructive/40 bg-destructive/5")}>
+            <section aria-label={selectedLog.kind + " 정보"} className={cn("space-y-3 rounded-lg border p-3", thread.some(pinnedIn) && "border-destructive/40 bg-destructive/5")}>
               <div className="flex min-h-6 flex-wrap items-center gap-2">
-                {isPinned && <StatusBadge tone="danger"><ImportantMark mark={mark} className="size-3"/>중요</StatusBadge>}
-                <StatusBadge tone={done ? "muted" : "info"}>{done ? "완료됨" : "진행 중"}</StatusBadge>
+                {thread.some(pinnedIn) && <StatusBadge tone="danger"><ImportantMark className="size-3"/>중요</StatusBadge>}
                 {selectedLog.kind === "주문" && <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(selectedLog.uniq)}/>}
-                {allow?.toggle && <span className="ml-auto"><ConfirmComplete important={isPinned} busy={busy} onConfirm={() => void run(async () => {
-                  await changeLog(selectedLog,{type:"toggle"},current)
-                  if (!done && goal) await clearAfterComplete(memoFlags, ref, goal.code, goal.value)
-                  refreshLog(v=>v+1)
-                  go("list")
-                })}>
-                  <Button size="xs" variant={done ? "outline" : "default"} disabled={busy}>{!done && <Check/>}{done ? "완료 취소" : "완료 처리"}</Button>
-                </ConfirmComplete></span>}
+                <span className="ml-auto text-caption text-muted-foreground">메모 {thread.length}{open > 0 && " · 진행 중 " + open}</span>
               </div>
               {destination ? <ListButton className="flex w-full items-start rounded-md border bg-background p-2 whitespace-normal"
                 title={destinationLabel(destination)} disabled={busy} onClick={() => navigate(destination)}>
                 <span className="min-w-0 flex-1"><Facts rows={facts}/></span>
                 <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">{selectedLog.kind} 보기<ChevronRight className="size-4"/></span>
               </ListButton> : <Facts rows={facts}/>}
-              <Facts rows={[["중요 표시",mark && (mark.author || feed?.names[mark.by] || mark.by) + " · " + date(mark.at)]]}/>
-              {goal && canMark(memoFlags, ref) && <div className="flex flex-wrap gap-2 border-t pt-3">
-                <ImportantToggle important={!!mark} disabled={busy}
-                  onToggle={() => void run(() => setImportant(memoFlags, ref, goal.code, goal.value, !mark))}/>
-              </div>}
             </section>
-            <EditableMessage key={selectedLog.id} body={selectedLog.text} busy={busy} allow={allow}
-              heading={<Author name={selectedLog.by || "작성자 미상"} at={selectedLog.time}/>}
-              save={change=>run(async()=>{
-                await changeLog(selectedLog,change,current)
-                setLogs(old=>old.filter(l=>l.id!==selectedLog.id))
-                refreshLog(v=>v+1)
-                go("list")
-              })}/>
+            <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">{selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span></h3>
+            <div ref={threadRef} className="space-y-1">
+              {thread.map(l => {
+                const ref = logRef(l)
+                const mark = markOf(memoFlags, ref)
+                const done = l.status === "완료"
+                const isPinned = pinnedIn(l)
+                const allow = logActions(l)
+                const goal = l.target
+                const markable = !!goal && !l.receipt && canMark(memoFlags, ref)
+                return <article key={l.id} data-memo={l.id} className={cn("-mx-2 space-y-2 rounded-md p-2",
+                  isPinned ? "bg-destructive/5" : l.id === selectedLog.id && "bg-muted/60")}>
+                  <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
+                    heading={<>
+                      <Author name={l.by || "작성자 미상"} at={l.time}/>
+                      {isPinned && <ImportantMark mark={mark}/>}
+                      <StatusBadge tone={done ? "muted" : "info"}>{done ? "완료됨" : "진행 중"}</StatusBadge>
+                    </>}
+                    save={change=>run(async()=>{
+                      await changeLog(l,change,current)
+                      if (change.type === "delete") setLogs(old=>old.filter(other=>other.id!==l.id))
+                      refreshLog(v=>v+1)
+                      if (change.type === "delete" && l.id === selectedLog.id && thread.length === 1) go("list")
+                    })}/>
+                  {l.receipt && <p className="text-caption text-muted-foreground">공동 메모에서 접수한 대화</p>}
+                  {(markable || allow?.toggle) && <div className="flex justify-end gap-1">
+                    {markable && <ImportantToggle important={!!mark} disabled={busy}
+                      onToggle={() => void run(() => setImportant(memoFlags, ref, goal.code, goal.value, !mark))}/>}
+                    {allow?.toggle && <ConfirmComplete important={isPinned} busy={busy} onConfirm={() => void run(async () => {
+                      await changeLog(l,{type:"toggle"},current)
+                      if (!done && goal) await clearAfterComplete(memoFlags, ref, goal.code, goal.value)
+                      refreshLog(v=>v+1)
+                    })}>
+                      <Button size="xs" variant="outline" disabled={busy}>{!done && <Check/>}{done ? "완료 취소" : "완료 처리"}</Button>
+                    </ConfirmComplete>}
+                  </div>}
+                </article>
+              })}
+            </div>
           </>
         })() : !feed ? null : screen === "new" || screen === "settings" ? <>
           <Input aria-label="이름 또는 거래처" value={form.name} placeholder="이름 또는 거래처 (선택)" maxLength={60} onChange={e => edit({...form,name:e.target.value})}/>

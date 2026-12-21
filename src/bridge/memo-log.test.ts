@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { archived, memoHighlights, memoTab, logMemo, memoTimeline, pinned, readVersion } from "./memo-log"
+import { archived, memoHighlights, memoTab, logMemo, memoThread, memoTimeline, pinned, readVersion } from "./memo-log"
 import { pendingMentions } from "./mentions"
 import type { Note } from "./team-memos"
 
@@ -82,4 +82,11 @@ test("중요 메모는 완료하기 전까지만 고정하고 플레이오토 �
   assert.equal(pinned({log:order},memo=>memo==="8"),false)
   assert.equal(pinned({log:{...order,status:"완료"}},()=>true),false)
   assert.equal(pinned({}),false)
+})
+
+test("같은 주문의 메모를 오래된 순으로 모은다",()=>{
+  const memo = (no:number,uniq:string,wdate:string) => logMemo({memo_no:no, memo_type:"ord", uniq, memo_status:"등록", wdate, content:"메모 "+no})
+  const first = memo(1,"55","2026-12-01 10:00:00"), second = memo(2,"55","2026-12-02 10:00:00"), other = memo(3,"66","2026-12-03 10:00:00")
+  assert.deepEqual(memoThread([second,other,first],second).map(l=>l.id),["erp-1","erp-2"])
+  assert.deepEqual(memoThread([other],first).map(l=>l.id),["erp-1"])
 })

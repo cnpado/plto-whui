@@ -100,6 +100,14 @@ export function readVersion({note,log}:TimelineEntry) {
   return last ? last.seq + ":" + last.at + (note?.messages.map(m=>m.editedAt ? ":"+m.seq+"-"+m.editedAt : "").join("") ?? "") : log?.modified || log?.id || ""
 }
 
+/** 같은 주문·상품에 달린 플레이오토 메모를 오래된 순으로 모은다. 누른 메모는 목록이 갱신되기 전에도 보인다. */
+export function memoThread(logs:LogMemo[], log:LogMemo) {
+  const t = log.target
+  const items = t ? logs.filter(l => l.target?.code === t.code && l.target.value === t.value) : []
+  if (!items.some(l => l.id === log.id)) items.push(log)
+  return items.sort((a,b) => a.time - b.time || a.id.localeCompare(b.id))
+}
+
 export type MemoTab = "일반" | "주문" | "상품"
 
 export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
