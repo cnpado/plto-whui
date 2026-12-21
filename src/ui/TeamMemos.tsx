@@ -186,8 +186,10 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     })
   }, [feed, session])
   useEffect(() => () => setMemoFlags({ready:false, flags:[], notes:[], flag:undefined, note:undefined}), [])
-  // 중요 메모는 탭과 검색에 관계없이 상단 고정 영역에만 보여 준다.
+  // 중요 메모는 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
   const pins = timeline.filter(e => pinned(e,flagged))
+  const tabPins = pins.filter(e => memoTab(e) === tab)
+  const pinMark = (t:MemoTab) => pins.some(e => memoTab(e) === t) && <ImportantMark className="size-3"/>
   const visible = timeline.filter(entry => {
     const {note:n,log} = entry
     if (pinned(entry,flagged) || memoTab(entry) !== tab) return false
@@ -357,33 +359,20 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </div>
       {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
-      {screen === "list" && pins.length>0 && <section aria-label={`중요 메모 ${pins.length}건`}
-        className="max-h-[124px] shrink-0 overflow-y-auto border-b bg-destructive/5 px-3 py-1">
-        {pins.map(entry => {
-          const {note:n,log} = entry
-          const mark = n ? n.important : feed?.flags?.find(f => "erp-" + f.memo === log?.id)
-          return <ListButton key={entry.id} className="flex h-10 w-full rounded-none px-1" title="완료 처리 전까지 상단에 고정됩니다."
-            onClick={() => openEntry(entry)}>
-            <ImportantMark mark={mark}/>
-            <span className="shrink-0 text-caption text-muted-foreground">{memoTab(entry)}</span>
-            <strong className="max-w-[40%] shrink-0 truncate">{log?.title || (n ? title(n) : "메모")}</strong>
-            <span className="min-w-0 flex-1 truncate text-table text-muted-foreground">{log?.text ?? n?.messages.at(-1)?.text}</span>
-            {n && matches(n,feed?.me ?? "") && <StatusBadge tone="warning">@확인 요청</StatusBadge>}
-          </ListButton>
-        })}
-      </section>}
       {screen === "list" && <div className="flex h-11 shrink-0 border-b px-4">
         <PanelTabs<MemoTab> title="메모" variant="underline" value={tab}
           tabs={[
             {id:"일반",label:"일반",indicator:<>
+              {pinMark("일반")}
               {generalCount>0 && <span title="완료되지 않은 일반 메모" className="text-destructive">{generalCount}</span>}
               {count>orderRequests && <span aria-label="미확인 멘션" className="memo-mention-count size-2 rounded-full bg-destructive"/>}
             </>},
             {id:"주문",label:"주문",indicator:<>
+              {pinMark("주문")}
               {orderRequests>0 && <span className="memo-mention-count text-destructive" title="미확인 멘션">{orderRequests}</span>}
               {waiting>0 && <span title={`주문 연결 대기 ${waiting}건`} className="size-2 rounded-full bg-destructive"/>}
             </>},
-            {id:"상품",label:"상품"}
+            {id:"상품",label:"상품",indicator:pinMark("상품")}
           ]}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
       </div>}
