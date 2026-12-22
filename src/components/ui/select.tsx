@@ -16,10 +16,28 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
   return <SelectPrimitive.Value data-slot="select-value" {...props} />
 }
 
+/* Shadow DOM 안에서는 document.activeElement가 호스트로만 보여 Radix가 목록 안의 포커스를 알지 못한다.
+   여는 클릭이 포커스를 되가져가지 않게 하고, 방향키 이동은 직접 처리한다. */
+function keepListFocus(event: React.MouseEvent<HTMLElement>) {
+  if (event.currentTarget.dataset.state === "open") event.preventDefault()
+}
+
+function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.ctrlKey || event.altKey || event.metaKey) return
+  event.preventDefault()
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=option]:not([data-disabled])")]
+  const current = items.indexOf((event.target as HTMLElement).closest<HTMLElement>("[role=option]")!)
+  const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+    event.key === "ArrowDown" ? Math.min(current + 1, items.length - 1) : current < 0 ? items.length - 1 : Math.max(current - 1, 0)
+  items[next]?.scrollIntoView({ block: "nearest" })
+  items[next]?.focus()
+}
+
 function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
+      onClick={keepListFocus}
       className={cn(
         fieldClass,
         "flex h-8 w-fit shrink-0 cursor-pointer items-center justify-between gap-2 px-3 whitespace-nowrap data-[placeholder]:text-subtle-foreground data-[state=open]:bg-field-hover [&>span]:truncate",
@@ -41,6 +59,7 @@ function SelectContent({ className, children, position = "popper", ...props }: R
     <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Content
         data-slot="select-content"
+        onKeyDown={moveFocus}
         position={position}
         sideOffset={4}
         className={cn(

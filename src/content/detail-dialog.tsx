@@ -2,7 +2,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
-import { productButtons } from "./product-buttons"
+import { productControls } from "./product-controls"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
@@ -128,10 +128,14 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
   const actions = shadowParts(actionsHost)
   const dismiss = shadowParts(closeHost)
   const root = createRoot(container)
-  const product = panel.querySelector(".prodform_add") ? productButtons(panel, container) : undefined
+  const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
+  // 드롭다운 목록과 도움말은 본문 스크롤과 하단 버튼에 가리지 않도록 창 바로 아래에 띄운다.
+  const popupHost = document.createElement("div")
+  const popups = product && shadowParts(popupHost).portal
+  if (product) nav.closest(".modal")?.append(popupHost)
   const update = () => {
     root.render(<PortalContainerContext.Provider value={portal}>
-      {product?.render()}
+      {product && <PortalContainerContext.Provider value={popups ?? null}>{product.render()}</PortalContainerContext.Provider>}
       <DetailTabs nav={nav} panel={panel} target={target}/>
       {createPortal(<Actions footer={footer}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
@@ -154,7 +158,7 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
       observer.disconnect()
       root.unmount()
       product?.dispose()
-      for (const host of [tabsHost, actionsHost, closeHost]) host.remove()
+      for (const host of [tabsHost, actionsHost, closeHost, popupHost]) host.remove()
     },
   }
 }

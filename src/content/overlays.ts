@@ -61,6 +61,9 @@ function icon(body: string): string {
 const ICON = {
   success: icon(`<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>`),
   error: icon(`<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>`),
+  /** 체크 표시와 라디오 점은 면 위에 바로 그리므로 색을 넣는다. */
+  check: icon(`<path d="M20 6 9 17l-5-5"/>`).replace("black", "white"),
+  chevron: icon(`<path d="m9 18 6-6-6-6"/>`),
   notice: icon(`<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`),
   info: icon(`<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`),
   x: icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`),
@@ -338,6 +341,8 @@ function detailModalCss(sh: string): string {
   const formTable = `${product} :is(.table-p,.table-gmp)`
   const shownRow = ":not(.ng-hide,.hide)"
   const topRow = `${formTable} > :is(thead,tbody:first-child,colgroup + tbody) > tr:nth-child(1 of ${shownRow})`
+  /** 이름 칸과 입력 칸이 나란한 줄(열 제목만 있는 줄 제외) */
+  const labelled = `${product} .table-p > tbody > tr:has(> th):has(> td)`
   const optionTable = `${product} #testRows`
   const optionScroll = `${product} div[style*="overflow-x: auto"]:has(> #testRows)`
   const names = (width: number) => `${optionTable}:has(col[ng-if="attr1"][width="${width}px"]) > * > tr`
@@ -351,6 +356,11 @@ function detailModalCss(sh: string): string {
 ${sh} [data-whui-replaced]:not(.modal-footer),
 ${sh} .modal-footer[data-whui-replaced] > button.btn { display: none !important; }
 ${sh} .modal-footer:not([data-whui-replaced]) > [data-whui-actions] { display: none !important; }
+/* 드롭다운 원본. 필수 항목 검사가 포커스를 줄 수 있도록 없애지 않고 투명하게 둔다. */
+${sh} select[data-whui-proxied]:not(#whui-none) {
+  position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; padding: 0 !important;
+  border: 0 !important; opacity: 0 !important; pointer-events: none !important;
+}
 ${detail} { border: 0 !important; box-shadow: none !important; }
 ${detail} > .modal-header .modal-title { padding: 0 !important; overflow-wrap: anywhere; }
 ${detail} > .modal-footer { margin: 0 !important; }
@@ -470,19 +480,24 @@ ${optionTable} > tbody > tr.duplicate-option-row > td { background-color: ${C.da
 /* 표 아래 버튼도 표 전체 폭 안에서 왼쪽에 머문다. */
 ${optionScroll} { display: grid; grid-template-columns: minmax(100%, max-content); }
 ${optionScroll} > .mt-10 { position: sticky; left: 0; justify-self: start; }
-/* 옵션 순서 이동 버튼은 옆의 추가·삭제 버튼과 높이를 맞춘다. */
-${product} .table-gmp ~ .mt-10 > button.btn:not([data-whui-replaced]) { width: 32px; height: 32px; padding: 0 !important; vertical-align: middle; }
 /* 인증정보의 회색 상자는 입력칸과 같은 색이라 바탕을 비운다. */
 ${product} .p-10.grey:has(.form-control) { background: transparent !important; }
-${product} .label.label-default[ng-click], ${product} gtin-checker ~ a {
-  color: ${C.infoFg} !important; background: transparent !important; border: 0 !important; padding: 0 !important; font: 500 13px/20px ${FONT} !important;
-}
-${product} .label.label-default[ng-click]:hover, ${product} gtin-checker ~ a:hover { text-decoration: underline; }
+/* 라벨 칸은 면과 세로선 없이 글자만 두고, 첫 줄을 32px 입력칸의 가운데에 맞춘다. */
+${labelled} > :is(th,td) { border-left-width: 0 !important; }
+${labelled} > th { background: transparent !important; padding-top: 18px !important; /* grid4-ok: 칸 여백 12px + (32 - 20) / 2 */ }
+${labelled} > td > .radio-list :is(.radio-inline,.checkbox-inline), ${labelled} > td .checkbox.pt-8 { line-height: 32px; }
+${labelled} > td .checkbox.pt-8 { padding-top: 0 !important; margin-top: 0; min-height: 32px; }
+${product} .border-top.border-top-grey-100 { border: 0 !important; margin-top: 4px !important; padding: 0 !important; }
 /* 기타 상세설명 접이식 상자 */
 ${product} .p-10.grey:not(:has(.form-control)) { background: transparent !important; padding: 0 !important; color: ${C.fg}; font: 600 14px/20px ${FONT}; letter-spacing: -0.01em; }
 ${product} .box-content > .panel { border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; margin-bottom: 8px !important; box-shadow: none !important; overflow: hidden; }
 ${product} .box-content > .panel > .accordion-control-g > .row { border-color: ${C.border} !important; color: ${C.fg}; font: 500 13px/20px ${FONT}; }
 ${product} .box-content > .panel > .accordion-control-g:last-child > .row:last-child { border-bottom: 0 !important; }
+${product} .accordion-control-g[href] .col-xs-8::before {
+  content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px;
+  background: ${C.muted}; ${mask(ICON.chevron)} transition: transform .15s;
+}
+${product} .panel:has(> .panel-collapse.in) > .accordion-control-g .col-xs-8::before { transform: rotate(90deg); }
 ${product} .box-content > .panel > .accordion-control-g > .row:hover { background: ${C.field} !important; }
 ${product} .help-block:not(.text-danger,.has-error *), ${product} .text-muted { color: ${C.muted}; }
 /* 키워드 자동완성과 삭제 이벤트는 기존 플러그인에서 처리한다. */
@@ -508,8 +523,13 @@ ${product} .bootstrap-tagsinput > .tag [data-role=remove]::after { color: inheri
 ${product} .bootstrap-tagsinput > .tag [data-role=remove]:hover { color: ${C.fg} !important; background: ${C.accent}; }
 /* 상품의 체크·라디오 입력은 ng-model과 label 연결을 유지한다. */
 ${product} input:is([type=checkbox], [type=radio]):not(.cke *) {
-  width: 16px !important; height: 16px !important; vertical-align: middle; accent-color: ${C.fg};
+  appearance: none; box-sizing: border-box; width: 16px !important; height: 16px !important; vertical-align: middle; cursor: pointer;
+  border: 1px solid ${C.input} !important; border-radius: ${R.tag}; background: ${C.background} center / 12px no-repeat !important;
 }
+${product} input[type=radio]:not(.cke *) { border-radius: 50%; }
+${product} input[type=checkbox]:checked:not(.cke *) { border-color: ${C.fg} !important; background-color: ${C.fg} !important; background-image: ${ICON.check} !important; }
+${product} input[type=radio]:checked:not(.cke *) { border-color: ${C.fg} !important; background: radial-gradient(circle, ${C.fg} 4px, transparent 4.5px) !important; }
+${product} input:is([type=checkbox], [type=radio]):disabled:not(.cke *) { opacity: .5; cursor: not-allowed; }
 ${product} input:is([type=checkbox], [type=radio]):focus-visible {
   outline: 2px solid ${C.info}; outline-offset: 2px;
 }
