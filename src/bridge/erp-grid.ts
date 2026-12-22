@@ -129,7 +129,7 @@ export function memoActions(m: ErpMemo, user?: {user_grade?:string; m_no?:unknow
   }
 }
 
-function memoContent(text:string) {
+export function memoContent(text:string) {
   const content = text.trim().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>")
   if (!content) throw Error("내용을 적어 주세요.")
   return content
