@@ -37,7 +37,7 @@ export function ProductMemo({ grid, row, open }: { grid: ErpGrid; row: ErpRow; o
   const exists = Number(row.entity.memo_yn) > 0
   const code = grid.skuProduct ? "prod_no" : "ol_shop_no"
   const level = targetLevel(flags, code, row.entity[code], exists, Number(row.entity.memo_complete_yn) > 0)
-  const label = "상품 메모" + (level ? " · " + MEMO_LEVEL_LABEL[level] : " 열기")
+  const label = "상품 메모·로그" + (level ? " · " + MEMO_LEVEL_LABEL[level] : " 열기")
   return <MemoButton mark={level && <MemoDot level={level} size="md" label={label}/>} disabled={memo.disabled} title={label} aria-label={label}
     onClick={e => { e.stopPropagation(); open() }} />
 }

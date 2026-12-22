@@ -265,7 +265,7 @@ function Workspace({
   const shell = useShellMode()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
   const detailRef = usePanelRef()
-  const [section, setSection] = useState<"info" | "memo">("info")
+  const [section, setSection] = useState<"info" | "memo" | "log">("info")
   const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl, frameSearch)
   if (shell && frameEnabled() && grid.serviceKind && onShowOriginal) {
@@ -294,7 +294,7 @@ function Workspace({
           grid={grid}
           onShowOriginal={onShowOriginal}
           onActivate={(row, target = "info") => {
-            setSection(target)
+            setSection(current => target === "info" && current === "log" ? "log" : target)
             setActive({ uniq: String(row.entity.uniq), row })
           }}
           store={editStore}

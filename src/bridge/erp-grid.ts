@@ -70,6 +70,37 @@ export interface ErpSnapshot {
 
 /** 주문 메모(memoModel.list 결과에서 쓰는 값만). */
 export type MemoCode = "uniq" | "ol_shop_no" | "prod_no"
+export interface ErpLog {
+  wm_name?: string
+  wdate?: string
+  content?: string
+  note?: string
+  cd_type?: string
+  log_code: string | number
+}
+
+// ERP 왼쪽 로그 탭과 같은 조회 범위. 묶음 주문도 선택한 관리번호만 요청한다.
+const logLocations = { uniq: "order_shipment", prod_no: "prod_product", ol_shop_no: "online_product" }
+
+export function loadErpLogs(service: Any, code: MemoCode, number: unknown, sol_no: unknown): Promise<ErpLog[]> {
+  return new Promise((resolve, reject) => {
+    if (!/^[1-9]\d*$/.test(String(number)) || !service?.getLog) return reject(Error("로그 조회 불가"))
+    const location = logLocations[code]
+    const timer = setTimeout(() => reject(Error("로그 조회 시간 초과")), 15000)
+    try {
+      service.getLog(location, { location, number, sol_no }, (status: string, rows: ErpLog[]) => {
+        clearTimeout(timer)
+        if (status !== "success" || !Array.isArray(rows)) return reject(Error("로그 조회 실패"))
+        resolve(rows.filter(row => String(row?.log_code) === String(number))
+          .sort((a, b) => String(b.wdate ?? "").localeCompare(String(a.wdate ?? ""))))
+      })
+    } catch (error) {
+      clearTimeout(timer)
+      reject(error)
+    }
+  })
+}
+
 export function memoTarget(uniq: unknown, memo_code: MemoCode) {
   if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인해 주세요.")
   return { uniq, memo_code, memo_type: memo_code === "uniq" ? "ord" : memo_code === "prod_no" ? "prod" : "ol_shop" }
@@ -745,6 +776,10 @@ export class ErpGrid {
    * 주문 메모 목록. 왼쪽 「메모」 탭과 같은 ERP 서비스(memoModel.list → POST /app/memos/list)를 쓴다.
    * 인증·주소는 ERP가 처리한다. 읽기만 한다.
    */
+  loadLogs(code: MemoCode, number: unknown, solution: unknown) {
+    return loadErpLogs(this.service("logHistorySVC"), code, number, solution)
+  }
+
   loadMemos(uniq: unknown, code: MemoCode = "uniq"): Promise<ErpMemo[]> {
     return loadErpMemos(this.injector,uniq,code)
   }
