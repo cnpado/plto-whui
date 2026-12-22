@@ -102,6 +102,8 @@ export function phoneLines(db,runtime,delay=5000) {
     try {
       line.kill=runtime.launch(d.secret,message=>{
         if (!current()) return
+        const phone=/^ring:(0[0-9]{8,10})$/.exec(message)?.[1]
+        if (phone) message="ring"
         if (["auth","locked","module"].includes(message)) {
           stop(line)
           line.state=message
@@ -118,8 +120,13 @@ export function phoneLines(db,runtime,delay=5000) {
           const at=Date.now()
           line.last={kind:message,at}
           line.history=[line.last,...(line.history??[])].slice(0,12)
-          if (message==="ring") line.incoming={id:randomUUID(),kind:message,at}
-          else if (line.incoming && line.incoming.kind!=="end") line.incoming={...line.incoming,kind:message,at}
+          if (message==="ring") {
+            line.incoming={id:randomUUID(),kind:message,at,phone:phone??"",started:at}
+            line.recent=[line.incoming,...(line.recent??[]).filter(c=>at-c.started<7200000)].slice(0,20)
+          } else if (line.incoming && line.incoming.kind!=="end") {
+            if(message==="call") line.incoming.connected??=at
+            Object.assign(line.incoming,{kind:message,at})
+          }
         }
       },retry)
     } catch {retry()}
@@ -177,6 +184,10 @@ export function phoneLines(db,runtime,delay=5000) {
       validate()
       const data={slot:old.slot,name,accounts,enabled:req.enabled,revision:old.revision+1,digest,secret,block:replace ? null : old.block}
       persist({data})
+      if(replace || !data.enabled || JSON.stringify(old.accounts)!==JSON.stringify(data.accounts)) {
+        line.recent=[]
+        line.incoming=undefined
+      }
       line.data=data
       if (replace || old.enabled!==data.enabled || line.state==="module") {
         line.history=[]
@@ -187,16 +198,40 @@ export function phoneLines(db,runtime,delay=5000) {
       return status()
     } finally {busy.delete(req.slot)}
   }
-  function incoming(account) {
+  function incoming(account,history=false) {
     const calls=[]
-    for (const {data,state,incoming:c} of lines.values()) {
-      if (state!=="online" || !data.accounts.includes(account) || !c) continue
-      const ttl={ring:120000,call:14400000,end:5000}[c.kind]
-      if (Date.now()-c.at < ttl) calls.push({...c,slot:data.slot,name:data.name})
+    for(const {data,state,incoming:active,recent=[]} of lines.values()) {
+      if(!data.enabled || !data.accounts.includes(account)) continue
+      for(const c of recent) {
+        const ttl={ring:120000,call:14400000,end:15000}[c.kind]
+        const live=state==="online" && c===active && Date.now()-c.at<ttl
+        if(history ? Date.now()-c.started>=7200000 : !live || c.owner) continue
+        const {owner,...fields}=c
+        calls.push({...fields,kind:live?c.kind:"end",slot:data.slot,name:data.name,
+          mine:owner===account,taken:!!owner})
+      }
     }
-    return calls
+    return calls.sort((a,b)=>b.started-a.started)
   }
-  return {status,incoming,save,close(){closed=true;for(const line of lines.values()) stop(line)}}
+  function answer(account,id) {
+    for(const line of lines.values()) {
+      const c=line.incoming
+      if(!c || c.id!==id || !line.data.accounts.includes(account)) continue
+      check(line.state==="online" && c.kind==="call" && Date.now()-c.at<14400000,"이미 종료된 통화입니다.")
+      check(!c.owner || c.owner===account,"다른 직원이 먼저 응답했습니다.")
+      c.owner=account
+      return {id}
+    }
+    check(false,"담당 회선과 통화 상태를 확인하세요.")
+  }
+  const prune=setInterval(()=>{
+    for(const line of lines.values()) {
+      line.recent=line.recent?.filter(c=>Date.now()-c.started<7200000)
+      if(line.incoming && Date.now()-line.incoming.started>=7200000) line.incoming=undefined
+    }
+  },60000)
+  prune.unref()
+  return {status,incoming,answer,save,close(){clearInterval(prune);closed=true;for(const line of lines.values()) stop(line)}}
 }
 
 export function createStore(path, users = {}, releases, configuredCompany, runtime) {
@@ -416,13 +451,15 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       }
       return {version:releases?.version}
     }
+    if (op==="phone.history") return phones.incoming(account,true)
+    if (op==="phone.answer") return phones.answer(account,id)
     if (op==="phone.incoming") return phones.incoming(account)
     const staff = Object.values(accounts).filter(u => !u.disabled).map(u => u.id)
     const by = user.id
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
+    if (op === "list") return { consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
