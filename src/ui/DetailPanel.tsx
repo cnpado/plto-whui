@@ -2,13 +2,14 @@
  * 우측 상세 패널. 표에서 마지막으로 누른(클릭·체크·우클릭) 주문의 처리용 정보와 메모를 보인다.
  *
  * - 작업 영역(Workspace)의 오른쪽 Resizable 칸에 들어간다. 폭·접기는 그쪽이 맡는다.
- * - 안은 위(주문 정보)·아래(메모) 두 칸으로 나누고 사이 선을 끌어 비율을 바꾼다.
+ * - 안은 위(주문 정보)·아래(메모·로그) 두 칸으로 나누고 사이 선을 끌어 비율을 바꾼다.
  * - 위 칸은 ERP 왼쪽 「요약」 탭(leftContentSummary)과 같은 데이터·구성: 같은 묶음 상품별(이미지·상품명·옵션·수량·SKU·쇼핑몰·주문번호…),
  *   그다음 주문 한 번 값(주문자·수령자·주소·금액·택배). 주문금액은 ERP와 같은 권한 조건으로만 보인다. 상태 배지는 표 셀 렌더러로 그린다.
  * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { PanelHeader } from "./PanelHeader"
+import type { ErpLog } from "@/bridge/erp-grid"
+import { PanelHeader, PanelTabs } from "./PanelHeader"
 import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
 import { MemoActions } from "./MemoActions"
 
@@ -270,10 +271,10 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: ErpMemo[] }
 
 type MemoDraft = { text: string; posting?: boolean; error?: string; important?: boolean }
-type MemoProps = { grid: ErpGrid; row: ErpRow; code?: MemoCode; close?: () => void }
+type MemoProps = { log: boolean; setLog?: (value: boolean) => void; grid: ErpGrid; row: ErpRow; code?: MemoCode; close?: () => void }
 
 // 주문을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
-export function Memos({ grid, row, code = "uniq", close }: MemoProps) {
+export function Memos({ log, setLog, grid, row, code = "uniq", close }: MemoProps) {
   const [drafts, setDrafts] = useState(new Map<string, MemoDraft>())
   const id = code + ":" + String(row.entity[code])
   function update(value: MemoDraft) {
@@ -284,10 +285,69 @@ export function Memos({ grid, row, code = "uniq", close }: MemoProps) {
       return next
     })
   }
-  return <RowMemos key={id} grid={grid} row={row} code={code} close={close} entry={drafts.get(id)} update={update} />
+  const props = { grid, row, code, close, log, setLog }
+  return <>
+    <div className={log ? "hidden" : "h-full"}>
+      <RowMemos key={id} {...props} entry={drafts.get(id)} update={update} />
+    </div>
+    {log && <RowLogs key={id + ":" + row.entity.sol_no} {...props}/>}
+  </>
 }
 
-function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps & {
+function ActivityTabs({ log, setLog, label, count }: Pick<MemoProps, "log" | "setLog"> & { label: string; count?: number }) {
+  return <div className="flex h-full w-28 shrink-0">
+    <PanelTabs<"memo" | "log"> title={label} variant="underline"
+      tabs={[{ id: "memo", label: count == null ? "메모" : "메모 " + count }, { id: "log", label: "로그" }]}
+      value={log ? "log" : "memo"} onChange={tab => setLog?.(tab === "log")} />
+  </div>
+}
+
+function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
+  const number = row.entity[code]
+  const solution = row.entity.sol_no
+  const label = code === "uniq" ? "주문 로그" : "상품 로그"
+  const [logs, setLogs] = useState<ErpLog[] | null>()
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    let active = true
+    setLogs(undefined)
+    grid.loadLogs(code, number, solution).then(
+      rows => { if (active) setLogs(rows) },
+      () => { if (active) setLogs(null) },
+    )
+    return () => { active = false }
+  }, [grid, code, number, solution, nonce, grid.refreshedAt])
+
+  return <section className="flex h-full min-h-0 flex-col bg-background" aria-label={label}>
+    <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
+      {setLog ? <ActivityTabs {...{ log, setLog, label }}/> : <h3 className="panel-heading">{label}</h3>}
+      <Button variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground" title="로그 새로고침" aria-label="로그 새로고침"
+        disabled={logs === undefined} onClick={() => setNonce(n => n + 1)}>
+        <RefreshCw className={cn(logs === undefined && "animate-spin")} />
+      </Button>
+      {close && <Button variant="ghost" size="icon-sm" aria-label="상품 로그 닫기" onClick={close}><X/></Button>}
+    </div>
+    <div className="shrink-0 truncate border-b px-4 py-2 text-label">
+      {txt(number)} · {txt(row.entity.shop_sale_name || row.entity.prod_name)}
+    </div>
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 text-label text-muted-foreground" aria-live="polite">
+      {logs === undefined && <p className="py-3">로그를 불러오는 중…</p>}
+      {logs === null && <p role="alert" className="py-3 text-destructive">로그를 불러오지 못했습니다. 새로고침해 주세요.</p>}
+      {logs?.length === 0 && <p className="py-3">기록된 로그가 없습니다.</p>}
+      {logs?.map((item, i) => <article key={i} className="border-b py-3 last:border-0">
+        <div className="flex flex-wrap items-center justify-between gap-1 text-caption">
+          <strong className="text-foreground">{item.wm_name}</strong>
+          <time>{item.wdate}</time>
+        </div>
+        <p className={cn("mt-1 whitespace-pre-wrap break-words text-table text-foreground", item.cd_type === "실패" && "text-destructive")}>
+          {item.cd_type === "실패" && "실패 · "}{htmlToText([item.content, item.note].filter(Boolean).join("\n"))}
+        </p>
+      </article>)}
+    </div>
+  </section>
+}
+
+function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update }: MemoProps & {
   entry?: MemoDraft
   update: (value: MemoDraft) => void
 }) {
@@ -346,7 +406,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   const request = useRef<{ key: string; result: Promise<ErpMemo[]> } | null>(null)
   const memoKey = JSON.stringify([code, sig, grid.refreshedAt, nonce])
   useEffect(() => {
-    if (uniq == null || posting || action || pending) return
+    if (log || uniq == null || posting || action || pending) return
     let alive = true
     if (request.current?.key !== memoKey) {
       setState({ status: "loading" })
@@ -359,7 +419,7 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
     return () => {
       alive = false
     }
-  }, [grid, memoKey, posting, !!action, pending]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grid, log, memoKey, posting, !!action, pending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
   const memoTab = isProduct || isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
@@ -396,9 +456,9 @@ function RowMemos({ grid, row, code = "uniq", close, entry, update }: MemoProps 
   return (
     <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label={label}>
       <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
-        <h3 className="panel-heading">
+        {setLog ? <ActivityTabs {...{ log, setLog, label }} count={state.status === "done" ? state.memos.length : undefined}/> : <h3 className="panel-heading">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
-        </h3>
+        </h3>}
         {open > 0 && <MemoBadge level="open">미완료 {open}</MemoBadge>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
@@ -550,8 +610,8 @@ export function DetailPanel({
   store: EditStore
   uniq: string | null
   fallback: ErpRow | null
-  section: "info" | "memo"
-  onSection: (section: "info" | "memo") => void
+  section: "info" | "memo" | "log"
+  onSection: (section: "info" | "memo" | "log") => void
   /** 패널 접기(작업 영역의 Resizable 칸을 접는다) */
   onCollapse: () => void
 }) {
@@ -585,10 +645,11 @@ export function DetailPanel({
 
   return (
     <aside className="flex h-full flex-col bg-background" aria-label="주문 상세" data-whui-area="주문 상세">
-      <PanelHeader<"info" | "memo"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
+      <PanelHeader<"info" | "memo" | "log"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
           { id: "memo", label: "메모", indicator: memoLevel && <MemoDot level={memoLevel} label={"메모 · " + MEMO_LEVEL_LABEL[memoLevel]}/> },
+          { id: "log", label: "로그" },
         ] : []}>
         {stale && (
           <StatusBadge tone="warning">
@@ -600,10 +661,10 @@ export function DetailPanel({
       {!row ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center text-muted-foreground">
           <p>표에서 주문을 누르면</p>
-          <p>처리에 필요한 정보와 메모가 여기에 나옵니다.</p>
+          <p>처리에 필요한 정보와 메모, 로그가 여기에 나옵니다.</p>
         </div>
       ) : (
-        // 위: 주문 정보 / 아래: 메모. 사이 선을 끌어 나눈다(나눈 비율은 기억).
+        // 위: 주문 정보 / 아래: 메모·로그. 사이 선을 끌어 나눈다(나눈 비율은 기억).
         <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={mode === "normal" ? split.onLayoutChanged : undefined} className={cn("min-h-0 flex-1",
             tabs && "[&>[data-panel]]:flex-1!",
             tabs && (section === "info" ? "[&>#memo]:hidden!" : "[&>#info]:hidden!")
@@ -633,7 +694,7 @@ export function DetailPanel({
           </ResizablePanel>
           <ResizableHandle className={tabs ? "hidden!" : undefined} />
           <ResizablePanel id="memo" defaultSize={mode === "compact" ? "50" : "40"} minSize={mode === "compact" ? 210 : 180}>
-            <Memos key={grid.gridEl.id} grid={grid} row={row} />
+            <Memos log={section === "log"} setLog={tabs ? undefined : value => onSection(value ? "log" : "memo")} key={grid.gridEl.id} grid={grid} row={row} />
           </ResizablePanel>
         </ResizablePanelGroup>
       )}

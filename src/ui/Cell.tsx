@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
 import { ExternalLink } from "lucide-react"
 
-import { StatusBadge, orderTone } from "./StatusBadge"
+import { OrderStatus, StatusBadge, orderTone } from "./StatusBadge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useTableSettings } from "@/lib/table-settings"
@@ -232,6 +232,8 @@ function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedCon
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "ord_status" && !tpl && row.entity.ord_status)
+    return <OrderStatus status={String(row.entity.ord_status)} screenStatus={grid.screenStatus}/>
   if (col.key === "addcontent_name") {
     if (row.entity.shop_cd === "Z000") return null
     const items = appliedContent(row.entity)

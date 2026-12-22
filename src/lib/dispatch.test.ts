@@ -1,0 +1,36 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { classify, splitValues, type Template } from "./dispatch"
+
+const row = { id:"1", product:"[행사] 로지텍 MX", corp:"KH", bundle:"1", order:"", recipient:"", invoice:"", quantity:"1", status:"신규주문" }
+const cj: Template = { id:"cj", name:"CJ", corps:["kh"], phrases:splitValues("펄사, 로지텍\n드리미, 펄사"), mode:"include" }
+const other: Template = { ...cj, id:"other", phrases:[], mode:"rest" }
+
+test("같은 항목 포함과 제외를 조합하고 쇼핑몰·빈 송장 조건을 함께 적용한다", () => {
+  const t:Template = {...cj,conditions:[
+    {field:"product",op:"include",values:["로지텍","펄사"]},
+    {field:"product",op:"exclude",values:["추가구매","리퍼"]},
+    {field:"shop_name",op:"equal",values:["스토어"]},
+    {field:"invoice_no",op:"empty",values:[]},
+  ]}
+  const item = {...row,entity:{shop_name:"스토어"}}
+  assert.equal(classify([item,{...item,product:"펄사 리퍼"},{...item,entity:{shop_name:"다른 스토어"}},
+    {...item,entity:{shop_name:"스토어",invoice_no:"123"}}],[t]).counts.get(t.id),1)
+})
+
+test("법인과 상품명 문구 중 하나를 조합하고 실제 중복 결과만 표시한다", () => {
+  assert.equal(cj.phrases.length, 3)
+  const rules = [cj, { ...cj, id:"mx", phrases:["mx"] }, other]
+  const {items} = classify([row,{...row,id:"2",product:"펄사"},{...row,id:"3",corp:"IP"}],rules)
+  assert.deepEqual(items.map(i => i.matches.map(t => t.id)), [["cj","mx"],["cj"],[]])
+  assert(items.every(i => i.mixed))
+  assert.equal(classify([{...row,product:"드리미"}],rules).items[0].matches.length,1)
+})
+test("나머지와 제외는 빈 상품명을 건너뛰고 법인 단독 조건은 허용한다", () => {
+  const rows = [row, {...row,id:"2",product:"기타"}, {...row,id:"3",product:""}]
+  for (const rule of [other, {...cj,id:"other",mode:"exclude" as const}]) {
+    const { items } = classify(rows,[rule,cj])
+    assert.deepEqual(items.map(i => i.matches.map(t => t.id)), [["cj"],["other"],[]])
+  }
+  assert.equal(classify(rows,[{...cj, phrases:[]}]).counts.get("cj"),3)
+})

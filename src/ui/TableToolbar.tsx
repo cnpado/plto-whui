@@ -9,6 +9,8 @@
  * 한 줄에 다 들어가지 않으면(상세 패널을 연 좁은 폭) 오른쪽 메뉴 묶음을 ⋯ 메뉴 하나로 접어 두 줄이 되지 않게 한다.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react"
+import { DispatchGrid } from "@/bridge/dispatch"
+import { DispatchToolbarActions } from "./DispatchFlow"
 import {
   ArrowUpDown,
   ChevronDown,
@@ -99,12 +101,13 @@ export function TableToolbar({
   onOpenDetail?: () => void
 }) {
   const shell = useShellMode()
-  const tb = useErpToolbar(grid, shell)
+  const dispatch = grid instanceof DispatchGrid
+  const tb = useErpToolbar(grid, shell && !dispatch)
   const count = snap.selectedCount
   const masters = snap.selectedMasters ?? 0
   const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
-  const headerTools = shell && view ? readToolButtons(view) : []
+  const headerTools = shell && view && !dispatch ? readToolButtons(view) : []
   const model = buildActionModel(headerTools, tb, gridNoun(grid).noun)
   // ERP 머리말의 처리 버튼 중 선택 없이도 쓰는 것(출고지시·발주서 발송·중복의심 주문…)은 늘 보이게 오른쪽 묶음 맨 앞에 둔다.
   // 선택이 꼭 필요한 것은 선택 처리 메뉴에만 있다.
@@ -145,8 +148,10 @@ export function TableToolbar({
         {snap.loading && <Loader2 className="ml-1 size-4 animate-spin" aria-label="불러오는 중" />}
       </p>
       {filters}
+      {dispatch && <DispatchToolbarActions.Consumer>{actions => actions}</DispatchToolbarActions.Consumer>}
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex items-center gap-2">
+        {dispatch && <DispatchTools grid={grid} count={count} />}
         {/* 처리 버튼은 접히지 않게 결별 메뉴(메시지…) 왼쪽에 둔다. */}
         {stageTools.map((t) => (
           <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
@@ -159,7 +164,7 @@ export function TableToolbar({
         {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
         {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
-        <SelectionActionsButton grid={grid} model={model} count={count} />
+        {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} />}
         {(hasRight || hasSelectionActions(model)) && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
@@ -214,6 +219,27 @@ function useCollapseOnWrap(key: string) {
   }, [collapsed, key])
 
   return { rowRef, endRef, firstRef, collapsed }
+}
+
+function DispatchTools({grid,count}: {grid: DispatchGrid; count:number}) {
+  const [notice, notify] = useState("")
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(""), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  async function copy() {
+    const ids = grid.selectedIds()
+    if (!ids.length) return
+    try {
+      await navigator.clipboard.writeText(ids.join("\n"))
+      notify(ids.length + "건 복사 완료")
+    } catch { notify("클립보드 권한을 확인하세요.") }
+  }
+  return <>
+    {notice && <span role="status">{notice}</span>}
+    <Button size="sm" variant="outline" disabled={!count} onClick={copy}>관리번호 복사</Button>
+  </>
 }
 
 const collapsedMenus = (menus: KindMenu[], overflow: KindMenu[]) => [...menus, ...overflow]

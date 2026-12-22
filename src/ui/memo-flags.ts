@@ -8,7 +8,7 @@ import type { Note } from "@/bridge/team-memos"
 import { requested } from "@/bridge/memo-log"
 
 export type Mark = { by: string; at: number; author?: string }
-export type Flag = Mark & { memo: string; code: MemoCode; target: string }
+export type Flag = Mark & { memo: string; code: MemoCode; target: string; reason?: "hold" }
 /** 플레이오토 메모 한 건에서 쓰는 값 */
 export type MemoRef = { no: number; content: string; status: string }
 

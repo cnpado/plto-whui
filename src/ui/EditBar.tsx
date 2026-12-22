@@ -13,6 +13,7 @@ import { FloatingBar } from "@/components/ui/floating-bar"
 import { useSheetSave } from "./sheet-save"
 import { cn } from "@/lib/utils"
 import type { ErpGrid } from "@/bridge/erp-grid"
+import { DispatchGrid } from "@/bridge/dispatch"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { saveDrafts, type SavePhase } from "@/bridge/order-save"
 
@@ -87,6 +88,7 @@ export function EditBar({
     } catch (e) {
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {
+      if (grid instanceof DispatchGrid) grid.finishEdit()
       setPhase(null)
     }
   }

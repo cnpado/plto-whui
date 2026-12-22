@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import type { Parcel } from "@/lib/split-shipment"
 import { candidateScore, type Bundle, type Label, type Recipient, type Round } from "@/lib/shipment"
 
 function contains(r: Recipient, query: string, id?: string) {
@@ -33,7 +34,8 @@ function Comparison({ title, item, id }: { title:string; item:Recipient; id:stri
   </div>
 }
 
-function Candidates({ pending, row, choose, busy }: {
+function Candidates({ pending, row, choose, busy, packages }: {
+  packages:Map<string,Parcel>
   pending: Bundle[]; row: Label; choose: (id:string)=>void; busy:boolean
 }) {
   const [query,setQuery] = useState("")
@@ -50,8 +52,9 @@ function Candidates({ pending, row, choose, busy }: {
         <div className="min-w-0 flex-1 break-words">
           <p><strong>{g.name}</strong>　{g.phone}　<span className="text-muted-foreground">{g.shop} · {g.id}</span></p>
           <p>{g.address}</p><p>{g.product}</p>
+          {g.addOn && <p>추가구매옵션 · {g.addOn}</p>}
         </div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={()=>choose(g.id)}>이 주문 연결</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={()=>choose(g.id)}>{packages.has(g.id) ? "분할 포장으로 추가" : "이 주문 연결"}</Button>
       </div>)}
     </div>
   </div>
@@ -59,7 +62,8 @@ function Candidates({ pending, row, choose, busy }: {
 
 type View = "linked" | "review" | "pending"
 
-export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, reset }: {
+export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, reset, packages, choosePrimary }: {
+  packages:Map<string,Parcel>; choosePrimary:(id:string,n:string)=>void
   rows:Label[]; pending:Bundle[]; byId:Map<string,Bundle>; ids:string[]; round?:Round
   busy:boolean; change:(index:number,id:string)=>void; reset:()=>void
 }) {
@@ -118,15 +122,18 @@ export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, 
             <td className="px-3 text-right text-muted-foreground">송장 없음</td>
           </tr>) : filtered.map(({row,i,group})=>{
             const open = expanded===i
+            const parcel = packages.get(ids[i])
+            const split = !!parcel?.extras.length
+            const primary = parcel?.primary === row.tracking
             return <Fragment key={i}>
               <tr className={cn("hover:bg-muted",open && "bg-muted")}>
                 <td className="px-3 py-3">
                   <strong className="tabular-nums">{row.tracking || "번호 없음"}</strong>
                   <p className={cn("flex items-center gap-1 text-label",group ? "text-success-fg" : "text-warning-fg")}>
-                    {group && <Check className="size-3"/>}{row.problem || (group ? "연결됨" : "확인 필요")}
+                    {group && <Check className="size-3"/>}{row.problem || (split ? primary ? "대표 송장" : "추가 송장 · 메모" : group ? "연결됨" : "확인 필요")}
                   </p>
                 </td>
-                <RecipientCells item={group ?? row}/>
+                <RecipientCells item={group && split ? {...group,product:row.product || group.product} : group ?? row}/>
                 <td className="px-3 text-right">
                   <Button variant={group ? "ghost" : "outline"} size="sm" aria-expanded={open}
                     onClick={()=>setExpanded(open ? undefined : i)}>
@@ -140,8 +147,12 @@ export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, 
                     <Comparison title="택배사 송장" item={row} id={row.tracking}/>
                     {group && <Comparison title="플레이오토 묶음" item={group} id={group.id}/>}
                   </div>
-                  {group ? <Button className="self-end" size="sm" variant="outline" disabled={busy} onClick={()=>assign(i,"")}>연결 해제</Button>
-                    : !row.problem && <Candidates pending={pending} row={row} busy={busy} choose={id=>assign(i,id)}/>}
+                  {group?.addOn && <p>추가구매옵션 · {group.addOn}</p>}
+                  {split && <p>대표 {parcel.primary} · 메모 {parcel.extras.join(", ")}</p>}
+                  {group ? <div className="flex justify-end gap-2">
+                    {split && !primary && <Button size="sm" disabled={busy} onClick={()=>choosePrimary(group.id,row.tracking)}>대표 송장으로 변경</Button>}
+                    <Button size="sm" variant="outline" disabled={busy} onClick={()=>assign(i,"")}>연결 해제</Button>
+                  </div> : !row.problem && <Candidates packages={packages} pending={round ? [...byId.values()].filter(g=>!g.locked) : pending} row={row} busy={busy} choose={id=>assign(i,id)}/>}
                 </div>
               </td></tr>}
             </Fragment>

@@ -288,6 +288,11 @@ test("플레이오토 메모 중요 표시는 메모 번호로 공유하고 중�
   assert.throws(()=>b({...flag,important:"no"}))
   assert.deepEqual(b({...flag,important:false}).flags,[])
   assert.throws(()=>a({...flag,important:false}))
+  assert.equal(a({op:"list"}).holdFlags,true)
+  assert.throws(()=>a({...flag,important:true,reason:"other"}))
+  const [hold]=a({...flag,important:true,reason:"hold"}).flags
+  assert.equal(hold.reason,"hold")
+  assert.equal(a({...flag,important:false}).flags.length,0)
 })
 
 test("원래 화면 전환 기록은 별칭으로 저장되고 관리자 상태에 30일치가 실린다", t => {

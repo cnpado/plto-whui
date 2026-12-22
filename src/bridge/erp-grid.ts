@@ -70,6 +70,37 @@ export interface ErpSnapshot {
 
 /** 주문 메모(memoModel.list 결과에서 쓰는 값만). */
 export type MemoCode = "uniq" | "ol_shop_no" | "prod_no"
+export interface ErpLog {
+  wm_name?: string
+  wdate?: string
+  content?: string
+  note?: string
+  cd_type?: string
+  log_code: string | number
+}
+
+// ERP 왼쪽 로그 탭과 같은 조회 범위. 묶음 주문도 선택한 관리번호만 요청한다.
+const logLocations = { uniq: "order_shipment", prod_no: "prod_product", ol_shop_no: "online_product" }
+
+export function loadErpLogs(service: Any, code: MemoCode, number: unknown, sol_no: unknown): Promise<ErpLog[]> {
+  return new Promise((resolve, reject) => {
+    if (!/^[1-9]\d*$/.test(String(number)) || !service?.getLog) return reject(Error("로그 조회 불가"))
+    const location = logLocations[code]
+    const timer = setTimeout(() => reject(Error("로그 조회 시간 초과")), 15000)
+    try {
+      service.getLog(location, { location, number, sol_no }, (status: string, rows: ErpLog[]) => {
+        clearTimeout(timer)
+        if (status !== "success" || !Array.isArray(rows)) return reject(Error("로그 조회 실패"))
+        resolve(rows.filter(row => String(row?.log_code) === String(number))
+          .sort((a, b) => String(b.wdate ?? "").localeCompare(String(a.wdate ?? ""))))
+      })
+    } catch (error) {
+      clearTimeout(timer)
+      reject(error)
+    }
+  })
+}
+
 export function memoTarget(uniq: unknown, memo_code: MemoCode) {
   if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인해 주세요.")
   return { uniq, memo_code, memo_type: memo_code === "uniq" ? "ord" : memo_code === "prod_no" ? "prod" : "ol_shop" }
@@ -256,7 +287,11 @@ export class ErpGrid {
   }
   screenStatus: string | null = null
 
-  private constructor(
+  protected static bindings(source: ErpGrid) {
+    return [source.wrapper, source.gridEl, source.grid, source.injector] as const
+  }
+
+  protected constructor(
     readonly wrapper: HTMLElement,
     readonly gridEl: HTMLElement,
     private readonly grid: Any,
@@ -351,7 +386,7 @@ export class ErpGrid {
     this.version++
   }
 
-  private schedule() {
+  protected schedule() {
     if (this.frame) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
@@ -741,6 +776,10 @@ export class ErpGrid {
    * 주문 메모 목록. 왼쪽 「메모」 탭과 같은 ERP 서비스(memoModel.list → POST /app/memos/list)를 쓴다.
    * 인증·주소는 ERP가 처리한다. 읽기만 한다.
    */
+  loadLogs(code: MemoCode, number: unknown, solution: unknown) {
+    return loadErpLogs(this.service("logHistorySVC"), code, number, solution)
+  }
+
   loadMemos(uniq: unknown, code: MemoCode = "uniq"): Promise<ErpMemo[]> {
     return loadErpMemos(this.injector,uniq,code)
   }
@@ -835,10 +874,12 @@ export class ErpGrid {
       current.has(e) && String(e.sol_no) === account.split(":")[0] && /^[1-9]\d*$/.test(String(e.uniq)))
   }
 
+  protected containsRow(row: ErpRow) { return this.grid.rows.includes(row) }
+
   private relatedAccess(row: ErpRow, kind: RelatedKind) {
     const info = this.service("userInfo")
     const permission = info?.permission?.[kind === "order" ? "order" : "online"]
-    if (!this.stillAttached() || !this.grid.rows.includes(row) || !info?.user?.sol_no ||
+    if (!this.stillAttached() || !this.containsRow(row) || !info?.user?.sol_no ||
         permission?.use_yn !== true || (row.entity.sol_no && row.entity.sol_no !== info.user.sol_no))
       throw new Error("조회 권한과 현재 계정을 확인해 주세요.")
     return info.user.sol_no + ":" + info.user.user_m_no
@@ -915,13 +956,15 @@ export class ErpGrid {
     return null
   }
 
+  protected editRows(): Record<string, unknown>[] { return this.grid.options.data }
+
   /** ERP 「주문 정보 저장」과 같은 호출. editedList는 PAYLOAD_KEYS 모양. */
   saveOrderEdits(editedList: Record<string, unknown>[]): Promise<void> {
     const why = this.orderEditUnsupported()
     if (why) return Promise.reject(new Error(why))
     if (this.isEditMode()) return Promise.reject(new Error("ERP 「주문 정보 수정」 중에는 저장하지 않습니다."))
     const solution = this.service("userInfo")?.user?.sol_no
-    const rows = this.grid.options.data
+    const rows = this.editRows()
     if (!this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") || this.grid.appScope.gridDataLoading ||
         !Array.isArray(rows) || editedList.some(item => {
           const found = rows.filter(e => String(e.uniq) === String(item.uniq))
@@ -978,7 +1021,8 @@ export class ErpGrid {
 
   /** 지금 ERP가 불러 둔 이 페이지의 주문(uniq → ERP 값). 표 행이 아니라 데이터 배열에서 읽어 막 불러온 값을 쓴다. */
   orderEntities(): Map<string, Record<string, unknown>> {
-    const data: Any[] = Array.isArray(this.grid.options.data) ? this.grid.options.data : []
+    const rows = this.editRows()
+    const data: Any[] = Array.isArray(rows) ? rows : []
     return new Map(data.filter((e) => e && e.uniq != null).map((e) => [String(e.uniq), e as Record<string, unknown>]))
   }
 

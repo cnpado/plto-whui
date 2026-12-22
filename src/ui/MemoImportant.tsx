@@ -8,7 +8,7 @@ import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
 
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 
-const DOT: Record<MemoLevel, string> = { pinned: "bg-danger", mention: "bg-memo-open", open: "bg-memo-open", done: "bg-subtle-foreground" }
+const DOT: Record<MemoLevel, string> = { pinned: "bg-danger", mention: "", open: "bg-memo-open", done: "bg-subtle-foreground" }
 const BADGE: Record<MemoLevel, string> = {
   pinned: "bg-danger-fill text-danger-fg", mention: "bg-memo-open-fill text-memo-open-fg",
   open: "bg-memo-open-fill text-memo-open-fg", done: "bg-muted text-muted-foreground",
@@ -16,16 +16,13 @@ const BADGE: Record<MemoLevel, string> = {
 
 /**
  * 메모 상태 점. 메모 창, 주문 상세, 주문·상품 표, 메모 버튼이 모두 이것만 쓴다.
- * 고정은 빨강, 진행 중은 주황, 태그는 주황 원 안의 @, 완료·확인함은 회색이다.
+ * 고정은 빨강, 진행 중은 주황, 태그는 속이 빈 주황 고리(점과 같은 크기), 완료·확인함은 회색이다.
  */
 export function MemoDot({ level, size = "sm", label, className }: { level: MemoLevel; size?: "sm" | "md"; label?: string; className?: string }) {
   const text = label ?? MEMO_LEVEL_LABEL[level]
-  if (level === "mention") return <span role="img" aria-label={text} title={text}
-    className={cn("flex size-4 shrink-0 items-center justify-center rounded-full bg-memo-open text-memo-open-foreground", className)}>
-    <AtSign className="size-3" strokeWidth={3}/>
-  </span>
   return <span role="img" aria-label={text} title={text}
-    className={cn("shrink-0 rounded-full", size === "md" ? "size-3" : "size-2", DOT[level], className)}/>
+    className={cn("shrink-0 rounded-full", size === "md" ? "size-3" : "size-2",
+      level === "mention" ? (size === "md" ? "border-[3px]" : "border-2") + " border-memo-open" : DOT[level], className)}/>
 }
 
 /** 상태 글자 배지. 색은 점과 같은 단계를 따른다. */

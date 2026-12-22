@@ -5,12 +5,16 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ShipmentReview } from "./ShipmentReview"
 import { workTabKey } from "@/bridge/erp-shell"
-import { installShipments, submitShipment, type OrderBatch } from "@/bridge/shipment"
+import { isDispatchAccount } from "./dispatch-mode"
+import { installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
 import { match, type Label, type Round } from "@/lib/shipment"
 import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
+import { parcels, shipmentPlan, type MemoJob } from "@/lib/split-shipment"
+import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 
-function Panel({ initial, warning, minimize, finish }: {
+function Panel({ initial, warning, minimize, finish, expected }: {
+  expected?: string[]
   initial?: OrderBatch; warning?: string; minimize: () => void; finish: () => void
 }) {
   const [batch, setBatch] = useState(initial)
@@ -18,7 +22,12 @@ function Panel({ initial, warning, minimize, finish }: {
   const [rounds,setRounds] = useState<Assessment[]>([])
   const [round,setRound] = useState<Round>()
   const [ids, setIds] = useState<string[]>([])
-  const [auto, setAuto] = useState(!!initial)
+  const [preferred,setPreferred] = useState<Record<string,string>>({})
+  const [notes,setNotes] = useState<MemoJob[]>([])
+  const [noteCount,setNoteCount] = useState(0)
+  const packages = parcels(results,ids,preferred)
+  const extras = ids.filter(Boolean).length - packages.size
+  const [auto, setAuto] = useState(!!initial && !expected)
   const [message, setMessage] = useState(warning)
   const [sent, setSent] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -33,6 +42,7 @@ function Panel({ initial, warning, minimize, finish }: {
   const logen = batch?.carrier === "로젠택배"
 
   function resetResults(keepRounds = false) {
+    setPreferred({})
     setIds([])
     setResults([])
     setRound(undefined)
@@ -52,16 +62,36 @@ function Panel({ initial, warning, minimize, finish }: {
   }
 
   async function send(order: OrderBatch, rows: Label[], choices: string[]) {
-    const pairs: [string,string][] = []
-    choices.forEach((id,i) => { if (id && !rows[i].problem) pairs.push([id, rows[i].tracking]) })
+    if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
+    const {pairs,splits} = shipmentPlan(order.carrier,rows,choices,preferred)
+    const jobs = await prepareNotes(order.account,splits)
     await submitShipment(order, pairs)
     setSent(pairs.length)
+    window.dispatchEvent(new Event("whui:shipment-submitted"))
+    setNoteCount(jobs.length)
+    if (jobs.length) setNotes(await finishNotes(order.account,jobs))
   }
 
-  async function compare(order: OrderBatch, rows: Label[], choices = match(order.groups, rows)) {
+  async function retryNotes() {
+    if (lock.current || !batch) return
+    lock.current=true
+    setBusy(true)
+    try {setNotes(await finishNotes(batch.account,notes))}
+    finally {lock.current=false;setBusy(false)}
+  }
+
+  async function compare(order: OrderBatch, rows: Label[], choices = match(order.groups, rows), added:number[] = []) {
+    if (added.length) {
+      const originalIds = choices.slice()
+      added.forEach(i=>{originalIds[i]=""})
+      const originals = parcels(rows,originalIds,{})
+      setPreferred(Object.fromEntries(added.map(i=>[choices[i],originals.get(choices[i])!.primary])))
+      setMessage("상품명이 다른 송장 "+added.length+"건을 분할 포장으로 연결했습니다. 접수 전에 상품과 대표 송장을 확인하세요.")
+    }
     setResults(rows)
     setIds(choices)
-    if (auto && choices.length === order.groups.length && choices.every(Boolean))
+    if (!expected && auto && choices.length === order.groups.length && choices.every(Boolean) &&
+        new Set(choices).size === choices.length)
       await send(order, rows, choices)
   }
 
@@ -77,7 +107,9 @@ function Panel({ initial, warning, minimize, finish }: {
         if (!account) throw Error("로그인 계정을 확인하세요.")
         const {groups, count, carrier, created} = prepareOrders(bytes, "detect")
         if (!carrier) throw Error("택배사를 확인하세요.")
-        setBatch({ name: file.name, groups, count, account, carrier, created })
+        const order = { name: file.name, groups, count, account, carrier, created, type: shipmentType() }
+        if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
+        setBatch(order)
         return
       }
       if (!logen) return compare(batch,readLabels(bytes))
@@ -86,7 +118,7 @@ function Panel({ initial, warning, minimize, finish }: {
       setRounds(list)
       if (chosen) {
         setRound(chosen.round)
-        await compare(batch,chosen.round.rows,chosen.ids)
+        await compare(batch,chosen.round.rows,chosen.ids,chosen.added)
       } else {
         setMessage("출력 시각이나 주문 내용만으로 차수를 확정하기 어렵습니다. 출력 내역을 확인하세요.")
       }
@@ -107,6 +139,13 @@ function Panel({ initial, warning, minimize, finish }: {
       {sent ? <div className="space-y-3 py-6 text-center" role="status">
         <CheckCircle2 className="mx-auto size-8 text-success-fg" />
         <h3 className="text-title font-semibold">배송정보 {sent}건을 접수했습니다</h3>
+        {!!noteCount && (busy ? <p>대표 송장 반영을 확인하고 추가 송장을 주문 메모에 기록하고 있습니다.</p>
+          : <p>분할 포장 메모 {noteCount-notes.length} / {noteCount}건 저장 확인</p>)}
+        {!!notes.length && !busy && <div className="space-y-2 rounded-md bg-warning-bg p-3 text-warning-fg">
+          <p>대표 송장 반영 또는 메모 저장을 확인하지 못했습니다.</p>
+          {notes.map(n=><p key={n.bundle}>대표 {n.primary} · 추가 {n.extras.join(", ")}</p>)}
+          <Button variant="outline" onClick={()=>void retryNotes()}>송장 재접수 없이 메모 다시 확인</Button>
+        </div>}
         <p>작업 관리 → 엑셀 작업에서 최종 성공 여부를 확인하세요.</p>
         {!!pending.length && <p className="text-warning-fg">미접수 묶음 {pending.length}건은 따로 처리하세요.</p>}
       </div> : <>
@@ -119,11 +158,11 @@ function Panel({ initial, warning, minimize, finish }: {
               <Button size="sm" variant="outline" disabled={busy} onClick={()=>resetResults()}>파일 변경</Button>
             </div>
             <div className="space-y-2">
-              {rounds.map(({round:item,ids:choices,delay},i)=>{
+              {rounds.map(({round:item,ids:choices,delay,added},i)=>{
                 const blocked = item.rows.filter(r=>r.problem).length
                 const exact = choices.filter(Boolean).length
                 return <Button key={i} variant="outline" disabled={busy} className="h-auto w-full justify-between gap-3 py-3 text-left"
-                  onClick={e=>{if (e.nativeEvent.isTrusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices)})}}>
+                  onClick={e=>{if (e.nativeEvent.isTrusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added)})}}>
                   <strong>{item.number}차</strong>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{item.file || "파일명 없음"}</span>
@@ -143,7 +182,7 @@ function Panel({ initial, warning, minimize, finish }: {
             <strong>{batch ? logen ? "로젠 하루치 출력완료 파일" : "CJ 파일접수 상세내역" : "플레이오토 CJ·로젠 주문 파일"}을 놓으세요</strong>
             <span className="text-muted-foreground">또는 클릭해서 엑셀 파일 선택 (.xlsx)</span>
           </Button>}
-          {batch && <label className="mt-4 flex items-center gap-2">
+          {batch && !expected && <label className="mt-4 flex items-center gap-2">
             <Checkbox aria-label="모든 묶음이 정확히 일치하면 바로 접수" checked={auto} disabled={busy} onCheckedChange={v => setAuto(v === true)} />
             모든 묶음이 정확히 일치하면 바로 접수
           </label>}
@@ -151,13 +190,20 @@ function Panel({ initial, warning, minimize, finish }: {
             ? "이름·전화번호·주소를 함께 비교합니다. 기존 송장은 덮어쓰지 않습니다."
             : "원본 주문 파일을 먼저 선택한 뒤 택배사 결과 파일을 불러오세요."}</p>
         </> : <ShipmentReview rows={results} pending={pending} byId={byId} ids={ids} round={round}
-          busy={busy} reset={()=>resetResults(logen)} change={(index,id)=>setIds(ids.map((v,i)=>i===index ? id : v))} />}
+          packages={packages} choosePrimary={(id,n)=>setPreferred(prev=>({...prev,[id]:n}))}
+          busy={busy} reset={()=>resetResults(logen)} change={(index,id)=>{
+            const current=packages.get(id)
+            if (current) setPreferred(prev=>({...prev,[id]:current.primary}))
+            setMessage("")
+            setIds(ids.map((v,i)=>i===index ? id : v))
+          }} />}
       </>}
     </div>
     <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
       {busy && <span role="status">처리 중…</span>}
       {!sent && batch && <Button variant="ghost" disabled={busy} className="text-muted-foreground" onClick={finish}>작업 지우기</Button>}
       <div className="mr-auto text-table text-muted-foreground" aria-live="polite">
+        {reviewing && extras>0 && <p className="text-info-fg">대표 송장만 접수하고 추가 송장 {extras}개는 주문 메모에 남깁니다.</p>}
         {reviewing && !!pending.length && <span>미연결 주문 {pending.length}건은 접수에서 제외됩니다.</span>}
         {reviewing && groups.length > available.length && <span> 기존 송장 {groups.length-available.length}건 제외</span>}
       </div>
@@ -166,6 +212,11 @@ function Panel({ initial, warning, minimize, finish }: {
         onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>송장 {selected.size}건 접수</Button>}
     </footer>
   </div>
+}
+
+function sameBundles(order:OrderBatch, expected:string[]) {
+  const ids = new Set(expected)
+  return ids.size === order.groups.length && order.groups.every(g => ids.has(g.id))
 }
 
 export function setupShipments(css: string) {
@@ -179,22 +230,39 @@ export function setupShipments(css: string) {
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)
   document.body.append(host)
-  const tasks: {initial?:OrderBatch; warning?:string; key:number; account:string|null}[] = []
+  const tasks: {initial?:OrderBatch; warning?:string; key:number; account:string|null; expected?:string[]}[] = []
+  const downloads: OrderBatch[] = []
   let seq = 0
   const root = createRoot(dialog)
-  function show(initial?:OrderBatch, warning?:string) {
+  function show(initial?:OrderBatch, warning?:string, expected?:string[]) {
     const account = workTabKey()
     if (tasks[0]?.account !== account) tasks.length = 0
-    if (initial || warning || !tasks.length) tasks.unshift({initial,warning,key:++seq,account})
+    if (expected) {
+      const index = tasks.findIndex(t => t.expected?.length === expected.length && expected.every(id=>t.expected?.includes(id)))
+      if (index >= 0) tasks.unshift(...tasks.splice(index,1))
+      else tasks.unshift({initial:downloads.find(b=>b.account===account && sameBundles(b,expected)),expected,key:++seq,account})
+    } else if (initial || warning || !tasks.length) tasks.unshift({initial,warning,key:++seq,account})
     root.render(<>{tasks.map((task,i)=><div hidden={i!==0} key={task.key}>
-      <Panel {...{initial:task.initial,warning:task.warning}} minimize={()=>dialog.close()} finish={()=>{
+      <Panel {...{initial:task.initial,warning:task.warning,expected:task.expected}} minimize={()=>dialog.close()} finish={()=>{
         tasks.splice(tasks.indexOf(task),1)
-        if (tasks.length) show()
-        else { dialog.close(); root.render(null) }
+        if (tasks.length && !task.expected) show()
+        else { dialog.close(); if (!tasks.length) root.render(null) }
       }} />
     </div>)}</>)
     if (!dialog.open) dialog.showModal()
   }
-  installShipments(show)
+  installShipments((batch,warning,manual)=>{
+    if (!manual || !batch) return show(batch,warning)
+    // 통합 화면에서는 사용자가 송장 등록을 누를 때까지 파일만 보관한다.
+    downloads.unshift(batch)
+    downloads.splice(8)
+    for (const t of [...tasks]) {
+      if (t.expected && sameBundles(batch,t.expected)) tasks.splice(tasks.indexOf(t),1)
+    }
+  },isDispatchAccount)
   window.addEventListener("whui:shipments",()=>show())
+  window.addEventListener("whui:dispatch-shipments",event=>{
+    const ids = (event as CustomEvent).detail
+    if (Array.isArray(ids) && ids.length && ids.every(id=>/^\d{16}$/.test(id))) show(undefined,undefined,ids)
+  })
 }

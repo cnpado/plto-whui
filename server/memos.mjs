@@ -422,15 +422,16 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
+    if (op === "list") return { deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
+      check(req.reason === undefined || req.reason === "hold")
       const memo = field(req.memo, 20), target = field(req.target, 30)
       check(/^[1-9]\d*$/.test(memo) && /^[1-9]\d*$/.test(target) && ["uniq","ol_shop_no","prod_no"].includes(req.code))
       check(typeof req.important === "boolean")
       const exists = !!db.prepare("SELECT memo FROM flags WHERE memo=?").get(memo)
       check(exists !== req.important, "메모 상태를 다시 확인해 주세요.")
-      if (req.important) db.prepare("INSERT INTO flags VALUES (?,?)").run(memo, JSON.stringify({ code:req.code, target, by, at:Date.now(), author:names[by] }))
+      if (req.important) db.prepare("INSERT INTO flags VALUES (?,?)").run(memo, JSON.stringify({ code:req.code, target, by, at:Date.now(), author:names[by], ...(req.reason ? { reason:req.reason } : {}) }))
       else db.prepare("DELETE FROM flags WHERE memo=?").run(memo)
       return { flags:flags() }
     }

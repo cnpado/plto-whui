@@ -6,9 +6,9 @@
  * - 가운데 확인·안내 팝업: SweetAlert v1(.sweet-alert) — 안내, 확인, 입력, 버튼 여러 개(.swalExtendButton) 모두 같은 틀.
  *   일부는 SweetAlert2(.swal2-popup).
  * - 작업 창: Bootstrap 모달(.modal). 주문수집·노출항목설정 등 모두 머리(.modal-header)·본문·바닥(.modal-footer) 구조.
- *   머리·바닥·버튼·창 테두리는 다시 꾸미고, 본문(창마다 다른 입력 양식)은 글꼴·입력칸 모양만 맞춘다.
+ *   머리·바닥·버튼·창 테두리는 다시 꾸미고, 본문은 기본 여백과 글꼴·입력칸 모양을 맞춘다.
  *
- * 요소·동작(버튼, 키보드, 닫힘 시각, 쌓임 위치)은 ERP 것을 그대로 쓰므로 맞춰 둘 코드가 없다.
+ * 버튼, 키보드, 닫힘 시각, 쌓임 위치는 ERP 동작을 유지하고 빠진 접근성 이름만 보완한다.
  * ERP가 새 알림·창을 더해도 같은 틀이면 그대로 적용된다. 새 화면 틀을 끄면(html[data-whui-shell] 없음) ERP 원래 모양으로 돌아간다.
  * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 면 단계(docs/design-tokens.md)를 따른다:
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
@@ -218,19 +218,57 @@ ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
 }
 
-/**
- * 작업 창(Bootstrap 모달). 머리·바닥·창 테두리·바닥 버튼은 다시 꾸미고, 본문은 글꼴·입력칸만 맞춘다
- * (본문 배치는 창마다 달라서 손대지 않는다).
- */
+// 원본에 이름이 없는 작업 창만 보완한다. 제목이 늦게 들어오는 경우 다음 화면 갱신에서 연결한다.
+const workModal = ".modal:not(.notice-modal-window)"
+let titleSeq = 0
+export function labelWorkModals() {
+  for (const modal of document.querySelectorAll(`${workModal}.in, ${workModal}.show, ${workModal}.modal-open`)) {
+    const header = modal.querySelector(".modal-header")
+    if (!header || header.closest(".modal") !== modal) continue
+    const title = header.querySelector<HTMLElement>(".modal-title, h1, h2, h3, h4, h5, h6")
+    if (title?.textContent?.trim() && !modal.hasAttribute("aria-label") && !modal.hasAttribute("aria-labelledby")) {
+      if (!title.id) title.id = `whui-modal-title-${++titleSeq}`
+      modal.setAttribute("aria-labelledby", title.id)
+    }
+    const close = header.querySelector(".close:not([aria-label],[aria-labelledby],[title])")
+    if (close && /^[×✕xX]?$/u.test(close.textContent?.trim() ?? "")) close.setAttribute("aria-label", "닫기")
+  }
+}
+
+/** 원본 작업 창의 외곽. 본문 스크롤과 입력 양식의 배치는 ERP가 관리한다. */
 function modalCss(sh: string): string {
+  const work = `${sh} ${workModal} .modal-content`
   const m = `${sh} .modal`
   const c = `${m} .modal-content`
   return `
 ${sh} .modal-backdrop { background-color: #000 !important; }
 ${sh} .modal-backdrop.in { opacity: 0.3 !important; }
+/* 작은 작업 창은 원래 폭을 유지하고, 좁은 화면에서도 양쪽에 16px을 남긴다. */
+${sh} ${workModal} > .modal-dialog {
+  box-sizing: border-box; min-width: 0 !important;
+  max-width: min(960px, calc(100% - 32px)) !important;
+  margin-inline: auto !important;
+}
 ${c} {
   border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
   box-shadow: ${C.elev3} !important; font-family: ${FONT} !important; color: ${C.fg};
+}
+/* 같은 창의 안쪽 양식만 장식을 벗긴다. 별도 .modal-dialog의 외곽은 유지한다. */
+${work} .modal-content.modal-style:not(.modal-dialog, .modal-dialog > .modal-content) {
+  border: 0 !important; box-shadow: none !important;
+}
+${work} .modal-header {
+  box-sizing: border-box; padding: 8px 12px 8px 20px !important;
+}
+${work} .modal-header .close {
+  width: 32px !important; height: 32px !important;
+}
+${work} .modal-header .close::before { inset: 8px; }
+${work} .modal-header .close:focus-visible { outline: 2px solid ${C.info}; outline-offset: 2px; }
+${work} > .modal-body:not(.no-padding):not([style*="padding"]) { padding: 20px !important; }
+/* 부분 수정 창은 안내와 전송 버튼이 한 행에 담겨 있다. */
+${work} .modal-footer > .row:has(.work-EditProd, .work-EditProdAll) {
+  flex: 1 1 100%; min-width: 0; margin-inline: 0;
 }
 ${c} .modal-header {
   display: flex !important; align-items: center; gap: 8px; min-height: 52px; padding: 12px 12px 12px 20px !important;

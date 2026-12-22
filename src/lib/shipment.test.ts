@@ -95,3 +95,11 @@ test("로젠 접수용 엑셀에 로젠택배와 선택한 송장만 쓴다",()=
   assert(xml.includes("로젠택배") && xml.includes(logen.운송장번호) && !xml.includes("CJ대한통운"))
   assert.throws(()=>uploadBytes([[order.묶음번호,logen.운송장번호]],"CJ대한통운"))
 })
+
+test("CJ에서 주소의 가운데점이 공백이 되어도 숫자 경계와 묶음의 유일성을 확인한다", () => {
+  const dotted = {...order, 주소:order.주소.replace("동, 아파트", "동·아파트")}
+  assert.deepEqual(match(bundles([dotted]), rows), [order.묶음번호])
+  assert.deepEqual(match(bundles([dotted, {...order, 묶음번호:"2234567890123456"}]), rows), [""])
+  assert.equal(address("서울 길 10·11"), address("서울 길 10 11"))
+  assert(address("서울 길 10·11") !== address("서울 길 1011"))
+})

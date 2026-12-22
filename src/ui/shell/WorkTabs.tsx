@@ -367,10 +367,11 @@ function MemoLauncherButton({ className, onOpen }: { className?: string; onOpen:
     <Button variant="ghost" size="sm" className={cn(className, "gap-2 px-2")} aria-expanded={memo.open} aria-label={["메모", memo.pinned && "중요 메모 있음", memo.count ? `확인 요청 ${memo.count}건` : memo.attention && "미완료 또는 연결 대기 있음"].filter(Boolean).join(", ")}
       onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
       <MessagesSquare className="size-4" />메모
-      {memo.pinned && <MemoDot level="pinned" label="중요 메모 있음"/>}
-      {memo.count > 0 && <span className="memo-mention-count flex h-4 items-center gap-1 rounded-full bg-memo-open pr-2 pl-1 text-caption text-memo-open-foreground tabular-nums"
-        title={`나에게 확인 요청 ${memo.count}건`}><AtSign className="size-3" strokeWidth={3}/>{memo.count}</span>}
-      {!memo.pinned && !memo.count && memo.attention && <MemoDot level="open" label="미완료 일반 메모 또는 주문 연결 대기"/>}
+      {/* 알림 자리는 하나다. 태그가 있으면 점 대신 @를 같은 색(중요 메모가 있으면 빨강)으로 보인다. */}
+      {memo.count > 0 ? <AtSign role="img" aria-label={`나에게 확인 요청 ${memo.count}건`} strokeWidth={3}
+        className={cn("memo-mention-count size-4", memo.pinned ? "text-danger" : "text-memo-open")}><title>{`나에게 확인 요청 ${memo.count}건`}</title></AtSign>
+        : memo.pinned ? <MemoDot level="pinned" label="중요 메모 있음"/>
+        : memo.attention && <MemoDot level="open" label="미완료 일반 메모 또는 주문 연결 대기"/>}
       {memo.alert && <WifiOff className="size-4 text-warning-fg" aria-label="메모 서버 연결 문제" />}
     </Button>
   )

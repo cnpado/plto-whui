@@ -1,7 +1,7 @@
 export type Row = Record<string, string>
 export type Carrier = "CJ대한통운" | "로젠택배"
 export type Recipient = { name: string; phone: string; address: string; product: string; shop?: string }
-export type Bundle = Recipient & { id: string; locked: boolean }
+export type Bundle = Recipient & { id: string; locked: boolean; products?: string[]; addOn?: string }
 export type Label = Recipient & { tracking: string; problem: string; sequence?: string }
 export type Round = { number: string; file: string; time: string; rows: Label[] }
 
@@ -20,7 +20,7 @@ const regions: Record<string, string> = {
   전북특별자치도: "전북", 전라남도: "전남",
 }
 export function address(s: string) {
-  return text(s).replace(/^\S+(?=\s)/, a => regions[a] ?? a)
+  return text(s).replace(/·/g, " ").replace(/^\S+(?=\s)/, a => regions[a] ?? a)
     .replace(/(\d)[\s(),]+(?=\d)/g, "$1|").replace(/[\s(),]/g, "")
 }
 
@@ -30,14 +30,19 @@ export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운") {
     const id = r.묶음번호?.trim()
     if (!/^\d{16}$/.test(id) || r.택배사?.trim() !== carrier)
       throw Error(carrier + " 양식의 택배사와 16자리 묶음번호를 확인하세요.")
-    const item = { id, name: r.수령자명, address: r.주소, phone: r.수령자휴대폰번호,
+    const item: Bundle = { id, name: r.수령자명, address: r.주소, phone: r.수령자휴대폰번호,
       shop: r.쇼핑몰, product: cleanProduct(carrier === "로젠택배" ? r.온라인상품명 : r["상품명+옵션"]), locked: !!r.운송장번호.trim() }
+    if (carrier === "로젠택배" && r.추가구매옵션?.trim()) item.addOn = r.추가구매옵션.trim()
     const group = groups.get(id)
     if (!group) groups.set(id, item)
     else {
       if (group.name !== item.name || group.phone !== item.phone || group.address !== item.address)
         throw Error("같은 묶음번호에 다른 배송지가 있습니다. 원본 주문을 확인하세요.")
       group.locked ||= item.locked
+      if (carrier === "로젠택배") {
+        group.products ??= [group.product]
+        group.products.push(item.product)
+      }
       group.product += " / " + item.product
     }
   }

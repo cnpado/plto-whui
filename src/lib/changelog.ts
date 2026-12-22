@@ -1,5 +1,60 @@
 export const changes = [
   {
+    "id": "order-product-log-panel",
+    "title": "주문·상품 수정 기록 조회",
+    "body": "주문 우측 패널에서 로그를 누르면 선택한 주문의 수정 내용과 작성자, 시각을 최신순으로 볼 수 있습니다. 온라인 상품과 SKU 상품은 표의 메모 버튼으로 우측 패널을 열고 로그를 선택하세요."
+  },
+  {
+    "id": "online-product-search-defaults",
+    "title": "쇼핑몰 상품 검색 범위 확대",
+    "body": "쇼핑몰 상품 관리에 처음 들어가거나 검색 조건을 초기화하면 기간과 검색 항목이 모두 전체로 설정됩니다."
+  },
+  {
+    "id": "shared-dialog-layout",
+    "title": "작업 창 크기와 닫기 버튼 개선",
+    "body": "공통 작업 창의 최대 너비를 960px로 조정하고 화면 양쪽에 여백을 뒀습니다. 겹친 테두리와 그림자를 없애고 닫기 버튼의 모양을 통일했습니다."
+  },
+  {
+    "id": "cj-address-middle-dot",
+    "title": "CJ 송장 자동 연결 오류 수정",
+    "body": "CJ 파일접수 상세내역에서 주소의 가운데점(·)이 공백으로 바뀌어도 이름과 전화번호, 주소가 일치하는 주문이 하나면 송장을 자동으로 연결합니다."
+  },
+  {
+    "id": "dispatch-search-templates",
+    "title": "통합 출고 관리 β",
+    "body": "통합 출고 관리에서 템플릿 그룹을 만들고 법인, 상품명, 옵션 등 검색 조건을 저장하세요. 중복 주문을 확인하고 주문을 선택하면 현재 상태에 맞는 보류·해제, 송장 등록, 운송장 전송 작업을 실행할 수 있습니다."
+  },
+  {
+    "id": "logen-split-parcels",
+    "title": "로젠택배 분할 포장 송장 등록",
+    "body": "로젠 결과 파일에서 박스별 상품을 비교하고 대표 송장을 선택하세요. 대표 송장 반영을 확인한 뒤 나머지 송장번호를 주문 메모에 남깁니다."
+  },
+  {
+    "id": "shipment-upload-screen",
+    "title": "출고대기 주문의 송장 등록 오류 수정",
+    "body": "출고관리에서 송장을 등록하면 출고 전 작업으로 접수됩니다. 배송관리에서 시작한 작업은 기존처럼 배송 정보에 반영됩니다."
+  },
+  {
+    "id": "overlay-scrollbars",
+    "title": "스크롤할 때도 화면 정렬 유지",
+    "body": "표와 메모, 메뉴에 스크롤바가 생겨도 내용이 밀리지 않습니다. 얇은 막대에 마우스를 올리면 드래그하기 쉽게 넓어집니다."
+  },
+  {
+    "id": "update-dialog",
+    "title": "업데이트 안내",
+    "body": "업데이트 후 플레이오토가 새로고침되면 이전에 확인한 버전 이후의 변경 사항을 한 번에 볼 수 있습니다."
+  },
+  {
+    "id": "hold-memo-auto-pin",
+    "title": "보류 사유 메모 자동 고정",
+    "body": "주문·출고 보류 사유를 중요 메모로 고정합니다. 출고 완료나 배송이 확인되면 해당 메모가 자동으로 완료됩니다."
+  },
+  {
+    "id": "memo-mention-ring",
+    "title": "멘션 표시 정리",
+    "body": "메모 버튼의 @에 마우스를 올리면 확인 요청 건수가 보입니다. 목록에서 나를 호출한 메모는 주황색 고리로 표시됩니다."
+  },
+  {
     "id": "release-signal-dashboard",
     "title": "업데이트 알림과 배포 현황",
     "body": "새 버전이 배포되면 직원 PC에서 다운로드를 시작하고 준비가 끝나면 업데이트를 알립니다. 관리자는 시스템 관리 → 배포 현황에서 서버와 각 브라우저의 실행 버전, 적용 대기 여부, 마지막 연결 시각을 확인할 수 있습니다."
@@ -20,3 +75,30 @@ export const changes = [
     "body": "전화 연동에서 회선별 연결 상태와 최근 신호를 확인할 수 있습니다. 통신이 끊기면 자동으로 재연결합니다. 로그인 오류가 표시되면 해당 전화기의 설정에서 로그인 정보를 교체해 주세요."
   }
 ] as const
+
+export function unreadChanges(seen: string | undefined) {
+  const index = changes.findIndex(change => change.id === seen)
+  return index < 0 ? changes : changes.slice(0, index)
+}
+
+export type ChangeState = { seen?: string; pending?: string }
+
+export function afterInstall(previous: ChangeState, version: string, firstInstall: boolean): ChangeState {
+  if (firstInstall || !unreadChanges(previous.seen).length) return { seen: changes[0]?.id }
+  return { ...previous, pending: version }
+}
+
+// 동시에 새로고침된 탭들이 같은 안내를 가져가지 않도록 읽기와 저장을 직렬화한다.
+export function createClaim(read: () => Promise<ChangeState>, save: (state: ChangeState) => Promise<void>) {
+  let queue = Promise.resolve()
+  return (version: string) => {
+    const result = queue.then(async () => {
+      const state = await read()
+      if (state.pending !== version) return null
+      await save({ seen: changes[0]?.id })
+      return { version, seen: state.seen }
+    })
+    queue = result.then(() => {}, () => {})
+    return result
+  }
+}
