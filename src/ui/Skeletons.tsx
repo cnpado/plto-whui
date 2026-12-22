@@ -19,7 +19,7 @@ function Ctl({ w, className }: { w?: number; className?: string }) {
 }
 
 /** 머리말 자리표시. 제목과 ☰는 진짜로 그린다(화면을 바꾸자마자 제목이 바뀌어 보이게). */
-export function HeaderSkeleton({ title, tabs = false }: { title: string; tabs?: boolean }) {
+export function HeaderSkeleton({ title, tabs = false, statuses = false }: { title: string; tabs?: boolean; statuses?: boolean }) {
   return (
     <div className="bg-background text-foreground" aria-busy="true">
       <div className="flex h-12 items-center justify-between gap-4 px-5">
@@ -28,6 +28,7 @@ export function HeaderSkeleton({ title, tabs = false }: { title: string; tabs?: 
             <Menu className="size-5" />
           </Button>
           <h1 className="text-title font-semibold whitespace-nowrap">{title}</h1>
+          {tabs && Array.from({ length: 4 }, (_, i) => <Bar key={i} w={80} className="h-7 rounded-md" />)}
         </div>
         <div className="flex items-center gap-2">
           <Ctl w={88} />
@@ -54,11 +55,11 @@ export function HeaderSkeleton({ title, tabs = false }: { title: string; tabs?: 
         </div>
       </div>
       <div className="mt-4 h-px bg-border" />
-      {/* 구분선 아래 줄은 최상위 유형 탭이 있는 화면에만 있다(PageHeader와 같게). */}
-      {tabs && (
-        <div className="my-3 flex items-center gap-1 px-5">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Bar key={i} w={82} className="h-7 rounded-md" />
+      {/* 구분선 아래는 상태 줄(PageHeader와 같게). 작업 화면에는 없다. */}
+      {statuses && (
+        <div className="my-3 flex items-center gap-1 px-5 [@media(height<800px)]:my-1">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Bar key={i} w={88} className="h-7 rounded-md" />
           ))}
         </div>
       )}

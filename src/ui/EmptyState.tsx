@@ -28,8 +28,11 @@ export function EmptyState({ search, loading, subject = "주문이" }: { search:
       if (period) conditions.push(period)
     }
     // 첫 상태 탭(「전체」, 결제완료 화면의 「결제완료」)은 화면 전체라 조건으로 치지 않는다. 이름 뒤에 붙은 건수는 지운다.
-    const state = s.states.slice(1).find((t) => t.active)
-    const stateName = state?.label.replace(/\s*[\d,]+$/, "").trim()
+    // 판매 상태는 여럿을 고르고 첫 상태도 조건이므로 고른 것을 모두 보인다.
+    const picked = search.isOnlineProductList
+      ? s.states.filter((t) => t.active && !/^전체/.test(t.label))
+      : s.states.slice(1).filter((t) => t.active).slice(0, 1)
+    const stateName = picked.map((t) => t.label.replace(/\s*[\d,]+$/, "").trim()).join(", ")
     if (stateName) conditions.push(`상태 ${stateName}`)
     if (s.hasWord && s.form.search_word.trim()) {
       const key = s.keyItems.find((o) => o.value === s.form.search_key)?.label

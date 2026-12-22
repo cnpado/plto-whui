@@ -718,7 +718,7 @@ function Frame() {
     <div className="flex h-full flex-col bg-canvas">
       {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>
         {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
-      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} tabs={f.state in TYPE_TAB_STATES} />)}
+      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} tabs={f.state in TYPE_TAB_STATES} statuses={!dispatch && f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
         {tables.map(item => (
           <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>
