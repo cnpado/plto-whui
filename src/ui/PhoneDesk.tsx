@@ -4,7 +4,7 @@ import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Checkbox} from "@/components/ui/checkbox"
 import {ListButton} from "@/components/ui/list-button"
-import {canDismiss,checkAccount,connectOrder,lookup,recentNotes,type Incoming} from "@/bridge/consultation"
+import {canDismiss,checkAccount,connectOrder,lookup,recentHistory,recentNotes,type Incoming} from "@/bridge/consultation"
 import {request,saveMessage,type Feed,type Order,type Session} from "@/bridge/team-memos"
 import {loadErpMemos} from "@/bridge/erp-grid"
 import {injector} from "@/bridge/erp-shell"
@@ -134,6 +134,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
   const seq=useRef(0)
   const lock=useRef(false)
   const recent=recentNotes(feed.notes,call.phone)
+  const past=recentHistory(feed.notes,call.phone)
   const ended=call.kind==="end"
   const [historical]=useState(ended)
   const duration=Math.max(0,Math.floor(((ended?call.at:now)-(call.connected??call.started))/1000))
@@ -181,7 +182,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           throw Error("주문이 변경됐습니다. 다시 선택하세요.")
       }
       const note=await saveMessage(session,feed.me,target?"reply":"create",target?
-        {text,id:target.id,version:target.version}:{text,name:name.trim()||value(selected?.order_name)||"전화 상담",phone:call.phone,compare:auto,auto},active)
+        {text,source:"phone",id:target.id,version:target.version}:{text,source:"phone",name:name.trim()||value(selected?.order_name)||"전화 상담",phone:call.phone,compare:auto,auto},active)
       created=true;mark(true)
       if(selected) await connectOrder(session,note,selected)
       refresh();finish(true);type("");dirty.current=false
@@ -201,6 +202,21 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       <Button variant="ghost" size="icon-sm" aria-label="상담 닫기" disabled={busy} onClick={dismiss}><X/></Button>
     </div>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      {(!!recent.length || !!past.length) && <section aria-label="같은 번호의 최근 메모" className="space-y-1 text-table">
+        <p className="text-label text-muted-foreground">같은 번호의 최근 메모</p>
+        {recent.map(n=><ListButton key={n.id} className="block w-full whitespace-normal" disabled={disabled} aria-pressed={reply===n.id}
+          onClick={()=>{setReply(reply===n.id?"":n.id);choose(undefined);toggle(false)}}>
+          <span className="block truncate text-label text-muted-foreground">{stamp(n.updated)} · {n.name || n.messages.at(-1)?.author} · {reply===n.id?"답글 선택됨":"답글 쓰기"}</span>
+          <span className="line-clamp-2">{n.messages.at(-1)?.text}</span>
+        </ListButton>)}
+        {!!past.length && <details className="text-muted-foreground">
+          <summary className="cursor-pointer py-1">주문 연결·완료 이력 {past.length}건</summary>
+          {past.map(n=><div key={n.id} className="border-t py-2">
+            <span className="text-label">{stamp(n.updated)} · {n.link?"주문 "+n.link.number:n.pending?"접수 확인 필요":"완료됨"}</span>
+            <p className="line-clamp-2">{n.messages.at(-1)?.text}</p>
+          </div>)}
+        </details>}
+      </section>}
       <div className="flex items-center justify-between">
         <strong>관련 주문 {result?.orders.length??""}</strong>
         <Button variant="ghost" size="xs" disabled={disabled} onClick={()=>{
@@ -232,13 +248,6 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
             onClick={()=>{choose(selected===o?undefined:o);setReply("");toggle(false)}}>{selected===o?"주문 연결 해제":"이 주문에 메모"}</Button>
         </div>}
       </div>)}
-      {!!recent.length && <div className="text-table text-muted-foreground">
-        <p className="mb-1 text-label">최근 상담</p>
-        {recent.map(n=><ListButton key={n.id} className="w-full" disabled={disabled} aria-pressed={reply===n.id}
-          onClick={()=>{setReply(reply===n.id?"":n.id);choose(undefined);toggle(false)}}>
-          <span className="truncate">{stamp(n.updated)} · {n.messages.at(-1)?.text}</span>
-        </ListButton>)}
-      </div>}
       {!reply && !selected && !stored && <>
         <Input aria-label="상담 이름" disabled={busy} placeholder="이름 또는 거래처 (선택)" maxLength={60} value={name} onChange={e=>rename(e.target.value)}/>
         {call.phone && <label className="flex items-center gap-2 text-table">
@@ -250,7 +259,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       {problem && <p role="alert" className="text-danger-fg">{problem}</p>}
       {saved?<p role="status">{selected?"주문 메모를 접수했습니다.":reply?"상담에 답글을 남겼습니다.":"메모를 저장했습니다."}</p>:!stored && <>
         <div className="flex items-center justify-between gap-2 text-table">
-          <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":"일반 메모"}</span>
+          <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>
           {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
         </div>
         <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}/>

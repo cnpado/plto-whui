@@ -53,6 +53,7 @@ import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
+import { syncDetailDialogs } from "./detail-dialog"
 import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
@@ -1136,7 +1137,13 @@ function scheduleEvaluate(now = false) {
       diag(`틀 오류 ${String(e)}`)
       console.warn("[whui] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
     }
-    if (html.hasAttribute("data-whui-shell")) labelWorkModals()
+    try {
+      const enabled = html.getAttribute("data-whui-shell") === "on"
+      if (enabled) labelWorkModals()
+      syncDetailDialogs(enabled, shadowParts)
+    } catch (e) {
+      diag(`상세 창 연결 오류 ${String(e)}`)
+    }
     try {
       evaluateFrame()
     } catch (e) {

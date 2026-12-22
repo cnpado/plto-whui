@@ -10,6 +10,23 @@ import { createStore, start } from "./memos.mjs"
 const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
 
+test("전화 상담 출처는 저장과 답글, 주문 접수 완료 후에도 유지된다",t=>{
+  const store=createStore(":memory:",users)
+  t.after(()=>store.close())
+  const call=(op,data={})=>store.handle("1:1","alice",{op,...data})
+  const payload={text:"상담",name:"고객",phone:"01000000000"}
+  assert.equal(call("create",{...payload,source:"phone"}).source,"phone")
+  const n=call("create",payload)
+  assert.equal(n.source,undefined)
+  const reply=call("reply",{id:n.id,version:n.version,text:"후속 상담",source:"phone"})
+  assert.equal(reply.source,"phone")
+  const pending=call("claim",{id:n.id,version:reply.version,uniq:"12",number:"A1"})
+  assert.equal(pending.link,undefined)
+  const done=call("finish",{id:n.id,version:pending.version,uniq:"12"})
+  assert.equal(done.link.number,"A1")
+  assert.equal(call("list").notes.find(x=>x.id===n.id).source,"phone")
+})
+
 test("서버 PC에서만 관리자 지정, 사내 계정 자동 연결과 재시작 후 즉시 해제", t => {
   const db = join(mkdtempSync(join(tmpdir(),"memo-role-")),"db.sqlite")
   let store = createStore(db,{},undefined,"1")

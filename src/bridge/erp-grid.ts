@@ -1123,14 +1123,8 @@ export class ErpGrid {
       // ERP의 sortChanged가 다중 정렬에 쓰는 형식이다. 페이지 이동도 같은 서버 정렬을 사용한다.
       if (!isDefault(getSorted())) return requestWillAction.call(this, data)
       data.orderby = DEFAULT_ORDER_SORT.map((key) => ({ key, sort: "desc" }))
-      const params = requestWillAction.call(this, data)
-      // ERP가 검색 폼을 합친 뒤 묶음 단위 페이징을 끈다. 묶음 단위면 서로 다른 시각의 행도 함께 내려온다.
-      if (orderListApi && Number(params?.bundle_yn) === 1) {
-        params.bundle_yn = 0
-        const query = scope.$parent?.pageData?.[parent || "domestic"]
-        if (isDefaultOrderSort(query?.orderby)) query.bundle_yn = 0
-      }
-      return params
+      // 페이지 경계에서 합포장이 갈라지지 않도록 ERP의 묶음 단위 조회 설정을 유지한다.
+      return requestWillAction.call(this, data)
     }
 
     request.requestWillAction = applyRequestSort
@@ -1141,8 +1135,7 @@ export class ErpGrid {
       if (methods.reloadData === reloadWithDefault) methods.reloadData = reloadData
       if (request.requestWillAction === applyRequestSort) request.requestWillAction = requestWillAction
     }
-    if (!isDefault(getSorted()) || !isDefaultOrderSort(this.orderQuery?.orderby) ||
-        (orderListApi && Number(this.orderQuery?.bundle_yn) === 1)) {
+    if (!isDefault(getSorted()) || !isDefaultOrderSort(this.orderQuery?.orderby)) {
       this.apply(() => methods.reloadData(undefined, true, true))
     }
   }
@@ -1185,7 +1178,7 @@ export class ErpGrid {
         for (const item of help) {
           for (const node of item.childNodes) {
             if (node.nodeType === Node.TEXT_NODE && node.nodeValue?.includes("(기본값:")) {
-              node.nodeValue = node.nodeValue.replace(/\(기본값:[^)]*\)/, "(기본값: 주문 수집 시각 최신순 → 같은 시각이면 주문 시각 최신순)")
+              node.nodeValue = node.nodeValue.replace(/\(기본값:[^)]*\)/, "(기본값: 묶음별 최근 수집 시각 최신순 → 같은 시각이면 주문 시각 최신순)")
             }
           }
         }

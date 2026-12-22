@@ -1,6 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {exactOrders,recentNotes,canDismiss} from "./consultation"
+import {exactOrders,recentHistory,recentNotes,canDismiss} from "./consultation"
 import type {Note} from "./team-memos"
 test("담당 회사의 주문자·수령자 번호 전체 일치만 조회하고 주문별로 중복 제거",()=>{
   const row={sol_no:1,uniq:10,shop_ord_no:"AB",order_tel:"010-0000-0001"}
@@ -14,6 +14,8 @@ test("동일 번호의 미연결 상담만 표시하고 작성 중인 내용과 
   const notes=[{phone:"1"},{phone:"1",link:{}},{phone:"1",pending:{}},{phone:"2"},{phone:"1",completed:{}}] as Note[]
   assert.deepEqual(recentNotes(notes,"1"),[notes[0]])
   assert.deepEqual(recentNotes(notes,""),[])
+  assert.deepEqual(recentHistory(notes,"1"),[notes[1],notes[2],notes[4]])
+  assert.deepEqual(recentHistory(notes,""),[])
   assert.deepEqual([canDismiss("",false,false,""),canDismiss("작성",false,false,""),canDismiss("",true,false,""),
     canDismiss("",false,true,""),canDismiss("",false,false,"실패")],[true,false,false,false,false])
 })

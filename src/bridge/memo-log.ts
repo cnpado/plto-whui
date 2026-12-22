@@ -108,9 +108,14 @@ export function memoThread(logs:LogMemo[], log:LogMemo) {
   return items.sort((a,b) => a.time - b.time || a.id.localeCompare(b.id))
 }
 
-export type MemoTab = "일반" | "주문" | "상품"
+export type MemoTab = "일반" | "전화상담" | "주문" | "상품"
+
+export function consultationReceipt(note?:Note) {
+  return note?.source==="phone" ? note.link : undefined
+}
 
 export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
+  if (note?.source==="phone" && !note.link) return "전화상담"
   if (log?.kind === "상품") return "상품"
   return log?.kind === "주문" || note?.link || note?.pending || note?.auto ? "주문" : "일반"
 }
@@ -121,7 +126,7 @@ export function memoHighlights(entries:TimelineEntry[]) {
   for (const entry of entries) {
     const {note} = entry
     if (memoTab(entry)==="일반" && !note?.completed) generalCount++
-    if (note && !note.link && (note.auto || note.pending)) waiting++
+    if (note && note.source!=="phone" && !note.link && (note.auto || note.pending)) waiting++
   }
   return {generalCount,waiting}
 }

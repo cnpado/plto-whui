@@ -30,21 +30,16 @@ export function groupOrders<T extends { entity: Record<string, unknown> }>(rows:
   return { groups, ordered }
 }
 
+/** 묶음 단위로 내려온 결과도 최신 행부터 모아 각 묶음의 가장 늦은 수집 시각을 기준으로 삼는다. */
+export function latestOrderGroups<T extends { entity: Record<string, unknown> }>(rows: readonly T[]) {
+  const byTime = (a: T, b: T, key: "wdate" | "ord_time") =>
+    String(b.entity[key] ?? "").localeCompare(String(a.entity[key] ?? ""))
+  return groupOrders([...rows].sort((a, b) => byTime(a, b, "wdate") || byTime(a, b, "ord_time")))
+}
+
 export function visibleOrders<T extends { entity: Record<string, unknown> }>(
-  ordered: T[][], collapsed: Set<string>, serverRows?: T[],
+  ordered: T[][], collapsed: Set<string>,
 ) {
-  // 최신순에서는 떨어진 합포장 행을 옮기지 않고, 접을 때만 첫 행 이후를 숨긴다.
-  if (serverRows) {
-    if (!collapsed.size) return serverRows
-    const seen = new Set<string>()
-    return serverRows.filter(row => {
-      const id = String(row.entity.bundle_no ?? "")
-      if (!collapsed.has(id)) return true
-      if (seen.has(id)) return false
-      seen.add(id)
-      return true
-    })
-  }
   return ordered.flatMap(group => group.length === 1 || !collapsed.has(String(group[0].entity.bundle_no)) ? group : [group[0]])
 }
 

@@ -3,7 +3,7 @@ import { productTree, visibleProducts } from "@/bridge/product-tree"
 import { ProductToggle } from "./ProductBranch"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
-import { expandableBundles, groupOrders, visibleOrders } from "@/bridge/bundle-products"
+import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
@@ -27,6 +27,7 @@ import { EmptyState } from "./EmptyState"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
+import { watchDetailOpen } from "@/bridge/detail-target"
 import { rowActions, ProductMemo } from "./RowActions"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoDot } from "./MemoImportant"
@@ -489,8 +490,10 @@ export function OrderTable({
   const field = String((productQuery ?? query)?.search_key ?? "")
   const exact = (productQuery ?? query)?.search_type === "exact"
   const keepTimeOrder = isDefaultOrderSort(query?.orderby)
-  const grouped = useMemo(() => grid.isOrderList ? groupOrders(snap.rows, keepTimeOrder ? "" : word, field, exact) : null,
-    [grid, snap.rows, word, field, exact, keepTimeOrder])
+  const grouped = useMemo(() => {
+    if (!grid.isOrderList) return null
+    return keepTimeOrder ? latestOrderGroups(snap.rows) : groupOrders(snap.rows, word, field, exact)
+  }, [grid, snap.rows, word, field, exact, keepTimeOrder])
   const products = useMemo(() => productQuery ? productTree(snap.rows, word, field, exact) : null,
     [snap.rows, productQuery, word, field, exact])
   const hasTree = !!products?.ids.length
@@ -498,7 +501,7 @@ export function OrderTable({
   const memoFlags = useMemoFlags()
   const displayRows = useMemo(() => {
     if (!memoSort) return products ? visibleProducts(products, collapsedGroups) : grouped
-      ? visibleOrders(grouped.ordered, collapsedGroups, keepTimeOrder ? snap.rows : undefined)
+      ? visibleOrders(grouped.ordered, collapsedGroups)
       : snap.rows
     const code = grid.isOrderList ? "uniq" : grid.skuProduct ? "prod_no" : "ol_shop_no"
     const rank = (row: ErpRow) => {
@@ -509,7 +512,7 @@ export function OrderTable({
       ordered: sortGroups(segments(products.ordered, r => products.branches.get(r.uid)?.id), rank).flat() }, collapsedGroups)
     if (grouped) return visibleOrders(sortGroups(grouped.ordered, rank), collapsedGroups)
     return sortGroups(snap.rows.map(r => [r]), rank).flat()
-  }, [products, grouped, collapsedGroups, snap.rows, keepTimeOrder, memoSort, memoFlags, grid])
+  }, [products, grouped, collapsedGroups, snap.rows, memoSort, memoFlags, grid])
   const requests = useRef(new Map<string, symbol>())
   const resultKey = useMemo(() => ({}), [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
   const previousResult = useRef(resultKey)
@@ -706,11 +709,13 @@ export function OrderTable({
   const rows = table.getRowModel().rows
   const settings = useTableSettings()
   // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선. 링크 해제(주문분할) 버튼은 묶음에 하나.
-  const bundleLinks = useMemo(() => {
-    const out: (BundlePos | null)[] = []
+  const { bundleLinks, orderStripes } = useMemo(() => {
+    const bundleLinks: (BundlePos | null)[] = []
+    const orderStripes: boolean[] = []
+    let alternate = false
     const no = (i: number) => {
       const v = rows[i]?.original.entity.bundle_no
-      return v == null || v === "" ? null : String(v)
+      return v == null || v === "" || String(v) === "0" ? null : String(v)
     }
     for (let i = 0; i < rows.length; ) {
       const b = no(i)
@@ -718,11 +723,13 @@ export function OrderTable({
       while (b !== null && end < rows.length && no(end) === b) end++
       const size = end - i
       for (let k = 0; k < size; k++) {
-        out.push(size < 2 ? null : { part: k === 0 ? "head" : k === size - 1 ? "last" : "child", index: k, size })
+        orderStripes.push(alternate)
+        bundleLinks.push(size < 2 ? null : { part: k === 0 ? "head" : k === size - 1 ? "last" : "child", index: k, size })
       }
+      alternate = !alternate
       i = end
     }
-    return out
+    return { bundleLinks, orderStripes }
   }, [rows])
   const bundleIds = useMemo(
     () => {
@@ -1005,7 +1012,10 @@ export function OrderTable({
       }
       if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
         const action = grid.templateButton(row, "widget", "수정") ?? grid.templateButton(row, "widget", "상세")
-        if (action && !action.disabled) return action.click(new MouseEvent("click"))
+        if (action && !action.disabled) {
+          if (product) watchDetailOpen(grid, row, true)
+          return action.click(new MouseEvent("click"))
+        }
       }
       noticeRef.current = scrollRef.current?.querySelector(cellSel(f)) ?? null
       setNotice({ text: "이 열은 직접 수정할 수 없습니다.", key: `${f.uid}|${f.col}|${Date.now()}` })
@@ -1206,7 +1216,7 @@ export function OrderTable({
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
               const alternate = grid.isOrderList
-                ? /bundle-even/.test(erpRow.entity._uiGridData?.uiGridClass ?? "")
+                ? orderStripes[vi.index]
                 : products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]

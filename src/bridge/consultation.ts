@@ -16,6 +16,11 @@ export function exactOrders(rows:Order[],account:string,value:string,manual=fals
   })
 }
 
+export function recentHistory(notes:Note[],phone:string) {
+  return notes.filter(n=>phone && n.phone===phone && (n.link || n.pending || n.completed))
+    .sort((a,b)=>b.updated-a.updated).slice(0,3)
+}
+
 export function recentNotes(notes:Note[],phone:string) {
   return notes.filter(n=>phone && n.phone===phone && !n.link && !n.pending && !n.completed)
     .sort((a,b)=>b.updated-a.updated).slice(0,3)

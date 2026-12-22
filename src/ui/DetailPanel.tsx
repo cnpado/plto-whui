@@ -347,6 +347,10 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
   </section>
 }
 
+// 같은 행의 메모가 오른쪽 패널과 상세 창에 동시에 열려 있을 때 조회만 갱신한다.
+// 편집 중인 초안과 작업 상태는 각 화면에 둔다.
+const memoUpdates = new Set<(key: string) => void>()
+
 function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update }: MemoProps & {
   entry?: MemoDraft
   update: (value: MemoDraft) => void
@@ -358,6 +362,12 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
   const sig = `${String(uniq)}:${String(row.entity.memo_yn)}:${String(row.entity.memo_complete_yn)}`
   const [state, setState] = useState<MemoState>({ status: "idle" })
   const [nonce, setNonce] = useState(0)
+  const targetKey = JSON.stringify([row.entity.sol_no, code, String(uniq)])
+  useEffect(() => {
+    const refresh = (key: string) => { if (key === targetKey) setNonce(n => n + 1) }
+    memoUpdates.add(refresh)
+    return () => { memoUpdates.delete(refresh) }
+  }, [targetKey])
   const [action, setAction] = useState<{memo:ErpMemo; change:MemoChange}>()
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState("")
@@ -381,7 +391,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
       await grid.changeMemo(code,uniq,memo,change,()=>mounted.current && row.entity[code] === uniq)
       if (change.type === "toggle" && memo.status !== "완료") await clearAfterComplete(latestFlags.current, memo, code, uniq)
       setAction(undefined)
-      setNonce(n=>n+1)
+      for (const refresh of memoUpdates) refresh(targetKey)
     } catch (err) {
       setFailure(err instanceof Error ? err.message : "메모 변경에 실패했습니다. 새로고침 후 확인해 주세요.")
     } finally {
@@ -434,6 +444,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택해 주세요.")
       }
       await grid.addMemo(uniq, draft, code)
+      for (const refresh of memoUpdates) refresh(targetKey)
       update({ text: "", posting: important })
       if (important) {
         // 등록 결과에 메모 번호가 없어 다시 읽고 방금 쓴 메모를 찾는다.
@@ -446,7 +457,6 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           update({ text: "" })
         } catch { update({ text: "", error: "메모는 등록했지만 중요 표시를 하지 못했습니다. 메모에서 깃발을 눌러 주세요." }) }
       }
-      setNonce(n => n + 1)
     } catch (e) {
       update({ text: draft, important, error: e instanceof Error ? e.message : String(e) })
     }
