@@ -20,13 +20,19 @@ const C = {
   background: "#fff",
   fg: "#18181b",
   muted: "#71717a",
+  subtle: "#a1a1aa",
+  /** app.css --neutral-fg */
   text: "#52525b",
   border: "#e4e4e7",
   input: "#d4d4d8",
   field: "#f4f4f5",
   fieldHover: "#e4e4e7",
   accent: "#f4f4f5",
+  /** 버튼 ring-ring/30, 입력칸 ring-ring/20 (components/ui) */
   ring: "rgb(59 130 246 / 0.3)",
+  fieldRing: "rgb(59 130 246 / 0.2)",
+  /** 주 버튼 hover:bg-primary/90 */
+  primaryHover: "rgb(24 24 27 / 0.9)",
   overlay: "rgb(0 0 0 / 0.3)",
   /** app.css --elev-2 / --elev-3와 같은 값 */
   elev2: "0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16)",
@@ -42,6 +48,9 @@ const C = {
   infoLine: "#bfdbfe",
 }
 export { C as nativeColors }
+
+/** 모서리: 창·상자, 입력칸·버튼, 태그 (app.css --radius-lg·md·sm) */
+const R = { surface: "8px", control: "6px", tag: "4px" }
 
 /** lucide 아이콘을 CSS mask로 쓴다(색은 background-color). */
 function icon(body: string): string {
@@ -61,13 +70,13 @@ const mask = (url: string) => `-webkit-mask: ${url} center / contain no-repeat; 
 
 /** 버튼 공통 모양(button.tsx default 크기). */
 const BUTTON_FACE = `
-  border-radius: 6px !important; font: 500 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
+  border-radius: ${R.control} !important; font: 500 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
   box-shadow: none !important; text-shadow: none !important; outline: none !important; cursor: pointer;`
 const BTN = `${BUTTON_FACE} height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;`
-const PRIMARY = `background: ${C.fg} !important; color: #fff !important; border: 1px solid ${C.fg} !important;`
-const OUTLINE = `background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important;`
-const FIELD = `background-color: ${C.field} !important; border: 1px solid transparent !important; border-radius: 6px !important;
-  box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important;`
+const PRIMARY = `background: ${C.fg} !important; color: ${C.background} !important; border: 1px solid ${C.fg} !important;`
+const OUTLINE = `background: ${C.background} !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important;`
+const FIELD = `background-color: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
+  box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
   return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${detailModalCss(sh)}`
@@ -77,9 +86,11 @@ export function overlayCss(sh: string): string {
 function nativeControlsCss(sh: string) {
   const scope = `${sh} :is([ui-view^="main."], .modal-body, #whui-frame > [slot])`
   // 원본이 배경 그림을 직접 넣은 버튼(상세페이지 만들기)은 글자도 흰색이라 배경을 바꾸지 않는다.
-  const button = `${scope} :is(button.btn, a.btn, input.btn, button.label, .grid-pagination-button):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *,[style*="background: url"])`
+  const button = `${scope} :is(button.btn, a.btn, input.btn, span.defalut-btn, button.label, .grid-pagination-button):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *,[style*="background: url"])`
   const primary = `${button}:is(.btn-primary,.btn-success,.btn-info,.a-btn-black,.current-page,[ng-click^="inqConfirm"])`
   const field = `${scope} :is(input.form-control,textarea.form-control,select.form-control,.select2-selection--single):not(.select2-hidden-accessible,[type=checkbox],[type=radio],[type=file],[type=color],[contenteditable] *)`
+  const shown = ":not(.ng-hide,.hide)"
+  const required = `th:has(> .ast${shown}), th:has(> .fa-asterisk${shown}), th div:has(> .fa-asterisk${shown})`
   const tabs = `${scope} .a-content-nav-tabs > li:not(.text)`
   return `
 ${button} { ${BUTTON_FACE} ${OUTLINE} }
@@ -87,19 +98,26 @@ ${button}:hover { background: ${C.accent} !important; }
 ${button}:is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button) { font-size: 12px !important; line-height: 16px !important; }
 ${button}:is(.btn-danger,.a-btn-red,.btn-delete) { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
 ${primary} { ${PRIMARY} }
-${primary}:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${primary}:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${button}:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${button}:is(:disabled,.disabled,[aria-disabled=true]) { opacity: .5 !important; cursor: not-allowed; }
 ${field} { ${FIELD} }
 ${field}:hover { background-color: ${C.fieldHover} !important; }
-${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.fieldRing} !important; }
 ${field}:is(.ng-invalid.ng-dirty,[aria-invalid=true]) { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
-${field}:disabled { opacity: .55 !important; }
+${field}:disabled { opacity: .5 !important; }
+${field}::placeholder, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.subtle} !important; opacity: 1 !important; }
+/* 필수 항목: 앞의 별표 대신 이름 뒤에 빨간 점을 둔다. 표시 여부(ng-show)는 원본 별표를 따른다. */
+${scope} th > .ast, ${scope} :is(th,th div) > .fa-asterisk { display: none !important; }
+${scope} :is(${required})::after {
+  content: ""; content: "" / "필수"; display: inline-block; width: 4px; height: 4px; margin-left: 4px;
+  border-radius: 50%; background: ${C.danger}; vertical-align: middle;
+}
 ${scope} input:is([type=radio],[type=checkbox]) { accent-color: ${C.fg}; }
 ${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
   border-radius: 5px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
-${tabs}.active > a { color: ${C.fg} !important; background: white !important; font-weight: 600 !important; box-shadow: 0 0 0 1px ${C.border} !important; }
+${tabs}.active > a { color: ${C.fg} !important; background: ${C.background} !important; font-weight: 600 !important; box-shadow: 0 0 0 1px ${C.border} !important; }
 ${tabs} > a span { color: ${C.muted} !important; }
 `
 }
@@ -113,7 +131,7 @@ ${n} { width: 360px !important; right: 20px !important; }
 ${box} {
   display: grid !important; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start;
   position: relative !important; min-height: 0 !important; padding: 16px 40px 16px 16px !important;
-  background: #fff !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important; border-radius: 8px !important;
+  background: ${C.background} !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important;
   box-shadow: ${C.elev2} !important; font-family: ${FONT} !important; text-align: left !important;
 }
 ${box} .ui-pnotify-icon { grid-column: 1; grid-row: 1 / span 2; float: none !important; width: 20px; height: 20px; margin: 0 !important; }
@@ -134,7 +152,7 @@ ${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; f
 ${box} .ui-pnotify-sticker { display: none !important; }
 ${box} .ui-pnotify-closer {
   position: absolute !important; top: 12px; right: 12px; float: none !important; margin: 0 !important; padding: 0 !important;
-  width: 24px; height: 24px; border-radius: 6px;
+  width: 24px; height: 24px; border-radius: ${R.control};
 }
 /* ERP는 닫기 단추를 꺼 두었다(closer: false). 단추와 닫기 동작은 남아 있으니 마우스를 올리면 보인다. */
 ${n}:hover .ui-pnotify-closer { display: block !important; visibility: visible !important; }
@@ -152,7 +170,7 @@ ${sh} .sweet-overlay { background: ${C.overlay} !important; }
 ${s} {
   left: 50% !important; top: 50% !important; margin: 0 !important; transform: translate(-50%, -50%);
   width: 480px !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
-  padding: 24px !important; border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
+  padding: 24px !important; border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
   box-shadow: ${C.elev3} !important; text-align: left !important; font-family: ${FONT} !important;
 }
 ${s}.showSweetAlert { animation: whui-pop 0.15s ease-out !important; }
@@ -170,9 +188,9 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
-${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.fieldRing} !important; }
 ${s} .sa-input-error { display: none !important; }
-${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: 6px; }
+${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: ${R.control}; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
 ${s} .sa-error-container .icon { display: none !important; }
 ${s} .sa-error-container p { margin: 0 !important; color: ${C.dangerFg} !important; font: 13px/20px ${FONT} !important; }
@@ -182,7 +200,7 @@ ${s} .sa-button-container button, ${s} .divbutton { ${BTN} }
 ${s} .divbutton { line-height: 30px !important; /* grid4-ok: 32px 버튼의 위아래 테두리 1px를 뺀 값 */ }
 ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
-${s} button.confirm:hover, ${s} .divbutton:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${s} button.confirm:hover, ${s} .divbutton:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${s} button.cancel:hover { background: ${C.accent} !important; }
 ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 `
@@ -194,8 +212,8 @@ function swal2Css(sh: string): string {
   return `
 ${sh} .swal2-container.swal2-backdrop-show { background: ${C.overlay} !important; }
 ${p} {
-  width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: 10px !important;
-  background: #fff !important; border: 1px solid ${C.border} !important; box-shadow: ${C.elev3} !important; font-family: ${FONT} !important;
+  width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: ${R.surface} !important;
+  background: ${C.background} !important; border: 1px solid ${C.border} !important; box-shadow: ${C.elev3} !important; font-family: ${FONT} !important;
   text-align: left !important; grid-template-columns: minmax(0, 1fr) !important;
 }
 ${p} .swal2-icon { display: none !important; }
@@ -210,12 +228,12 @@ ${p} .swal2-html-container {
 ${p} .swal2-input, ${p} .swal2-select, ${p} .swal2-textarea { margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
 ${p} .swal2-input, ${p} .swal2-select { height: 32px !important; }
 ${p} .swal2-checkbox { margin: 12px 0 0 !important; justify-content: flex-start !important; background: none !important; font: 14px/20px ${FONT} !important; }
-${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: 6px; font: 13px/20px ${FONT} !important; }
+${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: ${R.control}; font: 13px/20px ${FONT} !important; }
 ${p} .swal2-actions { flex-direction: row-reverse !important; justify-content: flex-start !important; gap: 8px; width: 100% !important; margin: 20px 0 0 !important; padding: 0 !important; }
 ${p} .swal2-actions button { ${BTN} }
 ${p} .swal2-confirm { ${PRIMARY} }
 ${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
-${p} .swal2-confirm:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${p} .swal2-confirm:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.accent} !important; }
 ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
@@ -245,8 +263,8 @@ function modalCss(sh: string): string {
   const m = `${sh} .modal`
   const c = `${m} .modal-content`
   return `
-${sh} .modal-backdrop { background-color: #000 !important; }
-${sh} .modal-backdrop.in { opacity: 0.3 !important; }
+${sh} .modal-backdrop { background-color: ${C.overlay} !important; }
+${sh} .modal-backdrop.in { opacity: 1 !important; }
 /* 작은 작업 창은 원래 폭을 유지하고, 좁은 화면에서도 양쪽에 16px을 남긴다. */
 ${sh} ${workModal} > .modal-dialog {
   box-sizing: border-box; min-width: 0 !important;
@@ -254,7 +272,7 @@ ${sh} ${workModal} > .modal-dialog {
   margin-inline: auto !important;
 }
 ${c} {
-  border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
+  border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
   box-shadow: ${C.elev3} !important; font-family: ${FONT} !important; color: ${C.fg};
 }
 /* 같은 창의 안쪽 양식만 장식을 벗긴다. 별도 .modal-dialog의 외곽은 유지한다. */
@@ -276,8 +294,8 @@ ${work} .modal-footer > .row:has(.work-EditProd, .work-EditProdAll) {
 }
 ${c} .modal-header {
   display: flex !important; align-items: center; gap: 8px; min-height: 52px; padding: 12px 12px 12px 20px !important;
-  background: #fff !important; color: ${C.fg} !important; border: 0 !important; border-bottom: 1px solid ${C.border} !important;
-  border-radius: 10px 10px 0 0 !important;
+  background: ${C.background} !important; color: ${C.fg} !important; border: 0 !important; border-bottom: 1px solid ${C.border} !important;
+  border-radius: ${R.surface} ${R.surface} 0 0 !important;
 }
 ${c} .modal-header::before, ${c} .modal-header::after { display: none !important; }
 ${c} .modal-header .modal-title {
@@ -286,7 +304,7 @@ ${c} .modal-header .modal-title {
 }
 ${c} .modal-header .close {
   order: 1; position: relative; float: none !important; flex: none; width: 24px; height: 24px; margin: 0 0 0 auto !important; padding: 0 !important;
-  border-radius: 6px; font-size: 0 !important; color: transparent !important; opacity: 1 !important; text-shadow: none !important; background: none;
+  border-radius: ${R.control}; font-size: 0 !important; color: transparent !important; opacity: 1 !important; text-shadow: none !important; background: none;
 }
 ${c} .modal-header .close:hover { background: ${C.accent} !important; }
 ${c} .modal-header .close::before { content: ""; position: absolute; inset: 4px; background: ${C.muted}; ${mask(ICON.x)} }
@@ -294,15 +312,15 @@ ${c} .modal-header .close > * { display: none !important; }
 ${c} .modal-body { font-family: ${FONT} !important; }
 ${c} .modal-footer {
   display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px;
-  padding: 12px 20px !important; background: #fff !important; border: 0 !important; border-top: 1px solid ${C.border} !important;
-  border-radius: 0 0 10px 10px !important;
+  padding: 12px 20px !important; background: ${C.background} !important; border: 0 !important; border-top: 1px solid ${C.border} !important;
+  border-radius: 0 0 ${R.surface} ${R.surface} !important;
 }
 ${c} .modal-footer::before, ${c} .modal-footer::after { display: none !important; }
 ${c} .modal-footer .btn { ${BTN} }
 ${c} .modal-footer .btn + .btn { margin-left: 0 !important; }
 ${c} .modal-footer .btn-primary, ${c} .modal-footer .btn-success, ${c} .modal-footer .btn-info { ${PRIMARY} }
 ${c} .modal-footer .btn-default { ${OUTLINE} }
-${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${c} .modal-footer .btn-info:hover { background: #3f3f46 !important; border-color: #3f3f46 !important; }
+${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${c} .modal-footer .btn-info:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${c} .modal-footer .btn-default:hover { background: ${C.accent} !important; }
 ${c} .modal-footer .btn:disabled, ${c} .modal-footer .btn.disabled { opacity: 0.5 !important; }
 ${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
@@ -317,10 +335,15 @@ function detailModalCss(sh: string): string {
   const panel = `${body} > .box-content-tabon`
   const order = `${panel} .shipment-payment-form`
   const product = `${panel} .prodform_add`
+  const formTable = `${product} :is(.table-p,.table-gmp)`
+  const shownRow = ":not(.ng-hide,.hide)"
+  const topRow = `${formTable} > :is(thead,tbody:first-child,colgroup + tbody) > tr:nth-child(1 of ${shownRow})`
   const optionTable = `${product} #testRows`
   const optionScroll = `${product} div[style*="overflow-x: auto"]:has(> #testRows)`
-  const narrowNames = `col[ng-if="attr1"]:is([width="230px"],[width="460px"])`
-  const pinned = `position: sticky; z-index: 5; box-shadow: inset -1px 0 ${C.border};`
+  const names = (width: number) => `${optionTable}:has(col[ng-if="attr1"][width="${width}px"]) > * > tr`
+  const nameCell = `[ng-if="attr1"]`
+  const skuCell = `:nth-child(4)[ng-if="sol_stock_auth"]`
+  const pinned = `position: sticky; z-index: 5; left: 41px; /* grid4-ok: 표 테두리 1px + 체크 칸 40px */ box-shadow: 1px 0 ${C.border};`
   // 공통 입력칸 규칙(nativeControlsCss)은 #id가 든 :is() 때문에 우선순위가 높다. 이어 붙은 모서리만 그보다 앞서게 한다.
   const joined = `${product} .input-group:not(#whui-none)`
   const table = `${panel} :is(.shipment-payment-form .n-table-gmp-detail, .prodform_add .table-p)`
@@ -333,12 +356,12 @@ ${detail} > .modal-header .modal-title { padding: 0 !important; overflow-wrap: a
 ${detail} > .modal-footer { margin: 0 !important; }
 ${tabs} {
   display: flex; flex-wrap: wrap; gap: 4px; padding: 4px !important; margin: 0 !important;
-  border: 0 !important; border-radius: 8px; background: ${C.field} !important;
+  border: 0 !important; border-radius: ${R.control}; background: ${C.field} !important;
 }
 ${tabs}::before, ${tabs}::after { display: none !important; }
 ${tabs} > li { margin: 0 !important; border: 0 !important; background: transparent !important; }
 ${tabs} > li > a {
-  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: 6px !important;
+  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: ${R.control} !important;
   background: transparent !important; color: ${C.text} !important; font: 500 14px/20px ${FONT} !important;
 }
 ${tabs} > li:not(.disabled) > a:hover { background: ${C.accent} !important; }
@@ -369,7 +392,7 @@ ${order} .alpha-grey.border-on {
 }
 ${order} .n-table-gmp-detail:is(.mt-15,.mt-20) { margin-top: 16px !important; }
 ${order} .btn-link.pt-5 {
-  color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: 6px; font: 500 13px/20px ${FONT};
+  color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: ${R.control}; font: 500 13px/20px ${FONT};
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
 /* 긴 상품 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
@@ -392,19 +415,21 @@ ${product} .table-gmp > :is(thead,tbody) > tr > th {
   font: 600 12px/16px ${FONT} !important; padding: 8px 4px !important;
 }
 ${product} :is(.icon-help,.pui-sync,.icon-pencil5),
-${product} :is(.icon-help,.pui-sync,.icon-pencil5)::before { color: ${C.muted} !important; }
+${product} :is(.icon-help,.pui-sync,.icon-pencil5)::before { color: ${C.subtle} !important; }
 ${product} .table-gmp > tbody > tr > td { padding: 4px 8px !important; }
 ${product} .table-gmp > tbody > tr:hover > td { background-color: ${C.field}; }
-${product} .table-gmp :is(input,select).form-control {
+/* 입력칸·단위·버튼 높이는 공통 컨트롤과 같은 32px. */
+${product} :is(input,select).form-control, ${product} .input-group > .input-group-btn > .btn {
   height: 32px !important; padding-block: 4px !important;
 }
 /* 단위와 입력칸을 한 칸처럼 잇는다. */
 ${product} .input-group > .input-group-addon {
-  box-sizing: border-box; height: 36px; padding: 0 12px !important; border: 0 !important; border-radius: 0 6px 6px 0 !important;
+  box-sizing: border-box; height: 32px; padding: 0 12px !important; border: 0 !important; border-radius: 0 ${R.control} ${R.control} 0 !important;
 }
-${product} .input-group > .input-group-addon:first-child { border-radius: 6px 0 0 6px !important; }
+${product} .input-group > .input-group-addon:first-child { border-radius: ${R.control} 0 0 ${R.control} !important; }
 ${joined} > .input-group-addon:first-child ~ .form-control { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
 ${joined}:has(> .form-control + .input-group-addon) > .form-control { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+${product} .input-group > .col-xs-auto > .help-block { margin-block: 4px; }
 /* 입력칸 옆 버튼. 옵션 표 안은 칸이 좁아 4px만 띄운다. */
 ${product} .input-group > .form-control ~ .input-group-btn:has(> .btn) { padding-left: 8px; }
 ${product} .input-group > .input-group-btn:first-child:has(> .form-control) { padding-right: 8px; }
@@ -417,16 +442,29 @@ ${product} :is(.radio-inline,.checkbox-inline) > input:is([type=checkbox],[type=
 }
 /* 접기 버튼만 있는 줄을 오른쪽에 띄워 다음 내용과 같은 줄에 둔다. */
 ${product} .table-p td > div[style*="height: 30px"]:first-child:has(> div:only-child > .btn-link) { float: right; margin: 4px 0 0 8px; /* grid4-ok: 원본 인라인 스타일을 찾는 선택자 */ }
-/* 마지막 줄의 칸이 모자라도(단위 가격) 표 오른쪽 선이 끊기지 않는다. */
-${product} .table-p { border-right: 1px solid ${C.border} !important; }
-${product} .table-p > tbody > tr > td[colspan="1"]:nth-child(2):last-child { border-right-color: transparent !important; }
+/* 양식 표와 옵션 표의 외곽을 상자와 같은 모서리로 둔다. 합쳐진 테두리는 둥글게 할 수 없어 바깥 선은 표가, 안쪽 선은 칸이 그린다.
+   칸이 모자란 줄(단위 가격) 위에서는 윗줄이 아래 선을 그린다. */
+${formTable} { border-collapse: separate !important; border-spacing: 0; border: 1px solid ${C.border} !important; border-radius: ${R.surface}; }
+${formTable} > :is(thead,tbody) > tr > :is(th,td) { border-width: 1px 0 0 1px !important; border-style: solid !important; border-color: ${C.border} !important; }
+${formTable} > tbody > tr:has(+ tr > td[colspan="1"]:nth-child(2):last-child) > :nth-child(n + 3) { box-shadow: 0 1px ${C.border}; }
+${formTable} > :is(thead,tbody) > tr > :first-child { border-left-width: 0 !important; }
+${topRow} > * { border-top-width: 0 !important; }
+${topRow} > :first-child { border-top-left-radius: 7px; }
+${topRow} > :last-child { border-top-right-radius: 7px; }
+${formTable} > tbody:last-child > tr:nth-last-child(1 of ${shownRow}) > :first-child { border-bottom-left-radius: 7px; }
+${product} .row.border-on { border: 1px solid ${C.border} !important; border-radius: ${R.surface}; }
+${product} span.defalut-btn { box-sizing: border-box; height: 32px; padding: 4px 12px !important; } /* 원본 클래스 이름의 철자 그대로 */
+${product} .btn[style*="background: url"] { border-radius: ${R.control} !important; }
+${product} .table-gmp .thumbnail { border-radius: ${R.control} !important; }
 ${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child)) { display: none; }
-/* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙으므로 두 개까지만 고정하고,
-   더 많으면 대신 SKU코드를 고정한다. 합쳐진 테두리는 고정 칸을 따라오지 않아 안쪽 그림자로 그리고,
-   그 폭 1px만큼 왼쪽으로 붙여 지나가는 칸이 비치지 않게 한다. */
-${optionTable} > * > tr > :first-child { ${pinned} left: -1px; box-shadow: inset 1px 0 ${C.border}, inset -1px 0 ${C.border}; }
-${optionTable}:has(${narrowNames}) > * > tr > [ng-if="attr1"],
-${optionTable}:not(:has(${narrowNames})) > * > tr > :nth-child(4)[ng-if="sol_stock_auth"] { ${pinned} left: 39px; /* grid4-ok: 체크 칸 40px에서 테두리 1px를 뺀 값 */ }
+/* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙는다. 고정 폭이 표 폭의 절반을 넘으면
+   (두 개는 좁은 화면, 세 개부터는 항상) 대신 SKU코드를 고정한다. */
+${optionTable} > * > tr > :first-child { position: sticky; z-index: 5; left: 1px; box-shadow: -1px 0 ${C.border}, 1px 0 ${C.border}; }
+${names(230)} > ${nameCell}, ${optionTable}:not(:has(col[ng-if="attr1"][width="230px"])) > * > tr > ${skuCell} { ${pinned} }
+@media (min-width: 1400px) {
+  ${names(460)} > ${nameCell} { ${pinned} }
+  ${names(460)} > ${skuCell} { position: static; box-shadow: none; }
+}
 ${optionTable} > tbody > tr:not(.duplicate-option-row, :hover) > td { background-color: ${C.background}; }
 ${optionTable} > tbody > tr.duplicate-option-row > td { background-color: ${C.dangerBg}; }
 /* 표 아래 버튼도 표 전체 폭 안에서 왼쪽에 머문다. */
@@ -441,25 +479,25 @@ ${product} .label.label-default[ng-click], ${product} gtin-checker ~ a {
 }
 ${product} .label.label-default[ng-click]:hover, ${product} gtin-checker ~ a:hover { text-decoration: underline; }
 /* 기타 상세설명 접이식 상자 */
-${product} .p-10.grey:not(:has(.form-control)) { background: transparent !important; padding: 0 !important; color: ${C.fg}; font: 600 14px/20px ${FONT}; }
-${product} .box-content > .panel { border: 1px solid ${C.border} !important; border-radius: 8px !important; margin-bottom: 8px !important; box-shadow: none !important; overflow: hidden; }
+${product} .p-10.grey:not(:has(.form-control)) { background: transparent !important; padding: 0 !important; color: ${C.fg}; font: 600 14px/20px ${FONT}; letter-spacing: -0.01em; }
+${product} .box-content > .panel { border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; margin-bottom: 8px !important; box-shadow: none !important; overflow: hidden; }
 ${product} .box-content > .panel > .accordion-control-g > .row { border-color: ${C.border} !important; color: ${C.fg}; font: 500 13px/20px ${FONT}; }
 ${product} .box-content > .panel > .accordion-control-g:last-child > .row:last-child { border-bottom: 0 !important; }
 ${product} .box-content > .panel > .accordion-control-g > .row:hover { background: ${C.field} !important; }
 ${product} .help-block:not(.text-danger,.has-error *), ${product} .text-muted { color: ${C.muted}; }
 /* 키워드 자동완성과 삭제 이벤트는 기존 플러그인에서 처리한다. */
 ${product} .bootstrap-tagsinput {
-  background: ${C.field} !important; border: 1px solid transparent !important; border-radius: 6px !important;
-  padding: 4px 0 0 4px !important; min-height: 36px; box-shadow: none !important;
+  background: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
+  padding: 3px 0 0 3px !important; min-height: 32px; box-shadow: none !important;
 }
-${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.fieldRing} !important; }
 ${product} .bootstrap-tagsinput > :is(.tag,input) {
-  box-sizing: border-box; margin: 0 4px 4px 0 !important; padding: 4px 8px !important;
+  box-sizing: border-box; margin: 0 4px 3px 0 !important; padding: 2px 8px !important;
   font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;
 }
-${product} .bootstrap-tagsinput > input { height: 28px !important; max-width: calc(100% - 4px); }
+${product} .bootstrap-tagsinput > input { height: 24px !important; max-width: calc(100% - 4px); }
 ${product} .bootstrap-tagsinput > .tag {
-  background: ${C.background} !important; padding-right: 28px !important; border-radius: 4px !important;
+  background: ${C.background} !important; padding-right: 28px !important; border-radius: ${R.tag} !important;
   max-width: calc(100% - 4px); overflow-wrap: anywhere;
 }
 ${product} .bootstrap-tagsinput > .tag [data-role=remove] {
@@ -483,16 +521,16 @@ ${product} .default-imgbox > .subimgbox:not(.ui-sortable-helper) {
 }
 ${product} .subimgbox-p .thumbnail {
   margin: 0 !important; padding: 4px !important; border: 1px solid ${C.border} !important;
-  border-radius: 8px !important; background-color: ${C.background} !important; box-shadow: none !important;
+  border-radius: ${R.surface} !important; background-color: ${C.background} !important; box-shadow: none !important;
 }
 ${product} .subimgbox-p.is-empty .thumbnail {
   border-style: dashed !important; background-color: ${C.field} !important;
 }
 ${product} .subimgbox-p .thumbnail:hover { border-color: ${C.info} !important; }
-${product} .cke_chrome { border: 1px solid ${C.border} !important; border-radius: 8px; box-shadow: none !important; }
+${product} .cke_chrome { border: 1px solid ${C.border} !important; border-radius: ${R.surface}; box-shadow: none !important; }
 ${product} .cke_top { background: ${C.field} !important; border-bottom-color: ${C.border} !important; }
 ${product} > .alert-info {
-  margin: 0 0 16px !important; padding: 12px 16px !important; border-radius: 8px;
+  margin: 0 0 16px !important; padding: 12px 16px !important; border-radius: ${R.surface};
   border: 1px solid ${C.infoLine} !important; background: ${C.infoBg} !important;
   color: ${C.infoFg} !important; font: 400 13px/20px ${FONT};
 }

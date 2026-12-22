@@ -76,7 +76,7 @@ export function DispatchEditor({ edit, groups, rows, save, close }: {
     }
   }
   return <dialog ref={dialog} aria-label={label} onCancel={close}
-    className="fixed inset-0 m-auto max-h-[90vh] w-[640px] max-w-[94vw] overflow-auto rounded-xl border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-foreground/30">
+    className="fixed inset-0 m-auto max-h-[90vh] w-[640px] max-w-[94vw] overflow-auto rounded-lg border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
     <div ref={setPortal}/>
     <PortalContainerContext.Provider value={portal}>
     <form className="space-y-5 p-5" onSubmit={e => { e.preventDefault(); submit() }}>

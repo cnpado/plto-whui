@@ -48,7 +48,6 @@ function ProductButton({ button }: { button: HTMLButtonElement }) {
   return <Button aria-label={label} title={title} aria-expanded={expanded} aria-busy={busy || undefined}
     disabled={disabled(button) || busy}
     variant={button.matches(".btn-primary,.btn-success,.btn-info") ? "default" : button.matches(".btn-danger") ? "destructive" : "outline"}
-    className={button.closest(".input-group-btn,.form-valid-check-input-group") && !button.closest(".table-gmp") && text ? "h-9" : undefined}
     size={expanded !== undefined ? "icon-sm" : !text ? "icon" : button.matches(".btn-xs,.btn-sm") ? "sm" : "default"}
     onClick={event => {
       event.stopPropagation()
