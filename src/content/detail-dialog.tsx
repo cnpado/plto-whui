@@ -1,7 +1,8 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
+import { trackEdits } from "./dialog-edits"
 import { productControls } from "./product-controls"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -52,7 +53,8 @@ function Activity({ target, log }: { target: DetailTarget; log: boolean }) {
   if (!currentDetail(target)) return <p role="status" className="py-4 text-muted-foreground">
     목록이 변경되었습니다. 상세 창을 닫고 해당 행을 다시 열어 주세요.
   </p>
-  return <div className="mx-auto h-[min(560px,60vh)] max-w-3xl overflow-hidden rounded-lg border"
+  // 창의 최대 높이에서 머리말·하단(200px)과 본문 여백·탭(96px)을 뺀 만큼 채운다.
+  return <div className="h-[calc(100vh-296px)] min-h-80 overflow-hidden rounded-lg border"
     onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
     <Memos grid={grid} row={row} code={code} log={log}/>
   </div>
@@ -113,7 +115,55 @@ function Close({ close }: Pick<Parts, "close">) {
     onClick={() => { if (close.isConnected && !disabled(close)) close.click() }}><X/></Button>
 }
 
-function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: ShadowParts) {
+/** 저장하지 않은 내용이 있을 때 창 바깥을 누르면 묻는다. */
+function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const node = dialog.current!
+    node.showModal()
+    return () => node.close()
+  }, [])
+  // Esc가 뒤의 상세 창까지 닫지 않도록 키 입력을 여기서 멈춘다.
+  return <dialog ref={dialog} role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-body"
+    onCancel={event => { event.preventDefault(); onStay() }} onKeyDown={event => event.stopPropagation()}
+    className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg border bg-background p-6 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
+    <h2 id="leave-title" className="text-title font-semibold">저장하지 않고 닫을까요?</h2>
+    <p id="leave-body" className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p>
+    <div className="mt-5 flex justify-end gap-2">
+      <Button autoFocus variant="outline" onClick={onStay}>계속 수정</Button>
+      <Button variant="destructive" onClick={onLeave}>저장하지 않고 닫기</Button>
+    </div>
+  </dialog>
+}
+
+const edits = new WeakMap<Element, () => boolean>()
+/** 열려 있는 목록·달력. 이때 바깥을 누르면 그것만 닫는다. */
+const POPUP = "[data-radix-popper-content-wrapper], [role=listbox], [role=menu]"
+const NATIVE_POPUP = ".select2-container--open, .bootstrap-select.open, .dropdown.open, .btn-group.open, .daterangepicker, .ui-datepicker, .datepicker-dropdown, .cke_dialog, .cke_panel"
+const popupOpen = (roots: (ShadowRoot | null)[]) => roots.some(root => root?.querySelector(POPUP)) ||
+  [...document.querySelectorAll<HTMLElement>(NATIVE_POPUP)].some(el => el.getClientRects().length > 0)
+
+/** 창 바깥에서 누르고 바깥에서 뗀 경우만 알린다. 글자를 끌어 고르다 밖에서 놓으면 닫지 않는다. */
+function watchOutside(modal: HTMLElement, blocked: () => boolean, leave: () => void) {
+  let armed = false
+  const down = (event: PointerEvent) => {
+    armed = event.target === modal && event.button === 0 && event.offsetX < modal.clientWidth && !blocked()
+  }
+  const click = (event: MouseEvent) => {
+    const outside = armed && event.target === modal
+    armed = false
+    if (outside) leave()
+  }
+  // 열린 목록은 같은 누름에서 먼저 닫히므로 그 전에(capture) 확인한다.
+  window.addEventListener("pointerdown", down, true)
+  modal.addEventListener("click", click)
+  return () => {
+    window.removeEventListener("pointerdown", down, true)
+    modal.removeEventListener("click", click)
+  }
+}
+
+function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefined, shadowParts: ShadowParts) {
   const { nav, panel, footer, close } = parts
   const tabsHost = document.createElement("div")
   const actionsHost = document.createElement("div")
@@ -133,10 +183,24 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
   const popupHost = document.createElement("div")
   const popups = product && shadowParts(popupHost).portal
   if (product) nav.closest(".modal")?.append(popupHost)
+  let asking = false
+  const ask = (value: boolean) => { asking = value; update() }
+  const leave = () => {
+    ask(false)
+    if (close.isConnected && !disabled(close)) close.click()
+  }
+  if (!edits.has(modal)) edits.set(modal, trackEdits(modal, panel))
+  // 작성 중인 메모는 창과 함께 사라지므로 수정한 내용으로 본다.
+  const edited = () => edits.get(modal)!() ||
+    [...tabsHost.shadowRoot!.querySelectorAll("textarea")].some(el => el.value.trim())
+  const unwatchOutside = watchOutside(modal,
+    () => popupOpen([tabsHost.shadowRoot, popupHost.shadowRoot]),
+    () => { if (edited()) ask(true); else leave() })
   const update = () => {
     root.render(<PortalContainerContext.Provider value={portal}>
       {product && <PortalContainerContext.Provider value={popups ?? null}>{product.render()}</PortalContainerContext.Provider>}
       <DetailTabs nav={nav} panel={panel} target={target}/>
+      {asking && <LeaveDialog onStay={() => ask(false)} onLeave={leave}/>}
       {createPortal(<Actions footer={footer}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
     </PortalContainerContext.Provider>)
@@ -156,6 +220,7 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
     connected: () => [tabsHost, actionsHost, closeHost, nav, panel, footer, close].every(el => el.isConnected),
     dispose() {
       observer.disconnect()
+      unwatchOutside()
       root.unmount()
       product?.dispose()
       for (const host of [tabsHost, actionsHost, closeHost, popupHost]) host.remove()
@@ -171,7 +236,7 @@ export function syncDetailDialogs(enabled: boolean, shadowParts: ShadowParts) {
     mounted.delete(modal)
   }
   if (!enabled) return
-  for (const modal of document.querySelectorAll(".modal:not(.notice-modal-window)")) {
+  for (const modal of document.querySelectorAll<HTMLElement>(".modal:not(.notice-modal-window)")) {
     if (mounted.has(modal)) continue
     const content = modal.querySelector(":scope > .modal-full > .modal-content > form > .modal-content.style_b")
     const body = content?.querySelector(":scope > .modal-body")
@@ -182,6 +247,6 @@ export function syncDetailDialogs(enabled: boolean, shadowParts: ShadowParts) {
     if (!nav || !panel || !footer || !close) continue
     const order = !!panel.querySelector(".shipment-payment-form")
     if (!order && !panel.querySelector(".prodform_add")) continue
-    mounted.set(modal, mount({ nav, panel, footer, close }, modalTarget(modal, order), shadowParts))
+    mounted.set(modal, mount(modal, { nav, panel, footer, close }, modalTarget(modal, order), shadowParts))
   }
 }
