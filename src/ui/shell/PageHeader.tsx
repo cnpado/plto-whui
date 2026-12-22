@@ -41,7 +41,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
   const s = search.snapshot()
   useEffect(() => {
     if (s.hasDate) search.initializePeriod()
-  }, [search, s.hasDate])
+  }, [search, s.hasDate, s.keyItems.length])
 
   useEffect(() => {
     function refresh(e: KeyboardEvent) {

@@ -133,7 +133,6 @@ const SHOP_ID = "shop_id"
 const shopValue = (o: Any) => `${o.shop_cd}|${o.shop_id ?? ""}`
 const hasWords = (v: unknown) => (Array.isArray(v) ? v.length > 0 : String(v ?? "").trim() !== "")
 
-const DEFAULT_PERIOD = "WEEK"
 // 머리말과 표가 같은 ERP 검색바에 각각 붙으므로 검색바별로 한 번만 적용한다.
 const initializedPeriods = new WeakSet<object>()
 
@@ -286,6 +285,7 @@ export class ErpSearch {
       f.edate,
       f.selectDate,
       this.iso.searchData?.search_date_type?.length,
+      this.iso.searchData?.search_key_items?.length,
       this.iso.searchData?.totalCount,
       ...Array.from(this.view.querySelectorAll(`${MIRROR_ROOTS}, .a-content-nav-tabs > li`)).map(
         (b) => text(b) + (b.matches(".active, .disabled, [disabled]") ? "*" : "") + b.querySelectorAll(".active, .disabled, [disabled]").length,
@@ -361,15 +361,29 @@ export class ErpSearch {
     this.apply(() => this.iso.searchDo())
   }
 
-  /** 다른 화면에서 검색 조건을 정해 열 때, 머리말의 기본 기간(1주)이 그 검색을 덮어쓰지 않게 한다. */
+  /** 메모 등에서 지정한 검색 항목과 기간을 보존한다. */
   keepPeriod() {
     initializedPeriods.add(this.iso)
   }
 
   initializePeriod() {
     if (initializedPeriods.has(this.iso) || !this.searchScope()) return
+    if (this.isOnlineProductList && !this.iso.searchData?.search_key_items?.length) return
     initializedPeriods.add(this.iso)
-    if (this.iso.searchForm.selectDate !== DEFAULT_PERIOD) this.preset(DEFAULT_PERIOD)
+    this.applySearchDefaults()
+  }
+
+  private applySearchDefaults() {
+    const form = this.iso.searchForm
+    const period = this.isOnlineProductList ? "ALL" : "WEEK"
+    const items = this.iso.searchData?.search_key_items
+    const all = this.isOnlineProductList && Array.isArray(items)
+      ? items.find(item => String(item.label).trim() === "전체")
+      : undefined
+    const changeKey = all && form.search_key !== all.value
+    if (changeKey) this.set({ search_key: all.value })
+    if (form.selectDate !== period) this.preset(period)
+    else if (changeKey) this.search()
   }
 
   reset() {
@@ -377,9 +391,9 @@ export class ErpSearch {
     if (!s?.resetDo) return
     this.apply(() => s.resetDo())
     if (initializedPeriods.has(this.iso)) {
-      // ERP 초기화가 기본 날짜를 복원한 뒤 같은 1주 프리셋으로 다시 조회한다.
+      // ERP가 검색 양식을 초기화한 뒤 화면별 기본값으로 조회한다.
       window.setTimeout(() => {
-        if (this.lc.isConnected && this.iso.searchForm.selectDate !== DEFAULT_PERIOD) this.preset(DEFAULT_PERIOD)
+        if (this.lc.isConnected) this.applySearchDefaults()
       }, 0)
     }
   }
