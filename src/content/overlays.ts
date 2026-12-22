@@ -37,6 +37,9 @@ const C = {
   dangerBg: "#fef2f2",
   warning: "#f59e0b",
   info: "#3b82f6",
+  infoFg: "#1d4ed8",
+  infoBg: "#eff6ff",
+  infoLine: "#bfdbfe",
 }
 export { C as nativeColors }
 
@@ -67,7 +70,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${detailModalCss(sh)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -302,5 +305,68 @@ ${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${
 ${c} .modal-footer .btn-default:hover { background: ${C.accent} !important; }
 ${c} .modal-footer .btn:disabled, ${c} .modal-footer .btn.disabled { opacity: 0.5 !important; }
 ${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+`
+}
+
+/** 우클릭 → E로 여는 주문·상품 상세. 원본 탭 전환, 표 열 너비, 편집기 내부 스타일은 유지한다. */
+function detailModalCss(sh: string): string {
+  const detail = `${sh} ${workModal} .modal-full > .modal-content > form > .modal-content.style_b:has(.shipment-payment-form, .prodform_add)`
+  const body = `${detail} > .modal-body`
+  const tabs = `${body} > .nav-tabs-lg`
+  const panel = `${body} > .box-content-tabon`
+  const order = `${panel} .shipment-payment-form`
+  const product = `${panel} .prodform_add`
+  const table = `${panel} :is(.shipment-payment-form .n-table-gmp-detail, .prodform_add .table-p)`
+  return `
+${detail} { border: 0 !important; box-shadow: none !important; }
+${detail} > .modal-header .modal-title { padding: 0 !important; overflow-wrap: anywhere; }
+${detail} > .modal-footer { margin: 0 !important; }
+${tabs} {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 8px; background: ${C.field} !important;
+}
+${tabs}::before, ${tabs}::after { display: none !important; }
+${tabs} > li { margin: 0 !important; border: 0 !important; background: transparent !important; }
+${tabs} > li > a {
+  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: 6px !important;
+  background: transparent !important; color: ${C.text} !important; font: 500 14px/20px ${FONT} !important;
+}
+${tabs} > li:not(.disabled) > a:hover { background: ${C.accent} !important; }
+${tabs} > li.active > a {
+  background: ${C.background} !important; color: ${C.fg} !important; font-weight: 600 !important;
+  box-shadow: 0 0 0 1px ${C.border} !important;
+}
+${tabs} > li > a:focus-visible { outline: 2px solid ${C.info} !important; outline-offset: 0; }
+${panel} { margin: 16px 0 0 !important; border: 0 !important; box-shadow: none !important; }
+${panel} > .detail-mode-edit { padding: 0 !important; color: ${C.fg}; }
+${table} { border-color: ${C.border} !important; }
+${table} > :is(thead, tbody) > tr > :is(th, td) {
+  padding: 12px 16px !important; border-color: ${C.border} !important;
+  font-family: ${FONT}; font-size: 13px; line-height: 20px; overflow-wrap: anywhere;
+}
+${table} > :is(thead, tbody) > tr > th {
+  background-color: ${C.field} !important; color: ${C.text}; font-weight: 600;
+}
+${table} .input-group-addon {
+  padding: 8px 12px !important; background: ${C.field} !important; border-color: ${C.border} !important;
+  color: ${C.text}; font: 500 13px/20px ${FONT};
+}
+${order} h3.text-bold {
+  margin: 0 0 8px !important; color: ${C.fg}; font: 600 16px/24px ${FONT} !important;
+}
+${order} .alpha-grey.border-on {
+  padding: 0 !important; margin-bottom: 24px !important; background: transparent !important; border: 0 !important;
+}
+${order} .n-table-gmp-detail:is(.mt-15,.mt-20) { margin-top: 16px !important; }
+${order} .btn-link.pt-5 {
+  color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: 6px; font: 500 13px/20px ${FONT};
+}
+${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
+${product} > .alert-info {
+  margin: 0 0 16px !important; padding: 12px 16px !important; border-radius: 8px;
+  border: 1px solid ${C.infoLine} !important; background: ${C.infoBg} !important;
+  color: ${C.infoFg} !important; font: 400 13px/20px ${FONT};
+}
+${product} > .alert-info > .alert-heading { margin: 0 0 4px; color: inherit; font: 600 14px/20px ${FONT}; }
 `
 }
