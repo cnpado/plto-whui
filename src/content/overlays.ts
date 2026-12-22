@@ -246,7 +246,7 @@ ${sh} .modal-backdrop.in { opacity: 0.3 !important; }
 /* 작은 작업 창은 원래 폭을 유지하고, 좁은 화면에서도 양쪽에 16px을 남긴다. */
 ${sh} ${workModal} > .modal-dialog {
   box-sizing: border-box; min-width: 0 !important;
-  max-width: min(960px, calc(100% - 32px)) !important;
+  max-width: min(1440px, calc(100% - 32px)) !important;
   margin-inline: auto !important;
 }
 ${c} {
