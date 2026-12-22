@@ -38,6 +38,8 @@ function tipOf(el: Element) {
   return new DOMParser().parseFromString(raw.replace(/<br\s*\/?>/gi, "\n"), "text/html").body.textContent?.trim() ?? ""
 }
 
+const tipOwner = (el: Element) => el.closest("[uib-tooltip],[data-original-title]") ?? el
+
 const rowLabel = (el: Element) => el.closest("tr")?.querySelector(":scope > th")?.textContent?.replace(/\s+/g, " ").trim()
 
 function describeButton(button: HTMLElement) {
@@ -68,7 +70,7 @@ function kindOf(el: HTMLElement): Control["kind"] | undefined {
   if (el.matches(BUTTON)) return describeButton(el) && "button"
   if (el.matches(ACTION)) return "action"
   if (el.matches(LINK)) return !el.children.length && el.textContent?.trim() ? "link" : undefined
-  return tipOf(el) && el.querySelector(HELP + ":only-child") || el.matches(HELP) && tipOf(el) ? "help" : undefined
+  return el.matches(HELP) || el.querySelector(HELP) ? tipOf(tipOwner(el)) && "help" || undefined : undefined
 }
 
 function find(panel: HTMLElement) {
@@ -79,9 +81,11 @@ function find(panel: HTMLElement) {
   }
   for (const form of panel.querySelectorAll(".prodform_add")) {
     form.querySelectorAll<HTMLElement>([BUTTON, ACTION, LINK, SELECT].join()).forEach(add)
-    // 도움말은 문구를 가진 요소 단위로 바꾼다. 버튼 안의 아이콘은 버튼이 함께 처리한다.
+    // 문구를 가진 요소에 글자가 함께 있으면 아이콘만 바꾼다. 버튼 안의 아이콘은 버튼이 함께 처리한다.
     for (const icon of form.querySelectorAll<HTMLElement>(HELP)) {
-      if (!icon.closest("button")) add(icon.closest<HTMLElement>("[uib-tooltip],[data-original-title]"))
+      if (icon.closest("button")) continue
+      const owner = tipOwner(icon) as HTMLElement
+      add(owner.textContent?.trim() || owner.childElementCount > 1 ? icon : owner)
     }
   }
   return found
@@ -146,7 +150,7 @@ function ProductLink({ el }: { el: HTMLElement }) {
 /** 도움말은 입력 순서(Tab)에 끼지 않는다. 원본도 포커스를 받지 않았다. */
 function ProductHelp({ el }: { el: HTMLElement }) {
   useHidden(el)
-  const tip = tipOf(el)
+  const tip = tipOf(tipOwner(el))
   return <Tooltip content={tip}>
     <Button variant="ghost" size="icon-xs" tabIndex={-1} aria-label={"도움말: " + tip}
       className="cursor-help rounded-full text-subtle-foreground hover:text-foreground"
@@ -206,6 +210,8 @@ function placeHost(host: HTMLElement, el: HTMLElement, kind: Control["kind"]) {
     host.className = [...el.classList].filter(name => /^(?:full|half|third)-width$|^m[lrtb]?-\d+$/.test(name)).join(" ")
     style.display = "block"
     style.width = el.style.width || (host.className.includes("-width") ? "" : "100%")
+    // 원본 폭에 맞춰 줄어들던 표 칸(일괄입력)이 고른 글자에 따라 움직이지 않게 한다.
+    if (el.parentElement?.matches(".input-group-btn")) style.minWidth = "112px"
     return
   }
   style.display = "inline-flex"
@@ -244,8 +250,17 @@ export function productControls(panel: HTMLElement, container: HTMLElement, chan
   }
   let frame = 0
   let seq = 0
+  let state = ""
   const schedule = () => {
-    frame ||= requestAnimationFrame(() => { frame = 0; changed() })
+    frame ||= requestAnimationFrame(() => {
+      frame = 0
+      // 나머지 변화는 DOM 감시가 알린다. 글자를 넣을 때마다 다시 그리지 않도록 드롭다운이 달라졌을 때만 알린다.
+      const next = [...hosts.keys()].map(el => el instanceof HTMLSelectElement
+        ? [el.selectedIndex, el.options.length, el.disabled].join() : "").join("|")
+      if (next === state) return
+      state = next
+      changed()
+    })
   }
   const unwatch = onDigest(schedule)
   panel.addEventListener("change", schedule)

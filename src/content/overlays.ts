@@ -357,7 +357,7 @@ ${sh} [data-whui-replaced]:not(.modal-footer),
 ${sh} .modal-footer[data-whui-replaced] > button.btn { display: none !important; }
 ${sh} .modal-footer:not([data-whui-replaced]) > [data-whui-actions] { display: none !important; }
 /* 드롭다운 원본. 필수 항목 검사가 포커스를 줄 수 있도록 없애지 않고 투명하게 둔다. */
-${sh} select[data-whui-proxied]:not(#whui-none) {
+${sh} select[data-whui-proxied]:not(#whui-none):not(#whui-none) {
   position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; padding: 0 !important;
   border: 0 !important; opacity: 0 !important; pointer-events: none !important;
 }
@@ -482,9 +482,10 @@ ${optionScroll} { display: grid; grid-template-columns: minmax(100%, max-content
 ${optionScroll} > .mt-10 { position: sticky; left: 0; justify-self: start; }
 /* 인증정보의 회색 상자는 입력칸과 같은 색이라 바탕을 비운다. */
 ${product} .p-10.grey:has(.form-control) { background: transparent !important; }
-/* 라벨 칸은 면과 세로선 없이 글자만 두고, 첫 줄을 32px 입력칸의 가운데에 맞춘다. */
+/* 라벨 칸은 면과 세로선 없이 글자만 두고, 32px 컨트롤이 있는 줄에서는 첫 줄을 그 가운데에 맞춘다. */
 ${labelled} > :is(th,td) { border-left-width: 0 !important; }
-${labelled} > th { background: transparent !important; padding-top: 18px !important; /* grid4-ok: 칸 여백 12px + (32 - 20) / 2 */ }
+${labelled} > th { background: transparent !important; }
+${labelled}:has(> td :is(.form-control,button,.bootstrap-tagsinput,.radio-inline,.checkbox-inline,.checkbox)) > th { padding-top: 18px !important; /* grid4-ok: 칸 여백 12px + (32 - 20) / 2 */ }
 ${labelled} > td > .radio-list :is(.radio-inline,.checkbox-inline), ${labelled} > td .checkbox.pt-8 { line-height: 32px; }
 ${labelled} > td .checkbox.pt-8 { padding-top: 0 !important; margin-top: 0; min-height: 32px; }
 ${product} .border-top.border-top-grey-100 { border: 0 !important; margin-top: 4px !important; padding: 0 !important; }
