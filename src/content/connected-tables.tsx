@@ -82,7 +82,7 @@ function ConnectedList({ list, to }: { list: NativeList; to: ListConnection }) {
   const kinds = to.kinds ?? {}
   return <DataTable label={to.label} empty={list.message || "내역이 없습니다."}
     columns={list.columns.map((c, i) => ({ key: String(i), title: c.title, width: c.width, align: alignOf(kinds[c.title]) }))}
-    rows={list.rows.map((cells, i) => ({ key: String(i), cells: cells.map((items, n) => listCell(items, kinds[list.columns[n].title])) }))}/>
+    rows={list.rows.map(({ marked, cells }, i) => ({ key: String(i), selected: marked, cells: cells.map((items, n) => listCell(items, kinds[list.columns[n].title])) }))}/>
 }
 
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
@@ -101,11 +101,28 @@ function refuse(el: HTMLElement, label: string) {
   window.dispatchEvent(new Event("resize"))
 }
 
-function openHost(el: HTMLElement, shadowParts: ShadowParts) {
+/** 원본 바로 앞에 붙인 공용 표 자리. 연결이 중간에 실패해도 원본을 되살릴 수 있게 원본마다 기억한다. */
+const hosts = new WeakMap<HTMLElement, () => void>()
+
+function openHost(el: HTMLElement, label: string, shadowParts: ShadowParts) {
   const host = document.createElement("div")
   el.before(host)
+  hosts.set(el, () => host.remove())
   const { container, portal } = shadowParts(host)
-  const root = createRoot(container)
+  const root = createRoot(container, {
+    // 예상하지 못한 값으로 그리다 멈추면 빈 자리가 남는다. React 처리가 끝난 뒤 원본으로 되돌린다.
+    onUncaughtError: e => {
+      diag(`공용 표 오류 ${label} ${String(e)}`)
+      setTimeout(() => refuse(el, label))
+    },
+  })
+  const close = () => {
+    hosts.delete(el)
+    root.unmount()
+    host.remove()
+    el.removeAttribute("data-whui-grid")
+  }
+  hosts.set(el, close)
   el.setAttribute("data-whui-grid", "hidden")
   return {
     render: (node: React.ReactNode) => root.render(<PortalContainerContext.Provider value={portal}>{node}</PortalContainerContext.Provider>),
@@ -113,11 +130,7 @@ function openHost(el: HTMLElement, shadowParts: ShadowParts) {
     // Shadow DOM의 :host 표시 규칙이 hidden 속성을 이기므로 인라인으로 숨긴다.
     mirror: () => { host.style.display = el.matches(".ng-hide,.hide,[hidden]") ? "none" : "" },
     alive: () => el.isConnected && host.isConnected && host.nextElementSibling === el,
-    close() {
-      root.unmount()
-      host.remove()
-      el.removeAttribute("data-whui-grid")
-    },
+    close,
   }
 }
 
@@ -133,7 +146,7 @@ function connectGrid(el: HTMLElement, to: GridConnection, shadowParts: ShadowPar
     return
   }
   const height = parseFloat(el.querySelector<HTMLElement>(":scope > .ui-grid")?.style.height ?? "")
-  const host = openHost(el, shadowParts)
+  const host = openHost(el, to.label, shadowParts)
   // 줄은 이은 뒤에 도착한다. 올 때마다 옮길 수 있는 내용인지 다시 본다.
   let checked: unknown
   const stop = grid.subscribe(() => {
@@ -160,7 +173,7 @@ function connectList(el: HTMLElement, to: ListConnection, shadowParts: ShadowPar
   if (!(el instanceof HTMLTableElement)) return
   const first = readNativeList(el)
   if (!first || !to.heads.every(title => first.columns.some(c => c.title === title))) return
-  const host = openHost(el, shadowParts)
+  const host = openHost(el, to.label, shadowParts)
   const draw = (list: NativeList) => {
     host.mirror()
     host.render(<ConnectedList list={list} to={to}/>)
@@ -196,6 +209,7 @@ export function syncConnectedTables(enabled: boolean, shadowParts: ShadowParts) 
         if (view) views.set(el, view)
       } catch (e) {
         refused.add(el)
+        hosts.get(el)?.()
         diag(`공용 표 연결 오류 ${to.label} ${String(e)}`)
       }
     }

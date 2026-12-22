@@ -514,7 +514,7 @@ export class ErpGrid {
       columns: [...columns.filter(c => c.pinned), ...columns.filter(c => !c.pinned)],
       loading: !!grid.appScope.gridDataLoading,
       // 가장 작은 단위로도 한 페이지에 다 들어오면 페이지 줄을 두지 않는다.
-      pager: o.enablePaginationControls === false || (totalPages <= 1 && pageSize <= Math.min(...pageSizes)) ? null : { page, totalPages, pageSize, pageSizes },
+      pager: o.enablePaginationControls === false || (totalPages <= 1 && pageSize <= Math.min(...pageSizes)) ? null : { page, totalPages, pageSize, pageSizes, total: Number(o.totalItems) || 0 },
       // ui-grid가 붙으면서 정하지 않은 값도 채워 둔다. 원본에 체크 칸이 있을 때만 여러 줄 선택이다.
       multiSelect: o.multiSelect !== false && o.enableRowHeaderSelection !== false,
       selectAll: o.enableSelectAll !== false,

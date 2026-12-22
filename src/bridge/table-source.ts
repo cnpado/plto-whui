@@ -20,7 +20,8 @@ export type NativeItem =
   | { kind: "button" | "link"; text: string; disabled: boolean; pressed: boolean; click: () => void }
 export interface NativeList {
   columns: { title: string; width?: number | string }[]
-  rows: NativeItem[][][]
+  /** marked: 원본이 색으로 짚은 줄 */
+  rows: { marked: boolean; cells: NativeItem[][] }[]
   /** 「내역이 없습니다」처럼 한 칸으로 합친 안내 줄의 글자 */
   message?: string
 }
@@ -75,17 +76,19 @@ const widthOf = (el?: Element | null) => {
 export function readNativeList(table: HTMLTableElement): NativeList | null {
   if (table.querySelector("input,select,textarea,table,[contenteditable],[ng-dblclick],tr[ng-click],td[ng-click],th [ng-click],th button")) return null
   for (const el of table.querySelectorAll("*")) if (el.tagName.includes("-")) return null
-  const rows = [...table.rows].filter(shown).map(row => [...row.cells].filter(shown))
-  const heads = rows.filter(cells => cells.length && cells.every(cell => cell.tagName === "TH"))
-  if (heads.length !== 1 || rows.find(cells => cells.length) !== heads[0]) return null
-  const [head] = heads
+  const rows = [...table.rows].filter(shown).map(row => ({
+    marked: row.matches(".blue-bg,.selected,.table-selected"), cells: [...row.cells].filter(shown),
+  }))
+  const heads = rows.filter(({ cells }) => cells.length && cells.every(cell => cell.tagName === "TH"))
+  if (heads.length !== 1 || rows.find(({ cells }) => cells.length) !== heads[0]) return null
+  const head = heads[0].cells
   if ([...table.rows].some(row => [...row.cells].some(cell => cell.rowSpan > 1)) || head.some(cell => cell.colSpan > 1)) return null
   const cols = [...table.querySelectorAll(":scope > colgroup > col")].filter(shown)
   const list: NativeList = {
     columns: head.map((cell, i) => ({ title: text(cell), width: widthOf(cols.length === head.length ? cols[i] : cell) ?? widthOf(cell) })),
     rows: [],
   }
-  for (const cells of rows) {
+  for (const { marked, cells } of rows) {
     if (cells === head || !cells.length) continue
     if (cells.length === 1 && cells[0].colSpan > 1) {
       if (cells[0].querySelector("[ng-click],button,a")) return null
@@ -99,7 +102,7 @@ export function readNativeList(table: HTMLTableElement): NativeList | null {
       if (!readItems(cell, itemTone(cell, null), found)) return null
       items.push(found)
     }
-    list.rows.push(items)
+    list.rows.push({ marked, cells: items })
   }
   return list
 }
