@@ -1,0 +1,261 @@
+import {useEffect,useRef,useState} from "react"
+import {ChevronDown,ChevronUp,Phone,X} from "lucide-react"
+import {Button} from "@/components/ui/button"
+import {Input} from "@/components/ui/input"
+import {Checkbox} from "@/components/ui/checkbox"
+import {ListButton} from "@/components/ui/list-button"
+import {canDismiss,checkAccount,connectOrder,lookup,recentNotes,type Incoming} from "@/bridge/consultation"
+import {request,saveMessage,type Feed,type Order,type Session} from "@/bridge/team-memos"
+import {loadErpMemos} from "@/bridge/erp-grid"
+import {injector} from "@/bridge/erp-shell"
+import {OrderStatus} from "./StatusBadge"
+import {MemoComposer} from "./MemoComposer"
+
+const number=(phone:string)=>phone?.replace(/^(02|0\d{2,3}?)(\d{3,4})(\d{4})$/,"$1-$2-$3") || "발신번호 미표시"
+const stamp=(at:number)=>new Date(at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})
+const value=(v:unknown)=>String(v??"").trim()
+const errorText=(e:unknown)=>e instanceof Error?e.message:"연결 상태를 확인하세요."
+type Props={session:Session;feed:Feed;history:boolean;setHistory:(show:boolean)=>void;hideMemo:()=>void;refresh:()=>void}
+type Result={orders:Order[];problem?:string}
+const find=(session:Session,key:string,manual=false):Promise<Result>=>lookup(session,key,manual)
+  .then(orders=>({orders}),e=>({orders:[],problem:errorText(e)}))
+
+export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Props) {
+  const [calls,setCalls]=useState<Incoming[]>([])
+  const [hidden,hide]=useState<Record<string,string>>({})
+  const [active,select]=useState<Incoming>()
+  const [warning,warn]=useState("")
+  const [claiming,claim]=useState(false)
+  const [offline,flag]=useState(false)
+  const cache=useRef(new Map<string,Promise<Result>>())
+  const pending=useRef(false)
+  const dirty=useRef(false)
+  const prepare=(c:Incoming)=>{
+    if(!cache.current.has(c.id)) cache.current.set(c.id,find(session,c.phone))
+    return cache.current.get(c.id)!
+  }
+  const needHistory=history || !!active
+  useEffect(()=>{
+    let live=true,loading=false
+    async function read(){
+      if(loading || document.hidden) return
+      loading=true
+      try {
+        const next=await request<Incoming[]>(session,needHistory?"phone.history":"phone.incoming",{},4000)
+        if(!live) return
+        flag(false)
+        for(const id of cache.current.keys()) if(!next.some(c=>c.id===id && c.kind!=="end")) cache.current.delete(id)
+        for(const c of next) if(c.kind==="ring") prepare(c)
+        setCalls(next)
+      } catch {if(live) flag(true)}
+      finally {loading=false}
+    }
+    void read()
+    const timer=window.setInterval(read,1000)
+    document.addEventListener("visibilitychange",read)
+    return ()=>{live=false;clearInterval(timer);document.removeEventListener("visibilitychange",read)}
+  },[session,needHistory])
+  const current=active && calls.find(c=>c.id===active.id)
+  const visible=offline?[]:calls.filter(c=>!c.taken && c.kind!=="end" && hidden[c.slot]!==c.id)
+  async function enter(c:Incoming) {
+    if(pending.current) return
+    if(active && active.id!==c.id && dirty.current) {warn("작성 중인 상담을 먼저 저장하거나 닫아 주세요.");return}
+    pending.current=true;claim(true);warn("")
+    try {
+      checkAccount(session)
+      if(c.kind!=="end" && !c.mine) await request(session,"phone.answer",{id:c.id})
+      checkAccount(session)
+      hide(prev=>({...prev,[c.slot]:c.id}))
+      prepare(c)
+      hideMemo()
+      setHistory(false)
+      select(c)
+    } catch(e){warn(errorText(e))}
+    finally {pending.current=false;claim(false)}
+  }
+  const close=()=>{select(undefined);dirty.current=false;warn("");setHistory(false)}
+  return <>
+    <div className="fixed bottom-4 right-4 z-[100] grid gap-2 text-body text-foreground" aria-live="polite">
+      {warning && <Button variant="outline" onClick={()=>warn("")}>{warning}<X/></Button>}
+      {visible.map(c=>{
+        const dismiss=()=>hide(prev=>({...prev,[c.slot]:c.id}))
+        return <section key={c.id} className="w-80 rounded-lg border bg-background p-4 shadow-elev-3">
+          <div className="flex items-center justify-between gap-2">
+            <strong>{c.kind==="ring"?"전화 수신 중":"통화 중인가요?"}</strong>
+            <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={dismiss}><X/></Button>
+          </div>
+          <p>{number(c.phone)} · {c.name}</p>
+          {c.kind==="call" && <div className="mt-3 flex gap-2">
+            <Button size="sm" disabled={claiming} onClick={()=>void enter(c)}>제가 통화 중</Button>
+            <Button size="sm" variant="outline" onClick={dismiss}>다른 직원이 통화 중</Button>
+          </div>}
+        </section>
+      })}
+    </div>
+    {(active || history) && <aside aria-label="전화 상담" data-whui-area="전화 상담" onKeyDown={e=>e.stopPropagation()}
+      className="fixed top-11 right-3 z-[60] flex h-[640px] max-h-[calc(100vh-56px)] w-96 flex-col overflow-hidden rounded-lg border bg-background text-body text-foreground shadow-elev-3">
+      {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}
+        offline={offline || !current} session={session} feed={feed} close={close} refresh={refresh} dirty={dirty} /> : <>
+        <div className="flex items-center gap-2 border-b px-3 py-2">
+          <strong className="panel-heading flex-1">최근 통화</strong>
+          <Button variant="ghost" size="icon-sm" aria-label="최근 통화 닫기" onClick={close}><X/></Button>
+        </div>
+        <div className="min-h-0 overflow-auto p-3">
+          <p className="mb-2 text-label text-muted-foreground">{offline?"회선 확인 중입니다.":"최근 2시간 · 회선별 최대 20건"}</p>
+          {!calls.length && !offline && <p>최근 통화가 없습니다.</p>}
+          {calls.map(c=><ListButton key={c.id} className="w-full" disabled={claiming || c.kind!=="end" && !c.mine} onClick={()=>void enter(c)}>
+            <span className="flex-1 text-left">{number(c.phone)}<span className="block text-label text-muted-foreground">{stamp(c.started)} · {c.name}</span></span>
+            <span>{c.mine?"내 통화":c.taken?"다른 직원":c.connected?"연결":c.kind==="end"?"연결 미확인":"수신 중"}</span>
+          </ListButton>)}
+        </div>
+      </>}
+    </aside>}
+  </>
+}
+
+function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Props,"session"|"feed"|"refresh">&{
+  call:Incoming;initial?:Promise<Result>;close:()=>void;offline:boolean;dirty:{current:boolean}
+}) {
+  const [result,setResult]=useState<Result>()
+  const [expanded,expand]=useState<Order>()
+  const [selected,choose]=useState<Order>()
+  const [reply,setReply]=useState("")
+  const [auto,toggle]=useState(false)
+  const [text,type]=useState("")
+  const [manual,search]=useState(false)
+  const [query,change]=useState("")
+  const [busy,wait]=useState(false)
+  const [problem,warn]=useState("")
+  const [stored,mark]=useState(false)
+  const [saved,finish]=useState(false)
+  const [now,tick]=useState(Date.now)
+  const [logs,setLogs]=useState<string[]>([])
+  const [name,rename]=useState("")
+  const seq=useRef(0)
+  const lock=useRef(false)
+  const recent=recentNotes(feed.notes,call.phone)
+  const ended=call.kind==="end"
+  const [historical]=useState(ended)
+  const duration=Math.max(0,Math.floor(((ended?call.at:now)-(call.connected??call.started))/1000))
+  const safe=canDismiss(text,manual,busy,problem) && !name && !auto && !reply && !selected
+  dirty.current=!safe
+  useEffect(()=>{
+    if(ended) return
+    const timer=window.setInterval(()=>tick(Date.now()),1000)
+    return ()=>clearInterval(timer)
+  },[ended])
+  useEffect(()=>{
+    if(!ended || historical || offline || !safe && !saved) return
+    const timer=window.setTimeout(close,saved?1000:10000)
+    return ()=>clearTimeout(timer)
+  },[ended,historical,safe,saved,offline])
+  async function load(job:Promise<Result>) {
+    const id=++seq.current
+    setResult(undefined);expand(undefined);choose(undefined)
+    const data=await job
+    if(id!==seq.current) return
+    setResult(data)
+    if(data.orders.length===1) expand(data.orders[0])
+  }
+  useEffect(()=>{void load(initial??find(session,call.phone))},[])
+  useEffect(()=>{
+    setLogs([])
+    if(!expanded) return
+    let live=true
+    void loadErpMemos(injector(),expanded.uniq,"uniq").then(items=>{
+      if(live) setLogs(items.slice(0,3).map(m=>m.content.replace(/<[^>]+>/g," ")))
+    },()=>{if(live)setLogs(["주문 메모를 불러오지 못했습니다."])})
+    return ()=>{live=false}
+  },[expanded])
+  async function save() {
+    if(lock.current || stored || saved || !text.trim()) return
+    lock.current=true;wait(true);warn("")
+    let created=false
+    try {
+      const active=()=>{try{checkAccount(session);return true}catch{return false}}
+      const target=recent.find(n=>n.id===reply)
+      if(reply && !target) throw Error("상담 상태가 변경됐습니다. 저장 대상을 다시 선택하세요.")
+      if(selected) {
+        const rows=await lookup(session,value(selected.shop_ord_no),true)
+        if(!rows.some(o=>String(o.uniq)===String(selected.uniq) && o.shop_id===selected.shop_id))
+          throw Error("주문이 변경됐습니다. 다시 선택하세요.")
+      }
+      const note=await saveMessage(session,feed.me,target?"reply":"create",target?
+        {text,id:target.id,version:target.version}:{text,name:name.trim()||value(selected?.order_name)||"전화 상담",phone:call.phone,compare:auto,auto},active)
+      created=true;mark(true)
+      if(selected) await connectOrder(session,note,selected)
+      refresh();finish(true);type("");dirty.current=false
+    } catch(e) {
+      if(created) refresh()
+      warn(created?"공동 메모는 저장됐습니다. 메모 목록에서 주문 접수 여부를 확인하세요.":errorText(e))
+    } finally {lock.current=false;wait(false)}
+  }
+  function dismiss() {
+    if(!lock.current && (stored || !text.trim() || window.confirm("작성 중인 상담 내용을 지우고 닫을까요?"))) close()
+  }
+  const disabled=busy||stored
+  return <>
+    <div className="flex items-center gap-2 border-b px-3 py-2">
+      <Phone className="size-4"/><strong className="panel-heading flex-1">{number(call.phone)}</strong>
+      <span className="text-label text-muted-foreground">{offline?"연결 확인 중":ended?"수신 종료":"통화 중"} {call.connected && Math.floor(duration/60)+":"+String(duration%60).padStart(2,"0")}</span>
+      <Button variant="ghost" size="icon-sm" aria-label="상담 닫기" disabled={busy} onClick={dismiss}><X/></Button>
+    </div>
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <div className="flex items-center justify-between">
+        <strong>관련 주문 {result?.orders.length??""}</strong>
+        <Button variant="ghost" size="xs" disabled={disabled} onClick={()=>{
+          search(!manual)
+          if(manual) void load(find(session,call.phone))
+        }}>{manual?"번호로 다시 조회":"주문 직접 찾기"}</Button>
+      </div>
+      {manual && <form className="flex gap-2" onSubmit={e=>{e.preventDefault();if(!disabled && query.trim())void load(find(session,query.trim(),true))}}>
+        <Input aria-label="쇼핑몰 주문번호" placeholder="쇼핑몰 주문번호" value={query} onChange={e=>change(e.target.value)}/>
+        <Button type="submit" size="sm" disabled={disabled || !query.trim()}>조회</Button>
+      </form>}
+      {!result?<p>주문 조회 중…</p>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
+        <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>}
+      {result?.orders.map(o=><div key={value(o.uniq)} className="rounded-lg border">
+        <ListButton className="block w-full whitespace-normal p-3 text-left hover:bg-muted" aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
+          <span className="flex items-center gap-2">
+            <strong className="flex-1 truncate">{[...new Set([o.order_name,o.to_name].map(value).filter(Boolean))].join(" / ")}</strong>
+            <OrderStatus status={value(o.ord_status)}/>
+            {expanded===o?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}
+          </span>
+          <span className="block truncate">{value(o.shop_sale_name)}</span>
+          <span className="text-label text-muted-foreground">{value(o.shop_name)||value(o.shop_id)} · {value(o.wdate).slice(0,10)} · {value(o.shop_ord_no)}</span>
+        </ListButton>
+        {expanded===o && <div className="space-y-2 px-3 pb-3 text-table">
+          <p>{value(o.shop_opt_name)} · {value(o.invoice_no)||"송장 미등록"}</p>
+          <p className="text-label text-muted-foreground">관리번호 {value(o.uniq)}</p>
+          {logs.map((line,i)=><p key={i} className="line-clamp-2 text-muted-foreground">{line}</p>)}
+          <Button variant={selected===o?"outline":"default"} size="sm" disabled={disabled||!o.shop_ord_no}
+            onClick={()=>{choose(selected===o?undefined:o);setReply("");toggle(false)}}>{selected===o?"주문 연결 해제":"이 주문에 메모"}</Button>
+        </div>}
+      </div>)}
+      {!!recent.length && <div className="text-table text-muted-foreground">
+        <p className="mb-1 text-label">최근 상담</p>
+        {recent.map(n=><ListButton key={n.id} className="w-full" disabled={disabled} aria-pressed={reply===n.id}
+          onClick={()=>{setReply(reply===n.id?"":n.id);choose(undefined);toggle(false)}}>
+          <span className="truncate">{stamp(n.updated)} · {n.messages.at(-1)?.text}</span>
+        </ListButton>)}
+      </div>}
+      {!reply && !selected && !stored && <>
+        <Input aria-label="상담 이름" disabled={busy} placeholder="이름 또는 거래처 (선택)" maxLength={60} value={name} onChange={e=>rename(e.target.value)}/>
+        {call.phone && <label className="flex items-center gap-2 text-table">
+          <Checkbox checked={auto} disabled={busy} onCheckedChange={v=>toggle(v===true)}/>새 주문 접수 시 자동 연결
+        </label>}
+      </>}
+    </div>
+    <div className="shrink-0 space-y-2 border-t bg-background p-3">
+      {problem && <p role="alert" className="text-danger-fg">{problem}</p>}
+      {saved?<p role="status">{selected?"주문 메모를 접수했습니다.":reply?"상담에 답글을 남겼습니다.":"메모를 저장했습니다."}</p>:!stored && <>
+        <div className="flex items-center justify-between gap-2 text-table">
+          <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":"일반 메모"}</span>
+          {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
+        </div>
+        <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}/>
+      </>}
+      <Button variant="ghost" size="sm" disabled={busy} onClick={dismiss}>{stored||text?"닫기":"메모 없이 닫기"}</Button>
+    </div>
+  </>
+}
