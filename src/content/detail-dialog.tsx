@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
+import { productButtons } from "./product-buttons"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
@@ -123,8 +124,10 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
   const actions = shadowParts(actionsHost)
   const dismiss = shadowParts(closeHost)
   const root = createRoot(container)
+  const product = panel.querySelector(".prodform_add") ? productButtons(panel, container) : undefined
   const update = () => {
     root.render(<PortalContainerContext.Provider value={portal}>
+      {product?.render()}
       <DetailTabs nav={nav} panel={panel} target={target}/>
       {createPortal(<Actions footer={footer}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
@@ -136,12 +139,17 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
     observer.observe(el, { attributes: true, attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "style"],
       childList: true, subtree: true, characterData: true })
   }
+  if (product) observer.observe(panel, {
+    subtree: true, childList: true, characterData: true,
+    attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "aria-hidden", "title", "style"],
+  })
   update()
   return {
     connected: () => [tabsHost, actionsHost, closeHost, nav, panel, footer, close].every(el => el.isConnected),
     dispose() {
       observer.disconnect()
       root.unmount()
+      product?.dispose()
       for (const host of [tabsHost, actionsHost, closeHost]) host.remove()
     },
   }

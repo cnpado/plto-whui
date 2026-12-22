@@ -27,6 +27,7 @@ import { EmptyState } from "./EmptyState"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
+import { watchDetailOpen } from "@/bridge/detail-target"
 import { rowActions, ProductMemo } from "./RowActions"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoDot } from "./MemoImportant"
@@ -1011,7 +1012,10 @@ export function OrderTable({
       }
       if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
         const action = grid.templateButton(row, "widget", "수정") ?? grid.templateButton(row, "widget", "상세")
-        if (action && !action.disabled) return action.click(new MouseEvent("click"))
+        if (action && !action.disabled) {
+          if (product) watchDetailOpen(grid, row, true)
+          return action.click(new MouseEvent("click"))
+        }
       }
       noticeRef.current = scrollRef.current?.querySelector(cellSel(f)) ?? null
       setNotice({ text: "이 열은 직접 수정할 수 없습니다.", key: `${f.uid}|${f.col}|${Date.now()}` })

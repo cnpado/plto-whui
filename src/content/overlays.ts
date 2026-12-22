@@ -365,6 +365,29 @@ ${order} .btn-link.pt-5 {
   color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: 6px; font: 500 13px/20px ${FONT};
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
+/* 상품의 체크·라디오 입력은 ng-model과 label 연결을 유지한다. */
+${product} input:is([type=checkbox], [type=radio]):not(.cke *) {
+  width: 16px !important; height: 16px !important; vertical-align: middle; accent-color: ${C.fg};
+}
+${product} input:is([type=checkbox], [type=radio]):focus-visible {
+  outline: 2px solid ${C.info}; outline-offset: 2px;
+}
+${product} :is(.radio-inline, .checkbox-inline) { line-height: 24px; }
+${product} .row:has(> .default-imgbox) { margin-inline: 0 !important; }
+${product} .default-imgbox { padding-inline: 0 !important; }
+${product} .default-imgbox > .subimgbox:not(.ui-sortable-helper) {
+  margin: 0 8px 8px 0 !important; padding: 0 !important;
+}
+${product} .subimgbox-p .thumbnail {
+  margin: 0 !important; padding: 4px !important; border: 1px solid ${C.border} !important;
+  border-radius: 8px !important; background-color: ${C.background} !important; box-shadow: none !important;
+}
+${product} .subimgbox-p.is-empty .thumbnail {
+  border-style: dashed !important; background-color: ${C.field} !important;
+}
+${product} .subimgbox-p .thumbnail:hover { border-color: ${C.info} !important; }
+${product} .cke_chrome { border: 1px solid ${C.border} !important; border-radius: 8px; box-shadow: none !important; }
+${product} .cke_top { background: ${C.field} !important; border-bottom-color: ${C.border} !important; }
 ${product} > .alert-info {
   margin: 0 0 16px !important; padding: 12px 16px !important; border-radius: 8px;
   border: 1px solid ${C.infoLine} !important; background: ${C.infoBg} !important;
