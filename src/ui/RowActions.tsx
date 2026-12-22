@@ -1,3 +1,4 @@
+import { watchDetailOpen } from "@/bridge/detail-target"
 import { MemoButton } from "@/components/ui/cell-button"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoDot } from "./MemoImportant"
@@ -23,7 +24,10 @@ export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapsho
     click(event: Event) {
       if (!canOpenDetail(grid.isOrderList, row, grid.snapshot())) return
       const current = grid.templateButton(row, "widget", "상세")
-      if (current && !current.disabled) current.click(event)
+      if (current && !current.disabled) {
+        watchDetailOpen(grid, row, product)
+        current.click(event)
+      }
     },
   }
   const add = product && grid.templateButton(row, "widget", "추가")

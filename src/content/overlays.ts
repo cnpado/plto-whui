@@ -318,6 +318,9 @@ function detailModalCss(sh: string): string {
   const product = `${panel} .prodform_add`
   const table = `${panel} :is(.shipment-payment-form .n-table-gmp-detail, .prodform_add .table-p)`
   return `
+${sh} [data-whui-replaced]:not(.modal-footer),
+${sh} .modal-footer[data-whui-replaced] > button.btn { display: none !important; }
+${sh} .modal-footer:not([data-whui-replaced]) > [data-whui-actions] { display: none !important; }
 ${detail} { border: 0 !important; box-shadow: none !important; }
 ${detail} > .modal-header .modal-title { padding: 0 !important; overflow-wrap: anywhere; }
 ${detail} > .modal-footer { margin: 0 !important; }
