@@ -1,8 +1,9 @@
+import { PhoneDesk } from "./PhoneDesk"
 import { useDeployment } from "./useDeployment"
 import { MemoComposer } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, Plus, RefreshCw, Settings2, X } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { OrderStatus, StatusBadge } from "./StatusBadge"
@@ -421,10 +422,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const activeEntries = visible.slice(0,visible.length-closed.length)
   const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
     save={()=>save(screen === "new" ? "create" : "reply")}/>
-  const alerts=feed?.phoneAssigned && <PhoneAlerts session={session} write={()=>{
+  const [history,setHistory]=useState(false)
+  const alerts=feed?.phoneAssigned && (feed.consultation ? <PhoneDesk session={session} feed={feed} history={history} setHistory={setHistory}
+    hideMemo={()=>show(false)} refresh={()=>{refresh(n=>n+1);refreshLog(n=>n+1)}}/> : <PhoneAlerts session={session} write={()=>{
     if(!busy && !text && screen==="list") go("new")
     show(true)
-  }}/>
+  }}/>)
   if (!open) return <>{alerts}</>
   return <>{alerts}<div className="fixed top-11 right-3 z-50 text-body text-foreground" data-whui-area="공동 메모" onKeyDown={e => {
     e.stopPropagation()
@@ -435,6 +438,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}
         <strong className="panel-heading flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
+        {feed?.phoneAssigned && feed.consultation && <Button variant="ghost" size="icon-sm" aria-label="최근 통화" title="최근 통화" onClick={()=>setHistory(true)}><Phone/></Button>}
         {session && <Button variant="ghost" size="icon-sm" aria-label="새로고침" onClick={() => {refresh(n => n+1);refreshLog(n=>n+1)}}><RefreshCw/></Button>}
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </div>

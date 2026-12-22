@@ -11,7 +11,7 @@ export type Note = Settings & {
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string; reason?: "hold" }
-export type Feed = { deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
@@ -87,7 +87,7 @@ export function receiptText(note: Note) {
 }
 
 // 서버에서 단 한 번 등록권을 얻는다. 저장 응답이 끊겨도 같은 요청을 재전송하지 않는다.
-export async function register(session: Session, grid: ErpGrid, note: Note, order: Order, auto: boolean,
+export async function register(session: Session, grid: Pick<ErpGrid,"memoOrders"|"screenStatus"|"loadMemos"|"addMemo">, note: Note, order: Order, auto: boolean,
   active: () => boolean, send = request) {
   const uniq = String(order.uniq)
   const number = String(order.shop_ord_no ?? "")

@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-// 회선마다 별도 32비트 프로세스. 표준 출력에는 허용된 상태 코드만 쓴다.
+// 회선마다 별도 32비트 프로세스. 표준 출력에는 허용된 상태 코드와 수신 번호만 쓴다.
 sealed class CentrexLine : AxHost {
     CentrexLine() : base("86019f2f-2899-4c4c-a6fe-24cff7cd6d4c") {}
     delegate void Event(ref string data);
@@ -67,7 +67,12 @@ sealed class CentrexLine : AxHost {
                     ready=true;
                     Send("online");
                 };
-                Event ring=delegate(ref string data) {if(ready && Field(data,"ISDIAL")=="0") Send("ring");};
+                Event ring=delegate(ref string data) {
+                    if(!ready || Field(data,"ISDIAL")!="0") return;
+                    string phone=Regex.Replace(Field(data,"CALLERID"),@"[\s()-]","");
+                    if(phone.StartsWith("+82")) phone="0"+phone.Substring(3);
+                    Send(Regex.IsMatch(phone,@"^0[0-9]{8,10}$") ? "ring:"+phone : "ring");
+                };
                 Event connected=delegate(ref string data) {if(ready) Send("call");};
                 Event ended=delegate(ref string data) {if(ready) Send("end");};
                 Action network=()=>stop("network");
