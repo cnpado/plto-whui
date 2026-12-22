@@ -84,6 +84,9 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
       onValueChange={label => {
         const tab = tabs.find(t => t.label === label)
         if (!tab || tab.blocked || !tab.a.isConnected) return
+        // 긴 기본정보 양식에서 다른 탭으로 이동하면 그 탭의 첫 항목부터 보여 준다.
+        const body = nav.closest<HTMLElement>(".modal-body")
+        if (body && panel.querySelector(".prodform_add")) body.scrollTop = 0
         if (target && (label === "메모" || label === "로그")) {
           setActivity(label)
           setVisited(true)
@@ -117,6 +120,7 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
   const closeHost = document.createElement("div")
   actionsHost.setAttribute("data-whui-actions", "")
   closeHost.style.order = "1"
+  tabsHost.setAttribute("data-whui-detail-tabs", "")
   nav.before(tabsHost)
   footer.append(actionsHost)
   close.after(closeHost)
@@ -141,7 +145,7 @@ function mount(parts: Parts, target: DetailTarget | undefined, shadowParts: Shad
   }
   if (product) observer.observe(panel, {
     subtree: true, childList: true, characterData: true,
-    attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "aria-hidden", "title", "style"],
+    attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "aria-hidden", "title", "uib-tooltip", "style"],
   })
   update()
   return {

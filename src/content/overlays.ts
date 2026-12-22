@@ -365,6 +365,52 @@ ${order} .btn-link.pt-5 {
   color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: 6px; font: 500 13px/20px ${FONT};
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
+/* 긴 상품 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
+${body}:has(> .box-content-tabon .prodform_add) {
+  scroll-padding-top: 64px;
+}
+${body}:has(> .box-content-tabon:not([data-whui-replaced]) .prodform_add) > [data-whui-detail-tabs] {
+  position: sticky; top: 0; z-index: 10; background: ${C.background};
+  padding-block: 8px; margin-block: -8px;
+}
+/* 상품 매칭 표는 열 제목도 tbody 안에 있다. */
+${product} .table-gmp,
+${product} .table-gmp > :is(thead,tbody) > tr > :is(th,td) {
+  border-color: ${C.border} !important; line-height: 20px !important;
+}
+${product} .table-gmp > :is(thead,tbody) > tr > th {
+  background: ${C.field} !important; color: ${C.text} !important;
+  font: 600 12px/16px ${FONT} !important; padding: 8px 4px !important;
+}
+${product} .table-gmp th :is(.icon-help,.pui-sync),
+${product} .table-gmp th :is(.icon-help,.pui-sync)::before { color: ${C.muted} !important; }
+${product} .table-gmp > tbody > tr > td { padding: 4px 8px !important; }
+${product} .table-gmp > tbody > tr:hover > td { background-color: ${C.field}; }
+${product} .table-gmp :is(input,select).form-control {
+  height: 32px !important; padding-block: 4px !important;
+}
+${product} .input-group-addon { padding-block: 4px !important; }
+${product} .help-block:not(.text-danger,.has-error *), ${product} .text-muted { color: ${C.muted}; }
+/* 키워드 자동완성과 삭제 이벤트는 기존 플러그인에서 처리한다. */
+${product} .bootstrap-tagsinput {
+  background: ${C.field} !important; border: 1px solid transparent !important; border-radius: 6px !important;
+  padding: 4px 0 0 4px !important; min-height: 36px; box-shadow: none !important;
+}
+${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${product} .bootstrap-tagsinput > :is(.tag,input) {
+  box-sizing: border-box; margin: 0 4px 4px 0 !important; padding: 4px 8px !important;
+  font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;
+}
+${product} .bootstrap-tagsinput > input { height: 28px !important; max-width: calc(100% - 4px); }
+${product} .bootstrap-tagsinput > .tag {
+  background: ${C.background} !important; padding-right: 28px !important; border-radius: 4px !important;
+  max-width: calc(100% - 4px); overflow-wrap: anywhere;
+}
+${product} .bootstrap-tagsinput > .tag [data-role=remove] {
+  inset: 50% 4px auto auto !important; margin: 0 !important; transform: translateY(-50%);
+  width: 20px; height: 20px; line-height: 20px; text-align: center; color: ${C.muted} !important;
+}
+${product} .bootstrap-tagsinput > .tag [data-role=remove]:hover { color: ${C.fg} !important; background: ${C.accent}; }
 /* 상품의 체크·라디오 입력은 ng-model과 label 연결을 유지한다. */
 ${product} input:is([type=checkbox], [type=radio]):not(.cke *) {
   width: 16px !important; height: 16px !important; vertical-align: middle; accent-color: ${C.fg};
