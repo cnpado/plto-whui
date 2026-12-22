@@ -76,7 +76,8 @@ export function overlayCss(sh: string): string {
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
 function nativeControlsCss(sh: string) {
   const scope = `${sh} :is([ui-view^="main."], .modal-body, #whui-frame > [slot])`
-  const button = `${scope} :is(button.btn, a.btn, input.btn, button.label, .grid-pagination-button):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *)`
+  // 원본이 배경 그림을 직접 넣은 버튼(상세페이지 만들기)은 글자도 흰색이라 배경을 바꾸지 않는다.
+  const button = `${scope} :is(button.btn, a.btn, input.btn, button.label, .grid-pagination-button):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *,[style*="background: url"])`
   const primary = `${button}:is(.btn-primary,.btn-success,.btn-info,.a-btn-black,.current-page,[ng-click^="inqConfirm"])`
   const field = `${scope} :is(input.form-control,textarea.form-control,select.form-control,.select2-selection--single):not(.select2-hidden-accessible,[type=checkbox],[type=radio],[type=file],[type=color],[contenteditable] *)`
   const tabs = `${scope} .a-content-nav-tabs > li:not(.text)`
@@ -316,6 +317,8 @@ function detailModalCss(sh: string): string {
   const panel = `${body} > .box-content-tabon`
   const order = `${panel} .shipment-payment-form`
   const product = `${panel} .prodform_add`
+  // 공통 입력칸 규칙(nativeControlsCss)은 #id가 든 :is() 때문에 우선순위가 높다. 이어 붙은 모서리만 그보다 앞서게 한다.
+  const joined = `${product} .input-group:not(#whui-none)`
   const table = `${panel} :is(.shipment-payment-form .n-table-gmp-detail, .prodform_add .table-p)`
   return `
 ${sh} [data-whui-replaced]:not(.modal-footer),
@@ -369,8 +372,10 @@ ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
 ${body}:has(> .box-content-tabon .prodform_add) {
   scroll-padding-top: 64px;
 }
+/* 탭마다 내용 길이가 달라도 하단 버튼이 움직이지 않도록 ERP의 최대 높이와 같은 높이를 유지한다. */
+${body}:has(> .box-content-tabon .prodform_add) { min-height: calc(100vh - 200px); }
 ${body}:has(> .box-content-tabon:not([data-whui-replaced]) .prodform_add) > [data-whui-detail-tabs] {
-  position: sticky; top: 0; z-index: 10; background: ${C.background};
+  position: sticky; top: -20px; z-index: 10; /* 본문의 위 여백 20px까지 덮는다 */ background: ${C.background};
   padding-block: 8px; margin-block: -8px;
 }
 /* 상품 매칭 표는 열 제목도 tbody 안에 있다. */
@@ -382,14 +387,50 @@ ${product} .table-gmp > :is(thead,tbody) > tr > th {
   background: ${C.field} !important; color: ${C.text} !important;
   font: 600 12px/16px ${FONT} !important; padding: 8px 4px !important;
 }
-${product} .table-gmp th :is(.icon-help,.pui-sync),
-${product} .table-gmp th :is(.icon-help,.pui-sync)::before { color: ${C.muted} !important; }
+${product} :is(.icon-help,.pui-sync,.icon-pencil5),
+${product} :is(.icon-help,.pui-sync,.icon-pencil5)::before { color: ${C.muted} !important; }
 ${product} .table-gmp > tbody > tr > td { padding: 4px 8px !important; }
 ${product} .table-gmp > tbody > tr:hover > td { background-color: ${C.field}; }
 ${product} .table-gmp :is(input,select).form-control {
   height: 32px !important; padding-block: 4px !important;
 }
-${product} .input-group-addon { padding-block: 4px !important; }
+/* 단위와 입력칸을 한 칸처럼 잇는다. */
+${product} .input-group > .input-group-addon {
+  box-sizing: border-box; height: 36px; padding: 0 12px !important; border: 0 !important; border-radius: 0 6px 6px 0 !important;
+}
+${product} .input-group > .input-group-addon:first-child { border-radius: 6px 0 0 6px !important; }
+${joined} > .input-group-addon:first-child ~ .form-control { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+${joined}:has(> .form-control + .input-group-addon) > .form-control { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+/* 입력칸 옆 버튼. 옵션 표 안은 칸이 좁아 4px만 띄운다. */
+${product} .input-group > .form-control ~ .input-group-btn:has(> .btn) { padding-left: 8px; }
+${product} .input-group > .input-group-btn:first-child:has(> .form-control) { padding-right: 8px; }
+${product} .table-gmp .input-group > .form-control ~ .input-group-btn:has(> .btn) { padding-left: 4px; }
+/* 체크·라디오는 글자와 가운데를 맞춘다. 표시 방식은 ng-hide가 관리하므로 label의 display는 바꾸지 않는다. */
+${product} :is(.radio-inline,.checkbox-inline) { padding-left: 0 !important; }
+${product} :is(.radio-inline,.checkbox-inline) + :is(.radio-inline,.checkbox-inline) { margin-left: 16px !important; }
+${product} :is(.radio-inline,.checkbox-inline) > input:is([type=checkbox],[type=radio]) {
+  display: inline-block; vertical-align: -3px; position: static !important; float: none !important; margin: 0 8px 0 0 !important;
+}
+/* 접기 버튼만 있는 줄을 오른쪽에 띄워 다음 내용과 같은 줄에 둔다. */
+${product} .table-p td > div[style*="height: 30px"]:first-child:has(> div:only-child > .btn-link) { float: right; margin: 4px 0 0 8px; /* grid4-ok: 원본 인라인 스타일을 찾는 선택자 */ }
+/* 마지막 줄의 칸이 모자라도(단위 가격) 표 오른쪽 선이 끊기지 않는다. */
+${product} .table-p { border-right: 1px solid ${C.border} !important; }
+${product} .table-p > tbody > tr > td[colspan="1"]:nth-child(2):last-child { border-right-color: transparent !important; }
+${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child)) { display: none; }
+/* 옵션 순서 이동 버튼은 옆의 추가·삭제 버튼과 높이를 맞춘다. */
+${product} .table-gmp ~ .mt-10 > button.btn:not([data-whui-replaced]) { width: 32px; height: 32px; padding: 0 !important; vertical-align: middle; }
+/* 인증정보의 회색 상자는 입력칸과 같은 색이라 바탕을 비운다. */
+${product} .p-10.grey:has(.form-control) { background: transparent !important; }
+${product} .label.label-default[ng-click], ${product} gtin-checker ~ a {
+  color: ${C.infoFg} !important; background: transparent !important; border: 0 !important; padding: 0 !important; font: 500 13px/20px ${FONT} !important;
+}
+${product} .label.label-default[ng-click]:hover, ${product} gtin-checker ~ a:hover { text-decoration: underline; }
+/* 기타 상세설명 접이식 상자 */
+${product} .p-10.grey:not(:has(.form-control)) { background: transparent !important; padding: 0 !important; color: ${C.fg}; font: 600 14px/20px ${FONT}; }
+${product} .box-content > .panel { border: 1px solid ${C.border} !important; border-radius: 8px !important; margin-bottom: 8px !important; box-shadow: none !important; overflow: hidden; }
+${product} .box-content > .panel > .accordion-control-g > .row { border-color: ${C.border} !important; color: ${C.fg}; font: 500 13px/20px ${FONT}; }
+${product} .box-content > .panel > .accordion-control-g:last-child > .row:last-child { border-bottom: 0 !important; }
+${product} .box-content > .panel > .accordion-control-g > .row:hover { background: ${C.field} !important; }
 ${product} .help-block:not(.text-danger,.has-error *), ${product} .text-muted { color: ${C.muted}; }
 /* 키워드 자동완성과 삭제 이벤트는 기존 플러그인에서 처리한다. */
 ${product} .bootstrap-tagsinput {
@@ -410,6 +451,7 @@ ${product} .bootstrap-tagsinput > .tag [data-role=remove] {
   inset: 50% 4px auto auto !important; margin: 0 !important; transform: translateY(-50%);
   width: 20px; height: 20px; line-height: 20px; text-align: center; color: ${C.muted} !important;
 }
+${product} .bootstrap-tagsinput > .tag [data-role=remove]::after { color: inherit !important; }
 ${product} .bootstrap-tagsinput > .tag [data-role=remove]:hover { color: ${C.fg} !important; background: ${C.accent}; }
 /* 상품의 체크·라디오 입력은 ng-model과 label 연결을 유지한다. */
 ${product} input:is([type=checkbox], [type=radio]):not(.cke *) {
