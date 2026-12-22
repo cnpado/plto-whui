@@ -118,6 +118,8 @@ function ensureGlobalStyle() {
   position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
+/* 곧 공용 표로 바뀔 그리드. 자리는 두고 원본이 먼저 보이지 않게 한다(content/connected-tables). */
+[data-whui-grid="wait"] { visibility: hidden !important; }
 ${shellCss()}
 ${panelCss}`
   document.head.appendChild(style)
@@ -1198,6 +1200,15 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
       cloakNewViews()
     } catch {
       uncloakAll()
+    }
+    // 이 콜백은 그리기 전에 돈다. 표는 여기서 바로 맞춰 원본 모양이 먼저 보이지 않게 한다.
+    if (html.getAttribute("data-whui-shell") === "on" && records.some((r) => r.addedNodes.length)) {
+      try {
+        syncNativeTables()
+        syncConnectedTables(true, shadowParts)
+      } catch (e) {
+        diag(`표 연결 오류 ${String(e)}`)
+      }
     }
     scheduleEvaluate()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })

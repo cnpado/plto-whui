@@ -24,9 +24,11 @@ export interface GridConnection {
   label: string
   /** 같은 id를 다른 그리드도 쓸 때, 이 열이 있어야 잇는다 */
   column?: string
+  /** 표의 최대 높이. 없으면 창 높이에 맞춘다 */
+  maxHeight?: number
 }
 export const GRIDS: GridConnection[] = [
-  { id: "pre_order_grid", label: "이전 주문내역" },
+  { id: "pre_order_grid", label: "이전 주문내역", maxHeight: 400 },
   { id: "order_list_grid", label: "SKU 주문 목록" },
   { id: "add_columns_list", label: "추가 항목" },
   { id: "order_customer_inquiy_answer_template_list_grid", label: "답변 템플릿" },

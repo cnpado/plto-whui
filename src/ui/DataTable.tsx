@@ -129,7 +129,7 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
   rows: TableRecord[]
   empty: string
   loading?: boolean
-  maxHeight?: number
+  maxHeight?: number | string
   /** 여러 줄을 고르는 표. 줄마다 체크 칸을 두고, 머리칸은 onChange가 있을 때만 전체 선택이다. */
   selection?: { checked: boolean | "indeterminate"; onChange?: (checked: boolean) => void }
   pager?: PageState & { total: number; onPage: (page: number) => void; onPageSize: (size: number) => void }
@@ -168,7 +168,7 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       </TableBody>
     </Table>
     {/* 옆으로 넘치는 표에서도 안내가 보이는 폭의 가운데에 오도록 표 밖에 둔다. */}
-    {!rows.length && <div className="sticky left-0"><EmptyMessage className="py-8 text-body">{loading ? "불러오는 중…" : empty}</EmptyMessage></div>}
+    {!rows.length && (loading || empty) && <div className="sticky left-0"><EmptyMessage className="py-8 text-body">{loading ? "불러오는 중…" : empty}</EmptyMessage></div>}
     </div>
     {pager && <TablePager {...pager}>{pager.total > 0 && <span className="tabular-nums">총 {count(pager.total)}건</span>}</TablePager>}
   </div>

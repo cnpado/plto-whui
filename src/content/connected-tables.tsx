@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react"
+import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { ErpGrid, type ErpColumn, type ErpRow } from "@/bridge/erp-grid"
 import { saleStatus } from "@/bridge/sale-status"
@@ -44,12 +45,12 @@ function gridWidth(grid: ErpGrid, rows: ErpRow[], col: ErpColumn) {
   return Math.max(col.width, buttons && buttons + 16, Math.min(col.title.length * 12 + 36, 160))
 }
 
-function ConnectedGrid({ grid, to, height }: { grid: ErpGrid; to: GridConnection; height: number }) {
+function ConnectedGrid({ grid, to }: { grid: ErpGrid; to: GridConnection }) {
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
   const view = useMemo(() => grid.embeddedSnapshot(), [grid, version])
   const { columns, rows } = view
   const picked = rows.filter(row => row.isSelected).length
-  return <DataTable label={to.label} empty={view.emptyText} loading={view.loading} maxHeight={height}
+  return <DataTable label={to.label} empty={view.emptyText} loading={view.loading} maxHeight={to.maxHeight ?? "max(240px, calc(100vh - 320px))"}
     selection={view.multiSelect ? {
       checked: rows.length > 0 && picked === rows.length ? true : picked ? "indeterminate" : false,
       onChange: view.selectAll ? checked => grid.setAllSelected(checked) : undefined,
@@ -80,7 +81,7 @@ function listCell(items: NativeItem[], kind?: Kind): TableValue {
 
 function ConnectedList({ list, to }: { list: NativeList; to: ListConnection }) {
   const kinds = to.kinds ?? {}
-  return <DataTable label={to.label} empty={list.message || "내역이 없습니다."}
+  return <DataTable label={to.label} empty={list.message ?? ""}
     columns={list.columns.map((c, i) => ({ key: String(i), title: c.title, width: c.width, align: alignOf(kinds[c.title]) }))}
     rows={list.rows.map(({ marked, cells }, i) => ({ key: String(i), selected: marked, cells: cells.map((items, n) => listCell(items, kinds[list.columns[n].title])) }))}/>
 }
@@ -124,8 +125,15 @@ function openHost(el: HTMLElement, label: string, shadowParts: ShadowParts) {
   }
   hosts.set(el, close)
   el.setAttribute("data-whui-grid", "hidden")
+  let drawn = false
   return {
-    render: (node: React.ReactNode) => root.render(<PortalContainerContext.Provider value={portal}>{node}</PortalContainerContext.Provider>),
+    render(node: React.ReactNode) {
+      const draw = () => root.render(<PortalContainerContext.Provider value={portal}>{node}</PortalContainerContext.Provider>)
+      // 첫 그림은 그 자리에서 끝낸다. 미루면 빈 자리가 한 번 보인다.
+      if (drawn) draw()
+      else flushSync(draw)
+      drawn = true
+    },
     /** 탭처럼 원본을 ng-show로 숨기는 창에서는 공용 표도 함께 숨긴다. */
     // Shadow DOM의 :host 표시 규칙이 hidden 속성을 이기므로 인라인으로 숨긴다.
     mirror: () => { host.style.display = el.matches(".ng-hide,.hide,[hidden]") ? "none" : "" },
@@ -139,13 +147,13 @@ function connectGrid(el: HTMLElement, to: GridConnection, shadowParts: ShadowPar
   if (!attached.ok) return
   const { grid } = attached
   // 같은 id를 다른 그리드가 쓰는 창이 있다.
-  const wrong = to.column && !grid.columnKeys().includes(to.column)
-  if (wrong || !grid.embeddedTemplates().every(drawable)) {
-    if (!wrong) refused.add(el)
+  // 체크 열은 데이터 열보다 먼저 생길 수 있다.
+  const keys = grid.columnKeys().filter(key => key !== "selectionRowHeaderCol")
+  if (!keys.length || (to.column && !keys.includes(to.column)) || !grid.embeddedTemplates().every(drawable)) {
+    if (keys.length) refused.add(el)
     grid.detach()
     return
   }
-  const height = parseFloat(el.querySelector<HTMLElement>(":scope > .ui-grid")?.style.height ?? "")
   const host = openHost(el, to.label, shadowParts)
   // 줄은 이은 뒤에 도착한다. 올 때마다 옮길 수 있는 내용인지 다시 본다.
   let checked: unknown
@@ -157,7 +165,7 @@ function connectGrid(el: HTMLElement, to: GridConnection, shadowParts: ShadowPar
   const observer = new MutationObserver(host.mirror)
   observer.observe(el, { attributeFilter: ["class"] })
   host.mirror()
-  host.render(<ConnectedGrid grid={grid} to={to} height={height >= 240 ? height : 400}/>)
+  host.render(<ConnectedGrid grid={grid} to={to}/>)
   return {
     alive: () => host.alive() && grid.stillAttached(),
     dispose() {
@@ -194,22 +202,42 @@ function connectList(el: HTMLElement, to: ListConnection, shadowParts: ShadowPar
   }
 }
 
+const WAIT = 1000
+const waited = new WeakSet<HTMLElement>()
+/** 그리드가 준비되는 동안 원본을 가린다. 늦어지면 원본을 보이고, 그 뒤에 준비되면 그때 잇는다. */
+function wait(el: HTMLElement) {
+  if (waited.has(el)) return
+  waited.add(el)
+  el.setAttribute("data-whui-grid", "wait")
+  setTimeout(() => release(el), WAIT)
+}
+function release(el: HTMLElement) {
+  if (el.getAttribute("data-whui-grid") === "wait") el.removeAttribute("data-whui-grid")
+}
+
 export function syncConnectedTables(enabled: boolean, shadowParts: ShadowParts) {
   for (const [el, view] of views) {
     if (enabled && view.alive()) continue
     view.dispose()
     views.delete(el)
   }
-  if (!enabled) return
+  if (!enabled) {
+    document.querySelectorAll<HTMLElement>('[data-whui-grid="wait"]').forEach(release)
+    return
+  }
+  if (!document.querySelector(".modal")) return
   const link = <T extends { label: string }>(selector: string, to: T, connect: (el: HTMLElement, to: T, parts: ShadowParts) => View | undefined) => {
     for (const el of document.querySelectorAll<HTMLElement>(`.modal ${selector}`)) {
       if (views.has(el) || refused.has(el)) continue
       try {
         const view = connect(el, to, shadowParts)
         if (view) views.set(el, view)
+        else if (refused.has(el)) release(el)
+        else if (connect === (connectGrid as unknown)) wait(el)
       } catch (e) {
         refused.add(el)
         hosts.get(el)?.()
+        release(el)
         diag(`공용 표 연결 오류 ${to.label} ${String(e)}`)
       }
     }
