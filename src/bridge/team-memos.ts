@@ -5,13 +5,14 @@ export type Message = { by: string; editedAt?: number; author?: string; text: st
 type Receipt = { uniq: string; number: string; by: string; at: number }
 export type Settings = { name: string; phone: string; compare: boolean; auto: boolean }
 export type Note = Settings & {
+  source?: "phone"
   id: string; version: number; created: number; updated: number; messages: Message[]
   completed?: {by:string; at:number; author?:string}
   important?: {by:string; at:number; author?:string}
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string; reason?: "hold" }
-export type Feed = { consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 

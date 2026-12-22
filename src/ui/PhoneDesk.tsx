@@ -181,7 +181,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           throw Error("주문이 변경됐습니다. 다시 선택하세요.")
       }
       const note=await saveMessage(session,feed.me,target?"reply":"create",target?
-        {text,id:target.id,version:target.version}:{text,name:name.trim()||value(selected?.order_name)||"전화 상담",phone:call.phone,compare:auto,auto},active)
+        {text,source:"phone",id:target.id,version:target.version}:{text,source:"phone",name:name.trim()||value(selected?.order_name)||"전화 상담",phone:call.phone,compare:auto,auto},active)
       created=true;mark(true)
       if(selected) await connectOrder(session,note,selected)
       refresh();finish(true);type("");dirty.current=false
@@ -250,7 +250,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       {problem && <p role="alert" className="text-danger-fg">{problem}</p>}
       {saved?<p role="status">{selected?"주문 메모를 접수했습니다.":reply?"상담에 답글을 남겼습니다.":"메모를 저장했습니다."}</p>:!stored && <>
         <div className="flex items-center justify-between gap-2 text-table">
-          <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":"일반 메모"}</span>
+          <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>
           {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
         </div>
         <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}/>

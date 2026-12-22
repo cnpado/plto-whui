@@ -459,7 +459,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
+    if (op === "list") return { consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
       admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -523,6 +523,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
             return {id:note.id,deleted:true}
           }
         } else if (op === "create" || op === "reply" || op === "editMessage") {
+          if ((op==="create" || op==="reply") && req.source==="phone") note.source="phone"
           const text = field(req.text, 1000)
           check(text && (message || note.messages.length < 100))
           const tags = [...text.matchAll(/(?:^|\s)@([가-힣\w.-]+)/gu)].map(m => m[1].replace(/\.+$/, ""))
