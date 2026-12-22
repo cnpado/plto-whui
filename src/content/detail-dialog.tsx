@@ -52,7 +52,7 @@ function Activity({ target, log }: { target: DetailTarget; log: boolean }) {
   if (!currentDetail(target)) return <p role="status" className="py-4 text-muted-foreground">
     목록이 변경되었습니다. 상세 창을 닫고 해당 행을 다시 열어 주세요.
   </p>
-  return <div className="mx-auto h-[min(560px,60vh)] max-w-3xl rounded-lg border"
+  return <div className="mx-auto h-[min(560px,60vh)] max-w-3xl overflow-hidden rounded-lg border"
     onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
     <Memos grid={grid} row={row} code={code} log={log}/>
   </div>

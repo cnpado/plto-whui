@@ -317,6 +317,10 @@ function detailModalCss(sh: string): string {
   const panel = `${body} > .box-content-tabon`
   const order = `${panel} .shipment-payment-form`
   const product = `${panel} .prodform_add`
+  const optionTable = `${product} #testRows`
+  const optionScroll = `${product} div[style*="overflow-x: auto"]:has(> #testRows)`
+  const narrowNames = `col[ng-if="attr1"]:is([width="230px"],[width="460px"])`
+  const pinned = `position: sticky; z-index: 5; box-shadow: inset -1px 0 ${C.border};`
   // 공통 입력칸 규칙(nativeControlsCss)은 #id가 든 :is() 때문에 우선순위가 높다. 이어 붙은 모서리만 그보다 앞서게 한다.
   const joined = `${product} .input-group:not(#whui-none)`
   const table = `${panel} :is(.shipment-payment-form .n-table-gmp-detail, .prodform_add .table-p)`
@@ -417,6 +421,17 @@ ${product} .table-p td > div[style*="height: 30px"]:first-child:has(> div:only-c
 ${product} .table-p { border-right: 1px solid ${C.border} !important; }
 ${product} .table-p > tbody > tr > td[colspan="1"]:nth-child(2):last-child { border-right-color: transparent !important; }
 ${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child)) { display: none; }
+/* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙으므로 두 개까지만 고정하고,
+   더 많으면 대신 SKU코드를 고정한다. 합쳐진 테두리는 고정 칸을 따라오지 않아 안쪽 그림자로 그리고,
+   그 폭 1px만큼 왼쪽으로 붙여 지나가는 칸이 비치지 않게 한다. */
+${optionTable} > * > tr > :first-child { ${pinned} left: -1px; box-shadow: inset 1px 0 ${C.border}, inset -1px 0 ${C.border}; }
+${optionTable}:has(${narrowNames}) > * > tr > [ng-if="attr1"],
+${optionTable}:not(:has(${narrowNames})) > * > tr > :nth-child(4)[ng-if="sol_stock_auth"] { ${pinned} left: 39px; /* grid4-ok: 체크 칸 40px에서 테두리 1px를 뺀 값 */ }
+${optionTable} > tbody > tr:not(.duplicate-option-row, :hover) > td { background-color: ${C.background}; }
+${optionTable} > tbody > tr.duplicate-option-row > td { background-color: ${C.dangerBg}; }
+/* 표 아래 버튼도 표 전체 폭 안에서 왼쪽에 머문다. */
+${optionScroll} { display: grid; grid-template-columns: minmax(100%, max-content); }
+${optionScroll} > .mt-10 { position: sticky; left: 0; justify-self: start; }
 /* 옵션 순서 이동 버튼은 옆의 추가·삭제 버튼과 높이를 맞춘다. */
 ${product} .table-gmp ~ .mt-10 > button.btn:not([data-whui-replaced]) { width: 32px; height: 32px; padding: 0 !important; vertical-align: middle; }
 /* 인증정보의 회색 상자는 입력칸과 같은 색이라 바탕을 비운다. */
