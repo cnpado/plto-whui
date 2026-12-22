@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { groupOrders, visibleOrders, expandableBundles, otherProducts } from "./bundle-products"
+import { groupOrders, latestOrderGroups, visibleOrders, expandableBundles, otherProducts } from "./bundle-products"
 
 const main = { uniq: 1, bundle_no: 33, shop_sale_name: "MK295", sale_cnt: 1 }
 const cover = { ...main, uniq: 2, shop_sale_name: "키스킨", sale_cnt: 2 }
@@ -34,11 +34,27 @@ test("합포장은 기본으로 펼치고 접어도 원본 순서와 선택을 �
   assert.equal(rows[2].isSelected, true)
 })
 
-test("수집 시각 최신순에서는 합포장을 접고 펼쳐도 서버 순서를 유지한다", () => {
-  const rows = [main, { ...main, bundle_no: 55 }, cover].map(entity => ({ entity }))
-  const { ordered } = groupOrders(rows)
-  assert.deepEqual(visibleOrders(ordered, new Set(["33"]), rows), rows.slice(0, 2))
-  assert.deepEqual(visibleOrders(ordered, new Set(), rows), rows)
+test("최신순은 두 행이 사이에 있어도 가장 최근 수집 위치에 합포장을 모은다", () => {
+  const rows = [33, 44, 55, 33].map((bundle_no, i) => ({
+    entity: { bundle_no, wdate: "2026-01-01 10:00:0" + (4 - i) }, isSelected: i === 3,
+  }))
+  const { ordered } = latestOrderGroups(rows)
+  const view = (collapsed: string[]) => visibleOrders(ordered, new Set(collapsed))
+  assert.deepEqual(view([]), [rows[0], rows[3], rows[1], rows[2]])
+  assert.deepEqual(view(["33"]), rows.slice(0, 3))
+  assert.equal(view([])[1], rows[3])
+  assert.equal(rows[3].isSelected, true)
+})
+
+test("묶음 안의 최신 행이 뒤에 내려와도 수집 시각, 주문 시각 순으로 대표 행과 묶음 순서를 정한다", () => {
+  const row = (bundle_no: number | string, wdate: string, ord_time: string) => ({ entity: { bundle_no, wdate, ord_time } })
+  const old = row(33, "09:00", "08:00")
+  const newer = row("33", "10:00", "08:30")
+  const other = row(44, "10:00", "08:10")
+  const first = row(55, "10:00", "08:40")
+  const rows = [old, newer, other, first]
+  assert.deepEqual(latestOrderGroups(rows).ordered, [[first], [newer, old], [other]])
+  assert.deepEqual(rows, [old, newer, other, first])
 })
 
 test("검색 일치 행은 묶음 안에서만 먼저 보이고 검색 해제 시 원래 순서로 돌아간다", () => {
