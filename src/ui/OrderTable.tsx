@@ -8,7 +8,7 @@ import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyn
 import { contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, ChevronsUpDown, StickyNote, Unlink } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, StickyNote, Unlink } from "lucide-react"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
 import { DispatchGrid } from "@/bridge/dispatch"
@@ -16,6 +16,8 @@ import { RefreshButton } from "./RefreshButton"
 import { Button } from "@/components/ui/button"
 import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
+import { SortableHeader } from "./DataTable"
+import { TABLE } from "@/lib/table-tokens"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
@@ -45,41 +47,12 @@ import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 
-const ROW_H = 36
+const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
 const MEMO_ID = "__memo"
-
-function SortableHeader({ erp, label, onSort, onHeaderKey }: {
-  erp: ErpColumn
-  label: React.ReactNode
-  onSort: () => void
-  onHeaderKey: React.KeyboardEventHandler<HTMLButtonElement>
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30", erp.sort && "text-foreground",
-        erp.align === "right" && "flex-row-reverse",
-      )}
-      onClick={onSort}
-      onKeyDown={onHeaderKey}
-      title={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`}
-    >
-      <span className="truncate">{label}</span>
-      {erp.sort === "asc" ? (
-        <ArrowUp className="size-4 shrink-0 text-brand" />
-      ) : erp.sort === "desc" ? (
-        <ArrowDown className="size-4 shrink-0 text-brand" />
-      ) : (
-        <ChevronsUpDown className="size-3 shrink-0 text-subtle-foreground" />
-      )}
-    </button>
-  )
-}
 
 function OrderMemo({ row, open }: { row: ErpRow; open: () => void }) {
   const flags = useMemoFlags()
@@ -230,7 +203,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-9 border-b bg-background px-2 text-label font-semibold text-muted-foreground select-none",
+        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-table-line bg-table-head px-(--table-cell-x) text-label font-semibold text-table-head-foreground select-none",
         pinned && "z-30",
         (isSelect || isBundle || isMemo) && "px-1",
         erp?.movable && "cursor-grab active:cursor-grabbing",
@@ -269,7 +242,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           />
         </div>
       ) : erp?.sortable ? (
-        <SortableHeader erp={erp} label={label} onSort={() => { ctx.setMemoSort(false); grid.sort(erp.key) }} onHeaderKey={onHeaderKey} />
+        <SortableHeader column={erp} label={label} hint={erp.movable ? `${erp.title} · 눌러서 정렬, 끌어서 순서 변경(Alt+←/→)` : `${erp.title} · 눌러서 정렬`} onSort={() => { ctx.setMemoSort(false); grid.sort(erp.key) }} onHeaderKey={onHeaderKey} />
       ) : (
         <span className="flex items-center gap-1 truncate" tabIndex={erp?.movable ? 0 : undefined} onKeyDown={onHeaderKey} title={erp?.title}>
           <span className="truncate">{label}</span>

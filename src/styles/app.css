@@ -62,6 +62,16 @@
   --row-alt: #f5f5f6; /* zinc-50과 100 사이: 표 띠(짝수 묶음 행). 줄 사이 선이 없어 zinc-50보다 한 단계 짙다 */
   --row-selected: #e6effd; /* 옅은 brand: 고른 행. 회색 띠(row-alt)와 색조로 갈린다 */
   --row-selected-hover: #d6e4fc; /* 고른 행 안 칸에 마우스를 올렸을 때 */
+  /* 공용 표. 치수는 lib/table-tokens.ts와 같다. docs/design-tokens.md 「공용 표」 */
+  --table-head: var(--background);
+  --table-head-foreground: var(--muted-foreground);
+  --table-line: var(--border);
+  --table-head-height: 36px;
+  --table-row-height: 36px;
+  --table-cell-x: 8px;
+  --table-cell-y: 4px;
+  --table-form-x: 16px; /* 양식 표(이름과 값이 나란한 표) */
+  --table-form-y: 12px;
   --muted-foreground: #71717a; /* zinc-500: 보조 글자 */
   --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·자리표시·비활성 */
   --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
@@ -198,6 +208,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-table-head: var(--table-head);
+  --color-table-head-foreground: var(--table-head-foreground);
+  --color-table-line: var(--table-line);
   --color-row-alt: var(--row-alt);
   --color-row-selected: var(--row-selected);
   --color-row-selected-hover: var(--row-selected-hover);

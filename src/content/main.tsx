@@ -54,6 +54,8 @@ import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
+import { syncConnectedTables } from "./connected-tables"
+import { syncNativeTables } from "./native-tables"
 import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
@@ -1139,8 +1141,12 @@ function scheduleEvaluate(now = false) {
     }
     try {
       const enabled = html.getAttribute("data-whui-shell") === "on"
-      if (enabled) labelWorkModals()
+      if (enabled) {
+        labelWorkModals()
+        syncNativeTables()
+      }
       syncDetailDialogs(enabled, shadowParts)
+      syncConnectedTables(enabled, shadowParts)
     } catch (e) {
       diag(`상세 창 연결 오류 ${String(e)}`)
     }

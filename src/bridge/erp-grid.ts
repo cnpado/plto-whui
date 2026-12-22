@@ -316,8 +316,9 @@ export class ErpGrid {
     return (this.grid.columns ?? []).map((c: Any) => String(c.field ?? c.name ?? ""))
   }
 
-  /** 구조가 예상과 다르면 붙지 않고 이유를 돌려준다. 이때 새 표는 뜨지 않고 ERP 표가 그대로 보인다. */
-  static attach(wrapper: HTMLElement): AttachResult {
+  /** 구조가 예상과 다르면 붙지 않고 이유를 돌려준다. 이때 새 표는 뜨지 않고 ERP 표가 그대로 보인다.
+   *  embedded: 작업 창 안의 그리드. 페이지와 정렬을 화면 안에서 처리하므로 목록 화면의 조건은 보지 않는다. */
+  static attach(wrapper: HTMLElement, embedded = false): AttachResult {
     const angular = (window as Any).angular
     if (!angular?.element || !angular.version) return { ok: false, reason: "no-angular" }
     if (angular.version.major !== 1) return { ok: false, reason: `angular-${angular.version.full}` }
@@ -333,13 +334,13 @@ export class ErpGrid {
     if (typeof grid.sortColumn !== "function") return { ok: false, reason: "no-sortColumn" }
     if (typeof grid.api.selection?.toggleRowSelection !== "function") return { ok: false, reason: "no-selection-api" }
     if (typeof grid.api.pagination?.seek !== "function") return { ok: false, reason: "no-pagination-api" }
-    if (!grid.options.useExternalPagination || !grid.options.useExternalSorting)
+    if (!embedded && (!grid.options.useExternalPagination || !grid.options.useExternalSorting))
       return { ok: false, reason: "not-external-paging" }
 
     const appScope = grid.appScope
     if (!appScope || typeof appScope.$eval !== "function") return { ok: false, reason: "no-appScope" }
     const screenGrid = appScope.$parent?.grid
-    const missing = REQUIRED_SCREEN_METHODS.filter((m) => typeof screenGrid?.methods?.[m] !== "function")
+    const missing = embedded ? [] : REQUIRED_SCREEN_METHODS.filter((m) => typeof screenGrid?.methods?.[m] !== "function")
     if (missing.length) return { ok: false, reason: `pa-ui-grid-methods:${missing.join(",")}` }
 
     const injector = angular.element(gridEl).injector()
@@ -491,6 +492,23 @@ export class ErpGrid {
       loading: !!g.appScope.gridDataLoading,
       editMode: this.isEditMode(),
     }
+  }
+
+  /** 작업 창 안의 그리드. 정렬과 거르기를 마친 순서는 ui-grid의 표시 행에만 있다. */
+  embeddedSnapshot(): Pick<ErpSnapshot, "rows" | "columns" | "loading"> {
+    const { grid } = this
+    const columns = this.columns()
+    return {
+      rows: [...(grid.renderContainers?.body?.visibleRowCache ?? grid.rows)],
+      columns: [...columns.filter(c => c.pinned), ...columns.filter(c => !c.pinned)],
+      loading: !!grid.appScope.gridDataLoading,
+    }
+  }
+
+  /** 화면 안에서 정렬하는 그리드는 정렬 상태를 바꾼 뒤 행을 다시 나열해야 한다. */
+  sortEmbedded(key: string) {
+    const col = this.findColumn(key)
+    if (col) this.apply(() => { Promise.resolve(this.grid.sortColumn(col, false)).then(() => this.apply(() => this.grid.refresh())) })
   }
 
   /** 주문 목록 화면의 「주문 정보 수정」 상태. ERP가 $rootScope.orderListEditStatus로 관리한다. */

@@ -33,7 +33,7 @@
 |---|---|---:|---|
 | src/ui/shell/Shell.tsx | RailButton | 1 | 레일 메뉴와 도움말의 정사각형 배치, 현재 위치·열림 표시와 알림 점 |
 | src/ui/shell/WorkTabs.tsx | WorkTab | 1 | 포인터 캡처, 드래그 후 클릭 억제, Alt와 방향키를 이용한 순서 변경 |
-| src/ui/OrderTable.tsx | SortableHeader | 1 | 열 이동 키와 정렬 방향, 숫자 열 정렬 및 말줄임 |
+| src/ui/DataTable.tsx | SortableHeader | 1 | 열 이동 키와 정렬 방향, 숫자 열 정렬 및 말줄임 |
 | src/components/ui/radio-item.tsx | RadioItem | 1 | 필터의 단일 선택 역할과 선택 표시 |
 | src/ui/HeaderFilter.tsx | FilterChip | 2 | 한 칩 안에서 조건 변경과 해제를 독립적으로 조작 |
 | src/ui/PanelHeader.tsx | PanelTabs | 1 | 주문과 문의의 면형·밑줄형 선택 표시, 공통 포커스 |

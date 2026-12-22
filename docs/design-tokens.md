@@ -169,6 +169,24 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 
 고정되어 스크롤 위에 겹치는 면(표 머리칸, 고정 열)은 반투명(`/60` 등)을 쓰지 않습니다. 아래 글자가 비칩니다.
 
+### 공용 표 (2026-12-22 사용자 요청)
+
+표의 모양은 한곳에서 관리하고, 화면은 데이터와 칸 종류만 잇습니다. 화면마다 표 스타일을 새로 쓰지 않습니다.
+
+- **토큰:** `app.css`의 `--table-*`(머리칸 색, 선, 머리·본문 높이 36px, 칸 여백, 양식 표 여백). 문서 쪽 CSS는 `lib/table-tokens.ts`의 같은 값을 씁니다. 다르면 `npm test`가 실패합니다.
+- **칸 종류:** `ui/DataTable.tsx`의 `TableValue` — `text` `number` `money` `date` `status` `link` `actions` `image` `check` `input` `select` `node`(플토 셀 템플릿). 새 모양이 필요하면 여기에 종류를 더합니다.
+- **줄 구분:** 창 안의 표는 선으로 나눕니다. 입력칸 면(`field`)과 띠(`row-alt`)가 거의 같은 색이라 띠 위에서는 입력칸이 보이지 않기 때문입니다. 업무 표(`OrderTable`)는 묶음 띠를 씁니다.
+
+플토 표는 두 방식으로 맞춥니다.
+
+| 방식 | 대상 | 파일 |
+|---|---|---|
+| 연결 | 읽기 전용 목록과 그리드. 데이터를 읽어 공용 표로 그리고 원본은 화면 밖에서 조회·정렬·버튼을 맡는다. 연결 목록(`CONNECTIONS`)에 한 줄을 더해 늘린다 | `content/connected-tables.tsx` |
+| 모양 맞춤 | 입력칸이 있거나 아직 잇지 않은 표. 클래스 이름 대신 제목칸 배치로 양식·목록을 가려 같은 토큰을 입힌다. 작업 창 안의 그리드도 포함 | `content/native-tables.ts` |
+
+- 플토 화면 파일 448개 조사: 표 420개(입력칸 있음 298, 읽기 전용 목록 59), 그리드 158개(작업 창 안 70). 입력칸은 플토가 값과 검사를 직접 다루므로 옮기지 않습니다. 그리드에는 `pa-ui-switch` 같은 전용 부품이 든 것도 있어 셀 템플릿을 확인한 뒤 연결합니다.
+- 인쇄물, 달력, 편집기 본문, 배치용 표(제목칸 없음)는 제외합니다. 상품 수정 창은 `overlays.ts`가 따로 맞춥니다.
+
 ### 쓰는 컴포넌트 (`src/components/ui`)
 
 | 컴포넌트 | 쓰는 곳 |
@@ -183,7 +201,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `FilterChip` | 상태 줄의 상태 칩 |
 | `Popover` + `Calendar` (react-day-picker) | 기간 고르기(두 달, 시작·끝 두 번 누르면 검색) |
 | `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
-| `Table`, `Checkbox`, `Badge` | 주문 표 |
+| `Table`, `Checkbox`, `Badge` | 주문 표, 공용 표(`ui/DataTable`) |
 | `StatusRow` (`ui/shell`) | 상태 줄(주문·판매·상품·문의 상태) |
 | `StatusField` (`ui/shell`) | 통합 출고 관리의 상태 드롭다운 |
 | `Resizable` (react-resizable-panels v4) | 표 ↔ 상세 패널, 패널 안 정보 ↕ 메모. 사이는 `border` 1px 선, 올리면 `brand` 3px 선 |

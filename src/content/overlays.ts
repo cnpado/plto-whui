@@ -14,6 +14,8 @@
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
  */
 
+import { nativeTableCss } from "./native-tables"
+
 const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
 
 const C = {
@@ -28,6 +30,7 @@ const C = {
   field: "#f4f4f5",
   fieldHover: "#e4e4e7",
   accent: "#f4f4f5",
+  rowSelected: "#e6effd",
   /** 버튼 ring-ring/30, 입력칸 ring-ring/20 (components/ui) */
   ring: "rgb(59 130 246 / 0.3)",
   fieldRing: "rgb(59 130 246 / 0.2)",
@@ -82,7 +85,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${detailModalCss(sh)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -351,7 +354,7 @@ function detailModalCss(sh: string): string {
   const pinned = `position: sticky; z-index: 5; left: 41px; /* grid4-ok: 표 테두리 1px + 체크 칸 40px */ box-shadow: 1px 0 ${C.border};`
   // 공통 입력칸 규칙(nativeControlsCss)은 #id가 든 :is() 때문에 우선순위가 높다. 이어 붙은 모서리만 그보다 앞서게 한다.
   const joined = `${product} .input-group:not(#whui-none)`
-  const table = `${panel} :is(.shipment-payment-form .n-table-gmp-detail, .prodform_add .table-p)`
+  const table = `${panel} .prodform_add .table-p`
   return `
 ${sh} [data-whui-replaced]:not(.modal-footer),
 ${sh} .modal-footer[data-whui-replaced] > button.btn { display: none !important; }
@@ -410,7 +413,9 @@ ${body}:has(> .box-content-tabon .prodform_add) {
   scroll-padding-top: 64px;
 }
 /* 탭마다 내용 길이가 달라도 하단 버튼이 움직이지 않도록 ERP의 최대 높이와 같은 높이를 유지한다. */
-${body}:has(> .box-content-tabon .prodform_add) { min-height: calc(100vh - 200px); }
+${body} { min-height: calc(100vh - 200px); }
+/* 이전 주문을 고르기 전의 빈 미리보기 상자 */
+${order} #preOrder-detail-box:not(:has(.order-detail-summary)) { display: none; }
 ${body}:has(> .box-content-tabon:not([data-whui-replaced]) .prodform_add) > [data-whui-detail-tabs] {
   position: sticky; top: -20px; z-index: 10; /* 본문의 위 여백 20px까지 덮는다 */ background: ${C.background};
   padding-block: 8px; margin-block: -8px;
