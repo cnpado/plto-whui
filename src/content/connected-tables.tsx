@@ -1,107 +1,186 @@
 import { useMemo, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
-import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
-import { readNativeList } from "@/bridge/table-source"
+import { ErpGrid, type ErpColumn, type ErpRow } from "@/bridge/erp-grid"
+import { saleStatus } from "@/bridge/sale-status"
+import { buttonsWidth, drawable, readNativeList, type NativeItem, type NativeList } from "@/bridge/table-source"
+import { cleanText, parseTemplate, textOf } from "@/bridge/template"
 import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
-import { CellContent } from "@/ui/Cell"
+import { CellContent, safeSrc } from "@/ui/Cell"
 import { DataTable, type TableValue } from "@/ui/DataTable"
+import { GRIDS, KINDS, LISTS, type GridConnection, type Kind, type ListConnection } from "./table-connections"
 
 /*
- * 플토 표를 공용 표(ui/DataTable)에 잇는 목록. 표를 더하려면 여기에 한 줄을 적는다.
- * 원본은 화면 밖에 남아 조회·정렬·버튼 동작을 계속 맡는다. 읽을 수 없는 구조면 잇지 않고 원본을 보인다(native-tables가 모양만 맞춘다).
- * 입력칸이나 플토 전용 부품(pa-ui-switch 등)이 든 표는 값을 원본이 직접 다루므로 잇지 않는다.
+ * 플토 표를 공용 표(ui/DataTable)에 잇는다. 무엇을 이을지는 table-connections.ts에 적는다.
+ * 원본은 화면 밖에 남아 조회·정렬·선택·버튼 동작을 계속 맡는다.
+ * 옮길 수 없는 내용이 오면 언제든 원본을 되살린다(native-tables가 모양만 맞춘다).
  */
-type Kind = "status" | "date" | "number" | "money"
-interface Connection {
-  source: "grid" | "list"
-  /** 작업 창 안에서 찾을 원본 */
-  match: string
-  label: string
-  empty: string
-  /** 열(그리드는 key, 목록은 제목)마다 쓸 칸 종류. 적지 않으면 글자 또는 플토 셀 템플릿 */
-  kinds: Record<string, Kind>
-}
-const CONNECTIONS: Connection[] = [
-  { source: "grid", match: "#pre_order_grid", label: "이전 주문내역", empty: "이전 주문이 없습니다.",
-    kinds: { wdate: "date", sale_cnt: "number", sales: "money" } },
-  { source: "list", match: ".shipment-payment-form table.table-gmp.table-striped", label: "문의내역", empty: "이전 문의가 없습니다.",
-    kinds: { 상태: "status", "문의 수집일": "date", "답변 전송일": "date" } },
-]
-
 const alignOf = (kind?: Kind) => kind === "number" || kind === "money" ? "right" as const : undefined
 
-function ConnectedGrid({ grid, to }: { grid: ErpGrid; to: Connection }) {
+function valueOf(kind: Kind | undefined, text: string): TableValue {
+  if (kind === "number" || kind === "money") return { kind, value: text }
+  if (kind === "status") return { kind, text, tone: saleStatus(text)?.tone ?? null }
+  return { kind: kind ?? "text", text }
+}
+
+function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn): TableValue {
+  const template = grid.cellTemplate(row, col.key)
+  const nodes = template === null ? null : parseTemplate(template)
+  // 주문상태 배지와 쇼핑몰 칸의 법인 칩은 업무 표와 같은 모양을 쓴다.
+  if (col.key === "shop_name" || col.key === "ord_status") return { kind: "node", node: <CellContent grid={grid} row={row} col={col}/> }
+  if (!nodes) return valueOf(KINDS[col.key], cleanText(grid.plainValue(row, col)))
+  if (nodes.every(n => n.t === "text")) return valueOf(KINDS[col.key], cleanText(grid.interpolate(textOf(nodes), row)))
+  const [only] = nodes
+  if (nodes.length === 1 && only.t === "el" && only.tag === "img") {
+    const src = grid.interpolate(only.attrs.src ?? "", row)
+    return safeSrc(src) ? { kind: "image", src, alt: "" } : { kind: "text", text: "" }
+  }
+  return { kind: "node", wrap: buttonsWidth(nodes) > 0, node: <CellContent grid={grid} row={row} col={col}/> }
+}
+
+/** 원본에는 버튼 넷이 80px 열에 든 표도 있다. 버튼과 제목이 보일 폭은 지킨다. */
+function gridWidth(grid: ErpGrid, rows: ErpRow[], col: ErpColumn) {
+  const buttons = Math.max(0, ...rows.map(row => buttonsWidth(parseTemplate(grid.cellTemplate(row, col.key) ?? ""))))
+  return Math.max(col.width, buttons && buttons + 16, Math.min(col.title.length * 12 + 36, 160))
+}
+
+function ConnectedGrid({ grid, to, height }: { grid: ErpGrid; to: GridConnection; height: number }) {
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
-  const { columns, rows, loading } = useMemo(() => grid.embeddedSnapshot(), [grid, version])
-  return <DataTable label={to.label} empty={to.empty} loading={loading} className="max-h-[400px]"
-    columns={columns.map(c => ({ key: c.key, title: c.title, width: c.width, sort: c.sort,
-      align: alignOf(to.kinds[c.key]) ?? c.align, onSort: c.sortable ? () => grid.sortEmbedded(c.key) : undefined }))}
-    rows={rows.map((row: ErpRow) => ({
-      key: row.uid, selected: row.isSelected, onSelect: () => grid.selectOnly(row),
-      cells: columns.map((c): TableValue => {
-        const kind = grid.cellTemplate(row, c.key) === null ? to.kinds[c.key] : undefined
-        if (!kind || kind === "status") return { kind: "node", node: <CellContent grid={grid} row={row} col={c}/> }
-        const text = grid.plainValue(row, c)
-        return kind === "date" ? { kind, text } : { kind, value: text }
-      }),
+  const view = useMemo(() => grid.embeddedSnapshot(), [grid, version])
+  const { columns, rows } = view
+  const picked = rows.filter(row => row.isSelected).length
+  return <DataTable label={to.label} empty={view.emptyText} loading={view.loading} maxHeight={height}
+    selection={view.multiSelect ? {
+      checked: rows.length > 0 && picked === rows.length ? true : picked ? "indeterminate" : false,
+      onChange: view.selectAll ? checked => grid.setAllSelected(checked) : undefined,
+    } : undefined}
+    pager={view.pager ? { ...view.pager, onPage: page => grid.seek(page), onPageSize: size => grid.setPageSize(size) } : undefined}
+    columns={columns.map(c => ({ key: c.key, title: c.title, hint: c.hint, width: gridWidth(grid, rows, c), sort: c.sort,
+      align: alignOf(KINDS[c.key]) ?? c.align, onSort: c.sortable ? () => grid.sortEmbedded(c.key) : undefined }))}
+    rows={rows.map(row => ({
+      key: row.uid, selected: row.isSelected, onSelect: () => grid.toggleRow(row),
+      cells: columns.map(col => gridCell(grid, row, col)),
     }))}/>
 }
 
-function ConnectedList({ list, to }: { list: NonNullable<ReturnType<typeof readNativeList>>; to: Connection }) {
-  return <DataTable label={to.label} empty={to.empty}
-    columns={list.columns.map((c, i) => ({ key: String(i), title: c.title, width: c.width, align: alignOf(to.kinds[c.title]) }))}
-    rows={list.rows.map((cells, i) => ({ key: String(i), cells: cells.map((cell, n): TableValue => {
-      const kind = to.kinds[list.columns[n].title]
-      if (kind === "status") return { kind, text: cell.text, tone: cell.tone }
-      if (kind === "number" || kind === "money") return { kind, value: cell.text }
-      return { kind: kind ?? "text", text: cell.text }
-    }) }))}/>
+function listItem(item: NativeItem, kind?: Kind): TableValue {
+  switch (item.kind) {
+    case "image": return { kind: "image", src: item.src, alt: "" }
+    case "button": return { kind: "actions", actions: [{ label: item.text, onClick: item.click, disabled: item.disabled, pressed: item.pressed }] }
+    case "link": return { kind: "link", text: item.text, onClick: item.click }
+    case "status": return { kind: "status", text: item.text, tone: item.tone }
+    case "text": return kind ? valueOf(kind, item.text) : { kind: "text", text: item.text, tone: item.tone }
+  }
+}
+
+function listCell(items: NativeItem[], kind?: Kind): TableValue {
+  if (!items.length) return { kind: "text", text: "" }
+  return items.length === 1 ? listItem(items[0], kind) : { kind: "group", items: items.map(item => listItem(item)) }
+}
+
+function ConnectedList({ list, to }: { list: NativeList; to: ListConnection }) {
+  const kinds = to.kinds ?? {}
+  return <DataTable label={to.label} empty={list.message || "내역이 없습니다."}
+    columns={list.columns.map((c, i) => ({ key: String(i), title: c.title, width: c.width, align: alignOf(kinds[c.title]) }))}
+    rows={list.rows.map((cells, i) => ({ key: String(i), cells: cells.map((items, n) => listCell(items, kinds[list.columns[n].title])) }))}/>
 }
 
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
-interface View { host: HTMLElement; alive: () => boolean; dispose: () => void }
+interface View { alive: () => boolean; dispose: () => void }
 
-function connect(el: HTMLElement, to: Connection, shadowParts: ShadowParts): View | undefined {
-  const attached = to.source === "grid" ? ErpGrid.attach(el, true) : undefined
-  if (attached && !attached.ok) return
-  const grid = attached?.ok ? attached.grid : undefined
-  if (!grid && !(el instanceof HTMLTableElement && readNativeList(el))) return
+const views = new Map<HTMLElement, View>()
+/** 옮길 수 없는 내용이 온 원본. 같은 표를 다시 잇다 되돌리기를 반복하지 않는다. */
+const refused = new WeakSet<HTMLElement>()
+
+function refuse(el: HTMLElement, label: string) {
+  refused.add(el)
+  views.get(el)?.dispose()
+  views.delete(el)
+  diag(`공용 표 연결 해제 ${label}`)
+  // 숨은 동안 창이 줄어든 만큼 원본 그리드의 높이를 다시 재게 한다.
+  window.dispatchEvent(new Event("resize"))
+}
+
+function openHost(el: HTMLElement, shadowParts: ShadowParts) {
   const host = document.createElement("div")
   el.before(host)
   const { container, portal } = shadowParts(host)
   const root = createRoot(container)
-  const hide = () => el.setAttribute("data-whui-grid", "hidden")
-  const draw = () => {
-    const list = grid ? undefined : readNativeList(el as HTMLTableElement)
-    if (!grid && !list) {
-      // 내용이 읽을 수 없는 모양으로 바뀌면 원본을 되살린다.
-      root.render(null)
-      el.removeAttribute("data-whui-grid")
-      return
-    }
-    hide()
-    root.render(<PortalContainerContext.Provider value={portal}>
-      {grid ? <ConnectedGrid grid={grid} to={to}/> : <ConnectedList list={list!} to={to}/>}
-    </PortalContainerContext.Provider>)
-  }
-  const observer = new MutationObserver(draw)
-  if (!grid) observer.observe(el, { childList: true, subtree: true, characterData: true, attributeFilter: ["class"] })
-  draw()
+  el.setAttribute("data-whui-grid", "hidden")
   return {
-    host,
-    alive: () => el.isConnected && host.isConnected && host.nextElementSibling === el && (!grid || grid.stillAttached()),
-    dispose() {
-      observer.disconnect()
+    render: (node: React.ReactNode) => root.render(<PortalContainerContext.Provider value={portal}>{node}</PortalContainerContext.Provider>),
+    /** 탭처럼 원본을 ng-show로 숨기는 창에서는 공용 표도 함께 숨긴다. */
+    // Shadow DOM의 :host 표시 규칙이 hidden 속성을 이기므로 인라인으로 숨긴다.
+    mirror: () => { host.style.display = el.matches(".ng-hide,.hide,[hidden]") ? "none" : "" },
+    alive: () => el.isConnected && host.isConnected && host.nextElementSibling === el,
+    close() {
       root.unmount()
-      grid?.detach()
       host.remove()
       el.removeAttribute("data-whui-grid")
     },
   }
 }
 
-const views = new Map<HTMLElement, View>()
+function connectGrid(el: HTMLElement, to: GridConnection, shadowParts: ShadowParts): View | undefined {
+  const attached = ErpGrid.attach(el, true)
+  if (!attached.ok) return
+  const { grid } = attached
+  // 같은 id를 다른 그리드가 쓰는 창이 있다.
+  const wrong = to.column && !grid.columnKeys().includes(to.column)
+  if (wrong || !grid.embeddedTemplates().every(drawable)) {
+    if (!wrong) refused.add(el)
+    grid.detach()
+    return
+  }
+  const height = parseFloat(el.querySelector<HTMLElement>(":scope > .ui-grid")?.style.height ?? "")
+  const host = openHost(el, shadowParts)
+  // 줄은 이은 뒤에 도착한다. 올 때마다 옮길 수 있는 내용인지 다시 본다.
+  let checked: unknown
+  const stop = grid.subscribe(() => {
+    if (grid.resultData === checked) return
+    checked = grid.resultData
+    if (!grid.embeddedTemplates().every(drawable)) refuse(el, to.label)
+  })
+  const observer = new MutationObserver(host.mirror)
+  observer.observe(el, { attributeFilter: ["class"] })
+  host.mirror()
+  host.render(<ConnectedGrid grid={grid} to={to} height={height >= 240 ? height : 400}/>)
+  return {
+    alive: () => host.alive() && grid.stillAttached(),
+    dispose() {
+      observer.disconnect()
+      stop()
+      host.close()
+      grid.detach()
+    },
+  }
+}
+
+function connectList(el: HTMLElement, to: ListConnection, shadowParts: ShadowParts): View | undefined {
+  if (!(el instanceof HTMLTableElement)) return
+  const first = readNativeList(el)
+  if (!first || !to.heads.every(title => first.columns.some(c => c.title === title))) return
+  const host = openHost(el, shadowParts)
+  const draw = (list: NativeList) => {
+    host.mirror()
+    host.render(<ConnectedList list={list} to={to}/>)
+  }
+  const observer = new MutationObserver(() => {
+    const list = readNativeList(el)
+    if (list) draw(list)
+    else refuse(el, to.label)
+  })
+  observer.observe(el, { childList: true, subtree: true, characterData: true, attributeFilter: ["class", "disabled", "src"] })
+  draw(first)
+  return {
+    alive: host.alive,
+    dispose() {
+      observer.disconnect()
+      host.close()
+    },
+  }
+}
+
 export function syncConnectedTables(enabled: boolean, shadowParts: ShadowParts) {
   for (const [el, view] of views) {
     if (enabled && view.alive()) continue
@@ -109,13 +188,18 @@ export function syncConnectedTables(enabled: boolean, shadowParts: ShadowParts) 
     views.delete(el)
   }
   if (!enabled) return
-  for (const to of CONNECTIONS) for (const el of document.querySelectorAll<HTMLElement>(`.modal ${to.match}`)) {
-    if (views.has(el)) continue
-    try {
-      const view = connect(el, to, shadowParts)
-      if (view) views.set(el, view)
-    } catch (e) {
-      diag(`공용 표 연결 오류 ${to.label} ${String(e)}`)
+  const link = <T extends { label: string }>(selector: string, to: T, connect: (el: HTMLElement, to: T, parts: ShadowParts) => View | undefined) => {
+    for (const el of document.querySelectorAll<HTMLElement>(`.modal ${selector}`)) {
+      if (views.has(el) || refused.has(el)) continue
+      try {
+        const view = connect(el, to, shadowParts)
+        if (view) views.set(el, view)
+      } catch (e) {
+        refused.add(el)
+        diag(`공용 표 연결 오류 ${to.label} ${String(e)}`)
+      }
     }
   }
+  for (const to of GRIDS) link(`pa-ui-grid[id="${to.id}"]`, to, connectGrid)
+  for (const to of LISTS) link(to.match, to, connectList)
 }

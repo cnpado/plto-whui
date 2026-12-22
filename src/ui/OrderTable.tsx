@@ -8,15 +8,15 @@ import { Fragment, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyn
 import { contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, ChevronsLeft, ChevronsRight, StickyNote, Unlink } from "lucide-react"
+import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
 import { DispatchGrid } from "@/bridge/dispatch"
 import { RefreshButton } from "./RefreshButton"
 import { Button } from "@/components/ui/button"
-import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { SortableHeader } from "./DataTable"
+import { TablePager } from "./TablePager"
 import { TABLE } from "@/lib/table-tokens"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
@@ -1440,38 +1440,12 @@ export function OrderTable({
       )}
 
       {/* 아래: 페이지 */}
-      <div className="@container relative flex h-11 shrink-0 items-center gap-1 border-t px-3 text-muted-foreground">
-        <Button variant="ghost" size="icon-sm" aria-label="첫 페이지" disabled={snap.page <= 1} onClick={() => grid.seek(1)}>
-          <ChevronsLeft />
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="이전 페이지" disabled={snap.page <= 1} onClick={() => grid.seek(snap.page - 1)}>
-          <ChevronLeft />
-        </Button>
-        <span className="px-2 text-foreground tabular-nums">
-          {snap.page} / {Math.max(snap.totalPages, 1)}
-        </span>
-        <Button variant="ghost" size="icon-sm" aria-label="다음 페이지" disabled={snap.page >= snap.totalPages} onClick={() => grid.seek(snap.page + 1)}>
-          <ChevronRight />
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="마지막 페이지" disabled={snap.page >= snap.totalPages} onClick={() => grid.seek(snap.totalPages)}>
-          <ChevronsRight />
-        </Button>
+      <TablePager page={snap.page} totalPages={snap.totalPages} pageSize={snap.pageSize} pageSizes={snap.pageSizes}
+        onPage={(page) => grid.seek(page)} onPageSize={(size) => grid.setPageSize(size)}>
         {search && <div className="ml-auto shrink-0 @[630px]:absolute @[630px]:left-1/2 @[630px]:-translate-x-1/2">
           <RefreshButton at={grid.refreshedAt} search={search} loading={snap.loading} />
         </div>}
-        {snap.pageSizes.length > 1 && (
-          <label className="ml-auto inline-flex items-center gap-2">
-            <span className="hidden @[470px]:inline">페이지당</span>
-            <SimpleSelect
-              aria-label="페이지당 행 수"
-              className="h-7 text-table"
-              value={String(snap.pageSize)}
-              options={snap.pageSizes.map((n) => ({ label: String(n), value: String(n) }))}
-              onChange={(v) => grid.setPageSize(Number(v))}
-            />
-          </label>
-        )}
-      </div>
+      </TablePager>
     </div>
   )
 }

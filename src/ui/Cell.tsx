@@ -76,7 +76,7 @@ function interpolate(s: string, { grid, row }: Ctx): string {
   return grid.interpolate(s, row)
 }
 
-function safeSrc(src: string): boolean {
+export function safeSrc(src: string): boolean {
   return !!src && !/[{}]/.test(src) && /^(https:\/\/|\/|assets\/)/.test(src)
 }
 

@@ -17,7 +17,7 @@ import { saveProducts, type ProductContext, type ProductDrafts } from "./product
 import { otherProducts } from "./bundle-products"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { ResultClock } from "./table-refresh"
-import { hasClass, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
+import { hasClass, htmlToText, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -28,6 +28,8 @@ export type Align = "left" | "center" | "right"
 export interface ErpColumn {
   key: string
   title: string
+  /** 열 제목의 도움말 */
+  hint?: string
   width: number
   nativeHidden?: boolean
   pinned: boolean
@@ -484,25 +486,45 @@ export class ErpGrid {
       rows,
       columns: this.columns(),
       ...countSelection(records, !!this.productQuery),
-      page: g.api.pagination.getPage(),
-      totalPages: g.api.pagination.getTotalPages(),
-      pageSize: o.paginationPageSize,
-      pageSizes: Array.isArray(o.paginationPageSizes) ? o.paginationPageSizes : [],
+      ...this.pageState(),
       totalItems: Number(o.totalItems) || 0,
       loading: !!g.appScope.gridDataLoading,
       editMode: this.isEditMode(),
     }
   }
 
+  private pageState() {
+    const { api, options: o } = this.grid
+    return {
+      page: Number(api.pagination.getPage()),
+      totalPages: Number(api.pagination.getTotalPages()),
+      pageSize: Number(o.paginationPageSize),
+      pageSizes: (Array.isArray(o.paginationPageSizes) ? o.paginationPageSizes : []) as number[],
+    }
+  }
+
   /** 작업 창 안의 그리드. 정렬과 거르기를 마친 순서는 ui-grid의 표시 행에만 있다. */
-  embeddedSnapshot(): Pick<ErpSnapshot, "rows" | "columns" | "loading"> {
+  embeddedSnapshot() {
     const { grid } = this
+    const o = grid.options
+    const { page, totalPages, pageSize, pageSizes } = this.pageState()
     const columns = this.columns()
     return {
       rows: [...(grid.renderContainers?.body?.visibleRowCache ?? grid.rows)],
       columns: [...columns.filter(c => c.pinned), ...columns.filter(c => !c.pinned)],
       loading: !!grid.appScope.gridDataLoading,
+      // 가장 작은 단위로도 한 페이지에 다 들어오면 페이지 줄을 두지 않는다.
+      pager: o.enablePaginationControls === false || (totalPages <= 1 && pageSize <= Math.min(...pageSizes)) ? null : { page, totalPages, pageSize, pageSizes },
+      // ui-grid가 붙으면서 정하지 않은 값도 채워 둔다. 원본에 체크 칸이 있을 때만 여러 줄 선택이다.
+      multiSelect: o.multiSelect !== false && o.enableRowHeaderSelection !== false,
+      selectAll: o.enableSelectAll !== false,
+      emptyText: htmlToText([o.emptyText, o.emptyTextSub].filter(Boolean).join("<br>")) || "데이터가 없습니다.",
     }
+  }
+
+  /** 지금 줄들의 셀 템플릿 원문. 공용 표로 옮길 수 있는지 볼 때 쓴다. */
+  embeddedTemplates(): string[] {
+    return (this.grid.rows as ErpRow[]).flatMap(row => Object.values(row.entity._uiGridData?.uiGridColTemplates ?? {}).map(t => String(t ?? "")))
   }
 
   /** 화면 안에서 정렬하는 그리드는 정렬 상태를 바꾼 뒤 행을 다시 나열해야 한다. */
@@ -531,6 +553,7 @@ export class ErpGrid {
           nativeHidden: c.visible === false,
           key: c.field ?? c.name,
           title: c.displayName ?? def.displayName ?? c.name,
+          hint: typeof def.headerTooltip === "string" ? def.headerTooltip : undefined,
           width: Math.round(width),
           pinned,
           resizable: canResize && def.enableColumnResizing !== false,
