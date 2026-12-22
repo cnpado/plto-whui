@@ -15,7 +15,7 @@ import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type FlagRecord, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { completeShippedHolds, findHoldMemo, watchOrderHold } from "@/bridge/hold-memo"
 import { EditableMessage } from "./MemoActions"
-import { archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
+import { consultationReceipt, archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
@@ -113,6 +113,20 @@ function PhoneAlerts({session,write}:{session:Session;write:()=>void}) {
   </div>
 }
 
+function ConsultationReceipt({note,open}:{note:Note;open:()=>void}) {
+  const link=consultationReceipt(note)
+  if(!link) return null
+  return <ListButton className="w-full gap-2 whitespace-normal bg-muted p-3" onClick={open}>
+    <Link2 className="size-4 shrink-0 text-muted-foreground"/>
+    <span className="min-w-0 flex-1">
+      <strong className="block truncate">{note.name || note.phone} · 주문 메모로 접수됨</strong>
+      <span className="block truncate text-label text-muted-foreground">{link.number || link.uniq} · {new Date(link.at).toLocaleString("ko-KR")}</span>
+      <span className="block truncate text-table">{note.messages.at(-1)?.text}</span>
+    </span>
+    <ChevronRight className="size-4 shrink-0"/>
+  </ListButton>
+}
+
 function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
   const {account} = identity
   // 여닫기는 업무 탭 줄의 메모 버튼(WorkTabs)과 같이 쓴다.
@@ -207,7 +221,10 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   },[open,reading,account,numbers,logs])
   const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
   const {generalCount,waiting} = memoHighlights(timeline)
-  const attention = generalCount > 0 || waiting > 0
+  const phoneEntries=timeline.filter(e=>memoTab(e)==="전화상담")
+  const phoneRequests=phoneEntries.filter(e=>e.note && feed && matches(e.note,feed.me)).length
+  const phoneWaiting=phoneEntries.some(e=>e.note?.auto || e.note?.pending)
+  const attention = generalCount > 0 || waiting > 0 || phoneEntries.some(e=>!e.note?.completed)
   useEffect(() => { setMemoLauncher({ count, attention, alert: !!(problem || offline) }) }, [count, attention, problem, offline])
   const orderRequests = timeline.filter(e=>memoTab(e)==="주문" && e.note && feed && matches(e.note,feed.me)).length
   const flagged = (memo:string) => !!feed?.flags?.some(f => f.memo === memo)
@@ -272,7 +289,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     : log && log.status !== "완료" && flagged(log.id.slice(4)) ? "pinned" : log?.status === "완료" ? "done" : "open"
   const visible = timeline.filter(entry => {
     const {note:n,log} = entry
-    if (pinned(entry,flagged) || memoTab(entry) !== tab) return false
+    if (!(tab==="전화상담" && consultationReceipt(n)) && (pinned(entry,flagged) || memoTab(entry) !== tab)) return false
     return includes([log?.title,log?.product,log?.number,log?.shop,log?.uniq,log?.by,log?.text,
       n && title(n),n?.phone,n?.link?.number,...(n?.messages.map(m=>m.text) ?? [])].join(" "),query)
   })
@@ -449,7 +466,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             {id:"일반",label:"일반",indicator:<>
               {pinMark("일반")}
               {generalCount>0 && <span title="완료되지 않은 일반 메모" className="text-memo-open-fg">{generalCount}</span>}
-              {count>orderRequests && <MemoDot level="mention" className="memo-mention-count"/>}
+              {count>orderRequests+phoneRequests && <MemoDot level="mention" className="memo-mention-count"/>}
+            </>},
+            {id:"전화상담",label:"전화상담",indicator:<>
+              {pinMark("전화상담")}
+              {phoneRequests>0 ? <MemoDot level="mention" className="memo-mention-count"/> :
+                phoneWaiting && <MemoDot level="open" label="주문 연결 대기"/>}
             </>},
             {id:"주문",label:"주문",indicator:<>
               {pinMark("주문")}
@@ -486,7 +508,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
           <div className="flex items-center gap-2">
             <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
-            {tab !== "상품" && <Button size="sm" disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
+            {tab !== "상품" && tab !== "전화상담" && <Button size="sm" disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
           </div>
           <div className="divide-y empty:hidden">
             {[activeEntries,closed].map((group,index)=>group.length>0 && <div key={index}>
@@ -496,6 +518,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               </Button>}
               {(index===0 || expanded || !!query.trim()) && group.map(entry => {
               const {id:entryId,note:n,log,time} = entry
+              if(tab==="전화상담" && n && consultationReceipt(n)) return <ConsultationReceipt key={entryId} note={n}
+                open={()=>{setTab("주문");search("");openEntry(entry)}}/>
               const level = levelOf(entry)
               const request = n && feed && matches(n,feed.me)
               const kind = memoTab(entry)
@@ -511,6 +535,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
                   {n?.completed && <MemoBadge level="done" className="ml-auto">완료됨</MemoBadge>}
+                  {kind==="전화상담" && n && (n.pending || n.auto) && <MemoBadge level="open" className="ml-auto">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>}
                   {kind === "주문" && <span className="ml-auto">{n && !n.link ?
                     <MemoBadge level="open">{n.pending ? "접수 확인 필요" : "연결 대기"}</MemoBadge>
                     : <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(log?.uniq || n?.link?.uniq)}/>}</span>}
@@ -602,6 +627,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {form.auto && <p className="text-label text-muted-foreground">연결 중인 직원의 신규주문 화면에 메모 작성 후 수집된 일치 주문이 한 건이면 전체 대화를 주문 메모로 등록합니다. 다른 페이지는 대조하지 않습니다.</p>}
           {screen === "new" ? composer : <Button disabled={busy} onClick={() => save("settings")}>저장</Button>}
         </> : note && screen === "detail" ? <>
+          {consultationReceipt(note) && <p role="status" className="flex items-center gap-2 rounded-md bg-muted p-3 text-table"><Link2 className="size-4"/>전화상담이 주문 메모로 접수되었습니다.</p>}
           <section aria-label="메모 정보" className={cn("space-y-3 rounded-lg border p-3", notePinned && "border-destructive/40 bg-destructive/5")}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               {notePinned && <MemoBadge level="pinned">중요</MemoBadge>}

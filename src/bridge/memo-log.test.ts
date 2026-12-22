@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { archived, memoHighlights, memoTab, logMemo, memoThread, memoTimeline, pinned, readVersion } from "./memo-log"
+import { consultationReceipt, archived, memoHighlights, memoTab, logMemo, memoThread, memoTimeline, pinned, readVersion } from "./memo-log"
 import { pendingMentions } from "./mentions"
 import type { Note } from "./team-memos"
 
@@ -9,6 +9,20 @@ const receipt = logMemo({memo_no:1, memo_type:"ord", uniq:"123", ord_shop_ord_no
   wdate:"2026-12-16 11:00:00", content:"[공동메모 "+id+"]\n첫 상담"})
 const note: Note = { id, version:2, created:1, updated:2, name:"", phone:"", auto:false, compare:false,
   messages:[], link:{uniq:"123",number:"001",at:2,by:"담당자"} }
+
+test("전화상담은 접수 대기 중에도 별도 탭에 남고 완료 후에만 주문 접수 안내를 만든다",()=>{
+  const phone:Note={...note,source:"phone",link:undefined,auto:true}
+  const pending={...phone,pending:note.link}
+  const linked={...phone,link:note.link}
+  assert.equal(memoTab({note:phone}),"전화상담")
+  assert.equal(memoTab({note:pending,log:receipt}),"전화상담")
+  assert.equal(consultationReceipt(pending),undefined)
+  assert.equal(consultationReceipt(note),undefined)
+  assert.equal(consultationReceipt(linked)?.number,"001")
+  assert.equal(memoTab({note:linked}),"주문")
+  assert.equal(memoTimeline([linked],[receipt]).length,1)
+  assert.deepEqual(memoHighlights(memoTimeline([pending],[])),{generalCount:0,waiting:0})
+})
 
 test("일반과 연결 대기는 멘션 없이 강조하고 완료·연결 후 해제한다",()=>{
   const free = {...note,id:"free",link:undefined,messages:[{seq:1,at:1,by:"A",text:"전화",to:[],seen:[]}]}
