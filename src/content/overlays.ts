@@ -243,6 +243,12 @@ function modalCss(sh: string): string {
   return `
 ${sh} .modal-backdrop { background-color: #000 !important; }
 ${sh} .modal-backdrop.in { opacity: 0.3 !important; }
+/* 작은 작업 창은 원래 폭을 유지하고, 좁은 화면에서도 양쪽에 16px을 남긴다. */
+${sh} ${workModal} > .modal-dialog {
+  box-sizing: border-box; min-width: 0 !important;
+  max-width: min(960px, calc(100% - 32px)) !important;
+  margin-inline: auto !important;
+}
 ${c} {
   border: 1px solid ${C.border} !important; border-radius: 10px !important; background: #fff !important;
   box-shadow: ${C.elev3} !important; font-family: ${FONT} !important; color: ${C.fg};
