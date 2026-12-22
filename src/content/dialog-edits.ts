@@ -8,7 +8,7 @@ const FIELD = "input:not([type=button],[type=submit],[type=hidden]), select, tex
 const GROUP = ".bootstrap-tagsinput, .default-imgbox"
 const BUTTON = "button, a.btn, [ng-click]"
 /** 화면만 바꾸는 요소: 표 안 이동·정렬, 펼치기, 안내, 옵션 행 선택 */
-const VIEW_ONLY = ".ui-grid *, .cke *, .nav-tabs *, .accordion-control-g, .accordion-control-g *, .icon-help, [data-toggle], [href^='http'], " +
+const VIEW_ONLY = ".ui-grid *, .cke *, .nav-tabs *, .accordion-control-g, .icon-help, [data-toggle]:not([ng-click]), [href^='http'], " +
   ".btn-link:has(> .icon-arrow-up32, > .icon-arrow-down32), #testRows > * > tr > :first-child *"
 
 type Editor = { getData(): string; container?: { $: HTMLElement } }
@@ -29,7 +29,8 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
   let started = false
   let acted = false
 
-  const changedByScript = (el: Element) => el.matches(".ng-dirty") && before.has(el) && before.get(el) !== valueOf(el)
+  // 편집기의 원본 입력칸은 여는 것만으로 바뀌므로 편집기 내용으로 비교한다(rememberEditors).
+  const changedByScript = (el: Element) => el.matches(".ng-dirty:not([ck-editor])") && before.has(el) && before.get(el) !== valueOf(el)
   // 탭을 옮겨 화면에서 빠진 입력칸도 마지막 값을 지니므로 함께 비교한다. 사용자가 손대기 직전의 값을 기준으로 삼는다. 늦게 불러온 값은 고친 것으로 세지 않는다.
   function remember() {
     started = true
@@ -66,7 +67,7 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
     const target = event.target as Element
     if (!started || target.shadowRoot || target.closest("input, select, textarea, label")) return
     const button = target.closest(BUTTON)
-    if (button && panel.contains(button) && !button.matches(VIEW_ONLY) && !target.matches(VIEW_ONLY)) acted = true
+    if (button && panel.contains(button) && !button.matches(VIEW_ONLY) && !target.matches(".icon-help")) acted = true
   }
   const onDrop = () => { acted = true }
   // 편집기 본문은 iframe 안에 있어 눌러도 이 문서에는 포커스가 옮겨 갔다는 것만 알려진다.
@@ -84,7 +85,7 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
   return () => {
     if (acted) return true
     for (const el of touched) if (before.get(el) !== valueOf(el)) return true
-    for (const el of before.keys()) if (!el.matches("[ck-editor]") && changedByScript(el)) return true
+    for (const el of before.keys()) if (changedByScript(el)) return true
     for (const [editor, data] of editors) {
       try { if (editor.getData() !== data) return true } catch { /* 닫힌 편집기 */ }
     }
