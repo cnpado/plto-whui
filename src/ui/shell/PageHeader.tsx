@@ -1,6 +1,6 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 유형 탭 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄.
- * 유형 탭(상품·작업·문의 유형)은 무엇을 보는 화면인지를 정하므로 제목 옆에 둔다. 폭이 모자라면 제목 아래로 내려간다.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄 / 유형 탭.
+ * 유형 탭(상품·작업·문의 유형)은 머리말 맨 아래의 라인 탭으로 두어 바로 아래 표에 붙어 보이게 한다. 제목 길이에 따라 자리가 밀리지 않는다.
  * 주문·판매·상품·문의 상태는 구분선 아래 상태 줄(StatusRow)에 늘 펼쳐 둔다.
  * 통합 출고 관리(statuses를 넘기는 화면)는 구분선 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
@@ -136,7 +136,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
     <div className="border-b bg-background text-foreground">
       {/* 1. 제목 줄 */}
       <div className="flex min-h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:min-h-10">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-1">
+        <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
           </Button>
@@ -144,30 +144,6 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
             <span className="text-title font-semibold">{title}</span>
             {(total ?? s.total) != null && <span className="text-title font-semibold text-brand tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
           </h1>
-          {tabs.length > 0 && (
-            <ToggleGroup
-              type="single"
-              aria-label={typeLabel ?? ""}
-              className="ml-2 h-auto min-h-8 max-w-full shrink flex-wrap"
-              value={activeState}
-              onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
-            >
-              {tabs.map((t) => (
-                <ToggleGroupItem key={t.label} value={t.label}>
-                  {t.label}
-                  <span
-                    className={cn(
-                      "font-medium tabular-nums",
-                      // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-                      /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
-                    )}
-                  >
-                    {formatCount(t.count)}
-                  </span>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {actions.map((a, i) => (
@@ -223,6 +199,32 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
       {/* 4. 상태 줄 */}
       {!statuses && statusOptions.length > 0 && (
         <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />
+      )}
+      {/* 5. 유형 탭 */}
+      {tabs.length > 0 && (
+        <ToggleGroup
+          type="single"
+          aria-label={typeLabel ?? ""}
+          variant="line"
+          className="px-2"
+          value={activeState}
+          onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
+        >
+          {tabs.map((t) => (
+            <ToggleGroupItem key={t.label} value={t.label}>
+              {t.label}
+              <span
+                className={cn(
+                  "font-medium tabular-nums",
+                  // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
+                  /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
+                )}
+              >
+                {formatCount(t.count)}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       )}
     </div>
   )

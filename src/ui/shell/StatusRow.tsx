@@ -42,7 +42,7 @@ export function StatusRow({ label, options, multiple }: { label: string; options
               {o.label}
               {counted && (
                 <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold", toneText[o.tone])
-                  : "font-normal text-muted-foreground group-data-[state=on]/chip:text-info-fg")}>
+                  : "font-normal text-muted-foreground group-data-[state=on]/chip:text-foreground")}>
                   {formatCount(o.count!)}
                 </span>
               )}

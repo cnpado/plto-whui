@@ -28,7 +28,6 @@ export function HeaderSkeleton({ title, tabs = false, statuses = false }: { titl
             <Menu className="size-5" />
           </Button>
           <h1 className="text-title font-semibold whitespace-nowrap">{title}</h1>
-          {tabs && Array.from({ length: 4 }, (_, i) => <Bar key={i} w={80} className="h-7 rounded-md" />)}
         </div>
         <div className="flex items-center gap-2">
           <Ctl w={88} />
@@ -55,12 +54,17 @@ export function HeaderSkeleton({ title, tabs = false, statuses = false }: { titl
         </div>
       </div>
       <div className="mt-4 h-px bg-border" />
-      {/* 구분선 아래는 상태 줄(PageHeader와 같게). 작업 화면에는 없다. */}
+      {/* 구분선 아래는 상태 줄과 유형 탭(PageHeader와 같게). 작업 화면에는 상태 줄이 없다. */}
       {statuses && (
         <div className="my-3 flex items-center gap-1 px-5 [@media(height<800px)]:my-1">
           {Array.from({ length: 6 }, (_, i) => (
             <Bar key={i} w={88} className="h-7 rounded-md" />
           ))}
+        </div>
+      )}
+      {tabs && (
+        <div className="flex h-9 items-center gap-6 px-5">
+          {Array.from({ length: 4 }, (_, i) => <Bar key={i} w={72} />)}
         </div>
       )}
     </div>
