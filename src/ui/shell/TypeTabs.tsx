@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react"
 
 import type { ErpSearch } from "@/bridge/erp-search"
+import { needsHand } from "@/bridge/order-status"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn, formatCount } from "@/lib/utils"
 
@@ -30,7 +31,7 @@ export function TypeTabs({ search, className }: { search: ErpSearch; className?:
             className={cn(
               "font-medium tabular-nums",
               // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-              /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
+              needsHand(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
             )}
           >
             {formatCount(t.count)}

@@ -540,7 +540,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   {kind==="전화상담" && n && (n.pending || n.auto) && <MemoBadge level="open" className="ml-auto">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>}
                   {kind === "주문" && <span className="ml-auto">{n && !n.link ?
                     <MemoBadge level="open">{n.pending ? "접수 확인 필요" : "연결 대기"}</MemoBadge>
-                    : <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(log?.uniq || n?.link?.uniq)}/>}</span>}
+                    : <OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/>}</span>}
                 </div>
                 <div className="space-y-1 pl-4">
                   <div className="flex h-5 items-center gap-2">
@@ -570,7 +570,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel space-y-3 rounded-lg p-3", thread.some(pinnedIn) ? "bg-danger-bg" : "bg-background")}>
               <div className="flex min-h-6 flex-wrap items-center gap-2">
                 {thread.some(pinnedIn) && <MemoBadge level="pinned">중요</MemoBadge>}
-                {selectedLog.kind === "주문" && <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(selectedLog.uniq)}/>}
+                {selectedLog.kind === "주문" && <OrderStatus status={statusFor(selectedLog.uniq)}/>}
                 <span className="ml-auto text-caption text-muted-foreground">메모 {thread.length}{open > 0 && " · 진행 중 " + open}</span>
               </div>
               {destination ? <ListButton className="face-card flex w-full items-start rounded-md bg-background p-2 whitespace-normal hover:bg-field focus-visible:bg-field"
@@ -634,7 +634,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               {notePinned && <MemoBadge level="pinned">중요</MemoBadge>}
               {note.completed ? <MemoBadge level="done">완료됨</MemoBadge>
-                : note.link ? <OrderStatus screenStatus={grid?.screenStatus} status={statusFor(note.link.uniq)}/>
+                : note.link ? <OrderStatus status={statusFor(note.link.uniq)}/>
                 : note.pending ? <MemoBadge level="open">접수 확인 필요</MemoBadge>
                 : note.auto ? <MemoBadge level="open">자동 접수 대기</MemoBadge>
                 : <MemoBadge level="open">진행 중</MemoBadge>}

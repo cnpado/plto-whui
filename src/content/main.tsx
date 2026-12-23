@@ -68,7 +68,7 @@ const PREF_KEY = "whui:show-original"
 const SHELL_ID = "whui-shell"
 const SHELL_PREF = "whui:shell"
 const HEADER_CLASS = "whui-page-header"
-/** 화면마다 모든 주문이 기본으로 가진 상태. 이 상태 배지는 표에서 눈에 띄지 않게 회색으로 둔다(보류처럼 다른 상태만 보이게). */
+/** 화면마다 모든 주문이 기본으로 가진 상태. */
 const SCREEN_STATUS: Record<string, string> = {
   "main.order_shipment_payment_list": "결제완료",
   "main.order_shipment_order_list": "신규주문",
@@ -143,6 +143,7 @@ ${panelCss}`
 function shellCss() {
   const sh = `html[data-whui-shell="on"]`
   const view = `${sh} [data-whui-view="on"]`
+  const drawer = `${view}[data-whui-detail="open"] left-content`
   const card = `${sh} .a-content-tabs-box:has(.${HOST_CLASS}:not([hidden]))`
   return `
 ${sh} body.navbar-top { padding-top: 0 !important; }
@@ -156,20 +157,41 @@ ${view} [data-whui-mirrored] { display: none !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
 ${view}[data-whui-detail="open"] left-content {
   display: block !important; position: fixed !important; z-index: 1020 !important;
-  top: var(--whui-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
+  top: var(--whui-detail-top, 140px) !important; right: 16px !important; width: 448px !important;
   max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
   background: ${nativeColors.background} !important; border: 0 !important; border-radius: 12px !important;
   box-shadow: ${nativeColors.elev3} !important;
 }
 ${view}[data-whui-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
-/* 드로어의 검색은 바로 위 머리말 검색(주 버튼)과 겹치므로 보조 버튼 모양으로. 공통 주 버튼 규칙(overlayCss)보다 앞서도록 :not(#id)로 우선순위를 올린다. */
-${view}[data-whui-detail="open"] left-content :is(button,a).btn.a-btn-black:not(#whui-x):not(#whui-y) {
-  background: ${nativeColors.field} !important; color: ${nativeColors.fg} !important; border: 1px solid transparent !important;
+/* 안쪽 상자의 바탕·테두리·스크롤을 없애 흰 드로어 하나로 보이게 한다. 스크롤은 드로어에서만 한다. */
+${drawer} > .a-sidebar-secondary,
+${drawer} .sidebar-content,
+${drawer} .a-sidebar-nav-box {
+  width: 100% !important; min-height: 0 !important; padding: 0 !important; border: 0 !important;
+  background: transparent !important; overflow: visible !important;
 }
-${view}[data-whui-detail="open"] left-content :is(button,a).btn.a-btn-black:not(#whui-x):not(#whui-y):hover { background: ${nativeColors.fieldHover} !important; }
-${view}[data-whui-detail="open"] left-content > .a-sidebar-secondary,
-${view}[data-whui-detail="open"] left-content .sidebar-content,
-${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { width: 100% !important; min-height: 0 !important; }
+${drawer} .tab-pane { padding: 0 16px !important; }
+${drawer} .a-search:not(.ng-hide) { display: flex !important; flex-direction: column; }
+${drawer} .a-search .a-row-search { margin: 0 !important; }
+${drawer} .a-search .a-row-search > .col-xs-12 { float: none !important; width: 100% !important; padding: 0 !important; }
+${drawer} .a-search h6 { margin: 0 !important; padding: 16px 0 8px !important; color: ${nativeColors.muted} !important; font: 500 12px/16px "Asta Sans Variable", sans-serif !important; }
+/* 조건 칸은 두 열. 숨긴 항목(ng-hide)은 자리를 차지하지 않는다. */
+${drawer} .a-search > .a-row-search:not(.a-row-search-btn-group) > .col-xs-12:has(> div > select) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+}
+${drawer} .a-search > div:not(.a-row-search) .a-row-search > .col-xs-12 + .col-xs-12 { margin-top: 8px !important; }
+${drawer} .a-search :is(select.form-control:not(.select2-hidden-accessible), .select2-selection--single) { height: 32px !important; margin: 0 !important; }
+${drawer} .a-search .select2-container { display: block !important; }
+${drawer} .a-search .select2-selection--single { display: flex !important; align-items: center; padding: 0 !important; }
+${drawer} .a-search .select2-selection__rendered { flex: 1; min-width: 0; }
+/* 검색·초기화는 스크롤해도 보이도록 맨 아래에 붙인다. 검색은 공통 주 버튼 모양을 그대로 쓴다. */
+${drawer} .a-search > .a-row-search-btn-group:not(.ng-hide) {
+  display: flex !important; order: 1; gap: 8px; position: sticky; bottom: 0; z-index: 1;
+  padding: 16px 0 !important; background: ${nativeColors.background} !important;
+}
+${drawer} .a-row-search-btn-group::before, ${drawer} .a-row-search-btn-group::after { display: none !important; }
+${drawer} .a-row-search-btn-group > [class*="col-"] { float: none !important; flex: 1; width: auto !important; padding: 0 !important; }
+${drawer} .a-row-search-btn-group .btn { height: 32px !important; padding: 0 12px !important; }
 ${view}[data-whui-detail="open"] left-content .sidebar-content.hide { display: block !important; }
 ${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { height: auto !important; }
 ${view}[data-whui-detail="open"] left-content .left-content-toggle,

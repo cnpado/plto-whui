@@ -12,6 +12,7 @@ import type { DateRange } from "react-day-picker"
 
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
+import { needsHand } from "@/bridge/order-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
@@ -105,14 +106,14 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
         const stockTone: ToneKey | undefined = view === "main.prod_product_list"
           ? /품절/.test(st.label) ? "danger" : /재고\s*부족/.test(st.label) ? "warning" : undefined
           : undefined
-        const needsHand = !online && /보류|지연|요청|재확인/.test(st.label)
-        const tone: ToneKey | undefined = sale ? sale.tone : stockTone ?? (needsHand ? "warning" : undefined)
+        const attention = !online && needsHand(st.label)
+        const tone: ToneKey | undefined = sale ? sale.tone : stockTone ?? (attention ? "warning" : undefined)
         return {
           label: st.label,
           count: st.count,
           active: st.active,
           tone,
-          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || needsHand,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || attention,
           hint: sale?.meaning,
           select: () => st.el.click(),
         }

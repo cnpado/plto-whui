@@ -245,7 +245,7 @@ export class ErpGrid {
   /**
    * 화면 성격(attach 뒤 main.tsx가 정한다).
    * - isOrderList: 주문 목록(배송 주문 엔티티) 화면. 오른쪽 상세 패널을 두고, 도구 열을 숨긴다(정보·메모가 패널에 있음).
-   * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 표에서 그 상태 배지는 회색으로 낮춘다.
+   * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 공동 메모 자동 접수가 신규주문 화면인지 가릴 때 쓴다.
    */
   isOrderList = false
   get serviceKind() {
