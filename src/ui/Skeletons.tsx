@@ -54,20 +54,15 @@ export function HeaderSkeleton({ title, tabs = false, statuses = false }: { titl
         </div>
       </div>
       <div className="mt-4 h-px bg-border" />
-      {/* 구분선 아래는 왼쪽 유형 탭, 오른쪽 상태(PageHeader와 같게). */}
-      {(tabs || statuses) && (
-        <div className={cn("flex flex-wrap-reverse justify-between gap-x-6 gap-y-1 px-5",
-          tabs ? "pt-2 [@media(height<800px)]:pt-0" : "py-2 [@media(height<800px)]:py-0")}>
-          {tabs && (
-            <div className="flex h-9 items-center gap-6">
-              {Array.from({ length: 4 }, (_, i) => <Bar key={i} w={72} />)}
-            </div>
-          )}
-          {statuses && (
-            <div className="flex items-center gap-1 py-1">
-              {Array.from({ length: 6 }, (_, i) => <Bar key={i} w={72} className="h-7 rounded-md" />)}
-            </div>
-          )}
+      {/* 구분선 아래는 상태 줄, 그 아래는 표의 맨 윗줄인 유형 탭(PageHeader와 같게). */}
+      {statuses && (
+        <div className="my-3 flex items-center gap-1 px-5 [@media(height<800px)]:my-1">
+          {Array.from({ length: 6 }, (_, i) => <Bar key={i} w={72} className="h-7 rounded-md" />)}
+        </div>
+      )}
+      {tabs && (
+        <div className={cn("flex h-9 items-center gap-6 px-5", statuses && "border-t")}>
+          {Array.from({ length: 4 }, (_, i) => <Bar key={i} w={72} />)}
         </div>
       )}
     </div>
