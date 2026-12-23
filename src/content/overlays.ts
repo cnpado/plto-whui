@@ -31,7 +31,7 @@ const C = {
   field: "#f4f4f5",
   fieldHover: "#e4e4e7",
   accent: "#f4f4f5",
-  rowStripe: "#f4f4f5",
+  rowStripe: "#fafafa",
   rowSelected: "#e6effd",
   /** 포커스 바깥 테두리(app.css --ring-soft) */
   ring: "rgb(59 130 246 / 0.3)",

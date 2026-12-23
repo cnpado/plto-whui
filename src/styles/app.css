@@ -62,8 +62,8 @@
   --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
   --row-hover: #f7f7f8; /* zinc-50과 100 사이: 창 안 표·목록에서 마우스를 올린 줄 */
   /* 업무 표의 면. 번갈아 넣는 면 → 마우스를 올린 묶음 → 지금 보고 있는 줄 순으로 짙어진다 */
-  --row-stripe: #f4f4f5; /* zinc-100 */
-  --row-group-hover: #ececee; /* zinc-100과 200 사이 */
+  --row-stripe: #fafafa; /* zinc-50 */
+  --row-group-hover: #f4f4f5; /* zinc-100 */
   --row-current: #e4e4e7; /* zinc-200 */
   --row-selected: #e6effd; /* 옅은 brand: 고른 행. 마우스를 올린 줄(row-hover)과 색조로 갈린다 */
   --row-selected-hover: #d6e4fc; /* 고른 행 안 칸에 마우스를 올렸을 때, 고른 행이면서 지금 보고 있는 줄 */

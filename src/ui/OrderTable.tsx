@@ -52,9 +52,9 @@ const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
 /** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
 const GROUP_GAP = TABLE.groupGap
-/** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 버튼 면은 희게, 마우스 올림과 칩은 더 짙게 바꾼다. */
-const ON_GRAY = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
-const ON_GRAY_HOVER = "data-hover:[--field:var(--color-background)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-neutral)] data-hover:[--neutral-fill:var(--color-neutral)]"
+/** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 지금 보는 줄에서는 버튼 면을 희게, 마우스를 올린 묶음에서는 한 단계 짙게 바꾼다. */
+const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
+const ON_HOVER = "data-hover:[--field:var(--color-border)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-border)]"
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
@@ -901,7 +901,7 @@ export function OrderTable({
   // 포커스는 (행 uid, 열 id)로 들고, DOM 포커스는 스크롤 상자(또는 입력칸)에 둔다. 가상 스크롤로 칸이 사라져도 키 입력이 끊기지 않게.
   const [focus, setFocus] = useState<Focus | null>(null)
   const [inlineEditing, setInlineEditing] = useState(false)
-  // 상세 패널에 띄운 줄. 왼쪽 brand 막대로 표시한다(체크로 고른 줄의 면 색과 따로).
+  // 상세 패널에 띄운 줄. 칸 포커스가 없으면 이 줄을 지금 보는 줄로 짙게 표시한다.
   const [activeUid, setActiveUid] = useState<string | null>(null)
   /** 상세 패널에 이 주문을 보인다. 칸 포커스가 다른 줄에 남아 있으면 지운다(「지금 보는 줄」 신호가 둘로 갈리지 않게). */
   const onActivate = (row: ErpRow, section?: "info" | "memo") => {
@@ -1068,6 +1068,12 @@ export function OrderTable({
 
   const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
+    // Ctrl(⌘)+A: 머리칸 체크박스와 같은 범위를 모두 고른다. 한글 입력 상태에서도 되도록 글자 대신 키 자리로 본다.
+    if (e.code === "KeyA" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      if (!snap.loading && rows.length && leafIds.includes(SELECT_ID)) grid.setAllSelected(true)
+      return
+    }
     if (!focus) {
       if (rows.length && /^(Arrow|Home|End|Page|Enter|F2| )/.test(e.key)) {
         e.preventDefault()
@@ -1179,7 +1185,7 @@ export function OrderTable({
         tabIndex={0}
         role="grid"
         data-loading={String(snap.loading)}
-        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)" : "목록 표"}
+        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택, Ctrl+A로 전체 선택)" : "목록 표"}
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
@@ -1268,9 +1274,9 @@ export function OrderTable({
                         ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-info-line)]"
                         : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
                       : current
-                      ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_GRAY)
-                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_GRAY_HOVER,
-                          striped ? cn("[--row-bg:var(--color-row-stripe)]", ON_GRAY) : "[--row-bg:var(--color-background)]"),
+                      ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_CURRENT)
+                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_HOVER,
+                          striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
                   )}
                   style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
