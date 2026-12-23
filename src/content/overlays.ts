@@ -33,10 +33,9 @@ const C = {
   accent: "#f4f4f5",
   rowStripe: "#fafafa",
   rowSelected: "#e6effd",
-  /** 버튼 ring-ring/30, 입력칸 ring-ring/20 (components/ui) */
+  /** 포커스 바깥 테두리(app.css --ring-soft) */
   ring: "rgb(59 130 246 / 0.3)",
-  fieldRing: "rgb(59 130 246 / 0.2)",
-  /** 주 버튼 hover:bg-primary/90 */
+  /** app.css --primary-hover */
   primaryHover: "rgb(24 24 27 / 0.9)",
   overlay: "rgb(0 0 0 / 0.3)",
   /** app.css --elev-2 / --elev-3와 같은 값 */
@@ -111,7 +110,7 @@ ${button}:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${button}:is(:disabled,.disabled,[aria-disabled=true]) { opacity: .5 !important; cursor: not-allowed; }
 ${field} { ${FIELD} }
 ${field}:hover { background-color: ${C.fieldHover} !important; }
-${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.fieldRing} !important; }
+${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${field}:is(.ng-invalid.ng-dirty,[aria-invalid=true]) { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
 ${field}:disabled { opacity: .5 !important; }
 ${field}::placeholder, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.subtle} !important; opacity: 1 !important; }
@@ -196,7 +195,7 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
-${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.fieldRing} !important; }
+${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: ${R.control}; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
@@ -513,7 +512,7 @@ ${product} .bootstrap-tagsinput {
   background: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
   padding: 3px 0 0 3px !important; min-height: 32px; box-shadow: none !important;
 }
-${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.fieldRing} !important; }
+${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${product} .bootstrap-tagsinput > :is(.tag,input) {
   box-sizing: border-box; margin: 0 4px 3px 0 !important; padding: 2px 8px !important;
   font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;

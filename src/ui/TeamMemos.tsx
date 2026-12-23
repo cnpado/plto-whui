@@ -97,7 +97,7 @@ function PhoneAlerts({session,write}:{session:Session;write:()=>void}) {
   },[session])
   const visible=calls.filter(c=>hidden[c.slot]!==c.id && (c.kind!=="end" || !calls.some(other=>other.kind!=="end")))
   if(!visible.length) return null
-  return <div className="fixed bottom-4 right-4 z-[100] grid gap-2 text-body text-foreground" aria-live="polite">
+  return <div className="fixed bottom-4 right-4 z-(--z-toast) grid gap-2 text-body text-foreground" aria-live="polite">
     {visible.map(c=>{
       const close=()=>hide(prev=>({...prev,[c.slot]:c.id}))
       return <section key={c.id} className="w-80 rounded-lg bg-background p-4 shadow-elev-3">

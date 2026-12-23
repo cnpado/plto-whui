@@ -163,7 +163,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <div className="fixed inset-0 z-[10003] flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         role="dialog"
         aria-modal="true"
@@ -247,7 +247,7 @@ function SaveDialog({
   const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
 
   return (
-    <div className="fixed inset-0 z-[10003] flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         role="dialog"
         aria-modal="true"

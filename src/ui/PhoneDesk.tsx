@@ -78,7 +78,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
   }
   const close=()=>{select(undefined);dirty.current=false;warn("");setHistory(false)}
   return <>
-    <div className="fixed bottom-4 right-4 z-[100] grid gap-2 text-body text-foreground" aria-live="polite">
+    <div className="fixed bottom-4 right-4 z-(--z-toast) grid gap-2 text-body text-foreground" aria-live="polite">
       {warning && <Button variant="outline" onClick={()=>warn("")}>{warning}<X/></Button>}
       {visible.map(c=>{
         const dismiss=()=>hide(prev=>({...prev,[c.slot]:c.id}))
@@ -96,7 +96,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       })}
     </div>
     {(active || history) && <MemoSheet aria-label="전화 상담" data-whui-area="전화 상담" onKeyDown={e=>e.stopPropagation()}
-      className="z-[60]">
+      className="z-(--z-sheet)">
       {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}
         offline={offline || !current} session={session} feed={feed} close={close} refresh={refresh} dirty={dirty} /> : <>
         <MemoHeader>

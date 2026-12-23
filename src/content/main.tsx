@@ -57,6 +57,7 @@ import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
 import { syncConnectedTables } from "./connected-tables"
 import { syncNativeTables } from "./native-tables"
+import { LAYER } from "@/lib/layers"
 import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
@@ -156,7 +157,7 @@ ${view} left-content { display: none !important; }
 ${view} [data-whui-mirrored] { display: none !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
 ${view}[data-whui-detail="open"] left-content {
-  display: block !important; position: fixed !important; z-index: 1020 !important;
+  display: block !important; position: fixed !important; z-index: ${LAYER.detailSearch} !important;
   top: var(--whui-detail-top, 140px) !important; right: 16px !important; width: 448px !important;
   max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
   background: ${nativeColors.background} !important; border: 0 !important; border-radius: 12px !important;
@@ -602,7 +603,7 @@ function evaluateShell() {
   if (!shellMount) {
     const host = document.createElement("div")
     host.id = SHELL_ID
-    host.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;z-index:1030;"
+    host.style.cssText = `position:fixed;top:0;left:0;width:0;height:0;z-index:${LAYER.shell};`
     document.body.appendChild(host)
     const { container, portal } = shadowParts(host)
     shellMount = { host, root: createRoot(container), portal }

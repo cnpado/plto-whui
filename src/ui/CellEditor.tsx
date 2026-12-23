@@ -71,7 +71,7 @@ export function CellEditor({
     <>
       {/* 바깥 클릭 */}
       <div
-        className="fixed inset-0 z-[10001]"
+        className="fixed inset-0 z-(--z-editor-scrim)"
         onPointerDown={(e) => {
           e.preventDefault()
           if (dirty && valid) apply()
@@ -83,7 +83,7 @@ export function CellEditor({
         role="dialog"
         aria-label="값 고치기"
         style={{ left: pos.left, top: pos.top, width: WIDTH }}
-        className="face-card fixed z-[10002] rounded-lg bg-background p-3 shadow-elev-2"
+        className="face-card fixed z-(--z-editor) rounded-lg bg-background p-3 shadow-elev-2"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault()

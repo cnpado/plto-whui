@@ -19,6 +19,7 @@
 |---|---|---|
 | `background` / `foreground` | white / zinc-900 | 카드·패널·머리말 바탕, 기본 글자 |
 | `panel` | #f7f7f8 | 흰 바탕 옆에 놓는 보조 면(상세 패널). `face-panel` 클래스와 함께 쓴다 |
+| `panel-field` / `-hover` | #ececee / #e0e0e4 | `panel` 위의 입력칸·버튼 면. `face-panel`이 `field`를 이 값으로 바꾸므로 직접 쓰지 않는다 |
 | `card`, `popover` | white | 카드, 메뉴·창 |
 | `muted` | zinc-100 | 옅은 면 |
 | `row-stripe` | zinc-50 | 업무 표에서 한 묶음씩 번갈아 넣는 옅은 면(불투명) |
@@ -51,7 +52,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `<tone>-fill` | emerald-100 | 칩 면(테두리 없음). 마우스를 올린 줄(`row-hover`) 위에서도 보이게 `-bg`보다 한 단계 짙다 |
 | `<tone>-line` | emerald-200 | 버튼·안내 줄 테두리 |
 
-색조: `success`(emerald), `danger`(red), `warning`(amber), `info`(blue), `violet`, `neutral`(zinc).
+색조: `success`(emerald), `danger`(red), `warning`(amber), `info`(blue), `violet`, `neutral`(zinc). `neutral`은 점, `-fg`, `-fill`만 있습니다.
 
 ### 판매 상태의 의미와 색
 
@@ -166,6 +167,22 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 - 그림자는 `shadow-elev-2`, `shadow-elev-3`만 씁니다(`npm run lint:tokens`). 그 밖에는 칸 왼쪽의 수정 표시, 끌어 놓을 자리 같은 안쪽 선(`shadow-[inset_…]`)만 허용합니다.
 - 문서 쪽 CSS(`content/overlays.ts`, `content/main.tsx`)는 변수를 못 쓰므로 `nativeColors`에 같은 값을 둡니다. 값을 바꿀 때 `app.css`와 함께 바꿉니다. 두 값이 다르거나 정하지 않은 색·모서리를 쓰면 `npm test`(`content/overlays.test.ts`)가 실패합니다.
 
+### 겹침 순서
+
+떠 있는 것의 순서는 `app.css`의 `--z-*`를 `z-(--z-popover)`처럼 씁니다. `z-[10010]` 같은 숫자는 `npm run lint:tokens`가 막습니다.
+
+| 순서(아래 → 위) | 토큰 |
+|---|---|
+| 메모 시트, 알림 | `--z-sheet`, `--z-toast` |
+| ☰ 메뉴 뒤 가림막, 레일·☰ 메뉴, 업무 탭 안내 | `--z-drawer-scrim`, `--z-rail`, `--z-notice` |
+| 우클릭 메뉴 | `--z-context-menu` |
+| 셀 편집 가림막, 셀 편집 창 | `--z-editor-scrim`, `--z-editor` |
+| 저장 결과 창, 셀 안내 | `--z-modal` |
+| 드롭다운·팝오버·선택 목록·도움말, 그 하위 메뉴 | `--z-popover`, `--z-submenu` |
+
+- 한 컴포넌트 안의 순서(고정 열, 머리칸)는 `z-10`~`z-50`을 그대로 씁니다.
+- 플토 문서에 직접 놓는 것(표 미리보기, 상세검색, 새 화면 틀)은 `src/lib/layers.ts`의 `LAYER`를 씁니다.
+
 ## 컴포넌트 모양
 
 | 구분 | 모양 | 예 |
@@ -200,6 +217,8 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 상태 | 고친 값 `edited` 면 / 오류 `danger-bg` 면 + `destructive` 선 / 비활성 50% 흐림 | |
 
 검색·기간은 흰 머리말 안에 둡니다. 회색 면에 입력칸이나 보조 버튼을 둘 때는 `face-panel`로 입력칸과 버튼의 명도를 조절합니다. 그 안에 흰 면을 다시 넣을 때는 `face-card`로 원래 토큰을 복원합니다.
+
+색에 투명도를 붙여(`bg-primary/90` 등) 새 색을 만들지 않고 `primary-hover`, `ring-soft`, `brand-soft` 같은 토큰을 씁니다. 포커스 바깥 테두리는 버튼·입력칸·체크박스 모두 `ring-soft`, 오류 칸은 `destructive-soft`입니다. 글자색을 따라가는 `current`만 예외입니다.
 
 고정되어 스크롤 위에 겹치는 면(표 머리칸, 고정 열)은 반투명(`/60` 등)을 쓰지 않습니다. 아래 글자가 비칩니다.
 

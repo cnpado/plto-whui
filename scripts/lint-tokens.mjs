@@ -18,6 +18,9 @@ const rules = [
   { re: /\btracking-\[[^\]]+\]/g, why: "자간은 글자 단계에 포함" },
   { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[.]|\s*=)/g, why: "그림자는 면 단계 토큰(shadow-elev-2·elev-3)만" },
   { re: /(?<![-\w])shadow-\[(?!inset)[^\]]+\]/g, why: "임의 그림자 대신 면 단계 토큰(안쪽 선 inset만 허용)" },
+  { re: /(?<![-\w])(?:bg|text|border|ring|outline|fill|stroke)-(?!current\/)[a-z][a-z-]*\/\d+/g, why: "투명도를 붙이는 대신 역할 토큰(-hover·-soft 등)" },
+  { re: /(?<![-\w])z-\[\d+\]/g, why: "숫자 대신 겹침 순서 토큰 z-(--z-…)" },
+  { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
 ]
 
 function* files(dir) {
@@ -101,7 +104,8 @@ for (const d of dirs) {
     source
       .split("\n")
       .forEach((line, i) => {
-        if (/\.tsx$|service-panel\.ts$/.test(f) && /#[a-f\d]{6}\b/i.test(line)) {
+        // 문서 쪽 색 상수는 overlays.ts의 nativeColors 한곳에만 둔다(app.css와 같은지는 테스트가 검사).
+        if (!/\.test\.|overlays\.ts$/.test(f) && !/^\s*(\/\/|\*|\/\*)/.test(line) && /#(?:[a-f\d]{6}|[a-f\d]{3})\b(?=["'`;\s])|\brgba?\(\s*\d/i.test(line)) {
           count++
           console.log(`${relative(root, f)}:${i + 1}  직접 지정한 색 대신 역할 토큰`)
         }
@@ -113,6 +117,16 @@ for (const d of dirs) {
         }
       })
   }
+}
+// app.css에 정의만 하고 쓰지 않는 색 토큰. 유틸리티(bg-…), var(), 문서 쪽 상수(C.infoBg) 중 하나로 쓰이면 된다.
+const css = readFileSync(join(root, "src/styles/app.css"), "utf8")
+const used = css.replace(/--color-[\w-]+:\s*var\(--[\w-]+\);/g, "") + ["src"].flatMap((d) => [...files(join(root, d))]).filter((f) => !/\.test\./.test(f)).map((f) => readFileSync(f, "utf8")).join("\n")
+for (const [, name] of css.matchAll(/--color-([\w-]+):\s*var\(--\1\);/g)) {
+  const camel = name.replace(/-(\w)/g, (_, c) => c.toUpperCase())
+  if (new RegExp(`\\b(?:C|nativeColors)\\.${camel}\\b`).test(used)) continue
+  if (new RegExp(`(?:var\\(--(?:color-)?|(?<![\\w-])(?:bg|text|border(?:-[lrtbxy])?|ring|outline|fill|stroke|divide|decoration|caret|accent)-)${name}(?![\\w-])`).test(used)) continue
+  count++
+  console.log(`src/styles/app.css  --${name}  → 쓰는 곳이 없는 토큰`)
 }
 for (const [key, remaining] of nativeButtons) {
   if (!remaining) continue

@@ -16,7 +16,7 @@ export function SearchTemplateBar<G extends TemplateGroup>({
 }) {
   function chip({id,name,count}:TemplateChoice) {
     return <Button key={id} size="sm" variant="outline" aria-pressed={value===id}
-      className="max-w-full gap-1 rounded-full aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90"
+      className="max-w-full gap-1 rounded-full aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary-hover"
       onClick={()=>select(id)}>
       <span className="max-w-48 truncate" title={name}>{name}</span>
       <span className={value===id ? "tabular-nums" : "text-muted-foreground tabular-nums"}>{pending ? "–" : count.toLocaleString()}</span>

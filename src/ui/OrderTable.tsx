@@ -278,8 +278,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
             // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
             "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
-            "hover:after:bg-brand/30! focus-visible:after:bg-brand/30!",
-            resizing && "after:bg-brand/50!",
+            "hover:after:bg-brand-soft! focus-visible:after:bg-brand-soft!",
+            resizing && "after:bg-brand!",
           )}
         />
       )}
@@ -1299,7 +1299,7 @@ export function OrderTable({
                           corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           cell.column.getIsPinned() && "z-10",
-                          dragKey===cell.column.id && "relative z-[15] bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
+                          dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
                         )}

@@ -9,7 +9,7 @@ export function ListButton({ sidebar, selected, className, ...props }: Props) {
     "h-auto min-w-0 justify-start gap-2 px-2 py-2 text-left font-normal focus-visible:ring-inset",
     sidebar
       ? selected ? "bg-sidebar-panel-active text-sidebar-active-foreground hover:bg-sidebar-panel-active"
-        : "text-sidebar-foreground hover:bg-sidebar-panel-active/60 hover:text-sidebar-foreground-hover"
+        : "text-sidebar-foreground hover:bg-sidebar-panel-hover hover:text-sidebar-foreground-hover"
       : selected && "font-semibold text-brand",
     className,
   )} />

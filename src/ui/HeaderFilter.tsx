@@ -377,7 +377,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
     <span className="inline-flex h-6 items-center rounded-md bg-field text-label">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-md pl-2 pr-1 outline-none hover:bg-field-hover focus-visible:ring-3 focus-visible:ring-ring/30">
+          <button type="button" className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-md pl-2 pr-1 outline-none hover:bg-field-hover focus-visible:ring-3 focus-visible:ring-ring-soft">
             {children}
           </button>
         </PopoverTrigger>
@@ -389,7 +389,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
         type="button"
         aria-label={`${filter.label} 필터 풀기`}
         onClick={() => onApply([])}
-        className="grid size-6 cursor-pointer place-items-center rounded-r-md text-muted-foreground outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
+        className="grid size-6 cursor-pointer place-items-center rounded-r-md text-muted-foreground outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring-soft"
       >
         <X className="size-3" />
       </button>

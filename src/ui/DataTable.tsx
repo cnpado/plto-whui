@@ -99,7 +99,7 @@ export function SortableHeader({ column, label, hint, onSort, onHeaderKey }: {
     <button
       type="button"
       className={cn(
-        "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30", column.sort && "text-foreground",
+        "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring-soft", column.sort && "text-foreground",
         column.align === "right" && "flex-row-reverse",
       )}
       onClick={onSort}

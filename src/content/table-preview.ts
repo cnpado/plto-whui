@@ -1,3 +1,4 @@
+import { LAYER } from "@/lib/layers"
 import { RecentViews } from "@/lib/recent-views"
 
 interface Preview {
@@ -100,7 +101,7 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     const entry = cache.get(account, to)
     if (!entry) return
     const host = document.createElement("div")
-    host.style.cssText = "position:fixed;inset:var(--whui-tab-height,0px) 0 0 64px;z-index:1010;overflow:hidden"
+    host.style.cssText = `position:fixed;inset:var(--whui-tab-height,0px) 0 0 64px;z-index:${LAYER.preview};overflow:hidden`
     const root = host.attachShadow({mode:"closed"})
     const style = document.createElement("style")
     style.textContent = css

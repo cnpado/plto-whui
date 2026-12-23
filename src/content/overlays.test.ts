@@ -13,6 +13,7 @@ test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
     background: "background", fg: "foreground", muted: "muted-foreground", subtle: "subtle-foreground", text: "neutral-fg",
     border: "border", tableLine: "table-line", input: "input", field: "field", fieldHover: "field-hover", accent: "accent", rowStripe: "row-stripe", rowSelected: "row-selected", overlay: "overlay",
     success: "success", danger: "danger", dangerFg: "danger-fg", dangerBg: "danger-bg", warning: "warning", elev2: "elev-2", elev3: "elev-3",
+    ring: "ring-soft", primaryHover: "primary-hover",
     info: "info", infoFg: "info-fg", infoBg: "info-bg", infoLine: "info-line",
   } as const
   for (const [key, name] of Object.entries(map)) {

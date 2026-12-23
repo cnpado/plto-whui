@@ -167,8 +167,8 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       {reasonPrompt}
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
-      {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-[1031] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
-      <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-[1030] flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
+      {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-(--z-notice) -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
+      <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"
             title="홈으로"
@@ -194,10 +194,10 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
 
       {shown && (
         <>
-          <div className="fixed inset-0 left-16 z-[1029]" onPointerDown={() => setDrawer(null)} />
+          <div className="fixed inset-0 left-16 z-(--z-drawer-scrim)" onPointerDown={() => setDrawer(null)} />
           <aside
             aria-label={shown.title}
-            className="fixed top-0 bottom-0 left-16 z-[1030] flex w-[232px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
+            className="fixed top-0 bottom-0 left-16 z-(--z-rail) flex w-[232px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
           >
             <Button variant="ghost" size="icon-xs"
               aria-label="메뉴 닫기"
@@ -335,7 +335,7 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-[1030] rounded-full bg-sidebar px-3 py-2 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 py-2 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
     >
       <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
     </Button>

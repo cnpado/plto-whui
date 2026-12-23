@@ -28,7 +28,7 @@ function ResizableHandle({ className, ...props }: ResizablePrimitive.SeparatorPr
         "after:absolute after:rounded-full after:transition-colors after:content-['']",
         "aria-[orientation=vertical]:after:inset-y-0 aria-[orientation=vertical]:after:left-0 aria-[orientation=vertical]:after:w-2",
         "aria-[orientation=horizontal]:after:inset-x-0 aria-[orientation=horizontal]:after:top-0 aria-[orientation=horizontal]:after:h-2",
-        "data-[separator=hover]:after:bg-field-hover data-[separator=active]:after:bg-brand/30 data-[separator=focus]:after:bg-brand/30",
+        "data-[separator=hover]:after:bg-field-hover data-[separator=active]:after:bg-brand-soft data-[separator=focus]:after:bg-brand-soft",
         className,
       )}
       {...props}
