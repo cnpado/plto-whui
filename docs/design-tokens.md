@@ -13,9 +13,9 @@
 | `background` / `foreground` | white / zinc-900 | 카드·패널·머리말 바탕, 기본 글자 |
 | `canvas` | #ececee | 페이지 바탕(층 0). 머리말 아래, 표 카드 둘레 |
 | `card`, `popover` | white | 카드, 메뉴·창 |
-| `muted` | zinc-100 | 옅은 면, 표 행 hover |
-| `row-alt` | #f5f5f6 | 표 띠(짝수 묶음 행, 불투명). 줄 사이 선이 없어 zinc-50보다 한 단계 짙다 |
-| `row-selected` / `-hover` | #e6effd / #d6e4fc | 고른 행(옅은 brand, 회색 띠와 색조로 갈림)과 그 안 칸의 마우스 올림. 체크박스와 면만으로 표시하고 다른 선·색은 더하지 않는다 |
+| `muted` | zinc-100 | 옅은 면 |
+| `row-hover` | #f5f5f6 | 업무 표에서 마우스를 올린 줄(불투명) |
+| `row-selected` / `-hover` | #e6effd / #d6e4fc | 고른 행(옅은 brand, 마우스를 올린 줄과 색조로 갈림)과 그 안 칸의 마우스 올림. 체크박스와 면만으로 표시하고 다른 선·색은 더하지 않는다 |
 | `muted-foreground` | zinc-500 | 보조 글자(라벨, 건수 0) |
 | `subtle-foreground` | zinc-400 | 아이콘, 자리표시, 비활성 |
 | `accent` | zinc-100 | 메뉴 항목 hover |
@@ -40,7 +40,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `<tone>-fg` | emerald-700 | 글자 |
 | `<tone>-bg` | emerald-50 | 버튼·안내 줄 면 |
 | `<tone>-bg-hover` | emerald-100 | 버튼 hover |
-| `<tone>-fill` | emerald-100 | 배지·칩 면(테두리 없음). 띠 줄(`row-alt`) 위에서도 보이게 `-bg`보다 한 단계 짙다 |
+| `<tone>-fill` | emerald-100 | 배지·칩 면(테두리 없음). 마우스를 올린 줄(`row-hover`) 위에서도 보이게 `-bg`보다 한 단계 짙다 |
 | `<tone>-line` | emerald-200 | 버튼·안내 줄 테두리 |
 
 색조: `success`(emerald), `danger`(red), `warning`(amber), `info`(blue), `violet`, `neutral`(zinc).
@@ -143,8 +143,8 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 |---|---|---|
 | 입력 계열 | `field` 면, 테두리 없음. 마우스 올림 `field-hover`, 포커스 시 배경을 유지하고 `ring` 테두리와 옅은 링만 추가 | 검색어, 검색 항목 선택, 기간, 편집 창 입력칸, 메모 입력 |
 | 상세에 띄운 줄 | 맨 앞 칸 왼쪽 3px `brand` 막대(`shadow-[inset_3px_0_0_…]`), 면 색은 바꾸지 않음. 다른 줄을 상세에 띄우면 이전 줄에 남은 칸 포커스는 지운다 | 주문 표, 문의 표 |
-| 표 줄 | 줄 사이 선 없음. 묶음 단위 띠(`background` / `row-alt`, 고르면 `row-selected`), 줄 모서리 없음(칸 안 상자·입력칸만 4px). 머리칸은 `background` + 아래 `border` 한 줄. 고정 열 경계선은 옆으로 밀었을 때만 | 주문 표 |
-| 표 칸 | 평소엔 줄과 같은 면. 고칠 수 있는 칸은 마우스 올림 시 줄 바탕보다 한 단계 짙은 면(흰 줄 `field`, 띠 줄 `field-hover`, 고른 줄 `row-selected-hover`; `--cell-hover`), 4px 모서리. 포커스는 2px `ring` 테두리(읽기만 하는 칸은 `input` 색). **고치는 중에도 면은 그대로**(흰 면으로 바꾸지 않음) + 같은 2px 포커스 테두리, 오류는 테두리만 `destructive` | 주문 표 |
+| 표 줄 | 띠 없이 `background` 한 면. 묶음과 묶음 사이에만 `table-line` 1px 가로선을 긋고 묶음 안의 줄 사이에는 긋지 않는다(묶음이 없는 표는 줄마다). 합포장 상품을 펼치면 선은 펼친 내용 아래. 마우스를 올린 줄은 `row-hover`, 고른 줄은 `row-selected`(올려도 그대로) (2026-12-23 사용자 요청). 줄 모서리 없음(칸 안 상자·입력칸만 4px). 머리칸은 `background` + 아래 `border` 한 줄. 고정 열 경계선은 옆으로 밀었을 때만 | 주문 표 |
+| 표 칸 | 평소엔 줄과 같은 면. 고칠 수 있는 칸은 마우스 올림 시 줄 바탕보다 한 단계 짙은 면(보통 줄 `field-hover`, 고른 줄 `row-selected-hover`; `--cell-hover`), 4px 모서리. 포커스는 2px `ring` 테두리(읽기만 하는 칸은 `input` 색). **고치는 중에도 면은 그대로**(흰 면으로 바꾸지 않음) + 같은 2px 포커스 테두리, 오류는 테두리만 `destructive` | 주문 표 |
 | 도움말 | `subtle-foreground` 물음표(16px) 버튼 + `Tooltip`(층 2, 최대 폭 320px). 라벨 칸에서는 오른쪽 끝. Tab 순서에는 넣지 않는다 | 상품 등록·수정 양식 |
 | 안내 링크 | `Button variant="link"`, 새 창으로 열리면 뒤에 바깥 링크 아이콘 | 상품 양식의 「GTIN이란?」 |
 | 필수 항목 | 이름 뒤 4px `danger` 점(별표를 쓰지 않음). 화면 낭독기에는 「필수」로 읽힌다 | ERP 작업 창·상품 등록 양식의 라벨, 옵션 표 머리칸 |
@@ -176,7 +176,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 
 - **토큰:** `app.css`의 `--table-*`(머리칸 색, 선, 머리·본문 높이 36px, 칸 여백, 양식 표 여백). 문서 쪽 CSS는 `lib/table-tokens.ts`의 같은 값을 씁니다. 다르면 `npm test`가 실패합니다.
 - **칸 종류:** `ui/DataTable.tsx`의 `TableValue` — `text` `number` `money` `date` `status` `link` `actions` `image` `check` `input` `select` `node`(플토 셀 템플릿) `group`(이미지와 이름처럼 나란히 놓는 내용). 새 모양이 필요하면 여기에 종류를 더합니다.
-- **줄 구분:** 창 안의 표는 선으로 나눕니다. 입력칸 면(`field`)과 띠(`row-alt`)가 거의 같은 색이라 띠 위에서는 입력칸이 보이지 않기 때문입니다. 업무 표(`OrderTable`)는 묶음 띠를 씁니다.
+- **줄 구분:** 모든 표를 `table-line` 가로선으로 나누고 띠는 쓰지 않습니다. 창 안의 표는 줄마다, 업무 표(`OrderTable`)는 묶음마다 긋습니다.
 
 플토 표는 두 방식으로 맞춥니다.
 

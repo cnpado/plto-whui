@@ -384,7 +384,7 @@ function DataCell({
       className={cn(
         "flex h-7 items-center rounded px-1",
         seller && "relative group/seller",
-        // 고칠 수 있는 칸의 hover 면: 행 바탕(흰 줄·띠 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
+        // 고칠 수 있는 칸의 hover 면: 행 바탕(마우스를 올린 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
         editable && "hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
         focused && "outline-2 -outline-offset-2",
@@ -1185,12 +1185,13 @@ export function OrderTable({
               const row = rows[vi.index]
               const erpRow = row.original
               const selected = erpRow.isSelected
-              // 주문·상품은 묶음마다, 나머지는 가상 스크롤 안의 실제 표시 순서마다 띠를 바꾼다.
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              const alternate = grid.isOrderList
-                ? orderStripes[vi.index]
-                : products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1
+              // 묶음의 마지막 줄 아래에만 선을 긋는다. 주문·상품은 묶음마다 번갈아 매긴 값이 다음 줄에서 바뀌면 끝이고, 나머지 표는 줄마다 끝이다.
+              const next = rows[vi.index + 1]?.original
+              const groupEnd = !next || (grid.isOrderList
+                ? orderStripes[vi.index] !== orderStripes[vi.index + 1]
+                : !products || products.alternate.has(erpRow.uid) !== products.alternate.has(next.uid))
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1208,10 +1209,10 @@ export function OrderTable({
                   className={cn(
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
                     "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
-                    "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
-                    alternate && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
-                    // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
-                    (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
+                    // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
+                    selected || erpRow.uid === revealOrder?.uid
+                      ? "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
+                      : "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field-hover)] hover:[--row-bg:var(--color-row-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
@@ -1234,8 +1235,9 @@ export function OrderTable({
                         aria-selected={focused || undefined}
                         style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
                         className={cn(
-                          // 줄 사이 선 없이 띠(zebra)로만 나눈다.
                           "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
+                          // 펼친 합포장 상품이 있으면 선은 그 아래에 긋는다.
+                          groupEnd && !extra && "border-b border-table-line",
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           // 상세 패널에 띄운 줄: 맨 앞 칸 왼쪽 3px brand 막대
                           activeMark && "shadow-[inset_3px_0_0_var(--color-brand)]",
@@ -1370,7 +1372,7 @@ export function OrderTable({
                   })}
                 </TableRow>
                 {extra && <tr onKeyDown={e => e.stopPropagation()}>
-                  <td colSpan={cells.length} className="bg-muted p-0">
+                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "shadow-[inset_0_-1px_0_var(--color-table-line)]")}>
                     <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
                       style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
