@@ -1,7 +1,7 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄 / 유형 탭.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄.
  * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 구분선 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
- * 유형 탭(상품·작업·문의 유형)은 필요한 화면에만 표의 맨 윗줄로 붙는다. 표가 다시 만들어지거나 원래 표로 볼 때도 남도록 머리말이 그린다.
+ * 유형 탭(상품·작업·문의 유형)은 머리말이 아니라 표 카드 안의 맨 윗줄에 둔다(TypeTabs).
  * 통합 출고 관리(statuses를 넘기는 화면)는 구분선 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
@@ -12,10 +12,11 @@ import type { DateRange } from "react-day-picker"
 
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
-import { cn, formatCount } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
 import { StatusRow } from "./StatusRow"
+import { TypeTabs } from "./TypeTabs"
 import type { ToneKey } from "@/ui/tone"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -35,9 +36,11 @@ const MATCH_TYPES: Option[] = [
   { label: "완전일치", value: "exact" },
 ]
 
-export function PageHeader({ search, title, total, children, statuses, onReset }: {
+export function PageHeader({ search, title, total, children, statuses, onReset, typeTabs = true }: {
   search: ErpSearch; title: string; total?: number; children?: React.ReactNode
   statuses?: StatusOption[]; onReset?: () => void
+  /** 고정 틀은 유형 탭을 표 카드 안에 그리므로 false로 준다. */
+  typeTabs?: boolean
 }) {
   useSyncExternalStore(search.subscribe, search.getVersion)
   const s = search.snapshot()
@@ -87,8 +90,6 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
   const actions = s.actions.length ? [...s.actions.slice(1), s.actions[0]] : []
   const online = search.isOnlineProductList
   const typeLabel = search.typeTabLabel
-  const tabs = typeLabel ? s.tabs : []
-  const activeState = tabs.find((t) => t.active)?.label ?? ""
   // 행 선택이 꼭 필요한 처리 버튼은 머리말에서 빼고 선택 처리 메뉴(도구 줄 「선택한 n건 처리」·우클릭)에만 둔다.
   // 처리 버튼(출고지시·발주서 발송…)은 머리말에 두지 않고 표 도구 줄(TableToolbar)에 둔다.
 
@@ -194,37 +195,13 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
         </div>
       </div>
 
-      <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
+      {/* 아래에 놓을 줄이 없으면 머리말 아래 테두리와 겹쳐 보이지 않게 선은 그리지 않는다. */}
+      <div className={cn("mt-4 h-px [@media(height<800px)]:mt-1", (hasStatus || typeTabs || children) && "bg-border")} />
 
       {children}
       {/* 4. 상태 줄: 모든 화면에서 같은 자리, 왼쪽부터 */}
       {hasStatus && <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />}
-      {/* 5. 유형 탭: 필요한 화면에만 붙는 표의 맨 윗줄 */}
-      {tabs.length > 0 && (
-        <ToggleGroup
-          type="single"
-          aria-label={typeLabel ?? ""}
-          variant="line"
-          className={cn("px-2", hasStatus && "border-t")}
-          value={activeState}
-          onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
-        >
-          {tabs.map((t) => (
-            <ToggleGroupItem key={t.label} value={t.label}>
-              {t.label}
-              <span
-                className={cn(
-                  "font-medium tabular-nums",
-                  // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-                  /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
-                )}
-              >
-                {formatCount(t.count)}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
+      {typeTabs && <TypeTabs search={search} className={cn("px-2", hasStatus && "border-t")} />}
     </div>
   )
 }

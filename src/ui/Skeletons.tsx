@@ -19,7 +19,7 @@ function Ctl({ w, className }: { w?: number; className?: string }) {
 }
 
 /** 머리말 자리표시. 제목과 ☰는 진짜로 그린다(화면을 바꾸자마자 제목이 바뀌어 보이게). */
-export function HeaderSkeleton({ title, tabs = false, statuses = false }: { title: string; tabs?: boolean; statuses?: boolean }) {
+export function HeaderSkeleton({ title, statuses = false }: { title: string; statuses?: boolean }) {
   return (
     <div className="bg-background text-foreground" aria-busy="true">
       <div className="flex h-12 items-center justify-between gap-4 px-5">
@@ -54,17 +54,21 @@ export function HeaderSkeleton({ title, tabs = false, statuses = false }: { titl
         </div>
       </div>
       <div className="mt-4 h-px bg-border" />
-      {/* 구분선 아래는 상태 줄, 그 아래는 표의 맨 윗줄인 유형 탭(PageHeader와 같게). */}
+      {/* 구분선 아래는 상태 줄(PageHeader와 같게). 작업 화면에는 없다. */}
       {statuses && (
         <div className="my-3 flex items-center gap-1 px-5 [@media(height<800px)]:my-1">
           {Array.from({ length: 6 }, (_, i) => <Bar key={i} w={72} className="h-7 rounded-md" />)}
         </div>
       )}
-      {tabs && (
-        <div className={cn("flex h-9 items-center gap-6 px-5", statuses && "border-t")}>
-          {Array.from({ length: 4 }, (_, i) => <Bar key={i} w={72} />)}
-        </div>
-      )}
+    </div>
+  )
+}
+
+/** 표 카드 맨 윗줄의 유형 탭 자리표시(TypeTabs와 같은 높이). */
+export function TypeTabsSkeleton() {
+  return (
+    <div className="flex h-9 shrink-0 items-center gap-6 border-b px-3">
+      {Array.from({ length: 4 }, (_, i) => <Bar key={i} w={72} />)}
     </div>
   )
 }
