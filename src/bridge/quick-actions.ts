@@ -30,3 +30,15 @@ export function runQuick(action: QuickAction) {
   const state = quickState(el)
   if (el && state && state !== "disabled") el.click()
 }
+
+export function isCollectKey(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "defaultPrevented">) {
+  return e.key === "F10" && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !e.defaultPrevented
+}
+
+/** ERP 작업 창·확인 팝업이나 새 화면의 모달이 떠 있는지. 그 위에서 단축키로 다른 작업을 시작하지 않는다. */
+export function dialogOpen() {
+  const native = document.querySelectorAll(".modal, .sweet-alert, .swal2-popup")
+  if (Array.from(native).some(el => el.checkVisibility({ checkVisibilityCSS: true }))) return true
+  const own = 'dialog[open], [aria-modal="true"]'
+  return Array.from(document.querySelectorAll("*")).some(el => el.shadowRoot?.querySelector(own))
+}

@@ -5,7 +5,7 @@ import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
-import { readQuick, runQuick } from "@/bridge/quick-actions"
+import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
@@ -298,7 +298,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
   return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground [container-type:inline-size]">
     <div className="relative flex h-full min-w-0 items-center gap-1">
-    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-432px))] shrink-0")}>
+    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
     {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1 h-5 border-l" />}
@@ -354,22 +354,26 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       </div>}
     </div>}
     </div>
-    <div className="ml-auto flex shrink-0 items-center gap-1">
-      <QuickActions className={icon} onRun={() => { setMemoLauncher({ open: false }); show(null) }} />
-      <MemoLauncherButton className={icon} onOpen={() => show(null)} />
-      <span className="mx-1 h-5 border-l" aria-hidden />
-      <SellerCenter onOpen={() => show(null)} />
+    {/* 누르면 일을 시작하는 바로가기(한 상자)와 오른쪽 패널을 여닫는 메모(줄 끝 탭)를 모양으로 나눈다. */}
+    <div className="ml-auto flex h-full shrink-0 items-center gap-3 pl-2">
+      <div role="group" aria-label="바로가기" className="flex h-7 divide-x overflow-hidden rounded-md border bg-background text-foreground">
+        <QuickActions onRun={() => show(null)} />
+        <SellerCenter className={shortcutItem} onOpen={() => show(null)} />
+      </div>
+      <MemoLauncherButton onOpen={() => show(null)} />
     </div>
   </nav>
 }
 
 const QUICK = [
-  { action: "collect", label: "퀵수집", icon: Import },
-  { action: "add", label: "퀵등록", icon: Plus },
+  { action: "add", label: "퀵등록", icon: Plus, key: null },
+  { action: "collect", label: "퀵수집", icon: Import, key: "F10" },
 ] as const
 
-/** ERP 위쪽 헤더의 퀵수집·퀵등록. 표시와 사용 가능 여부는 ERP 버튼을 따른다. */
-function QuickActions({ className, onRun }: { className?: string; onRun: () => void }) {
+const shortcutItem = "h-full rounded-none focus-visible:ring-inset"
+
+/** ERP 위쪽 헤더의 퀵등록·퀵수집. 표시와 사용 가능 여부는 ERP 버튼을 따른다. 퀵수집은 F10으로도 실행한다. */
+function QuickActions({ onRun }: { onRun: () => void }) {
   const read = () => QUICK.map(({ action }) => readQuick(action))
   const [states, setStates] = useState(read)
   // ERP가 버튼 상태를 늦게 채우거나 바꾼다. 바뀌었을 때만 다시 그린다.
@@ -378,25 +382,39 @@ function QuickActions({ className, onRun }: { className?: string; onRun: () => v
     const t = window.setInterval(on, 1500)
     return () => window.clearInterval(t)
   }, [])
-  if (!states.some(Boolean)) return null
-  return <>
-    {QUICK.map(({ action, label, icon: I }, i) => states[i] && (
-      <Button key={action} variant="ghost" size="sm" disabled={states[i] === "disabled"}
-        className={cn(className, "gap-2 px-2", states[i] === "off" && "text-subtle-foreground")}
-        onClick={() => { onRun(); runQuick(action) }}>
-        <I className="size-4" />{label}
-      </Button>
-    ))}
-    <span className="mx-1 h-5 border-l" aria-hidden />
-  </>
+  const run = useRef(onRun)
+  useEffect(() => { run.current = onRun })
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!isCollectKey(e) || !readQuick("collect")) return
+      // 브라우저가 F10으로 메뉴에 초점을 옮기지 않게 한다. 누르고 있거나 창이 떠 있으면 실행하지 않는다.
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat || e.isComposing || dialogOpen()) return
+      run.current()
+      runQuick("collect")
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [])
+  return QUICK.map(({ action, label, icon: I, key }, i) => states[i] && (
+    <Button key={action} variant="ghost" size="sm" disabled={states[i] === "disabled"}
+      title={key ? `${label} (${key})` : undefined} aria-keyshortcuts={key ?? undefined}
+      className={cn(shortcutItem, states[i] === "off" && "text-subtle-foreground")}
+      onClick={() => { onRun(); runQuick(action) }}>
+      <I />{label}
+      {key && <kbd className="hidden font-sans text-caption text-muted-foreground @[1100px]:inline">{key}</kbd>}
+    </Button>
+  ))
 }
 
 /** 공동 메모 시트를 여닫는 버튼. 시트(TeamMemos)는 이 줄 바로 아래 오른쪽에 펼쳐진다. */
-function MemoLauncherButton({ className, onOpen }: { className?: string; onOpen: () => void }) {
+function MemoLauncherButton({ onOpen }: { onOpen: () => void }) {
   const memo = useMemoLauncher()
   if (!memo.available) return null
   return (
-    <Button variant="ghost" size="sm" className={cn(className, "gap-2 px-2")} aria-expanded={memo.open} aria-label={["메모", memo.pinned && "중요 메모 있음", memo.count ? `확인 요청 ${memo.count}건` : memo.attention && "미완료 또는 연결 대기 있음"].filter(Boolean).join(", ")}
+    <Button variant="ghost" size="sm" aria-expanded={memo.open}
+      className="-mr-3 h-full rounded-none border-b-2 border-l border-b-transparent border-l-border px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:border-b-foreground aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4" aria-label={["메모", memo.pinned && "중요 메모 있음", memo.count ? `확인 요청 ${memo.count}건` : memo.attention && "미완료 또는 연결 대기 있음"].filter(Boolean).join(", ")}
       onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
       <MessagesSquare className="size-4" />메모
       {/* 알림 자리는 하나다. 태그가 있으면 점 대신 @를 같은 색(중요 메모가 있으면 빨강)으로 보인다. */}
