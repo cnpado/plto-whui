@@ -46,7 +46,7 @@ import type { ErpGrid, ErpSnapshot } from "@/bridge/erp-grid"
 import { readToolButtons } from "@/bridge/erp-search"
 import { KIND_LABEL, rowActionNeed } from "@/bridge/row-actions"
 import { TableSettingsButton } from "@/ui/TableSettings"
-import { ActionMenuButton, ActionSubMenu, SelectionActionsButton } from "@/ui/SelectionActions"
+import { ActionMenuButton, ActionSubMenu, ProductSendButton, SelectionActionsButton } from "@/ui/SelectionActions"
 import { buildActionModel, gridNoun, hasSelectionActions, type ActionItem } from "@/ui/action-model"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
@@ -162,6 +162,7 @@ export function TableToolbar({
         {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
         {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
+        {!dispatch && model.noun === "상품" && <ProductSendButton model={model} count={count} />}
         {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표

@@ -72,6 +72,17 @@ function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
   )
 }
 
+export function ProductSendButton({ model, count }: { model: ActionModel; count: number }) {
+  const item = model.selection.send.find(i => i.label.replace(/\s+/g, "") === "상품전송")
+  const el = item?.el
+  if (!item || !el) return null
+  return (
+    <Button variant="outline" size="sm" disabled={!count || offOf(item, count)} title={hintOf(item, count)} onClick={() => runAction(el)}>
+      {item.label}
+    </Button>
+  )
+}
+
 /** 선택 처리 메뉴 안(도구 줄). */
 export function SelectionMenuItems({ model, count }: { model: ActionModel; count: number }) {
   const blocks: React.ReactNode[] = []

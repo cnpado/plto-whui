@@ -10,6 +10,7 @@
  */
 
 import { countSelection, reconcileSelection } from "./grid-selection"
+import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
@@ -661,15 +662,24 @@ export class ErpGrid {
     })
   }
 
+  private selectionTargets(rows: ErpRow[]) {
+    return this.productQuery ? productSelection(this.businessRows().filter(r => r.visible !== false), rows) : rows
+  }
+
   /** 행 선택 토글. ERP의 rowSelectionChanged 처리(묶음 단위 선택 등)가 그대로 돈다. */
   toggleRow(row: ErpRow) {
-    this.apply(() => this.grid.api.selection.toggleRowSelection(row.entity, null))
+    this.apply(() => {
+      const selected = !row.isSelected
+      for (const target of this.selectionTargets([row])) {
+        if (!!target.isSelected !== selected) this.grid.api.selection.toggleRowSelection(target.entity, null)
+      }
+    })
   }
 
   /** 이 행들을 선택에 더한다(Shift+클릭 범위 선택). */
   selectRows(rows: ErpRow[]) {
     this.apply(() => {
-      for (const r of rows) if (!r.isSelected) this.grid.api.selection.selectRow(r.entity)
+      for (const r of this.selectionTargets(rows)) if (!r.isSelected) this.grid.api.selection.selectRow(r.entity)
     })
   }
 
@@ -677,7 +687,7 @@ export class ErpGrid {
   selectOnly(row: ErpRow) {
     this.apply(() => {
       this.grid.api.selection.clearSelectedRows()
-      this.grid.api.selection.selectRow(row.entity)
+      for (const r of this.selectionTargets([row])) this.grid.api.selection.selectRow(r.entity)
     })
   }
 
@@ -704,6 +714,10 @@ export class ErpGrid {
 
     const marker: unknown[] = []
     this.apply(() => {
+      // 우클릭으로 마스터가 새로 선택될 때도 메뉴를 만들기 전에 하위 상품을 포함한다.
+      if (!row.isSelected && this.productQuery && row.entity.shop_cd === "Z000") {
+        for (const r of this.selectionTargets([row])) if (r !== row && !r.isSelected) g.api.selection.selectRow(r.entity)
+      }
       scope.contextMenu = marker
       const fake = document.createElement("div")
       fake.className = "ui-grid-row-inner"
