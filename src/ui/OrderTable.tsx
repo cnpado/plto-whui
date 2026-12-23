@@ -534,8 +534,9 @@ export function OrderTable({
   const someSelected = !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
-  const sourceColumns = grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns
-  const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null)
+  const sourceColumns = useMemo(() => grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns,
+    [grid.isOrderList, snap.columns])
+  const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null, snap.rows)
   const shownColumns = layout.columns
   const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)

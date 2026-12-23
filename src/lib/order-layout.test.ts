@@ -4,6 +4,29 @@ import { arrange, defaults, fitPinned, parseLayout, productDefaults, skuDefaults
 import type { ErpColumn } from "@/bridge/erp-grid"
 
 const column = (key: string, title = key) => ({ key, title, width: 100, minWidth: 30, maxWidth: 500, pinned: false } as ErpColumn)
+
+test("금액과 재고 열은 정렬 제목과 가장 긴 숫자에 맞춰 원본의 빈 폭만 줄인다", () => {
+  const price = { ...column("sale_price", "판매가"), sortable: true, width: 140 }
+  const stock = { ...column("stock_cnt", "재고"), sortable: true }
+  const safe = { ...column("stock_cnt_safe", "안전재고"), sortable: true }
+  const rows = [{ uid: "1", entity: { sale_price: "189,000", stock_cnt: 12 }, isSelected: false }]
+  const result = arrange([price, stock, safe, column("other")], productDefaults, productDefaults, rows)
+  assert.deepEqual(result.map(c => c.width), [80, 64, 84, 100])
+  rows.push({ uid: "2", entity: { sale_price: "999999999", stock_cnt: -123456 }, isSelected: false })
+  assert.deepEqual(arrange([price, stock], productDefaults, productDefaults, rows).map(c => c.width), [96, 76])
+  assert.equal(price.width, 140)
+})
+
+test("직접 정한 폭과 원본 배치를 우선하고 숫자 열의 너비 제한을 지킨다", () => {
+  const price = { ...column("sale_price", "판매가"), width: 140 }
+  const saved = parseLayout(JSON.stringify({ ...productDefaults, widths: { c_sale_cd: 200 } }), productDefaults)
+  assert.equal(arrange([price], saved, productDefaults)[0].width, 80)
+  assert.equal(arrange([price], { ...saved, widths: { sale_price: 124 } }, productDefaults)[0].width, 124)
+  assert.equal(arrange([price], { ...saved, native: true }, productDefaults)[0].width, 140)
+  assert.equal(arrange([{ ...price, minWidth: 92 }], saved, productDefaults)[0].width, 92)
+  assert.equal(arrange([{ ...price, width: 76 }], saved, productDefaults)[0].width, 76)
+})
+
 test("판매종료일은 판매가 다음에 표시하고 명시적 숨김 및 원본 설정을 존중한다", () => {
   const source = [column("widget"), column("sale_img1"), { ...column("sale_etime"), nativeHidden: true }, column("sale_price")]
   const keys = (options: Partial<typeof productDefaults>) => arrange(source, { ...productDefaults, ...options }, productDefaults).map(c => c.key)

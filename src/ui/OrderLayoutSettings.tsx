@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button"
-import { useState, useSyncExternalStore } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { GripVertical, Pin } from "lucide-react"
 import { workTabKey } from "@/bridge/erp-shell"
-import type { ErpColumn } from "@/bridge/erp-grid"
+import type { ErpColumn, ErpRow } from "@/bridge/erp-grid"
 import { arrange, defaults, productDefaults, skuDefaults, parseLayout, relocate, type Layout } from "@/lib/order-layout"
 import { cn } from "@/lib/utils"
 
@@ -20,7 +20,7 @@ function subscribe(fn: () => void) {
   }
 }
 
-export function useOrderLayout(enabled: boolean, source: ErpColumn[], product: "products" | "sku" | null) {
+export function useOrderLayout(enabled: boolean, source: ErpColumn[], product: "products" | "sku" | null, rows: ErpRow[]) {
   const account = enabled ? workTabKey("columns") : undefined
   const key = product && account ? account + ":" + product : account
   const session = key ?? product ?? "session"
@@ -29,9 +29,10 @@ export function useOrderLayout(enabled: boolean, source: ErpColumn[], product: "
     if (memory.has(session)) return memory.get(session)!
     try { return key ? localStorage.getItem(key) : null } catch { return null }
   })
-  const layout = parseLayout(raw, base)
+  const layout = useMemo(() => parseLayout(raw, base), [raw, base])
   const active = enabled && !layout.native
-  const columns = enabled ? arrange(source, layout, base) : source
+  const columns = useMemo(() => enabled ? arrange(source, layout, base, rows) : source,
+    [enabled, source, layout, base, rows])
   const hidden = source.filter(c => !columns.some(v => v.key === c.key))
   function save(next: Layout) {
     const value = JSON.stringify(next)
