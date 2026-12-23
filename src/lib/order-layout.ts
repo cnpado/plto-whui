@@ -1,4 +1,4 @@
-import type { ErpColumn } from "@/bridge/erp-grid"
+import type { ErpColumn, ErpRow } from "@/bridge/erp-grid"
 
 export type Layout = { fixed: string[]; free: string[]; widths: Record<string, number>; native?: boolean; visibility?: Record<string, boolean> }
 
@@ -61,7 +61,29 @@ export function fitPinned(columns: ErpColumn[], width: number, resizing: Record<
   return ids
 }
 
-export function arrange(columns: ErpColumn[], layout: Layout, base = defaults) {
+const priceKeys = new Set(["sale_price", "cost_price", "supply_price", "street_price", "sales"])
+const quantityKeys = new Set(["stock_cnt", "real_stock", "stock_cnt_real", "stock_cnt_safe", "opt_count"])
+
+// 오른쪽 정렬 열은 원본 폭이 크면 왼쪽 경계가 멀어 보인다. 화면 밖 행도 포함해 같은 폭을 쓴다.
+function defaultWidth(c: ErpColumn, rows: ErpRow[]) {
+  const price = priceKeys.has(c.key)
+  if (!price && !quantityKeys.has(c.key)) return c.width
+  // 양쪽 여백 16px, 정렬 화살표와 간격 20px, 한글 제목 한 글자 12px.
+  const header = 16 + (c.sortable ? 20 : 0) + c.title.length * 12
+  let width = Math.max(price ? 80 : 64, header)
+  for (const { entity } of rows) {
+    const raw = entity[c.key]
+    if (raw == null || raw === "") continue
+    const value = typeof raw === "number" ? raw : Number(String(raw).replaceAll(",", ""))
+    if (!Number.isSafeInteger(value)) return c.width
+    // 표 본문 숫자 한 자리 8px, 천 단위 쉼표 4px.
+    const digits = String(Math.abs(value)).length
+    width = Math.max(width, 16 + digits * 8 + Math.floor((digits - 1) / 3) * 4 + (value < 0 ? 8 : 0))
+  }
+  return Math.min(c.width, width)
+}
+
+export function arrange(columns: ErpColumn[], layout: Layout, base = defaults, rows: ErpRow[] = []) {
   if (layout.native) return columns.some(c => c.nativeHidden) ? columns.filter(c => !c.nativeHidden) : columns
   const available = new Map(columns.map(c => [c.key, c]))
   const extra = columns.find(c => /^추가(구매)?옵션수량$/.test(c.title.replace(/\s/g, "")))
@@ -69,7 +91,7 @@ export function arrange(columns: ErpColumn[], layout: Layout, base = defaults) {
   const shown = keys.flatMap(key => {
     const c = available.get(key)
     if (!c || !visible(c, layout, base)) return []
-    const w = layout.widths[key] ?? (c === extra ? 76 : c.width)
+    const w = layout.widths[key] ?? (c === extra ? 76 : defaultWidth(c, rows))
     return [{ ...c, pinned: layout.fixed.includes(key), movable: true, resizable: true,
       width: Number.isFinite(w) ? Math.max(c.minWidth || 30, Math.min(c.maxWidth || 2000, w)) : c.width }]
   })

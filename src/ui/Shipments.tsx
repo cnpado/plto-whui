@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ShipmentReview } from "./ShipmentReview"
 import { workTabKey } from "@/bridge/erp-shell"
 import { isDispatchAccount } from "./dispatch-mode"
+import { logenQuantityEnabled } from "@/lib/table-settings"
 import { installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
 import { match, type Label, type Round } from "@/lib/shipment"
 import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
@@ -126,7 +127,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
   }
 
   return <div className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[960px]" : "w-[648px]"}`}>
-    <header className="flex items-center gap-3 border-b px-5 py-4">
+    <header className="flex items-center gap-3 px-5 py-4">
       <Truck className="size-5" />
       <div className="min-w-0 flex-1">
         <h2 className="text-title font-semibold">{batch?.carrier} 송장 등록{sent > 0 && round && " · " + round.number + "차"}</h2>
@@ -134,7 +135,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
       </div>
       <Button size="icon-sm" variant="ghost" aria-label="닫기" disabled={busy} onClick={sent ? finish : minimize}><X /></Button>
     </header>
-    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto p-5"}>
+    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pb-5"}>
       {message && <p className="m-3 rounded-md bg-warning-bg p-3 text-warning-fg" role="alert">{message}</p>}
       {sent ? <div className="space-y-3 py-6 text-center" role="status">
         <CheckCircle2 className="mx-auto size-8 text-success-fg" />
@@ -175,7 +176,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
                 </Button>
               })}
             </div>
-          </> : <Button variant="outline" type="button" disabled={busy} className="h-auto w-full flex-col rounded-lg border-dashed bg-muted px-4 py-9"
+          </> : <Button variant="outline" type="button" disabled={busy} className="h-auto w-full flex-col rounded-lg bg-field px-4 py-9"
             onClick={() => picker.current?.click()} onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
             <FileSpreadsheet className="mb-1 size-7 text-success-fg" />
@@ -199,7 +200,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
           }} />}
       </>}
     </div>
-    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
+    <footer className="face-panel flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-b-lg bg-background px-5 py-3">
       {busy && <span role="status">처리 중…</span>}
       {!sent && batch && <Button variant="ghost" disabled={busy} className="text-muted-foreground" onClick={finish}>작업 지우기</Button>}
       <div className="mr-auto text-table text-muted-foreground" aria-live="polite">
@@ -225,7 +226,7 @@ export function setupShipments(css: string) {
   const style = document.createElement("style")
   style.textContent = css
   const dialog = document.createElement("dialog")
-  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg border bg-background p-0 shadow-elev-3 backdrop:bg-foreground/30"
+  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg bg-background p-0 shadow-elev-3 backdrop:bg-overlay"
   dialog.setAttribute("aria-label","송장 등록")
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)
@@ -254,12 +255,13 @@ export function setupShipments(css: string) {
   installShipments((batch,warning,manual)=>{
     if (!manual || !batch) return show(batch,warning)
     // 통합 화면에서는 사용자가 송장 등록을 누를 때까지 파일만 보관한다.
+    if (warning) window.alert(warning)
     downloads.unshift(batch)
     downloads.splice(8)
     for (const t of [...tasks]) {
       if (t.expected && sameBundles(batch,t.expected)) tasks.splice(tasks.indexOf(t),1)
     }
-  },isDispatchAccount)
+  },isDispatchAccount,logenQuantityEnabled)
   window.addEventListener("whui:shipments",()=>show())
   window.addEventListener("whui:dispatch-shipments",event=>{
     const ids = (event as CustomEvent).detail

@@ -92,7 +92,20 @@ sealed class CentrexLine : AxHost {
                     }
                     // 부모 종료 시 파이프가 닫힌다. 서버 업데이트 뒤 이전 회선이 남지 않게 한다.
                     var reader=new Thread(new ThreadStart(delegate {
-                        try {Console.ReadLine();} catch {}
+                        try {
+                            string command;
+                            while((command=Console.ReadLine())!=null) {
+                                if(!Regex.IsMatch(command,@"^dial 0[0-9]{8,11}$")) break;
+                                string target=command.Substring(5);
+                                form.BeginInvoke(new Action(delegate {
+                                    try {
+                                        if(!ready) { Send("dial-error"); return; }
+                                        ((dynamic)api).Click2Call(target,"","");
+                                        Send("dial-requested");
+                                    } catch { Send("dial-error"); }
+                                }));
+                            }
+                        } catch {}
                         try {form.BeginInvoke(new Action(Application.ExitThread));} catch {}
                     })) {IsBackground=true};
                     reader.Start();

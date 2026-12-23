@@ -156,7 +156,7 @@ export function RowContextMenuContent({
   // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
   const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
   return (
-    <ContextMenuContent className="z-[10000] w-60" onContextMenu={(e) => e.preventDefault()}>
+    <ContextMenuContent className="z-(--z-context-menu) w-60" onContextMenu={(e) => e.preventDefault()}>
       <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
         선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}

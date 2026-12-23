@@ -8,6 +8,8 @@
  * ERP가 빈 자리를 남긴 채 멈춰도 계속 깜빡이지 않게 8초 뒤에는 사라진다. 바탕은 불투명한 흰색이라 뒤 화면이 비치지 않는다.
  */
 
+import { nativeColors } from "./overlays"
+
 const ID = "whui-skeleton"
 
 export function skeletonCss(sh: string): string {
@@ -23,7 +25,7 @@ export function skeletonCss(sh: string): string {
 #${ID} { display: none; }
 ${show} {
   display: flex; flex-direction: column; position: fixed; z-index: 10; left: 64px; top: 0; right: 0; bottom: 0;
-  padding: 0 20px 12px; background: #fff; pointer-events: none;
+  padding: 0 16px 8px; background: ${nativeColors.background}; pointer-events: none;
   animation: whui-skel-off 0s linear 8s forwards;
 }
 /* 깜빡임은 회색 칸에만 준다. 바탕까지 흐리게 하면 뒤 화면이 비친다. */
@@ -31,35 +33,37 @@ ${blocks} { animation: whui-skel-pulse 1.4s ease-in-out infinite; }
 @keyframes whui-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes whui-skel-off { to { visibility: hidden; } }
 #${ID} .r { display: flex; align-items: center; gap: 8px; }
-#${ID} .b { flex: none; height: 32px; border-radius: 8px; background: #f4f4f5; }
+#${ID} .b { flex: none; height: 32px; border-radius: 8px; background: ${nativeColors.field}; }
 #${ID} .s { height: 28px; }
 #${ID} .t { height: 16px; border-radius: 4px; }
 #${ID} .g { flex: 1; }
-#${ID} .hr { height: 1px; background: #e4e4e7; margin: 16px -20px 0; }
-#${ID} .card { flex: 1; min-height: 0; margin-top: 16px; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; }
-#${ID} .tb { height: 44px; padding: 0 12px; border-bottom: 1px solid #e4e4e7; }
-#${ID} .th { height: 36px; padding: 0 12px; background: #fafafa; border-bottom: 1px solid #e4e4e7; gap: 24px; }
-#${ID} .tr { height: 36px; padding: 0 12px; border-bottom: 1px solid #f4f4f5; gap: 24px; }
+#${ID} .hr { height: 0; margin: 4px 0 0; }
+#${ID} .card { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; }
+#${ID} .tb { height: 44px; }
+#${ID} .th { height: 36px; padding: 0 12px; border-bottom: 1px solid ${nativeColors.border}; gap: 24px; }
+#${ID} .tr .b { background: ${nativeColors.fieldHover}; }
+#${ID} .tr { height: 36px; margin-top: 4px; padding: 0 12px; border-radius: 8px; gap: 24px; }
+#${ID} .tr:nth-child(even) { background: ${nativeColors.rowStripe}; }
 `
 }
 
 const box = (w: number | "g", cls = "") => `<div class="b ${cls} ${w === "g" ? "g" : ""}" style="${w === "g" ? "" : `width:${w}px`}"></div>`
 
 /** 열마다 다른 폭(실제 표처럼 보이게). 행마다 조금씩 줄인다. */
-const COLS = [16, 64, 40, 120, 88, 88, 110, 72, 220, 120, 56, 160]
+const COLS = [16, 64, 40, 120, 88, 88, 112, 72, 220, 120, 56, 160]
 
 function html(): string {
   const rows = Array.from({ length: 28 }, (_, i) =>
-    `<div class="r tr">${COLS.map((w, j) => box(j === 0 ? 16 : Math.round(w * (0.55 + (((i * 7 + j * 3) % 5) / 10))), "t")).join("")}</div>`,
+    `<div class="r tr">${COLS.map((w, j) => box(j === 0 ? 16 : 4 * Math.round(w * (0.55 + (((i * 7 + j * 3) % 5) / 10)) / 4), "t")).join("")}</div>`,
   ).join("")
   return `
 <div class="r" style="height:48px;padding-top:8px">${box(24, "t")}${box(120, "t")}<div class="g"></div>${box(88)}${box(76)}</div>
-<div class="r" style="margin-top:4px">${box(72)}${box(96)}${box("g")}${box(96)}</div>
-<div class="r" style="margin-top:8px">${box(111)}${box(222)}${Array.from({ length: 7 }, () => box(40, "s")).join("")}<div class="g"></div>${box(90)}${box(105)}</div>
+<div class="r" style="margin-top:4px">${box(168)}${box("g")}${box(96)}</div>
+<div class="r" style="margin-top:8px">${box(332)}${box(360)}<div class="g"></div>${box(96)}${box(112)}</div>
 <div class="hr"></div>
 <div class="card">
   <div class="r tb">${box(160, "t")}<div class="g"></div>${box(120, "t")}</div>
-  <div class="r th">${COLS.map((w) => box(Math.round(w * 0.6), "t")).join("")}</div>
+  <div class="r th">${COLS.map((w) => box(4 * Math.round(w * 0.6 / 4), "t")).join("")}</div>
   ${rows}
 </div>`
 }

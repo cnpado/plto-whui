@@ -20,11 +20,16 @@ function PopoverContent({ className, align = "start", sideOffset = 4, ...props }
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
-        className={cn("z-[10010] rounded-lg border bg-popover p-3 shadow-elev-2 text-popover-foreground outline-hidden", className)}
+        className={cn("z-(--z-popover) rounded-lg bg-popover p-3 shadow-elev-2 text-popover-foreground outline-hidden", className)}
         {...props}
       />
     </PopoverPrimitive.Portal>
   )
 }
 
-export { Popover, PopoverContent, PopoverTrigger }
+/** 여백이 없는 팝오버의 하단 동작. 본문을 스크롤해도 같은 자리에 남긴다. */
+function PopoverFooter({ className, ...props }: React.ComponentProps<"footer">) {
+  return <footer {...props} className={cn("face-panel flex shrink-0 items-center gap-2 rounded-b-lg bg-background p-2", className)} />
+}
+
+export { Popover, PopoverContent, PopoverFooter, PopoverTrigger }

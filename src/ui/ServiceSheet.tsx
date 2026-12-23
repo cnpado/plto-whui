@@ -64,12 +64,12 @@ export function ServiceSheet({ grid, store, search, onShowOriginal }: {
           onActivate={r => grid.showServiceRow(r)} />
       </ResizablePanel>
       <ResizableHandle />
-      <ResizablePanel panelRef={panel} collapsible defaultSize={410} minSize={320} maxSize={720}
+      <ResizablePanel panelRef={panel} groupResizeBehavior="preserve-pixel-size" collapsible defaultSize={410} minSize={320} maxSize={720}
         onResize={size => setCollapsed(size.inPixels < 1)}>
-        <aside className="flex h-full min-h-0 flex-col" aria-label={title}>
+        <aside className="face-panel flex h-full min-h-0 flex-col rounded-lg bg-background" aria-label={title}>
           <PanelHeader<Section> variant="underline" title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
             onChange={setSection} onCollapse={() => panel.current?.collapse()} />
-          {row ? <div className="min-h-0 flex-1 overflow-auto">
+          {row ? <div className="face-card mx-2 mb-2 min-h-0 flex-1 overflow-auto rounded-lg bg-background">
             <NativePane view={view} section={current} />
           </div> : <p className="m-auto p-5 text-center text-muted-foreground">{work ? "작업을 누르면 처리 결과가 표시됩니다." : "문의를 누르면 내용과 답변을 확인할 수 있습니다."}</p>}
         </aside>

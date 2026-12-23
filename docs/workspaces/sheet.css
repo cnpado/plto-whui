@@ -89,7 +89,7 @@ th+th{background:linear-gradient(var(--border),var(--border)) left center/1px 17
 td{height:35px;padding:0 9px;max-width:320px;text-overflow:ellipsis;overflow:hidden}
 td.subject{min-width:134px;font-weight:550}
 tbody tr{cursor:pointer}
-tbody tr:nth-child(even){background:var(--row-alt)}
+tbody td{border-bottom:1px solid var(--table-line)}
 tbody tr:hover,tbody tr.selected{background:var(--row-selected)}
 tbody tr.current{background:var(--info-bg)}
 tbody tr.current td:first-child{border-left:3px solid var(--brand);padding-left:6px}

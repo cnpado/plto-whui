@@ -258,7 +258,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     tabs.visit(item)
   }
   const icon = "text-inherit hover:bg-background hover:text-foreground aria-expanded:bg-background"
-  const active = "bg-background font-semibold text-foreground ring-1 ring-border"
+  const active = "bg-background font-semibold text-foreground"
   function renderTabs(list: string[], fixed: boolean) {
     return list.map((id, i) => {
       const item = items.get(id)!
@@ -296,12 +296,12 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     })
   }
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground [container-type:inline-size]">
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 bg-muted px-3 text-table text-muted-foreground [container-type:inline-size]">
     <div className="relative flex h-full min-w-0 items-center gap-1">
     {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
-    {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1 h-5 border-l" />}
+    {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1" />}
     {regular.length > 0 && <div className="flex min-w-0 items-center">
       <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
       {overflow && <>
@@ -314,13 +314,13 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
-    {panel && <div className="absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg border bg-background p-2 text-foreground shadow-elev-2">
+    {panel && <div className="absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}
       {panel === "add" ? <Input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
         onChange={e => search(e.target.value)} className="shrink-0" /> :
-        <strong className="px-2 pt-1">고정한 업무 {pins.length}</strong>}
+        <strong className="px-2 pt-1 font-semibold">고정한 업무 <span className="text-muted-foreground tabular-nums">{pins.length}</span></strong>}
       <div className="overflow-y-auto">
         {panel === "list" && !pins.length && <EmptyMessage>업무 탭 관리에서 자주 쓰는 업무를 고정하세요.</EmptyMessage>}
         {panel === "add" && !matches.length && <EmptyMessage>{items.size ? "일치하는 업무가 없습니다." : "고정할 수 있는 업무가 없습니다."}</EmptyMessage>}
@@ -336,7 +336,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           <PinButton tabs={tabs} id={id} label={items.get(id)!.label} />
         </div>)}
         {panel === "list" && regular.length > 0 && <>
-          <p className="mt-2 border-t px-2 py-2 font-semibold">열린 업무 {regular.length}</p>
+          <p className="mt-3 px-2 pb-2 font-semibold">열린 업무 <span className="text-muted-foreground tabular-nums">{regular.length}</span></p>
           {regular.map(id => <div key={id} className="flex items-center rounded-md px-2 hover:bg-muted">
             <ListButton selected={state === id} aria-current={state === id ? "page" : undefined} className="block flex-1 truncate px-0"
               onClick={() => visit(items.get(id)!)}>{items.get(id)!.label}</ListButton>
@@ -345,7 +345,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           </div>)}
         </>}
       </div>
-      {panel === "list" && <div className="border-t pt-1">
+      {panel === "list" && <div className="face-panel -mx-2 -mb-2 shrink-0 rounded-b-lg bg-background p-2">
         {regular.length > 0 && <Button variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 py-2 font-normal"
           onClick={() => dismiss(regular)}><X className="size-4" />일반 탭 모두 닫기</Button>}
         <Button variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 py-2 font-normal" onClick={() => { search(""); show("add") }}>
@@ -356,7 +356,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     </div>
     {/* 누르면 일을 시작하는 바로가기(한 상자)와 오른쪽 패널을 여닫는 메모(줄 끝 탭)를 모양으로 나눈다. */}
     <div className="ml-auto flex h-full shrink-0 items-center gap-3 pl-2">
-      <div role="group" aria-label="바로가기" className="flex h-7 divide-x overflow-hidden rounded-md border bg-background text-foreground">
+      <div role="group" aria-label="바로가기" className="flex h-7 overflow-hidden rounded-md bg-background text-foreground">
         <QuickActions onRun={() => show(null)} />
         <SellerCenter className={shortcutItem} onOpen={() => show(null)} />
       </div>
@@ -414,7 +414,7 @@ function MemoLauncherButton({ onOpen }: { onOpen: () => void }) {
   if (!memo.available) return null
   return (
     <Button variant="ghost" size="sm" aria-expanded={memo.open}
-      className="-mr-3 h-full rounded-none border-b-2 border-l border-b-transparent border-l-border px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:border-b-foreground aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4" aria-label={["메모", memo.pinned && "중요 메모 있음", memo.count ? `확인 요청 ${memo.count}건` : memo.attention && "미완료 또는 연결 대기 있음"].filter(Boolean).join(", ")}
+      className="-mr-3 h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4" aria-label={["메모", memo.pinned && "중요 메모 있음", memo.count ? `확인 요청 ${memo.count}건` : memo.attention && "미완료 또는 연결 대기 있음"].filter(Boolean).join(", ")}
       onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
       <MessagesSquare className="size-4" />메모
       {/* 알림 자리는 하나다. 태그가 있으면 점 대신 @를 같은 색(중요 메모가 있으면 빨강)으로 보인다. */}

@@ -1,3 +1,4 @@
+import { LAYER } from "@/lib/layers"
 import { RecentViews } from "@/lib/recent-views"
 
 interface Preview {
@@ -55,7 +56,7 @@ function paint(root: ShadowRoot, title: string, preview: Preview, time: number) 
   table.className = "overflow-hidden rounded-lg border"
   for (let i = -1; i < preview.rows.length; i++) {
     const row = document.createElement("div")
-    row.className = i < 0 ? "relative h-9 border-b bg-muted font-semibold" : "relative h-9 text-muted-foreground"
+    row.className = i < 0 ? "relative h-9 border-b font-semibold" : "relative h-9 text-muted-foreground"
     preview.columns.forEach((col, j) => {
       const cell = document.createElement("span")
       cell.className = "absolute inset-y-0 truncate px-2 leading-9"
@@ -100,7 +101,7 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     const entry = cache.get(account, to)
     if (!entry) return
     const host = document.createElement("div")
-    host.style.cssText = "position:fixed;inset:var(--whui-tab-height,0px) 0 0 64px;z-index:1010;overflow:hidden"
+    host.style.cssText = `position:fixed;inset:var(--whui-tab-height,0px) 0 0 64px;z-index:${LAYER.preview};overflow:hidden`
     const root = host.attachShadow({mode:"closed"})
     const style = document.createElement("style")
     style.textContent = css

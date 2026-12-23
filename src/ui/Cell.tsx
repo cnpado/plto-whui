@@ -3,7 +3,8 @@ import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
 import { ExternalLink } from "lucide-react"
 
-import { OrderStatus, StatusBadge, orderTone } from "./StatusBadge"
+import { OrderStatus, StatusBadge } from "./StatusBadge"
+import { orderTone } from "@/bridge/order-status"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useTableSettings } from "@/lib/table-settings"
@@ -52,7 +53,7 @@ function dotMeaning({ row, col }: Ctx, tone: Tone): string | undefined {
 /**
  * 상태 배지의 색.
  * - 상품 화면의 판매 상태: ERP 색 클래스 대신 실무 의미로 정한 색조(bridge/sale-status.ts).
- * - 주문상태: 보류는 노랑, 이 화면의 기본 상태(신규주문 화면의 「신규주문」)는 신경 쓸 필요 없는 회색.
+ * - 주문상태: 어느 화면에서든 같은 상태는 같은 색(bridge/order-status.ts).
  */
 function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
   const t = text.replace(/\s+/g, "")
@@ -60,7 +61,7 @@ function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
     const sale = saleStatus(t)
     if (sale) return sale.tone
   }
-  return col === "ord_status" ? orderTone(t,tone,grid.screenStatus) : tone
+  return col === "ord_status" ? orderTone(t) : tone
 }
 
 /** ng-class 값(객체·문자열·배열)에서 켜진 클래스 이름만 뽑는다. */
@@ -233,7 +234,7 @@ export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: E
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
   if (col.key === "ord_status" && !tpl && row.entity.ord_status)
-    return <OrderStatus status={String(row.entity.ord_status)} screenStatus={grid.screenStatus}/>
+    return <OrderStatus status={String(row.entity.ord_status)}/>
   if (col.key === "addcontent_name") {
     if (row.entity.shop_cd === "Z000") return null
     const items = appliedContent(row.entity)

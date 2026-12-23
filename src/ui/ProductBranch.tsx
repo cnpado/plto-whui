@@ -1,6 +1,6 @@
 import { ExpandButton } from "@/components/ui/cell-button"
+import { BranchLine } from "@/components/ui/branch-line"
 import type { ProductBranch } from "@/bridge/product-tree"
-import { cn } from "@/lib/utils"
 
 export function ProductToggle({ branch, closed, toggle }: {
   branch: ProductBranch
@@ -12,10 +12,7 @@ export function ProductToggle({ branch, closed, toggle }: {
   return <div className="relative flex h-9 items-center justify-center">
     {branch.head ? <>
       <ExpandButton title={label} aria-label={label} expanded={!closed} onClick={toggle} />
-      {!closed && <span className="absolute bottom-0 left-1/2 h-2 w-px bg-subtle-foreground" />}
-    </> : <>
-      <span className={cn("absolute top-0 left-1/2 w-px bg-subtle-foreground", branch.last ? "h-1/2" : "h-full")} />
-      <span className="absolute top-1/2 left-1/2 h-px w-2 bg-subtle-foreground" />
-    </>}
+      {!closed && <BranchLine part="start" />}
+    </> : <BranchLine part={branch.last ? "end" : "fork"} />}
   </div>
 }

@@ -1,6 +1,7 @@
 import { CellIconButton, ExpandButton, MemoButton } from "@/components/ui/cell-button"
 import { productTree, visibleProducts } from "@/bridge/product-tree"
 import { ProductToggle } from "./ProductBranch"
+import { BranchLine } from "@/components/ui/branch-line"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
@@ -49,6 +50,11 @@ import { emphasized, useTableSettings } from "@/lib/table-settings"
 
 const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
+/** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
+const GROUP_GAP = TABLE.groupGap
+/** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 지금 보는 줄에서는 버튼 면을 희게, 마우스를 올린 묶음에서는 한 단계 짙게 바꾼다. */
+const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
+const ON_HOVER = "data-hover:[--field:var(--color-border)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-border)]"
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
@@ -203,13 +209,15 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-table-line bg-table-head px-(--table-cell-x) text-label font-semibold text-table-head-foreground select-none",
+        // 머리칸은 면 없이 아래 선 하나로 나눈다. 스크롤한 줄이 비치지 않게 바탕은 불투명하게 둔다.
+        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-border bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
         pinned && "z-30",
-        (isSelect || isBundle || isMemo) && "px-1",
+        isSelect && "px-1",
+        (isBundle || isMemo) && "px-0",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-        isDragging && "z-40 bg-accent text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
+        isDragging && "z-40 bg-field-hover text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -270,9 +278,10 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           onClick={(e) => e.stopPropagation()}
           className={cn(
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
-            "after:absolute after:inset-y-1.5 after:right-0 after:w-px after:bg-input",
-            "hover:after:w-0.5 hover:after:bg-brand focus-visible:after:w-0.5 focus-visible:after:bg-brand",
-            resizing && "after:inset-y-0 after:w-0.5 after:bg-brand",
+            // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
+            "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
+            "hover:after:bg-brand-soft! focus-visible:after:bg-brand-soft!",
+            resizing && "after:bg-brand!",
           )}
         />
       )}
@@ -309,7 +318,7 @@ type BundlePos = { part: "head" | "child" | "last"; index: number; size: number 
 const splitIndexOf = (size: number) => Math.floor(size / 2)
 
 /**
- * 묶음의 아래 줄: 체크박스 대신 맨 위 줄에서 내려오는 세로선. 마지막 줄에서만 오른쪽으로 꺾인다(L).
+ * 묶음의 아래 줄: 체크박스 대신 맨 위 줄에서 내려오는 세로선. 마지막 줄에서만 오른쪽으로 둥글게 꺾인다(BranchLine).
  * 링크 해제 아이콘은 묶음에 하나, 두 건이면 아래 줄·세 건 이상이면 가운데 줄에 둔다(평소 아이콘만, 마우스를 올리면 면이 생기는 아이콘 버튼).
  * 줄 면과 같은 바탕이라 선이 아이콘 뒤로 지나간다.
  * 누르면 그 줄의 ERP 도구 열 「주문분할」 버튼을 그대로 누른다(선택 등 다른 조작 없이). 이후는 ERP 기본 동작:
@@ -320,11 +329,12 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
   const last = pos.part === "last"
   const here = pos.index === splitIndexOf(pos.size)
   const split = here ? grid.templateButton(row, "widget", "주문분할") : null
+  const canSplit = !!split && !split.disabled
   return (
     <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
-      <span aria-hidden className={cn("pointer-events-none absolute top-0 left-1/2 w-px bg-subtle-foreground", last ? "h-1/2" : "bottom-0")} />
-      {last && <span aria-hidden className="pointer-events-none absolute top-1/2 right-1 left-1/2 h-px bg-subtle-foreground" />}
-      {split && !split.disabled && (
+      {/* 마지막 줄에 버튼이 있으면 꺾이는 곳이 버튼에 가리므로 선을 버튼에서 끝낸다. */}
+      <BranchLine part={!last ? "through" : canSplit ? "stop" : "end"} />
+      {split && canSplit && (
         <CellIconButton compact
           tabIndex={-1}
           title="주문분할"
@@ -341,6 +351,13 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
       )}
     </div>
   )
+}
+
+/** 글자 위계: 상품 이름은 조금 굵게, 번호·날짜·연락처·쇼핑몰 같은 보조 정보는 회색. 송장번호는 자주 확인하므로 본문 색 그대로 둔다. */
+function cellWeight(key: string) {
+  if (key === "shop_sale_name" || key === "prod_name") return "font-medium"
+  if (key !== "invoice_no" && /(?:_no|_cd|date|_time|htel|_tel|^shop_name)$/.test(key))
+    return "text-muted-foreground in-data-[state=selected]:text-neutral-fg"
 }
 
 function DataCell({
@@ -384,14 +401,15 @@ function DataCell({
       className={cn(
         "flex h-7 items-center rounded px-1",
         seller && "relative group/seller",
-        // 고칠 수 있는 칸의 hover 면: 행 바탕(흰 줄·띠 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
-        editable && "hover:bg-[var(--cell-hover)]",
+        // 고칠 수 있는 칸의 hover 면: 행 바탕(마우스를 올린 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
+        // 고칠 수 있다는 단서는 마우스를 올렸을 때만: 짙은 면과 글자 커서.
+        editable && "cursor-text hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
         focused && "outline-2 -outline-offset-2",
         focused && (editable ? "outline-ring" : "outline-input"),
       )}
     >
-      <div className="min-w-0 flex-1 truncate">{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
+      <div className={cn("min-w-0 flex-1 truncate", !dirty && cellWeight(colKey))}>{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
       {seller && <SellerLink item={seller} />}
     </div>
   )
@@ -522,8 +540,9 @@ export function OrderTable({
   const someSelected = !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
-  const sourceColumns = grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns
-  const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null)
+  const sourceColumns = useMemo(() => grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns,
+    [grid.isOrderList, snap.columns])
+  const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null, snap.rows)
   const shownColumns = layout.columns
   const colSig = shownColumns
     .map((c) => `${c.key}:${c.width}:${+c.pinned}:${c.sort ?? ""}:${c.title}:${+c.resizable}${+c.movable}`)
@@ -717,15 +736,27 @@ export function OrderTable({
     },
     [snap.rows, displayRows, grouped, query],
   )
+  // 줄마다 묶음의 첫 줄 번호. 주문·상품은 묶음마다 번갈아 매긴 값이 바뀌는 곳에서 새 묶음이고, 나머지 표는 줄마다 한 묶음이다.
+  const groupOf = useMemo(() => {
+    const starts: number[] = []
+    displayRows.forEach((r, i) => {
+      const prev = displayRows[i - 1]
+      const joined = !!prev && (grid.isOrderList
+        ? orderStripes[i - 1] === orderStripes[i]
+        : !!products && products.alternate.has(prev.uid) === products.alternate.has(r.uid))
+      starts.push(joined ? starts[i - 1] : i)
+    })
+    return starts
+  }, [displayRows, orderStripes, products, grid])
   const heights = useMemo(() => {
-    let y = 0
-    return bundleIds.map(id => {
-      const height = ROW_H + (expanded.has(id) && !collapsedGroups.has(id) ? EXTRA_H : 0)
+    let y = GROUP_GAP
+    return bundleIds.map((id, i) => {
+      const height = ROW_H + (expanded.has(id) && !collapsedGroups.has(id) ? EXTRA_H : 0) + (groupOf[i + 1] !== groupOf[i] ? GROUP_GAP : 0)
       const top = y
       y += height
       return { top, height }
     })
-  }, [bundleIds, expanded, collapsedGroups])
+  }, [bundleIds, expanded, collapsedGroups, groupOf])
   // Activity가 숨겨지는 동안 가상 표가 크기를 0으로 재더라도 복귀 위치를 보존한다.
   const offset = useRef({ top: 0, left: 0 })
   const virtualizer = useVirtualizer({
@@ -733,9 +764,10 @@ export function OrderTable({
     initialOffset: () => offset.current.top,
     getScrollElement: () => scrollRef.current,
     estimateSize: i => heights[i].height,
+    paddingStart: GROUP_GAP,
     overscan: 12,
   })
-  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, collapsedGroups, grid.resultData])
+  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, heights, grid.resultData])
   const items = virtualizer.getVirtualItems()
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
@@ -793,12 +825,26 @@ export function OrderTable({
       const row = scrollRef.current?.querySelector("tr[data-memo-target]")
       if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
       for (const cell of row.children) {
+        const pseudoElement = cell.hasAttribute("data-corner") ? "::before" : undefined
         cell.animate([{ backgroundColor: "var(--info-fill)", offset: 0 },
-          { backgroundColor: "var(--info-fill)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], 2000)
+          { backgroundColor: "var(--info-fill)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], { duration: 2000, pseudoElement })
       }
     })
     return () => cancelAnimationFrame(frame)
   }, [revealOrder, targetIndex, virtualizer])
+
+  // ---- 묶음 마우스 올림 ------------------------------------------------
+  // 마우스를 올린 묶음의 줄에 data-hover를 직접 켠다. 상태로 두면 마우스를 옮길 때마다 표 전체를 다시 그린다.
+  const hoverGroup = useRef<string | null>(null)
+  const paintHover = () => scrollRef.current?.querySelectorAll<HTMLElement>("tr[data-group]")
+    .forEach(tr => tr.toggleAttribute("data-hover", tr.dataset.group === hoverGroup.current))
+  const hoverRow = (group: string | null) => {
+    if (group === hoverGroup.current) return
+    hoverGroup.current = group
+    paintHover()
+  }
+  // 스크롤로 새로 그린 줄에도 맞춘다.
+  useLayoutEffect(() => { paintHover() })
 
   // ---- 우클릭 메뉴 ------------------------------------------------------
   // 행 우클릭 → ERP가 그 행을 선택에 더하고 메뉴를 만든다(ERP와 같은 동작). 행 밖 우클릭은 메뉴를 열지 않는다.
@@ -855,7 +901,7 @@ export function OrderTable({
   // 포커스는 (행 uid, 열 id)로 들고, DOM 포커스는 스크롤 상자(또는 입력칸)에 둔다. 가상 스크롤로 칸이 사라져도 키 입력이 끊기지 않게.
   const [focus, setFocus] = useState<Focus | null>(null)
   const [inlineEditing, setInlineEditing] = useState(false)
-  // 상세 패널에 띄운 줄. 왼쪽 brand 막대로 표시한다(체크로 고른 줄의 면 색과 따로).
+  // 상세 패널에 띄운 줄. 칸 포커스가 없으면 이 줄을 지금 보는 줄로 짙게 표시한다.
   const [activeUid, setActiveUid] = useState<string | null>(null)
   /** 상세 패널에 이 주문을 보인다. 칸 포커스가 다른 줄에 남아 있으면 지운다(「지금 보는 줄」 신호가 둘로 갈리지 않게). */
   const onActivate = (row: ErpRow, section?: "info" | "memo") => {
@@ -1022,6 +1068,12 @@ export function OrderTable({
 
   const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
+    // Ctrl(⌘)+A: 머리칸 체크박스와 같은 범위를 모두 고른다. 한글 입력 상태에서도 되도록 글자 대신 키 자리로 본다.
+    if (e.code === "KeyA" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      if (!snap.loading && rows.length && leafIds.includes(SELECT_ID)) grid.setAllSelected(true)
+      return
+    }
     if (!focus) {
       if (rows.length && /^(Arrow|Home|End|Page|Enter|F2| )/.test(e.key)) {
         e.preventDefault()
@@ -1029,7 +1081,7 @@ export function OrderTable({
       }
       return
     }
-    const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_H * 10) / ROW_H) - 2)
+    const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_H * 10) / (ROW_H + GROUP_GAP)) - 2)
     const mod = e.ctrlKey || e.metaKey
     switch (e.key) {
       case "ArrowUp":
@@ -1133,7 +1185,7 @@ export function OrderTable({
         tabIndex={0}
         role="grid"
         data-loading={String(snap.loading)}
-        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택)" : "목록 표"}
+        aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택, Ctrl+A로 전체 선택)" : "목록 표"}
         aria-rowcount={rows.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
@@ -1175,7 +1227,10 @@ export function OrderTable({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          <TableBody
+            onMouseOver={e => hoverRow((e.target as Element).closest<HTMLElement>("tr[data-group]")?.dataset.group ?? null)}
+            onMouseLeave={() => hoverRow(null)}
+          >
             {padTop > 0 && (
               <tr aria-hidden>
                 <td style={{ height: padTop, padding: 0 }} colSpan={columns.length} />
@@ -1185,12 +1240,13 @@ export function OrderTable({
               const row = rows[vi.index]
               const erpRow = row.original
               const selected = erpRow.isSelected
-              // 주문·상품은 묶음마다, 나머지는 가상 스크롤 안의 실제 표시 순서마다 띠를 바꾼다.
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              const alternate = grid.isOrderList
-                ? orderStripes[vi.index]
-                : products?.alternate.has(erpRow.uid) ?? vi.index % 2 === 1
+              // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
+              const group = groupOf[vi.index]
+              const groupStart = group === vi.index
+              const groupEnd = groupOf[vi.index + 1] !== group
+              const striped = grid.isOrderList ? orderStripes[vi.index] : products ? products.alternate.has(erpRow.uid) : vi.index % 2 === 1
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1199,21 +1255,30 @@ export function OrderTable({
               const opened = hasLocal ? !collapsedGroups.has(bundle) : !!extra
               const partial = hasLocal && local.some(r => r.isSelected) && !local.every(r => r.isSelected)
               const cells = row.getVisibleCells()
+              // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
+              const current = (focus?.uid ?? activeUid) === erpRow.uid
               return (
                 <Fragment key={row.id}>
                 <TableRow
+                  data-group={group}
                   data-memo-target={erpRow.uid === revealOrder?.uid || undefined}
                   data-state={selected ? "selected" : undefined}
                   aria-current={erpRow.uid === activeUid || undefined}
                   className={cn(
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
-                    "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
-                    "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field)]",
-                    alternate && "[--row-bg:var(--color-row-alt)] [--cell-hover:var(--color-field-hover)]",
-                    // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않는다.
-                    (selected || erpRow.uid === revealOrder?.uid) && "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]",
+                    "group/row cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
+                    // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
+                    // 지금 보고 있는 줄은 한 단계 더 짙게. 칸 테두리·체크박스·연결선(input)도 묻히지 않게 함께 올린다.
+                    selected || erpRow.uid === revealOrder?.uid
+                      ? current
+                        ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-info-line)]"
+                        : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
+                      : current
+                      ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_CURRENT)
+                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_HOVER,
+                          striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
                   )}
-                  style={{ height: ROW_H }}
+                  style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
                 >
                   {cells.map((cell) => {
@@ -1225,22 +1290,30 @@ export function OrderTable({
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
-                    const activeMark = cell === cells[0] && erpRow.uid === activeUid
+                    // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹친다. 펼친 합포장 상품이 있으면 아래 모서리는 그 칸이 맡는다.
+                    const first = cell === cells[0]
+                    const lastCell = cell === cells[cells.length - 1]
+                    const roundBelow = groupEnd && !extra
+                    const corner = (first || lastCell) && (groupStart || roundBelow) && dragKey !== cell.column.id
                     return (
                       <TableCell
                         key={cell.id}
                         data-cell={`${f.uid}|${f.col}`}
+                        data-corner={corner || undefined}
                         role="gridcell"
                         aria-selected={focused || undefined}
                         style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
                         className={cn(
-                          // 줄 사이 선 없이 띠(zebra)로만 나눈다.
                           "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
+                          corner && "relative isolate",
+                          corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
+                          corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
+                          // 묶음 사이 간격: 흰 아래 테두리로 두어 고정 열 뒤로 밀린 칸이 비치지 않게 한다. 면은 테두리 안쪽까지만 칠한다.
+                          roundBelow && "border-b-(length:--table-group-gap) border-background bg-clip-padding",
+                          corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-                          // 상세 패널에 띄운 줄: 맨 앞 칸 왼쪽 3px brand 막대
-                          activeMark && "shadow-[inset_3px_0_0_var(--color-brand)]",
                           cell.column.getIsPinned() && "z-10",
-                          dragKey===cell.column.id && "relative z-[15] bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
+                          dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
                           erp?.align === "center" && "text-center",
                           erp?.align === "right" && "text-right tabular-nums",
                         )}
@@ -1280,7 +1353,7 @@ export function OrderTable({
                           <BundleLink grid={grid} row={erpRow} pos={link} focused={focused} />
                         ) : isBundle ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
-                            {link?.part === "head" && <span aria-hidden className="pointer-events-none absolute top-[calc(50%+8px)] bottom-0 left-1/2 w-px bg-subtle-foreground" />}
+                            {link?.part === "head" && <BranchLine part="start" />}
                             {bundle && <ExpandButton expanded={opened} aria-label="함께 배송되는 상품" title={opened ? "합포장 상품 접기" : "합포장 상품 펼치기"}
                               onClick={e => {
                                 e.stopPropagation()
@@ -1369,8 +1442,8 @@ export function OrderTable({
                     )
                   })}
                 </TableRow>
-                {extra && <tr onKeyDown={e => e.stopPropagation()}>
-                  <td colSpan={cells.length} className="bg-muted p-0">
+                {extra && <tr data-group={group} onKeyDown={e => e.stopPropagation()}>
+                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
                     <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
                       style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>

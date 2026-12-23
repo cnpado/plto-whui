@@ -1,18 +1,10 @@
 import { injector, workTabKey } from "./erp-shell"
 import { dispatchOrders, type DispatchGrid } from "./dispatch"
 import { targets, validateAction, verifyOrders, verifySend, type Entity, type JobOrder, type DispatchAction } from "@/lib/dispatch-job"
-
-function search(orders:JobOrder[]) {
-  if (!orders.length || !orders.every(o => /^\d{16}$/.test(o.bundle))) throw Error("묶음번호를 확인하세요.")
-  return {
-    page:"integrated", shopType:"domestic", status:["__ALL__"], date_type:"wdate", sdate:"", edate:"",
-    selectDate:"ALL", multi_type:"bundle_no", multi_search_word:[...new Set(orders.map(o => o.bundle))].join("\n"),
-    orderby:[{key:"wdate",sort:"desc"},{key:"ord_time",sort:"desc"}],
-  }
-}
+import { bundleQuery } from "./shipment-orders"
 
 export async function readJob(account:string, orders:JobOrder[], signal:AbortSignal) {
-  const result = await dispatchOrders(account,search(orders),signal)
+  const result = await dispatchOrders(account,bundleQuery(orders.map(o => o.bundle)),signal)
   verifyOrders(orders,result.map(r => r.entity))
   return result
 }
@@ -41,7 +33,7 @@ function excel(erp:ReturnType<typeof injector>, grid:DispatchGrid, rows:Entity[]
   const orders = targets(rows)
   erp.get("commonSVC").openModal("lg",{data:{
     ...data, url:"/app/order/excel/downIntegrated", page:"payment", isGlobal:false,
-    type:"select", isAll:false, uniq:rows.map(r=>r.uniq), count:rows.length, searchForm:search(orders),
+    type:"select", isAll:false, uniq:rows.map(r=>r.uniq), count:rows.length, searchForm:bundleQuery(orders.map(o => o.bundle)),
   }},"ExcelDownIntegratedCtrl","views/order/shipment/modals/excel_down_integrated.html")
 }
 
@@ -118,7 +110,7 @@ export async function runAction(account:string, grid:DispatchGrid, before:Entity
       if (!window.confirm("선택한 "+ids.length+"건을 출고완료로 변경할까요?\n쇼핑몰 운송장 전송은 별도로 진행하세요.")) return "취소했습니다."
       return request(action,done=>erp.get("shipmentModel").orderFinish({
         bundle_codes:rows.map(r=>r.bundle_no), uniqList:ids, all:false,
-        search:{...search(orders),page:"unstoring",status:["운송장출력"]},
+        search:{...bundleQuery(orders.map(o => o.bundle)),page:"unstoring",status:["운송장출력"]},
       },done))
     }
     case "운송장 전송": {

@@ -17,7 +17,7 @@ export function TablePager({ page, totalPages, pageSize, pageSizes, onPage, onPa
   children?: ReactNode
 }) {
   return (
-    <div className="@container relative flex h-11 shrink-0 items-center gap-1 border-t px-3 text-muted-foreground">
+    <div className="@container relative flex h-11 shrink-0 items-center gap-1 px-3 text-muted-foreground">
       <Button variant="ghost" size="icon-sm" aria-label="첫 페이지" disabled={page <= 1} onClick={() => onPage(1)}>
         <ChevronsLeft />
       </Button>

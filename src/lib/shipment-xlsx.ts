@@ -17,7 +17,14 @@ function xml(input: Uint8Array) {
   return doc
 }
 
-function read(bytes: Uint8Array, result?: Carrier) {
+function setText(doc: Document, cell: Element, value: string) {
+  const v = doc.createElementNS(ns, "v")
+  v.textContent = value
+  cell.setAttribute("t", "str")
+  cell.replaceChildren(v)
+}
+
+function read(bytes: Uint8Array, result?: Carrier, replacements?: Map<string,string>) {
   if (bytes.length > limit) throw Error("16MB 이하의 엑셀 파일만 사용할 수 있습니다.")
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw Error("암호가 없는 XLSX 원본 파일을 선택하세요.")
   let total = 0
@@ -40,6 +47,7 @@ function read(bytes: Uint8Array, result?: Carrier) {
     const first = index === (logen ? 3 : 1)
     const data: Row = Object.create(null)
     for (const name of headers.values()) data[name] = ""
+    let productCell: Element | undefined
     for (const cell of row.getElementsByTagName("c")) {
       const col = cell.getAttribute("r")?.match(/^[A-Z]+/)?.[0]
       if (!col) throw Error("열 위치가 없습니다.")
@@ -66,18 +74,22 @@ function read(bytes: Uint8Array, result?: Carrier) {
         throw Error("수식이 들어간 주문 정보는 사용할 수 없습니다.")
       if (name === "묶음번호" && value && !["s", "str", "inlineStr"].includes(type ?? ""))
         throw Error("묶음번호가 숫자로 변환됐습니다. 원본 파일을 사용하세요.")
+      if (name === "온라인상품명") productCell = cell
       data[name] = value
       if (!result && ["온라인상품명", "상품명+옵션", "쇼핑몰상품명", "상품명"].includes(name)) {
         const clean = cleanProduct(value)
         if (clean !== value) {
-          const v = doc.createElementNS(ns, "v")
-          v.textContent = clean
-          cell.setAttribute("t", "str")
-          cell.replaceChildren(v)
+          setText(doc, cell, clean)
           data[name] = clean
           changed = true
         }
       }
+    }
+    const replacement = replacements?.get(data.묶음번호)
+    if (replacement && productCell) {
+      setText(doc, productCell, replacement)
+      data.온라인상품명 = replacement
+      changed = true
     }
     if (!first && Object.values(data).some(Boolean)) rows.push(data)
   }
@@ -94,13 +106,13 @@ function requireColumns(row: Row, names: string[]) {
   if (missing.length) throw Error("필요한 열이 없습니다. " + missing.join(", "))
 }
 
-export function prepareOrders(bytes: Uint8Array, mode: Carrier | "detect" | undefined) {
-  const book = read(bytes)
+export function prepareOrders(bytes: Uint8Array, mode: Carrier | "detect" | undefined, replacements?: Map<string,string>) {
+  const book = read(bytes, undefined, mode === "로젠택배" ? replacements : undefined)
   const name = mode === "detect" ? book.rows[0].택배사?.trim() : mode
   const carrier: Carrier | undefined = name === "로젠택배" || name === "CJ대한통운" ? name : undefined
   if (mode && !carrier) throw Error("CJ대한통운 또는 로젠택배 주문 양식을 선택하세요.")
   if (carrier) requireColumns(book.rows[0], carrier === "로젠택배" ? ["온라인상품명", ...cjColumns.slice(1)] : cjColumns)
-  return { bytes: book.bytes, groups: carrier ? bundles(book.rows, carrier) : [], count: book.rows.length, carrier, created:book.created }
+  return { rows: book.rows, bytes: book.bytes, groups: carrier ? bundles(book.rows, carrier) : [], count: book.rows.length, carrier, created:book.created }
 }
 
 export function readLabels(bytes: Uint8Array) {

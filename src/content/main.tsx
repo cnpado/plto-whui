@@ -57,6 +57,7 @@ import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
 import { syncConnectedTables } from "./connected-tables"
 import { syncNativeTables } from "./native-tables"
+import { LAYER } from "@/lib/layers"
 import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
@@ -68,7 +69,7 @@ const PREF_KEY = "whui:show-original"
 const SHELL_ID = "whui-shell"
 const SHELL_PREF = "whui:shell"
 const HEADER_CLASS = "whui-page-header"
-/** 화면마다 모든 주문이 기본으로 가진 상태. 이 상태 배지는 표에서 눈에 띄지 않게 회색으로 둔다(보류처럼 다른 상태만 보이게). */
+/** 화면마다 모든 주문이 기본으로 가진 상태. */
 const SCREEN_STATUS: Record<string, string> = {
   "main.order_shipment_payment_list": "결제완료",
   "main.order_shipment_order_list": "신규주문",
@@ -133,7 +134,7 @@ ${panelCss}`
  *   ERP 맨 위 띠 배너(.top-banner-wrap, 45px)도 숨긴다. 배너가 켜지면(.active) ERP가 본문 전체를 45px 내리므로 그 여백도 없앤다.
  * - 머리말을 넣은 탭 화면(data-whui-view)은 ERP 검색바와, 머리말이 대신 보이는 상단 버튼 상자를 숨긴다.
  *   상세검색을 열면(data-whui-detail) ERP 검색바를 상세검색 버튼 아래 오른쪽에 띄운다.
- * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)을 카드로 두른다. 카드 위쪽 안 여백(ERP 10px)은 없앤다(양옆 10px은 안쪽 .row의 -10px과 맞물려 남긴다).
+ * - 새 표가 있는 화면: 표 영역(새 표 + 상세 패널)은 테두리 없이 흰 바탕에 바로 놓는다. 위쪽 안 여백(ERP 10px)은 없앤다(양옆 10px은 안쪽 .row의 -10px과 맞물려 남긴다).
  *   ERP 표 위 도구 줄은 숨기고 새 표 도구 줄(TableToolbar)이 대신 그린다(원래 표·수정 모드에서는 다시 보인다).
  * - 막 그려진 ERP 화면(data-whui-cloak)은 머리말·새 표가 붙을 때까지 안 보이게 둔다(자리·크기는 그대로라 ERP 계산은 돈다).
  * - 고정 틀 화면(html[data-whui-frame="on"]): 틀(#whui-frame)이 본문 맨 위에서 화면 높이를 채우고, ERP 화면은 그 뒤에
@@ -143,6 +144,7 @@ ${panelCss}`
 function shellCss() {
   const sh = `html[data-whui-shell="on"]`
   const view = `${sh} [data-whui-view="on"]`
+  const drawer = `${view}[data-whui-detail="open"] left-content`
   const card = `${sh} .a-content-tabs-box:has(.${HOST_CLASS}:not([hidden]))`
   return `
 ${sh} body.navbar-top { padding-top: 0 !important; }
@@ -155,21 +157,42 @@ ${view} left-content { display: none !important; }
 ${view} [data-whui-mirrored] { display: none !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
 ${view}[data-whui-detail="open"] left-content {
-  display: block !important; position: fixed !important; z-index: 1020 !important;
-  top: var(--whui-detail-top, 140px) !important; right: 20px !important; width: 300px !important;
+  display: block !important; position: fixed !important; z-index: ${LAYER.detailSearch} !important;
+  top: var(--whui-detail-top, 140px) !important; right: 16px !important; width: 448px !important;
   max-height: calc(100vh - var(--whui-detail-top, 140px) - 12px) !important; overflow: auto !important;
-  background: ${nativeColors.background} !important; border: 1px solid ${nativeColors.border} !important; border-radius: 8px !important;
+  background: ${nativeColors.background} !important; border: 0 !important; border-radius: 12px !important;
   box-shadow: ${nativeColors.elev3} !important;
 }
 ${view}[data-whui-detail="open"] left-content { height: auto !important; min-height: 0 !important; }
-/* 드로어의 검색은 바로 위 머리말 검색(주 버튼)과 겹치므로 보조 버튼 모양으로. 공통 주 버튼 규칙(overlayCss)보다 앞서도록 :not(#id)로 우선순위를 올린다. */
-${view}[data-whui-detail="open"] left-content :is(button,a).btn.a-btn-black:not(#whui-x):not(#whui-y) {
-  background: ${nativeColors.background} !important; color: ${nativeColors.fg} !important; border: 1px solid ${nativeColors.border} !important;
+/* 안쪽 상자의 바탕·테두리·스크롤을 없애 흰 드로어 하나로 보이게 한다. 스크롤은 드로어에서만 한다. */
+${drawer} > .a-sidebar-secondary,
+${drawer} .sidebar-content,
+${drawer} .a-sidebar-nav-box {
+  width: 100% !important; min-height: 0 !important; padding: 0 !important; border: 0 !important;
+  background: transparent !important; overflow: visible !important;
 }
-${view}[data-whui-detail="open"] left-content :is(button,a).btn.a-btn-black:not(#whui-x):not(#whui-y):hover { background: ${nativeColors.accent} !important; }
-${view}[data-whui-detail="open"] left-content > .a-sidebar-secondary,
-${view}[data-whui-detail="open"] left-content .sidebar-content,
-${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { width: 100% !important; min-height: 0 !important; }
+${drawer} .tab-pane { padding: 0 16px !important; }
+${drawer} .a-search:not(.ng-hide) { display: flex !important; flex-direction: column; }
+${drawer} .a-search .a-row-search { margin: 0 !important; }
+${drawer} .a-search .a-row-search > .col-xs-12 { float: none !important; width: 100% !important; padding: 0 !important; }
+${drawer} .a-search h6 { margin: 0 !important; padding: 16px 0 8px !important; color: ${nativeColors.muted} !important; font: 500 12px/16px "Asta Sans Variable", sans-serif !important; }
+/* 조건 칸은 두 열. 숨긴 항목(ng-hide)은 자리를 차지하지 않는다. */
+${drawer} .a-search > .a-row-search:not(.a-row-search-btn-group) > .col-xs-12:has(> div > select) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+}
+${drawer} .a-search > div:not(.a-row-search) .a-row-search > .col-xs-12 + .col-xs-12 { margin-top: 8px !important; }
+${drawer} .a-search :is(select.form-control:not(.select2-hidden-accessible), .select2-selection--single) { height: 32px !important; margin: 0 !important; }
+${drawer} .a-search .select2-container { display: block !important; }
+${drawer} .a-search .select2-selection--single { display: flex !important; align-items: center; padding: 0 !important; }
+${drawer} .a-search .select2-selection__rendered { flex: 1; min-width: 0; }
+/* 검색·초기화는 스크롤해도 보이도록 맨 아래에 붙인다. 검색은 공통 주 버튼 모양을 그대로 쓴다. */
+${drawer} .a-search > .a-row-search-btn-group:not(.ng-hide) {
+  display: flex !important; order: 1; gap: 8px; position: sticky; bottom: 0; z-index: 1;
+  padding: 16px 0 !important; background: ${nativeColors.background} !important;
+}
+${drawer} .a-row-search-btn-group::before, ${drawer} .a-row-search-btn-group::after { display: none !important; }
+${drawer} .a-row-search-btn-group > [class*="col-"] { float: none !important; flex: 1; width: auto !important; padding: 0 !important; }
+${drawer} .a-row-search-btn-group .btn { height: 32px !important; padding: 0 12px !important; }
 ${view}[data-whui-detail="open"] left-content .sidebar-content.hide { display: block !important; }
 ${view}[data-whui-detail="open"] left-content .a-sidebar-nav-box { height: auto !important; }
 ${view}[data-whui-detail="open"] left-content .left-content-toggle,
@@ -177,7 +200,7 @@ ${view}[data-whui-detail="open"] left-content .sidebar-content > .row.a-row,
 ${view}[data-whui-detail="open"] left-content .a-sidebar-nav-tabs,
 ${view}[data-whui-detail="open"] left-content .a-search > .a-row-search:has([ng-model="searchForm.search_word"]),
 ${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="searchForm.sdate"]) { display: none !important; }
-${card} { border: 1px solid ${nativeColors.border} !important; border-radius: 8px !important; background: ${nativeColors.background} !important; overflow: hidden !important; padding-top: 0 !important; }
+${card} { border: 0 !important; border-radius: 0 !important; background: ${nativeColors.background} !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
 #${FRAME_ID} { display: none; }
@@ -237,9 +260,9 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
   }
   if (original) {
     return (
-      <div className="flex h-9 items-center gap-2 rounded-md border bg-muted px-3 text-muted-foreground">
+      <div className="flex h-9 items-center gap-2 rounded-md bg-muted px-3 text-muted-foreground">
         원래 ERP 표를 보고 있습니다.
-        <Button variant="outline" size="xs" className="ml-auto h-7 px-3" onClick={() => toggle(false)}>
+        <Button variant="outline" size="xs" className="ml-auto h-7 bg-background px-3" onClick={() => toggle(false)}>
           새 표로 보기
         </Button>
       </div>
@@ -253,7 +276,7 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
 
 /**
  * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널(주문 목록 화면만). 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
- * 폭·접힘은 localStorage(whui:workspace)에 남는다. 새 화면 틀에서는 ERP 카드가 테두리를 두른다.
+ * 폭·접힘은 localStorage(whui:workspace)에 남는다. 표와 상세 패널은 선이 아니라 면(흰 바탕 / 옅은 회색)으로 나뉜다.
  */
 function Workspace({
   grid,
@@ -283,7 +306,7 @@ function Workspace({
   // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
   if (!grid.isOrderList)
     return (
-      <div className={cn("flex h-full flex-col bg-background", !shell && "overflow-hidden rounded-md border")}>
+      <div className={cn("flex h-full flex-col bg-background", !shell && "overflow-hidden rounded-md")}>
         <OrderTable grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
       </div>
     )
@@ -293,7 +316,7 @@ function Workspace({
       orientation="horizontal"
       defaultLayout={layout.defaultLayout}
       onLayoutChanged={layout.onLayoutChanged}
-      className={cn("bg-background", !shell && "overflow-hidden rounded-md border")}
+      className={cn("bg-background", !shell && "overflow-hidden rounded-md")}
     >
       <ResizablePanel id="table" minSize={480}>
         <OrderTable
@@ -312,6 +335,7 @@ function Workspace({
       <ResizableHandle />
       <ResizablePanel
         id="detail"
+        groupResizeBehavior="preserve-pixel-size"
         panelRef={detailRef}
         defaultSize={380}
         minSize={320}
@@ -579,7 +603,7 @@ function evaluateShell() {
   if (!shellMount) {
     const host = document.createElement("div")
     host.id = SHELL_ID
-    host.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;z-index:1030;"
+    host.style.cssText = `position:fixed;top:0;left:0;width:0;height:0;z-index:${LAYER.shell};`
     document.body.appendChild(host)
     const { container, portal } = shadowParts(host)
     shellMount = { host, root: createRoot(container), portal }
@@ -718,15 +742,15 @@ function Frame() {
   if (!f && !hidden.length) return null
   const tables = f?.grid ? [...hidden, f] : hidden
   const dispatch = account && f?.state === dispatchSource && !f.original && account === workTabKey()
-  const panel = cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? cn("mb-2", f.state in TYPE_TAB_STATES && "overflow-hidden rounded-lg border bg-background") : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")
+  const panel = cn("mx-4", f?.original ? "mb-2" : "mb-2 min-h-0 flex-1 overflow-hidden")
   return (
-    <div className="flex h-full flex-col bg-canvas">
+    <div className="flex h-full flex-col bg-background">
       {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>
         {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
       </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={!dispatch && f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
         <div className="flex h-full flex-col">
-          {f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} className="border-b" /> : <TypeTabsSkeleton />)}
+          {f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} /> : <TypeTabsSkeleton />)}
           <div className="min-h-0 flex-1">
             {tables.map(item => (
               <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>

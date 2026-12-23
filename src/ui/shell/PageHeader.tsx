@@ -1,8 +1,8 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄.
- * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 구분선 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 상태 줄.
+ * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 검색 조건 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
  * 유형 탭(상품·작업·문의 유형)은 머리말이 아니라 표 카드 안의 맨 윗줄에 둔다(TypeTabs).
- * 통합 출고 관리(statuses를 넘기는 화면)는 구분선 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
+ * 통합 출고 관리(statuses를 넘기는 화면)는 검색 조건 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
@@ -12,6 +12,7 @@ import type { DateRange } from "react-day-picker"
 
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
+import { needsHand } from "@/bridge/order-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
@@ -105,14 +106,14 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
         const stockTone: ToneKey | undefined = view === "main.prod_product_list"
           ? /품절/.test(st.label) ? "danger" : /재고\s*부족/.test(st.label) ? "warning" : undefined
           : undefined
-        const needsHand = !online && /보류|지연|요청|재확인/.test(st.label)
-        const tone: ToneKey | undefined = sale ? sale.tone : stockTone ?? (needsHand ? "warning" : undefined)
+        const attention = !online && needsHand(st.label)
+        const tone: ToneKey | undefined = sale ? sale.tone : stockTone ?? (attention ? "warning" : undefined)
         return {
           label: st.label,
           count: st.count,
           active: st.active,
           tone,
-          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || needsHand,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || attention,
           hint: sale?.meaning,
           select: () => st.el.click(),
         }
@@ -135,9 +136,9 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
   }, [overseas, domestic])
 
   return (
-    <div className="border-b bg-background text-foreground">
+    <div className="bg-background text-foreground">
       {/* 1. 제목 줄 */}
-      <div className="flex min-h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:min-h-10">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 [@media(height<800px)]:min-h-10">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
@@ -147,7 +148,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
             {(total ?? s.total) != null && <span className="text-title font-semibold text-brand tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {actions.map((a, i) => (
             <ActionButton key={a.label} action={a} primary={i === actions.length - 1} />
           ))}
@@ -158,19 +159,23 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
       {s.hasWord && <WordRow search={search} keyItems={s.keyItems} form={s.form} />}
 
       {/* 3. 날짜 줄 */}
-      <div className={cn("flex items-center justify-between gap-3 px-5", s.hasWord ? "mt-2" : "mt-1")}>
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4", s.hasWord ? "mt-2" : "mt-1")}>
         {s.hasDate ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <SimpleSelect
-              value={s.form.date_type}
-              options={s.dateTypes}
-              onChange={(v) => (search.set({ date_type: v }), search.search())}
-              aria-label="날짜 종류"
-            />
-            <DateRangePicker sdate={s.form.sdate} edate={s.form.edate} onChange={(a, b) => search.setRange(a, b)} />
+          <div className="flex min-w-0 flex-1 basis-[360px] flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center rounded-md bg-field">
+              <SimpleSelect
+                value={s.form.date_type}
+                options={s.dateTypes}
+                onChange={(v) => (search.set({ date_type: v }), search.search())}
+                aria-label="날짜 종류"
+                className="font-medium focus-visible:z-10"
+              />
+              <DateRangePicker sdate={s.form.sdate} edate={s.form.edate} onChange={(a, b) => search.setRange(a, b)} />
+            </div>
             <ToggleGroup
               type="single"
               aria-label="기간"
+              className="max-w-full overflow-x-auto [scrollbar-width:none]"
               value={s.form.selectDate}
               onValueChange={(v) => v && search.preset(v)}
             >
@@ -185,7 +190,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
         ) : (
           <div className="flex items-center gap-2">{statusField}</div>
         )}
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
             {detail ? <X /> : <SlidersHorizontal />} 상세검색
           </Button>
@@ -195,13 +200,13 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
         </div>
       </div>
 
-      {/* 아래에 놓을 줄이 없으면 머리말 아래 테두리와 겹쳐 보이지 않게 선은 그리지 않는다. */}
-      <div className={cn("mt-4 h-px [@media(height<800px)]:mt-1", (hasStatus || typeTabs || children) && "bg-border")} />
+      {/* 검색 조건과 아래 줄은 선 대신 여백으로 나눈다. */}
+      <div className={hasStatus || children ? "h-1" : "h-3"} />
 
       {children}
       {/* 4. 상태 줄: 모든 화면에서 같은 자리, 왼쪽부터 */}
       {hasStatus && <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />}
-      {typeTabs && <TypeTabs search={search} className={cn("px-2", hasStatus && "border-t")} />}
+      {typeTabs && <TypeTabs search={search} className="px-4" />}
     </div>
   )
 }
@@ -219,10 +224,12 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
     search.search()
   })
   return (
-    <div className="mt-1 flex items-center gap-2 px-5">
-      {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" />}
-      <SimpleSelect value={form.search_type} options={MATCH_TYPES} onChange={(v) => search.set({ search_type: v })} aria-label="일치 방식" />
-      <div className="relative min-w-0 flex-1">
+    <div className="mt-1 flex flex-wrap items-center gap-2 px-4">
+      <div className="flex max-w-full items-center rounded-md bg-field">
+        {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" className="min-w-0 shrink font-medium focus-visible:z-10" />}
+        <SimpleSelect value={form.search_type} options={MATCH_TYPES} onChange={(v) => search.set({ search_type: v })} aria-label="일치 방식" className="font-medium" />
+      </div>
+      <div className="relative min-w-32 flex-1">
         <Input
           ref={input}
           value={word}
@@ -248,7 +255,7 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
             input.current?.focus()
           }}><X className="size-4" /></Button>}
       </div>
-      <Button className="w-24" onClick={submit}>
+      <Button className="w-24 max-sm:w-auto" onClick={submit}>
         <Search /> 검색
       </Button>
     </div>

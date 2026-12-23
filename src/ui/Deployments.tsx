@@ -1,4 +1,5 @@
 import {StatusBadge} from "./StatusBadge"
+import {DataTable, type TableRecord} from "./DataTable"
 import {deploymentState,type Device} from "@/lib/deployment"
 
 export type Deployment={
@@ -9,31 +10,44 @@ export type Deployment={
 export function Deployments({data,version,available}:{data?:Deployment;version:string;available?:string|null}) {
   const signal=data?.signal
   const target=available || signal?.target || version
+  const rows:TableRecord[]=[{
+    key:"server",
+    cells:[
+      {kind:"text",text:"사내 서버"},
+      {kind:"text",text:version},
+      {kind:"text",text:available ?? "–"},
+      {kind:"status",tone:target===version?"success":"info",text:target===version?"최신":"업데이트 대기"},
+      {kind:"text",text:"연결됨"},
+    ],
+  }]
+  if (data) for (const device of data.devices) {
+    const [label,tone]=deploymentState(device,target,data.now)
+    const date=new Date(device.seen)
+    rows.push({key:"device:"+device.id,cells:[
+      {kind:"node",node:<>
+        <div className="truncate" title={device.name}>{device.name}</div>
+        <span className="text-caption text-muted-foreground" title={device.id}>{device.id}</span>
+      </>},
+      {kind:"text",text:device.running},
+      {kind:"text",text:device.disk ?? "–"},
+      {kind:"status",tone,text:label},
+      {kind:"node",node:<span className="tabular-nums" title={date.toLocaleString("ko-KR")}>
+        {date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}
+      </span>},
+    ]})
+  }
   return <section className="space-y-3">
     <div className="flex items-center justify-between gap-2">
       <strong>배포 버전 {target}</strong>
       <StatusBadge tone={signal?.status==="연결됨"?"success":"muted"}>배포 신호 · {signal?.status ?? "주기 확인"}</StatusBadge>
     </div>
-    <table className="w-full text-left text-table">
-      <thead className="border-b text-muted-foreground"><tr>
-        {["대상","실행 중","다운로드","상태","마지막 연결"].map(label=><th key={label} className="p-2 font-medium">{label}</th>)}
-      </tr></thead>
-      <tbody className="[&_td]:p-2">
-        <tr><td>사내 서버</td><td>{version}</td><td>{available ?? "–"}</td>
-          <td><StatusBadge tone={target===version?"success":"info"}>{target===version?"최신":"업데이트 대기"}</StatusBadge></td><td>연결됨</td></tr>
-        {data?.devices.map(device=>{
-          const [label,tone]=deploymentState(device,target,data.now)
-          const date=new Date(device.seen)
-          return <tr key={device.id} className="even:bg-muted">
-            <td><div className="max-w-28 truncate" title={device.name}>{device.name}</div>
-              <span className="text-caption text-muted-foreground">{device.id}</span></td>
-            <td>{device.running}</td><td>{device.disk ?? "–"}</td>
-            <td><StatusBadge tone={tone}>{label}</StatusBadge></td>
-            <td title={date.toLocaleString("ko-KR")}>{date.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</td>
-          </tr>
-        })}
-      </tbody>
-    </table>
+    <DataTable label="배포 현황" rows={rows} empty="표시할 기기가 없습니다." columns={[
+      {key:"device",title:"대상",width:124},
+      {key:"running",title:"실행 중",width:84},
+      {key:"disk",title:"다운로드",width:84},
+      {key:"status",title:"상태",width:120},
+      {key:"seen",title:"마지막 연결",width:132},
+    ]}/>
     <p className="text-label text-muted-foreground">{!data?"서버 업데이트 후 직원별 상태를 확인할 수 있습니다.":
       !data.devices.length?"업데이트 후 플레이오토에 연결한 브라우저부터 표시됩니다.":
       "이름 아래 코드는 브라우저 프로필 구분용입니다. 2분간 응답이 없으면 오프라인으로 표시합니다."}</p>

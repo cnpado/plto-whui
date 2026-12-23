@@ -1,5 +1,5 @@
 /*
- * 상태: 주문·판매·상품·문의 상태를 머리말 구분선 아래에 왼쪽부터 건수와 함께 늘 펼쳐 둔다. 이름(label)은 화면 낭독기에만 쓴다.
+ * 상태: 주문·판매·상품·문의 상태를 머리말 아래 줄에 왼쪽부터 건수와 함께 늘 펼쳐 둔다. 이름(label)은 화면 낭독기에만 쓴다.
  * 하나만 고르는 상태와 여럿을 고르는 상태(multiple, 판매 상태)는 같은 칩을 쓰고, 여럿을 고를 수 있다는 안내는 마우스를 올리면 보인다.
  * 칩을 누르면 ERP의 원래 버튼·체크박스·select를 그대로 움직인다. 0건도 숨기지 않고 흐리게 둔다.
  */
@@ -21,7 +21,7 @@ export function StatusRow({ label, options, multiple }: { label: string; options
   return (
     <div role="group" aria-label={multiple ? `${label}, 여러 개 선택 가능` : label}
       title={multiple ? "여러 개를 함께 고를 수 있습니다." : undefined}
-      className="my-3 flex flex-wrap items-center gap-1 px-5 [@media(height<800px)]:my-1">
+      className="my-3 flex flex-wrap items-center gap-1 px-4 [@media(height<800px)]:my-1">
       {shown.map((o) => {
         const counted = o.count != null && o.count !== ""
         const empty = counted && countOf(o.count) === 0
@@ -38,8 +38,8 @@ export function StatusRow({ label, options, multiple }: { label: string; options
             {urgent && o.tone && <span className={cn("size-2 shrink-0 rounded-full", toneDot[o.tone])} aria-hidden />}
             {o.label}
             {counted && (
-              <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold", toneText[o.tone])
-                : "font-normal text-muted-foreground group-data-[state=on]/chip:text-foreground")}>
+              <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold group-data-[state=on]/chip:text-primary-foreground", toneText[o.tone])
+                : "font-normal text-muted-foreground group-data-[state=on]/chip:text-primary-foreground")}>
                 {formatCount(o.count!)}
               </span>
             )}
