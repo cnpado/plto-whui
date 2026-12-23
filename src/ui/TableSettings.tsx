@@ -169,6 +169,13 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
               <span>상품명 앞에 배송 배지 표시</span>
             </label>
             <p className="-mt-3 ml-6 text-label text-muted-foreground">슈팅배송, 오늘출발 등</p>
+            {layoutSettings && <section>
+              <label className="flex items-center gap-2">
+                <Checkbox checked={s.logenQuantity} onCheckedChange={v => setTableSettings({ logenQuantity: v === true })} />
+                <span>로젠택배 합포장 수량 자동 보정</span>
+              </label>
+              <p className="mt-1 ml-6 text-label text-muted-foreground">선택 주문과 대조해 엑셀에서 빠진 동일 상품 수량을 채웁니다.</p>
+            </section>}
           </div>
         </div>
       </PopoverContent>

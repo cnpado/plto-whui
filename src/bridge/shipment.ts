@@ -1,5 +1,7 @@
 import { currentState, injector, workTabKey } from "./erp-shell"
 import { prepareOrders, uploadBytes } from "@/lib/shipment-xlsx"
+import { bundleQuery, dispatchOrders } from "./shipment-orders"
+import { logenQuantities } from "@/lib/logen-quantity"
 import type { Bundle, Carrier } from "@/lib/shipment"
 
 // 배송관리만 출고 후 작업이다. 통합 출고와 일반 송장 등록은 출고관리 기준으로 접수한다.
@@ -28,9 +30,40 @@ export function orderFile(url: string) {
   return { name, carrier }
 }
 
+// 목록의 현재 선택은 다운로드 도중 바뀔 수 있어 ERP 다운로드 창에 전달된 ID를 복사한다.
+function selectedOrders(button: Element): string[] {
+  try {
+    const angular = (window as any).angular
+    for (const el of button.closest(".modal")?.querySelectorAll(".ui-grid") ?? []) {
+      const data = angular.element(el).controller("uiGrid")?.grid?.appScope?.$parent?.modalData
+      if (!data?.isAll && Array.isArray(data?.uniq) && data.uniq.length &&
+          (!data.count || Number(data.count) === data.uniq.length)) return data.uniq.map(String)
+    }
+  } catch { /* 원본 다운로드는 계속한다. */ }
+  return []
+}
+
+const unchecked = "로젠 합포장 수량을 대조하지 못했습니다. 발송 전에 원본 수량을 확인하세요."
+
+async function checkLogen(account: string, selected: string[], data: ReturnType<typeof prepareOrders>) {
+  if (!selected.length) return { data, warning: unchecked }
+  try {
+    const orders = await dispatchOrders(account, bundleQuery(data.groups.map(g => g.id)), AbortSignal.timeout(20000))
+    const { changes, skipped } = logenQuantities(data.rows, orders.map(o => o.entity), selected)
+    const notes: string[] = []
+    if (changes.size) {
+      const replacements = new Map([...changes].map(([row,value]) => [row.묶음번호,value]))
+      data = prepareOrders(data.bytes, "로젠택배", replacements)
+      notes.push("로젠 합포장 " + changes.size + "건의 수량을 보정했습니다.")
+    }
+    if (skipped) notes.push("대조하지 못한 " + skipped + "행은 원본 수량을 유지했습니다. 발송 전에 확인하세요.")
+    return { data, warning: notes.join(" ") || undefined }
+  } catch { return { data, warning: unchecked } }
+}
+
 // ERP가 권한·비밀번호와 선택 주문을 확인한 뒤 반환하는 이번 다운로드 한 건에만 적용한다.
 export function installShipments(open: (batch?: OrderBatch, warning?: string, manual?:boolean) => void,
-  manualFor:(account:string)=>boolean = () => false) {
+  manualFor:(account:string)=>boolean = () => false, correctLogen = () => false) {
   document.addEventListener("click", event => {
     const button = event.target instanceof Element && event.target.closest("button#downloadBtn")
     if (!button || !button.closest(".modal")?.textContent?.includes("주문 Excel 다운로드")) return
@@ -38,6 +71,7 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
     const model = services?.get("commonModel")
     const account = workTabKey()
     if (!model || !account || typeof model.excelDownload !== "function") return
+    const selected = correctLogen() ? selectedOrders(button) : undefined
     const manual = manualFor(account)
     const type = shipmentType()
     const original: Download = model.excelDownload
@@ -50,12 +84,18 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
         const url = result?.url?.result
         if (state !== "success" || !url) return done(state, result)
         let batch: OrderBatch | undefined
+        let warning: string | undefined
         try {
           const file = orderFile(url)
           if (!file || account !== workTabKey()) return done(state, result)
           const res = await fetch(url, { credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30000) })
           if (!res.ok) throw Error()
-          const data = prepareOrders(new Uint8Array(await res.arrayBuffer()), file.carrier)
+          let data = prepareOrders(new Uint8Array(await res.arrayBuffer()), file.carrier)
+          if (file.carrier === "로젠택배" && selected && account === workTabKey()) {
+            const checked = await checkLogen(account, selected, data)
+            data = checked.data
+            warning = checked.warning
+          }
           if (account !== workTabKey()) return
           downloadFile(data.bytes, file.name)
           if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type }
@@ -66,7 +106,7 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
         }
         // 원래 성공 콜백은 같은 파일을 다시 연다. 다운로드 창만 닫는다.
         button.closest(".modal-content")?.querySelector<HTMLButtonElement>('button[ng-click="cancel()"]')?.click()
-        if (batch) open(batch,undefined,manual)
+        if (batch) open(batch,warning,manual)
       })
     }
     model.excelDownload = intercept

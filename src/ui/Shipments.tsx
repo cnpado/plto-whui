@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ShipmentReview } from "./ShipmentReview"
 import { workTabKey } from "@/bridge/erp-shell"
 import { isDispatchAccount } from "./dispatch-mode"
+import { logenQuantityEnabled } from "@/lib/table-settings"
 import { installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
 import { match, type Label, type Round } from "@/lib/shipment"
 import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
@@ -254,12 +255,13 @@ export function setupShipments(css: string) {
   installShipments((batch,warning,manual)=>{
     if (!manual || !batch) return show(batch,warning)
     // 통합 화면에서는 사용자가 송장 등록을 누를 때까지 파일만 보관한다.
+    if (warning) window.alert(warning)
     downloads.unshift(batch)
     downloads.splice(8)
     for (const t of [...tasks]) {
       if (t.expected && sameBundles(batch,t.expected)) tasks.splice(tasks.indexOf(t),1)
     }
-  },isDispatchAccount)
+  },isDispatchAccount,logenQuantityEnabled)
   window.addEventListener("whui:shipments",()=>show())
   window.addEventListener("whui:dispatch-shipments",event=>{
     const ids = (event as CustomEvent).detail

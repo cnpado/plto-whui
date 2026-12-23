@@ -2,6 +2,15 @@ import { injector, workTabKey } from "./erp-shell"
 import { nickOf, parseNick } from "@/lib/corp"
 import type { ErpRow } from "./erp-grid"
 
+export function bundleQuery(bundles:string[]) {
+  if (!bundles.length || !bundles.every(o => /^\d{16}$/.test(o))) throw Error("묶음번호를 확인하세요.")
+  return {
+    page:"integrated", shopType:"domestic", status:["__ALL__"], date_type:"wdate", sdate:"", edate:"",
+    selectDate:"ALL", multi_type:"bundle_no", multi_search_word:[...new Set(bundles)].join("\n"),
+    orderby:[{key:"wdate",sort:"desc"},{key:"ord_time",sort:"desc"}],
+  }
+}
+
 type Page = { recordsTotalCount: number; results: Record<string, unknown>[]
   results_prod?: Record<string, unknown>[]; suspiciousOrders?: {uniq:unknown}[] }
 

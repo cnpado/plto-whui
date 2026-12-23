@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react"
 
 export interface TableSettings {
+  logenQuantity: boolean
   qtyOn: boolean
   qtyOver: number
   shipOn: boolean
@@ -17,7 +18,7 @@ export interface TableSettings {
   badgeImgOn: boolean
 }
 
-export const DEFAULT_SETTINGS: TableSettings = { qtyOn: true, qtyOver: 1, shipOn: true, shipMethods: ["퀵배송", "방문수령"], badgeImgOn: true }
+export const DEFAULT_SETTINGS: TableSettings = { logenQuantity: true, qtyOn: true, qtyOver: 1, shipOn: true, shipMethods: ["퀵배송", "방문수령"], badgeImgOn: true }
 
 const KEY = "whui:table-settings"
 const listeners = new Set<() => void>()
@@ -29,6 +30,7 @@ function read(): TableSettings {
     if (!raw) return DEFAULT_SETTINGS
     const v = JSON.parse(raw) as Partial<TableSettings>
     return {
+      logenQuantity: v.logenQuantity !== false,
       qtyOn: typeof v.qtyOn === "boolean" ? v.qtyOn : DEFAULT_SETTINGS.qtyOn,
       qtyOver: Number.isFinite(v.qtyOver) ? Math.max(0, Math.floor(v.qtyOver as number)) : DEFAULT_SETTINGS.qtyOver,
       shipOn: typeof v.shipOn === "boolean" ? v.shipOn : DEFAULT_SETTINGS.shipOn,
@@ -51,8 +53,10 @@ export function setTableSettings(patch: Partial<TableSettings>) {
 }
 
 export function resetTableSettings() {
-  setTableSettings(DEFAULT_SETTINGS)
+  setTableSettings({ ...DEFAULT_SETTINGS, logenQuantity: current.logenQuantity })
 }
+
+export const logenQuantityEnabled = () => current.logenQuantity
 
 window.addEventListener("storage", (e) => {
   if (e.key !== KEY) return
