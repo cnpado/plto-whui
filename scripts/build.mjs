@@ -93,6 +93,16 @@ copyFileSync(join(root, "src/assets/icon-128.png"), join(out, "icon-128.png"))
 copyFileSync(join(root, "LICENSE.md"), join(out, "LICENSE.md"))
 copyFileSync(join(root, "src/manifest.json"), join(out, "manifest.json"))
 
+// 고객 문자 작성은 ERP와 분리된 확장 창에서만 실행한다.
+await esbuild.build({
+  entryPoints:[join(root,"src/sms.tsx")], outdir:out, bundle:true, minify:true,
+  jsx:"automatic", target:"chrome116", charset:"utf8", legalComments:"none"
+})
+writeFileSync(join(out,"sms.css"),css.replaceAll(":host",":root"))
+writeFileSync(join(out,"sms.html"),`<!doctype html><html lang="ko"><meta charset="utf-8">
+<title>고객 문자 작성 · PLTO</title><link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="sms.css"><body><main></main><script src="sms.js"></script></body></html>`)
+
 // 상품 편집 시안은 npm run build -- --products-demo 로 요청한 경우에만 생성한다.
 if (process.argv.includes("--products-demo")) {
   const demo = await esbuild.build({

@@ -117,6 +117,11 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
   </>
 }
 
+function Sms({phone}:{phone:string}) {
+  return <Button variant="outline" size="sm" disabled={!/^010\d{8}$/.test(phone)} title="010 휴대전화로 Beeper 문자 작성"
+    onClick={()=>window.dispatchEvent(new CustomEvent("whui:sms",{detail:phone}))}>문자</Button>
+}
+
 type Outlet={slot:string,name:string,available:boolean,revision:number}
 
 function Dialer({session,target,setTarget}:{session:Session,target:string,setTarget:(value:string)=>void}) {
@@ -150,6 +155,7 @@ function Dialer({session,target,setTarget}:{session:Session,target:string,setTar
     <div className="flex items-center gap-2">
       <Input type="tel" aria-label="고객 전화번호" placeholder="고객 전화번호" className="min-w-0 flex-1" maxLength={20} value={target} disabled={busy} onChange={e=>setTarget(e.target.value)}/>
       <Button size="sm" variant="outline" disabled={busy||!/^0\d{8,11}$/.test(phone)} onClick={choose}>전화</Button>
+      <Sms phone={phone}/>
     </div>
     {!!lines?.length && <div className="space-y-1 rounded-lg bg-muted p-3">
       <p className="text-table">{number(phone)} 번호로 전화하시겠어요?</p>
@@ -246,6 +252,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
     <MemoHeader>
       <Phone className="size-4"/><strong className="panel-heading min-w-0 flex-1 truncate tabular-nums">{number(call.phone)}</strong>
       <span className="text-label text-muted-foreground tabular-nums">{offline?"연결 확인 중":ended?"수신 종료":"통화 중"} {call.connected && Math.floor(duration/60)+":"+String(duration%60).padStart(2,"0")}</span>
+      <Sms phone={call.phone}/>
       <Button variant="ghost" size="icon-sm" aria-label="상담 닫기" disabled={busy} onClick={dismiss}><X/></Button>
     </MemoHeader>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4">

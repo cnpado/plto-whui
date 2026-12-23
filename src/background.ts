@@ -1,6 +1,21 @@
 /// <reference types="chrome" />
 import { afterInstall, createClaim } from "./lib/changelog"
 import { newMentions } from "./bridge/mentions"
+async function openComposer(phone="") {
+  const key=crypto.randomUUID()
+  if(phone) await chrome.storage.session.set({[key]:phone})
+  try {
+    await chrome.windows.create({type:"popup",width:440,height:580,url:chrome.runtime.getURL("sms.html#"+key)})
+  } finally {
+    if(phone) setTimeout(()=>void chrome.storage.session.remove(key),15000)
+  }
+}
+chrome.action.onClicked.addListener(()=>void openComposer())
+chrome.runtime.onMessage.addListener((msg,sender)=>{
+  if(msg?.type==="whui-sms" && sender.frameId===0 && sender.url?.startsWith("https://app.playauto.io/") &&
+    typeof msg.phone==="string" && /^010\d{8}$/.test(msg.phone)) void openComposer(msg.phone)
+})
+
 /**
  * 사내 배포용 업데이트(서비스 워커). GitHub 릴리스에서 받아 둔 새 버전을, 알림을 눌렀을 때 적용한다.
  *
