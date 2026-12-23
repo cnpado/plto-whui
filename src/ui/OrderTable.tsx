@@ -1289,6 +1289,12 @@ export function OrderTable({
                     const shift = offsets.get(cell.column.id)
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
+                    const onSelectRow = isSelect && (!link || link.part === "head") ? () => {
+                      onActivate?.(erpRow)
+                      toggleSelect(erpRow)
+                      setFocus(f)
+                      focusBox()
+                    } : undefined
                     const focused = focus?.uid === f.uid && focus.col === f.col
                     // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹친다. 펼친 합포장 상품이 있으면 아래 모서리는 그 칸이 맡는다.
                     const first = cell === cells[0]
@@ -1305,6 +1311,7 @@ export function OrderTable({
                         style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
                         className={cn(
                           "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
+                          onSelectRow && "cursor-pointer",
                           corner && "relative isolate",
                           corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
                           corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
@@ -1321,7 +1328,10 @@ export function OrderTable({
                           // Shift+클릭이 글자를 고르지 않게
                           if (e.shiftKey) e.preventDefault()
                         }}
-                        onClick={(e) => !isBundle && !isMemo && onCellClick(e, erpRow, f.col)}
+                        onClick={(e) => {
+                          if (onSelectRow && !(e.shiftKey && anchorRef.current)) return onSelectRow()
+                          if (!isBundle && !isMemo) onCellClick(e, erpRow, f.col)
+                        }}
                         onDoubleClick={(e) => {
                           if (isSelect || isBundle || isMemo || (e.target as Element).closest("button:not([data-contact]),a,input,textarea,select")) return
                           e.preventDefault()
@@ -1369,17 +1379,12 @@ export function OrderTable({
                           </div>
                         ) : isSelect ? (
                           <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
-                            {(!link || link.part === "head") && <Checkbox
+                            {onSelectRow && <Checkbox
                               aria-label="행 선택"
                               checked={partial ? "indeterminate" : selected}
                               tabIndex={-1}
                               onClick={(e) => e.stopPropagation()}
-                              onCheckedChange={() => {
-                                onActivate?.(erpRow)
-                                toggleSelect(erpRow)
-                                setFocus(f)
-                                focusBox()
-                              }}
+                              onCheckedChange={onSelectRow}
                             />}
                           </div>
                         ) : erp ? (
