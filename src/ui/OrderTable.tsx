@@ -1284,7 +1284,6 @@ export function OrderTable({
                     const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
-                    const activeMark = cell === cells[0] && erpRow.uid === activeUid
                     // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹친다. 펼친 합포장 상품이 있으면 아래 모서리는 그 칸이 맡는다.
                     const first = cell === cells[0]
                     const lastCell = cell === cells[cells.length - 1]
@@ -1300,7 +1299,7 @@ export function OrderTable({
                         style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
                         className={cn(
                           "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
-                          (corner || activeMark) && "relative isolate",
+                          corner && "relative isolate",
                           corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
                           corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
                           // 묶음 사이 간격: 흰 아래 테두리로 두어 고정 열 뒤로 밀린 칸이 비치지 않게 한다. 면은 테두리 안쪽까지만 칠한다.
@@ -1324,8 +1323,6 @@ export function OrderTable({
                           startEdit(f)
                         }}
                       >
-                        {/* 상세 패널에 띄운 줄: 둥근 모서리를 피해 왼쪽에 세운 짧은 brand 막대 */}
-                        {activeMark && <span aria-hidden className="pointer-events-none absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand" />}
                         {isMemo && product ? (
                           <ProductMemo grid={grid} row={erpRow} open={() => {
                             window.clearTimeout(activateTimer.current)
