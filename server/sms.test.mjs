@@ -1,0 +1,64 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {mkdtempSync,writeFileSync} from "node:fs"
+import {tmpdir} from "node:os"
+import {join} from "node:path"
+import {smsGateway,createStore} from "./memos.mjs"
+
+test("담당 회선이 없으면 서버의 Beeper에 접근할 수 없다",async t=>{
+  const store=createStore(":memory:",{},undefined,"1")
+  t.after(()=>store.close())
+  const call=op=>store.handle("1:2","",{op,profile:{login:"staff",name:"직원"}})
+  call("list")
+  await assert.rejects(call("sms.accounts"),/담당자/)
+  await assert.rejects(call("sms.send"),/담당자/)
+})
+
+test("서버에서만 토큰을 읽고 Google Messages 1:1 상대와 중복 여부를 확인한다",async()=>{
+  const file=join(mkdtempSync(join(tmpdir(),"plto-sms-")),"beeper.token")
+  const accountID="internal",phoneNumber="+821000000000"
+  const chat={id:"!id:test",type:"single",accountID,participants:{items:[{phoneNumber}]}}
+  let count=0
+  const sms=smsGateway(file,async(url,opts)=>{
+    assert.equal(opts.headers.Authorization,"Bearer fake-token")
+    assert.equal(opts.redirect,"error")
+    assert.ok(url.startsWith("http://127.0.0.1:23373/v1/"))
+    if(url.endsWith("/accounts")) return Response.json([{accountID,network:"Google Messages",user:{phoneNumber}},{accountID:"other",network:"WhatsApp"}])
+    if(url.endsWith("/start")) {
+      assert.deepEqual(JSON.parse(opts.body),{accountID,user:{phoneNumber},allowInvite:false})
+      return Response.json(chat)
+    }
+    assert.ok(url.endsWith("chats/!id%3Atest/messages"))
+    count++
+    if(count>1) throw Error("timeout")
+    return Response.json({pendingMessageID:"1",chatID:chat.id})
+  })
+  const list=()=>sms({op:"sms.accounts"},"1:2",()=>true)
+  await assert.rejects(list(),/토큰/)
+  writeFileSync(file,"fake-token")
+  const items=await list()
+  assert.equal(items.length,1)
+  assert.deepEqual(Object.keys(items[0]),["id","label"])
+  assert.notEqual(items[0].id,accountID)
+  const req={op:"sms.send",phone:"010-0000-0000",sender:items[0].id,text:"가상 문자"}
+  let actor=0
+  const send=(args={},allowed=()=>true)=>sms({...req,...args},"1:"+(++actor),allowed)
+  await assert.rejects(send({phone:"05050000000"}),/010/)
+  await assert.rejects(send({sender:"other"}),/발신/)
+  chat.type="group"
+  await assert.rejects(send(),/대화/)
+  chat.type="single"
+  chat.participants.items[0].phoneNumber="01011111111"
+  await assert.rejects(send(),/대화/)
+  chat.participants.items[0].phoneNumber=phoneNumber
+  let checks=0
+  await assert.rejects(send({},()=>++checks===1),/변경/)
+  assert.equal(count,0)
+  const first=send()
+  await assert.rejects(send(),/이미/)
+  assert.deepEqual(await first,{requested:true})
+  await assert.rejects(send(),/이미/)
+  await assert.rejects(send({text:"test"}),/불확실/)
+  await assert.rejects(send({text:"test"}),/이미/)
+  assert.equal(count,2)
+})

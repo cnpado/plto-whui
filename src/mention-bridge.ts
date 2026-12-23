@@ -1,9 +1,4 @@
 /// <reference types="chrome" />
-window.addEventListener("whui:sms",event=>{
-  if(chrome.runtime.id && navigator.userActivation.isActive && document.visibilityState==="visible")
-    void chrome.runtime.sendMessage({type:"whui-sms",phone:(event as CustomEvent).detail})
-})
-
 // 로그인 뒤 화면이 준비된 탭에서만 새 소식을 요청한다.
 window.addEventListener("whui:request-changelog", () => {
   if (!chrome.runtime.id || document.visibilityState !== "visible") return

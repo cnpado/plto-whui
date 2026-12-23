@@ -8,8 +8,6 @@
   "icons": { "128": "icon-128.png" },
   "background": { "service_worker": "background.js" },
   "permissions": ["alarms", "scripting", "storage", "notifications"],
-  "action": { "default_title": "고객 문자 작성" },
-  "optional_host_permissions": ["http://127.0.0.1/*"],
   "host_permissions": ["https://app.playauto.io/*"],
   "content_scripts": [
     {

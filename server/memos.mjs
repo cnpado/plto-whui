@@ -275,7 +275,69 @@ export function phoneLines(db,runtime,delay=5000) {
   return {status,incoming,outlets,dial,answer,save,close(){clearInterval(prune);closed=true;for(const line of lines.values()) stop(line)}}
 }
 
-export function createStore(path, users = {}, releases, configuredCompany, runtime) {
+// Beeper Desktop은 메모 서버 PC에서만 호출한다. 클라이언트에는 발신 계정 표시값만 전달한다.
+export function smsGateway(tokenFile,transport=fetch) {
+  const recent=new Map()
+  const mobile=value=>typeof value==="string" ? value.replace(/[ ()-]/g,"").replace(/^010/,"+8210") : ""
+  async function api(path,body) {
+    let token
+    try {token=readFileSync(tokenFile,"utf8").trim()} catch {}
+    check(token && !/\s/.test(token),"서버 PC의 Beeper 토큰 설정을 확인하세요.")
+    try {
+      const response=await transport("http://127.0.0.1:23373/v1/"+path,{
+        method:body?"POST":"GET",redirect:"error",signal:AbortSignal.timeout(9000),
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:body?JSON.stringify(body):undefined
+      })
+      check(response.ok,[401,403].includes(response.status)?"서버의 Beeper 토큰과 권한을 확인하세요.":"Beeper에서 요청을 거부했습니다. 계정과 번호를 확인하세요.")
+      return await response.json()
+    } catch(err) {
+      if(err.status===400) throw err
+      check(false,"서버 PC의 Beeper 실행 상태와 Desktop API 설정을 확인하세요.")
+    }
+  }
+  async function accounts() {
+    const items=await api("accounts")
+    const list=items.filter(a=>a.accountID && (!a.status || a.status==="connected") &&
+      (a.bridge?.type==="gmessages" || /^Google Messages$/i.test(a.network??"")))
+      .map(a=>({id:hash(a.accountID),label:a.user?.phoneNumber || a.user?.fullName || a.accountID,accountID:a.accountID}))
+    check(list.length,"서버 PC의 Beeper에서 Google Messages를 연결하세요.")
+    return list
+  }
+  return async function handle(req,actor,allowed) {
+    check(allowed(),"전화 담당자만 문자를 사용할 수 있습니다.")
+    if(req.op==="sms.accounts") return (await accounts()).map(({id,label})=>({id,label}))
+    const phoneNumber=mobile(req.phone),text=field(req.text,1000)
+    check(/^\+8210\d{8}$/.test(phoneNumber) && text,"010 휴대전화 번호와 문자 내용을 확인하세요.")
+    const now=Date.now(),key=hash(phoneNumber+"\0"+text)
+    for(const [id,until] of recent) if(until<=now) recent.delete(id)
+    check(!recent.has(key) && !recent.has(actor),"이미 요청한 문자이거나 전송 중입니다. Beeper에서 확인하세요.")
+    recent.set(key,now+60000)
+    recent.set(actor,now+3000)
+    let submitted=false
+    try {
+      const sender=(await accounts()).find(a=>a.id===req.sender)
+      check(sender,"발신 계정을 다시 선택하세요.")
+      const {accountID}=sender
+      const chat=await api("chats/start",{accountID,user:{phoneNumber},allowInvite:false})
+      const peers=chat.participants?.items?.filter(p=>!p.isSelf)
+      check(chat.id && chat.accountID===accountID && chat.type==="single" && !chat.merge && !chat.isReadOnly &&
+        !chat.participants?.hasMore && peers?.length===1 && !peers[0].cannotMessage && mobile(peers[0].phoneNumber)===phoneNumber,
+        "상대 번호가 일치하는 1:1 대화를 확인할 수 없어 보내지 않았습니다.")
+      check(allowed(),"전화 담당자 설정이 변경되었습니다.")
+      submitted=true
+      const result=await api("chats/"+encodeURIComponent(chat.id)+"/messages",{text})
+      check(result.pendingMessageID && result.chatID===chat.id)
+      return {requested:true}
+    } catch(err) {
+      if(submitted) check(false,"접수 여부가 불확실합니다. 다시 보내기 전에 Beeper에서 확인하세요.")
+      recent.delete(key)
+      throw err
+    }
+  }
+}
+
+export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token"))) {
   const staff = Object.values(users).map(u => u.id)
   check(new Set(staff).size === staff.length &&
     staff.every(id => /^[가-힣\w.-]{1,32}$/u.test(id)) &&
@@ -492,6 +554,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       }
       return {version:releases?.version}
     }
+    if (op==="sms.accounts" || op==="sms.send") return sms(req,account,()=>phones.outlets(account).length>0)
     if (op==="phone.lines") return phones.outlets(account)
     if (op==="phone.dial") return phones.dial(account,req)
     if (op==="phone.history") return phones.incoming(account,true)
@@ -674,7 +737,8 @@ export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket
 export function start(config, releases) {
   const { host = "127.0.0.1", port = 8743, cert, key } = config
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
-  const store = createStore(config.database, config.users, releases, config.company, centrexRuntime(config.database))
+  const store = createStore(config.database, config.users, releases, config.company, centrexRuntime(config.database),
+    smsGateway(config.beeperTokenFile ?? join(dirname(config.database),"beeper.token")))
   const channel=releases && releaseListener(releases,config.updatePublicKey ? createPublicKey(readFileSync(config.updatePublicKey)) : null,config.releaseSignal ?? relayOrigin)
   if(channel) releases.signal=channel.state
   const listener = async (req, res) => {
