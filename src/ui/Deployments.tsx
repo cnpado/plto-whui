@@ -3,7 +3,7 @@ import {DataTable, type TableRecord} from "./DataTable"
 import {deploymentState,type Device} from "@/lib/deployment"
 
 export type Deployment={
-  beeper?:{api:string;messages:string;seen?:number;running?:string;latest?:string;update:boolean|null;alert?:string}
+  beeper?:{configured?:boolean;api:string;messages:string;seen?:number;running?:string;latest?:string;update:boolean|null;alert?:string}
   now:number
   signal?:{status:string;target:string;received?:number}
   devices:Device[]

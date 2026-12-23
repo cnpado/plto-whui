@@ -1,7 +1,7 @@
 import { createPublicKey, verify } from "node:crypto"
-import { execFile, spawn } from "node:child_process"
+import { execFile, execFileSync, spawn } from "node:child_process"
 import { createInterface } from "node:readline"
-import { writeFileSync, existsSync } from "node:fs"
+import { writeFileSync, existsSync, renameSync, unlinkSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { randomUUID, randomBytes, createHash } from "node:crypto"
 import { createServer as https } from "node:https"
@@ -339,7 +339,37 @@ export function smsGateway(tokenFile,transport=fetch) {
 
 export function beeperMonitor(file,transport=fetch) {
   const state={api:"확인 중",messages:"확인 중"}
-  let nextVersion=0,failures=0,running=false
+  let nextVersion=0,failures=0,running=false,saving=false,refresh=false
+  async function save(value,authorize) {
+    check(!saving,"다른 관리자가 키를 확인 중입니다.")
+    const token=field(value,8192)
+    check(/^[!-~]+$/.test(token),"Beeper API 키를 확인하세요.")
+    saving=true
+    const temp=file+"."+randomUUID()+".tmp"
+    let created=false
+    try {
+      // 실제 키 파일을 교체하기 전에 서버 PC의 계정 조회로 검증한다.
+      writeFileSync(temp,"",{flag:"wx",mode:0o600})
+      created=true
+      if(process.platform==="win32") {
+        execFileSync(join(process.env.SystemRoot,"System32","icacls.exe"),[temp,"/inheritance:r","/grant:r",
+          "*S-1-3-4:F","*S-1-5-18:F","*S-1-5-32-544:F","*S-1-5-19:F"],{windowsHide:true,stdio:"ignore",timeout:5000})
+      }
+      writeFileSync(temp,token)
+      await smsGateway(temp,transport)({op:"sms.accounts"},"",()=>true)
+      authorize()
+      renameSync(temp,file)
+      created=false
+      if(running) refresh=true
+      else void poll()
+    } catch(err) {
+      if(err.status===400) throw err
+      check(false,"서버 PC의 Beeper 키 파일 저장 권한을 확인하세요.")
+    } finally {
+      if(created) try {unlinkSync(temp)} catch {}
+      saving=false
+    }
+  }
   async function version() {
     try {
       const res=await transport("https://api.beeper.com/desktop/download/win32/x64/stable/com.automattic.beeper.desktop",
@@ -384,9 +414,12 @@ export function beeperMonitor(file,transport=fetch) {
         if(++failures>=2) state.alert=e.status===400?e.message:"서버의 Beeper 연결을 확인하세요."
       }
       state.api=api
-    } finally {running=false}
+    } finally {
+      running=false
+      if(refresh) {refresh=false;void poll()}
+    }
   }
-  return {poll,status:()=>({...state,update:state.running && state.latest ? newer(state.latest,state.running):null})}
+  return {poll,save,status:()=>({...state,configured:existsSync(file),update:state.running && state.latest ? newer(state.latest,state.running):null})}
 }
 
 export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor) {
@@ -508,14 +541,19 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   function manage(req, accounts, local=false, actor) {
     if (req.op==="admin.phones" || req.op==="admin.phoneSave") detectPhones()
     if (req.op==="admin.phones") return phones.status()
-    if (req.op==="admin.phoneSave") return phones.save(req,()=>{
+    const authorizeSettings=()=>{
       const current=members()
       const key=actor ?? req.account
       const role=access(key)
       check(current[key] && !current[key].disabled && (actor ? !!role.login && role.login===current[key].login : role.legacy),
         "관리 권한이 변경되었습니다.")
       return current
-    })
+    }
+    if(req.op==="admin.phoneSave") return phones.save(req,authorizeSettings)
+    if(req.op==="admin.beeperSave") {
+      check(monitor,"메모 서버를 업데이트하세요.")
+      return monitor.save(req.apiKey,authorizeSettings).then(()=>manage({op:"admin.status"},members(),local,actor))
+    }
     const { op, target } = req
     if (op === "admin.grant" || op === "admin.revoke") {
       check(local && typeof target === "string" && Object.hasOwn(accounts,target))
