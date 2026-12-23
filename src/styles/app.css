@@ -59,7 +59,8 @@
   --popover: #ffffff;
   --popover-foreground: #18181b;
   --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
-  --row-hover: #fafafa; /* zinc-50: 업무 표에서 마우스를 올린 줄과 그 묶음. 머리칸(zinc-100)보다 한 단계 옅다 */
+  --row-stripe: #fafafa; /* zinc-50: 업무 표에서 한 묶음씩 번갈아 넣는 옅은 면 */
+  --row-hover: #f7f7f8; /* zinc-50과 100 사이: 마우스를 올린 묶음. row-stripe보다 짙고 머리칸(zinc-100)보다 옅다 */
   --row-selected: #e6effd; /* 옅은 brand: 고른 행. 마우스를 올린 줄(row-hover)과 색조로 갈린다 */
   --row-selected-hover: #d6e4fc; /* 고른 행 안 칸에 마우스를 올렸을 때 */
   /* 공용 표. 치수는 lib/table-tokens.ts와 같다. docs/design-tokens.md 「공용 표」 */
@@ -211,6 +212,7 @@
   --color-table-head: var(--table-head);
   --color-table-head-foreground: var(--table-head-foreground);
   --color-table-line: var(--table-line);
+  --color-row-stripe: var(--row-stripe);
   --color-row-hover: var(--row-hover);
   --color-row-selected: var(--row-selected);
   --color-row-selected-hover: var(--row-selected-hover);

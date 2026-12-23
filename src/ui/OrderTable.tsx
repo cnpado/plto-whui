@@ -1231,10 +1231,11 @@ export function OrderTable({
               const selected = erpRow.isSelected
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              // 묶음의 마지막 줄 아래에만 선을 긋는다.
+              // 줄 사이에는 선을 긋지 않고, 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
               const group = groupOf[vi.index]
               const groupStart = group === vi.index
               const groupEnd = groupOf[vi.index + 1] !== group
+              const striped = grid.isOrderList ? orderStripes[vi.index] : products ? products.alternate.has(erpRow.uid) : vi.index % 2 === 1
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1256,7 +1257,8 @@ export function OrderTable({
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
                     selected || erpRow.uid === revealOrder?.uid
                       ? "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
-                      : "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-hover)]",
+                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-hover)]",
+                          striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
                   )}
                   style={{ height: ROW_H }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
@@ -1271,11 +1273,11 @@ export function OrderTable({
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
                     const activeMark = cell === cells[0] && erpRow.uid === activeUid
-                    // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹치고, 아래 선은 모서리만큼 짧게 긋는다.
+                    // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹친다. 펼친 합포장 상품이 있으면 아래 모서리는 그 칸이 맡는다.
                     const first = cell === cells[0]
                     const lastCell = cell === cells[cells.length - 1]
-                    const lineBelow = groupEnd && !extra
-                    const corner = (first || lastCell) && (groupStart || lineBelow) && dragKey !== cell.column.id
+                    const roundBelow = groupEnd && !extra
+                    const corner = (first || lastCell) && (groupStart || roundBelow) && dragKey !== cell.column.id
                     return (
                       <TableCell
                         key={cell.id}
@@ -1289,11 +1291,7 @@ export function OrderTable({
                           (corner || activeMark) && "relative isolate",
                           corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
                           corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
-                          corner && lineBelow && cn("pb-px after:absolute after:bottom-0 after:h-px after:bg-table-line",
-                            first ? "before:rounded-bl-md after:left-2" : "after:left-0",
-                            lastCell ? "before:rounded-br-md after:right-2" : "after:right-0"),
-                          // 펼친 합포장 상품이 있으면 선은 그 아래에 긋는다.
-                          lineBelow && !corner && "border-b border-table-line",
+                          corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           cell.column.getIsPinned() && "z-10",
                           dragKey===cell.column.id && "relative z-[15] bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
@@ -1428,7 +1426,7 @@ export function OrderTable({
                   })}
                 </TableRow>
                 {extra && <tr data-group={group} onKeyDown={e => e.stopPropagation()}>
-                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "relative rounded-b-md after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-table-line")}>
+                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "rounded-b-md")}>
                     <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
                       style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
