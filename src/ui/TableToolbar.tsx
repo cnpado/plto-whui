@@ -131,6 +131,8 @@ export function TableToolbar({
         선택 <b className={cn("font-semibold", count > 0 ? "text-brand" : "text-foreground")}>{count.toLocaleString()}</b>
         {masters > 0 ? (
           <span>건 (마스터 {masters} · 쇼핑몰 {count - masters})</span>
+        ) : tb.bundle ? (
+          <span>건</span>
         ) : (
           <>
             <span className="text-subtle-foreground">/</span>
@@ -140,9 +142,7 @@ export function TableToolbar({
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
         {tb.bundle && (
           <span className="ml-2">
-            합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{formatCount(tb.bundle.selected)}</b>
-            <span className="text-subtle-foreground"> / </span>
-            <b className="font-semibold text-foreground">{formatCount(tb.bundle.total)}</b>
+            합포장 <b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{formatCount(tb.bundle.selected)}</b>건
           </span>
         )}
         {snap.loading && <Loader2 className="ml-1 size-4 animate-spin" aria-label="불러오는 중" />}
