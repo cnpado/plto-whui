@@ -230,6 +230,8 @@ npm run build
 
 `chrome://extensions` → 개발자 모드 → **압축해제된 확장 프로그램을 로드합니다** → `dist` 폴더를 고릅니다. 플토 탭을 새로고침합니다. Chrome 116 이상이 필요합니다.
 
+`npm run build`는 작업 폴더가 아니라 최신 커밋을 빌드합니다. `node scripts/branch-policy.mjs install`로 훅을 설치하면 `dev`에 커밋할 때마다 `dist`가 자동으로 갱신됩니다. 커밋 전 내용이 빌드되는지는 `npm run build:check`로 확인합니다(`dist`는 바뀌지 않음).
+
 이전 확장(플토 가독성)은 끄고 쓰세요. 같은 그리드를 건드립니다.
 
 ## 배포 (PR로)
@@ -260,6 +262,7 @@ src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
 src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
 src/styles/app.css        Tailwind v4 + 디자인 토큰(:host)
 scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Asta Sans fonts/)
+scripts/publish-dist.mjs  최신 커밋을 임시 폴더에 꺼내 빌드하고 dist/를 맞춤(npm run build, dev 훅)
 scripts/lint-tokens.mjs   화면 코드가 디자인 토큰만 쓰는지 검사
 scripts/release.mjs       배포(Actions가 실행: 버전 정하기 → 빌드 → GitHub 릴리스), scripts/deploy/ 각 PC 설치·업데이트 스크립트
 .github/workflows/        check.yml(PR 검사), release.yml(main에 합치면 배포)
