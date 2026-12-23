@@ -32,7 +32,8 @@ import { emphasized, useTableSettings } from "@/lib/table-settings"
 import { nickOf, parseNick } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
 
-const BADGES = ["ord_status", "ship_unable_reason", "map_yn"]
+// 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
+const BADGES = ["ord_status", "map_yn", "ship_unable_reason"]
 
 /** 값이 비었는지: 템플릿이 있으면 그 글자, 없으면 cellFilter를 적용한 값. 주소 템플릿에 우편번호가 들어 있어 우편번호 줄은 따로 두지 않는다. */
 function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
@@ -114,13 +115,13 @@ export function SumRow({
     <div
       className={cn(
         "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-1",
-        label ? "grid-cols-[88px_1fr]" : "grid-cols-1",
-        keys && !block && "hover:bg-field",
-        dirty && "bg-edited hover:bg-edited",
+        label ? "grid-cols-[88px_1fr] @max-[236px]/summary:grid-cols-1" : "grid-cols-1",
+        keys && !block && "hover:bg-field focus-within:bg-field",
+        dirty && "bg-edited hover:bg-edited focus-within:bg-edited",
       )}
       onDoubleClick={(e) => keys && !block && edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget)}
     >
-      {label && <dt className="pt-px text-label text-muted-foreground">{label}</dt>}
+      {label && <dt className="text-label leading-5 text-muted-foreground">{label}</dt>}
       <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
         <span className={cn("min-w-0 flex-1", strong && "font-medium")}>
           {dirty ? (
@@ -140,7 +141,7 @@ export function SumRow({
         {copy && <CopyButton text={copy} />}
         {keys &&
           (block ? (
-            <span className="hidden shrink-0 pt-[2px] text-subtle-foreground group-hover/field:inline-flex" title={block}>
+            <span className="invisible inline-flex size-5 shrink-0 items-center justify-center text-subtle-foreground group-hover/field:visible" title={block}>
               <Lock className="size-4" />
             </span>
           ) : (
@@ -169,8 +170,8 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
     : `${txt(e.prod_name_pack)}${e.sku_pack ? ` (${txt(e.sku_pack)})` : ""}`
   const addOpt = `${txt(e.shop_add_opt_name)}${e.shop_add_opt_sales ? `: ${txt(e.shop_add_opt_sales)}원` : ""}`
   return (
-    <div className="border-t border-table-line py-3 first:border-t-0 first:pt-0">
-      <div className="mb-2 flex items-start gap-3">
+    <div className={cn("pb-3 last:pb-0", !current && "border-t border-table-line pt-3")}>
+      <div className="mb-2 flex items-center gap-3">
         <ProductImage src={txt(e.sale_img)} />
         <dl className="min-w-0 flex-1">
           {!current && <div className="text-caption text-muted-foreground">같은 묶음</div>}
@@ -258,7 +259,7 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
 
 function SectionBlock({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="face-card mx-2 mb-2 rounded-lg bg-background p-3">
+    <section className="face-card @container/summary mx-2 mb-2 rounded-lg bg-background p-3">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="panel-heading">{title}</h3>
         {aside && <div className="ml-auto flex items-center gap-1">{aside}</div>}
@@ -432,7 +433,8 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
   }, [grid, log, memoKey, posting, !!action, pending]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 새 화면 틀에서는 ERP 왼쪽 검색바(메모 탭 포함)를 숨기므로 버튼을 뺀다.
-  const memoTab = isProduct || isShell() ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
+  const shell = isShell()
+  const memoTab = isProduct || shell ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
   const post = async () => {
     if (uniq == null || !draft.trim() || posting) return
     update({ text: draft, posting: true, important })
@@ -556,8 +558,8 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           </ol>
         ))}
       </div>
-      {/* 우측 하단의 ERP 플로팅 버튼과 등록 버튼이 겹치지 않게 여백을 둔다. */}
-      {!action && !pending && <form className="shrink-0 py-2 pr-16 pl-3" onSubmit={(e) => {
+      {/* 원래 화면에서만 우측 하단 ERP 도움말 버튼 자리를 비운다. */}
+      {!action && !pending && <form className={cn("@container shrink-0 px-3 py-2", !shell && "pr-16")} onSubmit={(e) => {
         e.preventDefault()
         void post()
       }}>
@@ -565,7 +567,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           <span className="truncate tabular-nums">주문 {order}</span>
           {draft && !posting && <span className="ml-auto shrink-0 text-brand">작성 중</span>}
         </div>}
-        <div className="flex items-end gap-2">
+        <div className="flex items-end justify-end gap-1 @max-[224px]:flex-wrap">
           <Textarea
             aria-label={"새 " + label}
             value={draft}
@@ -578,16 +580,18 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             }}
             rows={1}
             placeholder="메모 작성 (Ctrl+Enter)"
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            title="메모 등록 (Ctrl+Enter)"
             disabled={posting || uniq == null}
-            className="max-h-20 min-h-9 flex-1 field-sizing-content text-table"
+            className="mr-1 max-h-20 min-h-9 min-w-0 flex-1 field-sizing-content text-table @max-[224px]:mr-0 @max-[224px]:flex-none"
           />
           {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting}
             title={important ? "중요 메모로 등록 · 누르면 해제" : "중요 메모로 등록"} aria-label="중요 메모로 등록" aria-pressed={important}
             onClick={() => update({ text: draft, important: !important })}>
             <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}
-          <Button type="submit" size="sm" className="mb-1" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
-            {posting ? <Loader2 className="animate-spin" /> : <Send />} 등록
+          <Button type="submit" size="sm" className="mb-1 w-7 px-0 has-[>svg]:px-0 @[320px]:w-auto @[320px]:has-[>svg]:px-2" aria-label="메모 등록" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
+            {posting ? <Loader2 className="animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
           </Button>
         </div>
         {postError && <p role="alert" className="mt-1 max-h-12 overflow-auto text-caption text-destructive">{postError}</p>}
@@ -682,10 +686,10 @@ export function DetailPanel({
           <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
-              <div className="flex flex-wrap items-center gap-2 px-4 pt-1 pb-3 empty:hidden">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 empty:hidden">
                 {BADGES.map((k) =>
                   isEmpty(grid, row, k) ? null : (
-                    <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
+                    <span key={k} className={cn("inline-flex min-w-0 items-center gap-1 text-label", k === "ship_unable_reason" && "text-muted-foreground [overflow-wrap:anywhere]")} title={grid.fieldColumn(k).title}>
                       <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
                     </span>
                   ),

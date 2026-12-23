@@ -43,7 +43,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
     group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-label font-medium text-muted-foreground">{title}</p>
+      {(rows.length !== 1 || rows[0].label !== title) && <p className="text-label font-medium text-muted-foreground">{title}</p>}
       {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
         <ListButton
@@ -56,7 +56,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
           className="-mx-2 h-8 py-0 has-[>svg]:px-2"
         >
           <I className="size-4 text-muted-foreground" />
-          <span className="flex-1">{r.label}</span>
+          <span className="min-w-0 flex-1 truncate" title={r.label}>{r.label}</span>
           <ChevronRight className="size-4 text-muted-foreground" />
         </ListButton>
       ))}
@@ -86,88 +86,90 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={12} className={cn(
-        "max-h-[min(85vh,var(--radix-popover-content-available-height))] max-w-[95vw] overflow-y-auto overscroll-contain p-0 text-table text-foreground",
-        layoutSettings ? "w-96" : "w-80",
+        "@container max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-0 text-table text-foreground",
+        layoutSettings ? "w-[680px]" : "w-80",
       )} {...popoverStop}>
-        <div className="sticky top-0 z-20 flex h-10 items-center justify-between bg-popover px-4">
+        <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-popover pr-2 pl-4">
           <p className="panel-heading">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
             {layoutSettings ? "강조·배지 초기화" : "기본값"}
           </Button>
         </div>
-        <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
+        <div className={cn("grid items-start gap-4 px-4 pb-4", layoutSettings && "@[620px]:grid-cols-[1fr_296px]")}>
           {layoutSettings}
-          {!layoutSettings && columnSetting && (
-            <ErpToolRows title="노출 항목 · 표에 보일 열과 순서" icon={Columns3} groups={[columnSetting]} onDone={() => setOpen(false)} />
-          )}
-          {sortTools.length > 0 && (
-            <ErpToolRows title="데이터 정렬 · ERP가 목록을 불러오는 순서" icon={ArrowUpDown} groups={sortTools} onDone={() => setOpen(false)} />
-          )}
-          <section aria-label="강조 규칙" className="face-panel -mx-2 flex flex-col gap-3 rounded-lg bg-background px-2 py-3">
-            <p className="text-label text-muted-foreground">조건에 맞는 칸을 <Emphasis>빨간 칩</Emphasis>으로 강조합니다.</p>
-            <label className="flex items-center gap-2">
-              <Checkbox checked={s.qtyOn} onCheckedChange={(v) => setTableSettings({ qtyOn: v === true })} />
-              <span>주문수량이</span>
-              <Input
-                type="number"
-                min={0}
-                value={s.qtyOver}
-                disabled={!s.qtyOn}
-                onChange={(e) => setTableSettings({ qtyOver: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-                className="h-7 w-14 px-2 text-center tabular-nums"
-                aria-label="이 수량보다 많으면 강조"
-              />
-              <span>개보다 많으면</span>
-            </label>
-
-            <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-4">
+            {!layoutSettings && columnSetting && (
+              <ErpToolRows title="노출 항목" icon={Columns3} groups={[columnSetting]} onDone={() => setOpen(false)} />
+            )}
+            {sortTools.length > 0 && (
+              <ErpToolRows title="데이터 정렬" icon={ArrowUpDown} groups={sortTools} onDone={() => setOpen(false)} />
+            )}
+            <section aria-label="강조 규칙" className="face-panel flex flex-col gap-3 rounded-lg bg-background p-3">
+              <p className="flex items-center justify-between gap-2 font-semibold">강조 규칙 <Emphasis>빨간 칩</Emphasis></p>
               <label className="flex items-center gap-2">
-                <Checkbox checked={s.shipOn} onCheckedChange={(v) => setTableSettings({ shipOn: v === true })} />
-                <span>배송방법이 다음 중 하나면</span>
+                <Checkbox checked={s.qtyOn} onCheckedChange={(v) => setTableSettings({ qtyOn: v === true })} />
+                <span>주문수량</span>
+                <Input
+                  type="number"
+                  min={0}
+                  value={s.qtyOver}
+                  disabled={!s.qtyOn}
+                  onChange={(e) => setTableSettings({ qtyOver: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                  className="h-7 w-14 px-2 text-center tabular-nums"
+                  aria-label="이 수량보다 많으면 강조"
+                />
+                <span>개 초과</span>
               </label>
-              <div className={cn("ml-6 flex flex-wrap items-center gap-1", !s.shipOn && "pointer-events-none opacity-50")}>
-                {s.shipMethods.map((m) => (
-                  <span key={m} className="inline-flex h-6 items-center gap-1 rounded bg-field pr-1 pl-2 text-label">
-                    {m}
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
+
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center gap-2">
+                  <Checkbox checked={s.shipOn} onCheckedChange={(v) => setTableSettings({ shipOn: v === true })} />
+                  <span>배송방법</span>
+                </label>
+                <div className={cn("ml-6 flex flex-wrap items-center gap-1", !s.shipOn && "pointer-events-none opacity-50")}>
+                  {s.shipMethods.map((m) => (
+                    <span key={m} className="inline-flex h-6 max-w-full items-center gap-1 rounded bg-card pr-1 pl-2 text-label">
+                      <span className="truncate" title={m}>{m}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        disabled={!s.shipOn}
+                        aria-label={`${m} 빼기`}
+                        className="size-5 rounded text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
+                        onClick={() => setTableSettings({ shipMethods: s.shipMethods.filter((x) => x !== m) })}
+                      >
+                        <X className="size-3" />
+                      </Button>
+                    </span>
+                  ))}
+                  <span className="inline-flex items-center gap-1">
+                    <Input
                       disabled={!s.shipOn}
-                      aria-label={`${m} 빼기`}
-                      className="size-5 rounded text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
-                      onClick={() => setTableSettings({ shipMethods: s.shipMethods.filter((x) => x !== m) })}
-                    >
-                      <X className="size-3" />
+                      value={draft}
+                      placeholder="추가"
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          addMethod()
+                        }
+                      }}
+                      className="h-6 w-20 px-2 text-label disabled:opacity-100"
+                      aria-label="강조할 배송방법 추가"
+                    />
+                    <Button variant="ghost" size="icon-xs" aria-label="추가" onClick={addMethod} disabled={!s.shipOn || !draft.trim()} className={cn(!s.shipOn && "disabled:opacity-100")}>
+                      <Plus />
                     </Button>
                   </span>
-                ))}
-                <span className="inline-flex items-center gap-1">
-                  <Input
-                    disabled={!s.shipOn}
-                    value={draft}
-                    placeholder="추가"
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                        e.preventDefault()
-                        addMethod()
-                      }
-                    }}
-                    className="h-6 w-20 px-2 text-label disabled:opacity-100"
-                    aria-label="강조할 배송방법 추가"
-                  />
-                  <Button variant="ghost" size="icon-xs" aria-label="추가" onClick={addMethod} disabled={!s.shipOn || !draft.trim()} className={cn(!s.shipOn && "disabled:opacity-100")}>
-                    <Plus />
-                  </Button>
-                </span>
+                </div>
               </div>
-            </div>
-          </section>
-          <label className="flex items-center gap-2">
-            <Checkbox checked={s.badgeImgOn} onCheckedChange={(v) => setTableSettings({ badgeImgOn: v === true })} />
-            <span>상품명 앞 배송 배지 그림 보이기</span>
-          </label>
-          <p className="-mt-3 ml-6 text-label text-muted-foreground">슈팅배송·오늘출발처럼 쇼핑몰이 붙인 그림</p>
+            </section>
+            <label className="flex items-center gap-2">
+              <Checkbox checked={s.badgeImgOn} onCheckedChange={(v) => setTableSettings({ badgeImgOn: v === true })} />
+              <span>상품명 앞에 배송 배지 표시</span>
+            </label>
+            <p className="-mt-3 ml-6 text-label text-muted-foreground">슈팅배송, 오늘출발 등</p>
+          </div>
         </div>
       </PopoverContent>
     </Popover>

@@ -207,7 +207,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         "group/head sticky top-0 z-20 h-(--table-head-height) bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
         "before:absolute before:inset-0 before:-z-10 before:bg-table-head first:before:rounded-l-md last:before:rounded-r-md",
         pinned && "z-30",
-        (isSelect || isBundle || isMemo) && "px-1",
+        isSelect && "px-1",
+        (isBundle || isMemo) && "px-0",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",

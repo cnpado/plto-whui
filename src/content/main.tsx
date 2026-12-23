@@ -312,6 +312,7 @@ function Workspace({
       <ResizableHandle />
       <ResizablePanel
         id="detail"
+        groupResizeBehavior="preserve-pixel-size"
         panelRef={detailRef}
         defaultSize={380}
         minSize={320}
@@ -718,7 +719,7 @@ function Frame() {
   if (!f && !hidden.length) return null
   const tables = f?.grid ? [...hidden, f] : hidden
   const dispatch = account && f?.state === dispatchSource && !f.original && account === workTabKey()
-  const panel = cn("mx-2", f?.original ? "mb-2" : "mb-2 min-h-0 flex-1 overflow-hidden")
+  const panel = cn("mx-4", f?.original ? "mb-2" : "mb-2 min-h-0 flex-1 overflow-hidden")
   return (
     <div className="flex h-full flex-col bg-background">
       {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>

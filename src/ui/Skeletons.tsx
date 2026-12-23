@@ -22,7 +22,7 @@ function Ctl({ w, className }: { w?: number; className?: string }) {
 export function HeaderSkeleton({ title, statuses = false }: { title: string; statuses?: boolean }) {
   return (
     <div className="bg-background text-foreground" aria-busy="true">
-      <div className="flex h-12 items-center justify-between gap-4 px-5">
+      <div className="flex h-12 items-center justify-between gap-4 px-4 [@media(height<800px)]:h-10">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
@@ -34,29 +34,25 @@ export function HeaderSkeleton({ title, statuses = false }: { title: string; sta
           <Ctl w={76} />
         </div>
       </div>
-      <div className="mt-1 flex items-center gap-2 px-5">
-        <Ctl w={72} />
-        <Ctl w={96} />
+      <div className="mt-1 flex items-center gap-2 px-4">
+        <Ctl w={168} />
         <Ctl className="flex-1" />
         <Ctl w={96} />
       </div>
-      <div className="mt-2 flex items-center justify-between gap-3 px-5">
+      <div className="mt-2 flex items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-2">
-          <Ctl w={111} />
-          <Ctl w={222} />
-          {Array.from({ length: 7 }, (_, i) => (
-            <Bar key={i} w={40} className="h-7 rounded-md" />
-          ))}
+          <Ctl w={332} />
+          <Ctl w={360} />
         </div>
         <div className="flex items-center gap-1">
-          <Ctl w={90} />
-          <Ctl w={105} />
+          <Ctl w={96} />
+          <Ctl w={112} />
         </div>
       </div>
       <div className={statuses ? "h-1" : "h-3"} />
       {/* 검색 조건 아래는 상태 줄(PageHeader와 같게). 작업 화면에는 없다. */}
       {statuses && (
-        <div className="my-3 flex items-center gap-1 px-5 [@media(height<800px)]:my-1">
+        <div className="my-3 flex items-center gap-1 px-4 [@media(height<800px)]:my-1">
           {Array.from({ length: 6 }, (_, i) => <Bar key={i} w={72} className="h-7 rounded-full" />)}
         </div>
       )}
@@ -74,7 +70,7 @@ export function TypeTabsSkeleton() {
 }
 
 /** 열마다 다른 폭(실제 표처럼 보이게). */
-const COLS = [64, 40, 120, 88, 88, 110, 72, 220, 120, 56, 160]
+const COLS = [64, 40, 120, 88, 88, 112, 72, 220, 120, 56, 160]
 
 /** 표 본문 행 자리표시(행 높이 36px, 실제 표와 같음). */
 export function SkeletonRows({ count = 24 }: { count?: number }) {
@@ -84,7 +80,7 @@ export function SkeletonRows({ count = 24 }: { count?: number }) {
         <div key={i} className="flex h-9 items-center gap-6 border-b border-table-line px-3">
           <Bar w={16} />
           {COLS.map((w, j) => (
-            <Bar key={j} w={Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10))} />
+            <Bar key={j} w={4 * Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10) / 4)} />
           ))}
         </div>
       ))}
@@ -96,14 +92,14 @@ export function SkeletonRows({ count = 24 }: { count?: number }) {
 export function TableSkeleton() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
-      <div className="flex h-11 shrink-0 items-center justify-between px-3">
+      <div className="flex h-11 shrink-0 items-center justify-between">
         <Bar w={160} />
         <Bar w={120} />
       </div>
       <div className="flex h-9 shrink-0 items-center gap-6 rounded-md bg-muted px-3">
-        <Bar w={16} />
+        <Bar w={16} className="bg-field-hover" />
         {COLS.map((w, j) => (
-          <Bar key={j} w={Math.round(w * 0.6)} />
+          <Bar key={j} className="bg-field-hover" w={4 * Math.round(w * 0.6 / 4)} />
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
@@ -123,8 +119,8 @@ export function WorkspaceSkeleton({ detail }: { detail: boolean }) {
         <TableSkeleton />
       </ResizablePanel>
       <ResizableHandle disabled />
-      <ResizablePanel id="detail" defaultSize={380} minSize={320} maxSize={720} collapsible collapsedSize={0}>
-        <div className="flex h-full flex-col gap-3 rounded-lg bg-panel p-4">
+      <ResizablePanel id="detail" groupResizeBehavior="preserve-pixel-size" defaultSize={380} minSize={320} maxSize={720} collapsible collapsedSize={0}>
+        <div className="flex h-full flex-col gap-3 rounded-lg face-panel bg-background p-4">
           <Bar w={120} className="h-5" />
           <div className="flex gap-3">
             <Bar w={48} className="h-12 rounded-md" />

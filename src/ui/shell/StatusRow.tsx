@@ -21,7 +21,7 @@ export function StatusRow({ label, options, multiple }: { label: string; options
   return (
     <div role="group" aria-label={multiple ? `${label}, 여러 개 선택 가능` : label}
       title={multiple ? "여러 개를 함께 고를 수 있습니다." : undefined}
-      className="my-3 flex flex-wrap items-center gap-1 px-5 [@media(height<800px)]:my-1">
+      className="my-3 flex flex-wrap items-center gap-1 px-4 [@media(height<800px)]:my-1">
       {shown.map((o) => {
         const counted = o.count != null && o.count !== ""
         const empty = counted && countOf(o.count) === 0

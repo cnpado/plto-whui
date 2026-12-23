@@ -23,11 +23,11 @@ function ResizableHandle({ className, ...props }: ResizablePrimitive.SeparatorPr
       className={cn(
         // 가로로 나눈 묶음: 세로선(aria-orientation=vertical) / 세로로 나눈 묶음: 가로선
         "relative z-10 shrink-0 bg-transparent outline-none",
-        "aria-[orientation=vertical]:w-px aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full",
+        "aria-[orientation=vertical]:w-2 aria-[orientation=horizontal]:h-2 aria-[orientation=horizontal]:w-full",
         // 올리거나 끌 때 보이는 8px 면(끄는 자리 넓이는 라이브러리가 정한다: 마우스 10px)
         "after:absolute after:rounded-full after:transition-colors after:content-['']",
-        "aria-[orientation=vertical]:after:inset-y-0 aria-[orientation=vertical]:after:-left-1 aria-[orientation=vertical]:after:w-2",
-        "aria-[orientation=horizontal]:after:inset-x-0 aria-[orientation=horizontal]:after:-top-1 aria-[orientation=horizontal]:after:h-2",
+        "aria-[orientation=vertical]:after:inset-y-0 aria-[orientation=vertical]:after:left-0 aria-[orientation=vertical]:after:w-2",
+        "aria-[orientation=horizontal]:after:inset-x-0 aria-[orientation=horizontal]:after:top-0 aria-[orientation=horizontal]:after:h-2",
         "data-[separator=hover]:after:bg-field-hover data-[separator=active]:after:bg-brand/30 data-[separator=focus]:after:bg-brand/30",
         className,
       )}

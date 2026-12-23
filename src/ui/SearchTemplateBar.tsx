@@ -23,7 +23,7 @@ export function SearchTemplateBar<G extends TemplateGroup>({
     </Button>
   }
   const saved = new Set(active?.templates.map(t=>t.id))
-  return <div role="group" aria-label="검색 템플릿" className="my-3 flex flex-wrap items-start gap-2 px-5 [@media(height<800px)]:my-1">
+  return <div role="group" aria-label="검색 템플릿" className="my-3 flex flex-wrap items-start gap-2 px-4 [@media(height<800px)]:my-1">
     <div className="flex min-h-8 items-center gap-2">
       <Bookmark className="size-4 text-muted-foreground" aria-hidden/>
       {active ? <SimpleSelect aria-label="검색 템플릿 그룹" className="max-w-48" value={active.id}
