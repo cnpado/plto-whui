@@ -132,7 +132,7 @@ export function ProductSheet(props: Props) {
     </div>}
     <dialog ref={dialog} aria-label="상품 정보 저장" onCancel={e => { if (busy.current) e.preventDefault() }}
       onClose={() => setOpen(false)}
-      className="m-auto max-h-[85vh] w-[580px] rounded-xl border bg-background p-5 text-foreground shadow-elev-3 backdrop:bg-overlay">
+      className="m-auto max-h-[85vh] w-[580px] rounded-lg border bg-background p-5 text-foreground shadow-elev-3 backdrop:bg-overlay">
       {open && groups.length > 0 && <>
         <h2 className="text-title font-semibold">상품 정보 저장</h2>
         <p className="mt-2 text-muted-foreground">{grid.skuProduct

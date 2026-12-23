@@ -1,7 +1,8 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄(+ 상태 칸) / 구분선 / 유형 탭 · 처리 버튼.
- * 주문·판매·상품·문의 상태는 모든 화면에서 날짜 줄의 같은 상태 칸(StatusField)으로 고른다.
- * 구분선 아래 탭은 화면의 최상위 묶음(상품·작업·문의 유형)만 쓴다.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄.
+ * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 구분선 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
+ * 유형 탭(상품·작업·문의 유형)은 머리말이 아니라 표 카드 안의 맨 윗줄에 둔다(TypeTabs).
+ * 통합 출고 관리(statuses를 넘기는 화면)는 구분선 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
@@ -11,9 +12,11 @@ import type { DateRange } from "react-day-picker"
 
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
-import { cn, formatCount } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
+import { StatusRow } from "./StatusRow"
+import { TypeTabs } from "./TypeTabs"
 import type { ToneKey } from "@/ui/tone"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -33,9 +36,11 @@ const MATCH_TYPES: Option[] = [
   { label: "완전일치", value: "exact" },
 ]
 
-export function PageHeader({ search, title, total, children, statuses, onReset }: {
+export function PageHeader({ search, title, total, children, statuses, onReset, typeTabs = true }: {
   search: ErpSearch; title: string; total?: number; children?: React.ReactNode
   statuses?: StatusOption[]; onReset?: () => void
+  /** 고정 틀은 유형 탭을 표 카드 안에 그리므로 false로 준다. */
+  typeTabs?: boolean
 }) {
   useSyncExternalStore(search.subscribe, search.getVersion)
   const s = search.snapshot()
@@ -85,13 +90,10 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
   const actions = s.actions.length ? [...s.actions.slice(1), s.actions[0]] : []
   const online = search.isOnlineProductList
   const typeLabel = search.typeTabLabel
-  const tabs = typeLabel ? s.tabs : []
-  const activeState = tabs.find((t) => t.active)?.label ?? ""
   // 행 선택이 꼭 필요한 처리 버튼은 머리말에서 빼고 선택 처리 메뉴(도구 줄 「선택한 n건 처리」·우클릭)에만 둔다.
   // 처리 버튼(출고지시·발주서 발송…)은 머리말에 두지 않고 표 도구 줄(TableToolbar)에 둔다.
-  const hasStatusRow = tabs.length > 0
 
-  // 상태 칸: 화면마다 이름만 다르고 같은 칸이다. 판매 상태만 여럿을 고른다.
+  // 상태: 화면마다 이름만 다르고 같은 모양이다. 판매 상태만 여럿을 고른다.
   const view = search.view.getAttribute("ui-view")
   const inquiry = search.inquiryStatus
   const statusLabel = online ? "판매 상태" : typeLabel ? null : view === "main.prod_product_list" ? "상품 상태" : "주문 상태"
@@ -122,9 +124,8 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
           select: () => search.setInquiryStatus(o.value),
         }))
       : [])
-  const statusField = statusOptions.length > 0 && (
-    <StatusField label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />
-  )
+  const hasStatus = !statuses && statusOptions.length > 0
+  const statusField = statuses && <StatusField label="주문 상태" options={statuses} />
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
   const overseas = !typeLabel && s.tabs.find((t) => t.active && /해외/.test(t.label))
@@ -136,7 +137,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
   return (
     <div className="border-b bg-background text-foreground">
       {/* 1. 제목 줄 */}
-      <div className="flex h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:h-10">
+      <div className="flex min-h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:min-h-10">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
@@ -146,7 +147,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
             {(total ?? s.total) != null && <span className="text-title font-semibold text-brand tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {actions.map((a, i) => (
             <ActionButton key={a.label} action={a} primary={i === actions.length - 1} />
           ))}
@@ -194,40 +195,13 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
         </div>
       </div>
 
-      <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
+      {/* 아래에 놓을 줄이 없으면 머리말 아래 테두리와 겹쳐 보이지 않게 선은 그리지 않는다. */}
+      <div className={cn("mt-4 h-px [@media(height<800px)]:mt-1", (hasStatus || typeTabs || children) && "bg-border")} />
 
       {children}
-      {/* 상품 유형 탭 */}
-      {hasStatusRow ? (
-        <div className="my-3 flex flex-wrap items-center justify-between gap-4 px-5 [@media(height<800px)]:my-1">
-          <div className="min-w-0">
-            {tabs.length > 0 && (
-              <ToggleGroup
-                type="single"
-                aria-label={typeLabel ?? ""}
-                className="h-auto min-h-8 max-w-full flex-wrap"
-                value={activeState}
-                onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
-              >
-                {tabs.map((t) => (
-                  <ToggleGroupItem key={t.label} value={t.label}>
-                    {t.label}
-                    <span
-                      className={cn(
-                        "font-medium tabular-nums",
-                        // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-                        /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
-                      )}
-                    >
-                      {formatCount(t.count)}
-                    </span>
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-          </div>
-        </div>
-      ) : null}
+      {/* 4. 상태 줄: 모든 화면에서 같은 자리, 왼쪽부터 */}
+      {hasStatus && <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />}
+      {typeTabs && <TypeTabs search={search} className={cn("px-2", hasStatus && "border-t")} />}
     </div>
   )
 }

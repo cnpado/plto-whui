@@ -33,7 +33,7 @@ export interface MirrorButton {
 
 export const PRODUCT_STATES = new Set(["main.online_product_list", "main.prod_product_list"])
 
-/** 머리말 구분선 아래에 최상위 유형 탭이 있는 화면과 그 탭 이름. 다른 화면은 구분선 아래 줄이 없다. */
+/** 표 카드 안 맨 윗줄에 유형 탭(라인 탭)이 있는 화면과 그 탭 이름. */
 export const TYPE_TAB_STATES: Record<string, string> = {
   "main.online_product_list": "상품 유형",
   "main.work": "작업 유형",

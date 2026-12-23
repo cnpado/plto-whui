@@ -1,16 +1,21 @@
 // 빌드: Tailwind(CSS) → rem을 px로 바꾸고 @property 분리 → esbuild로 content.js 한 파일에 묶기 → dist/
+// 작업 폴더를 그대로 빌드한다. 크롬이 불러오는 dist/는 publish-dist.mjs가 커밋 기준으로 맞춘다.
+// --check: 빌드되는지만 확인하고 dist/는 바꾸지 않는다(npm run build:check).
 import { execFileSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
+import { syncDir } from "./sync-dir.mjs"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
-const out = join(root, "dist")
-const tmp = join(root, "node_modules", ".cache", "whui")
-rmSync(out, { recursive: true, force: true })
-mkdirSync(out, { recursive: true })
-mkdirSync(tmp, { recursive: true })
+const check = process.argv.includes("--check")
+// 임시 폴더에 모두 만든 뒤 dist/로 옮긴다. 도중에 실패해도 dist/는 불러올 수 있는 상태로 남는다.
+const tmp = mkdtempSync(join(tmpdir(), "whui-build-"))
+process.on("exit", () => rmSync(tmp, { recursive: true, force: true }))
+const out = join(tmp, "dist")
+mkdirSync(out)
 
 // 1) Tailwind
 const cssOut = join(tmp, "app.css")
@@ -101,4 +106,5 @@ if (process.argv.includes("--products-demo")) {
 <style>${fontCss.replace(/chrome-extension:\/\/[^)]+\/fonts\/([^)]+)/g, (_,file)=>"data:font/woff2;base64,"+readFileSync(join(fontOut,file)).toString("base64"))}${properties.join("")}body{margin:0;font:14px 'Asta Sans Variable','Malgun Gothic',sans-serif}main{display:block;margin:24px auto;width:calc(100% - 48px);max-width:1500px;height:calc(100vh - 48px)}</style>
 <style id="app-css">${css}</style><main></main><script>${demo.outputFiles[0].text.replaceAll("</script","<\\/script")}</script></html>`)
 }
-console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → dist/`)
+if (!check) syncDir(out, join(root, "dist"))
+console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → ${check ? "확인만 함" : "dist/"}`)

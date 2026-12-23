@@ -46,6 +46,7 @@ import { workTabKey, activeView, openErpTab, currentState, hasErpView, menuLinkF
 import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { UpdateDialog } from "@/ui/UpdateDialog"
 import { PageHeader } from "@/ui/shell/PageHeader"
+import { TypeTabs } from "@/ui/shell/TypeTabs"
 import { Dispatch } from "@/ui/Dispatch"
 import { dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "@/ui/dispatch-mode"
 import type { DispatchGrid } from "@/bridge/dispatch"
@@ -54,8 +55,10 @@ import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
+import { syncConnectedTables } from "./connected-tables"
+import { syncNativeTables } from "./native-tables"
 import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
-import { HeaderSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
+import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag } from "@/lib/diag"
 import { logFallback, logReturn, noteScreen, startFallbackLog } from "@/lib/fallback-log"
 import { useFallbackPrompt } from "@/ui/FallbackReason"
@@ -116,6 +119,8 @@ function ensureGlobalStyle() {
   position: fixed !important; left: -100000px !important; top: 0 !important;
   width: 1200px !important; visibility: hidden !important; pointer-events: none !important;
 }
+/* 곧 공용 표로 바뀔 그리드. 자리는 두고 원본이 먼저 보이지 않게 한다(content/connected-tables). */
+[data-whui-grid="wait"] { visibility: hidden !important; }
 ${shellCss()}
 ${panelCss}`
   document.head.appendChild(style)
@@ -713,21 +718,26 @@ function Frame() {
   if (!f && !hidden.length) return null
   const tables = f?.grid ? [...hidden, f] : hidden
   const dispatch = account && f?.state === dispatchSource && !f.original && account === workTabKey()
-  const panel = cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? "mb-2" : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")
+  const panel = cn("mx-5 mt-3 [@media(height<800px)]:mt-1", f?.original ? cn("mb-2", f.state in TYPE_TAB_STATES && "overflow-hidden rounded-lg border bg-background") : "mb-3 min-h-0 flex-1 overflow-hidden rounded-lg border bg-background")
   return (
     <div className="flex h-full flex-col bg-canvas">
       {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>
         {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
-      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} tabs={f.state in TYPE_TAB_STATES} />)}
+      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={!dispatch && f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
-        {tables.map(item => (
-          <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>
-            <div className="h-full" data-workspace={item.gridKey}>
-              <CachedApp grid={item.grid!} frameSearch={item.search} />
-            </div>
-          </Activity>
-        ))}
-        {f && !f.grid && <WorkspaceSkeleton detail={!PRODUCT_STATES.has(f.state)} />}
+        <div className="flex h-full flex-col">
+          {f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} className="border-b" /> : <TypeTabsSkeleton />)}
+          <div className="min-h-0 flex-1">
+            {tables.map(item => (
+              <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>
+                <div className="h-full" data-workspace={item.gridKey}>
+                  <CachedApp grid={item.grid!} frameSearch={item.search} />
+                </div>
+              </Activity>
+            ))}
+            {f && !f.grid && <WorkspaceSkeleton detail={!PRODUCT_STATES.has(f.state)} />}
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -1139,8 +1149,12 @@ function scheduleEvaluate(now = false) {
     }
     try {
       const enabled = html.getAttribute("data-whui-shell") === "on"
-      if (enabled) labelWorkModals()
+      if (enabled) {
+        labelWorkModals()
+        syncNativeTables()
+      }
       syncDetailDialogs(enabled, shadowParts)
+      syncConnectedTables(enabled, shadowParts)
     } catch (e) {
       diag(`상세 창 연결 오류 ${String(e)}`)
     }
@@ -1192,6 +1206,15 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
       cloakNewViews()
     } catch {
       uncloakAll()
+    }
+    // 이 콜백은 그리기 전에 돈다. 표는 여기서 바로 맞춰 원본 모양이 먼저 보이지 않게 한다.
+    if (html.getAttribute("data-whui-shell") === "on" && records.some((r) => r.addedNodes.length)) {
+      try {
+        syncNativeTables()
+        syncConnectedTables(true, shadowParts)
+      } catch (e) {
+        diag(`표 연결 오류 ${String(e)}`)
+      }
     }
     scheduleEvaluate()
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })

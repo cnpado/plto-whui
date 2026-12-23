@@ -27,6 +27,7 @@ ERP 위쪽 헤더, 왼쪽 메뉴, 크롬 탭 줄, 맨 위 띠 배너(`.top-banne
 - **업무 탭 더보기**에서 고정·일반 탭을 찾아 이동하거나 일반 탭을 모두 닫을 수 있습니다. 탭 닫기는 ERP 내부 탭을 닫지 않습니다. 숨긴 탭 줄은 왼쪽 메뉴의 「업무 탭 표시」로 복원합니다. 고정 순서와 표시 여부는 이 브라우저의 localStorage에 업체·사용자별로 저장합니다. 계정 식별이나 저장이 불가능하면 일시적으로만 유지합니다.
 - **왼쪽 레일**: 주문·문의·재고·상품·통계·정산, 아래쪽에 작업·로그·설정·결제. ERP 왼쪽 메뉴(`.a-sidebar .a-sidebar-ul`)에서 읽으므로 권한·솔루션에 따라 ERP가 숨긴 항목은 빠집니다. 지금 화면이 속한 묶음이 검게 표시됩니다.
 - **☰ 메뉴(드로어)**: 레일 항목이나 머리말의 ☰을 누르면 그 묶음의 하위 메뉴가 열립니다(Esc·바깥 클릭으로 닫힘). 항목을 누르면 ERP 원래 링크가 실행됩니다(탭 열기·이동). 아래쪽에 홈으로·공지사항·화면 잠금·로그아웃(숨긴 ERP 헤더 버튼을 누름)과 「원래 ERP 화면으로 보기」가 있습니다.
+- **바로가기**(퀵등록·퀵수집·판매자센터)는 업무 탭 줄 오른쪽에 한 상자로, 패널을 여닫는 **메모**는 그 오른쪽 끝에 따로 있습니다. 퀵등록·퀵수집은 ERP 위쪽 헤더의 원래 버튼을 누르며, ERP가 숨긴 계정에서는 보이지 않습니다. 퀵수집은 **F10**으로도 실행합니다. 작업 창이나 확인 팝업이 떠 있으면 단축키는 동작하지 않습니다.
 - **화면 머리말**: 공용 검색바(`<left-content id="*_searchbar">`)가 있는 화면이면 어디서나 붙습니다. 제목·전체 건수, ERP 오른쪽 위 동작 버튼(주문수집·직접입력·주문 동기화 등), 검색어 줄(항목·부분/완전일치·검색어), 날짜 줄(날짜 종류·기간·오늘~전체 프리셋), 상세검색·조건 초기화, 상태 탭(전체·신규주문…, 보류 건수는 노란색), 화면별 도구 버튼.
   - ERP 검색 폼(`searchForm`)을 직접 바꾸고 `searchDo()`를 부릅니다. 프리셋·날짜 선택·날짜 종류 변경은 바로 검색합니다(ERP는 날짜만 바꿈).
   - 「상세검색」은 숨긴 ERP 검색바를 오른쪽 위 겹침 창으로 띄웁니다. 머리말과 겹치는 칸은 숨깁니다.
@@ -229,6 +230,8 @@ npm run build
 
 `chrome://extensions` → 개발자 모드 → **압축해제된 확장 프로그램을 로드합니다** → `dist` 폴더를 고릅니다. 플토 탭을 새로고침합니다. Chrome 116 이상이 필요합니다.
 
+`npm run build`는 작업 폴더가 아니라 최신 커밋을 빌드합니다. `node scripts/branch-policy.mjs install`로 훅을 설치하면 `dev`에 커밋할 때마다 `dist`가 자동으로 갱신됩니다. 커밋 전 내용이 빌드되는지는 `npm run build:check`로 확인합니다(`dist`는 바뀌지 않음).
+
 이전 확장(플토 가독성)은 끄고 쓰세요. 같은 그리드를 건드립니다.
 
 ## 배포 (PR로)
@@ -259,6 +262,7 @@ src/ui/shell/PageHeader.tsx 화면 머리말(검색·날짜·상태 탭)
 src/components/ui/        shadcn/ui (table, button, checkbox, badge, context-menu, dropdown-menu)
 src/styles/app.css        Tailwind v4 + 디자인 토큰(:host)
 scripts/build.mjs         Tailwind → rem→px 변환·@property 분리 → esbuild → dist/ (+ Asta Sans fonts/)
+scripts/publish-dist.mjs  최신 커밋을 임시 폴더에 꺼내 빌드하고 dist/를 맞춤(npm run build, dev 훅)
 scripts/lint-tokens.mjs   화면 코드가 디자인 토큰만 쓰는지 검사
 scripts/release.mjs       배포(Actions가 실행: 버전 정하기 → 빌드 → GitHub 릴리스), scripts/deploy/ 각 PC 설치·업데이트 스크립트
 .github/workflows/        check.yml(PR 검사), release.yml(main에 합치면 배포)

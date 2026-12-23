@@ -39,7 +39,7 @@ Chrome 확장(background.js, 1분마다)
 
 ## 업데이트 배포 (매번)
 
-1. 기본 프로젝트 폴더의 `dev`에서 작업 단위로 검증하고 커밋합니다. `npm run build`로 기존 `dist`를 갱신해 ASIDE에서 확인합니다.
+1. 기본 프로젝트 폴더의 `dev`에서 작업 단위로 검증하고 커밋합니다. 커밋하면 훅이 `dist`를 그 커밋으로 다시 빌드하므로, 확장 프로그램을 새로고침해 ASIDE에서 확인합니다. 어긋났으면 `npm run build`로 맞춥니다.
 2. 배포 요청이 오면 `origin/main...dev`의 변경 사항과 업데이트 안내를 검토합니다. `git push -u origin dev` 후 `dev`에서 `main`으로 배포 PR 하나를 열거나 기존 PR을 갱신합니다.
 3. `gh pr view dev --json headRefOid --jq .headRefOid`가 `git rev-parse dev`와 일치하는지 확인합니다. 해당 커밋의 **check**가 통과하고 사용자가 병합을 요청하면 병합합니다. **Release**가 새 릴리스를 만들고 각 PC에 업데이트 알림이 표시됩니다.
 4. 병합 후에도 `dev`를 유지합니다. `git fetch origin --prune` 후 `dev`에서 `git merge origin/main`으로 배포 기준을 반영합니다.

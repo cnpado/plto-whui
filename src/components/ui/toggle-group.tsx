@@ -5,12 +5,15 @@ import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 /*
- * 하나를 고르는 묶음: field 면 위에 고른 칸만 흰 면 + 선 (기간 프리셋, 상태 탭). 입력 계열.
+ * 하나를 고르는 묶음.
+ * segmented: field 면 위에 고른 칸만 흰 면 + 선(기간 프리셋). 입력 계열.
+ * line: 표의 맨 윗줄에 놓는 라인 탭(유형 탭). 고른 탭만 진한 글자 + 밑줄이고, 고를 때 폭이 바뀌지 않게 굵기는 같다. 좁으면 줄을 바꾸지 않고 옆으로 민다.
  */
 const groupVariants = cva("inline-flex shrink-0 items-center", {
   variants: {
     variant: {
       segmented: "h-8 gap-1 rounded-md bg-field p-1",
+      line: "flex h-9 w-full overflow-x-auto [scrollbar-width:none]",
     },
   },
   defaultVariants: { variant: "segmented" },
@@ -26,6 +29,8 @@ const itemVariants = cva(
       variant: {
         segmented:
           "h-6 rounded-[5px] px-3 text-table font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-background data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border",
+        line:
+          "h-full border-b-2 border-transparent px-3 text-body font-semibold text-muted-foreground hover:text-foreground data-[state=on]:border-foreground data-[state=on]:text-foreground",
       },
     },
     defaultVariants: { variant: "segmented" },

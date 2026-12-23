@@ -33,7 +33,7 @@ const nativeButtons = new Map([
   ["src/components/ui/field-trigger.tsx#FieldTrigger", 1],
   ["src/components/ui/radio-item.tsx#RadioItem", 1],
   ["src/ui/HeaderFilter.tsx#FilterChip", 2],
-  ["src/ui/OrderTable.tsx#SortableHeader", 1],
+  ["src/ui/DataTable.tsx#SortableHeader", 1],
   ["src/ui/PanelHeader.tsx#PanelTabs", 1],
   ["src/ui/shell/Shell.tsx#RailButton", 1],
   ["src/ui/shell/WorkTabs.tsx#WorkTab", 1],

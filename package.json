@@ -5,7 +5,8 @@
   "version": "0.1.1",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/publish-dist.mjs",
+    "build:check": "node scripts/build.mjs --check",
     "changelog": "node scripts/changelog.mjs",
     "typecheck": "tsc --noEmit",
     "lint:tokens": "node scripts/lint-tokens.mjs",

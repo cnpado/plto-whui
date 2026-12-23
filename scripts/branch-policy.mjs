@@ -15,7 +15,12 @@ export function eligible(name,sha,remote,merged,protectedNames) {
     remote.get("origin/"+name)===sha && merged.has(name)
 }
 
+// dev에 커밋·병합·리베이스할 때마다 dist/를 그 커밋으로 맞춘다. 훅은 모든 worktree가 함께 쓰므로 dev에서만 실행한다.
+const publish='if [ "$(git symbolic-ref --short -q HEAD)" = dev ] && [ -f scripts/publish-dist.mjs ]; then\n  node scripts/publish-dist.mjs\nfi\n'
 const hooks={
+  "post-commit":'#!/bin/sh\n'+publish,
+  "post-merge":'#!/bin/sh\n'+publish,
+  "post-rewrite":'#!/bin/sh\n[ "$1" = rebase ] || exit 0\n'+publish,
   "pre-commit":'#!/bin/sh\nif [ "$(git symbolic-ref --short -q HEAD)" = main ]; then\n  echo "main 직접 커밋 금지" >&2\n  exit 1\nfi\n',
   "pre-push":'#!/bin/sh\nwhile read -r local_ref local_sha remote_ref remote_sha; do\n  if [ "$remote_ref" = refs/heads/main ]; then\n    echo "main 직접 푸시 금지" >&2\n    exit 1\n  fi\ndone\n'
 }

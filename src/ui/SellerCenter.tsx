@@ -15,7 +15,7 @@ function favorites(owner: string | null): string[] {
   return []
 }
 
-export function SellerCenter({ onOpen }: { onOpen: () => void }) {
+export function SellerCenter({ className, onOpen }: { className?: string; onOpen: () => void }) {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Seller[]>([])
   const [query, setQuery] = useState("")
@@ -52,7 +52,7 @@ export function SellerCenter({ onOpen }: { onOpen: () => void }) {
   })
   return <Popover open={open} onOpenChange={change}>
     <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" className="shrink-0 hover:bg-background data-[state=open]:bg-background">
+      <Button variant="ghost" size="sm" className={className}>
         <Store />판매자센터<ChevronDown />
       </Button>
     </PopoverTrigger>
