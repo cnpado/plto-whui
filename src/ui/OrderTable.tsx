@@ -206,16 +206,15 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        // 머리칸은 옅은 면 한 줄. 양 끝만 둥글고, 그 모서리에 아래 줄이 비치지 않게 흰 바탕 위에 면을 겹친다.
-        "group/head sticky top-0 z-20 h-(--table-head-height) bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
-        "before:absolute before:inset-0 before:-z-10 before:bg-table-head first:before:rounded-l-md last:before:rounded-r-md",
+        // 머리칸은 면 없이 아래 선 하나로 나눈다. 스크롤한 줄이 비치지 않게 바탕은 불투명하게 둔다.
+        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-border bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
         pinned && "z-30",
         isSelect && "px-1",
         (isBundle || isMemo) && "px-0",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-        isDragging && "z-40 text-brand before:bg-field-hover shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
+        isDragging && "z-40 bg-field-hover text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -1247,6 +1246,8 @@ export function OrderTable({
               const opened = hasLocal ? !collapsedGroups.has(bundle) : !!extra
               const partial = hasLocal && local.some(r => r.isSelected) && !local.every(r => r.isSelected)
               const cells = row.getVisibleCells()
+              // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
+              const current = (focus?.uid ?? activeUid) === erpRow.uid
               return (
                 <Fragment key={row.id}>
                 <TableRow
@@ -1258,9 +1259,14 @@ export function OrderTable({
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
                     "group/row cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
+                    // 지금 보고 있는 줄은 한 단계 더 짙게. 회색 칩(neutral-fill)은 짙은 면에 묻히지 않게 함께 올린다.
                     selected || erpRow.uid === revealOrder?.uid
-                      ? "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
-                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-hover)]",
+                      ? current
+                        ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-info-line)]"
+                        : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
+                      : current
+                      ? "[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
+                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)] data-hover:[--neutral-fill:var(--color-neutral)]",
                           striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
                   )}
                   style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}

@@ -40,8 +40,8 @@ ${blocks} { animation: whui-skel-pulse 1.4s ease-in-out infinite; }
 #${ID} .hr { height: 0; margin: 4px 0 0; }
 #${ID} .card { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; }
 #${ID} .tb { height: 44px; }
-#${ID} .th { height: 36px; padding: 0 12px; background: ${nativeColors.field}; border-radius: 8px; gap: 24px; }
-#${ID} .th .b { background: ${nativeColors.fieldHover}; }
+#${ID} .th { height: 36px; padding: 0 12px; border-bottom: 1px solid ${nativeColors.border}; gap: 24px; }
+#${ID} .tr .b { background: ${nativeColors.fieldHover}; }
 #${ID} .tr { height: 36px; margin-top: 4px; padding: 0 12px; border-radius: 8px; gap: 24px; }
 #${ID} .tr:nth-child(even) { background: ${nativeColors.rowStripe}; }
 `

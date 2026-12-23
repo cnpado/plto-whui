@@ -78,9 +78,9 @@ export function SkeletonRows({ count = 24 }: { count?: number }) {
     <div aria-busy="true" aria-label="불러오는 중">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="mt-1 flex h-9 items-center gap-6 rounded-md px-3 even:bg-row-stripe">
-          <Bar w={16} />
+          <Bar w={16} className="bg-field-hover" />
           {COLS.map((w, j) => (
-            <Bar key={j} w={4 * Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10) / 4)} />
+            <Bar key={j} className="bg-field-hover" w={4 * Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10) / 4)} />
           ))}
         </div>
       ))}
@@ -96,10 +96,10 @@ export function TableSkeleton() {
         <Bar w={160} />
         <Bar w={120} />
       </div>
-      <div className="flex h-9 shrink-0 items-center gap-6 rounded-md bg-muted px-3">
-        <Bar w={16} className="bg-field-hover" />
+      <div className="flex h-9 shrink-0 items-center gap-6 border-b px-3">
+        <Bar w={16} />
         {COLS.map((w, j) => (
-          <Bar key={j} className="bg-field-hover" w={4 * Math.round(w * 0.6 / 4)} />
+          <Bar key={j} w={4 * Math.round(w * 0.6 / 4)} />
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
