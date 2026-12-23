@@ -52,6 +52,9 @@ const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
 /** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
 const GROUP_GAP = TABLE.groupGap
+/** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 버튼 면은 희게, 마우스 올림과 칩은 더 짙게 바꾼다. */
+const ON_GRAY = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
+const ON_GRAY_HOVER = "data-hover:[--field:var(--color-background)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-neutral)] data-hover:[--neutral-fill:var(--color-neutral)]"
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
@@ -1259,15 +1262,15 @@ export function OrderTable({
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
                     "group/row cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
-                    // 지금 보고 있는 줄은 한 단계 더 짙게. 회색 칩(neutral-fill)은 짙은 면에 묻히지 않게 함께 올린다.
+                    // 지금 보고 있는 줄은 한 단계 더 짙게. 칸 테두리·체크박스·연결선(input)도 묻히지 않게 함께 올린다.
                     selected || erpRow.uid === revealOrder?.uid
                       ? current
                         ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-info-line)]"
                         : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
                       : current
-                      ? "[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
-                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)] data-hover:[--neutral-fill:var(--color-neutral)]",
-                          striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
+                      ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_GRAY)
+                      : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_GRAY_HOVER,
+                          striped ? cn("[--row-bg:var(--color-row-stripe)]", ON_GRAY) : "[--row-bg:var(--color-background)]"),
                   )}
                   style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
