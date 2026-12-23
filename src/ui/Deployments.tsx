@@ -3,11 +3,13 @@ import {DataTable, type TableRecord} from "./DataTable"
 import {deploymentState,type Device} from "@/lib/deployment"
 
 export type Deployment={
+  beeper?:{api:string;messages:string;seen?:number;running?:string;latest?:string;update:boolean|null;alert?:string}
   now:number
   signal?:{status:string;target:string;received?:number}
   devices:Device[]
 }
 export function Deployments({data,version,available}:{data?:Deployment;version:string;available?:string|null}) {
+  const b=data?.beeper
   const signal=data?.signal
   const target=available || signal?.target || version
   const rows:TableRecord[]=[{
@@ -41,6 +43,19 @@ export function Deployments({data,version,available}:{data?:Deployment;version:s
       <strong>배포 버전 {target}</strong>
       <StatusBadge tone={signal?.status==="연결됨"?"success":"muted"}>배포 신호 · {signal?.status ?? "주기 확인"}</StatusBadge>
     </div>
+    {b && <section className="space-y-2 rounded-lg border p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <strong>Beeper Desktop {b.running}</strong>
+        <StatusBadge tone={b.update===null?"muted":b.update?"info":"success"}>{b.update===null?"버전 확인 불가":b.update?"업데이트 가능 · "+b.latest:"최신"}</StatusBadge>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge tone={b.api==="연결됨"?"success":"muted"}>API · {b.api}</StatusBadge>
+        <StatusBadge tone={b.messages==="연결됨"?"success":"muted"}>Google Messages · {b.messages}</StatusBadge>
+        <span className="text-label text-muted-foreground">마지막 API 응답 {b.seen?new Date(b.seen).toLocaleString("ko-KR"):"–"}</span>
+      </div>
+      {b.alert && <p role="alert" className="text-danger-fg">{b.alert}</p>}
+      {b.update && <p className="text-label">서버 PC에서 Beeper를 업데이트하세요. 재실행 후 연결 상태를 자동 확인합니다.</p>}
+    </section>}
     <DataTable label="배포 현황" rows={rows} empty="표시할 기기가 없습니다." columns={[
       {key:"device",title:"대상",width:124},
       {key:"running",title:"실행 중",width:84},

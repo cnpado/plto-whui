@@ -226,7 +226,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const phoneRequests=phoneEntries.filter(e=>e.note && feed && matches(e.note,feed.me)).length
   const phoneWaiting=phoneEntries.some(e=>e.note?.auto || e.note?.pending)
   const attention = generalCount > 0 || waiting > 0 || phoneEntries.some(e=>!e.note?.completed)
-  useEffect(() => { setMemoLauncher({ count, attention, alert: !!(problem || offline) }) }, [count, attention, problem, offline])
+  useEffect(() => { setMemoLauncher({ count, attention, alert: !!(problem || offline || feed?.beeperAlert) }) }, [count, attention, problem, offline, feed?.beeperAlert])
   const orderRequests = timeline.filter(e=>memoTab(e)==="주문" && e.note && feed && matches(e.note,feed.me)).length
   const flagged = (memo:string) => !!feed?.flags?.some(f => f.memo === memo)
   const memoFlags = useMemoFlags()
@@ -461,6 +461,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         {session && <Button variant="ghost" size="icon-sm" aria-label="새로고침" onClick={() => {refresh(n => n+1);refreshLog(n=>n+1)}}><RefreshCw/></Button>}
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </MemoHeader>
+      {feed?.beeperAlert && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">문자 발송 장애 · {feed.beeperAlert}</p>}
       {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
       {screen === "list" && <div className="flex h-9 shrink-0 overflow-x-auto px-4">
         <PanelTabs<MemoTab> title="메모" variant="underline" value={tab}

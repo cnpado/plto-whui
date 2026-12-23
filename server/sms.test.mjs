@@ -3,7 +3,43 @@ import assert from "node:assert/strict"
 import {mkdtempSync,writeFileSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
-import {smsGateway,createStore} from "./memos.mjs"
+import {smsGateway,createStore,beeperMonitor} from "./memos.mjs"
+
+test("Beeper 점검은 외부에 토큰을 보내지 않고 장애 후 복구와 버전을 반영한다",async()=>{
+  const file=join(mkdtempSync(join(tmpdir(),"plto-monitor-")),"token")
+  let status=200,network="Google Messages"
+  const monitor=beeperMonitor(file,async(url,options)=>{
+    if(url.startsWith("https://")) {
+      assert.equal(options.method,"HEAD")
+      assert.equal(options.headers,undefined)
+      return new Response(null,{status:302,headers:{location:"https://beeper-desktop.download.beeper.com/builds/Beeper%20x64%204.3.110.exe"}})
+    }
+    assert.equal(url,"http://127.0.0.1:23373/v1/accounts")
+    assert.equal(options.method,"GET")
+    return Response.json([{network,accountID:"test"}],{status,headers:{"X-Beeper-Desktop-Version":"4.3.90"}})
+  })
+  await monitor.poll()
+  assert.equal(monitor.status().api,"미설정")
+  writeFileSync(file,"fake")
+  await monitor.poll()
+  assert.equal(monitor.status().update,true)
+  const seen=monitor.status().seen
+  assert.ok(seen)
+  status=401
+  await monitor.poll()
+  assert.equal(monitor.status().alert,undefined)
+  await monitor.poll()
+  assert.match(monitor.status().alert,/토큰/)
+  assert.equal(monitor.status().seen,seen)
+  status=200
+  network="other"
+  await monitor.poll()
+  assert.equal(monitor.status().messages,"연결 확인 필요")
+  network="Google Messages"
+  await monitor.poll()
+  assert.equal(monitor.status().alert,undefined)
+  assert.equal(monitor.status().messages,"연결됨")
+})
 
 test("담당 회선이 없으면 서버의 Beeper에 접근할 수 없다",async t=>{
   const store=createStore(":memory:",{},undefined,"1")

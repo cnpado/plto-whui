@@ -88,7 +88,7 @@ if (!existsSync(zip)) throw new Error("압축 파일을 만들지 못했습니�
 // 4) 릴리스 올리기(합친 PR 목록을 릴리스 설명에 붙인다)
 const tag = `v${version}`
 const notes = "처음 설치: plto-whui.zip을 받아 압축을 풀고 설치.cmd를 실행합니다. 설치한 PC는 이후 새 버전을 알아서 받아 두고 알림을 띄웁니다."
-const assets = [zip, versionFile]
+const assets = [zip, versionFile, join(root,"server","install-beeper-watch.ps1")]
 let signal
 if (inCi && !process.env.MEMO_RELEASE_KEY) throw Error("서버 서명 키를 확인하세요.")
 if (process.env.MEMO_RELEASE_KEY) {

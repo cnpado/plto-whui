@@ -111,6 +111,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       {!data ? busy ? <p role="status">관리 권한을 확인하고 있습니다…</p> :
         <Button onClick={()=>run()}>다시 연결</Button> : page===0 ? <>
         <strong>공동 메모 서버 · {new URL(session.url).host}</strong>
+        {data.deployment?.beeper?.alert && <Button variant="outline" className="text-danger-fg" onClick={()=>select(3)}>문자 발송 장애 · 배포 현황 열기</Button>}
         {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>select(5)}>
           전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
         </Button>}
