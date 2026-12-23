@@ -1,7 +1,7 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄 / 유형 탭.
- * 유형 탭(상품·작업·문의 유형)은 머리말 맨 아래의 라인 탭으로 두어 바로 아래 표에 붙어 보이게 한다. 제목 길이에 따라 자리가 밀리지 않는다.
- * 주문·판매·상품·문의 상태는 구분선 아래 상태 줄(StatusRow)에 늘 펼쳐 둔다.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 유형 탭 · 상태.
+ * 유형 탭(상품·작업·문의 유형)은 머리말 맨 아래 왼쪽의 라인 탭으로 두어 바로 아래 표에 붙어 보이게 한다. 제목 길이에 따라 자리가 밀리지 않는다.
+ * 주문·판매·상품·문의 상태(StatusRow)는 같은 줄 오른쪽에 늘 펼쳐 둔다. 유형 탭이 없는 화면은 왼쪽부터 둔다.
  * 통합 출고 관리(statuses를 넘기는 화면)는 구분선 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
@@ -123,6 +123,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
           select: () => search.setInquiryStatus(o.value),
         }))
       : [])
+  const hasStatus = !statuses && statusOptions.length > 0
   const statusField = statuses && <StatusField label="주문 상태" options={statuses} />
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
@@ -196,35 +197,37 @@ export function PageHeader({ search, title, total, children, statuses, onReset }
       <div className="mt-4 h-px bg-border [@media(height<800px)]:mt-1" />
 
       {children}
-      {/* 4. 상태 줄 */}
-      {!statuses && statusOptions.length > 0 && (
-        <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />
-      )}
-      {/* 5. 유형 탭 */}
-      {tabs.length > 0 && (
-        <ToggleGroup
-          type="single"
-          aria-label={typeLabel ?? ""}
-          variant="line"
-          className="px-2"
-          value={activeState}
-          onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
-        >
-          {tabs.map((t) => (
-            <ToggleGroupItem key={t.label} value={t.label}>
-              {t.label}
-              <span
-                className={cn(
-                  "font-medium tabular-nums",
-                  // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-                  /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
-                )}
-              >
-                {formatCount(t.count)}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+      {/* 4. 왼쪽 유형 탭 · 오른쪽 상태. 한 줄에 다 들어가지 않으면 상태가 탭 위로 올라가고 탭은 늘 표에 붙어 있다(wrap-reverse). */}
+      {(tabs.length > 0 || hasStatus) && (
+        <div className={cn("flex flex-wrap-reverse justify-between gap-x-6 gap-y-1 px-5",
+          tabs.length > 0 ? "pt-2 [@media(height<800px)]:pt-0" : "py-2 [@media(height<800px)]:py-0")}>
+          {tabs.length > 0 && (
+            <ToggleGroup
+              type="single"
+              aria-label={typeLabel ?? ""}
+              variant="line"
+              className="-ml-3"
+              value={activeState}
+              onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
+            >
+              {tabs.map((t) => (
+                <ToggleGroupItem key={t.label} value={t.label}>
+                  {t.label}
+                  <span
+                    className={cn(
+                      "font-medium tabular-nums",
+                      // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
+                      /보류|지연|요청|재확인/.test(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
+                    )}
+                  >
+                    {formatCount(t.count)}
+                  </span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
+          {hasStatus && <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />}
+        </div>
       )}
     </div>
   )

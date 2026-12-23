@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils"
 /*
  * 하나를 고르는 묶음.
  * segmented: field 면 위에 고른 칸만 흰 면 + 선(기간 프리셋). 입력 계열.
- * line: 표 바로 위 전체 폭 라인 탭(유형 탭). 고른 탭만 진한 글자 + 밑줄이고, 고를 때 폭이 바뀌지 않게 굵기는 같다. 좁으면 줄을 바꾸지 않고 옆으로 민다.
+ * line: 표 바로 위 라인 탭(유형 탭). 고른 탭만 진한 글자 + 밑줄이고, 고를 때 폭이 바뀌지 않게 굵기는 같다. 좁으면 줄을 바꾸지 않고 옆으로 민다.
  */
 const groupVariants = cva("inline-flex shrink-0 items-center", {
   variants: {
     variant: {
       segmented: "h-8 gap-1 rounded-md bg-field p-1",
-      line: "flex h-9 w-full overflow-x-auto [scrollbar-width:none]",
+      line: "h-9 max-w-full min-w-0 shrink overflow-x-auto [scrollbar-width:none]",
     },
   },
   defaultVariants: { variant: "segmented" },
