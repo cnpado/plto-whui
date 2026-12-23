@@ -1,14 +1,15 @@
 import { useMemo, type ReactNode } from "react"
-import { Badge } from "@/components/ui/badge"
 import { injector } from "@/bridge/erp-shell"
 import { parseTemplate, toneOf, type Tone } from "@/bridge/template"
-import { toneBadge } from "./tone"
+import { toneDot } from "./tone"
 import { cn } from "@/lib/utils"
 
+/** 상태: 색 점과 글자. 면은 두지 않는다(색은 점에만). */
 export function StatusBadge({tone,children,className}:{tone:Tone; children:ReactNode; className?:string}) {
-  return <Badge variant="secondary" className={cn("h-5 rounded px-2 text-caption font-medium",toneBadge[tone ?? "muted"],className)}>
-    {children}
-  </Badge>
+  return <span className={cn("inline-flex items-center gap-2 align-middle whitespace-nowrap",className)}>
+    <span aria-hidden className={cn("size-2 shrink-0 rounded-full",tone && tone !== "muted" ? toneDot[tone] : "bg-subtle-foreground")}/>
+    <span>{children}</span>
+  </span>
 }
 
 export function orderTone(status:string, tone:Tone, screenStatus?:string|null):Tone {

@@ -77,8 +77,8 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
           title={`${filter.label} 필터`}
           className={cn(
             "rounded-sm text-subtle-foreground hover:text-foreground",
-            on && "bg-field text-foreground",
-            "data-[state=open]:bg-field data-[state=open]:text-foreground",
+            on && "bg-field-hover text-foreground",
+            "data-[state=open]:bg-field-hover data-[state=open]:text-foreground",
           )}
         >
           <Funnel className={cn("size-4", on && "fill-current")} />

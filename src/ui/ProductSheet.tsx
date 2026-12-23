@@ -17,8 +17,10 @@ function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (v
   const active = snap.rows.includes(row) && !snap.loading
   useEffect(() => { if (!active) close() }, [active, close])
   if (!active) return null
-  return <aside className="w-96 max-w-[40%] shrink-0 border-l">
-    <Memos log={log} setLog={setLog} grid={grid} row={row} code={code} close={close}/>
+  return <aside className="face-panel ml-2 w-96 max-w-[40%] shrink-0 rounded-lg bg-background p-2">
+    <div className="face-card h-full overflow-hidden rounded-lg bg-background">
+      <Memos log={log} setLog={setLog} grid={grid} row={row} code={code} close={close}/>
+    </div>
   </aside>
 }
 
@@ -132,7 +134,7 @@ export function ProductSheet(props: Props) {
     </div>}
     <dialog ref={dialog} aria-label="상품 정보 저장" onCancel={e => { if (busy.current) e.preventDefault() }}
       onClose={() => setOpen(false)}
-      className="m-auto max-h-[85vh] w-[580px] rounded-lg border bg-background p-5 text-foreground shadow-elev-3 backdrop:bg-overlay">
+      className="m-auto max-h-[85vh] w-[580px] rounded-lg bg-background p-5 text-foreground shadow-elev-3 backdrop:bg-overlay">
       {open && groups.length > 0 && <>
         <h2 className="text-title font-semibold">상품 정보 저장</h2>
         <p className="mt-2 text-muted-foreground">{grid.skuProduct

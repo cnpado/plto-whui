@@ -95,7 +95,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   },[page,session])
   return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     onKeyDown={e=>e.stopPropagation()}
-    className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
+    className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
     <div className="flex items-center gap-2 border-b px-5 py-3">
       <strong className="flex-1 text-title">시스템 관리</strong>
       {data && <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}

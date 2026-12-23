@@ -79,7 +79,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       {warning && <Button variant="outline" onClick={()=>warn("")}>{warning}<X/></Button>}
       {visible.map(c=>{
         const dismiss=()=>hide(prev=>({...prev,[c.slot]:c.id}))
-        return <section key={c.id} className="w-80 rounded-lg border bg-background p-4 shadow-elev-3">
+        return <section key={c.id} className="w-80 rounded-lg bg-background p-4 shadow-elev-3">
           <div className="flex items-center justify-between gap-2">
             <strong>{c.kind==="ring"?"전화 수신 중":"통화 중인가요?"}</strong>
             <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={dismiss}><X/></Button>
@@ -93,7 +93,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       })}
     </div>
     {(active || history) && <aside aria-label="전화 상담" data-whui-area="전화 상담" onKeyDown={e=>e.stopPropagation()}
-      className="fixed top-11 right-3 z-[60] flex h-[640px] max-h-[calc(100vh-56px)] w-96 flex-col overflow-hidden rounded-lg border bg-background text-body text-foreground shadow-elev-3">
+      className="fixed top-11 right-3 z-[60] flex h-[640px] max-h-[calc(100vh-56px)] w-96 flex-col overflow-hidden rounded-lg bg-background text-body text-foreground shadow-elev-3">
       {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}
         offline={offline || !current} session={session} feed={feed} close={close} refresh={refresh} dirty={dirty} /> : <>
         <div className="flex items-center gap-2 border-b px-3 py-2">

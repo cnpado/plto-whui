@@ -119,7 +119,7 @@ export function SortableHeader({ column, label, hint, onSort, onHeaderKey }: {
 }
 
 const CHECK_WIDTH = 32
-const headClass = "sticky top-0 z-10 h-(--table-head-height) border-b border-table-line bg-table-head px-(--table-cell-x) text-label font-semibold text-table-head-foreground"
+const headClass = "sticky top-0 z-10 h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground"
 const cellClass = "h-(--table-row-height) border-b border-table-line px-(--table-cell-x) py-(--table-cell-y) group-last/row:border-b-0"
 const alignClass = { left: "text-left", center: "text-center", right: "text-right" }
 
@@ -136,7 +136,7 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
 }) {
   const fixed = columns.every(c => typeof c.width === "number")
   const width = fixed ? columns.reduce((sum, c) => sum + (c.width as number), selection ? CHECK_WIDTH : 0) : undefined
-  return <div className="flex flex-col overflow-hidden rounded-lg border bg-background text-table" style={{ maxHeight }} aria-busy={loading || undefined}>
+  return <div className="flex flex-col overflow-hidden rounded-lg bg-background text-table" style={{ maxHeight }} aria-busy={loading || undefined}>
     <div className="min-h-0 overflow-auto">
     <Table aria-label={label} className="table-fixed border-separate border-spacing-0 text-table" style={{ minWidth: width }}>
       <colgroup>{selection && <col style={{ width: CHECK_WIDTH }}/>}{columns.map(c => <col key={c.key} style={{ width: c.width }}/>)}</colgroup>

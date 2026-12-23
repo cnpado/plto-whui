@@ -6,7 +6,7 @@ import { Slot } from "radix-ui"
 /*
  * 버튼 (docs/design-tokens.md 「컴포넌트 모양」)
  * - default: 주 버튼(검은 면). 한 구역에 하나.
- * - outline: 보조 버튼(흰 면 + 선).
+ * - outline: 보조 버튼(옅은 면, 선 없음).
  * - ghost: 낮은 버튼(글자·아이콘만). aria-pressed="true"면 눌린 면.
  * 크기: default 32px, sm 28px, xs 24px(셀 안).
  */
@@ -17,7 +17,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-border bg-background text-foreground hover:bg-accent aria-expanded:bg-accent",
+        outline: "bg-field text-foreground hover:bg-field-hover aria-expanded:bg-field-hover",
         secondary: "bg-secondary text-secondary-foreground hover:bg-field-hover",
         ghost: "text-foreground hover:bg-accent aria-expanded:bg-accent aria-pressed:bg-accent",
         link: "text-info-fg underline-offset-4 hover:underline",

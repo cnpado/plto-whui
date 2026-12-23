@@ -1,8 +1,8 @@
 /*
- * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 구분선 / 상태 줄.
- * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 구분선 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
+ * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 상태 줄.
+ * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 검색 조건 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
  * 유형 탭(상품·작업·문의 유형)은 머리말이 아니라 표 카드 안의 맨 윗줄에 둔다(TypeTabs).
- * 통합 출고 관리(statuses를 넘기는 화면)는 구분선 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
+ * 통합 출고 관리(statuses를 넘기는 화면)는 검색 조건 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
@@ -135,7 +135,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
   }, [overseas, domestic])
 
   return (
-    <div className="border-b bg-background text-foreground">
+    <div className="bg-background text-foreground">
       {/* 1. 제목 줄 */}
       <div className="flex min-h-12 items-center justify-between gap-4 px-5 [@media(height<800px)]:min-h-10">
         <div className="flex min-w-0 items-center gap-2">
@@ -195,13 +195,13 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
         </div>
       </div>
 
-      {/* 아래에 놓을 줄이 없으면 머리말 아래 테두리와 겹쳐 보이지 않게 선은 그리지 않는다. */}
-      <div className={cn("mt-4 h-px [@media(height<800px)]:mt-1", (hasStatus || typeTabs || children) && "bg-border")} />
+      {/* 검색 조건과 아래 줄은 선 대신 여백으로 나눈다. */}
+      <div className={hasStatus || children ? "h-1" : "h-3"} />
 
       {children}
       {/* 4. 상태 줄: 모든 화면에서 같은 자리, 왼쪽부터 */}
       {hasStatus && <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />}
-      {typeTabs && <TypeTabs search={search} className={cn("px-2", hasStatus && "border-t")} />}
+      {typeTabs && <TypeTabs search={search} className={"px-2"} />}
     </div>
   )
 }

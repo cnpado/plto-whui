@@ -16,7 +16,7 @@ export function SearchTemplateBar<G extends TemplateGroup>({
 }) {
   function chip({id,name,count}:TemplateChoice) {
     return <Button key={id} size="sm" variant="outline" aria-pressed={value===id}
-      className="max-w-full gap-1 rounded-full aria-pressed:border-brand aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-brand"
+      className="max-w-full gap-1 rounded-full aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90"
       onClick={()=>select(id)}>
       <span className="max-w-48 truncate" title={name}>{name}</span>
       <span className={value===id ? "tabular-nums" : "text-muted-foreground tabular-nums"}>{pending ? "–" : count.toLocaleString()}</span>
@@ -32,7 +32,7 @@ export function SearchTemplateBar<G extends TemplateGroup>({
     </div>
     {active && <div className="flex min-h-8 min-w-0 flex-1 basis-60 flex-wrap items-center gap-1">
       {choices.filter(c=>!c.id || saved.has(c.id)).map(chip)}
-      <Button size="icon-sm" variant="outline" className="rounded-full border-dashed" title="검색 템플릿 추가"
+      <Button size="icon-sm" variant="outline" className="rounded-full" title="검색 템플릿 추가"
         aria-label="검색 템플릿 추가" onClick={()=>add(active)}><Plus/></Button>
       {choices.filter(c=>c.id && !saved.has(c.id)).map(chip)}
     </div>}

@@ -99,7 +99,7 @@ function PhoneAlerts({session,write}:{session:Session;write:()=>void}) {
   return <div className="fixed bottom-4 right-4 z-[100] grid gap-2 text-body text-foreground" aria-live="polite">
     {visible.map(c=>{
       const close=()=>hide(prev=>({...prev,[c.slot]:c.id}))
-      return <section key={c.id} className="w-80 rounded-lg border bg-background p-4 shadow-elev-3">
+      return <section key={c.id} className="w-80 rounded-lg bg-background p-4 shadow-elev-3">
         <div className="flex items-center justify-between gap-2">
           <strong className="truncate">{c.name} · {{ring:"전화 수신 중",call:"통화 중인가요?",end:"수신 종료"}[c.kind]}</strong>
           <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={close}><X/></Button>
@@ -450,7 +450,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     e.stopPropagation()
     if (e.key === "Escape") show(false)
   }}>
-    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-56px)] w-96 flex-col overflow-hidden rounded-lg border bg-background shadow-elev-3">
+    <aside aria-label="메모" className="flex h-[640px] max-h-[calc(100vh-56px)] w-96 flex-col overflow-hidden rounded-lg bg-background shadow-elev-3">
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}

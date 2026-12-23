@@ -203,13 +203,15 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         ctx.setDropHint(null)
       }}
       className={cn(
-        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-table-line bg-table-head px-(--table-cell-x) text-label font-semibold text-table-head-foreground select-none",
+        // 머리칸은 옅은 면 한 줄. 양 끝만 둥글고, 그 모서리에 아래 줄이 비치지 않게 흰 바탕 위에 면을 겹친다.
+        "group/head sticky top-0 z-20 h-(--table-head-height) bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
+        "before:absolute before:inset-0 before:-z-10 before:bg-table-head first:before:rounded-l-md last:before:rounded-r-md",
         pinned && "z-30",
         (isSelect || isBundle || isMemo) && "px-1",
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-        isDragging && "z-40 bg-accent text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
+        isDragging && "z-40 text-brand before:bg-field-hover shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -270,9 +272,10 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           onClick={(e) => e.stopPropagation()}
           className={cn(
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
-            "after:absolute after:inset-y-1.5 after:right-0 after:w-px after:bg-input",
-            "hover:after:w-0.5 hover:after:bg-brand focus-visible:after:w-0.5 focus-visible:after:bg-brand",
-            resizing && "after:inset-y-0 after:w-0.5 after:bg-brand",
+            // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
+            "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
+            "hover:after:bg-brand/30! focus-visible:after:bg-brand/30!",
+            resizing && "after:bg-brand/50!",
           )}
         />
       )}
@@ -343,6 +346,13 @@ function BundleLink({ grid, row, pos, focused }: { grid: ErpGrid; row: ErpRow; p
   )
 }
 
+/** 글자 위계: 상품 이름은 조금 굵게, 번호·날짜·연락처·쇼핑몰 같은 보조 정보는 회색. 송장번호는 자주 확인하므로 본문 색 그대로 둔다. */
+function cellWeight(key: string) {
+  if (key === "shop_sale_name" || key === "prod_name") return "font-medium"
+  if (key !== "invoice_no" && /(?:_no|_cd|date|_time|htel|_tel|^shop_name)$/.test(key))
+    return "text-muted-foreground in-data-[state=selected]:text-neutral-fg"
+}
+
 function DataCell({
   seller,
   store,
@@ -385,13 +395,14 @@ function DataCell({
         "flex h-7 items-center rounded px-1",
         seller && "relative group/seller",
         // 고칠 수 있는 칸의 hover 면: 행 바탕(마우스를 올린 줄·고른 줄)마다 한 단계 짙은 색(--cell-hover)
-        editable && "hover:bg-[var(--cell-hover)]",
+        // 고칠 수 있다는 단서는 마우스를 올렸을 때만: 짙은 면과 글자 커서.
+        editable && "cursor-text hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
         focused && "outline-2 -outline-offset-2",
         focused && (editable ? "outline-ring" : "outline-input"),
       )}
     >
-      <div className="min-w-0 flex-1 truncate">{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
+      <div className={cn("min-w-0 flex-1 truncate", !dirty && cellWeight(colKey))}>{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
       {seller && <SellerLink item={seller} />}
     </div>
   )
@@ -1208,7 +1219,7 @@ export function OrderTable({
                   aria-current={erpRow.uid === activeUid || undefined}
                   className={cn(
                     // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
-                    "cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
+                    "group/row cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
                     selected || erpRow.uid === revealOrder?.uid
                       ? "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"

@@ -26,6 +26,7 @@ const C = {
   /** app.css --neutral-fg */
   text: "#52525b",
   border: "#e4e4e7",
+  tableLine: "#efeff1",
   input: "#d4d4d8",
   field: "#f4f4f5",
   fieldHover: "#e4e4e7",
@@ -38,8 +39,8 @@ const C = {
   primaryHover: "rgb(24 24 27 / 0.9)",
   overlay: "rgb(0 0 0 / 0.3)",
   /** app.css --elev-2 / --elev-3와 같은 값 */
-  elev2: "0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16)",
-  elev3: "0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22)",
+  elev2: "0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16)",
+  elev3: "0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22)",
   success: "#10b981",
   danger: "#ef4444",
   dangerFg: "#b91c1c",
@@ -53,7 +54,7 @@ const C = {
 export { C as nativeColors }
 
 /** 모서리: 창·상자, 입력칸·버튼, 태그 (app.css --radius-lg·md·sm) */
-const R = { surface: "8px", control: "6px", tag: "4px" }
+const R = { surface: "12px", control: "8px", tag: "4px" }
 
 /** lucide 아이콘을 CSS mask로 쓴다(색은 background-color). */
 function icon(body: string): string {
@@ -80,7 +81,7 @@ const BUTTON_FACE = `
   box-shadow: none !important; text-shadow: none !important; outline: none !important; cursor: pointer;`
 const BTN = `${BUTTON_FACE} height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;`
 const PRIMARY = `background: ${C.fg} !important; color: ${C.background} !important; border: 1px solid ${C.fg} !important;`
-const OUTLINE = `background: ${C.background} !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important;`
+const OUTLINE = `background: ${C.field} !important; color: ${C.fg} !important; border: 1px solid transparent !important;`
 const FIELD = `background-color: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
@@ -100,7 +101,7 @@ function nativeControlsCss(sh: string) {
   const tabs = `${scope} .a-content-nav-tabs > li:not(.text)`
   return `
 ${button} { ${BUTTON_FACE} ${OUTLINE} }
-${button}:hover { background: ${C.accent} !important; }
+${button}:hover { background: ${C.fieldHover} !important; }
 ${button}:is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button) { font-size: 12px !important; line-height: 16px !important; }
 ${button}:is(.btn-danger,.a-btn-red,.btn-delete) { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
 ${primary} { ${PRIMARY} }
@@ -122,8 +123,8 @@ ${scope} :is(${required})::after {
 ${scope} input:is([type=radio],[type=checkbox]) { accent-color: ${C.fg}; }
 ${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
-  border-radius: 5px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
-${tabs}.active > a { color: ${C.fg} !important; background: ${C.background} !important; font-weight: 600 !important; box-shadow: 0 0 0 1px ${C.border} !important; }
+  border-radius: 6px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
+${tabs}.active > a { color: ${C.fg} !important; background: ${C.background} !important; font-weight: 600 !important; box-shadow: none !important; }
 ${tabs} > a span { color: ${C.muted} !important; }
 `
 }
@@ -137,7 +138,7 @@ ${n} { width: 360px !important; right: 20px !important; }
 ${box} {
   display: grid !important; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start;
   position: relative !important; min-height: 0 !important; padding: 16px 40px 16px 16px !important;
-  background: ${C.background} !important; color: ${C.fg} !important; border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important;
+  background: ${C.background} !important; color: ${C.fg} !important; border: 0 !important; border-radius: ${R.surface} !important;
   box-shadow: ${C.elev2} !important; font-family: ${FONT} !important; text-align: left !important;
 }
 ${box} .ui-pnotify-icon { grid-column: 1; grid-row: 1 / span 2; float: none !important; width: 20px; height: 20px; margin: 0 !important; }
@@ -176,7 +177,7 @@ ${sh} .sweet-overlay { background: ${C.overlay} !important; }
 ${s} {
   left: 50% !important; top: 50% !important; margin: 0 !important; transform: translate(-50%, -50%);
   width: 480px !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
-  padding: 24px !important; border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
+  padding: 24px !important; border: 0 !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
   box-shadow: ${C.elev3} !important; text-align: left !important; font-family: ${FONT} !important;
 }
 ${s}.showSweetAlert { animation: whui-pop 0.15s ease-out !important; }
@@ -207,7 +208,7 @@ ${s} .divbutton { line-height: 30px !important; /* grid4-ok: 32px 버튼의 위�
 ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
 ${s} button.confirm:hover, ${s} .divbutton:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
-${s} button.cancel:hover { background: ${C.accent} !important; }
+${s} button.cancel:hover { background: ${C.fieldHover} !important; }
 ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 `
 }
@@ -219,7 +220,7 @@ function swal2Css(sh: string): string {
 ${sh} .swal2-container.swal2-backdrop-show { background: ${C.overlay} !important; }
 ${p} {
   width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: ${R.surface} !important;
-  background: ${C.background} !important; border: 1px solid ${C.border} !important; box-shadow: ${C.elev3} !important; font-family: ${FONT} !important;
+  background: ${C.background} !important; border: 0 !important; box-shadow: ${C.elev3} !important; font-family: ${FONT} !important;
   text-align: left !important; grid-template-columns: minmax(0, 1fr) !important;
 }
 ${p} .swal2-icon { display: none !important; }
@@ -240,7 +241,7 @@ ${p} .swal2-actions button { ${BTN} }
 ${p} .swal2-confirm { ${PRIMARY} }
 ${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
 ${p} .swal2-confirm:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
-${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.accent} !important; }
+${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.fieldHover} !important; }
 ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
@@ -278,7 +279,7 @@ ${sh} ${workModal} > .modal-dialog {
   margin-inline: auto !important;
 }
 ${c} {
-  border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
+  border: 0 !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
   box-shadow: ${C.elev3} !important; font-family: ${FONT} !important; color: ${C.fg};
 }
 /* 같은 창의 안쪽 양식만 장식을 벗긴다. 별도 .modal-dialog의 외곽은 유지한다. */
@@ -327,7 +328,7 @@ ${c} .modal-footer .btn + .btn { margin-left: 0 !important; }
 ${c} .modal-footer .btn-primary, ${c} .modal-footer .btn-success, ${c} .modal-footer .btn-info { ${PRIMARY} }
 ${c} .modal-footer .btn-default { ${OUTLINE} }
 ${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${c} .modal-footer .btn-info:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
-${c} .modal-footer .btn-default:hover { background: ${C.accent} !important; }
+${c} .modal-footer .btn-default:hover { background: ${C.fieldHover} !important; }
 ${c} .modal-footer .btn:disabled, ${c} .modal-footer .btn.disabled { opacity: 0.5 !important; }
 ${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 `
@@ -464,9 +465,9 @@ ${formTable} > :is(thead,tbody) > tr > :is(th,td) { border-width: 1px 0 0 1px !i
 ${formTable} > tbody > tr:has(+ tr > td[colspan="1"]:nth-child(2):last-child) > :nth-child(n + 3) { box-shadow: 0 1px ${C.border}; }
 ${formTable} > :is(thead,tbody) > tr > :first-child { border-left-width: 0 !important; }
 ${topRow} > * { border-top-width: 0 !important; }
-${topRow} > :first-child { border-top-left-radius: 7px; }
-${topRow} > :last-child { border-top-right-radius: 7px; }
-${formTable} > tbody:last-child > tr:nth-last-child(1 of ${shownRow}) > :first-child { border-bottom-left-radius: 7px; }
+${topRow} > :first-child { border-top-left-radius: 11px; }
+${topRow} > :last-child { border-top-right-radius: 11px; }
+${formTable} > tbody:last-child > tr:nth-last-child(1 of ${shownRow}) > :first-child { border-bottom-left-radius: 11px; }
 ${product} .row.border-on { border: 1px solid ${C.border} !important; border-radius: ${R.surface}; }
 ${product} span.defalut-btn { box-sizing: border-box; height: 32px; padding: 4px 12px !important; } /* 원본 클래스 이름의 철자 그대로 */
 ${product} .btn[style*="background: url"] { border-radius: ${R.control} !important; }

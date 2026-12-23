@@ -167,7 +167,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
         role="dialog"
         aria-modal="true"
         aria-label="주문 정보 저장 결과"
-        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg border bg-background shadow-elev-3"
+        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg bg-background shadow-elev-3"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <header className="border-b px-5 py-4">
@@ -253,7 +253,7 @@ function SaveDialog({
         role="dialog"
         aria-modal="true"
         aria-label="주문 정보 저장"
-        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg border bg-background shadow-elev-3"
+        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg bg-background shadow-elev-3"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
         <header className="border-b px-5 py-4">

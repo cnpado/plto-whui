@@ -126,7 +126,7 @@ export function TableToolbar({
     [...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...overflow.map((m) => m.label)].join("|"))
 
   return (
-    <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1">
+    <div ref={rowRef} className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1">
       <p ref={firstRef} className="mr-2 flex items-center gap-1 whitespace-nowrap text-muted-foreground tabular-nums">
         선택 <b className={cn("font-semibold", count > 0 ? "text-brand" : "text-foreground")}>{count.toLocaleString()}</b>
         {masters > 0 ? (
@@ -165,7 +165,6 @@ export function TableToolbar({
         {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
         {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} />}
-        {(hasRight || hasSelectionActions(model)) && <span className="mx-1 h-4 w-px bg-border" aria-hidden />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}

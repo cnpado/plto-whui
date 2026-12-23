@@ -35,7 +35,7 @@ export function UpdateDialog() {
   const close = () => setNotice(null)
   return (
     <dialog ref={dialog} aria-labelledby="update-title" onCancel={close} onKeyDown={e => e.stopPropagation()}
-      className="visible pointer-events-auto fixed inset-0 m-auto w-[460px] max-w-[94vw] rounded-lg border bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
+      className="visible pointer-events-auto fixed inset-0 m-auto w-[460px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
       <div className="flex max-h-[88vh] flex-col">
         <header className="flex items-center gap-2 border-b px-5 py-4">
           <CircleCheck className="size-5 shrink-0 text-brand" aria-hidden />

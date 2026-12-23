@@ -35,7 +35,7 @@ export function PanelHeader<T extends string>({ onCollapse, children, ...props }
   children?: ReactNode
 }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
+    <header className="flex h-11 shrink-0 items-center gap-2 px-3">
       {props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="panel-heading">{props.title}</span>}
       {children}
       <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" title="패널 접기" aria-label="패널 접기" onClick={onCollapse}>

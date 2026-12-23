@@ -35,11 +35,11 @@ ${blocks} { animation: whui-skel-pulse 1.4s ease-in-out infinite; }
 #${ID} .s { height: 28px; }
 #${ID} .t { height: 16px; border-radius: 4px; }
 #${ID} .g { flex: 1; }
-#${ID} .hr { height: 1px; background: #e4e4e7; margin: 16px -20px 0; }
-#${ID} .card { flex: 1; min-height: 0; margin-top: 16px; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; }
-#${ID} .tb { height: 44px; padding: 0 12px; border-bottom: 1px solid #e4e4e7; }
-#${ID} .th { height: 36px; padding: 0 12px; background: #fafafa; border-bottom: 1px solid #e4e4e7; gap: 24px; }
-#${ID} .tr { height: 36px; padding: 0 12px; border-bottom: 1px solid #f4f4f5; gap: 24px; }
+#${ID} .hr { height: 0; margin: 4px -20px 0; }
+#${ID} .card { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; }
+#${ID} .tb { height: 44px; padding: 0 12px; }
+#${ID} .th { height: 36px; padding: 0 12px; background: #f4f4f5; border-radius: 8px; gap: 24px; }
+#${ID} .tr { height: 36px; padding: 0 12px; border-bottom: 1px solid #efeff1; gap: 24px; }
 `
 }
 

@@ -175,7 +175,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
                 </Button>
               })}
             </div>
-          </> : <Button variant="outline" type="button" disabled={busy} className="h-auto w-full flex-col rounded-lg border-dashed bg-muted px-4 py-9"
+          </> : <Button variant="outline" type="button" disabled={busy} className="h-auto w-full flex-col rounded-lg border border-dashed border-input bg-muted px-4 py-9"
             onClick={() => picker.current?.click()} onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
             <FileSpreadsheet className="mb-1 size-7 text-success-fg" />
@@ -225,7 +225,7 @@ export function setupShipments(css: string) {
   const style = document.createElement("style")
   style.textContent = css
   const dialog = document.createElement("dialog")
-  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg border bg-background p-0 shadow-elev-3 backdrop:bg-foreground/30"
+  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg bg-background p-0 shadow-elev-3 backdrop:bg-foreground/30"
   dialog.setAttribute("aria-label","송장 등록")
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)

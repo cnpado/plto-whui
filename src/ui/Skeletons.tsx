@@ -53,11 +53,11 @@ export function HeaderSkeleton({ title, statuses = false }: { title: string; sta
           <Ctl w={105} />
         </div>
       </div>
-      <div className="mt-4 h-px bg-border" />
-      {/* 구분선 아래는 상태 줄(PageHeader와 같게). 작업 화면에는 없다. */}
+      <div className={statuses ? "h-1" : "h-3"} />
+      {/* 검색 조건 아래는 상태 줄(PageHeader와 같게). 작업 화면에는 없다. */}
       {statuses && (
         <div className="my-3 flex items-center gap-1 px-5 [@media(height<800px)]:my-1">
-          {Array.from({ length: 6 }, (_, i) => <Bar key={i} w={72} className="h-7 rounded-md" />)}
+          {Array.from({ length: 6 }, (_, i) => <Bar key={i} w={72} className="h-7 rounded-full" />)}
         </div>
       )}
     </div>
@@ -67,7 +67,7 @@ export function HeaderSkeleton({ title, statuses = false }: { title: string; sta
 /** 표 카드 맨 윗줄의 유형 탭 자리표시(TypeTabs와 같은 높이). */
 export function TypeTabsSkeleton() {
   return (
-    <div className="flex h-9 shrink-0 items-center gap-6 border-b px-3">
+    <div className="flex h-9 shrink-0 items-center gap-6 px-3">
       {Array.from({ length: 4 }, (_, i) => <Bar key={i} w={72} />)}
     </div>
   )
@@ -81,7 +81,7 @@ export function SkeletonRows({ count = 24 }: { count?: number }) {
   return (
     <div aria-busy="true" aria-label="불러오는 중">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex h-9 items-center gap-6 border-b border-border/60 px-3">
+        <div key={i} className="flex h-9 items-center gap-6 border-b border-table-line px-3">
           <Bar w={16} />
           {COLS.map((w, j) => (
             <Bar key={j} w={Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10))} />
@@ -96,11 +96,11 @@ export function SkeletonRows({ count = 24 }: { count?: number }) {
 export function TableSkeleton() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
-      <div className="flex h-11 shrink-0 items-center justify-between border-b px-3">
+      <div className="flex h-11 shrink-0 items-center justify-between px-3">
         <Bar w={160} />
         <Bar w={120} />
       </div>
-      <div className="flex h-9 shrink-0 items-center gap-6 border-b bg-muted/40 px-3">
+      <div className="flex h-9 shrink-0 items-center gap-6 rounded-md bg-muted px-3">
         <Bar w={16} />
         {COLS.map((w, j) => (
           <Bar key={j} w={Math.round(w * 0.6)} />
@@ -124,7 +124,7 @@ export function WorkspaceSkeleton({ detail }: { detail: boolean }) {
       </ResizablePanel>
       <ResizableHandle disabled />
       <ResizablePanel id="detail" defaultSize={380} minSize={320} maxSize={720} collapsible collapsedSize={0}>
-        <div className="flex h-full flex-col gap-3 p-4">
+        <div className="flex h-full flex-col gap-3 rounded-lg bg-panel p-4">
           <Bar w={120} className="h-5" />
           <div className="flex gap-3">
             <Bar w={48} className="h-12 rounded-md" />

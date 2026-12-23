@@ -78,12 +78,12 @@ export function ProductImage({ src }: { src: string }) {
   useEffect(() => setFailed(false), [src])
   if (!src || NO_IMAGE.test(src) || failed) {
     return (
-      <div className="grid size-12 shrink-0 place-items-center rounded-md border bg-muted text-subtle-foreground" title="상품 사진 없음">
+      <div className="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-subtle-foreground" title="상품 사진 없음">
         <ImageOff className="size-5" aria-label="상품 사진 없음" />
       </div>
     )
   }
-  return <img src={src} alt="" className="size-12 shrink-0 rounded-md border bg-muted object-cover" onError={() => setFailed(true)} />
+  return <img src={src} alt="" className="size-12 shrink-0 rounded-md bg-muted object-cover" onError={() => setFailed(true)} />
 }
 
 /**
@@ -169,7 +169,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
     : `${txt(e.prod_name_pack)}${e.sku_pack ? ` (${txt(e.sku_pack)})` : ""}`
   const addOpt = `${txt(e.shop_add_opt_name)}${e.shop_add_opt_sales ? `: ${txt(e.shop_add_opt_sales)}원` : ""}`
   return (
-    <div className="border-t py-3 first:border-t-0 first:pt-0">
+    <div className="border-t border-table-line py-3 first:border-t-0 first:pt-0">
       <div className="mb-2 flex items-start gap-3">
         <ProductImage src={txt(e.sale_img)} />
         <dl className="min-w-0 flex-1">
@@ -258,7 +258,7 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
 
 function SectionBlock({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="border-t px-4 py-3">
+    <section className="face-card mx-2 mb-2 rounded-lg bg-background p-3">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="panel-heading">{title}</h3>
         {aside && <div className="ml-auto flex items-center gap-1">{aside}</div>}
@@ -319,7 +319,7 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
   }, [grid, code, number, solution, nonce, grid.refreshedAt])
 
   return <section className="flex h-full min-h-0 flex-col bg-background" aria-label={label}>
-    <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
+    <div className="flex h-10 shrink-0 items-center gap-2 px-4">
       {setLog ? <ActivityTabs {...{ log, setLog, label }}/> : <h3 className="panel-heading">{label}</h3>}
       <Button variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground" title="로그 새로고침" aria-label="로그 새로고침"
         disabled={logs === undefined} onClick={() => setNonce(n => n + 1)}>
@@ -327,14 +327,14 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
       </Button>
       {close && <Button variant="ghost" size="icon-sm" aria-label="상품 로그 닫기" onClick={close}><X/></Button>}
     </div>
-    <div className="shrink-0 truncate border-b px-4 py-2 text-label">
+    <div className="shrink-0 truncate px-4 pb-2 text-label">
       {txt(number)} · {txt(row.entity.shop_sale_name || row.entity.prod_name)}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 text-label text-muted-foreground" aria-live="polite">
       {logs === undefined && <p className="py-3">로그를 불러오는 중…</p>}
       {logs === null && <p role="alert" className="py-3 text-destructive">로그를 불러오지 못했습니다. 새로고침해 주세요.</p>}
       {logs?.length === 0 && <p className="py-3">기록된 로그가 없습니다.</p>}
-      {logs?.map((item, i) => <article key={i} className="border-b py-3 last:border-0">
+      {logs?.map((item, i) => <article key={i} className="border-b border-table-line py-3 last:border-0">
         <div className="flex flex-wrap items-center justify-between gap-1 text-caption">
           <strong className="text-foreground">{item.wm_name}</strong>
           <time>{item.wdate}</time>
@@ -465,7 +465,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
 
   return (
     <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label={label}>
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b px-4">
+      <div className="flex h-10 shrink-0 items-center gap-2 px-4">
         {setLog ? <ActivityTabs {...{ log, setLog, label }} count={state.status === "done" ? state.memos.length : undefined}/> : <h3 className="panel-heading">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>}
@@ -483,7 +483,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           )}
         </div>
       </div>
-      {isProduct && <div className="shrink-0 border-b px-4 py-2">
+      {isProduct && <div className="shrink-0 px-4 pb-2">
         <strong className="panel-heading block truncate" title={product}>{product}</strong>
         <div className="truncate text-caption text-muted-foreground">{[row.entity.shop_name, row.entity.sku_cd, txt(uniq)].filter(Boolean).join(" · ")}</div>
       </div>}
@@ -494,7 +494,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         {state.status === "done" && (state.memos.length === 0 ? (
           <p className="grid h-full place-items-center text-label text-muted-foreground">등록된 메모가 없습니다.</p>
         ) : (
-          <ol className="divide-y">
+          <ol className="divide-y divide-table-line">
             {[...state.memos].sort((a, b) => Number(pinnedMemo(flags, b)) - Number(pinnedMemo(flags, a))).map((m) => {
               const done = m.status === "완료"
               const mark = markOf(flags, m)
@@ -557,7 +557,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         ))}
       </div>
       {/* 우측 하단의 ERP 플로팅 버튼과 등록 버튼이 겹치지 않게 여백을 둔다. */}
-      {!action && !pending && <form className="shrink-0 border-t py-2 pr-16 pl-3" onSubmit={(e) => {
+      {!action && !pending && <form className="shrink-0 py-2 pr-16 pl-3" onSubmit={(e) => {
         e.preventDefault()
         void post()
       }}>
@@ -654,7 +654,7 @@ export function DetailPanel({
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
-    <aside className="flex h-full flex-col bg-background" aria-label="주문 상세" data-whui-area="주문 상세">
+    <aside className="face-panel flex h-full flex-col rounded-lg bg-background" aria-label="주문 상세" data-whui-area="주문 상세">
       <PanelHeader<"info" | "memo" | "log"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
@@ -682,7 +682,7 @@ export function DetailPanel({
           <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
-              <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2 empty:hidden">
+              <div className="flex flex-wrap items-center gap-2 px-4 pt-1 pb-3 empty:hidden">
                 {BADGES.map((k) =>
                   isEmpty(grid, row, k) ? null : (
                     <span key={k} className="inline-flex items-center gap-1 text-label" title={grid.fieldColumn(k).title}>
@@ -704,7 +704,9 @@ export function DetailPanel({
           </ResizablePanel>
           <ResizableHandle className={tabs ? "hidden!" : undefined} />
           <ResizablePanel id="memo" defaultSize={mode === "compact" ? "50" : "40"} minSize={mode === "compact" ? 210 : 180}>
-            <Memos log={section === "log"} setLog={tabs ? undefined : value => onSection(value ? "log" : "memo")} key={grid.gridEl.id} grid={grid} row={row} />
+            <div className="face-card mx-2 h-[calc(100%-8px)] overflow-hidden rounded-lg bg-background">
+              <Memos log={section === "log"} setLog={tabs ? undefined : value => onSection(value ? "log" : "memo")} key={grid.gridEl.id} grid={grid} row={row} />
+            </div>
           </ResizablePanel>
         </ResizablePanelGroup>
       )}

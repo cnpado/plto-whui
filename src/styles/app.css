@@ -48,11 +48,11 @@
  * - Shadow DOM 안에서 쓰므로 변수는 :host에 둔다.
  */
 :host {
-  --radius: 0.5rem; /* 8px: 카드·창. 컨트롤은 rounded-md(6px) */
+  --radius: 0.75rem; /* 12px: 카드·창. 컨트롤은 rounded-md(8px) */
 
   /* 바탕·글자 (zinc) */
   --background: #ffffff;
-  --canvas: #ececee; /* zinc-100과 200 사이: 페이지 바탕(층 0). 카드·패널(흰 면)이 이 위에 놓인다 */
+  --panel: #f7f7f8; /* zinc-50과 100 사이: 흰 바탕 옆에 놓는 보조 면(상세 패널). .face-panel과 함께 쓴다 */
   --foreground: #18181b; /* zinc-900 */
   --card: #ffffff;
   --card-foreground: #18181b;
@@ -63,9 +63,9 @@
   --row-selected: #e6effd; /* 옅은 brand: 고른 행. 마우스를 올린 줄(row-hover)과 색조로 갈린다 */
   --row-selected-hover: #d6e4fc; /* 고른 행 안 칸에 마우스를 올렸을 때 */
   /* 공용 표. 치수는 lib/table-tokens.ts와 같다. docs/design-tokens.md 「공용 표」 */
-  --table-head: var(--background);
+  --table-head: var(--muted);
   --table-head-foreground: var(--muted-foreground);
-  --table-line: var(--border);
+  --table-line: #efeff1;
   --table-head-height: 36px;
   --table-row-height: 36px;
   --table-cell-x: 8px;
@@ -84,8 +84,8 @@
 
   /* 면 단계(그림자). 층마다 하나씩만 쓴다. docs/design-tokens.md 「면 단계」
      세 겹(가장자리 / 가까운 그림자 / 먼 그림자), 음수 spread로 가장자리에 뭉치지 않게, 글자색(zinc-900) 기반으로 탁하지 않게. */
-  --elev-2: 0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16); /* 떠 있는 것: 메뉴·팝오버·달력·필터 */
-  --elev-3: 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22); /* 밀고 들어오는 것: 드로어·시트·☰ 메뉴·모달 창 */
+  --elev-2: 0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16); /* 떠 있는 것: 메뉴·팝오버·달력·필터 */
+  --elev-3: 0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22); /* 밀고 들어오는 것: 드로어·시트·☰ 메뉴·모달 창 */
 
   /* 동작 */
   --primary: #18181b; /* zinc-900: 화면의 주 동작 버튼, 선택된 탭 */
@@ -191,8 +191,8 @@
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
@@ -200,7 +200,7 @@
   --shadow-elev-3: var(--elev-3);
 
   --color-background: var(--background);
-  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -295,6 +295,12 @@
   --color-sidebar-panel-active: var(--sidebar-panel-active);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+}
+
+/* 면 위의 면. 회색 면(face-panel) 안에서는 버튼·입력칸 면이 묻히지 않게 한 단계 짙게, 그 위의 흰 카드(face-card)에서는 원래 값으로 되돌린다. */
+@layer components {
+  .face-panel { --background: var(--panel); --muted: #ececee; --accent: #ececee; --field: #ececee; --field-hover: #e0e0e4; }
+  .face-card { --background: #ffffff; --muted: #f4f4f5; --accent: #f4f4f5; --field: #f4f4f5; --field-hover: #e4e4e7; }
 }
 
 @layer base {
