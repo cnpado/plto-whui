@@ -96,14 +96,14 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     onKeyDown={e=>e.stopPropagation()}
     className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
-    <div className="flex items-center gap-2 border-b px-5 py-3">
-      <strong className="flex-1 text-title">시스템 관리</strong>
+    <div className="flex items-center gap-2 px-5 py-3">
+      <strong className="flex-1 text-title font-semibold">시스템 관리</strong>
       {data && <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
       <Button variant="ghost" size="icon-sm" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
     </div>
-    {data && !data.rolesOnly && <div className="flex gap-2 overflow-x-auto border-b px-5">
+    {data && !data.rolesOnly && <div className="flex gap-1 overflow-x-auto px-5">
       {labels.map((label,i)=><Button key={label} disabled={busy} variant="ghost"
-        className="h-10 rounded-none border-b-2 border-transparent aria-current:border-foreground"
+        className="h-9 rounded-none border-b-2 border-transparent px-2 text-muted-foreground hover:bg-transparent hover:text-foreground aria-current:border-foreground aria-current:font-semibold aria-current:text-foreground"
         aria-current={page===i ? "page":undefined} onClick={()=>{select(i);ask(undefined);tell("")}}>{label}</Button>)}
     </div>}
     <div className="max-h-[65vh] min-h-56 space-y-4 overflow-auto p-5">
@@ -114,7 +114,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>select(5)}>
           전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
         </Button>}
-        <dl className="grid grid-cols-2 gap-3">
+        <dl className="grid grid-cols-2 gap-3 rounded-lg bg-panel p-4 tabular-nums [&_dt]:text-muted-foreground">
           <dt>실행 버전</dt><dd>{data.version}</dd>
           <dt>가동 시간</dt><dd>{Math.floor(data.uptime/3600)}시간 {Math.floor(data.uptime/60)%60}분</dd>
           <dt>사용 가능 계정</dt><dd>{data.staff.filter(u=>!u.disabled).length}명</dd>
@@ -130,7 +130,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
           <Button variant="outline" onClick={()=>account("")}>취소</Button>
           <Button disabled={busy || !id.trim()} onClick={()=>run("rename",target)}>저장</Button>
         </div>}
-        <div className="divide-y">{data.staff.map(u=><div className="space-y-2 py-3" key={u.account}>
+        <div className="divide-y divide-table-line">{data.staff.map(u=><div className="space-y-2 py-3" key={u.account}>
           <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-44 flex-1">
             <strong className="block break-all">@{u.id} · {u.login ?? u.account}{u.account===session.account && " (나)"}</strong>
@@ -149,7 +149,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
             <Button size="sm" variant="ghost" disabled={busy} onClick={()=>ask({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
           </>}
           </div>
-          {confirm?.target===u.account && <div className="flex items-center gap-2 rounded-md bg-muted p-3">
+          {confirm?.target===u.account && <div className="face-panel flex items-center gap-2 rounded-lg bg-background p-3">
             <span className="flex-1">{confirm.text}</span>
             <Button variant="outline" onClick={()=>ask(undefined)}>취소</Button>
             <Button disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
@@ -195,12 +195,12 @@ function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}
   const label = (r:string) => r === "edit" ? "ERP 수정 모드" : REASON_LABEL[r] ?? r
   return <>
     <p className="text-muted-foreground">최근 30일 · 이유는 같은 화면에서 하루 한 번만 묻습니다. 직원은 별칭으로만 구분합니다.</p>
-    <div className="divide-y">{[...byScreen.values()].sort((a,b)=>b.count-a.count).map(r=><div key={r.title} className="py-2">
+    <div className="divide-y divide-table-line">{[...byScreen.values()].sort((a,b)=>b.count-a.count).map(r=><div key={r.title} className="py-2">
       <strong className="block">{r.title} · {r.count}회 · {r.people.size}명</strong>
       <span className="text-label text-muted-foreground">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
     </div>)}</div>
     <strong className="block pt-2">최근 기록</strong>
-    <div className="divide-y">{events.slice(0,30).map((e,i)=><div key={e.at+":"+i} className="py-2">
+    <div className="divide-y divide-table-line">{events.slice(0,30).map((e,i)=><div key={e.at+":"+i} className="py-2">
       <span className="block">{time(e.at)} · {e.title || e.screen} · {e.kind === "return"
         ? (KIND_LABEL[e.from ?? ""] ?? "")+" 새 화면으로 돌아옴 · 원래 화면에서 "+seconds(e.backMs)
         : KIND_LABEL[e.kind]+(e.reason ? " · "+REASON_LABEL[e.reason] : "")+" · 화면에 들어온 뒤 "+seconds(e.screenMs)}</span>

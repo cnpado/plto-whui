@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { ErpSearch, type FilterOption, type HeaderFilter } from "@/bridge/erp-search"
 import type { ShopCounts } from "@/bridge/shop-counts"
@@ -62,6 +62,8 @@ export const popoverStop = {
   onContextMenu: (e: React.SyntheticEvent) => e.stopPropagation(),
 }
 
+const filterPanelClass = "flex max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-24px)] flex-col overflow-y-auto overscroll-contain p-0 text-table font-normal text-foreground"
+
 /** 머리칸 오른쪽 깔때기. 걸려 있으면 채운 모양. */
 export function HeaderFilterButton({ filter, counts, onApply }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void }) {
   const [open, setOpen] = useState(false)
@@ -84,7 +86,7 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
           <Funnel className={cn("size-4", on && "fill-current")} />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0 text-table font-normal text-foreground" {...popoverStop}>
+      <PopoverContent align="start" className={filterPanelClass} {...popoverStop}>
         <FilterPanel filter={filter} counts={counts} onApply={onApply} onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
@@ -116,7 +118,7 @@ function FilterPanel({ filter, counts: source, onApply, onClose }: { filter: Hea
   }
   return <>
     {source && !source.ready && (
-      <div className="flex items-center justify-between border-b px-3 py-2 text-caption text-muted-foreground" role="status">
+      <div className="flex items-center justify-between px-3 py-2 text-label text-muted-foreground" role="status">
         {loaded?.source === source && !counts ? <>
           건수를 불러오지 못했습니다.
           <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 시도</Button>
@@ -135,13 +137,13 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
   const k = q.trim().toLowerCase()
   const items = [{ value: "", label: "전체" } as FilterOption, ...filter.options].filter((o) => !k || !o.value || optionText(o).toLowerCase().includes(k))
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-0 flex-col">
     {filter.options.length > 8 && (
       <div className="p-2 pb-0">
         <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />
       </div>
     )}
-    <div role="radiogroup" aria-label={filter.label} className="max-h-80 overflow-y-auto p-1">
+    <div role="radiogroup" aria-label={filter.label} className="max-h-80 overflow-y-auto overscroll-contain p-1">
       {items.map((o) => (
         <RadioItem key={o.value} checked={cur === o.value}
           onSelect={() => onApply(cur === o.value ? filter.selected : o.value ? [o.value] : [])}>
@@ -151,7 +153,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
       ))}
     </div>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
-    {filter.note && <p className="border-t px-3 py-2 text-caption text-muted-foreground">{filter.note}</p>}
+    {filter.note && <p className="bg-panel px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
     </div>
   )
 }
@@ -224,15 +226,15 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
       <div
         key={o.value}
         aria-disabled={off || undefined}
-        className={cn("group/opt flex h-8 items-center gap-2 rounded-md pr-2", inGroup ? "pl-6" : "pl-2", off ? "text-subtle-foreground" : "hover:bg-accent")}
+        className={cn("group/opt flex h-8 items-center gap-2 rounded-md pr-2", inGroup ? "pl-6" : "pl-2", off ? "text-subtle-foreground" : picked.has(o.value) ? "bg-row-selected hover:bg-row-selected-hover" : "hover:bg-row-hover focus-within:bg-row-hover")}
       >
         <label className={cn("flex min-w-0 flex-1 items-center gap-2", !off && "cursor-pointer")}>
           <Checkbox disabled={off} checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />
           <OptionLabel option={o} muted={off} showCorp={!inGroup} />
         </label>
-        {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
+        {n != null && <span className={cn("text-label tabular-nums", !off && "group-hover/opt:hidden group-focus-within/opt:hidden", n ? "text-muted-foreground" : "text-subtle-foreground")}>{n.toLocaleString()}</span>}
         {!off && (
-          <Button variant="outline" size="xs" className="hidden h-5 px-2 group-hover/opt:inline-flex" onClick={() => onApply([o.value])}>
+          <Button variant="outline" size="xs" className="hidden bg-background group-hover/opt:inline-flex group-focus-within/opt:inline-flex" onClick={() => onApply([o.value])}>
             이것만
           </Button>
         )}
@@ -248,7 +250,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
     const n = counts && g.options.every(o => counts.byValue.has(o.value))
       ? g.options.reduce((a, o) => a + (countOf(o.value) ?? 0), 0) : null
     return (
-      <div className={cn("group/opt sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-popover px-2 font-medium", can.length ? "hover:bg-accent" : "text-subtle-foreground")}>
+      <div className={cn("group/opt sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-muted px-2 font-medium", can.length ? "hover:bg-field-hover focus-within:bg-field-hover" : "text-subtle-foreground")}>
         <label className={cn("flex min-w-0 flex-1 items-center gap-2", can.length > 0 && "cursor-pointer")}>
           <Checkbox
             disabled={!can.length}
@@ -265,9 +267,9 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           {g.corp ? <CorpChip corp={g.corp} /> : <span className="text-muted-foreground">법인 없음</span>}
           <span className="text-caption font-normal text-muted-foreground">{g.options.length}개 계정</span>
         </label>
-        {n != null && <span className={cn("text-label font-normal tabular-nums text-muted-foreground", can.length > 0 && "group-hover/opt:hidden")}>{n.toLocaleString()}</span>}
+        {n != null && <span className={cn("text-label font-normal tabular-nums text-muted-foreground", can.length > 0 && "group-hover/opt:hidden group-focus-within/opt:hidden")}>{n.toLocaleString()}</span>}
         {can.length > 0 && (
-          <Button variant="outline" size="xs" className="hidden h-5 px-2 font-normal group-hover/opt:inline-flex" onClick={() => onApply(can.map((o) => o.value))}>
+          <Button variant="outline" size="xs" className="hidden bg-background group-hover/opt:inline-flex group-focus-within/opt:inline-flex" onClick={() => onApply(can.map((o) => o.value))}>
             이것만
           </Button>
         )}
@@ -276,7 +278,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-0 flex-col">
       <div className="p-2 pb-1">
         {filter.options.length > 8 && <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />}
         <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent">
@@ -294,7 +296,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           {counts && <span className="text-label text-muted-foreground tabular-nums">{counts.rows.toLocaleString()}</span>}
         </label>
       </div>
-      <div className="max-h-72 overflow-y-auto px-2 pb-2">
+      <div className="max-h-72 overflow-y-auto overscroll-contain px-2 pb-2">
         {groups
           ? groups.map((g) => (
               <section key={g.corp ?? ""} aria-label={g.corp ? `법인 ${g.corp}` : "법인 없음"}>
@@ -305,18 +307,18 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
-      <div className="flex items-center gap-2 border-t p-2">
-        <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>
+      <PopoverFooter>
+        <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>
           초기화
         </Button>
         <span className="flex-1" />
-        <Button variant="outline" size="xs" onClick={onClose}>
+        <Button variant="outline" size="sm" onClick={onClose}>
           취소
         </Button>
-        <Button size="xs" disabled={!changed} onClick={() => onApply([...picked])}>
+        <Button size="sm" disabled={!changed} onClick={() => onApply([...picked])}>
           적용
         </Button>
-      </div>
+      </PopoverFooter>
     </div>
   )
 }
@@ -379,7 +381,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
             {children}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-72 p-0 text-table text-foreground" {...popoverStop}>
+        <PopoverContent align="start" className={filterPanelClass} {...popoverStop}>
           <FilterPanel filter={filter} counts={counts} onApply={onApply} onClose={() => setOpen(false)} />
         </PopoverContent>
       </Popover>
@@ -413,14 +415,14 @@ function AddFilter({ filters, counts, onApply }: { filters: HeaderFilter[]; coun
           <Plus /> 필터
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-0 text-table text-foreground" {...popoverStop}>
+      <PopoverContent align="start" className={filterPanelClass} {...popoverStop}>
         {f ? (
           <>
-            <p className="border-b px-3 py-2 text-label font-semibold">{f.label}</p>
+            <p className="panel-heading px-3 pt-3 pb-1">{f.label}</p>
             <FilterPanel filter={f} counts={counts?.(f)} onApply={(v) => onApply(f.id, v)} onClose={() => setOpen(false)} />
           </>
         ) : (
-          <div className="p-1">
+          <div className="overflow-y-auto p-1">
             {filters.map((x) => (
               <ListButton
                 key={x.id}

@@ -90,12 +90,12 @@ export function DispatchEditor({ edit, groups, rows, save, close }: {
             placeholder={edit.kind === "group" ? "예) 택배사별 출고" : "예) CJ KH"}/>
         </label>
         {duplicate && <p role="alert" className="text-danger-fg">이미 사용 중인 이름입니다.</p>}
-        {edit.kind === "template" && <div className="space-y-4 border-t pt-4">
+        {edit.kind === "template" && <div className="space-y-3">
           <p className="text-table text-muted-foreground">{group?.name} · 추가한 조건을 모두 충족하는 주문을 표시합니다.</p>
           {entries.map(({field,op,key,text},i) => {
             const selected = splitValues(text)
             const values = options.get(field) ?? []
-            return <div className="space-y-2" key={key}>
+            return <div className="face-panel space-y-2 rounded-lg bg-background p-3" key={key}>
               <div className="flex flex-wrap items-center gap-2">
                 <SimpleSelect aria-label={`조건 ${i+1} 항목`} options={fieldOptions} value={field} className="w-40"
                   onChange={v => patch(key,{field:v as Field,text:"",op:options.has(v as Field) ? "equal" : "include"})}/>
@@ -120,7 +120,7 @@ export function DispatchEditor({ edit, groups, rows, save, close }: {
             <label className="inline-flex items-center gap-2 text-table"><Checkbox checked={rest} onCheckedChange={v => setRest(v === true)}/>다른 일반 템플릿에 없는 나머지만</label>
           </div>
           <p className="text-caption text-muted-foreground">한 조건에 여러 값을 입력하면 하나라도 일치하는 주문을 찾습니다. 제외 조건은 입력한 값이 하나도 없는 주문을 찾으며 빈 칸은 건너뜁니다.</p>
-          {!invalid && <div className="rounded-md bg-muted p-3 text-table" role="status">조회한 주문 중 {preview.length}건 일치
+          {!invalid && <div className="rounded-lg bg-panel p-3 text-table tabular-nums" role="status">조회한 주문 중 {preview.length}건 일치
             {!!overlap && <span className="ml-3 text-warning-fg">다른 탭과 {overlap}건 중복 · 저장 가능</span>}
             {!!overlap && <div className="mt-1 text-muted-foreground">겹치는 탭 · {[...new Set(preview.flatMap(i => i.matches.filter(m => m.id !== id).map(m => m.name)))].join(", ")}</div>}
           </div>}

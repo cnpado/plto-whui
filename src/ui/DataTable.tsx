@@ -119,7 +119,7 @@ export function SortableHeader({ column, label, hint, onSort, onHeaderKey }: {
 }
 
 const CHECK_WIDTH = 32
-const headClass = "sticky top-0 z-10 h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground"
+export const tableHeadClass = "sticky top-0 z-10 h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground first:rounded-l-md last:rounded-r-md"
 const cellClass = "h-(--table-row-height) border-b border-table-line px-(--table-cell-x) py-(--table-cell-y) group-last/row:border-b-0"
 const alignClass = { left: "text-left", center: "text-center", right: "text-right" }
 
@@ -142,13 +142,13 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       <colgroup>{selection && <col style={{ width: CHECK_WIDTH }}/>}{columns.map(c => <col key={c.key} style={{ width: c.width }}/>)}</colgroup>
       <TableHeader className="[&_tr]:border-b-0">
         <TableRow className="hover:bg-transparent">
-          {selection && <TableHead scope="col" className={cn(headClass, "px-2")}>
+          {selection && <TableHead scope="col" className={cn(tableHeadClass, "px-2")}>
             {selection.onChange && <Checkbox className="block" aria-label="이 페이지 전체 선택" disabled={!rows.length} checked={selection.checked}
               onCheckedChange={() => selection.onChange?.(selection.checked !== true)}/>}
           </TableHead>}
           {columns.map(c => <TableHead key={c.key} scope="col"
             aria-sort={c.sort === "asc" ? "ascending" : c.sort === "desc" ? "descending" : undefined}
-            className={cn(headClass, alignClass[c.align ?? "left"])}>
+            className={cn(tableHeadClass, alignClass[c.align ?? "left"])}>
             {c.onSort ? <SortableHeader column={c} label={c.title} hint={c.title + " · 눌러서 정렬" + (c.hint ? "\n" + c.hint : "")} onSort={c.onSort}/>
               : <span className="block truncate" title={c.hint ?? c.title}>{c.title}</span>}
           </TableHead>)}
@@ -156,7 +156,7 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       </TableHeader>
       <TableBody>
         {rows.map(row => <TableRow key={row.key} data-state={row.selected ? "selected" : undefined} onClick={row.onSelect}
-          className="group/row border-b-0 hover:bg-field data-[state=selected]:bg-row-selected">
+          className="group/row border-b-0 hover:bg-row-hover data-[state=selected]:bg-row-selected">
           {selection && <TableCell className={cn(cellClass, "px-2")} onClick={e => e.stopPropagation()}>
             <Checkbox className="block" aria-label="줄 선택" checked={!!row.selected} onCheckedChange={() => row.onSelect?.()}/>
           </TableCell>}

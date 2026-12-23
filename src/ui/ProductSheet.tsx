@@ -6,6 +6,7 @@ import { fields, priceWarning, validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
 import { Memos } from "./DetailPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
+import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { useSheetSave } from "./sheet-save"
 
 type Props = ComponentProps<typeof OrderTable>
@@ -114,14 +115,14 @@ export function ProductSheet(props: Props) {
       </div>
       {panelRow && <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow} close={() => setPanelRow(undefined)}/>}
     </div>
-    {messages.length > 0 && <div role="status" className="flex max-h-32 items-start justify-between gap-3 overflow-auto border-t px-3 py-2">
+    {messages.length > 0 && <div role="status" className="flex max-h-32 items-start justify-between face-panel gap-3 overflow-auto rounded-lg bg-background px-3 py-2">
       <div>{messages.map((text, i) => <p key={i} className={i ? "text-danger-fg" : ""}>{text}</p>)}</div>
       <Button size="sm" variant="ghost" onClick={() => setMessages([])}>닫기</Button>
     </div>}
-    {byScope.size > 0 && !drafts.size && <p role="status" className="border-t bg-warning-bg px-3 py-2 text-center text-warning-fg">
+    {byScope.size > 0 && !drafts.size && <p role="status" className="rounded-lg bg-warning-bg px-3 py-2 text-center text-warning-fg">
       다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인해 주세요.
     </p>}
-    {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 border-t bg-warning-bg px-3 py-2 text-warning-fg">
+    {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-warning-bg px-3 py-2 text-warning-fg">
       <span>수정 {drafts.size}칸 · 상품 {groups.length}개</span>
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
         if (window.confirm("현재 탭의 상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }
@@ -134,42 +135,48 @@ export function ProductSheet(props: Props) {
     </div>}
     <dialog ref={dialog} aria-label="상품 정보 저장" onCancel={e => { if (busy.current) e.preventDefault() }}
       onClose={() => setOpen(false)}
-      className="m-auto max-h-[85vh] w-[580px] rounded-lg bg-background p-5 text-foreground shadow-elev-3 backdrop:bg-overlay">
-      {open && groups.length > 0 && <>
-        <h2 className="text-title font-semibold">상품 정보 저장</h2>
-        <p className="mt-2 text-muted-foreground">{grid.skuProduct
-          ? "편집한 SKU상품만 수정합니다. 연결된 쇼핑몰 상품과 물류서비스에는 반영하지 않습니다."
-          : "플레이오토에서 편집한 행만 수정합니다. 마스터 변경을 하위 상품에 복사하거나 쇼핑몰에 전송하지 않습니다."}</p>
-        {groups.map(({ id, items }) => {
-          const first = items[0]
-          return <section key={id} className="mt-3 border-t pt-3">
-            <div className="flex items-center justify-between gap-2">
-              <strong>{first.account} · {first.name}</strong>
-              <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
-                setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
-                setConfirmed(false)
-                if (groups.length === 1) dialog.current?.close()
-              }}>되돌리기</Button>
-            </div>
-            <div className="text-label text-muted-foreground">{first.code} · 상품 ID {id} {first.status}</div>
-            {items.map(item => <div key={item.key} className="mt-2 flex items-center gap-2 tabular-nums [overflow-wrap:anywhere]">
-              <span className="shrink-0 text-muted-foreground">{fields.get(item.key)}</span>
-              <span>{item.original || "미입력"}</span> → <strong className={priceWarning(item.key, item.original, item.value) ? "text-danger-fg" : "text-brand"}>{item.value}</strong>
-            </div>)}
-          </section>
-        })}
-        <p className="mt-4 border-t pt-3">현재 목록에서 원본이 일치하는 상품만 저장합니다.{pending > 0 && ` 판매중·종료대기 ${pending}개는 수정대기로 바뀔 수 있습니다.`}</p>
-        {warnings && <label className="mt-3 flex items-center gap-2 text-danger-fg">
-          <Checkbox checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
-          판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
-        </label>}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" disabled={saving} onClick={() => dialog.current?.close()}>취소</Button>
-          <Button disabled={!ctx || saving || (warnings && !confirmed)} onClick={save}>
-            {saving ? "조회 및 저장 확인 중…" : "상품 " + groups.length + "개 저장"}
-          </Button>
-        </div>
-      </>}
+      className="m-auto w-[620px] max-w-[94vw] rounded-lg bg-background p-0 text-foreground shadow-elev-3 backdrop:bg-overlay">
+      {open && groups.length > 0 && <div className="flex max-h-[80vh] flex-col">
+        <header className="px-5 py-4">
+          <h2 className="text-title font-semibold">상품 정보 저장</h2>
+          <p className="mt-1 text-label text-muted-foreground">{grid.skuProduct
+            ? "편집한 SKU상품만 수정합니다. 연결된 쇼핑몰 상품과 물류서비스에는 반영하지 않습니다."
+            : "플레이오토에서 편집한 행만 수정합니다. 마스터 변경을 하위 상품에 복사하거나 쇼핑몰에 전송하지 않습니다."}</p>
+        </header>
+        <ReviewList>
+          {groups.map(({ id, items }) => {
+            const first = items[0]
+            return <ReviewItem key={id} warning={items.some(item => priceWarning(item.key, item.original, item.value))}>
+              <div className="flex items-center justify-between gap-2">
+                <strong className="min-w-0 font-semibold">{first.account} · {first.name}</strong>
+                <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={saving} onClick={() => {
+                  setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
+                  setConfirmed(false)
+                  if (groups.length === 1) dialog.current?.close()
+                }}>되돌리기</Button>
+              </div>
+              <div className="text-label text-muted-foreground">{first.code} · 상품 ID {id} {first.status}</div>
+              <dl>
+                {items.map(item => <ChangeRow key={item.key} label={fields.get(item.key) ?? item.key}
+                  before={item.original || "미입력"} after={item.value} warning={priceWarning(item.key, item.original, item.value)} />)}
+              </dl>
+            </ReviewItem>
+          })}
+        </ReviewList>
+        <footer className="face-panel shrink-0 space-y-3 rounded-b-lg bg-background px-5 py-3">
+          <p className="text-label text-muted-foreground">현재 목록에서 원본이 일치하는 상품만 저장합니다.{pending > 0 && ` 판매중·종료대기 ${pending}개는 수정대기로 바뀔 수 있습니다.`}</p>
+          {warnings && <label className="flex items-center gap-2 text-danger-fg">
+            <Checkbox checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
+            판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
+          </label>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => dialog.current?.close()}>취소</Button>
+            <Button size="sm" disabled={!ctx || saving || (warnings && !confirmed)} onClick={save}>
+              {saving ? "조회 및 저장 확인 중…" : "상품 " + groups.length + "개 저장"}
+            </Button>
+          </div>
+        </footer>
+      </div>}
     </dialog>
   </div>
 }

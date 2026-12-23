@@ -320,7 +320,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       </Button>}
       {panel === "add" ? <Input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
         onChange={e => search(e.target.value)} className="shrink-0" /> :
-        <strong className="px-2 pt-1">고정한 업무 {pins.length}</strong>}
+        <strong className="px-2 pt-1 font-semibold">고정한 업무 <span className="text-muted-foreground tabular-nums">{pins.length}</span></strong>}
       <div className="overflow-y-auto">
         {panel === "list" && !pins.length && <EmptyMessage>업무 탭 관리에서 자주 쓰는 업무를 고정하세요.</EmptyMessage>}
         {panel === "add" && !matches.length && <EmptyMessage>{items.size ? "일치하는 업무가 없습니다." : "고정할 수 있는 업무가 없습니다."}</EmptyMessage>}
@@ -336,7 +336,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           <PinButton tabs={tabs} id={id} label={items.get(id)!.label} />
         </div>)}
         {panel === "list" && regular.length > 0 && <>
-          <p className="mt-2 border-t px-2 py-2 font-semibold">열린 업무 {regular.length}</p>
+          <p className="mt-3 px-2 pb-2 font-semibold">열린 업무 <span className="text-muted-foreground tabular-nums">{regular.length}</span></p>
           {regular.map(id => <div key={id} className="flex items-center rounded-md px-2 hover:bg-muted">
             <ListButton selected={state === id} aria-current={state === id ? "page" : undefined} className="block flex-1 truncate px-0"
               onClick={() => visit(items.get(id)!)}>{items.get(id)!.label}</ListButton>
@@ -345,7 +345,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
           </div>)}
         </>}
       </div>
-      {panel === "list" && <div className="border-t pt-1">
+      {panel === "list" && <div className="face-panel -mx-2 -mb-2 shrink-0 rounded-b-lg bg-background p-2">
         {regular.length > 0 && <Button variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 py-2 font-normal"
           onClick={() => dismiss(regular)}><X className="size-4" />일반 탭 모두 닫기</Button>}
         <Button variant="ghost" size="sm" className="h-auto w-full justify-start gap-2 py-2 font-normal" onClick={() => { search(""); show("add") }}>

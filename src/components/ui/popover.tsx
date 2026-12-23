@@ -27,4 +27,9 @@ function PopoverContent({ className, align = "start", sideOffset = 4, ...props }
   )
 }
 
-export { Popover, PopoverContent, PopoverTrigger }
+/** 여백이 없는 팝오버의 하단 동작. 본문을 스크롤해도 같은 자리에 남긴다. */
+function PopoverFooter({ className, ...props }: React.ComponentProps<"footer">) {
+  return <footer {...props} className={cn("face-panel flex shrink-0 items-center gap-2 rounded-b-lg bg-background p-2", className)} />
+}
+
+export { Popover, PopoverContent, PopoverFooter, PopoverTrigger }

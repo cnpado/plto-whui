@@ -1,9 +1,10 @@
 import { CellIconButton, CellLink } from "@/components/ui/cell-button"
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowUpRight, ExternalLink, Loader2, Package, X } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { OrderStatus, StatusBadge } from "./StatusBadge"
+import { saleStatus } from "@/bridge/sale-status"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
 import { ProductImage, ShopAccount, SumRow } from "./DetailPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { relatedNumber, type RelatedKind, type RecordData } from "@/bridge/related"
@@ -17,10 +18,11 @@ function price(value: unknown, currency: unknown) {
 
 function OrderInfo({ item }: { item: RecordData }) {
   const invoice = text(item.invoice_no)
-  return <section className="space-y-1 border-t py-3">
+  const status = text(item.ord_status)
+  return <section className="space-y-1 py-3 last:pb-0">
     <div className="flex items-center gap-2">
-      <Badge variant="secondary">{text(item.ord_status)}</Badge>
-      <span className="text-label text-muted-foreground">{text(item.ord_time)}</span>
+      {status && <OrderStatus status={status} />}
+      <span className="text-label text-muted-foreground tabular-nums">{text(item.ord_time)}</span>
     </div>
     <dl>
       <SumRow value={text(item.shop_sale_name)} strong />
@@ -42,11 +44,12 @@ function ProductInfo({ item, grid, row }: { item: RecordData; grid: ErpGrid; row
   const original = row.entity
   const name = text(item.shop_sale_name)
   const code = text(item.c_sale_cd)
-  return <section className="border-t py-3">
+  const status = text(item.sale_status)
+  return <section className="py-3 last:pb-0">
     <div className="mb-2 flex items-center gap-3">
       <ProductImage src={/^https:\/\//i.test(src) ? src : ""} />
       <div className="min-w-0">
-        <Badge variant="secondary">{text(item.sale_status)}</Badge>
+        {status && <StatusBadge tone={saleStatus(status)?.tone ?? null}>{status}</StatusBadge>}
         <p className="panel-heading mt-1">{name}</p>
       </div>
     </div>
@@ -85,24 +88,24 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
     return () => { active = false }
   }, [grid, row, kind, extended, attempt])
   return <>
-    <header className="flex items-center gap-2">
+    <header className="flex shrink-0 items-center gap-2 px-4 py-3">
       <strong className="panel-heading">{order ? "주문 정보" : "상품 정보"}</strong>
       {order && <span className="text-label text-muted-foreground">수집일 기준 최근 {extended ? "1년" : "90일"}</span>}
       <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label="닫기" onClick={close}><X /></Button>
     </header>
-    <div className="min-h-0 overflow-y-auto overflow-x-hidden px-1 [overflow-wrap:anywhere]">
-      <dl className="pb-2">
+    <div className="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-3 [overflow-wrap:anywhere]">
+      <dl className="face-panel rounded-lg bg-background px-3 py-2">
         <SumRow label="쇼핑몰" value={<ShopAccount e={row.entity} />} />
         <SumRow label={order ? "주문번호" : "상품번호"} value={number} copy={number} />
       </dl>
       {error ? <p role="alert" className="py-3 text-danger-fg">{error}</p> :
         !result ? <p role="status" className="flex items-center gap-2 py-4 text-muted-foreground"><Loader2 className="size-4 animate-spin" />조회 중</p> :
         !result.rows.length ? <p className="py-3 text-muted-foreground">해당 계정과 번호가 일치하는 {order ? "주문을" : "상품을"} 찾지 못했습니다.</p> :
-        result.rows.map((item, index) => order ? <OrderInfo key={index} item={item} /> :
-          <ProductInfo key={index} item={item} row={row} grid={grid} />)}
+        <div className="divide-y divide-table-line">{result.rows.map((item, index) => order ? <OrderInfo key={index} item={item} /> :
+          <ProductInfo key={index} item={item} row={row} grid={grid} />)}</div>}
       {result?.partial && <p className="text-label text-muted-foreground">검색 결과 중 처음 100건에서 확인했습니다.</p>}
     </div>
-    <footer className="flex flex-wrap items-center gap-1 border-t pt-2">
+    <PopoverFooter className="flex-wrap px-3">
       {error && <Button size="sm" variant="ghost" onClick={() => retry(n => n + 1)}>다시 시도</Button>}
       {order && !extended && result && !result.rows.length &&
         <Button size="sm" variant="ghost" onClick={() => extend(true)}>최근 1년 조회</Button>}
@@ -110,7 +113,7 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
       <Button size="sm" variant="outline" className="ml-auto" onClick={navigate}>
         {order ? "전체 주문 조회" : "상품 관리 열기"}<ArrowUpRight />
       </Button>
-    </footer>
+    </PopoverFooter>
   </>
 }
 
@@ -143,7 +146,7 @@ export function RelatedPopover({ grid, row, kind, children }: Props & { children
       </Trigger>
     </PopoverTrigger>
     {open && <PopoverContent align="start" sideOffset={6} collisionPadding={12} aria-label={label}
-      className="flex max-h-[min(540px,var(--radix-popover-content-available-height))] w-96 flex-col gap-2 text-left text-table font-normal whitespace-normal"
+      className="flex max-h-[min(540px,var(--radix-popover-content-available-height))] w-96 max-w-[calc(100vw-24px)] flex-col p-0 text-left text-table font-normal whitespace-normal"
       onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
       <Lookup grid={grid} row={row} kind={kind} close={() => setOpen(false)} navigate={navigate} />
     </PopoverContent>}

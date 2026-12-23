@@ -505,7 +505,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
               const current = action?.memo.no === m.no ? action.change : undefined
               const disabled = !!action || pending || posting
               return (
-                <li key={m.no} className={cn("group/memo py-3", pinned && "-mx-4 bg-destructive/5 px-4")} onKeyDown={e=>{
+                <li key={m.no} className={cn("group/memo py-3", pinned && "-mx-4 bg-danger-bg px-4")} onKeyDown={e=>{
                   if (!current || e.nativeEvent.isComposing) return
                   e.stopPropagation()
                   if (e.key === "Escape") {e.preventDefault(); cancel()}

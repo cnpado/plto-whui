@@ -6,10 +6,11 @@
  * 결과는 주문별로 「저장 확인 / 반영 안 됨 / 확인 못 함 / 이번에 빠짐」으로 보인다.
  */
 import { useRef, useState, useSyncExternalStore } from "react"
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, XCircle } from "lucide-react"
+import { AlertTriangle, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { FloatingBar } from "@/components/ui/floating-bar"
+import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { useSheetSave } from "./sheet-save"
 import { cn } from "@/lib/utils"
 import type { ErpGrid } from "@/bridge/erp-grid"
@@ -167,10 +168,10 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
         role="dialog"
         aria-modal="true"
         aria-label="주문 정보 저장 결과"
-        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg bg-background shadow-elev-3"
+        className="flex max-h-[80vh] w-[620px] max-w-full flex-col overflow-y-auto rounded-lg bg-background shadow-elev-3"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
-        <header className="border-b px-5 py-4">
+        <header className="px-5 py-4">
           <h2 className="text-title font-semibold">저장 결과</h2>
           <p className="mt-1 text-label text-muted-foreground">
             저장 뒤 ERP 목록을 다시 불러와 주문마다 고친 칸을 확인했습니다. 확인된 주문만 수정 내역을 지웠습니다.
@@ -183,39 +184,37 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
             ))}
           </p>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-          <ol className="flex flex-col gap-2">
-            {sorted.map((o) => {
-              const st = OUTCOME_STYLE[o.status]
-              const Icon = st.icon
-              return (
-                <li key={o.uniq} className="rounded-md border px-3 py-2 text-table">
-                  <div className="flex items-center gap-2">
-                    <span className={cn("inline-flex h-5 items-center gap-1 rounded px-2 text-caption font-medium", st.className)}>
-                      <Icon className="size-3" /> {st.label}
-                    </span>
-                    <span className="font-medium">{o.title}</span>
-                  </div>
-                  {o.status === "mismatch" && (
-                    <dl className="mt-2">
-                      {o.fields.map((f) => (
-                        <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0">
-                          <dt className="text-label text-muted-foreground">{EDIT_FIELDS[f.key].label}</dt>
-                          <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
-                            보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 ERP 값{" "}
-                            <b className="font-medium text-destructive">{f.actual || "(비어 있음)"}</b>
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  {(o.status === "unverified" || o.status === "held") && <p className="mt-1 text-label text-muted-foreground">{o.reason}</p>}
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-        <footer className="flex items-center gap-2 border-t px-5 py-3">
+        <ReviewList>
+          {sorted.map((o) => {
+            const st = OUTCOME_STYLE[o.status]
+            const Icon = st.icon
+            return (
+              <ReviewItem key={o.uniq} warning={o.status === "mismatch"}>
+                <div className="flex items-center gap-2">
+                  <span className={cn("inline-flex h-5 items-center gap-1 rounded px-2 text-caption font-medium", st.className)}>
+                    <Icon className="size-3" /> {st.label}
+                  </span>
+                  <span className="font-medium">{o.title}</span>
+                </div>
+                {o.status === "mismatch" && (
+                  <dl className="mt-2">
+                    {o.fields.map((f) => (
+                      <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0">
+                        <dt className="text-label text-muted-foreground">{EDIT_FIELDS[f.key].label}</dt>
+                        <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
+                          보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 ERP 값{" "}
+                          <b className="font-medium text-destructive">{f.actual || "(비어 있음)"}</b>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {(o.status === "unverified" || o.status === "held") && <p className="mt-1 text-label text-muted-foreground">{o.reason}</p>}
+              </ReviewItem>
+            )
+          })}
+        </ReviewList>
+        <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
           {remaining > 0 && <span className="text-label text-muted-foreground">남은 수정 내역: 주문 {remaining}건 (다시 저장하거나 되돌릴 수 있습니다)</span>}
           <Button size="sm" className="ml-auto" onClick={onClose}>
             닫기
@@ -253,56 +252,43 @@ function SaveDialog({
         role="dialog"
         aria-modal="true"
         aria-label="주문 정보 저장"
-        className="flex max-h-[80vh] w-[620px] flex-col rounded-lg bg-background shadow-elev-3"
+        className="flex max-h-[80vh] w-[620px] max-w-full flex-col overflow-y-auto rounded-lg bg-background shadow-elev-3"
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
-        <header className="border-b px-5 py-4">
+        <header className="px-5 py-4">
           <h2 className="text-title font-semibold">주문 정보 저장</h2>
           <p className="mt-1 text-label text-muted-foreground">
             주문 {drafts.length}건 · {store.cellCount()}칸을 ERP 「주문 정보 저장」과 같은 방식으로 저장합니다. 저장 직전 목록을 다시 불러와 지금 ERP 값 위에 고친 칸만 얹어 보내고,
             저장 뒤 다시 불러와 주문마다 반영됐는지 확인합니다.
           </p>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-          <ol className="flex flex-col gap-3">
-            {drafts.map((d) => {
-              const errs = errorsOf(d.uniq)
-              const blocked = errs.find((e) => e.key === null)
-              return (
-                <li key={d.uniq} className={cn("rounded-md border", errs.length && "border-danger-line")}>
-                  <div className="flex items-center gap-2 border-b bg-muted/60 px-3 py-2 text-label">
-                    <span className="font-medium text-foreground">{d.title}</span>
-                    {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음 — 이번에 저장하지 않음</span>}
-                    <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
-                      <Undo2 /> 이 주문 되돌리기
-                    </Button>
-                  </div>
-                  {blocked && <p className="px-3 pt-2 text-label text-destructive">{blocked.message}</p>}
-                  <dl className="px-3 py-2">
-                    {(Object.entries(d.changes) as [EditKey, string][]).map(([k, v]) => {
-                      const err = errs.find((e) => e.key === k)
-                      const before = d.base[k] == null ? "" : String(d.base[k])
-                      return (
-                        <div key={k} className="grid grid-cols-[96px_1fr] gap-2 py-1 text-table">
-                          <dt className="text-label text-muted-foreground">{EDIT_FIELDS[k].label}</dt>
-                          <dd className="min-w-0">
-                            <div className="flex items-start gap-2 [overflow-wrap:anywhere]">
-                              <span className="text-subtle-foreground line-through">{before || "(비어 있음)"}</span>
-                              <ArrowRight className="mt-[2px] size-4 shrink-0 text-subtle-foreground" />
-                              <span className="font-medium">{v || "(비어 있음)"}</span>
-                            </div>
-                            {err && <p className="text-caption text-destructive">{err.message}</p>}
-                          </dd>
-                        </div>
-                      )
-                    })}
-                  </dl>
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-        <footer className="flex items-center gap-2 border-t px-5 py-3">
+        <ReviewList>
+          {drafts.map((d) => {
+            const errs = errorsOf(d.uniq)
+            const blocked = errs.find((e) => e.key === null)
+            return (
+              <ReviewItem key={d.uniq} warning={errs.length > 0}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{d.title}</span>
+                  {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음 — 이번에 저장하지 않음</span>}
+                  <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
+                    <Undo2 /> 이 주문 되돌리기
+                  </Button>
+                </div>
+                {blocked && <p className="text-label text-destructive">{blocked.message}</p>}
+                <dl>
+                  {(Object.entries(d.changes) as [EditKey, string][]).map(([k, v]) => {
+                    const err = errs.find((e) => e.key === k)
+                    const before = d.base[k] == null ? "" : String(d.base[k])
+                    return <ChangeRow key={k} label={EDIT_FIELDS[k].label} before={before || "(비어 있음)"}
+                      after={v || "(비어 있음)"} error={err?.message} />
+                  })}
+                </dl>
+              </ReviewItem>
+            )
+          })}
+        </ReviewList>
+        <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
           {errors.length > 0 ? (
             <span className="inline-flex items-center gap-1 text-label text-destructive">
               <AlertTriangle className="size-4" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.

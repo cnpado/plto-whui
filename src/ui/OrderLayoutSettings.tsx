@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
-import { GripVertical, Pin, PinOff } from "lucide-react"
+import { GripVertical, Pin } from "lucide-react"
 import { workTabKey } from "@/bridge/erp-shell"
 import type { ErpColumn } from "@/bridge/erp-grid"
 import { arrange, defaults, productDefaults, skuDefaults, parseLayout, relocate, type Layout } from "@/lib/order-layout"
@@ -61,7 +61,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
   const [drag, setDrag] = useState("")
   const [hint, setHint] = useState("")
   function clear() { setDrag(""); setHint("") }
-  return <div className="border-b pb-2">
+  return <div>
     <div className="flex items-center justify-between">
       <label className="flex items-center gap-2 font-semibold">
         <Checkbox aria-label={title} checked={active} onCheckedChange={() => save({ ...layout, native: active })} />
@@ -81,9 +81,9 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
           return <section key={label} aria-label={label + " 열"}
             onDragOver={e => { if (drag && !off) e.preventDefault() }}
             onDrop={e => { if (drag && !off) { e.preventDefault(); move(drag, fixed); clear() } }}>
-            <p className="sticky top-0 z-10 rounded bg-muted px-2 py-1 text-caption font-semibold">{label} · {list.length}</p>
+            <p className="sticky top-0 z-10 rounded-md bg-muted px-2 py-1 text-label font-medium text-muted-foreground tabular-nums">{label} · {list.length}</p>
             {!list.length && !off && <p className="p-2 text-caption text-muted-foreground">여기에 열을 놓으세요</p>}
-            {list.map(c => <div key={c.key} draggable className={cn("flex cursor-grab items-center gap-2 rounded px-1 hover:bg-field-hover",
+            {list.map(c => <div key={c.key} draggable className={cn("group/column flex cursor-grab items-center gap-2 rounded-md px-1 focus-within:bg-row-hover hover:bg-row-hover",
               hint === c.key && "ring-1 ring-inset ring-brand", drag === c.key && "opacity-50")}
               onDragStart={e => { e.dataTransfer.setData("text/plain", c.key); setDrag(c.key) }}
               onDragEnd={clear}
@@ -96,16 +96,16 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
                 move(drag, fixed, c.key, e.clientY > rect.top + rect.height / 2)
                 clear()
               }}>
-              <GripVertical className="size-4 text-muted-foreground" />
+              <GripVertical className="size-4 text-subtle-foreground opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100" />
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                 <Checkbox checked={!off} disabled={!off && columns.length === 1} aria-label={c.title + " 표시"}
                   onCheckedChange={() => save({ ...layout, visibility: { ...layout.visibility, [c.key]: off } })} />
                 <span className="truncate">{c.title}</span>
               </label>
-              <Button variant="ghost" size="icon" className="rounded"
+              <Button variant="ghost" size="icon" className="hover:bg-field-hover"
                 title={c.title + (off ? " 표시하고 고정" : fixed ? " 고정 해제" : " 고정")}
                 onClick={() => move(c.key, !fixed)}>
-                <Pin className={cn("size-4", fixed ? "fill-current text-foreground" : "text-subtle-foreground")} />
+                <Pin className={cn("size-4", fixed ? "fill-current text-foreground" : "text-muted-foreground opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100")} />
               </Button>
             </div>)}
           </section>
