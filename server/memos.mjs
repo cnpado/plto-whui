@@ -54,12 +54,15 @@ export function centrexRuntime(database, binary=centrexBinary) {
         child.on("error",exit)
         child.once("close",exit)
         child.stdin.write(secret+"\n")
-        return ()=>{
+        const stop=()=>{
           child.stdin.end()
           const timeout=setTimeout(()=>child.kill(),2500)
           timeout.unref()
           child.once("close",()=>clearTimeout(timeout))
         }
+        stop.dial=phone=>child.stdin.write("dial "+phone+"\n")
+        return stop
+
       }
     }
   } catch { return }
@@ -72,6 +75,8 @@ export function phoneLines(db,runtime,delay=5000) {
   let closed=false
   const persist=line=>db.prepare("INSERT OR REPLACE INTO centrex VALUES (?,?)").run(line.data.slot,JSON.stringify(line.data))
   function stop(line) {
+    line.pending?.(false)
+    line.last=undefined
     line.incoming=undefined
     ++line.generation
     clearTimeout(line.timer)
@@ -102,6 +107,10 @@ export function phoneLines(db,runtime,delay=5000) {
     try {
       line.kill=runtime.launch(d.secret,message=>{
         if (!current()) return
+        if(message==="dial-requested" || message==="dial-error") {
+          line.pending?.(message==="dial-requested")
+          return
+        }
         const phone=/^ring:(0[0-9]{8,10})$/.exec(message)?.[1]
         if (phone) message="ring"
         if (["auth","locked","module"].includes(message)) {
@@ -213,6 +222,38 @@ export function phoneLines(db,runtime,delay=5000) {
     }
     return calls.sort((a,b)=>b.started-a.started)
   }
+  function assigned(line,account) {
+    return line?.data.enabled && line.data.accounts.includes(account)
+  }
+  function available(line) {
+    const ttl={ring:120000,call:14400000}[line.last?.kind]??0
+    return line.state==="online" && !busy.has(line.data.slot) && !line.pending &&
+      !(Date.now()<line.nextDial) && !(ttl && Date.now()-line.last.at<ttl)
+  }
+  function outlets(account) {
+    return [...lines.values()].filter(l=>assigned(l,account)).map(l=>({
+      slot:l.data.slot,name:l.data.name,revision:l.data.revision,available:available(l)
+    }))
+  }
+  async function dial(account,{slot,revision,phone}) {
+    const line=lines.get(slot)
+    check(assigned(line,account) && line.data.revision===revision,"담당 회선을 다시 확인하세요.")
+    check(typeof phone==="string" && /^(?:010\d{8}|0(?:2|3[1-3]|4[1-4]|5[1-5]|6[1-4])\d{7,8}|070\d{8}|050[2-8]\d{7,8})$/.test(phone),"국내 전화번호를 확인하세요.")
+    check(available(line),"회선이 연결되지 않았거나 사용 중입니다.")
+    line.nextDial=Date.now()+15000
+    const requested=await new Promise(resolve=>{
+      // 응답이 유실되면 같은 프로세스의 늦은 응답을 다음 요청에 연결하지 않는다.
+      const timer=setTimeout(()=>connect(line),5000)
+      line.pending=ok=>{
+        clearTimeout(timer)
+        line.pending=undefined
+        resolve(ok)
+      }
+      try {line.kill.dial(phone)} catch {line.pending(false)}
+    })
+    check(requested,"발신 결과를 확인하지 못했습니다. 전화기를 먼저 확인하세요.")
+    return {requested}
+  }
   function answer(account,id) {
     for(const line of lines.values()) {
       const c=line.incoming
@@ -231,7 +272,7 @@ export function phoneLines(db,runtime,delay=5000) {
     }
   },60000)
   prune.unref()
-  return {status,incoming,answer,save,close(){clearInterval(prune);closed=true;for(const line of lines.values()) stop(line)}}
+  return {status,incoming,outlets,dial,answer,save,close(){clearInterval(prune);closed=true;for(const line of lines.values()) stop(line)}}
 }
 
 export function createStore(path, users = {}, releases, configuredCompany, runtime) {
@@ -451,6 +492,8 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       }
       return {version:releases?.version}
     }
+    if (op==="phone.lines") return phones.outlets(account)
+    if (op==="phone.dial") return phones.dial(account,req)
     if (op==="phone.history") return phones.incoming(account,true)
     if (op==="phone.answer") return phones.answer(account,id)
     if (op==="phone.incoming") return phones.incoming(account)

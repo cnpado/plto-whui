@@ -23,6 +23,7 @@ const find=(session:Session,key:string,manual=false):Promise<Result>=>lookup(ses
   .then(orders=>({orders}),e=>({orders:[],problem:errorText(e)}))
 
 export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Props) {
+  const [target,setTarget]=useState("")
   const [calls,setCalls]=useState<Incoming[]>([])
   const [hidden,hide]=useState<Record<string,string>>({})
   const [active,select]=useState<Incoming>()
@@ -99,20 +100,64 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}
         offline={offline || !current} session={session} feed={feed} close={close} refresh={refresh} dirty={dirty} /> : <>
         <MemoHeader>
-          <strong className="panel-heading flex-1">최근 통화</strong>
+          <strong className="panel-heading flex-1">전화 · 최근 통화</strong>
           <Button variant="ghost" size="icon-sm" aria-label="최근 통화 닫기" onClick={close}><X/></Button>
         </MemoHeader>
+        <Dialer session={session} target={target} setTarget={setTarget}/>
         <div className="min-h-0 overflow-auto overscroll-contain px-4 pb-4">
           <p className="mb-2 text-label text-muted-foreground">{offline?"회선 확인 중입니다.":"최근 2시간 · 회선별 최대 20건"}</p>
           {!calls.length && !offline && <p>최근 통화가 없습니다.</p>}
-          {calls.map(c=><ListButton key={c.id} className="w-full hover:bg-row-hover focus-visible:bg-row-hover" disabled={claiming || c.kind!=="end" && !c.mine} onClick={()=>void enter(c)}>
+          {calls.map(c=><div key={c.id} className="flex items-center gap-1"><ListButton className="min-w-0 flex-1 hover:bg-row-hover focus-visible:bg-row-hover" disabled={claiming || c.kind!=="end" && !c.mine} onClick={()=>void enter(c)}>
             <span className="min-w-0 flex-1 truncate text-left tabular-nums">{number(c.phone)}<span className="block truncate text-label text-muted-foreground">{stamp(c.started)} · {c.name}</span></span>
             <span>{c.mine?"내 통화":c.taken?"다른 직원":c.connected?"연결":c.kind==="end"?"연결 미확인":"수신 중"}</span>
-          </ListButton>)}
+          </ListButton>{c.phone && <Button size="xs" variant="ghost" onClick={()=>setTarget(c.phone)}>번호 가져오기</Button>}</div>)}
         </div>
       </>}
     </MemoSheet>}
   </>
+}
+
+type Outlet={slot:string,name:string,available:boolean,revision:number}
+
+function Dialer({session,target,setTarget}:{session:Session,target:string,setTarget:(value:string)=>void}) {
+  const [lines,setLines]=useState<Outlet[]>()
+  const [notice,notify]=useState("")
+  const [busy,setBusy]=useState(false)
+  const phone=target.replace(/[ ()-]/g,"")
+  useEffect(()=>{setLines(undefined);notify("")},[target,session])
+  async function choose() {
+    setBusy(true)
+    notify("")
+    try {
+      checkAccount(session)
+      const list=await request<Outlet[]>(session,"phone.lines")
+      setLines(list)
+      if(!list.length) notify("계정에 배정된 회선이 없습니다.")
+    } catch(e){notify(errorText(e))}
+    finally {setBusy(false)}
+  }
+  async function dial(line:Outlet) {
+    setBusy(true)
+    setLines(undefined)
+    try {
+      checkAccount(session)
+      await request(session,"phone.dial",{slot:line.slot,revision:line.revision,phone})
+      notify(line.name+"에 발신을 요청했습니다. 전화기를 확인하세요.")
+    } catch(e){notify(errorText(e))}
+    finally {setBusy(false)}
+  }
+  return <div className="space-y-2 px-4 pb-4">
+    <div className="flex items-center gap-2">
+      <Input type="tel" aria-label="고객 전화번호" placeholder="고객 전화번호" className="min-w-0 flex-1" maxLength={20} value={target} disabled={busy} onChange={e=>setTarget(e.target.value)}/>
+      <Button size="sm" variant="outline" disabled={busy||!/^0\d{8,11}$/.test(phone)} onClick={choose}>전화</Button>
+    </div>
+    {!!lines?.length && <div className="space-y-1 rounded-lg bg-muted p-3">
+      <p className="text-table">{number(phone)} 번호로 전화하시겠어요?</p>
+      {lines.map(l=><Button key={l.slot} size="sm" className="w-full" disabled={busy||!l.available} onClick={()=>dial(l)}>{l.name} · {l.available?"발신":"사용 불가"}</Button>)}
+      <Button size="xs" variant="ghost" onClick={()=>setLines(undefined)}>취소</Button>
+    </div>}
+    {notice && <p role="status" className="text-label text-muted-foreground">{notice}</p>}
+  </div>
 }
 
 function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Props,"session"|"feed"|"refresh">&{

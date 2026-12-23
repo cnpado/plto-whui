@@ -17,11 +17,35 @@ function mock() {
     launch(secret,event,exit) {
       const worker={event,exit,secret,stopped:false}
       workers.push(worker)
-      return ()=>{worker.stopped=true}
+      return Object.assign(()=>{worker.stopped=true},{dial:phone=>{worker.target=phone}})
     }
   }
 }
 const first={slot:"A",name:"온라인팀 1",login:"phone-a",password:"fixture-only",revision:0,enabled:true,accounts:["1:2"]}
+test("발신은 배정된 대기 회선으로 한 번만 요청하고 모듈의 응답을 기다린다",async t=>{
+  const db=new DatabaseSync(":memory:")
+  const runtime=mock(),lines=phoneLines(db,runtime)
+  t.after(()=>{lines.close();db.close()})
+  const user="1:2"
+  await lines.save(first,()=>({[user]:{login:"staff"}}))
+  const worker=runtime.workers[0]
+  const req={...lines.outlets(user)[0],phone:"01000000000"}
+  assert.deepEqual(lines.outlets("1:3"),[])
+  await assert.rejects(lines.dial(user,req))
+  worker.event("online")
+  await assert.rejects(lines.dial("1:3",req))
+  for(const phone of ["001123456789","06012345678","01000000000\n","112"]) await assert.rejects(lines.dial(user,{...req,phone}))
+  worker.event("ring")
+  await assert.rejects(lines.dial(user,req))
+  assert.equal(worker.target,undefined)
+  worker.event("end")
+  const result=lines.dial(user,req)
+  await assert.rejects(lines.dial(user,req))
+  assert.equal(worker.target,req.phone)
+  worker.event("dial-requested")
+  assert.deepEqual(await result,{requested:true})
+  await assert.rejects(lines.dial(user,req))
+})
 const second={...first,slot:"B",name:"온라인팀 2",login:"phone-b",password:"another-test-password"}
 
 test("관리자만 두 회선에 서로 다른 계정을 등록하고 배정 변경 시 연결을 유지한다",async t=>{
