@@ -1,3 +1,4 @@
+import {PhoneLink} from "./ContactActions"
 import { CellLink } from "@/components/ui/cell-button"
 import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
@@ -233,6 +234,14 @@ function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedCon
 export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
   const { badgeImgOn } = useTableSettings()
   const tpl = grid.cellTemplate(row, col.key)
+  if (/^(order|to)_(htel|tel)$/.test(col.key)) {
+    const value=cleanText(grid.plainValue(row,col)).trim()
+    if(value && !tpl) return <PhoneLink value={value}>{highlight(value,match)}</PhoneLink>
+    if(tpl) {
+      const text=cleanText(grid.interpolate(textOf(parseTemplate(tpl)),row)).trim()
+      if(text && /^[+() 0-9-]+$/.test(text)) return <PhoneLink value={text}>{highlight(text,match)}</PhoneLink>
+    }
+  }
   if (col.key === "ord_status" && !tpl && row.entity.ord_status)
     return <OrderStatus status={String(row.entity.ord_status)}/>
   if (col.key === "addcontent_name") {

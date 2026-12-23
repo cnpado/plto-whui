@@ -1,5 +1,6 @@
 import { MemoFooter, MemoHeader, MemoSheet } from "./MemoSheet"
 import { PhoneDesk } from "./PhoneDesk"
+import { PhoneLink,usePhoneSession } from "./ContactActions"
 import { useDeployment } from "./useDeployment"
 import { MemoComposer } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
@@ -35,7 +36,7 @@ function Author({ name, at, edited }: { name: string; at: number; edited?: boole
     <small className="mr-auto ml-1 shrink-0 text-caption text-muted-foreground">{date(at)}{edited && " · 수정됨"}</small>
   </>
 }
-function Facts({ rows }: { rows: [string, string | undefined][] }) {
+function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return <dl className="grid grid-cols-[64px_1fr] gap-x-2 gap-y-1 text-label">
     {rows.filter(([,value]) => value).map(([label,value]) => <div key={label} className="contents">
       <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-all">{value}</dd>
@@ -137,6 +138,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     account, url:"https://apps.khplaza.co.kr:8743", profile:identity
   }),[account,identity])
   const [feed, setFeed] = useState<Feed>()
+  usePhoneSession(feed?.phoneAssigned && feed.consultation?session:undefined)
   useDeployment(session,!!feed?.deployment)
   useAdminSession(feed?.admin || feed?.assignRoles ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
@@ -647,7 +649,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 </ConfirmComplete></span>}
             </div>
             <Facts rows={[
-              ["연락처",note.phone || "없음"],
+              ["연락처",note.phone?<PhoneLink value={note.phone}/>:"없음"],
               ["접수",note.compare ? "연락처 대조" + (note.auto ? " · 자동 접수" : "") : undefined],
               ["작성",(note.messages[0] ? feed.names[note.messages[0].by] ?? note.messages[0].by : "") + " · " + date(note.created)],
               ["중요 표시",note.important && (note.important.author || feed.names[note.important.by] || note.important.by) + " · " + date(note.important.at)],
@@ -694,7 +696,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </article>)}
           </div>
         </> : note && <>
-          <p className="text-muted-foreground">{title(note)} · {note.phone}</p>
+          <p className="text-muted-foreground">{title(note)} · <PhoneLink value={note.phone}/></p>
           {!chosen && <Input placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={query} onChange={e => search(e.target.value)}/>}
           {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결해 주세요.</p>}
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
