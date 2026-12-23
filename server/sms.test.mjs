@@ -79,8 +79,8 @@ test("담당 회선이 없으면 서버의 Beeper에 접근할 수 없다",async
 test("서버에서만 토큰을 읽고 Google Messages 1:1 상대와 중복 여부를 확인한다",async()=>{
   const file=join(mkdtempSync(join(tmpdir(),"plto-sms-")),"beeper.token")
   const accountID="internal",phoneNumber="+821000000000"
-  const chat={id:"!id:test",type:"single",accountID,participants:{items:[{phoneNumber}]}}
-  let count=0
+  const chat={id:"!id:test",type:"single",accountID,participants:{items:[{phoneNumber,id:"recipient"}]}}
+  let count=0,sendStatus
   const sms=smsGateway(file,async(url,opts)=>{
     assert.equal(opts.headers.Authorization,"Bearer fake-token")
     assert.equal(opts.redirect,"error")
@@ -90,8 +90,13 @@ test("서버에서만 토큰을 읽고 Google Messages 1:1 상대와 중복 여�
       assert.deepEqual(JSON.parse(opts.body),{accountID,user:{phoneNumber},allowInvite:false})
       return Response.json(chat)
     }
+    if(url.endsWith("/messages/1")) {
+      assert.equal(opts.method,"GET")
+      return Response.json({chatID:chat.id,accountID,isSender:true,sendStatus,text:"private"})
+    }
     assert.ok(url.endsWith("chats/!id%3Atest/messages"))
     count++
+    if(count===3) return new Response(null,{status:429})
     if(count>1) throw Error("timeout")
     return Response.json({pendingMessageID:"1",chatID:chat.id})
   })
@@ -117,10 +122,31 @@ test("서버에서만 토큰을 읽고 Google Messages 1:1 상대와 중복 여�
   await assert.rejects(send({},()=>++checks===1),/변경/)
   assert.equal(count,0)
   const first=send()
+  const owner="1:"+actor
   await assert.rejects(send(),/이미/)
-  assert.deepEqual(await first,{requested:true})
+  const {receipt,requested}=await first
+  assert.equal(requested,true)
+  const query=(extra={},user=owner)=>sms({op:"sms.status",phone:req.phone,receipt,...extra},user,()=>true)
+  await assert.rejects(query({},"1:99"),/조회 기록/)
+  await assert.rejects(query({phone:"01011111111"}),/조회 기록/)
+  assert.equal((await query()).state,"unreported")
+  sendStatus={status:"PENDING"}
+  assert.equal((await query()).state,"pending")
+  sendStatus={status:"SUCCESS",deliveredToUsers:["self"]}
+  assert.equal((await query()).state,"sent")
+  sendStatus.deliveredToUsers.push("recipient")
+  assert.equal((await query({receipt:undefined})).state,"delivered")
+  for(const [status,state] of [["FAIL_RETRIABLE","retryable"],["FAIL_PERMANENT","failed"]]) {
+    sendStatus={status,message:"전송 오류",internalError:"private"}
+    const result=await query()
+    assert.deepEqual(result,{at:result.at,state,reason:"전송 오류"})
+  }
+  assert.equal(count,1)
   await assert.rejects(send(),/이미/)
   await assert.rejects(send({text:"test"}),/불확실/)
+  assert.equal((await query({receipt:undefined},"1:"+actor)).state,"unknown")
   await assert.rejects(send({text:"test"}),/이미/)
   assert.equal(count,2)
+  await assert.rejects(send({text:"retry"}),/HTTP 429/)
+  assert.equal((await query({receipt:undefined},"1:"+actor)).state,"failed")
 })

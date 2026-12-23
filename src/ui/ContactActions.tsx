@@ -62,6 +62,17 @@ function Contact({phone,session,children}:{phone:string;session:Session;children
 const number=(phone:string)=>phone.replace(/^(02|050[2-8]|0\d{2})(\d{3,4})(\d{4})$/,"$1-$2-$3")
 type Sender={id:string,label:string}
 
+type SendResult={at:number;state:"pending"|"sent"|"delivered"|"retryable"|"failed"|"unreported"|"unknown";reason?:string}
+const resultLabel:Record<SendResult["state"],string>={
+  pending:"전송 대기 중",
+  sent:"전송 성공 · 수신자 전달 여부는 아직 확인되지 않았습니다.",
+  delivered:"수신자에게 전달 확인",
+  retryable:"전송 실패 · 일시적인 오류입니다.",
+  failed:"전송 실패 · 번호와 발신 계정을 확인하세요.",
+  unreported:"접수됨 · Google Messages가 전송 결과를 제공하지 않았습니다.",
+  unknown:"접수 여부를 확인할 수 없습니다. 중복 전송에 주의하세요."
+}
+
 export function Sms({phone,session,label="문자"}:{phone:string,session:Session,label?:string}) {
   const [open,toggle]=useState(false)
   const [senders,list]=useState<Sender[]>([])
@@ -70,16 +81,48 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
   const [notice,notify]=useState("")
   const [busy,wait]=useState(false)
   const [sent,done]=useState(false)
+  const [lookup,inspect]=useState<{receipt?:string}>()
+  const [checking,check]=useState(false)
+  useEffect(()=>{
+    if(!open || !lookup) {check(false);return}
+    let live=true,timer:number|undefined
+    async function query(attempt:number) {
+      check(true)
+      const delay=[1000,2000,4000,8000,12000][attempt]
+      let again=false
+      try {
+        checkAccount(session)
+        const result=await request<SendResult>(session,"sms.status",{phone,receipt:lookup?.receipt},12000)
+        if(!live) return
+        checkAccount(session)
+        const when=new Date(result.at).toLocaleTimeString("ko-KR",{hour12:false})
+        again=!!lookup?.receipt && !!delay && (result.state==="pending" || result.state==="unreported")
+        const failure=result.state==="failed" || result.state==="retryable"
+        notify([when,resultLabel[result.state],failure?result.reason:"",again?"자동 확인 중…":""].filter(Boolean).join(" "))
+      } catch(e) {
+        if(!live) return
+        again=!!lookup?.receipt && !!delay
+        notify(again?"전송 결과를 다시 확인하고 있습니다…":lookup?.receipt?"결과 조회가 지연되고 있습니다. ‘결과 다시 확인’을 눌러 주세요.":errorText(e))
+      }
+      if(again) timer=window.setTimeout(()=>void query(attempt+1),delay)
+      else check(false)
+    }
+    void query(0)
+    return ()=>{live=false;window.clearTimeout(timer)}
+  },[lookup,open,phone,session])
   async function run(send:boolean) {
-    if(busy) return
+    if(busy||checking) return
     wait(true)
     notify("")
     try {
       checkAccount(session)
       if(send) {
-        await request(session,"sms.send",{sender,phone,text:text.trim()},32000)
+        const result=await request<{requested:boolean;receipt?:string}>(session,"sms.send",{sender,phone,text:text.trim()},32000)
         done(true)
-        notify("Beeper가 전송 요청을 접수했습니다. 전달 상태는 서버 PC에서 확인하세요.")
+        if(result.receipt) {
+          notify("전송 결과를 확인하고 있습니다…")
+          inspect({receipt:result.receipt})
+        } else notify("발송 요청 접수 · 결과 조회는 메모 서버 업데이트 후 지원됩니다.")
       } else {
         const items=await request<Sender[]>(session,"sms.accounts",{},12000)
         list(items)
@@ -94,6 +137,7 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
     if(next) {
       if(sent) edit("")
       done(false)
+      inspect(undefined)
       list([])
       choose("")
       void run(false)
@@ -112,9 +156,12 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
       </>}
       <p role="status" className="text-table">{busy?"서버 응답 대기 중…":notice}</p>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" disabled={busy} onClick={()=>toggle(false)}>닫기</Button>
+        <Button size="sm" variant="ghost" disabled={busy||checking} title="최근 30분 내 이 번호로 내가 보낸 마지막 문자" onClick={()=>inspect({receipt:lookup?.receipt})}>
+          {checking?"확인 중…":sent?"결과 다시 확인":"최근 전송 결과"}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={()=>toggle(false)}>닫기</Button>
         {!senders.length?<Button disabled={busy} onClick={()=>run(false)}>다시 연결</Button>:
-          !sent && <Button disabled={busy||!sender||!text.trim()} onClick={()=>run(true)}>문자 전송</Button>}
+          !sent && <Button size="sm" disabled={busy||checking||!sender||!text.trim()} onClick={()=>run(true)}>문자 전송</Button>}
       </div>
     </PopoverContent>
   </Popover>
