@@ -808,12 +808,38 @@ export function OrderTable({
       const row = scrollRef.current?.querySelector("tr[data-memo-target]")
       if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
       for (const cell of row.children) {
+        const pseudoElement = cell.hasAttribute("data-corner") ? "::before" : undefined
         cell.animate([{ backgroundColor: "var(--info-fill)", offset: 0 },
-          { backgroundColor: "var(--info-fill)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], 2000)
+          { backgroundColor: "var(--info-fill)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], { duration: 2000, pseudoElement })
       }
     })
     return () => cancelAnimationFrame(frame)
   }, [revealOrder, targetIndex, virtualizer])
+
+  // ---- 묶음과 마우스 올림 ------------------------------------------------
+  // 줄마다 묶음의 첫 줄 번호. 주문·상품은 묶음마다 번갈아 매긴 값이 바뀌는 곳에서 새 묶음이고, 나머지 표는 줄마다 한 묶음이다.
+  const groupOf = useMemo(() => {
+    const starts: number[] = []
+    displayRows.forEach((r, i) => {
+      const prev = displayRows[i - 1]
+      const joined = !!prev && (grid.isOrderList
+        ? orderStripes[i - 1] === orderStripes[i]
+        : !!products && products.alternate.has(prev.uid) === products.alternate.has(r.uid))
+      starts.push(joined ? starts[i - 1] : i)
+    })
+    return starts
+  }, [displayRows, orderStripes, products, grid])
+  // 마우스를 올린 묶음의 줄에 data-hover를 직접 켠다. 상태로 두면 마우스를 옮길 때마다 표 전체를 다시 그린다.
+  const hoverGroup = useRef<string | null>(null)
+  const paintHover = () => scrollRef.current?.querySelectorAll<HTMLElement>("tr[data-group]")
+    .forEach(tr => tr.toggleAttribute("data-hover", tr.dataset.group === hoverGroup.current))
+  const hoverRow = (group: string | null) => {
+    if (group === hoverGroup.current) return
+    hoverGroup.current = group
+    paintHover()
+  }
+  // 스크롤로 새로 그린 줄에도 맞춘다.
+  useLayoutEffect(() => { paintHover() })
 
   // ---- 우클릭 메뉴 ------------------------------------------------------
   // 행 우클릭 → ERP가 그 행을 선택에 더하고 메뉴를 만든다(ERP와 같은 동작). 행 밖 우클릭은 메뉴를 열지 않는다.
@@ -1190,7 +1216,10 @@ export function OrderTable({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          <TableBody
+            onMouseOver={e => hoverRow((e.target as Element).closest<HTMLElement>("tr[data-group]")?.dataset.group ?? null)}
+            onMouseLeave={() => hoverRow(null)}
+          >
             {padTop > 0 && (
               <tr aria-hidden>
                 <td style={{ height: padTop, padding: 0 }} colSpan={columns.length} />
@@ -1202,11 +1231,10 @@ export function OrderTable({
               const selected = erpRow.isSelected
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              // 묶음의 마지막 줄 아래에만 선을 긋는다. 주문·상품은 묶음마다 번갈아 매긴 값이 다음 줄에서 바뀌면 끝이고, 나머지 표는 줄마다 끝이다.
-              const next = rows[vi.index + 1]?.original
-              const groupEnd = !next || (grid.isOrderList
-                ? orderStripes[vi.index] !== orderStripes[vi.index + 1]
-                : !products || products.alternate.has(erpRow.uid) !== products.alternate.has(next.uid))
+              // 묶음의 마지막 줄 아래에만 선을 긋는다.
+              const group = groupOf[vi.index]
+              const groupStart = group === vi.index
+              const groupEnd = groupOf[vi.index + 1] !== group
               const link = bundleLinks[vi.index]
               const bundle = bundleIds[vi.index]
               const local = grouped?.groups.get(bundle)
@@ -1218,6 +1246,7 @@ export function OrderTable({
               return (
                 <Fragment key={row.id}>
                 <TableRow
+                  data-group={group}
                   data-memo-target={erpRow.uid === revealOrder?.uid || undefined}
                   data-state={selected ? "selected" : undefined}
                   aria-current={erpRow.uid === activeUid || undefined}
@@ -1227,7 +1256,7 @@ export function OrderTable({
                     // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
                     selected || erpRow.uid === revealOrder?.uid
                       ? "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
-                      : "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field-hover)] hover:[--row-bg:var(--color-row-hover)]",
+                      : "[--row-bg:var(--color-background)] [--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-hover)]",
                   )}
                   style={{ height: ROW_H }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
@@ -1242,20 +1271,30 @@ export function OrderTable({
                     const f: Focus = { uid: row.id, col: cell.column.id }
                     const focused = focus?.uid === f.uid && focus.col === f.col
                     const activeMark = cell === cells[0] && erpRow.uid === activeUid
+                    // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹치고, 아래 선은 모서리만큼 짧게 긋는다.
+                    const first = cell === cells[0]
+                    const lastCell = cell === cells[cells.length - 1]
+                    const lineBelow = groupEnd && !extra
+                    const corner = (first || lastCell) && (groupStart || lineBelow) && dragKey !== cell.column.id
                     return (
                       <TableCell
                         key={cell.id}
                         data-cell={`${f.uid}|${f.col}`}
+                        data-corner={corner || undefined}
                         role="gridcell"
                         aria-selected={focused || undefined}
                         style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
                         className={cn(
                           "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
+                          (corner || activeMark) && "relative isolate",
+                          corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
+                          corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
+                          corner && lineBelow && cn("pb-px after:absolute after:bottom-0 after:h-px after:bg-table-line",
+                            first ? "before:rounded-bl-md after:left-2" : "after:left-0",
+                            lastCell ? "before:rounded-br-md after:right-2" : "after:right-0"),
                           // 펼친 합포장 상품이 있으면 선은 그 아래에 긋는다.
-                          groupEnd && !extra && "border-b border-table-line",
+                          lineBelow && !corner && "border-b border-table-line",
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-                          // 상세 패널에 띄운 줄: 맨 앞 칸 왼쪽 3px brand 막대
-                          activeMark && "shadow-[inset_3px_0_0_var(--color-brand)]",
                           cell.column.getIsPinned() && "z-10",
                           dragKey===cell.column.id && "relative z-[15] bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
                           erp?.align === "center" && "text-center",
@@ -1273,6 +1312,8 @@ export function OrderTable({
                           startEdit(f)
                         }}
                       >
+                        {/* 상세 패널에 띄운 줄: 둥근 모서리를 피해 왼쪽에 세운 짧은 brand 막대 */}
+                        {activeMark && <span aria-hidden className="pointer-events-none absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand" />}
                         {isMemo && product ? (
                           <ProductMemo grid={grid} row={erpRow} open={() => {
                             window.clearTimeout(activateTimer.current)
@@ -1386,8 +1427,8 @@ export function OrderTable({
                     )
                   })}
                 </TableRow>
-                {extra && <tr onKeyDown={e => e.stopPropagation()}>
-                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "shadow-[inset_0_-1px_0_var(--color-table-line)]")}>
+                {extra && <tr data-group={group} onKeyDown={e => e.stopPropagation()}>
+                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "relative rounded-b-md after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-table-line")}>
                     <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
                       style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
