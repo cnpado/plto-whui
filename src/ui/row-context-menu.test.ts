@@ -1,7 +1,27 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import type { ErpMenuEntry } from "@/bridge/erp-grid"
-import { foldSections, withoutDuplicates } from "./RowContextMenu"
+import { foldSections, rowMenuShortcut, withoutDuplicates } from "./RowContextMenu"
+import { buildActionModel, productSendAction } from "./action-model"
+
+test("우클릭 Q는 상품전송, E는 상세 보기이며 조합키와 입력 중에는 동작하지 않는다", () => {
+  const q = { key: "ㅂ", code: "KeyQ", altKey: false, metaKey: false, ctrlKey: false, shiftKey: false, isComposing: false }
+  assert.equal(rowMenuShortcut(q), "send")
+  assert.equal(rowMenuShortcut({ ...q, code: "", key: "q" }), "send")
+  assert.equal(rowMenuShortcut({ ...q, code: "KeyE", key: "ㄷ" }), "detail")
+  assert.equal(rowMenuShortcut({ ...q, ctrlKey: true }), undefined)
+  assert.equal(rowMenuShortcut({ ...q, isComposing: true }), undefined)
+})
+
+test("상품전송 바로가기는 상품 화면의 원래 전송 요소와 비활성 상태를 사용한다", () => {
+  const button = { label: "상품 전송", disabled: true, el: {} as HTMLElement }
+  const toolbar = { left: [], right: [], bundle: null }
+  const action = productSendAction(buildActionModel([button], toolbar, "상품"))
+  assert.equal(action?.el, button.el)
+  assert.equal(action?.disabled, true)
+  assert.equal(productSendAction(buildActionModel([button], toolbar, "주문")), undefined)
+  assert.equal(productSendAction(buildActionModel([], toolbar, "상품")), undefined)
+})
 
 const item = (text: string): ErpMenuEntry => ({ kind: "item", text, enabled: true, run: () => {} })
 

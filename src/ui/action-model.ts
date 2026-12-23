@@ -35,6 +35,11 @@ export interface ActionModel {
 const SELECTION = new Set<string>(SELECTION_KINDS)
 const norm = (s: string) => s.replace(/\s+/g, "")
 
+export function productSendAction(model?: ActionModel) {
+  if (model?.noun !== "상품") return
+  return model.selection.send.find(item => norm(item.label) === "상품전송")
+}
+
 /** ERP 요소는 메뉴가 닫히고 포커스가 정리된 뒤 누른다(대개 확인 창·모달을 연다). */
 export const runAction = (el: HTMLElement) => window.setTimeout(() => el.click(), 0)
 

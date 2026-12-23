@@ -14,7 +14,7 @@ import {
 import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
 import type { RowAction } from "./RowActions"
 import { SelectionContextItems } from "./SelectionActions"
-import { hasSelectionActions, selectionLabels, type ActionModel } from "./action-model"
+import { hasSelectionActions, productSendAction, runAction, selectionLabels, type ActionModel } from "./action-model"
 
 export interface RowMenuState {
   detail: RowAction | null
@@ -127,6 +127,12 @@ function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
   })
 }
 
+export function rowMenuShortcut(e: Pick<KeyboardEvent, "code" | "key" | "altKey" | "metaKey" | "ctrlKey" | "shiftKey" | "isComposing">) {
+  if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return
+  if (e.code === "KeyQ" || e.key.toLowerCase() === "q") return "send"
+  if (e.code === "KeyE" || e.key.toLowerCase() === "e") return "detail"
+}
+
 export function RowContextMenuContent({
   menu,
   onSelectOnly,
@@ -136,22 +142,26 @@ export function RowContextMenuContent({
   onSelectOnly: () => void
   onShowOriginal?: () => void
 }) {
-  const item = useRef<HTMLDivElement>(null)
+  const detailRef = useRef<HTMLDivElement>(null)
+  const sendRef = useRef<HTMLDivElement>(null)
+  const send = productSendAction(menu?.actions)
+  const sendEl = send?.el
+  const sendDisabled = !menu?.selected || send?.disabled
   const disabled = !menu?.detail || menu.detail.disabled
   useEffect(() => {
-    if (!menu?.detail) return
+    if (!menu?.detail && !sendEl) return
     function shortcut(e: KeyboardEvent) {
-      if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing ||
-          (e.code !== "KeyE" && e.key.toLowerCase() !== "e")) return
-      if (!item.current?.isConnected || e.composedPath().some(n => n instanceof HTMLElement &&
+      const action = rowMenuShortcut(e)
+      const item = action === "send" ? sendRef.current : action === "detail" ? detailRef.current : null
+      if (!item?.isConnected || e.composedPath().some(n => n instanceof HTMLElement &&
           (n.isContentEditable || n.matches("input,textarea,select")))) return
       e.preventDefault()
       e.stopPropagation()
-      if (!disabled && !e.repeat) item.current.click()
+      if (!e.repeat && !item.hasAttribute("data-disabled")) item.click()
     }
     window.addEventListener("keydown", shortcut, true)
     return () => window.removeEventListener("keydown", shortcut, true)
-  }, [menu, disabled])
+  }, [menu, sendEl])
   if (!menu) return null
   // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
   const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
@@ -161,12 +171,19 @@ export function RowContextMenuContent({
         선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
       </div>
-      {menu.detail && <ContextMenuItem ref={item} className="text-table" disabled={disabled}
+      {menu.detail && <ContextMenuItem ref={detailRef} className="text-table" disabled={disabled}
         aria-keyshortcuts="E" onSelect={event => {
           if (!disabled) window.setTimeout(() => menu.detail?.click(event), 0)
         }}>
         {menu.detail.label}
         <ContextMenuShortcut>E</ContextMenuShortcut>
+      </ContextMenuItem>}
+      {sendEl && <ContextMenuItem ref={sendRef} className="text-table" disabled={sendDisabled}
+        aria-keyshortcuts="Q" onSelect={() => {
+          if (!sendDisabled) runAction(sendEl)
+        }}>
+        상품전송
+        <ContextMenuShortcut>Q</ContextMenuShortcut>
       </ContextMenuItem>}
       {menu.add && <ContextMenuItem className="text-table" disabled={menu.add.disabled || menu.selected > 1}
         onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}
