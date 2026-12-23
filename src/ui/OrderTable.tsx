@@ -50,6 +50,8 @@ import { emphasized, useTableSettings } from "@/lib/table-settings"
 
 const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
+/** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
+const GROUP_GAP = TABLE.groupGap
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
@@ -732,15 +734,27 @@ export function OrderTable({
     },
     [snap.rows, displayRows, grouped, query],
   )
+  // 줄마다 묶음의 첫 줄 번호. 주문·상품은 묶음마다 번갈아 매긴 값이 바뀌는 곳에서 새 묶음이고, 나머지 표는 줄마다 한 묶음이다.
+  const groupOf = useMemo(() => {
+    const starts: number[] = []
+    displayRows.forEach((r, i) => {
+      const prev = displayRows[i - 1]
+      const joined = !!prev && (grid.isOrderList
+        ? orderStripes[i - 1] === orderStripes[i]
+        : !!products && products.alternate.has(prev.uid) === products.alternate.has(r.uid))
+      starts.push(joined ? starts[i - 1] : i)
+    })
+    return starts
+  }, [displayRows, orderStripes, products, grid])
   const heights = useMemo(() => {
-    let y = 0
-    return bundleIds.map(id => {
-      const height = ROW_H + (expanded.has(id) && !collapsedGroups.has(id) ? EXTRA_H : 0)
+    let y = GROUP_GAP
+    return bundleIds.map((id, i) => {
+      const height = ROW_H + (expanded.has(id) && !collapsedGroups.has(id) ? EXTRA_H : 0) + (groupOf[i + 1] !== groupOf[i] ? GROUP_GAP : 0)
       const top = y
       y += height
       return { top, height }
     })
-  }, [bundleIds, expanded, collapsedGroups])
+  }, [bundleIds, expanded, collapsedGroups, groupOf])
   // Activity가 숨겨지는 동안 가상 표가 크기를 0으로 재더라도 복귀 위치를 보존한다.
   const offset = useRef({ top: 0, left: 0 })
   const virtualizer = useVirtualizer({
@@ -748,9 +762,10 @@ export function OrderTable({
     initialOffset: () => offset.current.top,
     getScrollElement: () => scrollRef.current,
     estimateSize: i => heights[i].height,
+    paddingStart: GROUP_GAP,
     overscan: 12,
   })
-  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, expanded, collapsedGroups, grid.resultData])
+  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, heights, grid.resultData])
   const items = virtualizer.getVirtualItems()
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
@@ -816,19 +831,7 @@ export function OrderTable({
     return () => cancelAnimationFrame(frame)
   }, [revealOrder, targetIndex, virtualizer])
 
-  // ---- 묶음과 마우스 올림 ------------------------------------------------
-  // 줄마다 묶음의 첫 줄 번호. 주문·상품은 묶음마다 번갈아 매긴 값이 바뀌는 곳에서 새 묶음이고, 나머지 표는 줄마다 한 묶음이다.
-  const groupOf = useMemo(() => {
-    const starts: number[] = []
-    displayRows.forEach((r, i) => {
-      const prev = displayRows[i - 1]
-      const joined = !!prev && (grid.isOrderList
-        ? orderStripes[i - 1] === orderStripes[i]
-        : !!products && products.alternate.has(prev.uid) === products.alternate.has(r.uid))
-      starts.push(joined ? starts[i - 1] : i)
-    })
-    return starts
-  }, [displayRows, orderStripes, products, grid])
+  // ---- 묶음 마우스 올림 ------------------------------------------------
   // 마우스를 올린 묶음의 줄에 data-hover를 직접 켠다. 상태로 두면 마우스를 옮길 때마다 표 전체를 다시 그린다.
   const hoverGroup = useRef<string | null>(null)
   const paintHover = () => scrollRef.current?.querySelectorAll<HTMLElement>("tr[data-group]")
@@ -1070,7 +1073,7 @@ export function OrderTable({
       }
       return
     }
-    const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_H * 10) / ROW_H) - 2)
+    const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? ROW_H * 10) / (ROW_H + GROUP_GAP)) - 2)
     const mod = e.ctrlKey || e.metaKey
     switch (e.key) {
       case "ArrowUp":
@@ -1231,7 +1234,7 @@ export function OrderTable({
               const selected = erpRow.isSelected
               const branch = products?.branches.get(erpRow.uid)
               const closed = !!branch && collapsedGroups.has(branch.id)
-              // 줄 사이에는 선을 긋지 않고, 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
+              // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
               const group = groupOf[vi.index]
               const groupStart = group === vi.index
               const groupEnd = groupOf[vi.index + 1] !== group
@@ -1260,7 +1263,7 @@ export function OrderTable({
                       : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-hover)]",
                           striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
                   )}
-                  style={{ height: ROW_H }}
+                  style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}
                   onContextMenu={() => onRowContextMenu(erpRow)}
                 >
                   {cells.map((cell) => {
@@ -1291,6 +1294,8 @@ export function OrderTable({
                           (corner || activeMark) && "relative isolate",
                           corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
                           corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
+                          // 묶음 사이 간격: 흰 아래 테두리로 두어 고정 열 뒤로 밀린 칸이 비치지 않게 한다. 면은 테두리 안쪽까지만 칠한다.
+                          roundBelow && "border-b-(length:--table-group-gap) border-background bg-clip-padding",
                           corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
                           lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
                           cell.column.getIsPinned() && "z-10",
@@ -1426,7 +1431,7 @@ export function OrderTable({
                   })}
                 </TableRow>
                 {extra && <tr data-group={group} onKeyDown={e => e.stopPropagation()}>
-                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "rounded-b-md")}>
+                  <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
                     <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
                       style={{ height: EXTRA_H, width: Math.min(tableWidth, scrollRef.current?.clientWidth || 480) }}>
                       <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>

@@ -31,6 +31,7 @@ const C = {
   field: "#f4f4f5",
   fieldHover: "#e4e4e7",
   accent: "#f4f4f5",
+  rowStripe: "#fafafa",
   rowSelected: "#e6effd",
   /** 버튼 ring-ring/30, 입력칸 ring-ring/20 (components/ui) */
   ring: "rgb(59 130 246 / 0.3)",

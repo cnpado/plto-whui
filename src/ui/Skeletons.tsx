@@ -77,7 +77,7 @@ export function SkeletonRows({ count = 24 }: { count?: number }) {
   return (
     <div aria-busy="true" aria-label="불러오는 중">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex h-9 items-center gap-6 rounded-md px-3 even:bg-row-stripe">
+        <div key={i} className="mt-1 flex h-9 items-center gap-6 rounded-md px-3 even:bg-row-stripe">
           <Bar w={16} />
           {COLS.map((w, j) => (
             <Bar key={j} w={4 * Math.round(w * (0.55 + ((i * 7 + j * 3) % 5) / 10) / 4)} />

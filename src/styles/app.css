@@ -69,6 +69,7 @@
   --table-line: #efeff1;
   --table-head-height: 36px;
   --table-row-height: 36px;
+  --table-group-gap: 4px; /* 업무 표에서 묶음과 묶음 사이 */
   --table-cell-x: 8px;
   --table-cell-y: 4px;
   --table-form-x: 16px; /* 양식 표(이름과 값이 나란한 표) */

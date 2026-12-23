@@ -8,6 +8,8 @@
  * ERP가 빈 자리를 남긴 채 멈춰도 계속 깜빡이지 않게 8초 뒤에는 사라진다. 바탕은 불투명한 흰색이라 뒤 화면이 비치지 않는다.
  */
 
+import { nativeColors } from "./overlays"
+
 const ID = "whui-skeleton"
 
 export function skeletonCss(sh: string): string {
@@ -23,7 +25,7 @@ export function skeletonCss(sh: string): string {
 #${ID} { display: none; }
 ${show} {
   display: flex; flex-direction: column; position: fixed; z-index: 10; left: 64px; top: 0; right: 0; bottom: 0;
-  padding: 0 16px 8px; background: #fff; pointer-events: none;
+  padding: 0 16px 8px; background: ${nativeColors.background}; pointer-events: none;
   animation: whui-skel-off 0s linear 8s forwards;
 }
 /* 깜빡임은 회색 칸에만 준다. 바탕까지 흐리게 하면 뒤 화면이 비친다. */
@@ -31,16 +33,17 @@ ${blocks} { animation: whui-skel-pulse 1.4s ease-in-out infinite; }
 @keyframes whui-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes whui-skel-off { to { visibility: hidden; } }
 #${ID} .r { display: flex; align-items: center; gap: 8px; }
-#${ID} .b { flex: none; height: 32px; border-radius: 8px; background: #f4f4f5; }
+#${ID} .b { flex: none; height: 32px; border-radius: 8px; background: ${nativeColors.field}; }
 #${ID} .s { height: 28px; }
 #${ID} .t { height: 16px; border-radius: 4px; }
 #${ID} .g { flex: 1; }
 #${ID} .hr { height: 0; margin: 4px 0 0; }
 #${ID} .card { flex: 1; min-height: 0; margin-top: 12px; overflow: hidden; }
 #${ID} .tb { height: 44px; }
-#${ID} .th { height: 36px; padding: 0 12px; background: #f4f4f5; border-radius: 8px; gap: 24px; }
-#${ID} .th .b { background: #e4e4e7; }
-#${ID} .tr { height: 36px; padding: 0 12px; border-bottom: 1px solid #efeff1; gap: 24px; }
+#${ID} .th { height: 36px; padding: 0 12px; background: ${nativeColors.field}; border-radius: 8px; gap: 24px; }
+#${ID} .th .b { background: ${nativeColors.fieldHover}; }
+#${ID} .tr { height: 36px; margin-top: 4px; padding: 0 12px; border-radius: 8px; gap: 24px; }
+#${ID} .tr:nth-child(even) { background: ${nativeColors.rowStripe}; }
 `
 }
 

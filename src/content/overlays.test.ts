@@ -11,7 +11,7 @@ const same = (v?: string) => v?.toLowerCase().replace(/^#([\da-f])([\da-f])([\da
 test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
   const map = {
     background: "background", fg: "foreground", muted: "muted-foreground", subtle: "subtle-foreground", text: "neutral-fg",
-    border: "border", tableLine: "table-line", input: "input", field: "field", fieldHover: "field-hover", accent: "accent", rowSelected: "row-selected", overlay: "overlay",
+    border: "border", tableLine: "table-line", input: "input", field: "field", fieldHover: "field-hover", accent: "accent", rowStripe: "row-stripe", rowSelected: "row-selected", overlay: "overlay",
     success: "success", danger: "danger", dangerFg: "danger-fg", dangerBg: "danger-bg", warning: "warning", elev2: "elev-2", elev3: "elev-3",
     info: "info", infoFg: "info-fg", infoBg: "info-bg", infoLine: "info-line",
   } as const
@@ -22,7 +22,7 @@ test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
 })
 
 test("공용 표 토큰은 새 표와 플토 표가 같다", () => {
-  const sizes = { headHeight: "head-height", rowHeight: "row-height", cellX: "cell-x", cellY: "cell-y", formX: "form-x", formY: "form-y" }
+  const sizes = { headHeight: "head-height", rowHeight: "row-height", groupGap: "group-gap", cellX: "cell-x", cellY: "cell-y", formX: "form-x", formY: "form-y" }
   for (const [key, name] of Object.entries(sizes)) assert.equal(token("table-" + name), TABLE[key as keyof typeof TABLE] + "px")
   // native-tables가 머리칸과 선에 쓰는 색
   assert.equal(token("table-head"), "var(--muted)")
