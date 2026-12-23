@@ -14,6 +14,7 @@ import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, P
 import { MemoActions } from "./MemoActions"
 
 import { StatusBadge } from "./StatusBadge"
+import {PhoneLink} from "./ContactActions"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
@@ -134,7 +135,7 @@ export function SumRow({
           ) : empty ? (
             <span className="text-subtle-foreground">-</span>
           ) : (
-            value
+            typeof value==="string" && label && /^(주문자|수령자) (휴대폰|전화)$/.test(label)?<PhoneLink value={value}/>:value
           )}
         </span>
         {after}
@@ -244,8 +245,10 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
     <dl>
       <SumRow label="주문자명" value={txt(e.order_name)} />
       <SumRow label="주문자 휴대폰" value={txt(e.order_htel)} />
+      {txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
       <SumRow label="수령자명" value={txt(e.to_name)} />
       <SumRow label="수령자 휴대폰" value={txt(e.to_htel)} edit={{ ctx, row, colKey: "to_htel" }} />
+      {txt(e.to_tel) && txt(e.to_tel)!==txt(e.to_htel) && <SumRow label="수령자 전화" value={txt(e.to_tel)} edit={{ctx,row,colKey:"to_tel"}}/>}
       <SumRow label="주소" value={addr} edit={{ ctx, row, colKey: "to_addr1" }} />
       <SumRow label="배송메세지" value={txt(e.ship_msg)} />
       {grid.canSeePrice() && <SumRow label="주문금액" value={price} />}

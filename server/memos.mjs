@@ -1,7 +1,7 @@
 import { createPublicKey, verify } from "node:crypto"
-import { execFile, spawn } from "node:child_process"
+import { execFile, execFileSync, spawn } from "node:child_process"
 import { createInterface } from "node:readline"
-import { writeFileSync, existsSync } from "node:fs"
+import { writeFileSync, existsSync, renameSync, unlinkSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { randomUUID, randomBytes, createHash } from "node:crypto"
 import { createServer as https } from "node:https"
@@ -337,7 +337,92 @@ export function smsGateway(tokenFile,transport=fetch) {
   }
 }
 
-export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token"))) {
+export function beeperMonitor(file,transport=fetch) {
+  const state={api:"확인 중",messages:"확인 중"}
+  let nextVersion=0,failures=0,running=false,saving=false,refresh=false
+  async function save(value,authorize) {
+    check(!saving,"다른 관리자가 키를 확인 중입니다.")
+    const token=field(value,8192)
+    check(/^[!-~]+$/.test(token),"Beeper API 키를 확인하세요.")
+    saving=true
+    const temp=file+"."+randomUUID()+".tmp"
+    let created=false
+    try {
+      // 실제 키 파일을 교체하기 전에 서버 PC의 계정 조회로 검증한다.
+      writeFileSync(temp,"",{flag:"wx",mode:0o600})
+      created=true
+      if(process.platform==="win32") {
+        execFileSync(join(process.env.SystemRoot,"System32","icacls.exe"),[temp,"/inheritance:r","/grant:r",
+          "*S-1-3-4:F","*S-1-5-18:F","*S-1-5-32-544:F","*S-1-5-19:F"],{windowsHide:true,stdio:"ignore",timeout:5000})
+      }
+      writeFileSync(temp,token)
+      await smsGateway(temp,transport)({op:"sms.accounts"},"",()=>true)
+      authorize()
+      renameSync(temp,file)
+      created=false
+      if(running) refresh=true
+      else void poll()
+    } catch(err) {
+      if(err.status===400) throw err
+      check(false,"서버 PC의 Beeper 키 파일 저장 권한을 확인하세요.")
+    } finally {
+      if(created) try {unlinkSync(temp)} catch {}
+      saving=false
+    }
+  }
+  async function version() {
+    try {
+      const res=await transport("https://api.beeper.com/desktop/download/win32/x64/stable/com.automattic.beeper.desktop",
+        {method:"HEAD",redirect:"manual",signal:AbortSignal.timeout(8000)})
+      const url=new URL(res.headers.get("location"))
+      const latest=decodeURIComponent(url.pathname).match(/\/Beeper x64 (\d+\.\d+\.\d+)\.exe$/i)?.[1]
+      if(url.origin==="https://beeper-desktop.download.beeper.com" && releaseVersion(latest)) state.latest=latest
+    } catch { /* 외부 버전 조회 실패는 문자 장애와 구분 */ }
+  }
+  async function poll() {
+    if(running) return
+    running=true
+    try {
+      if(!existsSync(file)) {
+        state.api="미설정"
+        state.messages="확인 불가"
+        if(state.seen) state.alert="Beeper 토큰 파일을 확인하세요."
+        return
+      }
+      if(Date.now()>=nextVersion) {
+        nextVersion=Date.now()+21600000
+        delete state.latest
+        void version()
+      }
+      let api="응답 없음"
+      try {
+        const gateway=smsGateway(file,async(url,options)=>{
+          const response=await transport(url,options)
+          const v=response.headers.get("X-Beeper-Desktop-Version")?.replace(/^v/,"")
+          if(releaseVersion(v)) state.running=v
+          else delete state.running
+          api=response.ok?"연결됨":[401,403].includes(response.status)?"인증 필요":"오류"
+          if(response.ok) state.seen=Date.now()
+          return response
+        })
+        await gateway({op:"sms.accounts"},"",()=>true)
+        state.messages="연결됨"
+        failures=0
+        delete state.alert
+      } catch(e) {
+        state.messages=api==="연결됨"?"연결 확인 필요":"확인 불가"
+        if(++failures>=2) state.alert=e.status===400?e.message:"서버의 Beeper 연결을 확인하세요."
+      }
+      state.api=api
+    } finally {
+      running=false
+      if(refresh) {refresh=false;void poll()}
+    }
+  }
+  return {poll,save,status:()=>({...state,configured:existsSync(file),update:state.running && state.latest ? newer(state.latest,state.running):null})}
+}
+
+export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor) {
   const staff = Object.values(users).map(u => u.id)
   check(new Set(staff).size === staff.length &&
     staff.every(id => /^[가-힣\w.-]{1,32}$/u.test(id)) &&
@@ -456,14 +541,19 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   function manage(req, accounts, local=false, actor) {
     if (req.op==="admin.phones" || req.op==="admin.phoneSave") detectPhones()
     if (req.op==="admin.phones") return phones.status()
-    if (req.op==="admin.phoneSave") return phones.save(req,()=>{
+    const authorizeSettings=()=>{
       const current=members()
       const key=actor ?? req.account
       const role=access(key)
       check(current[key] && !current[key].disabled && (actor ? !!role.login && role.login===current[key].login : role.legacy),
         "관리 권한이 변경되었습니다.")
       return current
-    })
+    }
+    if(req.op==="admin.phoneSave") return phones.save(req,authorizeSettings)
+    if(req.op==="admin.beeperSave") {
+      check(monitor,"메모 서버를 업데이트하세요.")
+      return monitor.save(req.apiKey,authorizeSettings).then(()=>manage({op:"admin.status"},members(),local,actor))
+    }
     const { op, target } = req
     if (op === "admin.grant" || op === "admin.revoke") {
       check(local && typeof target === "string" && Object.hasOwn(accounts,target))
@@ -504,7 +594,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     })
     if (actor && access(actor).login !== accounts[actor].login) return { staff, local, rolesOnly:true }
     return { staff, local, uptime:Math.floor(process.uptime()), backup:latest(), version:releases?.version ?? "직접 실행",
-      deployment:{signal:releases?.signal,now:Date.now(),devices:db.prepare("SELECT * FROM deployments ORDER BY seen DESC LIMIT 200").all()
+      deployment:{beeper:monitor?.status(),signal:releases?.signal,now:Date.now(),devices:db.prepare("SELECT * FROM deployments ORDER BY seen DESC LIMIT 200").all()
         .map(({device,account,running,disk,seen})=>({id:device.slice(0,8),name:updated[account]?.name || "직원",running,disk,seen}))},
       phoneAlerts:phones.status().lines.filter(line=>line.enabled && (line.blocked || line.state==="module")).map(line=>line.slot),
       update:releases?.status ?? null,
@@ -566,7 +656,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
     if (op === "list") return { consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
-      admin:token ? access(account).legacy : authorized, assignRoles:local }
+      beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
       const memo = field(req.memo, 20), target = field(req.target, 30)
@@ -737,8 +827,10 @@ export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket
 export function start(config, releases) {
   const { host = "127.0.0.1", port = 8743, cert, key } = config
   check((cert && key) || host === "127.0.0.1", "사내망 서비스에는 HTTPS 인증서가 필요합니다.")
+  const tokenPath=config.beeperTokenFile ?? join(dirname(config.database),"beeper.token")
+  const monitor=beeperMonitor(tokenPath)
   const store = createStore(config.database, config.users, releases, config.company, centrexRuntime(config.database),
-    smsGateway(config.beeperTokenFile ?? join(dirname(config.database),"beeper.token")))
+    smsGateway(tokenPath),monitor)
   const channel=releases && releaseListener(releases,config.updatePublicKey ? createPublicKey(readFileSync(config.updatePublicKey)) : null,config.releaseSignal ?? relayOrigin)
   if(channel) releases.signal=channel.state
   const listener = async (req, res) => {
@@ -778,6 +870,12 @@ export function start(config, releases) {
     }
   }
   const server = cert ? https({ cert: readFileSync(cert), key: readFileSync(key) }, listener) : http(listener)
+  server.once("listening",()=>{
+    void monitor.poll()
+    const timer=setInterval(()=>void monitor.poll(),60000)
+    timer.unref()
+    server.on("close",()=>clearInterval(timer))
+  })
   server.on("close", store.close)
   if (config.dailyBackup === true) {
     const run = () => {

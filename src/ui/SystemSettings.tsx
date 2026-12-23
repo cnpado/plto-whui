@@ -45,6 +45,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   const [target, account] = useState("")
   const [id, name] = useState("")
   const [confirm, ask] = useState<{op:string;target:string;text:string}>()
+  const beeperKey=useRef<HTMLInputElement>(null)
   const locked = useRef(false)
   async function run(op="status", employee="", version?:string) {
     if (locked.current || !matches(session)) return
@@ -54,7 +55,11 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     ask(undefined)
     try {
       const login = data?.staff.find(u=>u.account===employee)?.login
-      const result = await request<System>(session, "admin."+op, {target:employee,id,version,login})
+      const savingKey=op==="beeperSave"
+      const payload=savingKey?{apiKey:beeperKey.current?.value.trim()}:{target:employee,id,version,login}
+      if(savingKey && beeperKey.current) beeperKey.current.value=""
+      const result = await request<System>(session, "admin."+op, payload,savingKey?20000:10000)
+      if(savingKey && matches(session)) tell("Google Messages 연결을 확인하고 서버 PC에 API 키를 저장했습니다.")
       if (!matches(session)) return
       if (result.rolesOnly) select(1)
       if (op==="grant" || op==="revoke") tell((login || employee)+" 계정의 관리자 권한을 "+(op==="grant"?"지정":"해제")+"했습니다.")
@@ -111,6 +116,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       {!data ? busy ? <p role="status">관리 권한을 확인하고 있습니다…</p> :
         <Button onClick={()=>run()}>다시 연결</Button> : page===0 ? <>
         <strong>공동 메모 서버 · {new URL(session.url).host}</strong>
+        {data.deployment?.beeper?.alert && <Button variant="outline" className="text-danger-fg" onClick={()=>select(3)}>문자 발송 장애 · 배포 현황 열기</Button>}
         {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>select(5)}>
           전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
         </Button>}
@@ -161,6 +167,17 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         <p className="text-muted-foreground">메모와 직원 설정을 서버의 backups 폴더에 저장합니다. 복구는 서버를 중지한 뒤 관리자가 백업 파일을 확인하고 진행합니다.</p>
       </> : page===5 ? <PhoneSettings session={session} staff={data.staff}/> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
         <Deployments data={data.deployment} version={data.version} available={data.update?.available}/>
+        {data.deployment?.beeper?.configured!==undefined && <section className="space-y-2">
+          <label className="block font-medium" htmlFor="beeper-key">서버 PC의 Beeper API 키 · {data.deployment.beeper.configured?"등록됨":"미등록"}</label>
+          <div className="flex items-center gap-2">
+            <Input id="beeper-key" ref={beeperKey} type="password" autoComplete="off" spellCheck={false} maxLength={8192}
+              className="min-w-0 flex-1" disabled={busy} placeholder={data.deployment.beeper.configured?"교체할 때만 새 키 입력":"Beeper Desktop API 토큰 입력"}/>
+            <Button disabled={busy} onClick={()=>{if(!beeperKey.current?.value.trim()) {beeperKey.current?.focus();return} void run("beeperSave")}}>
+              {data.deployment.beeper.configured?"확인 후 교체":"확인 후 저장"}
+            </Button>
+          </div>
+          <p className="text-label text-muted-foreground">서버 PC에서 발급한 키를 입력하세요. Google Messages 연결 확인에 실패하면 기존 키를 유지합니다.</p>
+        </section>}
         <p>{data.update?.state ?? "서버 관리 프로그램으로 실행해야 업데이트할 수 있습니다."}</p>
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
         {data.update && <div className="flex gap-2">

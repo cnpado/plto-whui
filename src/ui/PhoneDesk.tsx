@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react"
 import {ChevronDown,ChevronUp,Phone,X} from "lucide-react"
-import {Popover,PopoverContent,PopoverTrigger} from "@/components/ui/popover"
+import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
-import {Input,Textarea} from "@/components/ui/input"
+import {Input} from "@/components/ui/input"
 import {Checkbox} from "@/components/ui/checkbox"
 import {ListButton} from "@/components/ui/list-button"
 import {canDismiss,checkAccount,connectOrder,lookup,recentHistory,recentNotes,type Incoming} from "@/bridge/consultation"
@@ -116,110 +116,6 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       </>}
     </MemoSheet>}
   </>
-}
-
-type Sender={id:string,label:string}
-
-function Sms({phone,session}:{phone:string,session:Session}) {
-  const [open,toggle]=useState(false)
-  const [senders,list]=useState<Sender[]>([])
-  const [sender,choose]=useState("")
-  const [text,edit]=useState("")
-  const [notice,notify]=useState("")
-  const [busy,wait]=useState(false)
-  const [sent,done]=useState(false)
-  async function run(send:boolean) {
-    if(busy) return
-    wait(true)
-    notify("")
-    try {
-      checkAccount(session)
-      if(send) {
-        await request(session,"sms.send",{sender,phone,text:text.trim()},32000)
-        done(true)
-        notify("Beeper가 전송 요청을 접수했습니다. 전달 상태는 서버 PC에서 확인하세요.")
-      } else {
-        const items=await request<Sender[]>(session,"sms.accounts",{},12000)
-        list(items)
-        choose(items.length===1?items[0].id:"")
-      }
-    } catch(e){notify(errorText(e))}
-    finally {wait(false)}
-  }
-  return <Popover open={open} onOpenChange={next=>{
-    if(busy) return
-    toggle(next)
-    if(next) {
-      if(sent) edit("")
-      done(false)
-      list([])
-      choose("")
-      void run(false)
-    }
-  }}>
-    <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={!/^010\d{8}$/.test(phone)} title="010 휴대전화로 문자 작성">문자</Button></PopoverTrigger>
-    <PopoverContent align="end" collisionPadding={12} className="w-80 space-y-3 overflow-y-auto max-h-[var(--radix-popover-content-available-height)]" onKeyDown={e=>e.stopPropagation()}>
-      <strong className="panel-heading">문자 작성 · {number(phone)}</strong>
-      {!!senders.length && <>
-        <p className="text-label text-muted-foreground">발신 계정 · Google Messages</p>
-        {senders.map((s,i)=><Button key={s.id} className="w-full" variant={s.id===sender?"default":"outline"} disabled={busy||sent} aria-pressed={s.id===sender} onClick={()=>choose(s.id)}>
-          <span className="truncate">{senders.length>1?i+1+". ":""}{s.label}</span>
-        </Button>)}
-        <Textarea className="h-32 w-full" aria-label="문자 내용" placeholder="보낼 내용을 입력하세요" value={text} maxLength={1000} disabled={busy||sent} onChange={e=>edit(e.target.value)}/>
-        <p className="text-label text-muted-foreground">SMS 또는 RCS로 전송되며 요금이 발생할 수 있습니다.</p>
-      </>}
-      <p role="status" className="text-table">{busy?"서버 응답 대기 중…":notice}</p>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" disabled={busy} onClick={()=>toggle(false)}>닫기</Button>
-        {!senders.length?<Button disabled={busy} onClick={()=>run(false)}>다시 연결</Button>:
-          !sent && <Button disabled={busy||!sender||!text.trim()} onClick={()=>run(true)}>문자 전송</Button>}
-      </div>
-    </PopoverContent>
-  </Popover>
-}
-
-type Outlet={slot:string,name:string,available:boolean,revision:number}
-
-function Dialer({session,target,setTarget}:{session:Session,target:string,setTarget:(value:string)=>void}) {
-  const [lines,setLines]=useState<Outlet[]>()
-  const [notice,notify]=useState("")
-  const [busy,setBusy]=useState(false)
-  const phone=target.replace(/[ ()-]/g,"")
-  useEffect(()=>{setLines(undefined);notify("")},[target,session])
-  async function choose() {
-    setBusy(true)
-    notify("")
-    try {
-      checkAccount(session)
-      const list=await request<Outlet[]>(session,"phone.lines")
-      setLines(list)
-      if(!list.length) notify("계정에 배정된 회선이 없습니다.")
-    } catch(e){notify(errorText(e))}
-    finally {setBusy(false)}
-  }
-  async function dial(line:Outlet) {
-    setBusy(true)
-    setLines(undefined)
-    try {
-      checkAccount(session)
-      await request(session,"phone.dial",{slot:line.slot,revision:line.revision,phone})
-      notify(line.name+"에 발신을 요청했습니다. 전화기를 확인하세요.")
-    } catch(e){notify(errorText(e))}
-    finally {setBusy(false)}
-  }
-  return <div className="space-y-2 px-4 pb-4">
-    <div className="flex items-center gap-2">
-      <Input type="tel" aria-label="고객 전화번호" placeholder="고객 전화번호" className="min-w-0 flex-1" maxLength={20} value={target} disabled={busy} onChange={e=>setTarget(e.target.value)}/>
-      <Button size="sm" variant="outline" disabled={busy||!/^0\d{8,11}$/.test(phone)} onClick={choose}>전화</Button>
-      <Sms key={session.account+phone} phone={phone} session={session}/>
-    </div>
-    {!!lines?.length && <div className="space-y-1 rounded-lg bg-muted p-3">
-      <p className="text-table">{number(phone)} 번호로 전화하시겠어요?</p>
-      {lines.map(l=><Button key={l.slot} size="sm" className="w-full" disabled={busy||!l.available} onClick={()=>dial(l)}>{l.name} · {l.available?"발신":"사용 불가"}</Button>)}
-      <Button size="xs" variant="ghost" onClick={()=>setLines(undefined)}>취소</Button>
-    </div>}
-    {notice && <p role="status" className="text-label text-muted-foreground">{notice}</p>}
-  </div>
 }
 
 function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Props,"session"|"feed"|"refresh">&{

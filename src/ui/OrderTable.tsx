@@ -1323,7 +1323,7 @@ export function OrderTable({
                         }}
                         onClick={(e) => !isBundle && !isMemo && onCellClick(e, erpRow, f.col)}
                         onDoubleClick={(e) => {
-                          if (isSelect || isBundle || isMemo || (e.target as Element).closest("button,a,input,textarea,select")) return
+                          if (isSelect || isBundle || isMemo || (e.target as Element).closest("button:not([data-contact]),a,input,textarea,select")) return
                           e.preventDefault()
                           getSelection()?.removeAllRanges()
                           startEdit(f)

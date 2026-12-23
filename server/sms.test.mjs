@@ -1,9 +1,71 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {mkdtempSync,writeFileSync} from "node:fs"
+import {mkdtempSync,writeFileSync,readFileSync,readdirSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
-import {smsGateway,createStore} from "./memos.mjs"
+import {smsGateway,createStore,beeperMonitor} from "./memos.mjs"
+
+test("관리자만 Beeper 키를 검증 후 교체하고 응답과 임시 파일에 키를 남기지 않는다",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"plto-key-"))
+  const file=join(dir,"beeper.token")
+  const monitor=beeperMonitor(file,async(url,opts)=>{
+    if(opts.method==="HEAD") return new Response()
+    assert.equal(url,"http://127.0.0.1:23373/v1/accounts")
+    if(opts.headers.Authorization==="Bearer invalid") return new Response(null,{status:401})
+    return Response.json([{network:"Google Messages",accountID:"test"}])
+  })
+  const store=createStore(":memory:",{},undefined,"1",undefined,undefined,monitor)
+  t.after(()=>store.close())
+  const call=(op,data={},member=false)=>store.handle(member?"1:2":"1:1","",{op,profile:{login:member?"staff":"admin",name:"담당자"},...data},!member)
+  call("list");call("list",{},true)
+  call("admin.grant",{target:"1:1",login:"admin"})
+  const save=apiKey=>call("admin.beeperSave",{apiKey})
+  assert.throws(()=>call("admin.beeperSave",{apiKey:"mock-key"},true),{status:403})
+  const result=await save("mock-key")
+  assert.equal(result.deployment.beeper.configured,true)
+  assert.equal(JSON.stringify(result).includes("mock-key"),false)
+  await assert.rejects(save("invalid"),/토큰/)
+  assert.equal(readFileSync(file,"utf8"),"mock-key")
+  await save("new-key")
+  assert.equal(readFileSync(file,"utf8"),"new-key")
+  assert.deepEqual(readdirSync(dir),["beeper.token"])
+})
+
+test("Beeper 점검은 외부에 토큰을 보내지 않고 장애 후 복구와 버전을 반영한다",async()=>{
+  const file=join(mkdtempSync(join(tmpdir(),"plto-monitor-")),"token")
+  let status=200,network="Google Messages"
+  const monitor=beeperMonitor(file,async(url,options)=>{
+    if(url.startsWith("https://")) {
+      assert.equal(options.method,"HEAD")
+      assert.equal(options.headers,undefined)
+      return new Response(null,{status:302,headers:{location:"https://beeper-desktop.download.beeper.com/builds/Beeper%20x64%204.3.110.exe"}})
+    }
+    assert.equal(url,"http://127.0.0.1:23373/v1/accounts")
+    assert.equal(options.method,"GET")
+    return Response.json([{network,accountID:"test"}],{status,headers:{"X-Beeper-Desktop-Version":"4.3.90"}})
+  })
+  await monitor.poll()
+  assert.equal(monitor.status().api,"미설정")
+  writeFileSync(file,"fake")
+  await monitor.poll()
+  assert.equal(monitor.status().update,true)
+  const seen=monitor.status().seen
+  assert.ok(seen)
+  status=401
+  await monitor.poll()
+  assert.equal(monitor.status().alert,undefined)
+  await monitor.poll()
+  assert.match(monitor.status().alert,/토큰/)
+  assert.equal(monitor.status().seen,seen)
+  status=200
+  network="other"
+  await monitor.poll()
+  assert.equal(monitor.status().messages,"연결 확인 필요")
+  network="Google Messages"
+  await monitor.poll()
+  assert.equal(monitor.status().alert,undefined)
+  assert.equal(monitor.status().messages,"연결됨")
+})
 
 test("담당 회선이 없으면 서버의 Beeper에 접근할 수 없다",async t=>{
   const store=createStore(":memory:",{},undefined,"1")

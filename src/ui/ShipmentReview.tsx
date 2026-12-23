@@ -1,3 +1,4 @@
+import {PhoneLink} from "./ContactActions"
 import { Fragment, useState } from "react"
 import { ChevronDown, ChevronUp, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,7 +18,7 @@ function RecipientCells({ item }: {item: Recipient}) {
   return <>
     <td className="px-3 py-3">
       <p className="truncate font-medium" title={item.name}>{item.name || "이름 없음"}</p>
-      <p className="text-label text-muted-foreground tabular-nums">{item.phone || "연락처 없음"}</p>
+      <p className="text-label text-muted-foreground tabular-nums">{item.phone?<PhoneLink value={item.phone}/>:"연락처 없음"}</p>
     </td>
     <td className="px-3 py-3"><p className="line-clamp-2 break-words" title={item.address}>{item.address || "주소 없음"}</p></td>
     <td className="px-3 py-3">
