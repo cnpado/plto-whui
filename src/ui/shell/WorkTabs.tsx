@@ -1,10 +1,11 @@
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff, Import, Plus } from "lucide-react"
 import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
+import { readQuick, runQuick } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
@@ -297,7 +298,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
   return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 border-b bg-muted px-3 text-table text-muted-foreground [container-type:inline-size]">
     <div className="relative flex h-full min-w-0 items-center gap-1">
-    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-240px))] shrink-0")}>
+    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-432px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
     {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1 h-5 border-l" />}
@@ -353,10 +354,41 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
       </div>}
     </div>}
     </div>
-    <MemoLauncherButton className={cn(icon, "ml-auto")} onOpen={() => show(null)} />
-    <span className="mx-1 h-5 border-l" aria-hidden />
-    <SellerCenter onOpen={() => show(null)} />
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+      <QuickActions className={icon} onRun={() => { setMemoLauncher({ open: false }); show(null) }} />
+      <MemoLauncherButton className={icon} onOpen={() => show(null)} />
+      <span className="mx-1 h-5 border-l" aria-hidden />
+      <SellerCenter onOpen={() => show(null)} />
+    </div>
   </nav>
+}
+
+const QUICK = [
+  { action: "collect", label: "퀵수집", icon: Import },
+  { action: "add", label: "퀵등록", icon: Plus },
+] as const
+
+/** ERP 위쪽 헤더의 퀵수집·퀵등록. 표시와 사용 가능 여부는 ERP 버튼을 따른다. */
+function QuickActions({ className, onRun }: { className?: string; onRun: () => void }) {
+  const read = () => QUICK.map(({ action }) => readQuick(action))
+  const [states, setStates] = useState(read)
+  // ERP가 버튼 상태를 늦게 채우거나 바꾼다. 바뀌었을 때만 다시 그린다.
+  useEffect(() => {
+    const on = () => setStates(old => { const next = read(); return next.some((s, i) => s !== old[i]) ? next : old })
+    const t = window.setInterval(on, 1500)
+    return () => window.clearInterval(t)
+  }, [])
+  if (!states.some(Boolean)) return null
+  return <>
+    {QUICK.map(({ action, label, icon: I }, i) => states[i] && (
+      <Button key={action} variant="ghost" size="sm" disabled={states[i] === "disabled"}
+        className={cn(className, "gap-2 px-2", states[i] === "off" && "text-subtle-foreground")}
+        onClick={() => { onRun(); runQuick(action) }}>
+        <I className="size-4" />{label}
+      </Button>
+    ))}
+    <span className="mx-1 h-5 border-l" aria-hidden />
+  </>
 }
 
 /** 공동 메모 시트를 여닫는 버튼. 시트(TeamMemos)는 이 줄 바로 아래 오른쪽에 펼쳐진다. */
