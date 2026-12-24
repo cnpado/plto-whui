@@ -1,13 +1,17 @@
 /*
- * 칸 편집 창. 칸(또는 패널의 줄) 바로 아래에 뜨는 작은 창이다. 표에서는 여러 값을 함께 고치는 칸(주소·상세주소)만 쓴다.
+ * 칸 편집 창. 칸(또는 패널의 줄) 바로 아래에 뜨는 작은 창이다. 표에서는 여러 값을 함께 고치는 칸(우편번호·주소·상세주소)만 쓴다.
+ * 우편번호는 ERP 주소 검색 창에서 고른 값으로만 바뀐다. 그 창이 열린 동안에는 가리지 않게 이 창을 숨긴다.
  * Enter 적용, Esc 취소, 바깥 클릭은 바뀐 값이 올바르면 적용·아니면 취소. 설명 글은 두지 않고 오류만 보인다.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
+import { Search } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import { useSheetEditor } from "./sheet-save"
 import { Input } from "@/components/ui/input"
-import { EDIT_FIELDS, editTargets, raw, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { cn } from "@/lib/utils"
+import { EDIT_FIELDS, editTargets, validate, type AddressPick, type EditKey, type EditStore } from "@/bridge/order-edit"
 
 export interface EditRequest {
   uniq: string
@@ -26,16 +30,22 @@ const WIDTH = 340
 
 export function CellEditor({
   req,
+  searchAddress,
   onApply,
   onCancel,
 }: {
   req: EditRequest
+  /** ERP 주소 검색 창을 열어 고른 주소를 돌려준다. 고르지 않으면 null. */
+  searchAddress: () => Promise<AddressPick | null>
   onApply: (values: Record<string, string>) => void
   onCancel: () => void
 }) {
   const [values, setValues] = useState(req.values)
   const boxRef = useRef<HTMLDivElement>(null)
   const firstRef = useRef<HTMLInputElement>(null)
+  const detailRef = useRef<HTMLInputElement>(null)
+  const searchRef = useRef<HTMLButtonElement>(null)
+  const [search, setSearch] = useState<{ state: "idle" | "open" | "picked" | "closed"; error?: string }>({ state: "idle" })
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: req.rect.left, top: req.rect.bottom + 4 })
 
   // 화면 밖으로 나가지 않게 자리를 맞춘다(아래가 모자라면 칸 위로).
@@ -45,12 +55,30 @@ export function CellEditor({
     const below = req.rect.bottom + 4
     const top = below + h > window.innerHeight - 8 ? Math.max(8, req.rect.top - h - 4) : below
     setPos({ left, top })
-  }, [req])
+  }, [req, search])
 
   useEffect(() => {
     firstRef.current?.focus()
     firstRef.current?.select()
   }, [])
+
+  // 주소를 골랐으면 이어서 적을 상세주소로, 아니면 누르던 버튼으로 돌아간다.
+  useEffect(() => {
+    if (search.state === "picked") detailRef.current?.focus()
+    else if (search.state === "closed") searchRef.current?.focus()
+  }, [search])
+
+  const openSearch = async () => {
+    if (search.state === "open") return
+    setSearch({ state: "open" })
+    try {
+      const pick = await searchAddress()
+      if (pick) setValues((o) => ({ ...o, to_zipcd: pick.zip, to_addr1: pick.address }))
+      setSearch({ state: pick ? "picked" : "closed" })
+    } catch (e) {
+      setSearch({ state: "closed", error: e instanceof Error ? e.message : String(e) })
+    }
+  }
 
   const errors = Object.fromEntries(req.keys.map((k) => [k, validate(k, values[k] ?? "")]))
   const valid = req.keys.every((k) => !errors[k])
@@ -70,20 +98,20 @@ export function CellEditor({
   return (
     <>
       {/* 바깥 클릭 */}
-      <div
+      {search.state !== "open" && <div
         className="fixed inset-0 z-(--z-editor-scrim)"
         onPointerDown={(e) => {
           e.preventDefault()
           if (dirty && valid) apply()
           else onCancel()
         }}
-      />
+      />}
       <div
         ref={boxRef}
         role="dialog"
         aria-label="값 고치기"
         style={{ left: pos.left, top: pos.top, width: WIDTH }}
-        className="face-card fixed z-(--z-editor) rounded-lg bg-background p-3 shadow-elev-2"
+        className={cn("face-card fixed z-(--z-editor) rounded-lg bg-background p-3 shadow-elev-2", search.state === "open" && "invisible")}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault()
@@ -96,10 +124,31 @@ export function CellEditor({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-3">
-          {req.keys.map((k, i) => {
+          {req.keys.map((k) => {
             const f = EDIT_FIELDS[k]
             const v = values[k] ?? ""
             const changed = v !== req.originals[k]
+            if (k === "to_zipcd")
+              return (
+                <div key={k} className="flex flex-col gap-1">
+                  <span className="text-label text-muted-foreground">{f.label}</span>
+                  <div className="flex items-center gap-2">
+                    <Input value={v} readOnly tabIndex={-1} aria-label={f.label} data-edited={changed} className="w-24" />
+                    <Button
+                      ref={searchRef}
+                      variant="outline"
+                      onClick={openSearch}
+                      onKeyDown={(e) => {
+                        // 버튼의 Enter가 창 전체의 「적용」으로 올라가지 않게 한다.
+                        if (e.key === "Enter") e.stopPropagation()
+                      }}
+                    >
+                      <Search /> 주소 검색
+                    </Button>
+                  </div>
+                  {search.error && <span role="alert" className="text-caption text-destructive">{search.error}</span>}
+                </div>
+              )
             return (
               <label key={k} className="flex flex-col gap-1">
                 <span className="flex items-center gap-1 text-label text-muted-foreground">
@@ -107,7 +156,7 @@ export function CellEditor({
                   {f.required && <span className="text-destructive">*</span>}
                 </span>
                 <Input
-                  ref={i === 0 ? firstRef : undefined}
+                  ref={k === "to_addr2" ? detailRef : k === "to_addr1" ? firstRef : undefined}
                   value={v}
                   onChange={(e) => setValues((o) => ({ ...o, [k]: e.target.value }))}
                   aria-invalid={!!errors[k]}
@@ -115,6 +164,10 @@ export function CellEditor({
                   spellCheck={false}
                 />
                 {errors[k] && <span className="text-caption text-destructive">{errors[k]}</span>}
+                {/* 쇼핑몰이 동·호수까지 주소 한 칸에 넣은 주문은 검색 결과로 바꾸면 그 부분이 빠진다. 옮겨 적도록 이전 값을 남긴다. */}
+                {k === "to_addr1" && search.state === "picked" && req.values[k] && v !== req.values[k] && (
+                  <span className="text-caption break-words text-muted-foreground">이전 주소: {req.values[k]}</span>
+                )}
               </label>
             )
           })}
@@ -158,8 +211,11 @@ export function makeEditRequest(store: EditStore, rows: Entity[], entity: Entity
 
 /** 편집 창에서 적용한 값을 보관한다. 묶음 동기화 항목은 같은 묶음 주문에도 쓴다. */
 export function applyEdit(store: EditStore, rows: Entity[], entity: Entity, values: Record<string, string>) {
+  const address = store.value(entity, "to_addr1")
   for (const [k, v] of Object.entries(values) as [EditKey, string][]) {
-    if (v === store.value(entity, k)) continue
+    // 주소를 바꾸면 우편번호도 묶음 전체에 함께 맞춘다(이 주문의 우편번호가 그대로여도).
+    const withAddress = k === "to_zipcd" && values.to_addr1 !== undefined && values.to_addr1 !== address
+    if (v === store.value(entity, k) && !withAddress) continue
     store.set(editTargets(rows, entity, k), k, v)
   }
 }
@@ -167,7 +223,7 @@ export function applyEdit(store: EditStore, rows: Entity[], entity: Entity, valu
 /** 고친 값이 있는 칸에 보일 글자. 주소 칸은 ERP처럼 [우편번호]주소 상세주소. */
 export function editedText(store: EditStore, entity: Entity, colKey: string): string {
   if (colKey === "to_addr1") {
-    const zip = raw(entity, "to_zipcd")
+    const zip = store.value(entity, "to_zipcd")
     const a1 = store.value(entity, "to_addr1")
     const a2 = store.value(entity, "to_addr2")
     return `${zip ? `[${zip}]` : ""}${a1}${a2 ? ` ${a2}` : ""}`

@@ -130,7 +130,7 @@ export class DispatchGrid extends ErpGrid {
     this.lifetime.signal.throwIfAborted()
     if (!this.edits || this.edits.account!==workTabKey()) throw Error("로그인 계정이 변경되었습니다.")
     const rows = this.orderEntities()
-    const contact = ["to_addr1","to_addr2","to_tel","to_htel"]
+    const contact = ["to_zipcd","to_addr1","to_addr2","to_tel","to_htel"]
     for (const item of list) {
       const old = rows.get(String(item.uniq))
       if (!old || !old.bundle_no || !contact.some(k=>old[k]!==item[k])) continue

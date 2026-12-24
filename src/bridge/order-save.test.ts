@@ -6,6 +6,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
+import { applyEdit, editedText } from "../ui/CellEditor"
 import { EditStore, PAYLOAD_KEYS } from "./order-edit"
 import { saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
 
@@ -263,4 +264,17 @@ test("저장하는 사이에 같은 주문을 또 고쳤으면 그 초안은 지
 
   assert.equal(outcomesOf(report)[0].status, "saved")
   assert.equal(s.list()[0]?.changes.shop_opt_name, "저장 중에 고친 옵션")
+})
+
+test("검색한 우편번호와 주소를 같은 묶음 전체에 맞추고 함께 저장한다", async () => {
+  const bundle = { bundle_no: "B" }
+  const erp = fakeErp([order("1", { ...bundle, to_zipcd: "00001" }), order("2", { ...bundle, to_zipcd: "00009" })])
+  const s = store()
+  const rows = [erp.entity("1"), erp.entity("2")]
+  // 고친 주문의 우편번호는 그대로지만 묶음의 다른 주문은 다르다.
+  applyEdit(s, rows, rows[0], { to_zipcd: "00001", to_addr1: "새시 새구 5", to_addr2: "101호" })
+  assert.equal(editedText(s, rows[1], "to_addr1"), "[00001]새시 새구 5 101호")
+  await saveDrafts(s, erp.deps)
+  assert.deepEqual(erp.sent[0].map(r => [r.to_zipcd, r.to_addr1, r.to_addr2]), Array(2).fill(["00001", "새시 새구 5", "101호"]))
+  assert.equal(s.size, 0)
 })

@@ -9,6 +9,7 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
+import type { AddressPick } from "./order-edit"
 import { countSelection, onlySelected, reconcileSelection } from "./grid-selection"
 import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
@@ -1101,10 +1102,37 @@ export class ErpGrid {
     const fn = this.service("shipmentModel")?.updateOrder
     if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
-    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "to_htel", "to_tel", "to_addr1", "to_addr2"]
+    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "to_htel", "to_tel", "to_zipcd", "to_addr1", "to_addr2"]
     const miss = need.filter((k) => !src.includes(k))
     if (miss.length) return `ERP 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
     return null
+  }
+
+  /** ERP 「주문 정보 수정」의 돋보기와 같은 우편번호 검색 창을 연다. 고르지 않고 닫으면 null. */
+  async searchAddress(): Promise<AddressPick | null> {
+    const failed = "주소 검색 창을 열지 못했습니다."
+    const common = this.service("commonSVC")
+    if (typeof common?.openModal !== "function") throw new Error(failed)
+    let modal: Any
+    this.apply(() => { modal = common.openModal("", {}, "ptguiZipcodeCtrl", "scripts/libs/ptgui/ptgui-zipcode.html") })
+    if (!modal?.result) throw new Error(failed)
+    // 열리면 바로 입력할 수 있게 한다. 창을 여는 데 실패한 경우는 아래 result에서 처리한다.
+    Promise.resolve(modal.rendered).then(
+      () => document.querySelector<HTMLInputElement>(".modal .addressSearch #keyword")?.focus(),
+      () => {},
+    )
+    let row: Any
+    try {
+      row = await modal.result
+    } catch (reason) {
+      // 닫기·바깥 클릭·Esc는 사유가 없거나 글자다. 그 밖은 창을 불러오지 못한 것이다.
+      if (reason == null || typeof reason === "string") return null
+      throw new Error(failed)
+    }
+    const zip = String(row?.zipNo ?? "").trim()
+    const address = String(row?.roadAddr ?? "").trim()
+    if (!zip || !address) throw new Error("고른 주소를 읽지 못했습니다. 다시 검색해 주세요.")
+    return { zip, address }
   }
 
   protected editRows(): Record<string, unknown>[] { return this.grid.options.data }
