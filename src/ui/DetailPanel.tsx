@@ -726,7 +726,7 @@ export function DetailPanel({
       {editing && (
         <CellEditor
           req={editing.req}
-          searchAddress={() => grid.searchAddress()}
+          searchAddress={(keyword, page) => grid.searchAddress(keyword, page)}
           onCancel={() => setEditing(null)}
           onApply={(values) => {
             applyEdit(store, grid.snapshot().rows.map((x) => x.entity), editing.row.entity, values)

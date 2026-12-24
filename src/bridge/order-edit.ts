@@ -12,12 +12,6 @@
 
 export type EditKey = "shop_sale_name" | "shop_opt_name" | "to_htel" | "to_tel" | "to_zipcd" | "to_addr1" | "to_addr2"
 
-/** ERP 주소 검색에서 고른 결과 */
-export interface AddressPick {
-  zip: string
-  address: string
-}
-
 export interface FieldSpec {
   label: string
   required?: boolean

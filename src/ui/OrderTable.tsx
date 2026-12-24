@@ -1723,7 +1723,7 @@ export function OrderTable({
       {popover && (
         <CellEditor
           req={popover.req}
-          searchAddress={() => grid.searchAddress()}
+          searchAddress={(keyword, page) => grid.searchAddress(keyword, page)}
           onCancel={() => {
             setPopover(null)
             focusBox()

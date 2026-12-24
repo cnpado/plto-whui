@@ -79,27 +79,3 @@ test("날짜 표시는 값이 그대로면 다시 변환하지 않고, ERP가 �
   grid.plainValue(row, col("price", "number"))
   assert.equal(calls, 4)
 })
-
-test("주소 검색은 ERP 창에서 고른 우편번호와 주소를 돌려주고, 취소와 열기 실패를 구분한다", async () => {
-  const globals = globalThis as unknown as Record<string, unknown>
-  const previous = globals.document
-  globals.document = { querySelector: () => null }
-  try {
-    const search = (result: () => Promise<unknown>) => {
-      const opened: unknown[][] = []
-      const common = { openModal: (...args: unknown[]) => { opened.push(args); return { result: result(), rendered: Promise.resolve() } } }
-      const scope = { $evalAsync: (fn: () => void) => fn(), $applyAsync: (fn: () => void) => fn(), $apply: (fn: () => void) => fn(), $root: {} }
-      const grid: ErpGrid = Reflect.construct(ErpGrid, [{}, {}, { appScope: scope }, { get: (name: string) => name === "commonSVC" ? common : scope }])
-      return { opened, done: grid.searchAddress() }
-    }
-    const picked = search(async () => ({ zipNo: "00001", roadAddr: "시험시 시험로 1" }))
-    assert.deepEqual(await picked.done, { zip: "00001", address: "시험시 시험로 1" })
-    assert.equal(picked.opened[0][2], "ptguiZipcodeCtrl")
-    assert.equal(await search(() => Promise.reject(undefined)).done, null)
-    assert.equal(await search(() => Promise.reject("escape key press")).done, null)
-    await assert.rejects(search(() => Promise.reject({ status: 404 })).done, /열지 못했습니다/)
-    await assert.rejects(search(async () => ({})).done, /읽지 못했습니다/)
-  } finally {
-    globals.document = previous
-  }
-})
