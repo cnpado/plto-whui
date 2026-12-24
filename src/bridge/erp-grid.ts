@@ -12,6 +12,7 @@
 import { countSelection, onlySelected, reconcileSelection } from "./grid-selection"
 import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
+import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
@@ -234,6 +235,7 @@ export class ErpGrid {
   private readonly clock: ResultClock
   private stopClock?: () => void
   private firstRows?: () => void
+  private resumeRows?: () => void
 
   get refreshedAt() {
     return this.clock.at
@@ -313,10 +315,22 @@ export class ErpGrid {
     // 탭이 숨겨진 사이 끝나는 조회도 기록한다. 로딩 해제만으로는 갱신 처리하지 않는다.
     const observe = () => {
       this.clock.observe(grid.options.data, !!grid.appScope.gridDataLoading)
+      if (this.resumeRows && !grid.appScope.gridDataLoading) this.resumeBackgroundRows()
       if (this.firstRows) this.checkRows()
     }
     observe()
     this.stopClock = grid.appScope.$watch(observe)
+  }
+
+  pauseBackgroundRows() {
+    if (this.isOrderList && this.grid.appScope.gridDataLoading && !this.resumeRows) {
+      this.resumeRows = pauseHiddenOrderRows()
+    }
+  }
+
+  resumeBackgroundRows() {
+    this.resumeRows?.()
+    this.resumeRows = undefined
   }
 
   onFirstRows(callback: () => void) {
@@ -424,6 +438,7 @@ export class ErpGrid {
   }
 
   detach() {
+    this.resumeBackgroundRows()
     this.firstRows = undefined
     this.stopClock?.()
     this.releaseOrderSort?.()

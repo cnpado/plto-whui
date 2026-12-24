@@ -733,6 +733,7 @@ function discard(state: string) {
 
 function parkFrame(f: FrameState | null) {
   if (!f) return
+  f.grid?.resumeBackgroundRows()
   if (!owner || !f.grid || !f.view?.isConnected || f.original || showOriginal ||
       f.grid.isEditMode() || !f.grid.stillAttached()) return releaseFrame(f)
   // 검색바는 Angular watch가 있어 전환마다 분리한다.
@@ -835,6 +836,7 @@ function hookStateEvents() {
     // 플토가 메뉴 한 번에 같은 상태의 시작 이벤트를 연속으로 보낸다.
     // 같은 전환의 미리보기 캡처·레이아웃 측정과 시작 시각 초기화를 반복하지 않는다.
     if (phase === "start" && to && pendingTarget === to) return
+    if (phase === "start") frame?.grid?.resumeBackgroundRows()
     const arrived = phase === "end" ? currentState() : null
     if (arrived) screenTiming.arrived(arrived.name)
     else screenTiming.start(to)
@@ -952,6 +954,7 @@ function evaluateFrame(visible?: HTMLElement | null) {
       if (r.ok) {
         diag(`틀: 표 붙임 ${target}`)
         classify(r.grid, w)
+        if (!wantsOriginal(r.grid)) r.grid.pauseBackgroundRows()
         f = { ...f, grid: r.grid, wrapper: w, gridKey: ++keySeq }
       }
     }
