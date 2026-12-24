@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { countSelection, reconcileSelection } from "./grid-selection"
+import { countSelection, onlySelected, reconcileSelection } from "./grid-selection"
 
 const row = (isSelected: boolean, shop_cd = "A001") => ({ isSelected, entity: { shop_cd } })
 
@@ -29,4 +29,14 @@ test("화면에서 숨겨진 선택을 누락하지 않고 마스터를 별도�
   const rows = [row(true, "Z000"), { ...row(true), visible: false }, row(false)]
   assert.deepEqual(countSelection(rows, true), { selectedCount: 2, selectedMasters: 1, hiddenSelected: 1 })
   assert.equal(countSelection(rows, false).selectedMasters, 0)
+})
+test("임시 대상은 선택이 그 행 하나일 때만 풀고, 다시 조회한 같은 상품도 알아본다", () => {
+  const item = (id: unknown, isSelected: boolean) => ({ isSelected, entity: { id } })
+  const target = item(1, true)
+  assert.equal(onlySelected([target, item(2, false)], target, "id"), true)
+  assert.equal(onlySelected([item("1", true)], target, "id"), true)
+  assert.equal(onlySelected([target, item(2, true)], target, "id"), false)
+  assert.equal(onlySelected([item(1, false), item(2, true)], target, "id"), false)
+  assert.equal(onlySelected([item(1, false)], target, "id"), false)
+  assert.equal(onlySelected([item(undefined, true)], item(undefined, true), "id"), false)
 })

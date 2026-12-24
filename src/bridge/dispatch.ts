@@ -91,6 +91,7 @@ export class DispatchGrid extends ErpGrid {
   }
   seek(page: number) { this.page = page; this.schedule() }
   setPageSize(size: number) { this.size = size; this.seek(1) }
+  protected selectionRows() { return this.records }
   // 묶음이 페이지 경계에서 갈라져도 일부만 처리되지 않도록 모든 페이지에서 찾는다.
   bundleRows(row: ErpRow) { return bundleMates(this.records, row) }
   toggleBundle(row: ErpRow) {

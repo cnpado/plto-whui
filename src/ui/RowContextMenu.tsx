@@ -26,6 +26,8 @@ export interface RowMenuState {
   selected: number
   /** 그중 지금 화면에 보이지 않는 건수 */
   offscreen: number
+  /** 고른 행이 없어 우클릭한 행만 임시 대상으로 쓰는 메뉴 */
+  temporary?: boolean
   /** 화면의 작업(도구 줄 「선택한 n건 처리」와 같은 목록을 「처리」 묶음으로 보인다) */
   actions?: ActionModel
 }
@@ -135,10 +137,13 @@ export function rowMenuShortcut(e: Pick<KeyboardEvent, "code" | "key" | "altKey"
 
 export function RowContextMenuContent({
   menu,
+  onAction,
   onSelectOnly,
   onShowOriginal,
 }: {
   menu: RowMenuState | null
+  /** 선택한 행에 적용되는 작업을 골랐을 때. 메뉴가 닫히기 전에 부른다. */
+  onAction: () => void
   onSelectOnly: () => void
   onShowOriginal?: () => void
 }) {
@@ -166,12 +171,17 @@ export function RowContextMenuContent({
   // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
   const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
   return (
-    <ContextMenuContent className="z-(--z-context-menu) w-60" onContextMenu={(e) => e.preventDefault()}>
+    <ContextMenuContent className="z-(--z-context-menu) w-60" onContextMenu={(e) => e.preventDefault()}
+      // 하위 메뉴와 키보드 실행도 click으로 온다. 그 행의 버튼을 바로 누르는 항목(상세·추가)은 선택이 필요 없어 뺀다.
+      onClickCapture={e => {
+        const item = (e.target as Element).closest("[role=menuitem]")
+        if (item && !item.matches("[data-disabled],[aria-haspopup],[data-row-only]")) onAction()
+      }}>
       <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
-        선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용
+        {menu.temporary ? "우클릭한 행에만 적용" : <>선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용</>}
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
       </div>
-      {menu.detail && <ContextMenuItem ref={detailRef} className="text-table" disabled={disabled}
+      {menu.detail && <ContextMenuItem ref={detailRef} data-row-only className="text-table" disabled={disabled}
         aria-keyshortcuts="E" onSelect={event => {
           if (!disabled) window.setTimeout(() => menu.detail?.click(event), 0)
         }}>
@@ -185,7 +195,7 @@ export function RowContextMenuContent({
         상품전송
         <ContextMenuShortcut>Q</ContextMenuShortcut>
       </ContextMenuItem>}
-      {menu.add && <ContextMenuItem className="text-table" disabled={menu.add.disabled || menu.selected > 1}
+      {menu.add && <ContextMenuItem data-row-only className="text-table" disabled={menu.add.disabled || menu.selected > 1}
         onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}
       {menu.selected > 1 && (
         <ContextMenuItem

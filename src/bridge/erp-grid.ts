@@ -9,7 +9,7 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
-import { countSelection, reconcileSelection } from "./grid-selection"
+import { countSelection, onlySelected, reconcileSelection } from "./grid-selection"
 import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
 import { memoMember } from "./memo-account"
@@ -737,12 +737,43 @@ export class ErpGrid {
     })
   }
 
-  /** 다른 선택을 풀고 이 행만 선택한다. */
+  /** 다른 선택을 풀고 이 행만 선택한다. 마스터상품이어도 하위 상품은 넣지 않는다. */
   selectOnly(row: ErpRow) {
     this.apply(() => {
       this.grid.api.selection.clearSelectedRows()
-      for (const r of this.selectionTargets([row])) this.grid.api.selection.selectRow(r.entity)
+      this.grid.api.selection.selectRow(row.entity)
     })
+  }
+
+  private contextRow: ErpRow | null = null
+  protected selectionRows(): ErpRow[] { return this.businessRows() }
+
+  /**
+   * 우클릭 대상 정하기. 고른 행을 우클릭하면 고른 행 전체, 고른 행이 없으면 그 행만 대상이다.
+   * 다른 행을 고른 채 고르지 않은 행을 우클릭하면 false(메뉴를 열지 않는다).
+   */
+  beginContext(row: ErpRow): boolean {
+    this.endContext()
+    if (row.isSelected) return true
+    if (this.selectionRows().some(r => r.isSelected)) return false
+    this.contextRow = row
+    return true
+  }
+
+  /**
+   * 고른 행 없이 우클릭한 대상만 ERP에 잠시 선택돼 있는지. ERP 작업은 실제 선택만 읽으므로 피할 수 없다.
+   * 이때 화면에는 선택한 행이 없는 것으로 보인다.
+   */
+  contextOnly(): boolean {
+    const key = this.isOrderList ? "uniq" : this.skuProduct ? "prod_no" : this.productQuery ? "ol_shop_no" : ""
+    return !!this.contextRow && onlySelected(this.selectionRows(), this.contextRow, key)
+  }
+
+  /** 우클릭 대상의 임시 선택을 푼다. 그사이 선택이 달라졌으면 건드리지 않는다. */
+  endContext() {
+    const only = this.contextOnly()
+    this.contextRow = null
+    if (only) this.setAllSelected(false)
   }
 
   /**
@@ -768,10 +799,6 @@ export class ErpGrid {
 
     const marker: unknown[] = []
     this.apply(() => {
-      // 우클릭으로 마스터가 새로 선택될 때도 메뉴를 만들기 전에 하위 상품을 포함한다.
-      if (!row.isSelected && this.productQuery && row.entity.shop_cd === "Z000") {
-        for (const r of this.selectionTargets([row])) if (r !== row && !r.isSelected) g.api.selection.selectRow(r.entity)
-      }
       scope.contextMenu = marker
       const fake = document.createElement("div")
       fake.className = "ui-grid-row-inner"

@@ -199,7 +199,7 @@ function CtxItem({ item: i }: { item: ActionItem }) {
   )
 }
 
-/** 행 우클릭 메뉴의 처리 목록. 우클릭한 행이 선택에 들어가므로 선택 처리 메뉴와 같은 목록이다. */
+/** 행 우클릭 메뉴의 처리 목록. 대상 행이 ERP에 선택돼 있으므로 선택 처리 메뉴와 같은 목록이다. */
 export function SelectionContextItems({ model }: { model: ActionModel }) {
   const blocks: React.ReactNode[] = []
   for (const k of OPEN_KINDS) {

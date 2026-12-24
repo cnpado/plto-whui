@@ -12,6 +12,7 @@ import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
+import { dialogOpen } from "@/bridge/quick-actions"
 import { DispatchGrid } from "@/bridge/dispatch"
 import { RefreshButton } from "./RefreshButton"
 import { Button } from "@/components/ui/button"
@@ -881,9 +882,11 @@ export function OrderTable({
     grid.bundleProducts(id, visible).then(update, () => update("error"))
   }
 
-  const allSelected = dispatch ? snap.totalItems > 0 && snap.selectedCount === snap.totalItems
-    : snap.rows.length > 0 && snap.rows.every((r) => r.isSelected)
-  const someSelected = !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
+  // 우클릭한 행만 대상일 때는 ERP에 잠시 선택돼 있어도 선택으로 보이지 않는다.
+  const contextOnly = grid.contextOnly()
+  const allSelected = !contextOnly && (dispatch ? snap.totalItems > 0 && snap.selectedCount === snap.totalItems
+    : snap.rows.length > 0 && snap.rows.every((r) => r.isSelected))
+  const someSelected = !contextOnly && !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
   const sourceColumns = useMemo(() => grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns,
@@ -1200,9 +1203,23 @@ export function OrderTable({
   }
 
   // ---- 우클릭 메뉴 ------------------------------------------------------
-  // 행 우클릭 → ERP가 그 행을 선택에 더하고 메뉴를 만든다(ERP와 같은 동작). 행 밖 우클릭은 메뉴를 열지 않는다.
+  // 우클릭은 선택이 아니라 대상 행의 처리다(grid.beginContext). 고른 행이 없을 때의 대상은 ERP에만 잠시 선택해 두고 화면에는 선택으로 보이지 않는다.
+  // 작업 없이 닫으면 바로 풀고, 작업을 실행하면 ERP 창이 선택을 다시 읽을 수 있어 창이 닫힌 뒤 첫 조작 직전에 푼다.
   const [menu, setMenu] = useState<RowMenuState | null>(null)
   const rowContextRef = useRef(false)
+  const menuActed = useRef(false)
+  useEffect(() => {
+    // 숨은 임시 선택이 다음에 누르는 버튼이나 단축키의 대상에 섞이지 않게 먼저 푼다.
+    const release = () => {
+      if (menuActed.current && grid.contextOnly() && !dialogOpen()) grid.endContext()
+    }
+    window.addEventListener("pointerdown", release, true)
+    window.addEventListener("keydown", release, true)
+    return () => {
+      window.removeEventListener("pointerdown", release, true)
+      window.removeEventListener("keydown", release, true)
+    }
+  }, [grid])
 
   const buildMenu = (erpRow: ErpRow): RowMenuState => {
     const entries = grid.prepareContextMenu(erpRow)
@@ -1243,9 +1260,12 @@ export function OrderTable({
   }
 
   const onRowContextMenu = (erpRow: ErpRow) => {
+    if (!grid.beginContext(erpRow)) return
     rowContextRef.current = true
+    menuActed.current = false
     onActivate?.(erpRow)
-    setMenu(buildMenu(erpRow))
+    const next = buildMenu(erpRow)
+    setMenu({ ...next, temporary: grid.contextOnly() })
   }
 
   const tableWidth = table.getTotalSize()
@@ -1404,6 +1424,7 @@ export function OrderTable({
 
   /** 체크박스 칸은 묶음 전체, 다른 칸은 그 행만 켜고 끈다. 접힌 묶음은 보이는 한 줄이 묶음 전체를 뜻한다. */
   const toggleSelect = (r: ErpRow, colId: string) => {
+    grid.endContext()
     anchorRef.current = r.uid
     const link = bundleLinks[rowIndex(r.uid)]
     if ((colId === SELECT_ID && (!link || link.part === "head")) || isCollapsed(r)) grid.toggleBundle(r)
@@ -1499,6 +1520,7 @@ export function OrderTable({
     const idx = rowIndex(r.uid)
     if (e.shiftKey && anchorRef.current) {
       const a = rowIndex(anchorRef.current)
+      grid.endContext()
       if (a >= 0) grid.selectRows(rows.slice(Math.min(a, idx), Math.max(a, idx) + 1).flatMap(row => isCollapsed(row) ? grid.bundleRows(row) : [row]))
     } else if (e.ctrlKey || e.metaKey) {
       toggleSelect(r, colId)
@@ -1557,7 +1579,7 @@ export function OrderTable({
       <TableToolbar
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
         grid={grid}
-        snap={snap}
+        snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
         onShowOriginal={onShowOriginal}
         onOpenDetail={detailCollapsed ? onOpenDetail : undefined}
         filters={
@@ -1575,7 +1597,11 @@ export function OrderTable({
 
       {/* 가운데: 표(수정 안내 줄은 표 아래쪽에 겹쳐 뜬다) */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-      <ContextMenu modal={false} onOpenChange={(open) => !open && setMenu(null)}>
+      <ContextMenu modal={false} onOpenChange={(open) => {
+        if (open) return
+        setMenu(null)
+        if (!menuActed.current) grid.endContext()
+      }}>
       <ContextMenuTrigger asChild>
       <div
         ref={scrollRef}
@@ -1650,10 +1676,10 @@ export function OrderTable({
                   striped={grid.isOrderList ? orderStripes[index] : products ? products.alternate.has(erpRow.uid) : index % 2 === 1}
                   link={link} bundle={bundle} hasLocal={hasLocal} extra={extra}
                   opened={hasLocal ? !collapsedGroups.has(bundle) : !!extra}
-                  partial={!!mates && mates.some(r => r.isSelected) && !mates.every(r => r.isSelected)}
+                  partial={!contextOnly && !!mates && mates.some(r => r.isSelected) && !mates.every(r => r.isSelected)}
                   branch={branch} closed={!!branch && collapsedGroups.has(branch.id)}
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
-                  selected={erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
+                  selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
                   target={erpRow.uid === revealOrder?.uid} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
                   editing={inlineEditing && focus?.uid === erpRow.uid}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
@@ -1679,6 +1705,7 @@ export function OrderTable({
       </ContextMenuTrigger>
       <RowContextMenuContent
         menu={menu}
+        onAction={() => { menuActed.current = true }}
         onSelectOnly={() => {
           if (!menu) return
           grid.selectOnly(menu.row)

@@ -15,7 +15,7 @@ export function DispatchFlow({ account, grid, update }: {
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState("")
   const running = useRef<AbortController|null>(null)
-  const selected = grid.selectedEntities()
+  const selected = grid.contextOnly() ? [] : grid.selectedEntities()
   const actions = actionsFor(selected)
   const storage = account + ":dispatch:sent"
   const [submitted,setSubmitted] = useState<Set<string>>(() => {
