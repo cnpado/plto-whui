@@ -56,7 +56,7 @@ import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
-import { syncAddressDialog } from "./address-dialog"
+import { setupTakeoverDialogs } from "./takeover-dialogs"
 import { syncConnectedTables } from "./connected-tables"
 import { syncNativeTables } from "./native-tables"
 import { retryDelay, screenChanges } from "./screen-changes"
@@ -1251,7 +1251,7 @@ function scheduleEvaluate(now = false, retry = false) {
         syncAlertFocus(document)
         syncNativeTables()
       }
-      syncAddressDialog(enabled, shadowParts)
+      if (enabled) setupTakeoverDialogs(() => html.getAttribute("data-whui-shell") === "on", shadowParts)
       syncDetailDialogs(enabled, shadowParts)
       syncConnectedTables(enabled, shadowParts)
     } catch (e) {
@@ -1317,7 +1317,6 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
     // 이 콜백은 그리기 전에 돈다. 표는 여기서 바로 맞춰 원본 모양이 먼저 보이지 않게 한다.
     if (change.syncTables && html.getAttribute("data-whui-shell") === "on") {
       try {
-        syncAddressDialog(true, shadowParts)
         syncNativeTables()
         syncConnectedTables(true, shadowParts)
       } catch (e) {

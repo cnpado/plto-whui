@@ -1,5 +1,5 @@
 /*
- * 주소 검색 창의 안쪽 화면. 창 자체(가림막, Esc)는 이 화면을 띄운 쪽이 맡는다: 주소 수정 창(CellEditor) 또는 ERP 우편번호 검색 창(content/address-dialog).
+ * 주소 검색 창의 안쪽 화면. 창(DialogFrame)은 띄우는 쪽이 만든다: 주소 수정 창(CellEditor), ERP 화면의 우편번호 검색(content/takeover-dialogs).
  * Enter로 검색하고 ↓로 결과에 내려가 Enter로 고른다. 결과 자리의 높이는 상태가 바뀌어도 그대로 둔다.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -60,14 +60,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing) return
     const active = (e.currentTarget.getRootNode() as ShadowRoot).activeElement
-    if (e.key === "Tab") {
-      // ERP 창의 Tab 가두기는 Shadow DOM 안쪽을 보지 못하므로 창 안에서 여기서 돌린다.
-      const items = [...e.currentTarget.querySelectorAll<HTMLElement>("input, button:not(:disabled)")]
-      const edge = e.shiftKey ? items[0] : items.at(-1)
-      if (active !== edge) return
-      e.preventDefault()
-      ;(e.shiftKey ? items.at(-1) : items[0])?.focus()
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-address]") ?? [])]
       const at = rows.indexOf(active as HTMLElement)
       if (!rows.length || (at < 0 && (active !== inputRef.current || e.key === "ArrowUp"))) return

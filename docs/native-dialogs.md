@@ -4,30 +4,46 @@
 
 플토 번들 `index_3698e233f53e8f161f5a.js`에서 창 컨트롤러가 부르는 함수를 읽어 나눴다. 버튼을 누르거나 요청을 보내 보지는 않았으므로, 옮길 때 요청값과 응답을 다시 확인한다.
 
+## 플토 창을 새 화면으로 바꾸는 방법
+
+플토 화면은 모두 `commonSVC.openModal(크기, 값, 컨트롤러, 양식)`으로 창을 열고 돌려받은 `result`만 기다린다. `bridge/modal-takeover.ts`가 이 호출을 받아, 맡기로 한 컨트롤러면 플토 창을 만들지 않고 새 화면을 띄운 뒤 같은 `result`를 돌려준다.
+
+- 창을 열기 전 검사(선택, 상태, 권한)와 끝난 뒤 다시 조회는 플토 화면이 그대로 한다. 새로 옮길 필요가 없다.
+- 값의 모양이 예상과 다르거나 새 화면이 꺼져 있으면 플토 창을 그대로 연다.
+- 새 창을 맡을 때는 `readRequest`에 컨트롤러를 더하고 `content/takeover-dialogs.tsx`에 화면을 잇는다.
+
 ## 창 없이 부를 수 있음
 
-창이 하는 일이 값 몇 개를 받아 함수 하나를 부르는 것뿐이다. 새 화면만 띄우면 된다.
+창이 하는 일이 값 몇 개를 받아 함수 하나를 부르는 것뿐이다.
 
 | 작업 | 플토 창 | 창에서 받는 값 | 부르는 함수 | 상태 |
 |---|---|---|---|---|
-| 주소 검색(표·상세 패널) | ptguiZipcodeCtrl | 검색어 | `GET /app/common/address` | 적용(`ui/AddressSearch.tsx`) |
-| 주문보류, 출고보류 | orderHoldCtrl | 보류 사유 | `shipmentModel.orderHold` | 남음 |
-| 출고지시 | OrderShipmentOrderUnstoringCtrl | 자동 합포장 여부 | `shipmentModel.deliveryInstruction` | 남음 |
+| 주소·우편번호 검색 | ptguiZipcodeCtrl | 검색어 | `GET /app/common/address` | 적용 |
+| 주문보류, 출고보류 | orderHoldCtrl | 보류 사유 | `shipmentModel.orderHold` | 적용 |
+| 출고지시 | OrderShipmentOrderUnstoringCtrl | 묶음 처리 여부 | `shipmentModel.deliveryInstruction` | 적용 |
 | 주문복사 | OrderShipmentOrderCopy | 판매처 코드 유지, 묶음 여부 | `shipmentModel.copy` | 남음 |
 | 주문삭제 | OrderShipmentOrderDelete | 재고 복구 여부 | `shipmentModel.delete` | 남음 |
 | 주문 선택분할 | DivideBundleCtrl | 나눌 주문 | `shipmentModel.divideBundle` | 남음 |
 
-- 화면 컨트롤러에는 창을 열기 전 검사(상태, 쇼핑몰, 전송 여부)가 따로 있다. 새 화면으로 옮길 때 이 검사도 함께 옮긴다. 선택분할은 검사가 가장 많다.
-- 보류 해제와 판매금액 복구는 작업 창 없이 플토 확인 팝업만 거친다.
+보류 해제와 판매금액 복구는 작업 창 없이 플토 확인 팝업만 거친다.
+
+## 주문·상품 상세
+
+창이 있어야만 하는 것은 쇼핑몰 상품 수정뿐이다. 나머지는 조회와 저장 함수가 따로 있어 새 화면으로 만들 수 있다. 지금은 셋 다 플토 창을 열고 일부만 바꿔 그린다(`content/detail-dialog.tsx`).
+
+| 상세 | 컨트롤러 크기 | 입력칸 | 조회 / 저장 | 판단 |
+|---|---|---|---|---|
+| 주문 상세 | 42KB, 함수 17개 | 55 | `shipmentModel.load` / `update` | 새 화면으로 만들 수 있다. 조회 정보와 메모는 이미 오른쪽 패널에 있다 |
+| SKU상품 상세 | 55KB, 함수 37개 | 102 | `productModel.detail` / `update` | 만들 수 있지만 재고·원가·추가항목 검증을 옮겨야 한다. 주문 상세 다음 |
+| 쇼핑몰 상품 수정 | 365KB, 함수 166개 | 439 + 쇼핑몰별 양식 | `onlineProductModel.detail` / `edit` | 플토 창을 유지한다. 쇼핑몰마다 양식과 검증이 다르고 편집기가 창 안에 묶여 있다 |
+
+보기만 할 때는 플토 창이 필요 없다. 주문 상세를 새 화면으로 바꿀 때는 먼저 보기를 옮기고, 수정은 저장 값과 검증을 확인한 항목부터 옮긴다.
 
 ## 플토 창이 있어야 함
 
-조회, 양식, 검증이 창 컨트롤러 안에 있어 함수만 따로 부를 수 없다. 창을 유지하고 안쪽 화면만 바꾼다.
-
 | 작업 | 이유 |
 |---|---|
-| 주문·상품 상세 | 입력 양식과 저장 검증이 창 안에 있다. 일부만 바꿔 그리고 있다(`content/detail-dialog.tsx`) |
+| 쇼핑몰 상품 수정 | 위 표 참고 |
 | SKU상품매칭 | 창 안에서 목록을 조회하고 매칭 상태를 관리한다 |
 | 통합 엑셀 다운로드 | 양식 목록, 비밀번호, 메일 전송을 창이 관리한다. 송장 기능도 이 창의 다운로드 버튼에 연결되어 있다 |
 | 운송장 출력, 주문서 인쇄 | 양식 편집과 바코드 그리기, 인쇄가 창 안에 있다 |
-| 플토 화면이 직접 연 우편번호 검색 | 결과를 기다리는 쪽이 플토 창이다. 안쪽만 바꿔 그린다(`content/address-dialog.tsx`) |

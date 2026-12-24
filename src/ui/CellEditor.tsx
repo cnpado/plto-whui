@@ -12,6 +12,7 @@ import { useSheetEditor } from "./sheet-save"
 import { Input } from "@/components/ui/input"
 import type { AddressRow, AddressSource } from "@/bridge/address-search"
 import { AddressSearch } from "./AddressSearch"
+import { DialogFrame } from "./DialogFrame"
 import { cn } from "@/lib/utils"
 import { EDIT_FIELDS, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 
@@ -94,7 +95,9 @@ export function CellEditor({
     <>
       {/* 바깥 클릭 */}
       {search === "open" && (
-        <AddressDialog source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
+        <DialogFrame label="주소 검색" onClose={() => setSearch("closed")} className="w-[600px]">
+          <AddressSearch source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
+        </DialogFrame>
       )}
       {search !== "open" && <div
         className="fixed inset-0 z-(--z-editor-scrim)"
@@ -179,33 +182,6 @@ export function CellEditor({
         </div>
       </div>
     </>
-  )
-}
-
-/** 주소 검색 창. 브라우저의 대화창이라 뒤 화면은 눌리지 않고 Esc로 닫힌다. */
-function AddressDialog({ source }: { source: AddressSource }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const node = ref.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
-  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
-  return (
-    <dialog
-      ref={ref}
-      aria-label="주소 검색"
-      onCancel={(e) => {
-        e.preventDefault()
-        source.close()
-      }}
-      onClick={stop}
-      onDoubleClick={stop}
-      onKeyDown={stop}
-      className="visible pointer-events-auto fixed inset-0 m-auto w-[600px] max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-background p-0 text-table text-foreground shadow-elev-3 backdrop:bg-overlay"
-    >
-      <AddressSearch source={source} />
-    </dialog>
   )
 }
 
