@@ -26,7 +26,7 @@ export function mentionText(text:string,feed:Feed,context?:"input"|Message) {
     const seen=message?.seen.includes(id)
     return <MemoBadge key={key} tag level={seen ? "done" : "mention"} className="max-w-full align-middle">
       <span className="truncate">{feed.names[id] ?? id}</span>
-      {first && <span>· {seen ? "확인 완료" : "확인 대기"}</span>}
+      {first && <span className="sr-only"> · {seen ? "확인 완료" : "확인 대기"}</span>}
     </MemoBadge>
   }
   let start=0
