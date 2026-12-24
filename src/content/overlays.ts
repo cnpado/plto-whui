@@ -425,21 +425,15 @@ ${table} .input-group-addon {
 ${order} h3.text-bold {
   margin: 0 0 8px !important; color: ${C.fg}; font: 600 16px/24px ${FONT} !important;
 }
+/* 표마다 공용 표 모양(native-tables)의 카드가 있으므로 원본의 바깥 상자는 여백과 선을 비운다. */
 ${order} .alpha-grey.border-on {
-  padding: 12px 16px !important; margin: 0 0 24px !important; background: transparent !important;
-  border: 1px solid ${C.border} !important; border-radius: ${R.surface};
+  padding: 0 !important; margin: 0 0 24px !important; background: transparent !important; border: 0 !important;
 }
-/* 이름은 옅은 글자, 값은 진한 글자로 나누고 표 선은 없앤다. 줄 높이는 입력칸이 있든 없든 40px로 맞춘다. */
-${orderTable} { margin-bottom: 0 !important; border: 0 !important; background: transparent !important; }
-${orderCell} {
-  height: 40px; padding: 4px 8px !important; border: 0 !important; background: transparent !important; vertical-align: middle !important;
-  color: ${C.fg}; font: 400 13px/20px ${FONT} !important; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere;
-}
-${orderTable} > tbody > tr > th { padding-right: 0 !important; color: ${C.muted}; font-weight: 500 !important; }
-${orderTable} > tbody > tr > th:not(:first-child) { padding-left: 24px !important; }
+${orderTable} { margin-bottom: 0 !important; }
+${orderCell} { color: ${C.fg}; vertical-align: middle !important; text-align: left !important; white-space: normal !important; }
 ${orderTable} > tbody > tr > th > .icon-help { color: ${C.subtle} !important; }
 ${orderTable} :is(input,select).form-control { height: 32px !important; padding-block: 4px !important; }
-${orderTable} .input-group-btn > .btn { height: 28px; margin-left: 0 !important; margin-right: 4px; padding: 4px 8px !important; border-radius: ${R.control} !important; }
+${orderTable} .input-group-btn > .btn { height: 28px; vertical-align: middle; margin-left: 0 !important; margin-right: 4px; padding: 4px 8px !important; border-radius: ${R.control} !important; }
 ${orderTable} .input-group-btn > .btn[ptgui-zipcode] { ${BUTTON_FACE} ${OUTLINE} height: 32px; margin-left: 8px !important; padding: 4px 12px !important; }
 ${orderTable} .input-group-btn > .btn[ptgui-zipcode]:hover { background: ${C.fieldHover} !important; }
 /* 추가 구매 옵션: 이름, 수량, 단위를 한 줄에 둔다. */
