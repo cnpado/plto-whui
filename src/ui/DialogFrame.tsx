@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react"
+import { PortalContainerContext } from "@/lib/portal"
 import { cn } from "@/lib/utils"
 
 const stop = (event: SyntheticEvent) => event.stopPropagation()
@@ -6,15 +7,20 @@ const stop = (event: SyntheticEvent) => event.stopPropagation()
 /**
  * 새 화면의 작업 창. 브라우저 대화창이라 뒤 화면은 눌리지 않는다.
  * 키 입력은 여기서 멈춘다. ERP 창 위에 떠 있을 때 Esc가 뒤 창까지 닫지 않게 한다.
+ * 안에서 여는 팝오버는 창 안쪽 자리에 그린다. 밖에 그리면 창 뒤에 가린다.
  */
-export function DialogFrame({ label, onClose, className, children }: {
+export function DialogFrame({ label, onClose, outside, className, children }: {
   label: string
   /** Esc. 처리 중이라 닫을 수 없으면 비워 둔다. */
   onClose?: () => void
+  /** 창 바깥을 눌러도 닫는다. 보기 위주의 창에만 쓴다. */
+  outside?: boolean
   className?: string
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const pressed = useRef(false)
+  const [portal, setPortal] = useState<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     const node = ref.current!
     node.showModal()
@@ -28,7 +34,15 @@ export function DialogFrame({ label, onClose, className, children }: {
         event.preventDefault()
         onClose?.()
       }}
-      onClick={stop}
+      // 안에서 누른 채 끌고 나가 놓은 것은 바깥 클릭이 아니다. 팝오버가 열려 있으면 그것만 닫는다.
+      onPointerDownCapture={(event) => {
+        pressed.current = event.target === ref.current && !portal?.querySelector("[data-radix-popper-content-wrapper]")
+      }}
+      onClick={(event) => {
+        event.stopPropagation()
+        if (outside && pressed.current && event.target === ref.current) onClose?.()
+        pressed.current = false
+      }}
       onDoubleClick={stop}
       onKeyDown={(event) => {
         event.stopPropagation()
@@ -40,7 +54,8 @@ export function DialogFrame({ label, onClose, className, children }: {
         className,
       )}
     >
-      {children}
+      <PortalContainerContext.Provider value={portal}>{children}</PortalContainerContext.Provider>
+      <div ref={setPortal} />
     </dialog>
   )
 }

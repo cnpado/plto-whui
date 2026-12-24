@@ -1,12 +1,18 @@
-import { useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
 import { findAddresses } from "@/bridge/address-search"
+import { currentDetail } from "@/bridge/detail-target"
 import { injector } from "@/bridge/erp-shell"
-import { holdOrders, installTakeover, instructOrders, type Takeover } from "@/bridge/modal-takeover"
+import { holdOrders, installTakeover, instructOrders, type OrderDetailRequest, type Takeover } from "@/bridge/modal-takeover"
+import { orderDetailSource } from "@/bridge/order-detail"
 import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
 import { AddressSearch } from "@/ui/AddressSearch"
+import { Memos } from "@/ui/DetailPanel"
 import { DialogFrame } from "@/ui/DialogFrame"
+import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
+import { MemoDot } from "@/ui/MemoImportant"
+import { OrderDetailDialog } from "@/ui/OrderDetail"
 import { HoldDialog, InstructDialog } from "@/ui/OrderStatusDialogs"
 
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
@@ -24,6 +30,25 @@ const subscribe = (l: () => void) => {
   return () => { listeners.delete(l) }
 }
 
+function OrderDetailView({ request, services, native, close }: {
+  request: OrderDetailRequest
+  services: Takeover["services"]
+  native: () => void
+  close: () => void
+}) {
+  const { target } = request
+  const { grid, row } = target
+  useSyncExternalStore(grid.subscribe, grid.getVersion)
+  const flags = useMemoFlags()
+  const [source] = useState(() => orderDetailSource(services, request))
+  const level = targetLevel(flags, "uniq", target.id, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
+  return <OrderDetailDialog uniq={request.uniq} source={source} native={native} close={close}
+    memoMark={level && <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]} />}
+    activity={(log) => currentDetail(target)
+      ? <Memos grid={grid} row={row} log={log} />
+      : <p role="status" className="p-5 text-muted-foreground">목록이 변경되었습니다. 상세 창을 닫고 해당 행을 다시 열어 주세요.</p>} />
+}
+
 function View({ id, takeover }: Entry) {
   const { request, services } = takeover
   const leave = () => set(entries.filter((e) => e.id !== id))
@@ -35,6 +60,8 @@ function View({ id, takeover }: Entry) {
       return <DialogFrame label="주소 검색" onClose={cancel} className="w-[600px]">
         <AddressSearch source={{ search: (keyword, page) => findAddresses(services, keyword, page), pick: finish, close: cancel }} />
       </DialogFrame>
+    case "detail":
+      return <OrderDetailView request={request} services={services} close={cancel} native={() => { leave(); takeover.native() }} />
     case "hold":
       return <HoldDialog status={request.status} total={request.orders.length} close={cancel}
         run={async (reason) => { await holdOrders(services, request, reason); finish("success") }} />

@@ -10,8 +10,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
+import { Check, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
 import { MemoActions } from "./MemoActions"
+import { CopyButton } from "./CopyButton"
 
 import { StatusBadge } from "./StatusBadge"
 import {PhoneLink} from "./ContactActions"
@@ -44,26 +45,6 @@ function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
   const s = cleanText(text).trim()
   // 할인금액·배송비처럼 0이면 볼 게 없는 값도 비운 것으로 본다.
   return s === "" || s === "-" || /^0+(\.0+)?$/.test(s.replace(/,/g, ""))
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [done, setDone] = useState(false)
-  return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      className="size-5 shrink-0 text-subtle-foreground hover:text-foreground"
-      title="복사"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setDone(true)
-          window.setTimeout(() => setDone(false), 1200)
-        })
-      }}
-    >
-      {done ? <Check className="text-success-fg" /> : <Copy />}
-    </Button>
-  )
 }
 
 interface EditCtx {

@@ -7,6 +7,10 @@
  * 어떤 창을 맡을 수 있는지는 docs/native-dialogs.md.
  */
 
+import { linkDetailTarget, takeDetailTarget, type DetailTarget } from "./detail-target"
+import { erpRequest, RequestError } from "./erp-request"
+import { readDetailRequest, type DetailRequest } from "./order-detail"
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
@@ -29,7 +33,9 @@ export interface InstructRequest {
 export interface AddressRequest {
   kind: "address"
 }
-export type TakeoverRequest = HoldRequest | InstructRequest | AddressRequest
+/** 표에서 연 주문 상세. 메모와 로그는 연 행에 이어 쓴다. */
+export type OrderDetailRequest = DetailRequest & { target: DetailTarget }
+export type TakeoverRequest = HoldRequest | InstructRequest | AddressRequest | OrderDetailRequest
 
 export interface InstructChoice {
   bundle: boolean
@@ -43,6 +49,8 @@ export interface Takeover {
   finish(value: unknown): void
   /** ERP 창의 취소와 같다. */
   cancel(): void
+  /** 새 화면 대신 원래 ERP 창을 연다. 결과는 ERP 창의 결과를 그대로 돌려준다. */
+  native(): void
 }
 
 const CHOICE_KEY = "orderUnstoreSettings"
@@ -58,10 +66,15 @@ function readChoice(): InstructChoice {
 }
 
 /** 맡을 창이면 새 화면에 필요한 값. 모르는 모양이면 null(ERP 창을 그대로 연다). */
-export function readRequest(ctrl: unknown, resolve: Any, services: Any): TakeoverRequest | null {
+export function readRequest(ctrl: unknown, resolve: Any, services: Any, template?: unknown): TakeoverRequest | null {
   if (ctrl === "ptguiZipcodeCtrl") return { kind: "address" }
   const data = resolve?.data
   if (!data || typeof data !== "object") return null
+  if (ctrl === "OrderShipmentDetailCtrl") {
+    const detail = readDetailRequest(data, template, services)
+    const target = detail && takeDetailTarget(detail.uniq)
+    return target ? { ...detail, target } : null
+  }
   if (ctrl === "orderHoldCtrl") {
     const orders = data.selectList
     const status = data.changeStatus || "출고보류"
@@ -92,7 +105,7 @@ export function installTakeover(services: Any, enabled: () => boolean, open: (ta
   common.openModal = function (this: unknown, ...args: unknown[]) {
     let request: TakeoverRequest | null = null
     try {
-      if (enabled()) request = readRequest(args[2], args[1], services)
+      if (enabled()) request = readRequest(args[2], args[1], services, args[3])
     } catch {
       /* 읽지 못하면 ERP 창을 연다 */
     }
@@ -109,43 +122,20 @@ export function installTakeover(services: Any, enabled: () => boolean, open: (ta
     }
     const finish = (value: unknown) => settle(() => result.resolve(value))
     const dismiss = (reason: unknown) => settle(() => result.reject(reason))
-    open({ request, services, finish, cancel: () => dismiss("cancel") })
+    const native = () => {
+      const run = () => original.apply(this, args).result.then(finish, dismiss)
+      if (request.kind === "detail") linkDetailTarget(request.target)
+      if (root.$$phase) run()
+      else root.$apply(run)
+    }
+    open({ request, services, finish, cancel: () => dismiss("cancel"), native })
     return { result: result.promise, opened: $q.when(true), rendered: $q.when(true), closed: result.promise.then(() => {}, () => {}), close: finish, dismiss }
   }
 }
 
-/** 실패 이유. null이면 ERP가 따로 안내하는 중(로그인 갱신)이라 창을 닫는다. */
-export class RequestError extends Error {
-  constructor(readonly notice: string | null) {
-    super(notice ?? "")
-  }
-}
-
-const UNKNOWN = "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인한 뒤 다시 시도해 주세요."
-
-function send(services: Any, call: () => Any): Promise<Any> {
-  return new Promise((resolve, reject) => {
-    const root = services.get("$rootScope")
-    const run = () => {
-      Promise.resolve(call()).then(resolve, (e: Any) => {
-        if (e == null) return reject(new RequestError(null))
-        const messages = e.data?.messages
-        const text = Array.isArray(messages) ? messages.filter((m) => typeof m === "string").join(" ") : messages
-        reject(new RequestError(typeof text === "string" && text ? text : UNKNOWN))
-      })
-    }
-    try {
-      if (root.$$phase) run()
-      else root.$apply(run)
-    } catch {
-      reject(new RequestError(UNKNOWN))
-    }
-  })
-}
-
 /** ERP 보류 창의 저장과 같은 요청. 사유는 주문 메모로 남는다. */
 export async function holdOrders(services: Any, request: HoldRequest, reason: string) {
-  const res = await send(services, () => services.get("shipmentModel").orderHold({
+  const res = await erpRequest(services, () => services.get("shipmentModel").orderHold({
     bundle_codes: request.orders.map((o) => o.bundle_no),
     uniqList: request.orders.map((o) => o.uniq),
     holdReason: reason.trim() || undefined,
@@ -162,6 +152,6 @@ export async function instructOrders(services: Any, request: InstructRequest, ch
   } catch {
     /* 기억하지 못해도 출고지시는 진행한다 */
   }
-  await send(services, () => services.get("shipmentModel").deliveryInstruction({ ...request.data, auto_bundle: choice.bundle }))
+  await erpRequest(services, () => services.get("shipmentModel").deliveryInstruction({ ...request.data, auto_bundle: choice.bundle }))
   services.get("commonSVC").showToaster("success", "성공", "주문이 출고대기로 변경됩니다. 출고관리 메뉴에서 출고처리하시기 바랍니다.")
 }
