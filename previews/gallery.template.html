@@ -34,7 +34,7 @@ iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
 <section aria-label="문자 작성 상태"></section>
 </main>
 <script>
-const {states,css,globalCss,frame}=/*PREVIEW_DATA*/
+const {states,css,globalCss,frame,memo}=/*PREVIEW_DATA*/
 const fonts=document.createElement("style")
 fonts.textContent=globalCss
 document.head.append(fonts)
@@ -72,7 +72,7 @@ function render(category) {
       card.querySelector("iframe")?.remove()
       const view=document.createElement("iframe")
       view.title=title
-      view.style.height=(group==="오류"?520:416)+"px"
+      view.style.height=memo?"704px":(group==="오류"?520:416)+"px"
       view.setAttribute("sandbox","allow-scripts")
       view.src=documentUrl+"#"+id
       view.loading="lazy"
@@ -82,7 +82,7 @@ function render(category) {
     if(!card.hidden) reset.onclick()
   })
 }
-const groups=new Map([["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
+const groups=new Map(memo?[["all","전체"],["list","목록"],["compose","작성"],["detail","상세"],["link","주문 연결"],["phone","전화"],["other","기타"]]:[["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
 for(const [key,group] of groups) {
   const button=document.createElement("button")
   button.dataset.category=group
