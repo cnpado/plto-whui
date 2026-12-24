@@ -96,9 +96,9 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
       onValueChange={label => {
         const tab = tabs.find(t => t.label === label)
         if (!tab || tab.blocked || !tab.a.isConnected) return
-        // 긴 기본정보 양식에서 다른 탭으로 이동하면 그 탭의 첫 항목부터 보여 준다.
+        // 긴 양식에서 다른 탭으로 이동하면 그 탭의 첫 항목부터 보여 준다.
         const body = nav.closest<HTMLElement>(".modal-body")
-        if (body && panel.querySelector(".prodform_add")) body.scrollTop = 0
+        if (body) body.scrollTop = 0
         if (target && (label === "메모" || label === "로그")) {
           setActivity(label)
           setVisited(true)

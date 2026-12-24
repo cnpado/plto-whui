@@ -361,6 +361,10 @@ function detailModalCss(sh: string): string {
   const tabs = `${body} > .nav-tabs-lg`
   const panel = `${body} > .box-content-tabon`
   const order = `${panel} .shipment-payment-form`
+  const orderTable = `${order} .n-table-gmp-detail`
+  const orderCell = `${orderTable} > tbody > tr > :is(th,td)`
+  // 공통 입력칸 규칙보다 앞서도록 우선순위를 높인다.
+  const orderLocked = `${orderTable} :is(input,textarea,select).form-control:is([readonly],:disabled):not(#whui-none):not(#whui-none)`
   const product = `${panel} .prodform_add`
   const formTable = `${product} :is(.table-p,.table-gmp)`
   const shownRow = ":not(.ng-hide,.hide)"
@@ -422,22 +426,48 @@ ${order} h3.text-bold {
   margin: 0 0 8px !important; color: ${C.fg}; font: 600 16px/24px ${FONT} !important;
 }
 ${order} .alpha-grey.border-on {
-  padding: 0 !important; margin-bottom: 24px !important; background: transparent !important; border: 0 !important;
+  padding: 12px 16px !important; margin: 0 0 24px !important; background: transparent !important;
+  border: 1px solid ${C.border} !important; border-radius: ${R.surface};
 }
-${order} .n-table-gmp-detail:is(.mt-15,.mt-20) { margin-top: 16px !important; }
+/* 이름은 옅은 글자, 값은 진한 글자로 나누고 표 선은 없앤다. 줄 높이는 입력칸이 있든 없든 40px로 맞춘다. */
+${orderTable} { margin-bottom: 0 !important; border: 0 !important; background: transparent !important; }
+${orderCell} {
+  height: 40px; padding: 4px 8px !important; border: 0 !important; background: transparent !important; vertical-align: middle !important;
+  color: ${C.fg}; font: 400 13px/20px ${FONT} !important; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere;
+}
+${orderTable} > tbody > tr > th { padding-right: 0 !important; color: ${C.muted}; font-weight: 500 !important; }
+${orderTable} > tbody > tr > th:not(:first-child) { padding-left: 24px !important; }
+${orderTable} > tbody > tr > th > .icon-help { color: ${C.subtle} !important; }
+${orderTable} :is(input,select).form-control { height: 32px !important; padding-block: 4px !important; }
+${orderTable} .input-group-btn > .btn { height: 28px; margin-left: 0 !important; margin-right: 4px; padding: 4px 8px !important; border-radius: ${R.control} !important; }
+${orderTable} .input-group-btn > .btn[ptgui-zipcode] { ${BUTTON_FACE} ${OUTLINE} height: 32px; margin-left: 8px !important; padding: 4px 12px !important; }
+${orderTable} .input-group-btn > .btn[ptgui-zipcode]:hover { background: ${C.fieldHover} !important; }
+/* 추가 구매 옵션: 이름, 수량, 단위를 한 줄에 둔다. */
+${orderTable} .form-inline { display: flex; align-items: center; gap: 8px; }
+${orderTable} .form-inline > .form-control { margin: 0 !important; }
+${orderTable} .form-inline > .form-control:first-of-type { flex: 1; min-width: 0; }
+/* 고칠 수 없는 칸은 면 없이 글자만 둬 고칠 수 있는 칸과 구분한다. 글자의 시작점은 다른 값과 맞춘다. */
+${orderLocked} { padding-inline: 0 !important; background: transparent !important; color: ${C.fg} !important; opacity: 1 !important; box-shadow: none !important; border-color: transparent !important; }
+${orderLocked}::placeholder { color: transparent !important; }
+/* 발송이 끝나 고칠 수 없다는 안내 */
+${panel} > .detail-mode-edit > p.text-red {
+  margin: 0 0 16px !important; padding: 8px 12px; border-radius: ${R.control}; background: ${C.dangerBg}; color: ${C.dangerFg} !important;
+  font: 500 13px/20px ${FONT};
+}
+${orderTable}:is(.mt-15,.mt-20) { margin-top: 16px !important; }
 ${order} .btn-link.pt-5 {
   color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: ${R.control}; font: 500 13px/20px ${FONT};
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
-/* 긴 상품 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
-${body}:has(> .box-content-tabon .prodform_add) {
+/* 긴 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
+${body}:has(> .box-content-tabon :is(.prodform_add,.shipment-payment-form)) {
   scroll-padding-top: 64px;
 }
 /* 탭마다 내용 길이가 달라도 하단 버튼이 움직이지 않도록 ERP의 최대 높이와 같은 높이를 유지한다. */
 ${body} { min-height: calc(100vh - 200px); }
 /* 이전 주문을 고르기 전의 빈 미리보기 상자 */
 ${order} #preOrder-detail-box:not(:has(.order-detail-summary)) { display: none; }
-${body}:has(> .box-content-tabon:not([data-whui-replaced]) .prodform_add) > [data-whui-detail-tabs] {
+${body}:has(> .box-content-tabon:not([data-whui-replaced]) :is(.prodform_add,.shipment-payment-form)) > [data-whui-detail-tabs] {
   position: sticky; top: -20px; z-index: 10; /* 본문의 위 여백 20px까지 덮는다 */ background: ${C.background};
   padding-block: 8px; margin-block: -8px;
 }

@@ -38,7 +38,6 @@ export function EditBar({
   currentEntities,
   bottom,
   onSpace,
-  onSaved,
 }: {
   grid: ErpGrid
   sheet: React.RefObject<HTMLElement | null>
@@ -47,8 +46,6 @@ export function EditBar({
   /** 표 영역 아래에서 띄울 거리(px) */
   bottom: number
   onSpace: (px: number) => void
-  /** 보낸 뒤 결과를 받았을 때(일부만 반영됐어도) */
-  onSaved?: () => void
 }) {
   useSyncExternalStore(store.subscribe, store.getVersion)
   const [open, setOpen] = useState(false)
@@ -90,7 +87,6 @@ export function EditBar({
         onPhase: setPhase,
       })
       setResult(report.kind === "blocked" ? { kind: "blocked" } : { kind: "report", outcomes: report.outcomes })
-      if (report.kind === "done") onSaved?.()
     } catch (e) {
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {

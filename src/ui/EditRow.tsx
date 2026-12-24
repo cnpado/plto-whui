@@ -1,4 +1,4 @@
-/* 주문 값 한 줄. 표의 수정과 같은 항목은 여기서도 고친다. 오른쪽 상세 패널과 주문 상세 창이 함께 쓴다. */
+/* 주문 값 한 줄. 표의 수정과 같은 항목은 여기서도 고친다. 오른쪽 상세 패널과 관련 주문 창이 함께 쓴다. */
 import type { ReactNode } from "react"
 import { Lock, Pencil } from "lucide-react"
 
@@ -19,7 +19,6 @@ export interface EditCtx {
 /**
  * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
  * 비어 있으면 숨긴다(고칠 수 있는 값은 채워 넣을 수 있게 「-」로 남긴다).
- * wide는 주문 상세 창에서 쓴다. 다른 줄과 열을 맞추고 연필을 늘 보인다.
  */
 export function SumRow({
   label,
@@ -28,7 +27,6 @@ export function SumRow({
   edit,
   after,
   strong,
-  wide,
 }: {
   label?: string
   value: ReactNode
@@ -36,7 +34,6 @@ export function SumRow({
   edit?: { ctx: EditCtx; row: ErpRow; colKey: string }
   after?: ReactNode
   strong?: boolean
-  wide?: boolean
 }) {
   const keys = edit ? COLUMN_EDITS[edit.colKey] : undefined
   const dirty = !!keys && keys.some((k) => edit!.ctx.store.changed(String(edit!.row.entity.uniq), k))
@@ -47,7 +44,7 @@ export function SumRow({
     <div
       className={cn(
         "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-1",
-        !label ? "grid-cols-1" : wide ? "grid-cols-[104px_1fr] gap-x-3" : "grid-cols-[88px_1fr] @max-[236px]/summary:grid-cols-1",
+        label ? "grid-cols-[88px_1fr] @max-[236px]/summary:grid-cols-1" : "grid-cols-1",
         keys && !block && "hover:bg-field focus-within:bg-field",
         dirty && "bg-edited hover:bg-edited focus-within:bg-edited",
       )}
@@ -80,7 +77,7 @@ export function SumRow({
             <Button
               variant="ghost"
               size="icon-xs"
-              className={cn("size-5 shrink-0 text-subtle-foreground hover:text-foreground", !wide && "opacity-0 group-hover/field:opacity-100 focus-visible:opacity-100")}
+              className="size-5 shrink-0 text-subtle-foreground opacity-0 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100"
               title="고치기 (더블클릭)"
               aria-label={`${EDIT_FIELDS[keys.find((k) => k !== "to_zipcd")!].label} 고치기`}
               onClick={(e) => edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget.closest(".group\\/field")!)}

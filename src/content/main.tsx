@@ -1251,7 +1251,7 @@ function scheduleEvaluate(now = false, retry = false) {
         syncAlertFocus(document)
         syncNativeTables()
       }
-      if (enabled) setupTakeoverDialogs(() => html.getAttribute("data-whui-shell") === "on", shadowParts, editStore)
+      if (enabled) setupTakeoverDialogs(() => html.getAttribute("data-whui-shell") === "on", shadowParts)
       syncDetailDialogs(enabled, shadowParts)
       syncConnectedTables(enabled, shadowParts)
     } catch (e) {
