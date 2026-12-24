@@ -26,9 +26,9 @@ export function MemoDot({ level, size = "sm", label, className }: { level: MemoL
 }
 
 /** 상태 글자 배지. 색은 점과 같은 단계를 따른다. */
-export function MemoBadge({ level, children, className }: { level: MemoLevel; children: ReactNode; className?: string }) {
+export function MemoBadge({ level, children, className, tag=false }: { level: MemoLevel; children: ReactNode; className?: string; tag?:boolean }) {
   return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[level], className)}>
-    {level === "mention" && <AtSign className="size-3"/>}{children}
+    {(tag || level === "mention") && <AtSign className="size-3"/>}{children}
   </Badge>
 }
 

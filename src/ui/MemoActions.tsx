@@ -29,7 +29,7 @@ export function EditableMessage({heading,body,display,allow,busy,save,blocked,co
     const saved = await action.submit(action.mode==="edit" ? {type:"edit",text:action.draft} : {type:"delete"})
     if (saved) set(undefined)
   }
-  return <div className="space-y-1" onKeyDown={e=>{
+  return <div className="space-y-2" onKeyDown={e=>{
     if (!action || busy) return
     if (e.key === "Escape") { e.stopPropagation(); set(undefined) }
   }}>
@@ -44,7 +44,7 @@ export function EditableMessage({heading,body,display,allow,busy,save,blocked,co
           e.preventDefault(); e.stopPropagation()
           void submit()
         }
-      }}/> : <p className="whitespace-pre-wrap break-all">{display ?? body}</p>}
+      }}/> : <p className="whitespace-pre-wrap break-keep [overflow-wrap:anywhere]">{display ?? body}</p>}
     {action && <>
       {blocked ? <p role="status">{blocked}</p> : action.mode === "delete" && <p>{confirm ?? "이 메모를 삭제할까요?"}</p>}
       <div className="flex justify-end gap-1">

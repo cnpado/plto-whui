@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Popover as Primitive } from "radix-ui"
 import type { ReactNode } from "react"
-import { Badge } from "@/components/ui/badge"
-import type { Feed } from "@/bridge/team-memos"
+import { MemoBadge } from "./MemoImportant"
+import type { Feed, Message } from "@/bridge/team-memos"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
@@ -16,19 +16,36 @@ function matches(value: string, query: string) {
 }
 
 // 입력 중에는 글자 폭을 그대로 유지해 줄바꿈과 한글 조합 위치가 어긋나지 않게 한다.
-export function mentionText(text:string,feed:Feed,overlay=false) {
+export function mentionText(text:string,feed:Feed,context?:"input"|Message) {
   const parts:ReactNode[]=[]
+  const message=context==="input" ? undefined : context
+  const shown=new Set<string>()
+  function badge(id:string, key:string) {
+    const first=message?.to.includes(id) && !shown.has(id)
+    shown.add(id)
+    const seen=message?.seen.includes(id)
+    return <MemoBadge key={key} tag level={seen ? "done" : "mention"} className="max-w-full align-middle">
+      <span className="truncate">{feed.names[id] ?? id}</span>
+      {first && <span>· {seen ? "확인 완료" : "확인 대기"}</span>}
+    </MemoBadge>
+  }
   let start=0
   for (const match of text.matchAll(/(?:^|\s)@([가-힣\w.-]+)/gu)) {
     const tag=match[1].replace(/\.+$/,"")
-    if (!feed.staff.some(id=>feed.names[id]===tag || id===tag)) continue
+    const id=feed.staff.find(id=>feed.names[id]===tag || id===tag)
+    if (!id) continue
     const at=match.index+match[0].indexOf("@")
-    parts.push(text.slice(start,at),overlay
-      ? <span key={at} className="rounded-sm bg-brand-soft">@{tag}</span>
-      : <Badge key={at} variant="secondary" className="bg-info-bg px-1 text-info-fg">@{tag}</Badge>)
+    parts.push(text.slice(start,at),context==="input"
+      ? <span key={at} className="rounded bg-memo-open-fill text-memo-open-fg mix-blend-multiply">@{tag}</span>
+      : badge(id,String(at)))
     start=at+tag.length+1
   }
-  return start ? [...parts,text.slice(start)] : text
+  // 직원 이름이 바뀌어 원문 태그를 찾을 수 없어도 확인 상태는 남긴다.
+  const missing=message?.to.filter(id=>!shown.has(id)) ?? []
+  if (!start && !missing.length) return text
+  parts.push(text.slice(start))
+  for (const id of missing) parts.push(" ",badge(id,"recipient-"+id))
+  return parts
 }
 
 const invalidMention = (text:string, personal:boolean) => personal && /(?:^|\s)@[가-힣\w.-]+/u.test(text)
@@ -126,7 +143,7 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
         </ListButton>)}
       </PopoverContent>
     </Primitive.Root>
-    {!personal && <div aria-hidden ref={mirror} className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-body whitespace-pre-wrap text-transparent [overflow-wrap:break-word]">{mentionText(text,feed,true)}{"\u200b"}</div>}
+    {!personal && <div aria-hidden ref={mirror} className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-body whitespace-pre-wrap text-transparent [overflow-wrap:break-word]">{mentionText(text,feed,"input")}{"\u200b"}</div>}
     </div>
     {below}
     {invalid && <p role="alert" className="text-label text-destructive">비공개 메모에서 @멘션을 지워 주세요.</p>}

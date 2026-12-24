@@ -591,25 +591,27 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         </> : selectedLog && !note ? (() => {
           const thread = memoThread(logs, selectedLog)
           const pinnedIn = (l:LogMemo) => l.status !== "완료" && !!markOf(memoFlags, logRef(l))
+          const hasPin = thread.some(pinnedIn)
           const destination = destinationOf(selectedLog)
           const open = thread.filter(l => l.status !== "완료").length
           const facts:[string,string|undefined][] = [["주문번호",selectedLog.number],["관리번호",selectedLog.uniq],["쇼핑몰",selectedLog.shop],["상품",selectedLog.product]]
           return <>
-            <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel space-y-3 rounded-lg p-3", thread.some(pinnedIn) ? "memo-pinned bg-danger-bg" : "bg-background")}>
+            <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel relative space-y-2 rounded-lg p-3", hasPin ? "memo-pinned bg-danger-bg" : "bg-background")}>
               <div className="flex min-h-6 flex-wrap items-center gap-2">
-                {thread.some(pinnedIn) && <MemoBadge level="pinned">중요</MemoBadge>}
-                {selectedLog.kind === "주문" && <OrderStatus status={statusFor(selectedLog.uniq)}/>}
-                <span className="ml-auto text-caption text-muted-foreground">메모 {thread.length}{open > 0 && " · 진행 중 " + open}</span>
+                {selectedLog.kind === "주문" ? <OrderStatus status={statusFor(selectedLog.uniq)}/>
+                  : <strong className="text-label">상품 정보</strong>}
+                {hasPin && <MemoBadge level="pinned">중요</MemoBadge>}
+                {destination && <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground after:absolute after:inset-0 after:rounded-lg hover:text-foreground"
+                  title={destinationLabel(destination)} disabled={busy} onClick={() => navigate(destination)}>
+                  {selectedLog.kind} 보기<ChevronRight/>
+                </Button>}
               </div>
-              {destination ? <ListButton className={cn("flex w-full items-start rounded-md p-2 whitespace-normal", thread.some(pinnedIn)
-                ? "hover:bg-danger-bg-hover focus-visible:bg-danger-bg-hover"
-                : "face-card bg-background hover:bg-field focus-visible:bg-field")}
-                title={destinationLabel(destination)} disabled={busy} onClick={() => navigate(destination)}>
-                <span className="min-w-0 flex-1"><Facts rows={facts}/></span>
-                <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">{selectedLog.kind} 보기<ChevronRight className="size-4"/></span>
-              </ListButton> : <Facts rows={facts}/>}
+              <Facts rows={facts}/>
             </section>
-            <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">{selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span></h3>
+            <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">
+              {selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span>
+              {open > 0 && <span className="ml-auto text-caption font-normal">진행 중 {open}건</span>}
+            </h3>
             <div ref={threadRef} className="space-y-1">
               {thread.map(l => {
                 const ref = logRef(l)
@@ -624,7 +626,6 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
                     heading={<>
                       <Author name={l.by || "작성자 미상"} at={l.time}/>
-                      {isPinned && <ImportantMark mark={mark}/>}
                       <MemoBadge level={done ? "done" : isPinned ? "pinned" : "open"}>{done ? "완료됨" : isPinned ? "중요" : "진행 중"}</MemoBadge>
                     </>}
                     save={change=>run(async()=>{
@@ -671,7 +672,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 : note.link ? <OrderStatus status={statusFor(note.link.uniq)}/>
                 : note.pending ? <MemoBadge level="open">접수 확인 필요</MemoBadge>
                 : note.auto ? <MemoBadge level="open">자동 접수 대기</MemoBadge>
-                : <MemoBadge level="open">진행 중</MemoBadge>}
+                : !notePinned && <MemoBadge level="open">진행 중</MemoBadge>}
               <div className="ml-auto flex items-center gap-1">
                 {matches(note,feed.me) && <Button variant="ghost" className="font-normal text-muted-foreground hover:text-foreground"
                   disabled={busy} size="xs" onClick={() => save("seen")}>확인 처리</Button>}
@@ -712,7 +713,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">대화 <span className="tabular-nums">{note.messages.length}</span></h3>
           <div className="divide-y divide-table-line">
             {note.messages.map(m => <article key={m.seq} className="space-y-2 py-3 first:pt-0">
-              <EditableMessage key={note.id+":"+m.seq} busy={busy} body={m.text} display={mentionText(m.text,feed)}
+              <EditableMessage key={note.id+":"+m.seq} busy={busy} body={m.text} display={mentionText(m.text,feed,m)}
                 heading={<Author name={feed.names[m.by] ?? m.by} at={m.at} edited={!!m.editedAt}/>}
                 allow={!target && m.by===feed.me ? {edit:true,delete:true} : undefined}
                 blocked={!feed.messageActions ? "수정·삭제를 사용하려면 사내 메모 서버 업데이트가 필요합니다." : undefined}
@@ -724,10 +725,6 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   setFeed(old=>old && ({...old,notes:old.notes.flatMap(n=>n.id!==saved.id ? [n] : "deleted" in saved ? [] : [saved])}))
                   if ("deleted" in saved) go("list")
                 })}/>
-              {m.to.length>0 && <div className="flex flex-wrap gap-1">
-                {m.to.map(s => <MemoBadge key={s} level={m.seen.includes(s) ? "done" : "mention"}>
-                  {feed.names[s] ?? s} · {m.seen.includes(s) ? "확인 완료" : "확인 대기"}</MemoBadge>)}
-              </div>}
             </article>)}
           </div>
         </> : note && <>

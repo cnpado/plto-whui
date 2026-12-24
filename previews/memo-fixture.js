@@ -34,6 +34,12 @@ let notes=[
   note("call2","한지우","마우스 색상 변경 문의입니다.",30,{source:"phone",auto:true}),
   note("linked","정다온","수령지 변경 요청을 접수했습니다.",110,{source:"phone",link:linked}),
 ]
+if(mode==="multi"){
+  const m=notes.find(n=>n.id==="detail").messages[0]
+  m.text="출고 전 요청하신 색상으로 교환 가능한지 확인 부탁드립니다. @김하늘 재고 확인 후 @박서윤 고객에게 안내해 주세요."
+  m.to=[me,"yun"]
+  m.seen=["yun"]
+}
 if(mode==="pinnedMention")notes.find(n=>n.id==="detail").important=stamp
 if(mode==="signals"){
   notes.find(n=>n.id==="call").important=stamp
