@@ -4,13 +4,13 @@
  * ERP 「주문 정보 수정」과 같은 규칙을 쓴다(ERP 번들에서 확인한 값).
  * - 수정 가능한 주문: 사은품 분할 줄이 아니고(gift_dist_seq 없음) 상태가 신규주문·주문보류·출고대기·출고보류
  * - 바이트 수: ERP String.prototype.byte2 (코드 128 이상 2바이트)
- * - 입력 제한: 상품명 exceptPipeHashEmoji, 옵션명 이모지 불가, 연락처 onlyNum_ (숫자와 -)
- * - 수령자 연락처·주소는 같은 묶음 전체에 같은 값으로 맞춘다(ERP updateTableEditList와 같음)
+ * - 입력 제한: 상품명 exceptPipeHashEmoji, 옵션명 이모지 불가, 수령자명 nameAlphaNumKorEtc, 연락처 onlyNum_ (숫자와 -)
+ * - 수령자명·연락처·주소는 같은 묶음 전체에 같은 값으로 맞춘다(ERP updateTableEditList와 같음)
  *
- * 범위: 상품명, 옵션명, 수령자 휴대폰·전화, 우편번호·주소·상세주소. 우편번호는 ERP처럼 주소 검색으로만 바꾼다.
+ * 범위: 상품명, 옵션명, 배송메세지, 수령자명, 수령자 휴대폰·전화, 우편번호·주소·상세주소. 우편번호는 ERP처럼 주소 검색으로만 바꾼다.
  */
 
-export type EditKey = "shop_sale_name" | "shop_opt_name" | "to_htel" | "to_tel" | "to_zipcd" | "to_addr1" | "to_addr2"
+export type EditKey = "shop_sale_name" | "shop_opt_name" | "ship_msg" | "to_name" | "to_htel" | "to_tel" | "to_zipcd" | "to_addr1" | "to_addr2"
 
 export interface FieldSpec {
   label: string
@@ -32,6 +32,14 @@ export const EDIT_FIELDS: Record<EditKey, FieldSpec> = {
     allow: { re: /^[^|#\uD800-\uDFFF]*$/, message: "| # 와 이모지는 쓸 수 없습니다." },
   },
   shop_opt_name: { label: "옵션", maxBytes: 170, allow: { re: /^[^\uD800-\uDFFF]*$/, message: "이모지는 쓸 수 없습니다." } },
+  ship_msg: { label: "배송메세지", maxBytes: 100 },
+  to_name: {
+    label: "수령자명",
+    required: true,
+    maxBytes: 60,
+    allow: { re: /^[a-zA-Zㄱ-ㅎㅏ-ㅣ가-힣0-9\s\-_/~+,.(){}[\]%&'!?±℃眞￠]*$/, message: "이름에 쓸 수 없는 글자가 있습니다." },
+    bundle: true,
+  },
   to_htel: { label: "수령자 휴대폰", required: true, maxBytes: 30, allow: { re: /^[0-9-]*$/, message: "숫자와 - 만 쓸 수 있습니다." }, bundle: true },
   to_tel: { label: "수령자 전화", maxBytes: 30, allow: { re: /^[0-9-]*$/, message: "숫자와 - 만 쓸 수 있습니다." }, bundle: true },
   to_zipcd: { label: "우편번호", maxBytes: 30, bundle: true },
@@ -43,6 +51,8 @@ export const EDIT_FIELDS: Record<EditKey, FieldSpec> = {
 export const COLUMN_EDITS: Record<string, EditKey[]> = {
   shop_sale_name: ["shop_sale_name"],
   shop_opt_name: ["shop_opt_name"],
+  ship_msg: ["ship_msg"],
+  to_name: ["to_name"],
   to_htel: ["to_htel"],
   to_tel: ["to_tel"],
   to_addr1: ["to_zipcd", "to_addr1", "to_addr2"],

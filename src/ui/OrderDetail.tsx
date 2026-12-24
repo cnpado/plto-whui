@@ -1,11 +1,14 @@
 /*
  * 주문 상세 보기 창. ERP 상세 창 대신 뜬다(content/takeover-dialogs).
  * 값이 있는 항목만 보이고, 탭은 처음 열 때 조회한다. 메모·로그는 오른쪽 패널과 같은 화면을 받아 넣는다.
+ * 표에서 고칠 수 있는 값은 여기서도 고친다. 고친 값의 보관과 저장은 표와 같은 것(EditStore, EditBar)을 쓴다.
  * 이전 주문의 상세는 같은 창 안에서 열고, 보던 주문은 그대로 둔다(작성 중인 메모 보존).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ArrowLeft, Loader2, SquareArrowOutUpRight, X } from "lucide-react"
 
+import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
+import { COLUMN_EDITS, type EditStore } from "@/bridge/order-edit"
 import type { ExtraGroup, Inquiry, OrderDetail, OrderDetailSource, OrderSku, PreviousOrder } from "@/bridge/order-detail"
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -13,9 +16,12 @@ import { EmptyMessage } from "@/components/ui/empty-message"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
+import { CellEditor, applyEdit, makeEditRequest, type EditRequest } from "./CellEditor"
 import { PhoneLink } from "./ContactActions"
 import { CopyButton } from "./CopyButton"
 import { DialogFrame } from "./DialogFrame"
+import { EditBar } from "./EditBar"
+import { SumRow, type EditCtx } from "./EditRow"
 import { LeaveDialog } from "./LeaveDialog"
 import { OrderStatus } from "./StatusBadge"
 
@@ -74,6 +80,16 @@ function Row({ label, copy, children }: { label: string; copy?: boolean; childre
   )
 }
 
+type Editing = { ctx: EditCtx; row: ErpRow }
+
+/** 표에서도 고칠 수 있는 값. 표의 행과 이어져 있지 않으면(이전 주문) 보기만 한다. */
+function EditableRow({ label, copy, strong, column, edit, value, children }: {
+  label?: string; copy?: boolean; strong?: boolean; column: string; edit?: Editing; value: string; children?: ReactNode
+}) {
+  return <SumRow wide label={label} strong={strong} value={value && (children ?? value)} copy={copy ? value || undefined : undefined}
+    edit={edit && { ...edit, colKey: column }} />
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="face-panel rounded-lg bg-background p-4">
@@ -104,16 +120,16 @@ function SkuRows({ sku }: { sku: OrderSku }) {
   </>
 }
 
-function Info({ detail: d }: { detail: OrderDetail }) {
+function Info({ detail: d, edit }: { detail: OrderDetail; edit?: Editing }) {
   const { product: p, receiver: r, buyer: b, delivery: v } = d
   const won = (n: number) => <span className="tabular-nums">{money(n, d.currency)}</span>
   return (
     <div className="grid grid-cols-2 items-start gap-3 max-[960px]:grid-cols-1">
       <div className="flex min-w-0 flex-col gap-3">
         <Section title="상품">
-          <p className="text-body font-semibold [overflow-wrap:anywhere]">{p.name || "상품명 없음"}</p>
-          <dl className="mt-1">
-            <Row label="옵션">{p.option}</Row>
+          <dl>
+            <EditableRow strong column="shop_sale_name" edit={edit} value={p.name || "상품명 없음"} />
+            <EditableRow label="옵션" column="shop_opt_name" edit={edit} value={p.option} />
             <Row label="수량"><span className="tabular-nums">{amount(p.count)}개</span></Row>
             <Row label="사은품">{p.gift}</Row>
             <Row label="쇼핑몰 상품코드" copy>{p.code}</Row>
@@ -151,11 +167,11 @@ function Info({ detail: d }: { detail: OrderDetail }) {
       <div className="flex min-w-0 flex-col gap-3">
         <Section title="받는 사람">
           <dl>
-            <Row label="이름">{[r.name, r.english].filter(Boolean).join(" · ")}</Row>
-            <Row label="휴대폰">{r.mobile && <PhoneLink value={r.mobile} />}</Row>
-            {r.phone !== r.mobile && <Row label="전화">{r.phone && <PhoneLink value={r.phone} />}</Row>}
-            <Row label="주소" copy>{r.address}</Row>
-            <Row label="배송메세지">{r.message}</Row>
+            <EditableRow label="이름" column="to_name" edit={edit} value={[r.name, r.english].filter(Boolean).join(" · ")} />
+            <EditableRow label="휴대폰" column="to_htel" edit={edit} value={r.mobile}><PhoneLink value={r.mobile} /></EditableRow>
+            {(r.phone !== r.mobile || !r.phone) && <EditableRow label="전화" column="to_tel" edit={edit} value={r.phone}><PhoneLink value={r.phone} /></EditableRow>}
+            <EditableRow label="주소" copy column="to_addr1" edit={edit} value={r.address} />
+            <EditableRow label="배송메세지" column="ship_msg" edit={edit} value={r.message} />
             <Row label="개인통관번호" copy>{r.customs}</Row>
           </dl>
         </Section>
@@ -255,11 +271,56 @@ function Inquiries({ rows }: { rows: Inquiry[] }) {
 const TABS = { info: "주문 정보", extra: "추가 항목", memo: "메모", log: "로그", previous: "이전 주문", inquiries: "문의" }
 type Tab = keyof typeof TABS
 
+/** 표에서 고치는 값과 저장을 이 창에 잇는다. */
+export interface DetailEdit {
+  grid: ErpGrid
+  row: ErpRow
+  store: EditStore
+  /** 고칠 수 없으면 이유 */
+  unsupported: string | null
+}
+
+/** 값 아래 편집 창과 저장 안내 줄. */
+function useDetailEdit({ grid, row, store, unsupported }: DetailEdit) {
+  useSyncExternalStore(store.subscribe, store.getVersion)
+  const [request, setRequest] = useState<EditRequest>()
+  const entities = () => grid.snapshot().rows.map((r) => r.entity)
+  const ctx: EditCtx = {
+    store,
+    unsupported,
+    open: (r, column, el) => setRequest(makeEditRequest(store, entities(), r.entity, COLUMN_EDITS[column], el)),
+  }
+  const editor = request && <CellEditor req={request} searchAddress={(keyword, page) => grid.searchAddress(keyword, page)}
+    onCancel={() => setRequest(undefined)}
+    onApply={(values) => {
+      applyEdit(store, entities(), row.entity, values)
+      setRequest(undefined)
+    }} />
+  return { editing: { ctx, row }, editor }
+}
+
+function EditableInfo({ detail, edit, onSaved }: { detail: Loaded<OrderDetail> & { retry: () => void }; edit: DetailEdit; onSaved: () => void }) {
+  const sheet = useRef<HTMLDivElement>(null)
+  const [space, setSpace] = useState(0)
+  const { editing, editor } = useDetailEdit(edit)
+  return (
+    <div ref={sheet} className="relative min-h-0 flex-1">
+      <div className="h-full overflow-y-auto overscroll-contain p-5" style={space ? { paddingBottom: space + 12 } : undefined}>
+        <Loading state={detail}>{(data) => <Info detail={data} edit={editing} />}</Loading>
+      </div>
+      <EditBar grid={edit.grid} store={edit.store} sheet={sheet} bottom={12} onSpace={setSpace} onSaved={onSaved}
+        currentEntities={() => new Map(edit.grid.snapshot().rows.map((r) => [String(r.entity.uniq), r.entity]))} />
+      {editor}
+    </div>
+  )
+}
+
 interface ViewProps {
   uniq: string
   source: OrderDetailSource
   activity?: (log: boolean) => ReactNode
   memoMark?: ReactNode
+  edit?: DetailEdit
   /** 이전 주문을 보고 있을 때 돌아가기 */
   back?: () => void
   open?: (uniq: string) => void
@@ -268,7 +329,7 @@ interface ViewProps {
   quit: () => void
 }
 
-function OrderView({ uniq, source, activity, memoMark, back, open, native, close, quit }: ViewProps) {
+function OrderView({ uniq, source, activity, memoMark, edit, back, open, native, close, quit }: ViewProps) {
   const [tab, setTab] = useState<Tab>("info")
   const [memo, setMemo] = useState(false)
   const info = useLoad(true, () => source.load(uniq), quit)
@@ -301,7 +362,8 @@ function OrderView({ uniq, source, activity, memoMark, back, open, native, close
       {tabs.map((t) => <ToggleGroupItem key={t} value={t}>{TABS[t]}{t === "memo" && memoMark}</ToggleGroupItem>)}
     </ToggleGroup>
     {/* 탭마다 스크롤 위치를 따로 둔다. */}
-    {tab !== "memo" && tab !== "log" && <div key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+    {tab === "info" && edit && <EditableInfo detail={info} edit={edit} onSaved={info.retry} />}
+    {tab !== "memo" && tab !== "log" && !(tab === "info" && edit) && <div key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
       {tab === "info" && <Loading state={info}>{(data) => <Info detail={data} />}</Loading>}
       {tab === "extra" && <Loading state={extra}>{(data) => <Extra groups={data} />}</Loading>}
       {tab === "previous" && <Loading state={previous}>{(data) => <Previous rows={data} price={source.access.price} open={open!} />}</Loading>}
@@ -310,19 +372,20 @@ function OrderView({ uniq, source, activity, memoMark, back, open, native, close
     {memo && activity && <div className={cn("min-h-0 flex-1 overflow-hidden", tab !== "memo" && tab !== "log" && "hidden")}>{activity(tab === "log")}</div>}
     <footer className="flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3">
       {native && <Button variant="outline" onClick={native}>
-        <SquareArrowOutUpRight />{source.access.editable ? "플토 창에서 수정" : "플토 창에서 보기"}
+        <SquareArrowOutUpRight />플토 창 열기
       </Button>}
       <Button onClick={close}>닫기</Button>
     </footer>
   </>
 }
 
-export function OrderDetailDialog({ uniq, source, activity, memoMark, native, close }: {
+export function OrderDetailDialog({ uniq, source, activity, memoMark, edit, native, close }: {
   uniq: string
   source: OrderDetailSource
   /** 메모·로그 화면. 표의 행과 이어져 있을 때만 있다. */
   activity?: (log: boolean) => ReactNode
   memoMark?: ReactNode
+  edit?: DetailEdit
   native: () => void
   close: () => void
 }) {
@@ -337,9 +400,10 @@ export function OrderDetailDialog({ uniq, source, activity, memoMark, native, cl
   const leave = guard(close)
   return (
     <DialogFrame label="주문 상세" onClose={leave} outside className="h-[min(880px,calc(100vh-32px))] w-[1120px]">
-      <div ref={body} className="h-full">
+      {/* 빈 곳을 눌러도 포커스가 창 안에 남아 Ctrl+S가 이 창에 닿는다. */}
+      <div ref={body} tabIndex={-1} className="h-full outline-none">
         <div className={cn("h-full flex-col", other ? "hidden" : "flex")}>
-          <OrderView {...{ uniq, source, activity, memoMark }} open={setOther} native={guard(native)} close={leave} quit={close} />
+          <OrderView {...{ uniq, source, activity, memoMark, edit }} open={setOther} native={guard(native)} close={leave} quit={close} />
         </div>
         {other && <div className="flex h-full flex-col">
           <OrderView key={other} uniq={other} source={source} back={() => setOther(undefined)} close={leave} quit={close} />

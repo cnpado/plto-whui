@@ -32,7 +32,7 @@ function Order() {
     const el=sheet.current
     if(mode==="result"){
       const observer=new MutationObserver(()=>{
-        const save=el.querySelector('[role="dialog"] footer button[data-variant="default"]')
+        const save=el.querySelector('dialog footer button[data-variant="default"]')
         if(save){observer.disconnect();save.click()}
       })
       observer.observe(el,{childList:true,subtree:true})

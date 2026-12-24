@@ -10,12 +10,12 @@ import { AlertTriangle, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, X
 
 import { Button } from "@/components/ui/button"
 import { FloatingBar } from "@/components/ui/floating-bar"
+import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
 import { cn } from "@/lib/utils"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { DispatchGrid } from "@/bridge/dispatch"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { saveDrafts, type SavePhase } from "@/bridge/order-save"
 
@@ -38,6 +38,7 @@ export function EditBar({
   currentEntities,
   bottom,
   onSpace,
+  onSaved,
 }: {
   grid: ErpGrid
   sheet: React.RefObject<HTMLElement | null>
@@ -46,6 +47,8 @@ export function EditBar({
   /** 표 영역 아래에서 띄울 거리(px) */
   bottom: number
   onSpace: (px: number) => void
+  /** 보낸 뒤 결과를 받았을 때(일부만 반영됐어도) */
+  onSaved?: () => void
 }) {
   useSyncExternalStore(store.subscribe, store.getVersion)
   const [open, setOpen] = useState(false)
@@ -87,10 +90,11 @@ export function EditBar({
         onPhase: setPhase,
       })
       setResult(report.kind === "blocked" ? { kind: "blocked" } : { kind: "report", outcomes: report.outcomes })
+      if (report.kind === "done") onSaved?.()
     } catch (e) {
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {
-      if (grid instanceof DispatchGrid) grid.finishEdit()
+      grid.finishEdit()
       setPhase(null)
     }
   }
@@ -164,14 +168,8 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="주문 정보 저장 결과"
-        className="flex max-h-[80vh] w-[620px] max-w-full flex-col overflow-y-auto rounded-lg bg-background shadow-elev-3"
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
+    <DialogFrame label="주문 정보 저장 결과" onClose={onClose} outside className="w-[620px]">
+      <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <header className="px-5 py-4">
           <h2 className="text-title font-semibold">저장 결과</h2>
           <p className="mt-1 text-label text-muted-foreground">
@@ -222,7 +220,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
           </Button>
         </footer>
       </div>
-    </div>
+    </DialogFrame>
   )
 }
 
@@ -249,14 +247,8 @@ function SaveDialog({
   const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
 
   return (
-    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="주문 정보 저장"
-        className="flex max-h-[80vh] w-[620px] max-w-full flex-col overflow-y-auto rounded-lg bg-background shadow-elev-3"
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
+    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[620px]">
+      <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <header className="px-5 py-4">
           <h2 className="text-title font-semibold">주문 정보 저장</h2>
           <p className="mt-1 text-label text-muted-foreground">
@@ -313,6 +305,6 @@ function SaveDialog({
           </Button>
         </footer>
       </div>
-    </div>
+    </DialogFrame>
   )
 }

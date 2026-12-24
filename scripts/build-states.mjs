@@ -21,6 +21,14 @@ export async function buildStates({root,css,globalCss}) {
     ["주문 정보","취소완료","claim"],
     ["주문 정보","긴 내용","long"],
     ["주문 정보","금액 권한 없음","limited"],
+    ["수정","한 항목 고치기","editing"],
+    ["수정","주소 고치기","address"],
+    ["수정","저장하지 않은 수정","edited"],
+    ["수정","저장 확인","review"],
+    ["수정","필수값 빠짐","invalid"],
+    ["수정","저장 완료","saved"],
+    ["수정","일부 반영 안 됨","partial"],
+    ["수정","행을 찾을 수 없음","gone"],
     ["다른 탭","추가 항목","extra"],
     ["다른 탭","이전 주문","previous"],
     ["다른 탭","이전 주문 상세","other"],
@@ -97,7 +105,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
   const component=confirmations?"ui/EditBar.tsx":orderDetail?"ui/OrderDetail.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !(address && p.endsWith("/order-edit.ts")) && !(orderDetail && /\/(order-detail|order-status|erp-request)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !(address && p.endsWith("/order-edit.ts")) && !(orderDetail && /\/(order-detail|order-status|erp-request|order-edit|order-save)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
@@ -116,7 +124,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","합포장을 펼쳐 묶음별 수량을 비교하고 연결을 해제하거나 다시 연결해 보세요. 결과 파일 변경은 가상 데이터를 바꿉니다.")
     .replace("문자 작성 상태","송장 검토 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:960px")
   if(orderDetail) html=html.replace("문자 작성 · PLTO","주문 상세 · PLTO").replace("문자 작성과 전송 결과","주문 상세 보기")
-    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","가상 주문으로 탭 이동과 이전 주문 보기를 해 볼 수 있습니다. 메모와 로그는 오른쪽 상세 패널과 같은 화면이라 여기서는 뺐습니다.")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","가상 주문으로 값을 고쳐 저장하고 탭을 옮겨 볼 수 있습니다. 실제 주문은 바뀌지 않습니다. 메모와 로그는 오른쪽 상세 패널과 같은 화면이라 여기서는 뺐습니다.")
     .replace("문자 작성 상태","주문 상세 상태").replace("min(348px","min(1200px")
   if(orderStatus) html=html.replace("문자 작성 · PLTO","주문 상태 변경 · PLTO").replace("문자 작성과 전송 결과","보류와 출고지시")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","예시 주문으로 동작합니다. 실제 주문 상태는 바뀌지 않습니다.")

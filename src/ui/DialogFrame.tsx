@@ -31,6 +31,8 @@ export function DialogFrame({ label, onClose, outside, className, children }: {
       ref={ref}
       aria-label={label}
       onCancel={(event) => {
+        // React에서는 안쪽에 겹쳐 띄운 창의 취소도 여기까지 올라온다.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         onClose?.()
       }}

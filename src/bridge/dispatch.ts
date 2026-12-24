@@ -130,13 +130,13 @@ export class DispatchGrid extends ErpGrid {
     this.lifetime.signal.throwIfAborted()
     if (!this.edits || this.edits.account!==workTabKey()) throw Error("로그인 계정이 변경되었습니다.")
     const rows = this.orderEntities()
-    const contact = ["to_zipcd","to_addr1","to_addr2","to_tel","to_htel"]
+    const contact = ["to_name","to_zipcd","to_addr1","to_addr2","to_tel","to_htel"]
     for (const item of list) {
       const old = rows.get(String(item.uniq))
       if (!old || !old.bundle_no || !contact.some(k=>old[k]!==item[k])) continue
       if (this.verified?.some(r=>r.bundle===String(old.bundle_no) &&
         !contact.every(k=>old[k]===item[k] || r.entity[k]===item[k] || list.some(v=>String(v.uniq)===r.id && v[k]===item[k]))))
-        throw Error("같은 묶음의 주소와 연락처를 함께 수정해야 합니다. 전체에서 묶음을 확인하세요.")
+        throw Error("같은 묶음의 이름, 주소, 연락처를 함께 수정해야 합니다. 전체에서 묶음을 확인하세요.")
     }
     await super.saveOrderEdits(list)
   }

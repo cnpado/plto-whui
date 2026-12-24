@@ -1102,7 +1102,7 @@ export class ErpGrid {
     const fn = this.service("shipmentModel")?.updateOrder
     if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
-    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "to_htel", "to_tel", "to_zipcd", "to_addr1", "to_addr2"]
+    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "ship_msg", "to_name", "to_htel", "to_tel", "to_zipcd", "to_addr1", "to_addr2"]
     const miss = need.filter((k) => !src.includes(k))
     if (miss.length) return `ERP 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
     return null
@@ -1140,6 +1140,9 @@ export class ErpGrid {
       )
     })
   }
+
+  /** 저장을 끝낸 뒤 정리한다. */
+  finishEdit() {}
 
   /** 지금 검색 조건 그대로 ERP가 목록을 다시 불러오게 한다(ERP 저장 후와 같음). */
   reloadData() {

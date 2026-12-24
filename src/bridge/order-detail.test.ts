@@ -100,7 +100,7 @@ test("표에서 연 주문만 새 상세로 열고 플토 창으로 넘기면 �
     assert.equal(takeDetailTarget("11"), undefined)
     if (request.kind !== "detail") return
     const source = orderDetailSource(services, request)
-    assert.deepEqual(source.access, { price: true, extra: true, editable: true })
+    assert.deepEqual(source.access, { price: true, extra: true })
     assert.equal((await source.load("11")).number, "D-1")
     assert.deepEqual(sent, [{ uniq: ["11"], sub_sol_no: 0 }])
 

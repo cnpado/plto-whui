@@ -21,7 +21,7 @@ function fixture(view: string, path: string) {
   const services: Record<string, unknown> = {
     userInfo: { user: { sol_no: 1, user_m_no: 2 }, permission },
     $rootScope: { deliveryUser: false },
-    shipmentModel: { updateOrder: () => "/app/order/list-info editedList shop_sale_name shop_opt_name to_htel to_tel to_zipcd to_addr1 to_addr2" },
+    shipmentModel: { updateOrder: () => "/app/order/list-info editedList shop_sale_name shop_opt_name ship_msg to_name to_htel to_tel to_zipcd to_addr1 to_addr2" },
     productModel: { changeProdInfo: () => "PATCH /app/stock/base-batch" },
     onlineProductModel: { editBatch: () => "PATCH /app/product/online/batch" },
   }

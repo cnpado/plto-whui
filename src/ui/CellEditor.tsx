@@ -156,7 +156,7 @@ export function CellEditor({
                   {f.required && <span className="text-destructive">*</span>}
                 </span>
                 <Input
-                  ref={k === "to_addr2" ? detailRef : k === "to_addr1" ? firstRef : undefined}
+                  ref={k === "to_addr2" ? detailRef : k === req.keys.find((key) => key !== "to_zipcd") ? firstRef : undefined}
                   value={v}
                   onChange={(e) => setValues((o) => ({ ...o, [k]: e.target.value }))}
                   aria-invalid={!!errors[k]}

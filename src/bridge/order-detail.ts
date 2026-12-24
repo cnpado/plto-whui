@@ -72,7 +72,7 @@ export interface Inquiry {
 }
 
 export interface OrderDetailSource {
-  access: { price: boolean; extra: boolean; editable: boolean }
+  access: { price: boolean; extra: boolean }
   load(uniq: string): Promise<OrderDetail>
   extra(uniq: string): Promise<ExtraGroup[]>
   previous(uniq: string): Promise<PreviousOrder[]>
@@ -211,7 +211,6 @@ export function readExtra(rows: Any, lists: Any): ExtraGroup[] {
   }))
 }
 
-const EDIT_PAGES = ["unstoring", "order", "delivery", "non_shipping"]
 
 /** 새 화면으로 볼 수 있는 주문인지. 표시 규칙이 따로 있는 계정과 사은품·물류 상세는 ERP 창에 맡긴다. */
 export function readDetailRequest(data: Any, template: unknown, services: Any): DetailRequest | null {
@@ -246,7 +245,6 @@ export function orderDetailSource(services: Any, request: DetailRequest): OrderD
     access: {
       price,
       extra: String(profile.sol_ser ?? "").includes("addcol"),
-      editable: EDIT_PAGES.includes(request.page) && profile.auth_type !== "배송처",
     },
     load: (uniq) => get(() => services.get("shipmentModel").load({ uniq: [uniq], sub_sol_no: request.subSolution }), (data) => readOrderDetail(data, {
       price, cost: !root.deliveryUser, stock: Number(profile.sol_stock) > 0,
