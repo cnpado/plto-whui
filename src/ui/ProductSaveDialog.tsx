@@ -58,7 +58,7 @@ export function ProductSaveDialog({ groups, sku, enabled, saving, revert, close,
       <footer className="face-panel shrink-0 space-y-3 rounded-b-lg bg-background px-5 py-3">
         <p className="text-label text-muted-foreground">현재 목록에서 원본이 일치하는 상품만 저장합니다.{pending > 0 && ` 판매중·종료대기 ${pending}개는 수정대기로 바뀔 수 있습니다.`}</p>
         {warnings && <label className="flex items-center gap-2 text-danger-fg">
-          <Checkbox ref={enabled && needsCheck ? confirmFocus.ref : undefined} checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
+          <Checkbox {...(enabled && needsCheck && confirmFocus)} checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
           판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
         </label>}
         <div className="flex justify-end gap-2">

@@ -210,7 +210,7 @@ ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
 ${s} button.confirm:hover, ${s} .divbutton:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${s} button.cancel:hover { background: ${C.fieldHover} !important; }
-${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} button.confirm:focus, ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 `
 }
 
@@ -243,7 +243,7 @@ ${p} .swal2-confirm { ${PRIMARY} }
 ${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
 ${p} .swal2-confirm:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.fieldHover} !important; }
-${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${p} .swal2-confirm:focus, ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
 }

@@ -6,7 +6,7 @@ import {states} from "../previews/states.mjs"
 
 export async function buildStates({root,css,globalCss}) {
   await buildGallery({root,css,globalCss,confirmations:true,states:[
-    ["저장","주문 정보 저장","order"],
+    ["저장","주문 정보 저장 · 2건","order"],
     ["저장","주문 저장 결과","result"],
     ["저장","주문 저장 불가","blocked"],
     ["저장","상품 정보 저장","product"],
@@ -76,7 +76,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
-    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 마지막으로 포커스를 받은 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
     .replace("문자 작성 상태","변경 확인 상태").replace("min(348px","min(672px")
   if(memo) html=html.replace("문자 작성 · PLTO","메모 · PLTO").replace("문자 작성과 전송 결과","메모 패널")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","가상 데이터로 직접 조작할 수 있습니다. 카드의 초기화를 누르면 처음 상태로 돌아갑니다.")

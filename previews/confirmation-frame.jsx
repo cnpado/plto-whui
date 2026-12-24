@@ -16,10 +16,14 @@ const style=document.createElement("style")
 style.textContent=document.querySelector("#production").textContent
 const root=document.createElement("div"),portal=document.createElement("div")
 shadow.append(style,root,portal)
-shadow.addEventListener("focusin",e=>{
-  const button=e.target.closest("button")
-  if(button) parent.postMessage({type:"preview-focus",label:button.getAttribute("role")==="checkbox"?"판매가 확인란":button.textContent.trim()},"*")
-})
+// 스크롤바 초기화와 포커스 이동이 모두 끝난 뒤 실제 활성 요소를 읽는다.
+function reportFocus(){
+  const button=shadow.activeElement?.closest("button")
+  const label=button?.getAttribute("role")==="checkbox"?"판매가 확인란":button?.textContent.trim()
+  parent.postMessage({type:"preview-focus",label:label || "없음"},"*")
+}
+for(const event of ["focusin","focusout"]) shadow.addEventListener(event,()=>requestAnimationFrame(reportFocus))
+requestAnimationFrame(reportFocus)
 
 function Order() {
   const sheet=useRef(null)

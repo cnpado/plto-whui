@@ -351,6 +351,12 @@
   }
 }
 
+/* 마우스로 확인창을 열어도 Enter로 실행할 대상을 표시한다. */
+[data-confirm-focus]:focus {
+  outline: 1px solid var(--ring);
+  box-shadow: 0 0 0 3px var(--ring-soft);
+}
+
 /* 상품 메모와 같은 패널 제목. 색은 패널 배경과 탭 선택 상태에 따른다. */
 @utility panel-heading {
   @apply text-body font-semibold;
