@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
 import { ShipmentReview } from "@/ui/ShipmentReview"
+import { ShipmentReceipt } from "@/ui/ShipmentReceipt"
 import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
 import { parcels } from "@/lib/split-shipment"
 
@@ -26,12 +27,20 @@ function Review({state,reset}) {
   const [ids,setIds]=useState(()=>state==="removed"?[""]:match(groups,rows))
   return <div className="flex flex-col bg-background py-4 text-body text-foreground">
     <ShipmentReview {...reviewOrders(groups,rows,ids)} rows={rows} ids={ids} packages={parcels(rows,ids,{})}
-      busy={state==="busy"} reset={reset} change={(i,id)=>setIds(ids.map((v,j)=>i===j?id:v))}/>
+      busy={false} reset={reset} change={(i,id)=>setIds(ids.map((v,j)=>i===j?id:v))}/>
   </div>
 }
 
 function Preview() {
   const [state,setState]=useState(location.hash.slice(1))
+  if (["waiting","unknown","checking","partial","failed"].includes(state)) {
+    return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
+      <ShipmentReceipt status={state==="partial"?1:state} total={2} check={()=>{
+        setState("checking")
+        setTimeout(()=>setState(state==="partial"?"failed":"partial"),800)
+      }}/>
+    </div>
+  }
   return <Review key={state} state={state} reset={()=>setState(state==="quantity"?"pack":"quantity")}/>
 }
 

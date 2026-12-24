@@ -129,7 +129,7 @@ export function readLogen(bytes: Uint8Array) {
 }
 
 // 업로드에는 배송지와 수령자를 제외하고 세 열만 담는다. 번호는 전부 문자열로 유지한다.
-export function uploadBytes(pairs: [string, string][], carrier: Carrier = "CJ대한통운",
+export function deliveryRows(pairs: [string, string][], carrier: Carrier,
   source?: {groups:Bundle[]; rows:Label[]}) {
   if (!pairs.length || pairs.some(([id, no]) => !/^\d{16}$/.test(id) || !validTracking(no, carrier)) ||
       [0, 1].some(i => new Set(pairs.map(p => p[i])).size !== pairs.length))
@@ -137,14 +137,20 @@ export function uploadBytes(pairs: [string, string][], carrier: Carrier = "CJ대
   // 입력 쌍의 중복 금지는 유지한다. 원본 대조를 통과한 한 송장만 묶음별 행으로 펼친다.
   const packs = carrier === "CJ대한통운" && source ? cjPacks(source.groups,source.rows) : new Map<string,Bundle[]>()
   const reserved = new Set([...packs.values()].flat().map(g=>g.id))
-  const rows = [["운송장번호", "택배사", "묶음번호"]]
+  const rows: string[][] = []
   for (const [id,no] of pairs) {
     const pack = packs.get(no)
     if (pack ? pack[0].id !== id : reserved.has(id)) throw Error("합포장 송장과 묶음번호를 다시 확인하세요.")
     for (const bundle of pack ? pack.map(g=>g.id) : [id]) rows.push([no,carrier,bundle])
   }
-  const ids = rows.slice(1).map(row=>row[2])
+  const ids = rows.map(row=>row[2])
   if (new Set(ids).size !== ids.length || ids.some(id=>!/^\d{16}$/.test(id))) throw Error("합포장 묶음번호를 확인하세요.")
+  return rows
+}
+
+export function uploadBytes(pairs: [string, string][], carrier: Carrier = "CJ대한통운",
+  source?: {groups:Bundle[]; rows:Label[]}) {
+  const rows = [["운송장번호", "택배사", "묶음번호"], ...deliveryRows(pairs,carrier,source)]
   const body = rows.map((values, i) => '<row r="' + (i+1) + '">' + values.map((v, j) =>
     '<c r="' + "ABC"[j] + (i+1) + '" t="str"><v>' + v + '</v></c>').join("") + "</row>").join("")
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

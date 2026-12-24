@@ -19,7 +19,11 @@ export async function buildStates({root,css,globalCss}) {
     ["확인 필요","내품수량 불일치","quantity"],
     ["확인 필요","상품 옵션 불일치","option"],
     ["확인 필요","출력 미확정","invalid"],
-    ["진행","접수 중 · 변경 비활성","busy"],
+    ["진행","접수 응답 대기","waiting"],
+    ["확인 필요","접수 여부 미확인","unknown"],
+    ["진행","송장 반영 조회 중","checking"],
+    ["확인 필요","합포장 일부만 반영","partial"],
+    ["확인 필요","조회 실패","failed"],
   ]})
 }
 
