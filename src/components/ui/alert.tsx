@@ -4,9 +4,10 @@ import {cn} from "@/lib/utils"
 
 // shadcn/ui Alert의 슬롯을 유지하고 안내와 오류에 프로젝트의 의미별 색을 사용한다.
 const alertVariants=cva(
-  "grid w-full min-w-0 grid-cols-[0_1fr] items-start gap-y-1 rounded-md p-3 text-table has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 [&>svg]:row-span-2 [&>svg]:size-4",
+  "grid w-full min-w-0 grid-cols-[0_1fr] items-start gap-y-1 rounded-md p-3 text-table has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 [&>svg]:row-start-1 [&>svg]:size-4 [&>svg]:self-center",
   {variants:{variant:{
     default:"bg-muted text-foreground",
+    success:"bg-success-bg text-success-fg",
     warning:"bg-warning-bg text-warning-fg",
     destructive:"bg-danger-bg text-danger-fg",
   }},defaultVariants:{variant:"default"}},
