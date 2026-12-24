@@ -77,7 +77,7 @@ function render(category) {
       const view=document.createElement("iframe")
       view.title=title
       view.style.height=memo?"704px":(group==="오류"?520:416)+"px"
-      view.setAttribute("sandbox","allow-scripts")
+      view.setAttribute("sandbox","allow-scripts allow-forms")
       view.src=documentUrl+"#"+id
       view.loading="lazy"
       card.append(view)
