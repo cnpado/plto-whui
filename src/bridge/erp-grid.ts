@@ -15,7 +15,7 @@ import { businessRows } from "./grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
-import { otherProducts } from "./bundle-products"
+import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { ResultClock } from "./table-refresh"
@@ -684,7 +684,24 @@ export class ErpGrid {
     return this.productQuery ? productSelection(this.businessRows().filter(r => r.visible !== false), rows) : rows
   }
 
-  /** 행 선택 토글. ERP의 rowSelectionChanged 처리(묶음 단위 선택 등)가 그대로 돈다. */
+  /** 이 행과 함께 고를 같은 묶음의 행. 접혀 있는 행도 포함한다. */
+  bundleRows(row: ErpRow): ErpRow[] {
+    return this.productQuery ? [row] : bundleMates(this.businessRows().filter(r => r.visible !== false), row)
+  }
+
+  /** 묶음 전체 선택 토글. 일부만 선택돼 있으면 모두 선택한다. ERP가 묶음을 함께 골라 주지 않으므로 행마다 적용한다. */
+  toggleBundle(row: ErpRow) {
+    const targets = this.bundleRows(row)
+    if (targets.length < 2) return this.toggleRow(row)
+    const selected = !targets.every(r => r.isSelected)
+    this.apply(() => {
+      for (const target of targets) {
+        if (!!target.isSelected !== selected) this.grid.api.selection.toggleRowSelection(target.entity, null)
+      }
+    })
+  }
+
+  /** 행 하나의 선택 토글. 마스터상품은 하위 상품까지 적용한다. 주문 묶음 전체는 toggleBundle을 쓴다. */
   toggleRow(row: ErpRow) {
     this.apply(() => {
       const selected = !row.isSelected

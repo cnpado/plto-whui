@@ -792,7 +792,13 @@ export function OrderTable({
     if (!showSellers) return
     const refresh = () => {
       const items = readSellers().filter(item => item.matched)
-      setSellers(new Map(items.map(item => [item.key, item])))
+      const next = new Map(items.map(item => [item.key, item]))
+      // 같은 탭을 다시 열었을 때 판매자 링크가 그대로면 표 전체를 한 번 더 그리지 않는다.
+      setSellers(prev => prev.size === next.size && items.every(item => {
+        const old = prev.get(item.key)
+        return old && old.owner === item.owner && old.el === item.el && old.name === item.name &&
+          old.nick === item.nick && old.logo === item.logo
+      }) ? prev : next)
     }
     refresh()
     const header = document.querySelector("#navbarHeight")
@@ -1387,9 +1393,14 @@ export function OrderTable({
     else if (el) setPopover({ req: makeEditRequest(store, entities(), r.entity, k.keys, el), row: r })
   }
 
-  const toggleSelect = (r: ErpRow) => {
+  const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(String(r.entity.bundle_no ?? ""))
+
+  /** 체크박스 칸은 묶음 전체, 다른 칸은 그 행만 켜고 끈다. 접힌 묶음은 보이는 한 줄이 묶음 전체를 뜻한다. */
+  const toggleSelect = (r: ErpRow, colId: string) => {
     anchorRef.current = r.uid
-    grid.toggleRow(r)
+    const link = bundleLinks[rowIndex(r.uid)]
+    if ((colId === SELECT_ID && (!link || link.part === "head")) || isCollapsed(r)) grid.toggleBundle(r)
+    else grid.toggleRow(r)
   }
 
   const copyCell = (f: Focus) => {
@@ -1455,7 +1466,7 @@ export function OrderTable({
         e.preventDefault()
         if (focus.col === SELECT_ID) {
           const r = rows[rowIndex(focus.uid)]
-          if (r) toggleSelect(r)
+          if (r) toggleSelect(r, focus.col)
           return
         }
         return startEdit(focus)
@@ -1463,7 +1474,7 @@ export function OrderTable({
       case " ": {
         e.preventDefault()
         const r = rows[rowIndex(focus.uid)]
-        if (r) toggleSelect(r)
+        if (r) toggleSelect(r, focus.col)
         return
       }
       case "c":
@@ -1481,9 +1492,9 @@ export function OrderTable({
     const idx = rowIndex(r.uid)
     if (e.shiftKey && anchorRef.current) {
       const a = rowIndex(anchorRef.current)
-      if (a >= 0) grid.selectRows(rows.slice(Math.min(a, idx), Math.max(a, idx) + 1))
+      if (a >= 0) grid.selectRows(rows.slice(Math.min(a, idx), Math.max(a, idx) + 1).flatMap(row => isCollapsed(row) ? grid.bundleRows(row) : [row]))
     } else if (e.ctrlKey || e.metaKey) {
-      toggleSelect(r)
+      toggleSelect(r, colId)
     } else {
       anchorRef.current = r.uid
     }
@@ -1495,7 +1506,7 @@ export function OrderTable({
     onCellClick,
     selectRow: (row, f) => {
       onActivate(row)
-      toggleSelect(row)
+      toggleSelect(row, f.col)
       setFocus(f)
       focusBox()
     },
@@ -1616,6 +1627,9 @@ export function OrderTable({
               const bundle = bundleIds[index]
               const local = grouped?.groups.get(bundle)
               const hasLocal = !!local && local.length > 1
+              const link = bundleLinks[index]
+              // 체크박스 하나가 맡는 행들. 일부만 선택됐는지 표시한다.
+              const mates = hasLocal ? local : link?.part === "head" ? rows.slice(index, index + link.size) : null
               const extra = hasLocal ? undefined : expanded.get(bundle)
               return (
                 <OrderRow key={erpRow.uid} api={rowApi} grid={grid} store={store} row={erpRow}
@@ -1623,9 +1637,9 @@ export function OrderTable({
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
                   // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
                   striped={grid.isOrderList ? orderStripes[index] : products ? products.alternate.has(erpRow.uid) : index % 2 === 1}
-                  link={bundleLinks[index]} bundle={bundle} hasLocal={hasLocal} extra={extra}
+                  link={link} bundle={bundle} hasLocal={hasLocal} extra={extra}
                   opened={hasLocal ? !collapsedGroups.has(bundle) : !!extra}
-                  partial={hasLocal && local.some(r => r.isSelected) && !local.every(r => r.isSelected)}
+                  partial={!!mates && mates.some(r => r.isSelected) && !mates.every(r => r.isSelected)}
                   branch={branch} closed={!!branch && collapsedGroups.has(branch.id)}
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
