@@ -21,7 +21,7 @@ import { consultationReceipt, archived, memoHighlights, memoTab, type MemoTab, c
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
-import { canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
+import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
 import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 
@@ -29,11 +29,11 @@ const blank = { name: "", phone: "", compare: false, auto: false }
 const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messages[0].by
 const initial = (name: string) => [...name.trim()][0] ?? "?"
-function Author({ name, at, edited }: { name: string; at: number; edited?: boolean }) {
+function Author({ name, at, edited }: { name: string; at?: number; edited?: boolean }) {
   return <>
     <span aria-hidden className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-caption font-semibold text-muted-foreground">{initial(name)}</span>
     <strong className="truncate">{name}</strong>
-    <small className="mr-auto ml-1 shrink-0 text-caption text-muted-foreground">{date(at)}{edited && " · 수정됨"}</small>
+    {at !== undefined && <small className="mr-auto ml-1 shrink-0 text-caption text-muted-foreground">{date(at)}{edited && " · 수정됨"}</small>}
   </>
 }
 function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
@@ -227,11 +227,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
   const {generalCount,waiting} = memoHighlights(timeline)
   const phoneEntries=timeline.filter(e=>memoTab(e)==="전화상담")
-  const phoneRequests=phoneEntries.filter(e=>e.note && feed && matches(e.note,feed.me)).length
-  const phoneWaiting=phoneEntries.some(e=>e.note?.auto || e.note?.pending)
   const attention = generalCount > 0 || waiting > 0 || phoneEntries.some(e=>!e.note?.completed)
   useEffect(() => { setMemoLauncher({ count, attention, alert: !!(problem || offline || feed?.beeperAlert) }) }, [count, attention, problem, offline, feed?.beeperAlert])
-  const orderRequests = timeline.filter(e=>memoTab(e)==="주문" && e.note && feed && matches(e.note,feed.me)).length
+
   const flagged = (memo:string) => !!feed?.flags?.some(f => f.memo === memo)
   const memoFlags = useMemoFlags()
   useEffect(() => {
@@ -287,11 +285,20 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   // 중요 메모는 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
   const pins = timeline.filter(e => pinned(e,flagged))
   const tabPins = pins.filter(e => memoTab(e) === tab)
-  const pinMark = (t:MemoTab) => pins.some(e => memoTab(e) === t) && <ImportantMark/>
+
   useEffect(() => { setMemoLauncher({ pinned: pins.length > 0 }) }, [pins.length])
   // 목록의 점은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
   const levelOf = ({note:n,log}:TimelineEntry):MemoLevel => n ? noteLevel(n, feed?.me)
     : log && log.status !== "완료" && flagged(log.id.slice(4)) ? "pinned" : log?.status === "완료" ? "done" : "open"
+  function tabIndicator(t:MemoTab) {
+    const entries=timeline.filter(e=>memoTab(e)===t)
+    const level=tabSignal(
+      pins.some(e=>memoTab(e)===t),
+      entries.some(e=>e.note && feed && matches(e.note,feed.me)),
+      entries.some(e=>e.log?.status!=="완료" && levelOf(e)==="open"),
+    )
+    return level && <MemoDot level={level} label={level==="open" ? "미확인 메모 있음" : undefined}/>
+  }
   const visible = !open ? [] : timeline.filter(entry => {
     const {note:n,log} = entry
     if (!(tab==="전화상담" && consultationReceipt(n)) && (pinned(entry,flagged) || memoTab(entry) !== tab)) return false
@@ -499,24 +506,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
       {screen === "list" && <div className="flex h-9 shrink-0 overflow-x-auto px-4">
         <PanelTabs<MemoTab> title="메모" variant="underline" value={tab}
-          tabs={[
-            {id:"일반",label:"일반",indicator:<>
-              {pinMark("일반")}
-              {generalCount>0 && <span title="완료되지 않은 일반 메모" className="text-memo-open-fg">{generalCount}</span>}
-              {count>orderRequests+phoneRequests && <MemoDot level="mention" className="memo-mention-count"/>}
-            </>},
-            {id:"전화상담",label:"전화상담",indicator:<>
-              {pinMark("전화상담")}
-              {phoneRequests>0 ? <MemoDot level="mention" className="memo-mention-count"/> :
-                phoneWaiting && <MemoDot level="open" label="주문 연결 대기"/>}
-            </>},
-            {id:"주문",label:"주문",indicator:<>
-              {pinMark("주문")}
-              {orderRequests>0 && <MemoDot level="mention" className="memo-mention-count" label={`나에게 확인 요청 ${orderRequests}건`}/>}
-              {waiting>0 && <MemoDot level="open" label={`주문 연결 대기 ${waiting}건`}/>}
-            </>},
-            {id:"상품",label:"상품",indicator:pinMark("상품")}
-          ]}
+          tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
       </div>}
       {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 중요 메모 ${tabPins.length}건`}
@@ -544,13 +534,10 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!feed && !offline && <ConnectionStatus/>}
           {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
           {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
-          <div className="flex items-center gap-2">
-            <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
-            {tab !== "상품" && tab !== "전화상담" && <Button disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
-          </div>
+          <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
           <div className="space-y-3 empty:hidden">
             {[activeEntries,closed].map((group,index)=>group.length>0 && <div key={index} className="space-y-1">
-              {index===1 && <Button variant="outline" className="w-full justify-start text-table text-muted-foreground tabular-nums"
+              {index===1 && <Button variant="ghost" className="w-full justify-start text-table text-muted-foreground tabular-nums aria-expanded:bg-transparent aria-expanded:hover:bg-accent"
                 aria-expanded={expanded || !!query.trim()} disabled={!!query.trim()} onClick={()=>setExpanded(!expanded)}>
                 완료됨 {closed.length}<span className="ml-auto">{expanded || query.trim() ? <ChevronUp/> : <ChevronDown/>}</span>
               </Button>}
@@ -561,6 +548,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               const level = levelOf(entry)
               const request = n && feed && matches(n,feed.me)
               const kind = memoTab(entry)
+              const status = kind==="주문"
+                ? n && !n.link ? <MemoBadge level="open">{n.pending ? "접수 확인 필요" : "연결 대기"}</MemoBadge>
+                  : <OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/>
+                : kind==="전화상담" && n && (n.pending || n.auto)
+                  ? <MemoBadge level="open">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>
+                  : n?.completed && <MemoBadge level="done">완료됨</MemoBadge>
               const orderNumber = log?.number || n?.link?.number
               const author = log?.by || n?.messages.at(-1)?.author || n?.messages.at(-1)?.by || "작성자 미상"
               const heading = log?.title || (n && title(n))
@@ -573,16 +566,13 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
-                  {n?.completed && <MemoBadge level="done" className="ml-auto">완료됨</MemoBadge>}
-                  {kind==="전화상담" && n && (n.pending || n.auto) && <MemoBadge level="open" className="ml-auto">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>}
-                  {kind === "주문" && <span className="ml-auto">{n && !n.link ?
-                    <MemoBadge level="open">{n.pending ? "접수 확인 필요" : "연결 대기"}</MemoBadge>
-                    : <OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/>}</span>}
+                  {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
+                  {!request && status && <span className="ml-auto shrink-0">{status}</span>}
                 </div>
                 <div className="space-y-1 pl-4">
                   <div className="flex h-5 items-center gap-2">
-                    {request && <MemoBadge level="mention">확인 요청</MemoBadge>}
                     <strong className="truncate font-semibold">{heading}</strong>
+                    {request && status}
                     {log?.product && log.product !== heading && <span className="min-w-0 flex-1 truncate font-medium" title={log.product}>/ {log.product}</span>}
                   </div>
                   <div className="space-y-1">
@@ -596,7 +586,6 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </div>
           {reading && <p role="status" className="text-muted-foreground">메모를 불러오는 중…</p>}
           {!reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
-          {feed && <div className="pt-2 text-label text-muted-foreground">@{feed.names[feed.me]}</div>}
         </> : selectedLog && !note ? (() => {
           const thread = memoThread(logs, selectedLog)
           const pinnedIn = (l:LogMemo) => l.status !== "완료" && !!markOf(memoFlags, logRef(l))
@@ -758,6 +747,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </>}
         </>}
       </div>
+      {screen === "list" && <MemoFooter>
+        <div className="flex h-8 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1">
+            {feed && <Author name={feed.names[feed.me] ?? feed.me}/>}
+          </div>
+          {tab !== "상품" && tab !== "전화상담" && <Button disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
+        </div>
+      </MemoFooter>}
       {screen === "detail" && note && feed && (matches(note,feed.me) || (!note.completed && !target)) &&
         <MemoFooter>
           {matches(note,feed.me) && <Button className="w-full" disabled={busy} size="sm" onClick={() => save("seen")}><Check/>확인했습니다</Button>}

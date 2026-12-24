@@ -34,6 +34,10 @@ let notes=[
   note("call2","한지우","마우스 색상 변경 문의입니다.",30,{source:"phone",auto:true}),
   note("linked","정다온","수령지 변경 요청을 접수했습니다.",110,{source:"phone",link:linked}),
 ]
+if(mode==="signals"){
+  notes.find(n=>n.id==="call").important=stamp
+  notes.find(n=>n.id==="auto").messages=[msg("jin","@김하늘 주문 접수를 확인해 주세요.",1,ago(19),[me])]
+}
 const logs=["주문","상품","주문","상품","주문","상품"].map((kind,i)=>{
   const order=orders[i%3],product=order.shop_sale_name
   return {kind,id:"log:"+(101+i),title:kind==="상품"?product:order.order_name,product,shop:order.shop_id,

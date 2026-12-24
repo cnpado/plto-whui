@@ -44,7 +44,7 @@ async function input(selector,value) {
   el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 async function open() {
-  if(["general","empty","loading","offline"].includes(mode))return
+  if(["general","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")
