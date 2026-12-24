@@ -145,6 +145,8 @@ ${panelCss}`
 function shellCss() {
   const sh = `html[data-whui-shell="on"]`
   const view = `${sh} [data-whui-view="on"]`
+  const behindFrame = `${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view]`
+  const framedView = `${behindFrame}:is(${[...FRAME_STATES].map(state => `[ui-view="${state}"]`).join(",")})`
   const drawer = `${view}[data-whui-detail="open"] left-content`
   const card = `${sh} .a-content-tabs-box:has(.${HOST_CLASS}:not([hidden]))`
   return `
@@ -209,9 +211,21 @@ ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
 ${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }
 /* ERP의 body 최소 폭(1399px)을 풀어 좁은 창에서도 표가 창 안에 맞게 줄고 고정 열이 풀리게 한다. */
 ${sh}[data-whui-frame="on"] body { min-width: 0 !important; }
-${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view] {
+${behindFrame} {
   position: fixed !important; top: var(--whui-tab-height, 0px) !important; left: 64px !important; right: 0 !important; height: calc(100vh - var(--whui-tab-height, 0px)) !important; margin: 0 !important;
   overflow: hidden !important; visibility: hidden !important; pointer-events: none !important;
+}
+/* Angular가 화면을 조립하는 첫 순간부터 검색바와 원본 표를 최종 배치로 둔다.
+   상세검색과 원래 표로 전환하면 제한을 풀고 ERP가 다시 잰다. */
+${framedView}:not([data-whui-detail="open"]) left-content[id$="_searchbar"]:not(.modal *, [role="dialog"] *) { display: none !important; }
+${framedView} pa-ui-grid[parent="domestic"]:not(.modal *, [role="dialog"] *) {
+  width: 1200px !important;
+}
+/* 원본도 가상 목록이다. 높이만 제한해 보이지 않는 행의 Angular 바인딩을 줄인다.
+   조회 건수·페이지 크기·선택·정렬에는 원본 전체 데이터와 API를 그대로 쓴다. */
+${framedView} :is(pa-ui-grid[parent="domestic"], [data-whui-grid="hidden"]):not(.modal *, [role="dialog"] *) > .ui-grid {
+  max-height: 360px !important;
+  contain: layout paint;
 }
 ${sh}[data-whui-frame="on"] [data-whui-detail="open"] left-content { visibility: visible !important; pointer-events: auto !important; }
 ${skeletonCss(`${sh}:not([data-whui-frame])`)}
@@ -219,8 +233,12 @@ ${overlayCss(sh)}`
 }
 
 
+function setFlag(el: Element, key: string, value: string) {
+  if (el.getAttribute(key) !== value) el.setAttribute(key, value)
+}
+
 function setStatus(s: string) {
-  html.setAttribute("data-whui-status", s)
+  setFlag(html, "data-whui-status", s)
 }
 
 /** 지금 원래 ERP 표를 보여야 하는지: 사용자가 골랐거나, ERP가 「주문 정보 수정」 모드일 때. */
@@ -487,7 +505,7 @@ function evaluate() {
   toolbars.forEach((hide, tb) => (hide ? tb.setAttribute("data-whui-toolbar", "hidden") : tb.removeAttribute("data-whui-toolbar")))
   for (const m of mounts.values()) syncHeight(m)
   if (frame?.grid) status = frame.grid.isEditMode() ? "on:edit-mode" : showOriginal ? "on:original" : "on"
-  if (status.startsWith("on")) html.setAttribute("data-whui", "on")
+  if (status.startsWith("on")) setFlag(html, "data-whui", "on")
   else html.removeAttribute("data-whui")
   setStatus(status)
 }
@@ -612,7 +630,7 @@ function evaluateShell() {
     shellMount = { host, root: createRoot(container), portal }
     renderShell()
   }
-  if (shellOn) html.setAttribute("data-whui-shell", "on")
+  if (shellOn) setFlag(html, "data-whui-shell", "on")
   else {
     html.removeAttribute("data-whui-shell")
     uncloakAll()
@@ -814,6 +832,9 @@ let switchingFrame = 0
 function hookStateEvents() {
   if (stateHooked) return
   stateHooked = onStateChange((phase, to) => {
+    // 플토가 메뉴 한 번에 같은 상태의 시작 이벤트를 연속으로 보낸다.
+    // 같은 전환의 미리보기 캡처·레이아웃 측정과 시작 시각 초기화를 반복하지 않는다.
+    if (phase === "start" && to && pendingTarget === to) return
     const arrived = phase === "end" ? currentState() : null
     if (arrived) screenTiming.arrived(arrived.name)
     else screenTiming.start(to)
@@ -876,7 +897,7 @@ function evaluateFrame(visible?: HTMLElement | null) {
         parkFrame(frame)
         setFrame(freshFrame(target))
       }
-      html.setAttribute("data-whui-frame", "on")
+      setFlag(html, "data-whui-frame", "on")
       return
     }
     parkFrame(frame)
@@ -938,20 +959,20 @@ function evaluateFrame(visible?: HTMLElement | null) {
   const original = !!f.grid && wantsOriginal(f.grid)
   if (f.wrapper) {
     if (original) f.wrapper.removeAttribute("data-whui-grid")
-    else f.wrapper.setAttribute("data-whui-grid", "hidden")
+    else setFlag(f.wrapper, "data-whui-grid", "hidden")
   }
   if (f.grid) {
     const tb = toolbarRow(f.grid.gridEl)
     if (tb) {
       if (original) tb.removeAttribute("data-whui-toolbar")
-      else tb.setAttribute("data-whui-toolbar", "hidden")
+      else setFlag(tb, "data-whui-toolbar", "hidden")
     }
   }
   if (f.original !== original) {
     f = { ...f, original }
     if (original) scheduleShellResize()
   }
-  html.setAttribute("data-whui-frame", original ? "original" : "on")
+  setFlag(html, "data-whui-frame", original ? "original" : "on")
   setFrame(f)
 }
 
@@ -1207,6 +1228,14 @@ function scheduleEvaluate(now = false, retry = false) {
       console.warn("[whui] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
     }
     try {
+      evaluateFrame(view)
+    } catch (e) {
+      frameBroken = true
+      teardownFrame()
+      diag(`고정 틀 오류 ${String(e)}`)
+      console.warn("[whui] 고정 틀을 내리고 화면마다 붙이는 방식으로 되돌렸습니다.", e)
+    }
+    try {
       const enabled = html.getAttribute("data-whui-shell") === "on"
       if (enabled) {
         labelWorkModals()
@@ -1216,14 +1245,6 @@ function scheduleEvaluate(now = false, retry = false) {
       syncConnectedTables(enabled, shadowParts)
     } catch (e) {
       diag(`상세 창 연결 오류 ${String(e)}`)
-    }
-    try {
-      evaluateFrame(view)
-    } catch (e) {
-      frameBroken = true
-      teardownFrame()
-      diag(`고정 틀 오류 ${String(e)}`)
-      console.warn("[whui] 고정 틀을 내리고 화면마다 붙이는 방식으로 되돌렸습니다.", e)
     }
     try {
       evaluate()

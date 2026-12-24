@@ -5,6 +5,7 @@ import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
+import { screenTiming } from "@/lib/diag"
 import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -60,7 +61,10 @@ export function useTabs(key: string | null, state: string, close: () => void) {
   function visit(item: MenuItem) {
     close()
     if (item.state && item.state === state) message("현재 " + item.label + " 화면입니다")
-    else go(item, !!item.state && closed.current.has(item.state))
+    else {
+      if (item.state) screenTiming.click(item.state)
+      go(item, !!item.state && closed.current.has(item.state))
+    }
   }
   return { ...prefs, notice, visit, toggle,
     markClosed: (id: string) => closed.current.add(id),

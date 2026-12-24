@@ -3,18 +3,34 @@
 export class ScreenTiming {
   private state = ""
   private started = 0
+  private clicked?: { state: string; at: number }
+  private headerAt?: number
   private grid?: WeakRef<object>
   private rendered = false
   private ready = false
 
   constructor(private log: (message: string) => void, private now = () => performance.now()) {}
 
+  click(state: string) {
+    this.clicked = { state, at: this.now() }
+  }
+
   start(state: string) {
     this.state = state
-    this.started = this.now()
+    const now = this.now()
+    // 권한 확인 등으로 취소된 클릭을 이후의 주소 이동과 연결하지 않는다.
+    this.started = this.clicked?.state === state && now - this.clicked.at < 5000 ? this.clicked.at : now
+    this.clicked = undefined
+    this.headerAt = undefined
     this.grid = undefined
     this.rendered = false
     this.ready = false
+  }
+
+  header(state: string) {
+    if (!state || state !== this.state || this.headerAt !== undefined) return
+    this.headerAt = this.now()
+    this.mark("검색 영역 표시")
   }
 
   private mark(label: string) {
@@ -50,6 +66,7 @@ export class ScreenTiming {
     if (this.grid?.deref() !== grid) return
     this.grid = undefined
     this.rendered = true
-    this.mark(empty ? "빈 목록 표시" : "첫 행 표시")
+    const gap = this.headerAt === undefined ? "" : ` · 검색 영역 이후 ${Math.round(this.now() - this.headerAt)}ms`
+    this.mark((empty ? "빈 목록 표시" : "첫 행 표시") + gap)
   }
 }
