@@ -26,6 +26,7 @@ import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
 import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
+import { confirmFocus } from "./confirm-focus"
 import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { Emphasis } from "./TableSettings"
@@ -550,7 +551,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                   {current && <div className="mt-2 flex items-center justify-end gap-1">
                     {current.type === "delete" && <span className="mr-auto text-label">이 메모를 삭제할까요?</span>}
                     <Button size="xs" variant="ghost" disabled={pending} onClick={cancel}>취소</Button>
-                    <Button size="xs" variant={current.type === "delete" ? "destructive" : "default"}
+                    <Button {...(current.type === "delete" && confirmFocus)} size="xs" variant={current.type === "delete" ? "destructive" : "default"}
                       disabled={pending || (current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content)))}
                       onClick={()=>void submit(m,current)}>{current.type === "delete" ? "삭제" : "저장"}</Button>
                   </div>}

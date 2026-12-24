@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
-import { Checkbox } from "@/components/ui/checkbox"
+import { ProductSaveDialog } from "./ProductSaveDialog"
 import { Button } from "@/components/ui/button"
 import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
-import { fields, priceWarning, validateField } from "@/bridge/product-fields"
+import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
 import { Memos } from "./DetailPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
-import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { useSheetSave } from "./sheet-save"
 
 type Props = ComponentProps<typeof OrderTable>
@@ -47,14 +46,10 @@ export function ProductSheet(props: Props) {
   const [messages, setMessages] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [confirmed, setConfirmed] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
   const review = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
   const groups = productGroups(drafts)
-  const warnings = [...drafts.values()].some(c => priceWarning(c.key, c.original, c.value))
-  const pending = groups.filter(g => ["판매중", "종료대기"].includes(g.items[0].status)).length
   useSheetSave(sheet, review, !!ctx, open || saving)
 
   useEffect(() => {
@@ -65,9 +60,8 @@ export function ProductSheet(props: Props) {
   }, [byScope.size])
 
   useEffect(() => {
-    dialog.current?.close()
+    setOpen(false)
     setMessages([])
-    setConfirmed(false)
   }, [scope])
 
   const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
@@ -87,7 +81,7 @@ export function ProductSheet(props: Props) {
   }
 
   const save = async () => {
-    if (!ctx || busy.current || !drafts.size || (warnings && !confirmed)) return
+    if (!ctx || busy.current || !drafts.size) return
     busy.current = true
     setSaving(true)
     try {
@@ -101,7 +95,6 @@ export function ProductSheet(props: Props) {
       busy.current = false
       setSaving(false)
       setOpen(false)
-      dialog.current?.close()
     }
   }
 
@@ -127,56 +120,13 @@ export function ProductSheet(props: Props) {
       <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
         if (window.confirm("현재 탭의 상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }
       }}>모두 되돌리기</Button>
-      <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => {
-        setConfirmed(false)
-        setOpen(true)
-        dialog.current?.showModal()
-      }}>저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
+      <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
     </div>}
-    <dialog ref={dialog} aria-label="상품 정보 저장" onCancel={e => { if (busy.current) e.preventDefault() }}
-      onClose={() => setOpen(false)}
-      className="m-auto w-[620px] max-w-[94vw] rounded-lg bg-background p-0 text-foreground shadow-elev-3 backdrop:bg-overlay">
-      {open && groups.length > 0 && <div className="flex max-h-[80vh] flex-col">
-        <header className="px-5 py-4">
-          <h2 className="text-title font-semibold">상품 정보 저장</h2>
-          <p className="mt-1 text-label text-muted-foreground">{grid.skuProduct
-            ? "편집한 SKU상품만 수정합니다. 연결된 쇼핑몰 상품과 물류서비스에는 반영하지 않습니다."
-            : "플레이오토에서 편집한 행만 수정합니다. 마스터 변경을 하위 상품에 복사하거나 쇼핑몰에 전송하지 않습니다."}</p>
-        </header>
-        <ReviewList>
-          {groups.map(({ id, items }) => {
-            const first = items[0]
-            return <ReviewItem key={id} warning={items.some(item => priceWarning(item.key, item.original, item.value))}>
-              <div className="flex items-center justify-between gap-2">
-                <strong className="min-w-0 font-semibold">{first.account} · {first.name}</strong>
-                <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={saving} onClick={() => {
-                  setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
-                  setConfirmed(false)
-                  if (groups.length === 1) dialog.current?.close()
-                }}>되돌리기</Button>
-              </div>
-              <div className="text-label text-muted-foreground">{first.code} · 상품 ID {id} {first.status}</div>
-              <dl>
-                {items.map(item => <ChangeRow key={item.key} label={fields.get(item.key) ?? item.key}
-                  before={item.original || "미입력"} after={item.value} warning={priceWarning(item.key, item.original, item.value)} />)}
-              </dl>
-            </ReviewItem>
-          })}
-        </ReviewList>
-        <footer className="face-panel shrink-0 space-y-3 rounded-b-lg bg-background px-5 py-3">
-          <p className="text-label text-muted-foreground">현재 목록에서 원본이 일치하는 상품만 저장합니다.{pending > 0 && ` 판매중·종료대기 ${pending}개는 수정대기로 바뀔 수 있습니다.`}</p>
-          {warnings && <label className="flex items-center gap-2 text-danger-fg">
-            <Checkbox checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
-            판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
-          </label>}
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" disabled={saving} onClick={() => dialog.current?.close()}>취소</Button>
-            <Button size="sm" disabled={!ctx || saving || (warnings && !confirmed)} onClick={save}>
-              {saving ? "조회 및 저장 확인 중…" : "상품 " + groups.length + "개 저장"}
-            </Button>
-          </div>
-        </footer>
-      </div>}
-    </dialog>
+    {open && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}
+      enabled={!!ctx} saving={saving} save={save} close={() => { if (!busy.current) setOpen(false) }}
+      revert={id => {
+        setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
+        if (groups.length === 1) setOpen(false)
+      }}/>}
   </div>
 }

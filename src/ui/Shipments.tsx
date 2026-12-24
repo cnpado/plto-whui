@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { FileSpreadsheet, X, CheckCircle2, Truck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ShipmentReview } from "./ShipmentReview"
 import { ShipmentReceipt, type ReceiptStatus } from "./ShipmentReceipt"
@@ -204,7 +205,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
         {!!notes.length && !busy && <div className="space-y-2 rounded-md bg-warning-bg p-3 text-warning-fg">
           <p>대표 송장 반영 또는 메모 저장을 확인하지 못했습니다.</p>
           {notes.map(n=><p key={n.bundle}>대표 {n.primary} · 추가 {n.extras.join(", ")}</p>)}
-          <Button variant="outline" onClick={()=>void retryNotes()}>송장 재접수 없이 메모 다시 확인</Button>
+          <Button {...confirmFocus} variant="outline" onClick={()=>void retryNotes()}>송장 재접수 없이 메모 다시 확인</Button>
         </div>}
         <p>작업 관리 → 엑셀 작업에서 최종 성공 여부를 확인하세요.</p>
         {!!pending.length && <p className="text-warning-fg">미접수 묶음 {pending.length}건은 따로 처리하세요.</p>}
@@ -268,8 +269,9 @@ function Panel({ initial, warning, minimize, finish, expected }: {
         {reviewing && !!pending.length && <span>미연결 주문 {pending.length}건은 접수에서 제외됩니다.</span>}
         {reviewing && locked > 0 && <span> 기존 송장 {locked}건 제외</span>}
       </div>
-      <Button disabled={busy && receipt===undefined} variant="outline" onClick={sent || !batch ? finish : minimize}>{sent || !batch ? "닫기" : receipt!==undefined ? "최소화" : "나중에 등록"}</Button>
-      {reviewing && batch && <Button disabled={busy || !packages.size}
+      <Button {...(sent > 0 && !busy && !notes.length && confirmFocus)}
+        disabled={busy && receipt===undefined} variant="outline" onClick={sent || !batch ? finish : minimize}>{sent || !batch ? "닫기" : receipt!==undefined ? "최소화" : "나중에 등록"}</Button>
+      {reviewing && batch && <Button {...(!busy && packages.size > 0 && confirmFocus)} disabled={busy || !packages.size}
         onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>송장 {packages.size}건 접수</Button>}
     </footer>
   </div>

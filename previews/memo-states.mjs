@@ -12,6 +12,7 @@ export const memoStates=[
   ["작성","연락처 대조 및 자동 접수","auto"],
   ["상세","일반 · 답글 및 확인 요청","detail"],
   ["상세","중요 메모","pinned"],
+  ["상세","중요 메모 완료 확인","complete-confirm"],
   ["상세","중요 메모 · 확인 요청","pinnedMention"],
   ["상세","완료한 메모","completed"],
   ["상세","주문 메모 · 선택과 고정","order"],

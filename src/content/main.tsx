@@ -60,7 +60,7 @@ import { syncConnectedTables } from "./connected-tables"
 import { syncNativeTables } from "./native-tables"
 import { retryDelay, screenChanges } from "./screen-changes"
 import { LAYER } from "@/lib/layers"
-import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
+import { labelWorkModals, nativeColors, overlayCss, syncAlertFocus } from "./overlays"
 import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag, screenTiming } from "@/lib/diag"
 import { logFallback, logReturn, noteScreen, startFallbackLog } from "@/lib/fallback-log"
@@ -1247,6 +1247,7 @@ function scheduleEvaluate(now = false, retry = false) {
       const enabled = html.getAttribute("data-whui-shell") === "on"
       if (enabled) {
         labelWorkModals()
+        syncAlertFocus(document)
         syncNativeTables()
       }
       syncDetailDialogs(enabled, shadowParts)

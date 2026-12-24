@@ -8,7 +8,7 @@
  * - 작업 창: Bootstrap 모달(.modal). 주문수집·노출항목설정 등 모두 머리(.modal-header)·본문·바닥(.modal-footer) 구조.
  *   머리·바닥·버튼·창 테두리는 다시 꾸미고, 본문은 기본 여백과 글꼴·입력칸 모양을 맞춘다.
  *
- * 버튼, 키보드, 닫힘 시각, 쌓임 위치는 ERP 동작을 유지하고 빠진 접근성 이름만 보완한다.
+ * 단일 확인 버튼의 초기 포커스와 빠진 접근성 이름을 보완한다. 버튼과 단축키 동작은 ERP가 처리한다.
  * ERP가 새 알림·창을 더해도 같은 틀이면 그대로 적용된다. 새 화면 틀을 끄면(html[data-whui-shell] 없음) ERP 원래 모양으로 돌아간다.
  * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 면 단계(docs/design-tokens.md)를 따른다:
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
@@ -246,6 +246,25 @@ ${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.fieldHover} !
 ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
+}
+
+// SweetAlert는 같은 DOM을 다시 열기도 한다. 한 번 열린 동안에는 사용자의 Tab 이동을 존중한다.
+let focusedAction: HTMLButtonElement | undefined
+export function syncAlertFocus(doc: Document) {
+  const visible = (el: Element) => el.checkVisibility({ checkVisibilityCSS: true })
+  const alerts = [...doc.querySelectorAll(".sweet-alert:not(.hideSweetAlert), .swal2-popup:not(.swal2-hide,.swal2-toast)")].filter(visible)
+  const alert = alerts.length === 1 ? alerts[0] : undefined
+  if (!alert) {
+    focusedAction = undefined
+    return
+  }
+  // 입력이나 여러 선택지가 있으면 ERP가 정한 순서를 따른다.
+  if ([...alert.querySelectorAll("input, textarea, select, [contenteditable=true], .divbutton")].some(visible)) return
+  const buttons = [...alert.querySelectorAll<HTMLButtonElement>("button.confirm, button.swal2-confirm")].filter(visible)
+  const action = buttons.length === 1 ? buttons[0] : undefined
+  if (!action || action === focusedAction || action.matches(":disabled, .disabled, [aria-disabled=true]")) return
+  action.focus({ preventScroll: true })
+  if (doc.activeElement === action) focusedAction = action
 }
 
 // 원본에 이름이 없는 작업 창만 보완한다. 제목이 늦게 들어오는 경우 다음 화면 갱신에서 연결한다.

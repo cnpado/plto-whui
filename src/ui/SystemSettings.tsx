@@ -3,6 +3,7 @@ import { Deployments, type Deployment } from "./Deployments"
 import { PhoneSettings } from "./PhoneSettings"
 import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 import { Input } from "@/components/ui/input"
 import { memoIdentity } from "@/bridge/erp-shell"
 import { request, SessionExpired, type Session } from "@/bridge/team-memos"
@@ -158,7 +159,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
           {confirm?.target===u.account && <div className="face-panel flex items-center gap-2 rounded-lg bg-background p-3">
             <span className="flex-1">{confirm.text}</span>
             <Button variant="outline" onClick={()=>ask(undefined)}>취소</Button>
-            <Button disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
+            <Button key={confirm.op} {...confirmFocus} disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
           </div>}
         </div>)}</div>
       </> : page===2 ? <>

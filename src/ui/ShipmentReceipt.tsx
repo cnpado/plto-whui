@@ -1,5 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 
 export type ReceiptStatus = "waiting" | "unknown" | "checking" | "failed" | number
 
@@ -16,7 +17,7 @@ export function ShipmentReceipt({status,total,check}:{
     <AlertDescription className="space-y-2">
       {waiting ? <p>창을 최소화해도 접수는 계속됩니다. 플토 확인 창이 있으면 내용을 확인하세요.</p> :
         <p>같은 송장을 다시 접수하지 마세요. 작업 관리 → 엑셀 작업에서 처리 결과를 확인하세요.</p>}
-      {!waiting && <Button size="sm" variant="outline" disabled={checking} onClick={check}>
+      {!waiting && <Button {...(!checking && confirmFocus)} size="sm" variant="outline" disabled={checking} onClick={check}>
         {checking ? "조회 중…" : "재접수 없이 송장 조회"}
       </Button>}
     </AlertDescription>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 import { SimpleSelect } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { PortalContainerContext } from "@/lib/portal"
@@ -130,7 +131,7 @@ export function DispatchEditor({ edit, groups, rows, save, close }: {
         {item && !removing && <Button type="button" variant="ghost" className="text-danger-fg" onClick={() => remove(true)}>삭제</Button>}
         <div className="flex-1"/>
         <Button type="button" variant="outline" onClick={close}>취소</Button>
-        <Button type="submit" variant={removing ? "destructive" : "default"} disabled={!removing && (!draft.name || duplicate || invalid)}>{removing ? "삭제하기" : "저장"}</Button>
+        <Button {...(removing && confirmFocus)} type="submit" variant={removing ? "destructive" : "default"} disabled={!removing && (!draft.name || duplicate || invalid)}>{removing ? "삭제하기" : "저장"}</Button>
       </div>
     </form>
     </PortalContainerContext.Provider>

@@ -2,6 +2,7 @@ import { useState, type ReactElement, type ReactNode } from "react"
 import { AtSign, Check, Pin, PinOff } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
@@ -53,14 +54,15 @@ export function ConfirmComplete({ important, busy, onConfirm, children }: {
   if (!important) return <span className="contents" onClickCapture={e => { e.stopPropagation(); onConfirm() }}>{children}</span>
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>{children}</PopoverTrigger>
-    <PopoverContent align="end" className="w-72 space-y-3 text-body" onKeyDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+    <PopoverContent align="end" className="w-72 space-y-3 text-body" onOpenAutoFocus={e => e.preventDefault()}
+      onKeyDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
       <div className="space-y-1">
         <strong className="block">중요 메모를 완료할까요?</strong>
         <p className="text-muted-foreground">작업을 모두 마친 경우에만 누르세요. 완료하면 모든 직원에게 완료로 표시되고 상단 고정이 해제됩니다.</p>
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>취소</Button>
-        <Button size="sm" disabled={busy} onClick={() => { setOpen(false); onConfirm() }}><Check/>작업 완료</Button>
+        <Button {...confirmFocus} size="sm" disabled={busy} onClick={() => { setOpen(false); onConfirm() }}><Check/>작업 완료</Button>
       </div>
     </PopoverContent>
   </Popover>

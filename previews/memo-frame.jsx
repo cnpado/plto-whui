@@ -75,7 +75,8 @@ async function open() {
     return
   }
   if(mode==="completed")await click("완료됨 1")
-  await click(mode==="completed"?"김가람":mode==="pinned"?"출고 마감 안내":"출고 전에 재고")
+  await click(mode==="completed"?"김가람":["pinned","complete-confirm"].includes(mode)?"출고 마감 안내":"출고 전에 재고")
+  if(mode==="complete-confirm")await click("완료 처리")
   if(mode==="settings")await click("접수 설정")
   if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")
   if(["link","match","mismatch"].includes(mode)){

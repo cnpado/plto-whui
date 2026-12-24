@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react"
 import { Textarea } from "@/components/ui/input"
 import { Pencil, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 
 export function MemoActions({allow, onEdit, onDelete}:{
   allow:{edit:boolean;delete:boolean}
@@ -49,7 +50,7 @@ export function EditableMessage({heading,body,display,allow,busy,save,blocked,co
       {blocked ? <p role="status">{blocked}</p> : action.mode === "delete" && <p>{confirm ?? "이 메모를 삭제할까요?"}</p>}
       <div className="flex justify-end gap-1">
         <Button size="xs" variant="outline" disabled={busy} onClick={()=>set(undefined)}>{blocked ? "닫기" : "취소"}</Button>
-        {!blocked && <Button size="xs" disabled={busy || (action.mode==="edit" && !action.draft.trim())}
+        {!blocked && <Button {...(action.mode==="delete" && confirmFocus)} size="xs" disabled={busy || (action.mode==="edit" && !action.draft.trim())}
           onClick={()=>void submit()}>{action.mode==="edit" ? "저장" : "삭제"}</Button>}
       </div>
     </>}
