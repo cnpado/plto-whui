@@ -1,5 +1,8 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from "react"
 import {Popover,PopoverContent,PopoverTrigger} from "@/components/ui/popover"
+import {CircleAlert,CircleCheck,Info,Loader2,X} from "lucide-react"
+import {Alert,AlertDescription,AlertTitle} from "@/components/ui/alert"
+import {Select,SelectTrigger,SelectValue,SelectItem,SelectContent} from "@/components/ui/select"
 import {CellLink} from "@/components/ui/cell-button"
 import {Button} from "@/components/ui/button"
 import {Input,Textarea} from "@/components/ui/input"
@@ -62,6 +65,22 @@ function Contact({phone,session,children}:{phone:string;session:Session;children
 const number=(phone:string)=>phone.replace(/^(02|050[2-8]|0\d{2})(\d{3,4})(\d{4})$/,"$1-$2-$3")
 type Sender={id:string,label:string}
 
+type SendResult={at:number;state:"pending"|"sent"|"delivered"|"retryable"|"failed"|"unreported"|"unknown";reason?:string}
+function SmsResult({result,recent}:{result:SendResult;recent:boolean}) {
+  const complete=result.state==="sent" || result.state==="delivered"
+  const failed=result.state==="failed" || result.state==="retryable"
+  return <Alert variant={complete?"success":failed?"destructive":"warning"}>
+    {complete?<CircleCheck aria-hidden/>:<CircleAlert aria-hidden/>}
+    <AlertTitle className="flex items-center justify-between gap-2">
+      {complete?"전송 완료":failed?"전송 실패":"전송 결과 확인 지연"}
+      {recent && <span className="text-label font-normal tabular-nums text-muted-foreground">최근 요청 {new Date(result.at).toTimeString().slice(0,8)}</span>}
+    </AlertTitle>
+    {!complete && <AlertDescription>{failed?
+      result.reason || (result.state==="retryable"?"잠시 후 다시 시도하세요.":"수신 번호와 발신 계정을 확인하세요."):
+      "중복 전송을 피하려면 잠시 후 결과를 다시 확인하세요."}</AlertDescription>}
+  </Alert>
+}
+
 export function Sms({phone,session,label="문자"}:{phone:string,session:Session,label?:string}) {
   const [open,toggle]=useState(false)
   const [senders,list]=useState<Sender[]>([])
@@ -70,52 +89,133 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
   const [notice,notify]=useState("")
   const [busy,wait]=useState(false)
   const [sent,done]=useState(false)
+  const [error,fail]=useState(false)
+  const [status,show]=useState<SendResult>()
+  const [lookup,inspect]=useState<{receipt?:string}>()
+  const [checking,check]=useState(false)
+  useEffect(()=>{
+    if(!open || !lookup) {check(false);return}
+    let live=true,timer:number|undefined
+    async function query(attempt:number) {
+      check(true)
+      const delay=[1000,2000,4000,8000,12000][attempt]
+      let again=false
+      try {
+        checkAccount(session)
+        const result=await request<SendResult>(session,"sms.status",{phone,receipt:lookup?.receipt},12000)
+        if(!live) return
+        checkAccount(session)
+        again=!!lookup?.receipt && !!delay && (result.state==="pending" || result.state==="unreported")
+        fail(false)
+        show(result)
+        notify("")
+      } catch(e) {
+        if(!live) return
+        again=!!lookup?.receipt && !!delay
+        fail(!again && !errorText(e).startsWith("최근 30분 내"))
+        show(undefined)
+        notify(again?"":lookup?.receipt?"결과 조회가 지연되고 있습니다. ‘결과 다시 확인’을 눌러 주세요.":errorText(e))
+      }
+      if(again) timer=window.setTimeout(()=>void query(attempt+1),delay)
+      else check(false)
+    }
+    void query(0)
+    return ()=>{live=false;window.clearTimeout(timer)}
+  },[lookup,open,phone,session])
   async function run(send:boolean) {
-    if(busy) return
+    if(busy||checking) return
     wait(true)
+    inspect(undefined)
+    show(undefined)
+    fail(false)
     notify("")
     try {
       checkAccount(session)
       if(send) {
-        await request(session,"sms.send",{sender,phone,text:text.trim()},32000)
+        const result=await request<{requested:boolean;receipt?:string}>(session,"sms.send",{sender,phone,text:text.trim()},32000)
         done(true)
-        notify("Beeper가 전송 요청을 접수했습니다. 전달 상태는 서버 PC에서 확인하세요.")
+        if(result.receipt) {
+          check(true)
+          inspect({receipt:result.receipt})
+        } else notify("발송 요청 접수 · 결과 조회는 메모 서버 업데이트 후 지원됩니다.")
       } else {
         const items=await request<Sender[]>(session,"sms.accounts",{},12000)
         list(items)
         choose(items.length===1?items[0].id:"")
       }
-    } catch(e){notify(errorText(e))}
+    } catch(e){fail(true);notify(errorText(e))}
     finally {wait(false)}
+  }
+  const failed=status?.state==="failed"||status?.state==="retryable"
+  const complete=status?.state==="sent"||status?.state==="delivered"
+  const sending=!!senders.length && (busy || (sent && checking))
+  function compose() {
+    if(!failed) edit("")
+    done(false)
+    show(undefined)
+    inspect(undefined)
+    fail(false)
+    notify("")
   }
   return <Popover open={open} onOpenChange={next=>{
     if(busy) return
     toggle(next)
     if(next) {
-      if(sent) edit("")
+      if(sent && !failed) edit("")
       done(false)
+      inspect(undefined)
       list([])
       choose("")
       void run(false)
     }
   }}>
     <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={!/^010\d{8}$/.test(phone)} title="010 휴대전화로 문자 작성">{label}</Button></PopoverTrigger>
-    <PopoverContent align="end" collisionPadding={12} className="w-80 space-y-3 overflow-y-auto max-h-[var(--radix-popover-content-available-height)]" onKeyDown={e=>e.stopPropagation()}>
-      <strong className="panel-heading">문자 작성 · {number(phone)}</strong>
-      {!!senders.length && <>
-        <p className="text-label text-muted-foreground">발신 계정 · Google Messages</p>
-        {senders.map((s,i)=><Button key={s.id} className="w-full" variant={s.id===sender?"default":"outline"} disabled={busy||sent} aria-pressed={s.id===sender} onClick={()=>choose(s.id)}>
-          <span className="truncate">{senders.length>1?i+1+". ":""}{s.label}</span>
-        </Button>)}
-        <Textarea className="h-32 w-full" aria-label="문자 내용" placeholder="보낼 내용을 입력하세요" value={text} maxLength={1000} disabled={busy||sent} onChange={e=>edit(e.target.value)}/>
-        <p className="text-label text-muted-foreground">SMS 또는 RCS로 전송되며 요금이 발생할 수 있습니다.</p>
-      </>}
-      <p role="status" className="text-table">{busy?"서버 응답 대기 중…":notice}</p>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" disabled={busy} onClick={()=>toggle(false)}>닫기</Button>
-        {!senders.length?<Button disabled={busy} onClick={()=>run(false)}>다시 연결</Button>:
-          !sent && <Button disabled={busy||!sender||!text.trim()} onClick={()=>run(true)}>문자 전송</Button>}
+    <PopoverContent aria-label="문자 작성" align="end" collisionPadding={12} className="w-80 max-h-[var(--radix-popover-content-available-height)] space-y-4 overflow-y-auto p-4" onKeyDown={e=>e.stopPropagation()}>
+      <div className="flex items-center gap-2">
+        <span className="text-label text-muted-foreground">받는 번호</span>
+        <strong className="panel-heading tabular-nums">{number(phone)}</strong>
+        <Button className="ml-auto" variant="ghost" size="icon-xs" aria-label="문자 창 닫기" disabled={busy} onClick={()=>toggle(false)}><X/></Button>
       </div>
+      {!!senders.length && <div className="space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-label">
+            <span className="font-medium">발신 계정</span>
+            <span className="text-muted-foreground">Google Messages</span>
+          </div>
+          <Select value={sender} onValueChange={choose} disabled={senders.length===1 || busy || sent}>
+            <SelectTrigger className="w-full min-w-0 disabled:text-muted-foreground disabled:opacity-100 disabled:[&>svg]:text-subtle-foreground" aria-label="발신 계정">
+              <SelectValue placeholder="계정 선택"/>
+            </SelectTrigger>
+            <SelectContent>{senders.map(s=><SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-label">
+            <span className="font-medium">문자 내용</span>
+            {!sent && <span className="tabular-nums text-muted-foreground">{text.length} / 1,000</span>}
+          </div>
+          {sent ? <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3">{text.trim()}</p> :
+            <Textarea className="block h-28 w-full" aria-label="문자 내용" placeholder="보낼 내용을 입력하세요" value={text} maxLength={1000} readOnly={busy} onChange={e=>edit(e.target.value)}/>}
+          {!sent && <p className="pt-1 text-label text-muted-foreground">SMS·RCS 전송 시 요금이 발생할 수 있습니다.</p>}
+        </div>
+      </div>}
+      {busy || sending ? <Alert>
+        <Loader2 aria-hidden className="motion-safe:animate-spin"/>
+        <AlertTitle>{sending?"문자 전송 중…":"발신 계정 확인 중…"}</AlertTitle>
+      </Alert> : notice ? <Alert variant={error?"destructive":"default"}>
+        {error?<CircleAlert aria-hidden/>:<Info aria-hidden/>}
+        {error && <AlertTitle>{!senders.length?"발신 계정 확인 필요":lookup?"전송 결과 조회 실패":
+          notice.startsWith("전송 거부")?"전송 실패":"문자 전송 확인 필요"}</AlertTitle>}
+        <AlertDescription>{notice}</AlertDescription>
+      </Alert> : status && <SmsResult result={status} recent={!sent}/>}
+      {!busy && !sending && <div className="flex items-center justify-end gap-2">
+        {(!sent || (!complete && !failed)) && <Button size="sm" variant="ghost" className="mr-auto" disabled={checking} title="최근 30분 내 이 번호로 내가 보낸 마지막 문자" onClick={()=>inspect({receipt:lookup?.receipt})}>
+          {checking?"확인 중…":sent?"결과 다시 확인":"최근 전송 결과"}
+        </Button>}
+        {!senders.length?<Button size="sm" variant="outline" onClick={()=>run(false)}>다시 연결</Button>:
+          sent?<Button size="sm" variant="outline" onClick={compose}>{failed?"내용 수정":"새 문자"}</Button>:
+          <Button size="sm" disabled={checking||!sender||!text.trim()} onClick={()=>run(true)}>문자 전송</Button>}
+      </div>}
     </PopoverContent>
   </Popover>
 }

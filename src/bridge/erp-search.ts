@@ -186,6 +186,50 @@ function walk(scope: Any, f: (s: Any) => Any): Any {
   return null
 }
 
+/** 검색바의 scope. 검색바가 없거나 모양이 다르면 null. */
+function searchBarScope(view: Element, $root: Any): Any {
+  const lc = view.querySelector<HTMLElement>("left-content[id]")
+  return lc && $root ? walk($root, (s) => (s.el_id === lc.id && s.searchForm && s.searchData ? s : null)) : null
+}
+
+/** 주문 표의 첫 조회를 기다리거나(waiting) 이미 기본 기간을 넣어 보낸(sent) 검색바 */
+const firstQuery = new WeakMap<object, "waiting" | "sent">()
+
+/** 1주. ERP의 date_change("WEEK")는 $timeout 뒤에 날짜를 바꿔 첫 조회에 늦으므로 같은 값을 바로 쓴다. */
+function fillWeek(form: Any) {
+  if (form.selectDate === "WEEK") return
+  const day = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-")
+  const now = new Date()
+  Object.assign(form, {
+    selectDate: "WEEK", change_sdate: false, change_edate: false,
+    sdate: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7)), edate: day(now),
+  })
+}
+
+/**
+ * 주문 표가 ERP의 첫 조회를 기다린다고 알린다. 그동안 머리말은 기본 기간을 양식에만 쓰고 따로 검색하지 않는다.
+ * sending()은 첫 조회 직전에 불러 기본 기간을 넣는다. 이미 기간을 정한 화면(메모에서 이동, 사용자가 고른 기간)은 건드리지 않는다.
+ * cancel()은 첫 조회 전에 표를 놓을 때 부른다.
+ */
+export function awaitOrderQuery(view: Element | null, $root: Any) {
+  const find = () => (view ? searchBarScope(view, $root) : null)
+  const iso = find()
+  if (iso) firstQuery.set(iso, "waiting")
+  return {
+    sending() {
+      const bar = iso ?? find()
+      if (!bar) return
+      firstQuery.set(bar, "sent")
+      if (initializedPeriods.has(bar)) return
+      initializedPeriods.add(bar)
+      fillWeek(bar.searchForm)
+    },
+    cancel() {
+      if (iso && firstQuery.get(iso) === "waiting") firstQuery.delete(iso)
+    },
+  }
+}
+
 export class ErpSearch {
   get isOnlineProductList() {
     return this.view.getAttribute("ui-view") === "main.online_product_list"
@@ -250,7 +294,7 @@ export class ErpSearch {
     if (!lc || !ng) return null
     const $root = ng.element(document.body).injector?.()?.get("$rootScope")
     if (!$root) return null
-    const iso = walk($root, (s) => (s.el_id === lc.id && s.searchForm && s.searchData ? s : null))
+    const iso = searchBarScope(view, $root)
     if (!iso || typeof iso.searchDo !== "function") return null
     return new ErpSearch(view, lc, iso, $root)
   }
@@ -370,6 +414,13 @@ export class ErpSearch {
     if (initializedPeriods.has(this.iso) || !this.searchScope()) return
     if (this.isOnlineProductList && !this.iso.searchData?.search_key_items?.length) return
     initializedPeriods.add(this.iso)
+    if (this.view.getAttribute("ui-view")?.startsWith("main.order_shipment_")) {
+      if (this.iso.searchForm.selectDate === "WEEK") return
+      this.apply(() => fillWeek(this.iso.searchForm))
+      // 표가 첫 조회를 기다리고 있거나 그사이 보냈으면 그 조회에 이 기간이 들어간다.
+      window.setTimeout(() => { if (!firstQuery.has(this.iso)) this.search() }, 30)
+      return
+    }
     this.applySearchDefaults()
   }
 

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/publish-dist.mjs",
+    "preview:states": "node scripts/build.mjs --check --states",
     "build:check": "node scripts/build.mjs --check",
     "changelog": "node scripts/changelog.mjs",
     "typecheck": "tsc --noEmit",

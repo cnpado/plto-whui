@@ -37,6 +37,8 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
   } catch (err) {
     if (!signal.aborted && !(err instanceof TypeError) && !(err instanceof DOMException && err.name === "TimeoutError")) throw err
     const cause = err instanceof TypeError && !signal.aborted ? "서버에 연결하지 못했습니다." : "서버 응답 시간이 초과됐습니다."
+    if (op === "sms.status") throw new Error(cause+" 문자 전송 결과를 다시 조회해 주세요.")
+    if (op === "sms.send") throw new Error(cause+" 중복 발송을 피하려면 최근 전송 결과의 요청 시각을 확인하세요.")
     if (op !== "list" && op !== "admin.status") throw new Error(cause + " 다시 실행하기 전에 처리 결과를 확인하세요.")
     const permission = await localNetworkPermission()
     if (permission === "denied") throw new Error("플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")

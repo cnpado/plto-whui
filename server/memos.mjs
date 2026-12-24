@@ -278,6 +278,32 @@ export function phoneLines(db,runtime,delay=5000) {
 // Beeper Desktop은 메모 서버 PC에서만 호출한다. 클라이언트에는 발신 계정 표시값만 전달한다.
 export function smsGateway(tokenFile,transport=fetch) {
   const recent=new Map()
+  // 조회 경로는 발신 시 Beeper가 돌려준 값만 사용한다. 본문과 원본 전화번호는 보관하지 않는다.
+  const receipts=new Map()
+  function remember(id,record) {
+    receipts.set(id,record)
+    setTimeout(()=>receipts.delete(id),1800000).unref()
+  }
+  async function status(req,actor,allowed) {
+    const owner=hash(actor+"\0"+mobile(req.phone))
+    const entry=req.receipt ? receipts.get(req.receipt) : [...receipts.values()].reverse().find(r=>r.owner===owner)
+    check(entry && entry.owner===owner,"최근 30분 내 이 번호로 보낸 문자의 조회 기록이 없습니다.")
+    const {chatID,accountID,messageID,at}=entry
+    if(!messageID) return {at,state:entry.state,reason:entry.reason}
+    const msg=await api("chats/"+encodeURIComponent(chatID)+"/messages/"+encodeURIComponent(messageID))
+    check(allowed() && msg.chatID===chatID && msg.accountID===accountID && msg.isSender!==false,
+      "전송한 문자와 조회 결과가 일치하지 않습니다.")
+    const result=msg.sendStatus
+    if(result?.status==="SUCCESS") {
+      const delivered=entry.peer && Array.isArray(result.deliveredToUsers) && result.deliveredToUsers.includes(entry.peer)
+      return {at,state:delivered?"delivered":"sent"}
+    }
+    if(result?.status==="FAIL_RETRIABLE" || result?.status==="FAIL_PERMANENT") {
+      const reason=typeof result.message==="string"?result.message.trim().slice(0,160):undefined
+      return {at,state:result.status==="FAIL_RETRIABLE"?"retryable":"failed",reason}
+    }
+    return {at,state:result?.status==="PENDING"?"pending":"unreported"}
+  }
   const mobile=value=>typeof value==="string" ? value.replace(/[ ()-]/g,"").replace(/^010/,"+8210") : ""
   async function api(path,body) {
     let token
@@ -289,6 +315,14 @@ export function smsGateway(tokenFile,transport=fetch) {
         headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
         body:body?JSON.stringify(body):undefined
       })
+      if(body && path.endsWith("/messages") && [400,401,403,404,409,413,422,429].includes(response.status)) {
+        const reason={
+          400:"문자 내용을 확인하세요.",401:"Beeper API 키를 확인하세요.",403:"Beeper 계정의 전송 권한을 확인하세요.",
+          404:"대화를 찾을 수 없습니다.",409:"대화 상태가 변경됐습니다.",413:"문자 내용이 너무 깁니다.",
+          422:"수신 번호와 문자 내용을 확인하세요.",429:"요청이 많습니다. 잠시 후 다시 시도하세요."
+        }[response.status]
+        throw Object.assign(new Error("전송 거부 (HTTP "+response.status+") · "+reason),{status:400,rejected:true})
+      }
       check(response.ok,[401,403].includes(response.status)?"서버의 Beeper 토큰과 권한을 확인하세요.":"Beeper에서 요청을 거부했습니다. 계정과 번호를 확인하세요.")
       return await response.json()
     } catch(err) {
@@ -306,14 +340,16 @@ export function smsGateway(tokenFile,transport=fetch) {
   }
   return async function handle(req,actor,allowed) {
     check(allowed(),"전화 담당자만 문자를 사용할 수 있습니다.")
+    if(req.op==="sms.status") return status(req,actor,allowed)
     if(req.op==="sms.accounts") return (await accounts()).map(({id,label})=>({id,label}))
     const phoneNumber=mobile(req.phone),text=field(req.text,1000)
     check(/^\+8210\d{8}$/.test(phoneNumber) && text,"010 휴대전화 번호와 문자 내용을 확인하세요.")
     const now=Date.now(),key=hash(phoneNumber+"\0"+text)
     for(const [id,until] of recent) if(until<=now) recent.delete(id)
-    check(!recent.has(key) && !recent.has(actor),"이미 요청한 문자이거나 전송 중입니다. Beeper에서 확인하세요.")
+    check(!recent.has(key) && !recent.has(actor),"이미 요청한 문자이거나 전송 중입니다. 같은 내용은 1분간 중복 전송할 수 없습니다.")
     recent.set(key,now+60000)
     recent.set(actor,now+3000)
+    const receipt=randomUUID()
     let submitted=false
     try {
       const sender=(await accounts()).find(a=>a.id===req.sender)
@@ -326,11 +362,22 @@ export function smsGateway(tokenFile,transport=fetch) {
         "상대 번호가 일치하는 1:1 대화를 확인할 수 없어 보내지 않았습니다.")
       check(allowed(),"전화 담당자 설정이 변경되었습니다.")
       submitted=true
+      const record={owner:hash(actor+"\0"+phoneNumber),at:Date.now(),chatID:chat.id,accountID,peer:peers[0].id,state:"pending"}
+      remember(receipt,record)
       const result=await api("chats/"+encodeURIComponent(chat.id)+"/messages",{text})
-      check(result.pendingMessageID && result.chatID===chat.id)
-      return {requested:true}
+      check(typeof result.pendingMessageID==="string" && result.pendingMessageID && result.chatID===chat.id)
+      record.messageID=result.pendingMessageID
+      return {requested:true,receipt}
     } catch(err) {
-      if(submitted) check(false,"접수 여부가 불확실합니다. 다시 보내기 전에 Beeper에서 확인하세요.")
+      if(submitted) {
+        const record=receipts.get(receipt)
+        record.state=err.rejected?"failed":"unknown"
+        if(err.rejected) {
+          record.reason=err.message
+          recent.delete(key)
+        }
+        check(false,record.reason || "접수 여부가 불확실합니다. 중복 전송에 주의하세요.")
+      }
       recent.delete(key)
       throw err
     }
@@ -644,7 +691,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       }
       return {version:releases?.version}
     }
-    if (op==="sms.accounts" || op==="sms.send") return sms(req,account,()=>phones.outlets(account).length>0)
+    if (op==="sms.accounts" || op==="sms.send" || op==="sms.status") return sms(req,account,()=>phones.outlets(account).length>0)
     if (op==="phone.lines") return phones.outlets(account)
     if (op==="phone.dial") return phones.dial(account,req)
     if (op==="phone.history") return phones.incoming(account,true)

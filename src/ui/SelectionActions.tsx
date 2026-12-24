@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/context-menu"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { actionNote, changesStatus, editLabel, KIND_LABEL, type SelectionKind } from "@/bridge/row-actions"
-import { gridNoun, hasSelectionActions, runAction, type ActionItem, type ActionModel } from "./action-model"
+import { gridNoun, hasSelectionActions, productSendAction, runAction, type ActionItem, type ActionModel } from "./action-model"
 
 const NEED_SELECTION = "행을 선택하면 쓸 수 있습니다."
 const OPTIONAL_HINT = "선택이 없을 때는 조건에 맞는 전체에 동작합니다."
@@ -69,6 +69,17 @@ function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
       {i.label}
       {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{i.badge}</span>}
     </DropdownMenuItem>
+  )
+}
+
+export function ProductSendButton({ model, count }: { model: ActionModel; count: number }) {
+  const item = productSendAction(model)
+  const el = item?.el
+  if (!item || !el) return null
+  return (
+    <Button variant="outline" size="sm" disabled={!count || offOf(item, count)} title={hintOf(item, count)} onClick={() => runAction(el)}>
+      {item.label}
+    </Button>
   )
 }
 

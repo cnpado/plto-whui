@@ -1,0 +1,80 @@
+import {createRoot} from "react-dom/client"
+import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
+import {installScrollbars} from "@/lib/overlay-scrollbars"
+import {TeamMemos} from "@/ui/TeamMemos"
+import {setMemoLauncher} from "@/ui/memo-launcher"
+import {grid,mode} from "./memo-fixture.js"
+
+const shadow=document.querySelector("main").attachShadow({mode:"open"})
+installScrollbars(shadow)
+bridgeShadowFocus(shadow)
+const style=document.createElement("style")
+style.textContent=document.querySelector("#production").textContent
+const root=document.createElement("div"),portal=document.createElement("div")
+shadow.append(style,root,portal)
+setMemoLauncher({open:true})
+createRoot(root).render(<PortalContainerContext.Provider value={portal}><TeamMemos grid={grid}/></PortalContainerContext.Provider>)
+
+// 화면 내부 상태를 주입하지 않고 실제 버튼과 입력 이벤트로 원하는 경로를 연다.
+function until(get) {
+  return new Promise(resolve=>{
+    const observer=new MutationObserver(check)
+    function check(){
+      const item=get()
+      if(!item || item.disabled)return
+      observer.disconnect()
+      resolve(item)
+    }
+    observer.observe(shadow,{childList:true,subtree:true,attributes:true,characterData:true})
+    check()
+  })
+}
+async function click(name) {
+  const button=await until(()=>{
+    const buttons=Array.from(shadow.querySelectorAll("button"))
+    return buttons.find(b=>b.getAttribute("aria-label")===name || b.textContent.trim()===name)
+      ?? buttons.find(b=>b.textContent.includes(name))
+  })
+  button.click()
+}
+async function input(selector,value) {
+  const el=await until(()=>shadow.querySelector(selector))
+  const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto,"value").set.call(el,value)
+  el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
+}
+async function open() {
+  if(["general","empty","loading","offline"].includes(mode))return
+  await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
+  if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
+  if(mode==="calls")return click("전화상담")
+  if(["history","consult","no-order"].includes(mode)) {
+    await click("최근 통화")
+    if(mode!=="history")await click("010-0000-0000")
+    return
+  }
+  if(["new","mention","auto"].includes(mode)){
+    await click("새 메모")
+    if(mode==="mention")await click("직원 멘션")
+    if(mode==="auto"){
+      await input('input[placeholder="연락처"]',"01000000000")
+      for(let i=0;i<2;i++)(await until(()=>shadow.querySelectorAll('[role=checkbox]')[i])).click()
+    }
+    return
+  }
+  if(["order","orders","products","product"].includes(mode)){
+    const order=mode.startsWith("order")
+    await click(order?"주문":"상품")
+    if(mode==="order"||mode==="product")await click(order?"배송 전 포장":"실버 옵션")
+    return
+  }
+  if(mode==="completed")await click("완료됨 1")
+  await click(mode==="completed"?"김가람":mode==="pinned"?"출고 마감 안내":"출고 전에 재고")
+  if(mode==="settings")await click("접수 설정")
+  if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")
+  if(["link","match","mismatch"].includes(mode)){
+    await click("주문 연결")
+    if(mode!=="link")await click(mode==="match"?"DEMO-1000":"DEMO-1001")
+  }
+}
+void open()

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>문자 작성 · PLTO 상태별 미리보기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#1c2028;font:14px/20px "Asta Sans Variable","Malgun Gothic",sans-serif}
+main{max-width:1584px;margin:auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:24px;line-height:32px;letter-spacing:-.04em}
+p{color:#555f71;margin-top:8px}
+small{display:block;color:#54647a;font-weight:600;font-size:12px;line-height:16px;letter-spacing:.08em;margin-bottom:8px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin:16px 0}
+button{cursor:pointer;border:0;border-radius:8px;color:#515968;background:transparent;font:inherit;padding:8px 12px}
+button:hover{background:#e7eaf0}
+button[aria-pressed=true]{background:#20242b;color:white}
+button:focus-visible{outline:2px solid #365fc4;outline-offset:4px}
+section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(348px,100%),1fr));gap:12px}
+article{background:#fafbfc;border:1px solid #dfe2e8;border-radius:12px;overflow:hidden}
+article header{background:#fff;padding:8px 12px 8px 16px;border-bottom:1px solid #eceef2;gap:4px}
+h2{font-size:14px;line-height:20px;font-weight:600}
+h2 span{color:#737e90;font-size:12px;margin-right:12px;font-variant-numeric:tabular-nums}
+article button{font-size:12px;padding:4px 8px}
+iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
+@media(max-width:520px){main{padding:12px}}
+</style>
+<main>
+<header><div><small>PLTO　/　상태별 미리보기</small><h1>문자 작성과 전송 결과</h1>
+<p>가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.</p></div></header>
+<nav aria-label="상태 필터"></nav>
+<section aria-label="문자 작성 상태"></section>
+</main>
+<script>
+const {states,css,globalCss,frame,memo}=/*PREVIEW_DATA*/
+const fonts=document.createElement("style")
+fonts.textContent=globalCss
+document.head.append(fonts)
+const nav=document.querySelector("nav"), grid=document.querySelector("section")
+// 각 카드가 하나의 문서를 공유하고 URL의 해시로만 응답을 구분한다.
+const documentUrl=URL.createObjectURL(new Blob([
+  '<!doctype html><html lang="ko"><meta charset="utf-8"><style>',globalCss,
+  'body{margin:0;background:#fafbfc}main{max-width:320px;margin:12px auto}</style>',
+  '<style type="text/plain" id="production">',css,'</style><body><main></main><script>',
+  frame.replaceAll("</script","<\\/script"),"<\/script></body></html>"
+],{type:"text/html;charset=utf-8"}))
+window.addEventListener("message",event=>{
+  if(event.data?.type!=="preview-size" || !Number.isFinite(event.data.height)) return
+  const view=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)
+  if(view) view.style.height=Math.min(560,Math.max(128,event.data.height))+"px"
+})
+function render(category) {
+  grid.querySelectorAll("article").forEach(card=>{
+    card.hidden=category!=="전체" && category!==card.dataset.group
+    if(!card.hidden && !card.querySelector("iframe")) card.querySelector("button").click()
+  })
+  for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.category===category))
+  if(grid.children.length)return
+  states.forEach(([group,title,id],index)=>{
+
+    const card=document.createElement("article")
+    card.dataset.group=group
+    card.hidden=category!=="전체" && category!==group
+    card.innerHTML='<header><h2><span></span></h2><button type="button">초기화</button></header>'
+    card.querySelector("span").textContent=String(index+1).padStart(2,"0")
+    card.querySelector("h2").append(title)
+    const reset=card.querySelector("button")
+    reset.setAttribute("aria-label",title+" 초기화")
+    reset.onclick=()=>{
+      card.querySelector("iframe")?.remove()
+      const view=document.createElement("iframe")
+      view.title=title
+      view.style.height=memo?"704px":(group==="오류"?520:416)+"px"
+      view.setAttribute("sandbox","allow-scripts")
+      view.src=documentUrl+"#"+id
+      view.loading="lazy"
+      card.append(view)
+    }
+    grid.append(card)
+    if(!card.hidden) reset.onclick()
+  })
+}
+const groups=new Map(memo?[["all","전체"],["list","목록"],["compose","작성"],["detail","상세"],["link","주문 연결"],["phone","전화"],["other","기타"]]:[["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
+for(const [key,group] of groups) {
+  const button=document.createElement("button")
+  button.dataset.category=group
+  button.textContent=group+"　"+states.filter(s=>group==="전체"||s[0]===group).length
+  button.onclick=()=>{location.hash=key}
+  nav.append(button)
+}
+const applyFilter=()=>render(groups.get(location.hash.slice(1))??"전체")
+window.addEventListener("hashchange",applyFilter)
+applyFilter()
+</script>
+</html>

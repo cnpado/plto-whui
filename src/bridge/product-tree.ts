@@ -14,7 +14,7 @@ const productId = (r: ErpRow) => String(r.entity.sale_no ?? "").trim()
 const master = (r: ErpRow) => r.entity.shop_cd === "Z000"
 
 // 현재 페이지에서 상위 행이 하나로 확정된 상품만 묶는다. 원본 행과 선택 상태는 변경하지 않는다.
-export function productTree(rows: ErpRow[], word: string, field: string, exact: boolean) {
+function productGroups(rows: ErpRow[]) {
   const buckets = new Map<string, ErpRow[]>()
   for (const row of rows) {
     const id = productId(row)
@@ -22,6 +22,25 @@ export function productTree(rows: ErpRow[], word: string, field: string, exact: 
     if (!buckets.has(id)) buckets.set(id, [])
     buckets.get(id)!.push(row)
   }
+  for (const [id, group] of buckets) {
+    if (group.filter(master).length !== 1) buckets.delete(id)
+  }
+  return buckets
+}
+
+export function productSelection(rows: ErpRow[], targets: ErpRow[]) {
+  const groups = productGroups(rows)
+  const result = new Set(targets)
+  for (const row of targets) {
+    if (!master(row)) continue
+    const group = groups.get(productId(row))
+    if (group?.includes(row)) for (const child of group) result.add(child)
+  }
+  return [...result]
+}
+
+export function productTree(rows: ErpRow[], word: string, field: string, exact: boolean) {
+  const buckets = productGroups(rows)
   const needle = word.toLowerCase()
   const fields = !field || field === "all"
     ? ["shop_sale_name", "shop_sale_no", "c_sale_cd", "sale_no", "sku_cd", "brand", "model_name", "prod_name"]
@@ -42,9 +61,8 @@ export function productTree(rows: ErpRow[], word: string, field: string, exact: 
     if (shaded) alternate.add(row.uid)
     const id = productId(row)
     const group = buckets.get(id)
-    const heads = group?.filter(master)
-    if (!group || heads?.length !== 1) {
-      buckets.delete(id)
+    const head = group?.find(master)
+    if (!group || !head) {
       ordered.push(row)
       continue
     }
@@ -60,9 +78,9 @@ export function productTree(rows: ErpRow[], word: string, field: string, exact: 
     const common = { id, count: children.length, selected: 0, summary, alternate: ids.length % 2 === 1,
       attention: [...counts.keys()].some(s => /오류|실패|품절|대기/.test(s)) }
     if (children.length) ids.push(id)
-    branches.set(heads[0].uid, { ...common, head: true, last: false, get selected() { return children.filter(r => r.isSelected).length } })
+    branches.set(head.uid, { ...common, head: true, last: false, get selected() { return children.filter(r => r.isSelected).length } })
     children.forEach((child,i) => branches.set(child.uid, { ...common, head: false, last: i === children.length - 1 }))
-    ordered.push(heads[0], ...children)
+    ordered.push(head, ...children)
   }
   return { ids, branches, ordered, alternate }
 }
