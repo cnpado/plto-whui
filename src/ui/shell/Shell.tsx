@@ -36,6 +36,7 @@ import {
 } from "lucide-react"
 
 import { WorkTabs, PinButton, useTabs } from "./WorkTabs"
+import { TabNotice } from "./TabNotice"
 import { SystemSettings, useAdmin } from "../SystemSettings"
 import { dispatchId, dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "../dispatch-mode"
 import logoUrl from "@/assets/playauto-logo.svg"
@@ -172,7 +173,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       {reasonPrompt}
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
-      {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-(--z-notice) -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
+      {tabs.notice && <TabNotice text={tabs.notice} />}
       <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"

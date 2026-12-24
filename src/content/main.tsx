@@ -27,6 +27,7 @@ import appCss from "virtual:app-css"
 import { setupShipments } from "@/ui/Shipments"
 import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
+import { orderListStates, orderNavigation } from "@/bridge/order-navigation"
 import { OrderTable } from "@/ui/OrderTable"
 import { ProductSheet } from "@/ui/ProductSheet"
 import { ServiceSheet } from "@/ui/ServiceSheet"
@@ -82,13 +83,7 @@ const SCREEN_STATUS: Record<string, string> = {
 const FRAME_STATES = new Set([
   "main.work",
   ...PRODUCT_STATES,
-  "main.order_shipment_payment_list",
-  "main.order_shipment_order_list",
-  "main.order_shipment_unstoring_list",
-  "main.order_shipment_delivery_list",
-  "main.order_shipment_fulfillment_order_list",
-  "main.order_shipment_integrated_list",
-  "main.order_shipment_claim_list",
+  ...orderListStates,
   "main.order_customer_inquiry_list",
 ])
 const FRAME_ID = "whui-frame"
@@ -832,17 +827,27 @@ let stateHooked = false
 let switchingFrame = 0
 function hookStateEvents() {
   if (stateHooked) return
-  stateHooked = onStateChange((phase, to) => {
+  stateHooked = onStateChange((phase, to, status) => {
     // 플토가 메뉴 한 번에 같은 상태의 시작 이벤트를 연속으로 보낸다.
     // 같은 전환의 미리보기 캡처·레이아웃 측정과 시작 시각 초기화를 반복하지 않는다.
     if (phase === "start" && to && pendingTarget === to) return
+    const failed = phase === "error" || phase === "missing" || phase === "cancel"
+    // 뒤늦게 도착한 실패가 사용자가 새로 연 화면의 전환을 끝내지 않도록 한다.
+    if (failed && pendingTarget && to && pendingTarget !== to) return
+    orderNavigation.change(phase, to, status, diag)
     if (phase === "start") frame?.grid?.resumeBackgroundRows()
-    const arrived = phase === "end" ? currentState() : null
-    if (arrived) screenTiming.arrived(arrived.name)
+    const arrived = phase !== "start" ? currentState() : null
+    if (failed) {
+      screenTiming.arrived("")
+      if (phase === "cancel") diag(`화면 전환 취소 ${to}`)
+      else diag(`화면 전환 실패 ${to} · ${phase === "missing" ? "경로 없음" : "상태 " + (status ?? "미상")}`)
+    } else if (arrived) screenTiming.arrived(arrived.name)
     else screenTiming.start(to)
     if ((arrived?.name ?? to) !== dispatchSource) setDispatchAccount(null)
-    diag(arrived ? `화면 전환 끝 ${arrived.name}` : `화면 전환 시작 ${to}`)
-    if (arrived) noteScreen(arrived)
+    if (!failed) {
+      diag(arrived ? `화면 전환 끝 ${arrived.name}` : `화면 전환 시작 ${to}`)
+      if (arrived) noteScreen(arrived)
+    }
     try {
       if (phase === "start") {
         if (openErpTab(to)) previews.stop()
@@ -850,7 +855,7 @@ function hookStateEvents() {
           const view = activeView()
           previews.start(view?.getAttribute("ui-view") ?? "", to, () => stateTitle(to) || "목록", view)
         }
-      } else if (pendingTarget && pendingTarget !== arrived?.name) previews.stop()
+      } else if (failed || pendingTarget && pendingTarget !== arrived?.name) previews.stop()
     } catch {
       previews.clear()
     }
@@ -865,7 +870,7 @@ function hookStateEvents() {
       if (!pendingTarget) return
       try { evaluateFrame() } catch { /* 다음 평가에서 다시 본다 */ }
     }) : 0
-    scheduleEvaluate(phase === "end")
+    scheduleEvaluate(phase !== "start")
   })
 }
 
