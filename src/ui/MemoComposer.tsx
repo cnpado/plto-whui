@@ -31,13 +31,24 @@ export function mentionText(text:string,feed:Feed,overlay=false) {
   return start ? [...parts,text.slice(start)] : text
 }
 
-export function MemoComposer({feed,text,type,busy,save,personal=false,below,actions}:{
-  personal?:boolean; below?:ReactNode; actions?:ReactNode
+const invalidMention = (text:string, personal:boolean) => personal && /(?:^|\s)@[가-힣\w.-]+/u.test(text)
+
+export function MemoSubmit({text,busy,save,personal=false,children}:{
+  text:string; busy:boolean; save:()=>void; personal?:boolean; children?:ReactNode
+}) {
+  return <div className="flex items-center gap-1">
+    {children}
+    <Button className="ml-auto" disabled={busy || invalidMention(text,personal) || !text.trim()} onClick={save}>메모 등록</Button>
+  </div>
+}
+
+export function MemoComposer({feed,text,type,busy,save,personal=false,below,externalSubmit=false}:{
+  personal?:boolean; below?:ReactNode; externalSubmit?:boolean
   feed:Feed; text:string; type:(next:string)=>void; busy:boolean; save:()=>void
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const mirror = useRef<HTMLDivElement>(null)
-  const invalid = personal && /(?:^|\s)@[가-힣\w.-]+/u.test(text)
+  const invalid = invalidMention(text,personal)
   const listId = useId()
   const active = useRef<HTMLButtonElement>(null)
   const dismissed = useRef(-1)
@@ -119,9 +130,6 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,acti
     </div>
     {below}
     {invalid && <p role="alert" className="text-label text-destructive">비공개 메모에서 @멘션을 지워 주세요.</p>}
-    <div className="flex items-center gap-1">
-      {actions}
-      <Button className="ml-auto" disabled={busy || invalid || !text.trim()} onClick={save}>메모 등록</Button>
-    </div>
+    {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save}/>}
   </div>
 }

@@ -2,7 +2,7 @@ import { MemoFooter, MemoHeader, MemoSheet } from "./MemoSheet"
 import { PhoneDesk } from "./PhoneDesk"
 import { PhoneLink,usePhoneSession } from "./ContactActions"
 import { useDeployment } from "./useDeployment"
-import { MemoComposer, mentionText } from "./MemoComposer"
+import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, Pin, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
@@ -469,7 +469,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   </div>
   const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
     personal={privateMemo} below={screen==="new" && autoSetting}
-    actions={screen==="new" && <>
+    externalSubmit={screen==="new"} save={()=>save(screen === "new" ? "create" : "reply")}/>
+  const newFooter = screen==="new" && feed && <MemoFooter>
+    <MemoSubmit text={text} personal={personal} busy={busy} save={()=>save("create")}>
       <Button variant="ghost" size="icon" aria-label="비공개" aria-pressed={personal} disabled={busy || !feed.privateNotes}
         title={!feed.privateNotes ? "비공개 메모는 서버 업데이트 후 사용할 수 있습니다" : personal ? "나만 보기 · 누르면 전 직원 공개" : "전 직원 공개 · 누르면 나만 보기"}
         onClick={()=>{setPersonal(!personal);edit({...form,auto:false})}}>
@@ -479,8 +481,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         title={important ? "상단 고정 해제" : "완료할 때까지 상단 고정"} onClick={()=>markImportant(!important)}>
         <Pin className={important ? "fill-current" : undefined}/>
       </Button>
-    </>}
-    save={()=>save(screen === "new" ? "create" : "reply")}/>
+    </MemoSubmit>
+  </MemoFooter>
   const [history,setHistory]=useState(false)
   const alerts=feed?.phoneAssigned && (feed.consultation ? <PhoneDesk session={session} feed={feed} history={history} setHistory={setHistory}
     hideMemo={()=>show(false)} refresh={()=>{refresh(n=>n+1);refreshLog(n=>n+1)}}/> : <PhoneAlerts session={session} write={()=>{
@@ -593,13 +595,15 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           const open = thread.filter(l => l.status !== "완료").length
           const facts:[string,string|undefined][] = [["주문번호",selectedLog.number],["관리번호",selectedLog.uniq],["쇼핑몰",selectedLog.shop],["상품",selectedLog.product]]
           return <>
-            <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel space-y-3 rounded-lg p-3", thread.some(pinnedIn) ? "bg-danger-bg" : "bg-background")}>
+            <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel space-y-3 rounded-lg p-3", thread.some(pinnedIn) ? "memo-pinned bg-danger-bg" : "bg-background")}>
               <div className="flex min-h-6 flex-wrap items-center gap-2">
                 {thread.some(pinnedIn) && <MemoBadge level="pinned">중요</MemoBadge>}
                 {selectedLog.kind === "주문" && <OrderStatus status={statusFor(selectedLog.uniq)}/>}
                 <span className="ml-auto text-caption text-muted-foreground">메모 {thread.length}{open > 0 && " · 진행 중 " + open}</span>
               </div>
-              {destination ? <ListButton className="face-card flex w-full items-start rounded-md bg-background p-2 whitespace-normal hover:bg-field focus-visible:bg-field"
+              {destination ? <ListButton className={cn("flex w-full items-start rounded-md p-2 whitespace-normal", thread.some(pinnedIn)
+                ? "hover:bg-danger-bg-hover focus-visible:bg-danger-bg-hover"
+                : "face-card bg-background hover:bg-field focus-visible:bg-field")}
                 title={destinationLabel(destination)} disabled={busy} onClick={() => navigate(destination)}>
                 <span className="min-w-0 flex-1"><Facts rows={facts}/></span>
                 <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">{selectedLog.kind} 보기<ChevronRight className="size-4"/></span>
@@ -616,7 +620,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 const goal = l.target
                 const markable = !!goal && !l.receipt && canMark(memoFlags, ref)
                 return <article key={l.id} data-memo={l.id} className={cn("-mx-2 space-y-2 rounded-md p-2",
-                  isPinned ? "bg-danger-bg" : l.id === selectedLog.id && "bg-row-selected")}>
+                  isPinned ? "memo-pinned bg-danger-bg" : l.id === selectedLog.id && "memo-selected bg-row-selected")}>
                   <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
                     heading={<>
                       <Author name={l.by || "작성자 미상"} at={l.time}/>
@@ -659,7 +663,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {screen === "new" ? composer : <>{autoSetting}<Button disabled={busy} onClick={() => save("settings")}>저장</Button></>}
         </> : note && screen === "detail" ? <>
           {consultationReceipt(note) && <p role="status" className="flex items-center gap-2 rounded-md bg-muted p-3 text-table"><Link2 className="size-4"/>전화상담이 주문 메모로 접수되었습니다.</p>}
-          <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned ? "bg-danger-bg" : "bg-background")}>
+          <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned ? "memo-pinned bg-danger-bg" : "bg-background")}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               {note.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               {notePinned && <MemoBadge level="pinned">중요</MemoBadge>}
@@ -668,12 +672,16 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 : note.pending ? <MemoBadge level="open">접수 확인 필요</MemoBadge>
                 : note.auto ? <MemoBadge level="open">자동 접수 대기</MemoBadge>
                 : <MemoBadge level="open">진행 중</MemoBadge>}
-              {!target && !note.auto && feed.completionActions && <span className="ml-auto">
+              <div className="ml-auto flex items-center gap-1">
+                {matches(note,feed.me) && <Button variant="ghost" className="font-normal text-muted-foreground hover:text-foreground"
+                  disabled={busy} size="xs" onClick={() => save("seen")}>확인 처리</Button>}
+                {!target && !note.auto && feed.completionActions &&
                 <ConfirmComplete important={notePinned} busy={busy} onConfirm={() => save(note.completed ? "reopen" : "complete")}>
                   <Button size="xs" variant={note.completed ? "outline" : "default"} disabled={busy || !!text}>
                     {!note.completed && <Check/>}{note.completed ? "완료 취소" : "완료 처리"}
                   </Button>
-                </ConfirmComplete></span>}
+                </ConfirmComplete>}
+              </div>
             </div>
             <Facts rows={[
               ["연락처",note.phone?<PhoneLink value={note.phone}/>:"없음"],
@@ -747,6 +755,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </>}
         </>}
       </div>
+      {newFooter}
       {screen === "list" && <MemoFooter>
         <div className="flex h-8 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
@@ -755,11 +764,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {tab !== "상품" && tab !== "전화상담" && <Button disabled={!feed || !!offline} onClick={() => go("new")}><Plus/>새 메모</Button>}
         </div>
       </MemoFooter>}
-      {screen === "detail" && note && feed && (matches(note,feed.me) || (!note.completed && !target)) &&
-        <MemoFooter>
-          {matches(note,feed.me) && <Button className="w-full" disabled={busy} size="sm" onClick={() => save("seen")}><Check/>확인했습니다</Button>}
-          {!note.completed && !target && composer}
-        </MemoFooter>}
+      {screen === "detail" && note && feed && !note.completed && !target &&
+        <MemoFooter>{composer}</MemoFooter>}
     </MemoSheet>
   </>
 }

@@ -322,6 +322,9 @@
 
 /* 면 위의 면. 회색 면(face-panel) 안에서는 버튼·입력칸 면이 묻히지 않게 한 단계 짙게, 그 위의 흰 카드(face-card)에서는 원래 값으로 되돌린다. */
 @layer components {
+  /* 메모 위의 보조 버튼은 바탕을 비추고 호버 시 카드 색을 한 단계 진하게 한다. */
+  .memo-pinned [data-slot="button"] { --field: transparent; --field-hover: var(--danger-bg-hover); --accent: var(--danger-bg-hover); }
+  .memo-selected [data-slot="button"] { --field: transparent; --field-hover: var(--row-selected-hover); --accent: var(--row-selected-hover); }
   .face-panel { --background: var(--panel); --muted: var(--panel-field); --accent: var(--panel-field); --field: var(--panel-field); --field-hover: var(--panel-field-hover); }
   .face-card { --background: var(--card); --muted: var(--secondary); --accent: var(--secondary); --field: var(--secondary); --field-hover: var(--border); }
 }
