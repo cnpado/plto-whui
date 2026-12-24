@@ -721,10 +721,16 @@ function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport
     getScrollElement: () => body.current?.closest<HTMLElement>('[role="grid"]') ?? null,
     estimateSize: i => heights[i].height,
     paddingStart: GROUP_GAP,
-    overscan: 12,
+    overscan: 6,
   })
   useLayoutEffect(() => { virtualizerRef.current = virtualizer }, [virtualizer, virtualizerRef])
-  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, heights])
+  const measured = useRef(heights)
+  useLayoutEffect(() => {
+    // 처음 그릴 때는 estimateSize가 이미 같은 높이를 쓴다.
+    if (measured.current === heights) return
+    measured.current = heights
+    virtualizer.measure()
+  }, [virtualizer, heights])
   const items = virtualizer.getVirtualItems()
   useLayoutEffect(() => { onRendered(items.length > 0) })
   const padTop = items.length ? items[0].start : 0
@@ -778,7 +784,7 @@ export function OrderTable({
   onOpenDetail?: () => void
 }) {
   const storeVersion = useSyncExternalStore(store.subscribe, store.getVersion)
-  const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
+  const version = useSyncExternalStore(grid.subscribe, grid instanceof DispatchGrid ? grid.getVersion : grid.getTableVersion)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const snap = useMemo(() => grid.snapshot(), [grid, version])
 

@@ -5,6 +5,7 @@ export class ScreenTiming {
   private started = 0
   private grid?: WeakRef<object>
   private rendered = false
+  private ready = false
 
   constructor(private log: (message: string) => void, private now = () => performance.now()) {}
 
@@ -13,6 +14,7 @@ export class ScreenTiming {
     this.started = this.now()
     this.grid = undefined
     this.rendered = false
+    this.ready = false
   }
 
   private mark(label: string) {
@@ -30,7 +32,18 @@ export class ScreenTiming {
   bind(state: string, grid: object, reused = false) {
     if (!state || this.state !== state || this.rendered || this.grid?.deref() === grid) return
     this.grid = new WeakRef(grid)
+    this.ready = false
     this.mark(reused ? "기존 표 연결" : "새 표 연결")
+  }
+
+  query(grid: object, message: string) {
+    if (this.grid?.deref() === grid) this.mark(message)
+  }
+
+  rows(grid: object) {
+    if (this.ready || this.grid?.deref() !== grid) return
+    this.ready = true
+    this.mark("ERP 행 준비")
   }
 
   result(grid: object, empty: boolean) {

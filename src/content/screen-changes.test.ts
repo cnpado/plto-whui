@@ -19,6 +19,7 @@ test("연결된 원본 표 안쪽 변화는 건너뛰고 새 탭·표 교체·�
     const rows = change('[data-whui-grid="hidden"] > .ui-grid', ".ui-grid-row")
     assert.equal(screenChanges([rows]), null)
     assert.deepEqual(screenChanges([rows, change("", ".ui-grid")]), { attach: true, syncTables: false })
+    assert.deepEqual(screenChanges([change("", ".ui-grid-header-cell")]), { attach: true, syncTables: false })
     assert.deepEqual(screenChanges([change("", "", "ui-view")]), { attach: true, syncTables: false })
     assert.deepEqual(screenChanges([change("", "left-content"), change("", ".modal")]), { attach: true, syncTables: true })
     assert.deepEqual(screenChanges([change(".modal", "tr")]), { attach: false, syncTables: true })

@@ -380,13 +380,14 @@ function classify(grid: ErpGrid, wrapper: HTMLElement) {
   // 주문 화면(main.order_…)이면서 배송 주문 열이 있는 표만. 정산 주문관리처럼 열이 비슷한 다른 화면은 빼고 표만 둔다.
   grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
   grid.screenStatus = grid.isOrderList ? (SCREEN_STATUS[state] ?? null) : null
-  grid.useDefaultOrderSort()
+  screenTiming.bind(state, grid.gridEl)
+  grid.useDefaultOrderSort(message => screenTiming.query(grid.gridEl, message))
+  grid.onFirstRows(() => screenTiming.rows(grid.gridEl))
 }
 
 function mount(wrapper: HTMLElement, grid: ErpGrid) {
   ensureGlobalStyle()
   classify(grid, wrapper)
-  screenTiming.bind(wrapper.closest("[ui-view]")?.getAttribute("ui-view") ?? "", grid.gridEl)
   const host = document.createElement("div")
   host.className = HOST_CLASS
   wrapper.parentElement!.insertBefore(host, wrapper)
@@ -919,6 +920,8 @@ function evaluateFrame(visible?: HTMLElement | null) {
         parked.delete(target)
         saved.grid.refreshVersion()
         screenTiming.bind(target, saved.grid.gridEl, true)
+        const restored = saved.grid
+        restored.onFirstRows(() => screenTiming.rows(restored.gridEl))
         f = { ...f, grid: saved.grid, gridKey: saved.gridKey, wrapper: w }
         diag(`틀: 표 재사용 ${target}`)
       } else discard(target)
@@ -928,7 +931,6 @@ function evaluateFrame(visible?: HTMLElement | null) {
       if (r.ok) {
         diag(`틀: 표 붙임 ${target}`)
         classify(r.grid, w)
-        screenTiming.bind(target, r.grid.gridEl)
         f = { ...f, grid: r.grid, wrapper: w, gridKey: ++keySeq }
       }
     }
@@ -1249,6 +1251,18 @@ function scheduleEvaluate(now = false, retry = false) {
   }, delay)
 }
 
+// ERP가 다음 타이머에서 첫 요청을 보낼 수 있다. 새 주문 표는 전체 화면 검사 타이머를
+// 기다리지 않고 연결해 첫 요청에 기본 정렬과 기간을 넣는다.
+function tryFirstOrderGrid() {
+  if (!frameEnabled()) return
+  const target = pendingTarget ?? currentState().name
+  if (!target.startsWith("main.order_shipment_") || !FRAME_STATES.has(target) || parked.has(target)) return
+  if (frame?.state === target && frame.grid?.gridEl.isConnected) return
+  // 표가 아직 없으면 activeView의 레이아웃 측정도 하지 않는다.
+  const view = document.querySelector<HTMLElement>(`[ui-view="${target}"]:not(.ng-hide)`)
+  if (view?.querySelector("[id] > .ui-grid") && view === activeView()) evaluateFrame(view)
+}
+
 if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui) {
   ;(window as unknown as { __whui?: boolean }).__whui = true
   setupShipments(appCss)
@@ -1261,6 +1275,11 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
         cloakNewViews()
       } catch {
         uncloakAll()
+      }
+      try {
+        tryFirstOrderGrid()
+      } catch (e) {
+        diag(`첫 조회 연결 재시도 ${String(e)}`)
       }
     }
     // 이 콜백은 그리기 전에 돈다. 표는 여기서 바로 맞춰 원본 모양이 먼저 보이지 않게 한다.

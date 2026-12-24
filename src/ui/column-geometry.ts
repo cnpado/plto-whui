@@ -1,8 +1,9 @@
 export type DropHint = {key:string; side:"before"|"after"}
 
-// 한 구간을 지나는 동안 같은 열을 유지한다. 양쪽에 한 구간씩 더 그려 빠른 이동에 대비한다.
+// 가장 가까운 구간에 맞추면 실제 위치와의 차이는 반 구간 이하다.
+// 양쪽 한 구간만 더 그려도 빠른 이동을 위한 여유가 남는다.
 const STEP = 320
-export const columnOrigin = (left: number) => Math.floor(Math.max(0, left) / STEP) * STEP
+export const columnOrigin = (left: number) => Math.round(Math.max(0, left) / STEP) * STEP
 
 export function bodyColumns<T extends { id: string; width: number; pinned: boolean }>(
   columns: T[], origin: number, viewport: number, keep?: string,
@@ -14,7 +15,7 @@ export function bodyColumns<T extends { id: string; width: number; pinned: boole
     const right = x + column.width
     if (column.pinned) fixed += column.width
     if (column.pinned || column.id === keep || viewport <= 0 ||
-        (right > origin + fixed - STEP && x < origin + viewport + 2 * STEP)) {
+        (right > origin + fixed - STEP && x < origin + viewport + STEP)) {
       cells.push({ column, index })
     } else {
       const last = cells.at(-1)

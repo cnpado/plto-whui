@@ -1,6 +1,7 @@
 // 이미 연결된 원본 표의 행·셀은 ErpGrid가 구독한다. 표 자체의 교체는 부모에서 관찰된다.
 const hiddenGrid = '[data-whui-grid="hidden"] > .ui-grid'
-const structure = '[ui-view], left-content, .ui-grid, .a-sidebar-ul'
+// ui-grid 컨트롤러가 생긴 다음 갱신에서 열이 준비되는 경우도 첫 조회 전에 잡는다.
+const structure = '[ui-view], left-content, .ui-grid, .ui-grid-header-cell, .a-sidebar-ul'
 const tables = 'table, .modal'
 
 export function screenChanges(records: MutationRecord[]) {

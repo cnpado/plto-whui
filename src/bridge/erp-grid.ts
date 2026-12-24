@@ -233,6 +233,7 @@ const clocks = new WeakMap<object, ResultClock>()
 export class ErpGrid {
   private readonly clock: ResultClock
   private stopClock?: () => void
+  private firstRows?: () => void
 
   get refreshedAt() {
     return this.clock.at
@@ -312,9 +313,21 @@ export class ErpGrid {
     // 탭이 숨겨진 사이 끝나는 조회도 기록한다. 로딩 해제만으로는 갱신 처리하지 않는다.
     const observe = () => {
       this.clock.observe(grid.options.data, !!grid.appScope.gridDataLoading)
+      if (this.firstRows) this.checkRows()
     }
     observe()
     this.stopClock = grid.appScope.$watch(observe)
+  }
+
+  onFirstRows(callback: () => void) {
+    this.firstRows = callback
+    this.checkRows()
+  }
+
+  private checkRows() {
+    if (this.grid.appScope.gridDataLoading || !this.grid.rows?.length) return
+    this.firstRows?.()
+    this.firstRows = undefined
   }
 
   /** ERP 열 field 목록(화면 성격 판단용). */
@@ -380,6 +393,11 @@ export class ErpGrid {
 
   getVersion = (): number => this.version
 
+  // 첫 응답 전 빈 표는 Angular의 다른 초기화 작업마다 다시 그리지 않는다.
+  // 행이 생기거나 빈 응답이 확정되는 즉시 최신 열·선택·페이지를 함께 읽는다.
+  getTableVersion = (): number =>
+    this.grid.appScope.gridDataLoading && !this.grid.rows?.length ? -1 : this.version
+
   /** 같은 DOM 자리에 ERP가 컨트롤러만 교체한 경우도 이전 표를 재사용하지 않는다. */
   stillAttached(): boolean {
     const ng = (window as Any).angular
@@ -406,6 +424,7 @@ export class ErpGrid {
   }
 
   detach() {
+    this.firstRows = undefined
     this.stopClock?.()
     this.releaseOrderSort?.()
     this.releaseOrderSort = null
@@ -1178,7 +1197,7 @@ export class ErpGrid {
     return this.grid.columns.find((c: Any) => !c.isRowHeader && (c.field ?? c.name) === key)
   }
 
-  useDefaultOrderSort() {
+  useDefaultOrderSort(report?: (message: string) => void) {
     if (!this.isOrderList || this.releaseOrderSort || typeof this.grid.getColumnSorting !== "function") return
 
     const scope = this.grid.appScope
@@ -1216,8 +1235,11 @@ export class ErpGrid {
     // 물류배송 등 일부 화면은 보낸 조건을 국내/해외로 나누지 않고 pageData에 바로 둔다.
     const pageData = scope.$parent?.pageData
     const sentQuery = this.orderQuery ?? (pageData && "orderby" in pageData ? pageData : undefined)
-    let beforeFirst = scope.gridDataLoading === true && !sentQuery
-    const reloadNow = !beforeFirst && (!isDefault(getSorted()) || !isDefaultOrderSort(sentQuery?.orderby))
+    // 일부 화면은 요청을 만들기 전에 국내·해외 각각에 빈 객체를 먼저 배정한다.
+    let beforeFirst = scope.gridDataLoading === true && (!sentQuery || !Object.keys(sentQuery).length)
+    // 저장된 열 표시가 서버에 보낸 정렬과 다를 수 있다. 같은 요청을 다시 보내지 않고 표시만 맞춘다.
+    const reloadNow = !beforeFirst && !isDefaultOrderSort(sentQuery?.orderby)
+    if (!beforeFirst && !reloadNow) setDefault()
     // 이미 나간 조회를 기본 정렬로 다시 할 때도 그 조회에 기간을 함께 넣어 머리말이 또 조회하지 않게 한다.
     const first = beforeFirst || reloadNow ? awaitOrderQuery(this.wrapper.closest("[ui-view]"), scope.$root) : null
 
@@ -1226,6 +1248,7 @@ export class ErpGrid {
         beforeFirst = false
         setDefault()
         first?.sending()
+        report?.("첫 조회에 기본 조건 적용")
       }
       // ERP의 sortChanged가 다중 정렬에 쓰는 형식이다. 페이지 이동도 같은 서버 정렬을 사용한다.
       if (!isDefault(getSorted())) return requestWillAction.call(this, data)
@@ -1242,6 +1265,9 @@ export class ErpGrid {
       if (loading) return
       offLoading?.()
       if (!beforeFirst) return
+      beforeFirst = false
+      first?.sending()
+      report?.("첫 조회 완료 후 기본 조건 재조회")
       methods.reloadData(undefined, true, true)
     }) as () => void : undefined
     this.releaseOrderSort = () => {
@@ -1252,6 +1278,7 @@ export class ErpGrid {
       if (request.requestWillAction === applyRequestSort) request.requestWillAction = requestWillAction
     }
     if (reloadNow) {
+      report?.("기본 정렬 재조회")
       first?.sending()
       this.apply(() => methods.reloadData(undefined, true, true))
     }
