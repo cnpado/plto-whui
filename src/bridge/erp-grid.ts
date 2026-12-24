@@ -1193,8 +1193,11 @@ export class ErpGrid {
     }
 
     // ERP는 저장된 표 상태를 되돌린 뒤 첫 조회를 보낸다. 그 전에 붙었으면 그 조회에 기본 정렬과 기간을 넣어 한 번만 조회한다.
-    let beforeFirst = scope.gridDataLoading === true && !this.orderQuery
-    const reloadNow = !beforeFirst && (!isDefault(getSorted()) || !isDefaultOrderSort(this.orderQuery?.orderby))
+    // 물류배송 등 일부 화면은 보낸 조건을 국내/해외로 나누지 않고 pageData에 바로 둔다.
+    const pageData = scope.$parent?.pageData
+    const sentQuery = this.orderQuery ?? (pageData && "orderby" in pageData ? pageData : undefined)
+    let beforeFirst = scope.gridDataLoading === true && !sentQuery
+    const reloadNow = !beforeFirst && (!isDefault(getSorted()) || !isDefaultOrderSort(sentQuery?.orderby))
     // 이미 나간 조회를 기본 정렬로 다시 할 때도 그 조회에 기간을 함께 넣어 머리말이 또 조회하지 않게 한다.
     const first = beforeFirst || reloadNow ? awaitOrderQuery(this.wrapper.closest("[ui-view]"), scope.$root) : null
 

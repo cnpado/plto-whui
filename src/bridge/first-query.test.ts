@@ -7,7 +7,7 @@ type Col = { field: string; sort: { direction?: string; priority?: number } }
 type Data = { orderby: unknown; selectDate?: string; sdate?: string; edate?: string }
 
 /** ERP 표와 검색바의 첫 조회 흐름만 흉내 낸다. erpFirst()는 저장된 정렬을 되돌리고 첫 조회를 보내는 ERP 동작이다. */
-function fixture({ loading = true, query = undefined as unknown } = {}) {
+function fixture({ loading = true, query = undefined as unknown, flat = false } = {}) {
   const form: Record<string, unknown> = { selectDate: "1YEARS", sdate: "2025-12-24", edate: "2026-12-24" }
   const iso = { el_id: "bar", searchForm: form, searchData: {}, $apply: (fn: () => void) => fn(), searchDo: () => { send() },
     $$childHead: { date_change() {} } }
@@ -19,7 +19,7 @@ function fixture({ loading = true, query = undefined as unknown } = {}) {
   const native = { options: { externalRequestOptions: request }, methods: { reloadData: send as (...a: unknown[]) => unknown } }
   const $root = { $$childHead: iso, $on: () => () => {} }
   const scope = {
-    domestic: native, gridDataLoading: loading, $root, $parent: { pageData: { domestic: query } },
+    domestic: native, gridDataLoading: loading, $root, $parent: { pageData: flat ? query : { domestic: query } },
     $on: () => () => {}, $apply: (fn: () => void) => fn(), $evalAsync: (fn: () => void) => fn(),
     $watch: (_: string, fn: (v: boolean) => void) => { watchers.push(fn); fn(scope.gridDataLoading); return () => { watchers.length = 0 } },
   }
@@ -78,6 +78,15 @@ test("첫 조회가 이미 나간 뒤 붙으면 기본 정렬로 한 번 다시 
   assert.equal(done.sent.length, 1)
   for (const f of [inFlight, done]) assert.deepEqual(f.sent[0].orderby, DEFAULT)
   assert.equal(done.sent[0].selectDate, "1MONTH")
+})
+
+test("조회 조건을 국내/해외로 나누지 않는 화면도 이미 보낸 조회를 알아보고 바로 다시 조회한다", () => {
+  const sent = fixture({ flat: true, query: { orderby: "shop_sale_name desc" } })
+  sent.make().useDefaultOrderSort()
+  assert.deepEqual(sent.sent.map((d) => [d.selectDate, d.orderby]), [["WEEK", DEFAULT]])
+  const waiting = fixture({ flat: true, query: {} })
+  waiting.make().useDefaultOrderSort()
+  assert.equal(waiting.sent.length, 0)
 })
 
 test("표를 다시 붙여도 사용자가 고른 기간을 바꾸지 않는다", () => {
