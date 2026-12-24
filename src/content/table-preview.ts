@@ -25,10 +25,13 @@ export function captureTable(grid: HTMLElement): Preview | null {
   })
   const rows: string[][] = []
   for (const tr of grid.querySelectorAll<HTMLTableRowElement>("tbody tr")) {
-    if (tr.cells.length !== headers.length || !tr.querySelector("[data-cell]")) continue
+    if (!tr.hasAttribute("data-group") || !tr.querySelector("[data-cell]")) continue
     const box = tr.getBoundingClientRect()
     if (box.bottom <= bounds.top + 36 || box.top >= bounds.bottom) continue
-    rows.push(columns.map(c => (tr.cells[c.index].textContent ?? "").trim().slice(0, 160)))
+    // 가로 가상화로 빈 칸이 여러 열을 차지할 수 있다. 머리칸과 같은 열 번호로 찾는다.
+    const cells = new Map(Array.from(tr.cells, cell => [Number(cell.getAttribute("aria-colindex")) - 1, cell]))
+    if (columns.some(c => !cells.has(c.index))) return null
+    rows.push(columns.map(c => (cells.get(c.index)?.textContent ?? "").trim().slice(0, 160)))
     if (rows.length === 40) break
   }
   return rows.length && columns.length ? { columns, rows } : null

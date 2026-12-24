@@ -8,7 +8,6 @@ import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { orderTone } from "@/bridge/order-status"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { useTableSettings } from "@/lib/table-settings"
 import { Hint } from "@/ui/Hint"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { cleanText, labelOf, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
@@ -231,8 +230,7 @@ function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedCon
   </div>
 }
 
-export function CellContent({ grid, row, col, match }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn }) {
-  const { badgeImgOn } = useTableSettings()
+export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn; badgeImgOn: boolean }) {
   const tpl = grid.cellTemplate(row, col.key)
   if (/^(order|to)_(htel|tel)$/.test(col.key)) {
     const value=cleanText(grid.plainValue(row,col)).trim()

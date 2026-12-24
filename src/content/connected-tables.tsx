@@ -6,6 +6,7 @@ import { saleStatus } from "@/bridge/sale-status"
 import { buttonsWidth, drawable, readNativeList, type NativeItem, type NativeList } from "@/bridge/table-source"
 import { cleanText, parseTemplate, textOf } from "@/bridge/template"
 import { diag } from "@/lib/diag"
+import { useTableSettings } from "@/lib/table-settings"
 import { PortalContainerContext } from "@/lib/portal"
 import { CellContent, safeSrc } from "@/ui/Cell"
 import { DataTable, type TableValue } from "@/ui/DataTable"
@@ -24,11 +25,11 @@ function valueOf(kind: Kind | undefined, text: string): TableValue {
   return { kind: kind ?? "text", text }
 }
 
-function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn): TableValue {
+function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn, badgeImgOn: boolean): TableValue {
   const template = grid.cellTemplate(row, col.key)
   const nodes = template === null ? null : parseTemplate(template)
   // 주문상태 배지와 쇼핑몰 칸의 법인 칩은 업무 표와 같은 모양을 쓴다.
-  if (col.key === "shop_name" || col.key === "ord_status") return { kind: "node", node: <CellContent grid={grid} row={row} col={col}/> }
+  if (col.key === "shop_name" || col.key === "ord_status") return { kind: "node", node: <CellContent grid={grid} row={row} col={col} badgeImgOn={badgeImgOn}/> }
   if (!nodes) return valueOf(KINDS[col.key], cleanText(grid.plainValue(row, col)))
   if (nodes.every(n => n.t === "text")) return valueOf(KINDS[col.key], cleanText(grid.interpolate(textOf(nodes), row)))
   const [only] = nodes
@@ -36,7 +37,7 @@ function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn): TableValue {
     const src = grid.interpolate(only.attrs.src ?? "", row)
     return safeSrc(src) ? { kind: "image", src, alt: "" } : { kind: "text", text: "" }
   }
-  return { kind: "node", wrap: buttonsWidth(nodes) > 0, node: <CellContent grid={grid} row={row} col={col}/> }
+  return { kind: "node", wrap: buttonsWidth(nodes) > 0, node: <CellContent grid={grid} row={row} col={col} badgeImgOn={badgeImgOn}/> }
 }
 
 /** 원본에는 버튼 넷이 80px 열에 든 표도 있다. 버튼과 제목이 보일 폭은 지킨다. */
@@ -46,6 +47,7 @@ function gridWidth(grid: ErpGrid, rows: ErpRow[], col: ErpColumn) {
 }
 
 function ConnectedGrid({ grid, to }: { grid: ErpGrid; to: GridConnection }) {
+  const { badgeImgOn } = useTableSettings()
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
   const view = useMemo(() => grid.embeddedSnapshot(), [grid, version])
   const { columns, rows } = view
@@ -60,7 +62,7 @@ function ConnectedGrid({ grid, to }: { grid: ErpGrid; to: GridConnection }) {
       align: alignOf(KINDS[c.key]) ?? c.align, onSort: c.sortable ? () => grid.sortEmbedded(c.key) : undefined }))}
     rows={rows.map(row => ({
       key: row.uid, selected: row.isSelected, onSelect: () => grid.toggleRow(row),
-      cells: columns.map(col => gridCell(grid, row, col)),
+      cells: columns.map(col => gridCell(grid, row, col, badgeImgOn)),
     }))}/>
 }
 

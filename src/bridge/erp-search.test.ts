@@ -2,6 +2,36 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { ErpSearch } from "./erp-search"
 
+test("연속된 검색바 감시는 마지막 조건만 읽고 분리한 뒤에는 예약된 검사도 건너뛴다", async () => {
+  let watch = () => {}
+  let reads = 0
+  const iso = {
+    searchForm: { search_word: "" },
+    $watch(fn: () => void) { watch = fn; return () => {} },
+  }
+  const view = { querySelector: () => null, querySelectorAll: () => [] }
+  const lc = { querySelectorAll: () => { reads++; return [] } }
+  const search: ErpSearch = Reflect.construct(ErpSearch, [view, lc, iso, {}])
+  watch()
+  iso.searchForm.search_word = "상품"
+  watch()
+  watch()
+  await Promise.resolve()
+  assert.equal(reads, 1)
+  assert.equal(search.getVersion(), 1)
+  watch()
+  await Promise.resolve()
+  assert.equal(search.getVersion(), 1)
+  iso.searchForm.search_word = "상품명"
+  watch()
+  await Promise.resolve()
+  assert.equal(search.getVersion(), 2)
+  watch()
+  search.detach()
+  await Promise.resolve()
+  assert.equal(reads, 3)
+})
+
 function fixture(state = "main.online_product_list") {
   const form = { selectDate: "WEEK", search_key: "name", date_type: "wdate" }
   const items = [{ label: "전체", value: "any" }]

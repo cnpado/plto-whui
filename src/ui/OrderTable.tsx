@@ -6,8 +6,8 @@ import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, memo, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react"
-import { contentWidth, previewOffsets, type DropHint } from "./column-geometry"
-import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header, type Row } from "@tanstack/react-table"
+import { bodyColumns, columnOrigin, contentWidth, previewOffsets, type DropHint } from "./column-geometry"
+import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
 
@@ -438,22 +438,29 @@ interface RowApi {
   toggleBundle: (id: string, retry?: boolean) => void
 }
 
+type BodyColumn = {
+  id: string
+  width: number
+  pinned: boolean
+  lastPinned: boolean
+  style: CSSProperties
+  erp?: ErpColumn
+}
+type BodyCells = ReturnType<typeof bodyColumns<BodyColumn>>
+
 interface OrderRowProps {
   api: RefObject<RowApi>
   grid: ErpGrid
   store: EditStore
-  row: Row<ErpRow>
+  row: ErpRow
   /**
    * ERP는 행 객체(선택·값)를 제자리에서 고친다. 객체 비교로는 알 수 없으므로 ERP 신호(version)나
    * 수정 초안(storeVersion)이 바뀌면 모든 줄을 다시 그린다. 스크롤과 칸 이동에서는 바뀌지 않는다.
    */
   version: number
   storeVersion: number
-  /** 아래 넷은 열 구성·고정·폭·끌기가 바뀔 때 칸을 다시 그리게 한다. */
-  columns: ColumnDef<ErpRow>[]
-  pinKey: string
-  widths: Record<string, number>
-  offsets: Map<string, number>
+  cells: BodyCells
+  colSpan: number
   dragKey: string | null
   group: number
   groupStart: boolean
@@ -488,12 +495,10 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  api, grid, store, row, offsets, dragKey, group, groupStart, groupEnd, striped, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, link, bundle, hasLocal, extra, extraWidth, opened, partial,
   branch, closed, selected, current, active, target, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
-  const erpRow = row.original
-  const cells = row.getVisibleCells()
   return (
     <>
     <TableRow
@@ -519,30 +524,31 @@ const OrderRow = memo(function OrderRow({
       onContextMenu={() => api.current.onRowContextMenu(erpRow)}
     >
       {cells.map((cell) => {
-        const erp = cell.column.columnDef.meta?.erp
+        // 머리칸이 실제 너비를 정한다. 화면 밖의 연속된 열은 빈 칸 하나로 자리를 유지한다.
+        if ("span" in cell) return <td key={`gap-${cell.index}`} colSpan={cell.span} aria-hidden className="p-0" />
+        const { erp, lastPinned } = cell.column
         const isSelect = cell.column.id === SELECT_ID
         const isBundle = cell.column.id === BUNDLE_ID
         const isMemo = cell.column.id === MEMO_ID
-        const shift = offsets.get(cell.column.id)
-        const lastPinned = cell.column.getIsPinned() && cell.column.getIsLastColumn("left")
-        const f: Focus = { uid: row.id, col: cell.column.id }
+        const f: Focus = { uid: erpRow.uid, col: cell.column.id }
         const onSelectRow = isSelect && (!link || link.part === "head") ? () => {
           api.current.selectRow(erpRow, f)
         } : undefined
         const focused = focusCol === f.col
         // 묶음 면의 네 귀퉁이. 옆으로 민 칸이 둥근 모서리 뒤로 비치지 않게 흰 바탕 위에 면을 겹친다. 펼친 합포장 상품이 있으면 아래 모서리는 그 칸이 맡는다.
-        const first = cell === cells[0]
-        const lastCell = cell === cells[cells.length - 1]
+        const first = cell.index === 0
+        const lastCell = cell.index === colSpan - 1
         const roundBelow = groupEnd && !extra
         const corner = (first || lastCell) && (groupStart || roundBelow) && dragKey !== cell.column.id
         return (
           <TableCell
-            key={cell.id}
+            key={cell.column.id}
+            aria-colindex={cell.index + 1}
             data-cell={`${f.uid}|${f.col}`}
             data-corner={corner || undefined}
             role="gridcell"
             aria-selected={focused || undefined}
-            style={{...pinStyle(cell.column),transform:shift ? `translateX(${shift}px)` : undefined}}
+            style={cell.column.style}
             className={cn(
               "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
               onSelectRow && "cursor-pointer",
@@ -553,7 +559,7 @@ const OrderRow = memo(function OrderRow({
               roundBelow && "border-b-(length:--table-group-gap) border-background bg-clip-padding",
               corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
               lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-              cell.column.getIsPinned() && "z-10",
+              cell.column.pinned && "z-10",
               dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
               erp?.align === "center" && "text-center",
               erp?.align === "right" && "text-right tabular-nums",
@@ -629,12 +635,12 @@ const OrderRow = memo(function OrderRow({
                   </RelatedPopover>
                 ) : productLinks && erp.key === "shop_sale_name" && relatedNumber(erpRow.entity, "product") ? (
                   <span className="flex items-center gap-1">
-                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
+                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
                     <RelatedPopover grid={grid} row={erpRow} kind="product" />
                   </span>
                 ) : branch && erp.key === "shop_sale_name" ? (
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
-                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} /></span>
+                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
                       className="shrink-0 text-caption font-medium text-subtle-foreground tabular-nums">{branch.count}</span>}
                     {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption text-brand">선택 {branch.selected}</span>}
@@ -644,7 +650,7 @@ const OrderRow = memo(function OrderRow({
                 ) : emphasized(erp.key, erpRow.entity, settings) ? (
                   <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
                 ) : (
-                  <CellContent grid={grid} row={erpRow} col={erp} match={match} />
+                  <CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} />
                 )}
               </DataCell>
             ) : null}
@@ -653,7 +659,7 @@ const OrderRow = memo(function OrderRow({
       })}
     </TableRow>
     {extra && <tr data-group={group} onKeyDown={e => e.stopPropagation()}>
-      <td colSpan={cells.length} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
+      <td colSpan={colSpan} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
         <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
           style={{ height: EXTRA_H, width: extraWidth }}>
           <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
@@ -675,21 +681,39 @@ const OrderRow = memo(function OrderRow({
  * 보이는 줄만 그리는 표 본문. 스크롤 위치는 여기서만 구독해, 스크롤해도 도구 줄·머리칸은 다시 그리지 않는다.
  * 스크롤 상자는 이 본문의 조상이라 마운트 때 부모 ref보다 먼저 필요하다. 그래서 본문 요소에서 찾는다.
  */
-function VirtualBody({ count, heights, data, offset, virtualizerRef, colSpan, tail, renderRow, onRendered, onHover }: {
+function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport, focus, tail, renderRow, onRendered, onHover }: {
   count: number
   heights: { top: number; height: number }[]
-  data: unknown
+  columns: BodyColumn[]
+  viewport: number
+  focus: Focus | null
   offset: RefObject<{ top: number; left: number }>
   virtualizerRef: RefObject<Virtualizer<HTMLElement, Element> | null>
-  colSpan: number
   /** 표 끝의 빈자리(떠 있는 수정 안내 줄 높이) */
   tail: number
-  renderRow: (index: number) => ReactNode
+  renderRow: (index: number, cells: BodyCells, focusedCells: BodyCells) => ReactNode
   /** 줄을 그린 뒤마다 부른다(새로 나타난 줄에 마우스 올림 표시를 맞춘다). */
   onRendered: () => void
   onHover: (group: string | null) => void
 }) {
   const body = useRef<HTMLTableSectionElement>(null)
+  const colSpan = columns.length
+  const [origin, setOrigin] = useState(() => columnOrigin(offset.current.left))
+  useLayoutEffect(() => {
+    const el = body.current?.closest<HTMLElement>('[role="grid"]')
+    if (!el) return
+    const update = () => {
+      const next = columnOrigin(el.scrollLeft)
+      if (next !== origin) setOrigin(next)
+    }
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    return () => el.removeEventListener("scroll", update)
+  }, [origin])
+  const cells = useMemo(() => bodyColumns(columns, origin, viewport), [columns, origin, viewport])
+  // 편집 중 옆으로 밀어도 입력칸은 같은 DOM에 남긴다.
+  const focusedCells = useMemo(() => focus && !cells.some(c => "column" in c && c.column.id === focus.col)
+    ? bodyColumns(columns, origin, viewport, focus.col) : cells, [cells, columns, origin, viewport, focus])
   const virtualizer = useVirtualizer<HTMLElement, Element>({
     count,
     initialOffset: () => offset.current.top,
@@ -699,7 +723,7 @@ function VirtualBody({ count, heights, data, offset, virtualizerRef, colSpan, ta
     overscan: 12,
   })
   useLayoutEffect(() => { virtualizerRef.current = virtualizer }, [virtualizer, virtualizerRef])
-  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, heights, data])
+  useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, heights])
   useLayoutEffect(() => { onRendered() })
   const items = virtualizer.getVirtualItems()
   const padTop = items.length ? items[0].start : 0
@@ -714,7 +738,7 @@ function VirtualBody({ count, heights, data, offset, virtualizerRef, colSpan, ta
           <td style={{ height: padTop, padding: 0 }} colSpan={colSpan} />
         </tr>
       )}
-      {items.map((item) => renderRow(item.index))}
+      {items.map((item) => renderRow(item.index, cells, focusedCells))}
       {padBottom + tail > 0 && (
         <tr aria-hidden>
           <td style={{ height: padBottom + tail, padding: 0 }} colSpan={colSpan} />
@@ -878,6 +902,7 @@ export function OrderTable({
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    setViewport(el.clientWidth)
     const observe = new ResizeObserver(() => setViewport(el.clientWidth))
     observe.observe(el)
     return () => observe.disconnect()
@@ -1011,7 +1036,17 @@ export function OrderTable({
   }
 
 
-  const rows = table.getRowModel().rows
+  // 정렬·필터·페이지 처리는 이미 끝났다. 모든 행에 TanStack 행·셀 객체를 만들 필요가 없다.
+  const rows = displayRows
+  const bodyLayout = useMemo(() => table.getHeaderGroups()[0].headers.map(({ column }): BodyColumn => {
+    const shift = offsets.get(column.id)
+    const pinned = !!column.getIsPinned()
+    return {
+      id: column.id, width: column.getSize(), erp: column.columnDef.meta?.erp, pinned,
+      lastPinned: pinned && column.getIsLastColumn("left"),
+      style: { ...pinStyle(column), transform: shift ? `translateX(${shift}px)` : undefined },
+    }
+  }), [table, columns, columnPinning, widthOverride, offsets])
   const settings = useTableSettings()
   // 묶음 주문: 같은 묶음번호가 이어진 줄 중 맨 위만 체크박스, 나머지는 위 줄과 잇는 선. 링크 해제(주문분할) 버튼은 묶음에 하나.
   const { bundleLinks, orderStripes } = useMemo(() => {
@@ -1019,7 +1054,7 @@ export function OrderTable({
     const orderStripes: boolean[] = []
     let alternate = false
     const no = (i: number) => {
-      const v = rows[i]?.original.entity.bundle_no
+      const v = rows[i]?.entity.bundle_no
       return v == null || v === "" || String(v) === "0" ? null : String(v)
     }
     for (let i = 0; i < rows.length; ) {
@@ -1225,7 +1260,7 @@ export function OrderTable({
   const entities = () => snap.rows.map((r) => r.entity)
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
-  const rowIndex = (uid: string) => rows.findIndex((r) => r.id === uid)
+  const rowIndex = (uid: string) => rows.findIndex((r) => r.uid === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
 
   // 다시 불러와 행이 없어지면 포커스를 지운다.
@@ -1285,16 +1320,16 @@ export function OrderTable({
   const moveTo = (idx: number, colId: string, opts: { edit?: boolean; activate?: "now" | "later" } = {}) => {
     const r = rows[idx]
     if (!r) return
-    setFocus({ uid: r.id, col: colId })
+    setFocus({ uid: r.uid, col: colId })
     setNotice(null)
     reveal(idx, colId)
-    const k = colId === SELECT_ID ? null : kindFor(r.original, colId)
+    const k = colId === SELECT_ID ? null : kindFor(r, colId)
     const edit = !!opts.edit && (k?.kind === "inline" || k?.kind === "custom")
     setInlineEditing(edit)
     if (!edit) focusBox()
     window.clearTimeout(activateTimer.current)
-    if (opts.activate === "now") onActivate?.(r.original)
-    else activateTimer.current = window.setTimeout(() => onActivate?.(r.original), 150)
+    if (opts.activate === "now") onActivate?.(r)
+    else activateTimer.current = window.setTimeout(() => onActivate?.(r), 150)
   }
 
   const move = (from: Focus, dr: number, dc: number, edit = false) => {
@@ -1307,7 +1342,7 @@ export function OrderTable({
       for (let n = i * width + j + step; n >= 0 && n < rows.length * width; n += step) {
         const index = Math.floor(n / width)
         const id = leafIds[n % width]
-        if (cellDraft(rows[index].original, id)) return moveTo(index, id, { edit: true })
+        if (cellDraft(rows[index], id)) return moveTo(index, id, { edit: true })
       }
       return moveTo(i, from.col)
     }
@@ -1321,10 +1356,10 @@ export function OrderTable({
     const idx = rowIndex(f.uid)
     const r = rows[idx]
     if (!r || f.col === SELECT_ID || snap.loading) return
-    const k = kindFor(r.original, f.col)
+    const k = kindFor(r, f.col)
     if (k.kind === "none") {
       if (f.col === "widget") return
-      const row = r.original
+      const row = r
       if (grid.serviceKind) {
         onActivate?.(row)
         if (detailCollapsed) onOpenDetail?.()
@@ -1347,9 +1382,9 @@ export function OrderTable({
       setNotice({ text: k.reason, key: `${f.uid}|${f.col}|${Date.now()}` })
       return
     }
-    onActivate?.(r.original)
+    onActivate?.(r)
     if (k.kind === "inline" || k.kind === "custom") setInlineEditing(true)
-    else if (el) setPopover({ req: makeEditRequest(store, entities(), r.original.entity, k.keys, el), row: r.original })
+    else if (el) setPopover({ req: makeEditRequest(store, entities(), r.entity, k.keys, el), row: r })
   }
 
   const toggleSelect = (r: ErpRow) => {
@@ -1358,7 +1393,7 @@ export function OrderTable({
   }
 
   const copyCell = (f: Focus) => {
-    const r = rows[rowIndex(f.uid)]?.original
+    const r = rows[rowIndex(f.uid)]
     const col = r && f.col !== SELECT_ID ? shownColumns.find((c) => c.key === f.col) : undefined
     if (!r || !col) return
     const keys = grid.isOrderList && COLUMN_EDITS[col.key]
@@ -1420,7 +1455,7 @@ export function OrderTable({
         e.preventDefault()
         if (focus.col === SELECT_ID) {
           const r = rows[rowIndex(focus.uid)]
-          if (r) toggleSelect(r.original)
+          if (r) toggleSelect(r)
           return
         }
         return startEdit(focus)
@@ -1428,7 +1463,7 @@ export function OrderTable({
       case " ": {
         e.preventDefault()
         const r = rows[rowIndex(focus.uid)]
-        if (r) toggleSelect(r.original)
+        if (r) toggleSelect(r)
         return
       }
       case "c":
@@ -1446,7 +1481,7 @@ export function OrderTable({
     const idx = rowIndex(r.uid)
     if (e.shiftKey && anchorRef.current) {
       const a = rowIndex(anchorRef.current)
-      if (a >= 0) grid.selectRows(rows.slice(Math.min(a, idx), Math.max(a, idx) + 1).map((x) => x.original))
+      if (a >= 0) grid.selectRows(rows.slice(Math.min(a, idx), Math.max(a, idx) + 1))
     } else if (e.ctrlKey || e.metaKey) {
       toggleSelect(r)
     } else {
@@ -1531,6 +1566,7 @@ export function OrderTable({
         data-loading={String(snap.loading)}
         aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택, Ctrl+A로 전체 선택)" : "목록 표"}
         aria-rowcount={rows.length}
+        aria-colcount={columns.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
         onScroll={({ currentTarget: el }) => {
@@ -1571,11 +1607,10 @@ export function OrderTable({
               </TableRow>
             ))}
           </TableHeader>
-          <VirtualBody count={rows.length} heights={heights} data={grid.resultData} offset={offset} virtualizerRef={virtualizerRef}
-            colSpan={columns.length} tail={barSpace} onRendered={paintHover} onHover={hoverRow}
-            renderRow={(index) => {
-              const row = rows[index]
-              const erpRow = row.original
+          <VirtualBody count={rows.length} heights={heights} offset={offset} virtualizerRef={virtualizerRef}
+            columns={bodyLayout} viewport={dragKey ? 0 : viewport} focus={focus} tail={barSpace} onRendered={paintHover} onHover={hoverRow}
+            renderRow={(index, cells, focusedCells) => {
+              const erpRow = rows[index]
               const branch = products?.branches.get(erpRow.uid)
               const group = groupOf[index]
               const bundle = bundleIds[index]
@@ -1583,8 +1618,8 @@ export function OrderTable({
               const hasLocal = !!local && local.length > 1
               const extra = hasLocal ? undefined : expanded.get(bundle)
               return (
-                <OrderRow key={row.id} api={rowApi} grid={grid} store={store} row={row}
-                  version={version} storeVersion={storeVersion} columns={columns} pinKey={pinKey} widths={widthOverride} offsets={offsets} dragKey={dragKey}
+                <OrderRow key={erpRow.uid} api={rowApi} grid={grid} store={store} row={erpRow}
+                  version={version} storeVersion={storeVersion} cells={focus?.uid === erpRow.uid ? focusedCells : cells} colSpan={columns.length} dragKey={dragKey}
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
                   // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
                   striped={grid.isOrderList ? orderStripes[index] : products ? products.alternate.has(erpRow.uid) : index % 2 === 1}

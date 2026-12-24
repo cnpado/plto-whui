@@ -337,6 +337,8 @@ export class ErpGrid {
     const grid = ctrl?.grid
     if (!grid?.options || !grid.api) return { ok: false, reason: "no-grid-controller" }
     if (!Array.isArray(grid.options.data)) return { ok: false, reason: "data-not-array" }
+    // 컨트롤러가 먼저 생기고 열은 다음 digest에 준비될 수 있다. 주문 표 분류와 기본 정렬은 한 번만 한다.
+    if (!grid.columns?.some((c: Any) => !c.isRowHeader && (c.field || c.name))) return { ok: false, reason: "no-data-columns" }
     if (typeof grid.sortColumn !== "function") return { ok: false, reason: "no-sortColumn" }
     if (typeof grid.api.selection?.toggleRowSelection !== "function") return { ok: false, reason: "no-selection-api" }
     if (typeof grid.api.pagination?.seek !== "function") return { ok: false, reason: "no-pagination-api" }
@@ -545,8 +547,9 @@ export class ErpGrid {
     const canResize = o.enableColumnResizing !== false && typeof this.grid.api.colResizable?.raise?.columnSizeChanged === "function"
     const canMove = o.enableColumnMoving !== false && typeof this.grid.api.colMovable?.moveColumn === "function"
     const minSize = Number(o.minimumColumnSize) || 30
+    const includeHidden = this.isOrderList || this.skuProduct || !!this.productQuery
     return this.grid.columns
-      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || this.skuProduct || !!this.productQuery || c.visible !== false))
+      .filter((c: Any) => !c.isRowHeader && (includeHidden || c.visible !== false))
       .map((c: Any): ErpColumn => {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""

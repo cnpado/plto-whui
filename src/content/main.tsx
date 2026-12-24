@@ -57,6 +57,7 @@ import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
 import { syncConnectedTables } from "./connected-tables"
 import { syncNativeTables } from "./native-tables"
+import { retryDelay, screenChanges } from "./screen-changes"
 import { LAYER } from "@/lib/layers"
 import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
 import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
@@ -1151,9 +1152,11 @@ function uncloakAll() {
 
 let timer = 0
 let timerAt = 0
-function scheduleEvaluate(now = false) {
-  // 가린 화면이 있으면 바로바로 다시 본다(가린 시간을 줄인다). 돌아왔을 때(now)는 곧바로.
-  const delay = now ? 0 : cloaks.size || (frame && (!frame.search || !frame.grid)) ? 30 : 150
+let retries = 0
+function scheduleEvaluate(now = false, retry = false) {
+  if (now) retries = 0
+  const waiting = cloaks.size || (frame && (!frame.search || !frame.grid))
+  const delay = now ? 0 : retry ? retryDelay(retries++) : waiting ? 30 : 150
   const at = performance.now() + delay
   if (timer) {
     if (timerAt <= at) return
@@ -1211,7 +1214,8 @@ function scheduleEvaluate(now = false) {
       diag(`화면 다시 열기 오류 ${String(e)}`)
     }
     // 가린 화면이 남아 있으면 DOM 변화가 없어도 다시 본다(늦은 화면을 CLOAK_MAX 뒤에 보이도록).
-    if (cloaks.size || (frame && (!frame.search || !frame.grid))) scheduleEvaluate()
+    if (cloaks.size || (frame && (!frame.search || !frame.grid))) scheduleEvaluate(false, true)
+    else retries = 0
   }, delay)
 }
 
@@ -1219,20 +1223,18 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
   ;(window as unknown as { __whui?: boolean }).__whui = true
   setupShipments(appCss)
   new MutationObserver((records) => {
-    // 새 표 안쪽 변화는 무시한다.
-    if (
-      records.every(
-        (r) => [...mounts.values()].some((m) => m.host.contains(r.target)) || shellMount?.host.contains(r.target),
-      )
-    )
-      return
-    try {
-      cloakNewViews()
-    } catch {
-      uncloakAll()
+    // body 관찰은 Shadow DOM 안쪽까지 들어가지 않는다.
+    const change = screenChanges(records)
+    if (!change) return
+    if (change.attach) {
+      try {
+        cloakNewViews()
+      } catch {
+        uncloakAll()
+      }
     }
     // 이 콜백은 그리기 전에 돈다. 표는 여기서 바로 맞춰 원본 모양이 먼저 보이지 않게 한다.
-    if (html.getAttribute("data-whui-shell") === "on" && records.some((r) => r.addedNodes.length)) {
+    if (change.syncTables && html.getAttribute("data-whui-shell") === "on") {
       try {
         syncNativeTables()
         syncConnectedTables(true, shadowParts)
@@ -1240,9 +1242,9 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
         diag(`표 연결 오류 ${String(e)}`)
       }
     }
-    scheduleEvaluate()
-  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
-  window.addEventListener("hashchange", () => scheduleEvaluate())
+    scheduleEvaluate(change.attach)
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "ui-view"] })
+  window.addEventListener("hashchange", () => scheduleEvaluate(true))
   hookReturn()
   startFallbackLog()
   diag(`시작 ${location.hash}${document.hidden ? " (숨은 탭에서 읽힘)" : ""}`)
@@ -1250,5 +1252,5 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
   window.addEventListener("beforeunload", (e) => {
     if (editStore.size) e.preventDefault()
   })
-  scheduleEvaluate()
+  scheduleEvaluate(true)
 }

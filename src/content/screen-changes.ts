@@ -1,0 +1,30 @@
+// 이미 연결된 원본 표의 행·셀은 ErpGrid가 구독한다. 표 자체의 교체는 부모에서 관찰된다.
+const hiddenGrid = '[data-whui-grid="hidden"] > .ui-grid'
+const structure = '[ui-view], left-content, .ui-grid, .a-sidebar-ul'
+const tables = 'table, .modal'
+
+export function screenChanges(records: MutationRecord[]) {
+  let relevant = false
+  let attach = false
+  let syncTables = false
+  for (const record of records) {
+    const target = record.target
+    if (!(target instanceof Element) || target.closest(hiddenGrid)) continue
+    relevant = true
+    if (record.attributeName === "ui-view") attach = true
+    if (!record.addedNodes.length) continue
+    if (!syncTables && target.closest("table:not([data-whui-table]), .modal")) syncTables = true
+    for (const node of record.addedNodes) {
+      if (!(node instanceof Element)) continue
+      if (!attach && (node.matches(structure) || node.querySelector(structure))) attach = true
+      if (!syncTables && (node.matches(tables) || node.querySelector(tables))) syncTables = true
+      if (attach && syncTables) return { attach, syncTables }
+    }
+  }
+  return relevant ? { attach, syncTables } : null
+}
+
+// DOM 변화 없이 Angular 준비만 기다리는 경우에만 재시도 간격을 늘린다.
+export function retryDelay(attempt: number) {
+  return Math.min(600, 30 * 2 ** Math.min(attempt, 5))
+}

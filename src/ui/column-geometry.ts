@@ -1,5 +1,31 @@
 export type DropHint = {key:string; side:"before"|"after"}
 
+// 한 구간을 지나는 동안 같은 열을 유지한다. 양쪽에 한 구간씩 더 그려 빠른 이동에 대비한다.
+const STEP = 320
+export const columnOrigin = (left: number) => Math.floor(Math.max(0, left) / STEP) * STEP
+
+export function bodyColumns<T extends { id: string; width: number; pinned: boolean }>(
+  columns: T[], origin: number, viewport: number, keep?: string,
+) {
+  const cells: ({ column: T; index: number } | { span: number; index: number })[] = []
+  let x = 0
+  let fixed = 0
+  for (const [index, column] of columns.entries()) {
+    const right = x + column.width
+    if (column.pinned) fixed += column.width
+    if (column.pinned || column.id === keep || viewport <= 0 ||
+        (right > origin + fixed - STEP && x < origin + viewport + 2 * STEP)) {
+      cells.push({ column, index })
+    } else {
+      const last = cells.at(-1)
+      if (last && "span" in last) last.span++
+      else cells.push({ span: 1, index })
+    }
+    x = right
+  }
+  return cells
+}
+
 // 실제 열 순서는 드롭할 때만 바꾼다. 사이에 있는 열은 원본 폭만큼 밀어낸다.
 export function previewOffsets(columns:{id:string; width:number}[], source:string|null, hint:DropHint|null) {
   const offsets = new Map<string,number>()
@@ -23,7 +49,7 @@ export function previewOffsets(columns:{id:string; width:number}[], source:strin
 export function contentWidth(header:HTMLTableCellElement, values:Iterable<string>, min:number, max:number) {
   const table = header.closest("table")!
   const cells = Array.from(table.querySelectorAll<HTMLTableCellElement>(
-    `tbody td[data-cell]:nth-child(${header.cellIndex+1})`))
+    `tbody td[data-cell][aria-colindex="${header.cellIndex+1}"]`))
   const probe = document.createElement("div")
   probe.inert = true
   probe.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;width:max-content;pointer-events:none"

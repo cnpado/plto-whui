@@ -650,6 +650,7 @@ export function DetailPanel({
   const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
   const rows = grid.snapshot().rows
+  const { badgeImgOn } = useTableSettings()
   const fresh = uniq != null ? rows.find((r) => String(r.entity.uniq) === uniq) : undefined
   const row = fresh ?? fallback
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
@@ -693,7 +694,7 @@ export function DetailPanel({
                 {BADGES.map((k) =>
                   isEmpty(grid, row, k) ? null : (
                     <span key={k} className={cn("inline-flex min-w-0 items-center gap-1 text-label", k === "ship_unable_reason" && "text-muted-foreground [overflow-wrap:anywhere]")} title={grid.fieldColumn(k).title}>
-                      <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
+                      <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} badgeImgOn={badgeImgOn} />
                     </span>
                   ),
                 )}

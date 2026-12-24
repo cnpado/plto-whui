@@ -265,14 +265,23 @@ export class ErpSearch {
     private readonly $root: Any,
   ) {
     this.markMirrored()
-    this.offWatch = iso.$watch(
-      () => this.key(),
-      () => {
+    // 한 번의 Angular 갱신 안에서도 watch가 여러 번 돈다. DOM과 검색 조건은 갱신이 끝난 뒤 한 번만 읽는다.
+    let queued = false
+    let previous: string | undefined
+    this.offWatch = iso.$watch(() => {
+      if (queued) return
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        if (!this.offWatch || iso.$$destroyed) return
+        const next = this.key()
+        if (next === previous) return
+        previous = next
         // ERP가 상태 상자를 늦게 그리거나 다시 그릴 수 있어 바뀔 때마다 다시 찾는다.
         this.markMirrored()
         this.emit()
-      },
-    )
+      })
+    })
   }
 
   private markMirrored() {
@@ -317,7 +326,7 @@ export class ErpSearch {
     this.listeners.forEach((l) => l())
   }
 
-  /** digest마다 불린다. 보이는 값이 바뀌었는지만 본다. */
+  /** 보이는 값이 바뀌었는지만 본다. */
   private key(): string {
     const f = this.iso.searchForm ?? {}
     const k = [

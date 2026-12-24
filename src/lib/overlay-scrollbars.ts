@@ -13,13 +13,22 @@ export function installScrollbars(root: ShadowRoot) {
       active.delete(el)
     } else if (!active.has(el)) {
       // 가상 목록과 고정 열이 참조하는 스크롤 요소를 유지한다.
-      active.set(el, OverlayScrollbars(
+      const table = el.matches('[role="grid"]') ? el.querySelector("table") : null
+      const instance = OverlayScrollbars(
         { target: el, elements: { viewport: el } },
         {
           overflow: { x: el.classList.contains("overflow-x-hidden") ? "hidden" : "scroll" },
           scrollbars: { theme: "os-theme-app", clickScroll: "instant" },
+          // 가상 행 교체마다 scrollHeight를 다시 읽지 않는다. 표의 실제 크기 변화만 아래에서 알린다.
+          ...(table && { update: { elementEvents: null, ignoreMutation: (change: MutationRecord) => table.contains(change.target) } }),
         },
-      ))
+      )
+      active.set(el, instance)
+      if (table) {
+        const size = new ResizeObserver(() => instance.update(true))
+        size.observe(table)
+        instance.on("destroyed", () => size.disconnect())
+      }
     }
   }
 
