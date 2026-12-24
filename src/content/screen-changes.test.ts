@@ -23,6 +23,8 @@ test("연결된 원본 표 안쪽 변화는 건너뛰고 새 탭·표 교체·�
     assert.deepEqual(screenChanges([change("", "left-content"), change("", ".modal")]), { attach: true, syncTables: true })
     assert.deepEqual(screenChanges([change(".modal", "tr")]), { attach: false, syncTables: true })
     assert.deepEqual(screenChanges([change("", "", "class")]), { attach: false, syncTables: false })
+    const tab = { ...change("", "", "class"), target: new NodeStub('[ui-view^="main."]') } as unknown as MutationRecord
+    assert.deepEqual(screenChanges([tab]), { attach: true, syncTables: false })
   } finally {
     if (previous) globalThis.Element = previous
     else Reflect.deleteProperty(globalThis, "Element")

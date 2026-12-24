@@ -13,11 +13,15 @@ export function sellerKey(code: unknown, id: unknown) {
   return JSON.stringify([code, id])
 }
 
-export function matchSeller(channels: Channel[], logo: string, id: string, nick: string) {
-  if (!id || !logo) return
-  const matches = channels.filter(c => c.pa_shop_cd === logo && c.shop_id === id &&
-    (c.seller_nick ?? "").trim() === nick)
-  return matches.length === 1 ? matches[0] : undefined
+// 판매자 메뉴 한 번을 읽을 때 계정 목록도 한 번만 돈다. 중복이면 어느 쪽에도 연결하지 않는다.
+export function sellerLookup(channels: Channel[]) {
+  const index = new Map<string, Channel | undefined>()
+  for (const channel of channels) {
+    const key = JSON.stringify([channel.pa_shop_cd, channel.shop_id, (channel.seller_nick ?? "").trim()])
+    index.set(key, index.has(key) ? undefined : channel)
+  }
+  return (logo: string, id: string, nick: string) =>
+    id && logo ? index.get(JSON.stringify([logo, id, nick])) : undefined
 }
 
 export function readSellers() {
@@ -25,6 +29,7 @@ export function readSellers() {
   const ng = (window as any).angular
   const channels: Channel[] = ng?.element(document.body).injector?.()?.get("$rootScope")?.use_channel_list
   if (!Array.isArray(channels)) return []
+  const lookup = sellerLookup(channels)
   const items = document.querySelectorAll<HTMLElement>('#navbarHeight .a-scm-menu > li[ng-click="sellerCenter_login(list)"]')
   return Array.from(items).flatMap(el => {
     if (el.closest(".ng-hide,.disabled,[hidden],[aria-disabled=true]")) return []
@@ -33,7 +38,7 @@ export function readSellers() {
     const id = el.querySelector(".scm-text")?.textContent?.trim()
     if (!img || !code || !id) return []
     const nick = el.querySelector(".a-nick")?.textContent?.trim() ?? ""
-    const channel = matchSeller(channels, code, id, nick)
+    const channel = lookup(code, id, nick)
     const name = img.alt || channel?.shop_name || code
     const key = channel ? sellerKey(channel.shop_cd, id) : JSON.stringify([code, id, nick])
     return [{ owner, key, id, name, nick, logo: img.src, el, matched: !!channel, ...parseNick(nick) }]

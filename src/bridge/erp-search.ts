@@ -69,8 +69,6 @@ export interface SearchSnapshot {
   states: StateTab[]
   /** 주문 국내/해외 또는 상품·작업·문의 유형 탭. 상태와 별개로 선택한다. */
   tabs: StateTab[]
-  /** 처리 버튼(출고지시·주문보류…) */
-  tools: MirrorButton[]
 }
 
 /** 열 머리 필터의 고를 값 하나 */
@@ -322,6 +320,7 @@ export class ErpSearch {
   getVersion = () => this.version
 
   private emit() {
+    this.lastSnapshot = undefined
     this.version++
     this.listeners.forEach((l) => l())
   }
@@ -365,7 +364,10 @@ export class ErpSearch {
     else this.iso.$apply(fn)
   }
 
+  private lastSnapshot?: SearchSnapshot
   snapshot(): SearchSnapshot {
+    // 머리말·유형 탭·빈 목록이 같은 렌더에서 읽는 버튼과 상태를 공유한다.
+    if (this.lastSnapshot) return this.lastSnapshot
     const f = this.iso.searchForm ?? {}
     const d = this.iso.searchData ?? {}
     const str = (v: unknown) => (v == null ? "" : String(v))
@@ -381,7 +383,8 @@ export class ErpSearch {
         if (!states.some(state => state.label === tab.label)) states.push(tab)
       }
     }
-    return {
+    queueMicrotask(() => { this.lastSnapshot = undefined })
+    return this.lastSnapshot = {
       title: "",
       total: Number.isFinite(total) ? total : null,
       form: {
@@ -400,7 +403,6 @@ export class ErpSearch {
       actions: this.readActions(),
       states,
       tabs: sku ? [] : tabs,
-      tools: this.readTools(),
     }
   }
 
@@ -704,10 +706,6 @@ export class ErpSearch {
         const m = t.match(/^(.*?)\s*(?:\(([\d,]+)\)|\s+([\d,]+))$/)
         return { label: m ? m[1] : t, count: m ? m[2] ?? m[3] : "", active: li.classList.contains("active"), el: li.querySelector<HTMLElement>("a") ?? li }
       })
-  }
-
-  private readTools(): MirrorButton[] {
-    return readToolButtons(this.view)
   }
 }
 

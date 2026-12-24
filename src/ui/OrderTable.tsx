@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { SortableHeader } from "./DataTable"
 import { TablePager } from "./TablePager"
 import { TABLE } from "@/lib/table-tokens"
+import { screenTiming } from "@/lib/diag"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
@@ -693,7 +694,7 @@ function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport
   tail: number
   renderRow: (index: number, cells: BodyCells, focusedCells: BodyCells) => ReactNode
   /** 줄을 그린 뒤마다 부른다(새로 나타난 줄에 마우스 올림 표시를 맞춘다). */
-  onRendered: () => void
+  onRendered: (hasRows: boolean) => void
   onHover: (group: string | null) => void
 }) {
   const body = useRef<HTMLTableSectionElement>(null)
@@ -724,8 +725,8 @@ function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport
   })
   useLayoutEffect(() => { virtualizerRef.current = virtualizer }, [virtualizer, virtualizerRef])
   useLayoutEffect(() => { virtualizer.measure() }, [virtualizer, heights])
-  useLayoutEffect(() => { onRendered() })
   const items = virtualizer.getVirtualItems()
+  useLayoutEffect(() => { onRendered(items.length > 0) })
   const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
   return (
@@ -1619,7 +1620,11 @@ export function OrderTable({
             ))}
           </TableHeader>
           <VirtualBody count={rows.length} heights={heights} offset={offset} virtualizerRef={virtualizerRef}
-            columns={bodyLayout} viewport={dragKey ? 0 : viewport} focus={focus} tail={barSpace} onRendered={paintHover} onHover={hoverRow}
+            columns={bodyLayout} viewport={dragKey ? 0 : viewport} focus={focus} tail={barSpace} onHover={hoverRow}
+            onRendered={hasRows => {
+              paintHover()
+              if (!snap.loading && (hasRows || !snap.rows.length)) screenTiming.result(grid.gridEl, !hasRows)
+            }}
             renderRow={(index, cells, focusedCells) => {
               const erpRow = rows[index]
               const branch = products?.branches.get(erpRow.uid)

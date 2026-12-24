@@ -162,10 +162,11 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     return () => { alive.current = false }
   }, [])
   useEffect(() => { active.current = grid }, [grid])
-  const current = () => {
+  const sameLogin = () => {
     const user = memoIdentity()
-    return alive.current && user?.account === account && user.login === identity.login && grid === active.current
+    return alive.current && user?.account === account && user.login === identity.login
   }
+  const current = () => sameLogin() && grid === active.current
   const orders = open && session ? grid?.memoOrders(account) ?? [] : []
   const note = feed?.notes.find(n => n.id === id)
   const mention = feed?.notes.find(n=>matches(n,feed.me))
@@ -207,9 +208,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const [reading, setReading] = useState(false)
   const [selectedLog, selectLog] = useState<LogMemo>()
   const [logRevision, refreshLog] = useState(0)
-  const timeline = memoTimeline(feed?.notes ?? [], logs,feed?.me)
-  const numbers = [...new Set(timeline.map(({log,note}) => log?.number || note?.link?.number)
-    .filter((value):value is string => !!value && !/[\r\n]/.test(value)))].sort().join("\n")
+  const timeline = useMemo(() => memoTimeline(feed?.notes ?? [], logs, feed?.me), [feed?.notes, logs, feed?.me])
+  const numbers = useMemo(() => open ? [...new Set(timeline.map(({log,note}) => log?.number || note?.link?.number)
+    .filter((value):value is string => !!value && !/[\r\n]/.test(value)))].sort().join("\n") : "", [open, timeline])
   const [statuses,setStatuses] = useState<Map<string,string>>()
   useEffect(() => {
     if (!open || reading) return
@@ -290,7 +291,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   // 목록의 점은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
   const levelOf = ({note:n,log}:TimelineEntry):MemoLevel => n ? noteLevel(n, feed?.me)
     : log && log.status !== "완료" && flagged(log.id.slice(4)) ? "pinned" : log?.status === "완료" ? "done" : "open"
-  const visible = timeline.filter(entry => {
+  const visible = !open ? [] : timeline.filter(entry => {
     const {note:n,log} = entry
     if (!(tab==="전화상담" && consultationReceipt(n)) && (pinned(entry,flagged) || memoTab(entry) !== tab)) return false
     return includes([log?.title,log?.product,log?.number,log?.shop,log?.uniq,log?.by,log?.text,
@@ -339,26 +340,29 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     }
   }, [open, account, logRevision])
 
+  // 일반 탭 전환에서 표가 빠졌다 붙는 동안에도 같은 계정의 15초 조회를 유지한다.
+  // 자동 접수는 신규주문 표가 붙을 때 최신 목록을 받아 그 표와 계정을 다시 확인한 뒤에만 실행한다.
+  const receiptGrid = grid?.screenStatus === "신규주문" ? grid : undefined
   useEffect(() => {
     let live = true
     let loading = false
     async function poll(s: Session) {
-      if (loading || lock.current || !current()) return
+      if (loading || lock.current || !sameLogin()) return
       loading = true
       try {
         const next = feed ? await request<Feed>(s, "list") : await connectTeamServer(s)
-        if (!live || lock.current || !current()) return
+        if (!live || lock.current || !sameLogin()) return
         if (feed && screen === "detail" && id && !next.notes.some(n=>n.id===id)) go("list")
         setFeed(next)
         warn("")
-        if (!grid || document.hidden || grid.screenStatus !== "신규주문") return
-        const rows = grid.memoOrders(account)
+        if (!receiptGrid || document.hidden || receiptGrid.screenStatus !== "신규주문" || !current()) return
+        const rows = receiptGrid.memoOrders(account)
         for (const n of next.notes) {
           if (n.id === id && open && screen !== "list") continue
           const order = automaticOrder(n, rows)
           if (!order || next.notes.some(other => other.id !== n.id && other.compare && !other.completed && !other.link && other.phone === n.phone)) continue
           await run(async () => {
-            await register(s, grid, n, order, true, current)
+            await register(s, receiptGrid, n, order, true, current)
             refresh(v => v+1)
           }, true)
           break
@@ -374,7 +378,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     void poll(session)
     const timer = window.setInterval(() => void poll(session), 15000)
     return () => { live = false; clearInterval(timer) }
-  }, [session, grid, revision, id, open, screen, !!feed])
+  }, [session, receiptGrid, revision, id, open, screen, !!feed])
 
   async function run(action: () => Promise<void>, automatic = false) {
     if (lock.current || !current()) return false

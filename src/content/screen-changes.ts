@@ -11,7 +11,9 @@ export function screenChanges(records: MutationRecord[]) {
     const target = record.target
     if (!(target instanceof Element) || target.closest(hiddenGrid)) continue
     relevant = true
-    if (record.attributeName === "ui-view") attach = true
+    // 이미 열었던 업무 탭은 새 노드 없이 ng-hide만 바뀐다.
+    if (record.attributeName === "ui-view" ||
+        (record.attributeName === "class" && target.matches('[ui-view^="main."]'))) attach = true
     if (!record.addedNodes.length) continue
     if (!syncTables && target.closest("table:not([data-whui-table]), .modal")) syncTables = true
     for (const node of record.addedNodes) {

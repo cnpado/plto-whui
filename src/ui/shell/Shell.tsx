@@ -81,11 +81,16 @@ function useErpMenu() {
   const [v, setV] = useState(read)
   useEffect(() => {
     const on = () => setV(read())
-    // ERP 메뉴는 로그인 정보가 오면 늦게 그려진다. 바뀔 만한 때마다 다시 읽는다.
-    window.addEventListener("hashchange", on)
+    // 주소가 바뀐 순간에는 활성 탭만 맞춘다. 메뉴와 건수는 메뉴를 열 때와 정기 갱신 때 읽는다.
+    const change = () => {
+      const account = workTabKey()
+      const state = currentState()
+      setV(old => old.account === account ? { ...old, ...state } : read())
+    }
+    window.addEventListener("hashchange", change)
     const t = window.setInterval(on, 1500)
     return () => {
-      window.removeEventListener("hashchange", on)
+      window.removeEventListener("hashchange", change)
       window.clearInterval(t)
     }
   }, [])

@@ -75,7 +75,7 @@ function paint(root: ShadowRoot, title: string, preview: Preview, time: number) 
   return status
 }
 
-export function createTablePreview(css: string, owner: () => string, live: (id: string) => HTMLElement | null) {
+export function createTablePreview(css: string, owner: () => string, live: (id: string, view?: HTMLElement | null) => HTMLElement | null) {
   const cache = new RecentViews<Preview>()
   let cancel = () => {}
   let expiry = 0
@@ -89,7 +89,7 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     if (e.composedPath().some(el => el instanceof Element && el.matches('[test-id="navi-dropdown-logout"],[test-id="navi-dropdown-lock_screen"]'))) clear()
   }, true)
   let lastOwner = ""
-  function start(from: string, to: string, title: string) {
+  function start(from: string, to: string, title: () => string, view: HTMLElement | null) {
     cancel()
     const account = owner()
     if (!account || !to.startsWith("main.")) return clear()
@@ -97,7 +97,7 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     lastOwner = account
     if (changed) return clear()
     if (from === to) return
-    const source = live(from)
+    const source = live(from, view)
     if (source) cache.save(account, from, captureTable(source))
     window.clearTimeout(expiry)
     expiry = window.setTimeout(clear, 120_000)
@@ -109,16 +109,18 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     const style = document.createElement("style")
     style.textContent = css
     root.append(style)
-    const status = paint(root, title, entry.value, entry.time)
+    const status = paint(root, title(), entry.value, entry.time)
     const wrap = document.querySelector<HTMLElement>(".content-wrapper.content-wrapper-main")
     const previous = wrap?.inert
     if (wrap) wrap.inert = true
     document.body.append(host)
     let poll = 0
+    let confirm = 0
     let ready = 0
     const timeout = window.setTimeout(() => stop(), 8000)
     function stop() {
       window.clearTimeout(poll)
+      cancelAnimationFrame(confirm)
       window.clearTimeout(timeout)
       host.remove()
       if (wrap && !previous) wrap.inert = false
@@ -131,7 +133,9 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
       if (grid?.dataset.loading === "true" && status.textContent !== "갱신 중…") status.textContent = "갱신 중…"
       ready = grid?.dataset.loading === "false" && grid.getClientRects().length ? ready + 1 : 0
       if (ready >= 2) return stop()
-      poll = window.setTimeout(check, 50)
+      // 첫 준비 신호 뒤에는 다음 그리기에서 확인해, 이미 뜬 표를 추가로 50ms 덮지 않는다.
+      if (ready) confirm = requestAnimationFrame(check)
+      else poll = window.setTimeout(check, 50)
     }
     check()
   }

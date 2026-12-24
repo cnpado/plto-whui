@@ -614,6 +614,9 @@ function detailMode() {
   return window.innerHeight < 650 ? "tabs" : window.innerHeight < 800 ? "compact" : "normal"
 }
 
+const emptyVersion = () => 0
+const noSubscription = () => () => {}
+
 export function DetailPanel({
   section,
   onSection,
@@ -632,24 +635,25 @@ export function DetailPanel({
   /** 패널 접기(작업 영역의 Resizable 칸을 접는다) */
   onCollapse: () => void
 }) {
-  useSyncExternalStore(store.subscribe, store.getVersion)
+  const hasOrder = uniq !== null || !!fallback
+  useSyncExternalStore(hasOrder ? store.subscribe : noSubscription, hasOrder ? store.getVersion : emptyVersion)
   const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
   const editCtx: EditCtx = {
     store,
-    unsupported: grid.orderEditUnsupported(),
+    unsupported: hasOrder ? grid.orderEditUnsupported() : null,
     open: (r, key, el) => {
       const keys = COLUMN_EDITS[key]
       if (!keys) return
       setEditing({ req: makeEditRequest(store, grid.snapshot().rows.map((x) => x.entity), r.entity, keys, el), row: r })
     },
   }
-  // ERP digest마다 다시 그려 최신 행 값을 보인다.
-  useSyncExternalStore(grid.subscribe, grid.getVersion)
+  // 주문을 처음 누르기 전에는 빈 패널에서 표 전체를 다시 읽지 않는다.
+  useSyncExternalStore(hasOrder ? grid.subscribe : noSubscription, hasOrder ? grid.getVersion : emptyVersion)
   const mode = useSyncExternalStore(observeHeight, detailMode)
   const tabs = mode === "tabs"
   const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
-  const rows = grid.snapshot().rows
+  const rows = hasOrder ? grid.snapshot().rows : []
   const { badgeImgOn } = useTableSettings()
   const fresh = uniq != null ? rows.find((r) => String(r.entity.uniq) === uniq) : undefined
   const row = fresh ?? fallback

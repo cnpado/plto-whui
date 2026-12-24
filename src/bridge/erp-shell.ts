@@ -109,14 +109,18 @@ export function injector(): Any {
   return ng?.element(document.body).injector?.()
 }
 
+function titleText(raw: string) {
+  if (!/[<&]/.test(raw)) return raw.trim()
+  return new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
+}
+
 /** 지금 화면 이름(main.order_shipment_order_list …)과 제목. */
 export function currentState(): { name: string; title: string } {
   try {
     const $state = injector()?.get("$state")
     const cur = $state?.current
     const raw = String(cur?.data?.pageTitle ?? "")
-    const title = new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
-    return { name: String(cur?.name ?? ""), title }
+    return { name: String(cur?.name ?? ""), title: titleText(raw) }
   } catch {
     return { name: "", title: "" }
   }
@@ -169,7 +173,7 @@ export function activeView(): HTMLElement | null {
 export function stateTitle(name: string): string {
   try {
     const raw = String(injector()?.get("$state")?.get(name)?.data?.pageTitle ?? "")
-    return new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
+    return titleText(raw)
   } catch {
     return ""
   }

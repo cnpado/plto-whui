@@ -99,8 +99,7 @@ function remember(label: string) {
 }
 
 /** ERP 화면 전환이 끝났을 때(main.tsx hookStateEvents). */
-export function noteScreen() {
-  const { name, title } = currentState()
+export function noteScreen({ name, title } = currentState()) {
   if (!name || name === screen) return
   screen = name
   screenSince = Date.now()
