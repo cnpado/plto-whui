@@ -16,6 +16,7 @@ import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { otherProducts } from "./bundle-products"
+import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { ResultClock } from "./table-refresh"
 import { hasClass, htmlToText, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
@@ -1179,16 +1180,30 @@ export class ErpGrid {
     const isDefault = (sorted: Any[]) => sorted.length === columns.length &&
       columns.every((col, priority) => sorted[priority] === col && col.sort?.direction === "desc")
 
-    const reloadWithDefault = function (this: Any, ...args: unknown[]) {
+    const setDefault = () => {
       const sorted = getSorted()
-      if (!isDefault(sorted)) {
-        for (const col of sorted) col.sort = {}
-        columns.forEach((col, priority) => { col.sort = { direction: "desc", priority } })
-      }
+      if (isDefault(sorted)) return
+      for (const col of sorted) col.sort = {}
+      columns.forEach((col, priority) => { col.sort = { direction: "desc", priority } })
+    }
+
+    const reloadWithDefault = function (this: Any, ...args: unknown[]) {
+      setDefault()
       return reloadData.apply(this, args)
     }
 
+    // ERP는 저장된 표 상태를 되돌린 뒤 첫 조회를 보낸다. 그 전에 붙었으면 그 조회에 기본 정렬과 기간을 넣어 한 번만 조회한다.
+    let beforeFirst = scope.gridDataLoading === true && !this.orderQuery
+    const reloadNow = !beforeFirst && (!isDefault(getSorted()) || !isDefaultOrderSort(this.orderQuery?.orderby))
+    // 이미 나간 조회를 기본 정렬로 다시 할 때도 그 조회에 기간을 함께 넣어 머리말이 또 조회하지 않게 한다.
+    const first = beforeFirst || reloadNow ? awaitOrderQuery(this.wrapper.closest("[ui-view]"), scope.$root) : null
+
     const applyRequestSort = function (this: Any, data: Any) {
+      if (beforeFirst) {
+        beforeFirst = false
+        setDefault()
+        first?.sending()
+      }
       // ERP의 sortChanged가 다중 정렬에 쓰는 형식이다. 페이지 이동도 같은 서버 정렬을 사용한다.
       if (!isDefault(getSorted())) return requestWillAction.call(this, data)
       data.orderby = DEFAULT_ORDER_SORT.map((key) => ({ key, sort: "desc" }))
@@ -1199,12 +1214,22 @@ export class ErpGrid {
     request.requestWillAction = applyRequestSort
     methods.reloadData = reloadWithDefault
     const releaseDialog = this.bindOrderSortDialog(getSorted)
+    // 첫 조회가 이미 나가 있었으면 위 함수를 거치지 않고 끝난다. 그때는 기본 정렬로 다시 조회한다.
+    const offLoading = beforeFirst ? scope.$watch("gridDataLoading", (loading: boolean) => {
+      if (loading) return
+      offLoading?.()
+      if (!beforeFirst) return
+      methods.reloadData(undefined, true, true)
+    }) as () => void : undefined
     this.releaseOrderSort = () => {
+      offLoading?.()
+      first?.cancel()
       releaseDialog()
       if (methods.reloadData === reloadWithDefault) methods.reloadData = reloadData
       if (request.requestWillAction === applyRequestSort) request.requestWillAction = requestWillAction
     }
-    if (!isDefault(getSorted()) || !isDefaultOrderSort(this.orderQuery?.orderby)) {
+    if (reloadNow) {
+      first?.sending()
       this.apply(() => methods.reloadData(undefined, true, true))
     }
   }
