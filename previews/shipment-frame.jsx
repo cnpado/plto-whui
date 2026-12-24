@@ -1,0 +1,44 @@
+import { useState } from "react"
+import { createRoot } from "react-dom/client"
+import { ShipmentReview } from "@/ui/ShipmentReview"
+import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
+import { parcels } from "@/lib/split-shipment"
+
+const order = {
+  묶음번호:"1000000000000001", 택배사:"CJ대한통운", 쇼핑몰:"예시몰", 운송장번호:"",
+  수령자명:"가상 고객", 수령자휴대폰번호:"010-0000-0000", 주소:"서울 예시구 예시로 10 가상동 101호",
+  "상품명+옵션":"수첩 / 하늘색", 주문수량:"6",
+}
+const result = {
+  상태:"출력확정", 운송장번호:"0000-0000-0001", 받는분:order.수령자명, 받는분전화번호:order.수령자휴대폰번호,
+  받는분주소:order.주소, 상품명:order["상품명+옵션"], 내품수량:"12", 수량:"1",
+}
+
+function Review({state,reset}) {
+  const second = {...order,묶음번호:"1000000000000002"}
+  if(state==="option") second["상품명+옵션"]="수첩 / 연두색"
+  const groups=bundles(state==="single"?[order]:[order,second])
+  const item={...result}
+  if(state==="single") item.내품수량="6"
+  if(state==="quantity") item.내품수량="10"
+  if(state==="invalid") item.상태="취소"
+  const rows=labels(state==="duplicate"?[item,{...item}]:[item],groups)
+  const [ids,setIds]=useState(()=>state==="removed"?[""]:match(groups,rows))
+  return <div className="flex flex-col bg-background py-4 text-body text-foreground">
+    <ShipmentReview {...reviewOrders(groups,rows,ids)} rows={rows} ids={ids} packages={parcels(rows,ids,{})}
+      busy={state==="busy"} reset={reset} change={(i,id)=>setIds(ids.map((v,j)=>i===j?id:v))}/>
+  </div>
+}
+
+function Preview() {
+  const [state,setState]=useState(location.hash.slice(1))
+  return <Review key={state} state={state} reset={()=>setState(state==="quantity"?"pack":"quantity")}/>
+}
+
+const shadow=document.querySelector("main").attachShadow({mode:"open"})
+const style=document.createElement("style")
+style.textContent=document.querySelector("#production").textContent
+const container=document.createElement("div")
+shadow.append(style,container)
+createRoot(container).render(<Preview/>)
+new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:container.offsetHeight+24},"*")).observe(container)

@@ -11,13 +11,23 @@ export async function buildStates({root,css,globalCss}) {
     ["안내","설정 저장 제한","session"],
     ["오류","목록 열기 실패","failed"],
   ]})
+  await buildGallery({root,css,globalCss,shipments:true,states:[
+    ["연결","일반 송장","single"],
+    ["연결","합포장 · 두 묶음에 송장 한 장","pack"],
+    ["연결","합포장 · 중복 행 대조 완료","duplicate"],
+    ["확인 필요","합포장 연결 해제","removed"],
+    ["확인 필요","내품수량 불일치","quantity"],
+    ["확인 필요","상품 옵션 불일치","option"],
+    ["확인 필요","출력 미확정","invalid"],
+    ["진행","접수 중 · 변경 비활성","busy"],
+  ]})
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     plugins:memo?[{name:"demo-data",setup(b){
@@ -27,12 +37,12 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,states}) {
     alias:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(memo) html=html.replace("문자 작성 · PLTO","메모 · PLTO").replace("문자 작성과 전송 결과","메모 패널")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","가상 데이터로 직접 조작할 수 있습니다. 카드의 초기화를 누르면 처음 상태로 돌아갑니다.")
@@ -40,6 +50,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,states}) {
   if(tabs) html=html.replace("문자 작성 · PLTO","업무 탭 · PLTO").replace("문자 작성과 전송 결과","업무 탭 안내")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","비교할 수 있도록 안내 문구를 계속 표시합니다. 실제 플토 화면으로 이동하지 않습니다.")
     .replace("문자 작성 상태","업무 탭 안내 상태").replace("min(348px","min(448px")
+  if(shipments) html=html.replace("문자 작성 · PLTO","CJ 송장 · PLTO").replace("문자 작성과 전송 결과","CJ 송장 검토와 합포장")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","합포장을 펼쳐 묶음별 수량을 비교하고 연결을 해제하거나 다시 연결해 보세요. 결과 파일 변경은 가상 데이터를 바꿉니다.")
+    .replace("문자 작성 상태","송장 검토 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:960px")
   writeFileSync(path(file),html)
   console.log(path(file)+" · "+states.length+"개 상태")
 }

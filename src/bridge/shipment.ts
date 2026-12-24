@@ -2,7 +2,7 @@ import { currentState, injector, workTabKey } from "./erp-shell"
 import { prepareOrders, uploadBytes } from "@/lib/shipment-xlsx"
 import { bundleQuery, dispatchOrders } from "./shipment-orders"
 import { logenQuantities } from "@/lib/logen-quantity"
-import type { Bundle, Carrier } from "@/lib/shipment"
+import type { Bundle, Carrier, Label } from "@/lib/shipment"
 
 // 배송관리만 출고 후 작업이다. 통합 출고와 일반 송장 등록은 출고관리 기준으로 접수한다.
 export function shipmentType(screen = currentState().name): "delivery" | "unstoring" {
@@ -114,14 +114,14 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
   }, true)
 }
 
-export async function submitShipment(batch: OrderBatch, pairs: [string, string][]) {
+export async function submitShipment(batch: OrderBatch, pairs: [string, string][], rows:Label[]) {
   const erp = injector()
   if (!erp || batch.account !== workTabKey()) throw Error("로그인 계정이 바뀌었습니다. 주문을 다시 내려받으세요.")
   if (pairs.some(([id]) => !batch.groups.some(g => g.id === id && !g.locked)))
     throw Error("등록할 수 없는 묶음번호가 있습니다.")
   if (!erp.get("commonSVC").checkPermission("shipping.roles.excelOrder", erp.get("userInfo").permission))
     throw Error("배송정보 엑셀 작업 권한이 없습니다.")
-  const file = new File([new Uint8Array(uploadBytes(pairs, batch.carrier))], batch.carrier + "_배송정보.xlsx",
+  const file = new File([new Uint8Array(uploadBytes(pairs, batch.carrier, {groups:batch.groups,rows}))], batch.carrier + "_배송정보.xlsx",
     { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
   const error = await erp.get("workSVC").addExcelWork("UploadDeliveryInfoExcel", {
     default_carr_no: batch.carrier === "로젠택배" ? 7 : 4, field: { bundle_no: "묶음번호", invoice_no: "운송장번호", carr_no: "택배사" },

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { FileSpreadsheet, X, CheckCircle2, Truck } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,7 @@ import { workTabKey } from "@/bridge/erp-shell"
 import { isDispatchAccount } from "./dispatch-mode"
 import { logenQuantityEnabled } from "@/lib/table-settings"
 import { installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
-import { match, type Label, type Round } from "@/lib/shipment"
+import { match, reviewOrders, type Label, type Round } from "@/lib/shipment"
 import { prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
 import { parcels, shipmentPlan, type MemoJob } from "@/lib/split-shipment"
@@ -35,10 +35,8 @@ function Panel({ initial, warning, minimize, finish, expected }: {
   const picker = useRef<HTMLInputElement>(null)
   const lock = useRef(false)
   const groups = batch?.groups ?? []
-  const selected = new Set(ids.filter(Boolean))
-  const available = groups.filter(g => !g.locked)
-  const byId = new Map(groups.map(g => [g.id,g]))
-  const pending = available.filter(g => !selected.has(g.id))
+  const review = useMemo(()=>reviewOrders(groups,results,ids),[groups,results,ids])
+  const {pending,locked} = review
   const reviewing = !!results.length && !sent
   const logen = batch?.carrier === "로젠택배"
 
@@ -66,7 +64,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
     if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
     const {pairs,splits} = shipmentPlan(order.carrier,rows,choices,preferred)
     const jobs = await prepareNotes(order.account,splits)
-    await submitShipment(order, pairs)
+    await submitShipment(order, pairs, rows)
     setSent(pairs.length)
     window.dispatchEvent(new Event("whui:shipment-submitted"))
     setNoteCount(jobs.length)
@@ -91,6 +89,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
     }
     setResults(rows)
     setIds(choices)
+    // 송장 하나가 여러 묶음에 연결된 경우에는 반드시 검토 화면을 거친다.
     if (!expected && auto && choices.length === order.groups.length && choices.every(Boolean) &&
         new Set(choices).size === choices.length)
       await send(order, rows, choices)
@@ -113,7 +112,7 @@ function Panel({ initial, warning, minimize, finish, expected }: {
         setBatch(order)
         return
       }
-      if (!logen) return compare(batch,readLabels(bytes))
+      if (!logen) return compare(batch,readLabels(bytes,batch.groups))
       const result = readLogen(bytes)
       const {list,chosen} = assessRounds(batch,result.rounds,fileTime(file.name,result.created))
       setRounds(list)
@@ -139,7 +138,9 @@ function Panel({ initial, warning, minimize, finish, expected }: {
       {message && <p className="m-3 rounded-md bg-warning-bg p-3 text-warning-fg" role="alert">{message}</p>}
       {sent ? <div className="space-y-3 py-6 text-center" role="status">
         <CheckCircle2 className="mx-auto size-8 text-success-fg" />
-        <h3 className="text-title font-semibold">배송정보 {sent}건을 접수했습니다</h3>
+          <h3 className="text-title font-semibold">{review.selectedCount > sent
+            ? "송장 "+sent+"건을 묶음 "+review.selectedCount+"건에 접수했습니다"
+            : "배송정보 "+sent+"건을 접수했습니다"}</h3>
         {!!noteCount && (busy ? <p>대표 송장 반영을 확인하고 추가 송장을 주문 메모에 기록하고 있습니다.</p>
           : <p>분할 포장 메모 {noteCount-notes.length} / {noteCount}건 저장 확인</p>)}
         {!!notes.length && !busy && <div className="space-y-2 rounded-md bg-warning-bg p-3 text-warning-fg">
@@ -184,13 +185,13 @@ function Panel({ initial, warning, minimize, finish, expected }: {
             <span className="text-muted-foreground">또는 클릭해서 엑셀 파일 선택 (.xlsx)</span>
           </Button>}
           {batch && !expected && <label className="mt-4 flex items-center gap-2">
-            <Checkbox aria-label="모든 묶음이 정확히 일치하면 바로 접수" checked={auto} disabled={busy} onCheckedChange={v => setAuto(v === true)} />
-            모든 묶음이 정확히 일치하면 바로 접수
+            <Checkbox checked={auto} disabled={busy} onCheckedChange={v => setAuto(v === true)} />
+            {logen ? "모든 묶음이 정확히 일치하면 바로 접수" : "송장과 묶음이 모두 일대일로 일치하면 바로 접수"}
           </label>}
           <p className="mt-2 text-table text-muted-foreground">{batch
             ? "이름·전화번호·주소를 함께 비교합니다. 기존 송장은 덮어쓰지 않습니다."
             : "원본 주문 파일을 먼저 선택한 뒤 택배사 결과 파일을 불러오세요."}</p>
-        </> : <ShipmentReview rows={results} pending={pending} byId={byId} ids={ids} round={round}
+        </> : <ShipmentReview rows={results} {...review} ids={ids} round={round}
           packages={packages} choosePrimary={(id,n)=>setPreferred(prev=>({...prev,[id]:n}))}
           busy={busy} reset={()=>resetResults(logen)} change={(index,id)=>{
             const current=packages.get(id)
@@ -204,13 +205,14 @@ function Panel({ initial, warning, minimize, finish, expected }: {
       {busy && <span role="status">처리 중…</span>}
       {!sent && batch && <Button variant="ghost" disabled={busy} className="text-muted-foreground" onClick={finish}>작업 지우기</Button>}
       <div className="mr-auto text-table text-muted-foreground" aria-live="polite">
+        {reviewing && review.selectedCount > packages.size && <p className="text-info-fg">합포장 포함 · 묶음 {review.selectedCount}건에 등록합니다.</p>}
         {reviewing && extras>0 && <p className="text-info-fg">대표 송장만 접수하고 추가 송장 {extras}개는 주문 메모에 남깁니다.</p>}
         {reviewing && !!pending.length && <span>미연결 주문 {pending.length}건은 접수에서 제외됩니다.</span>}
-        {reviewing && groups.length > available.length && <span> 기존 송장 {groups.length-available.length}건 제외</span>}
+        {reviewing && locked > 0 && <span> 기존 송장 {locked}건 제외</span>}
       </div>
       <Button disabled={busy} variant="outline" onClick={sent || !batch ? finish : minimize}>{sent || !batch ? "닫기" : "나중에 등록"}</Button>
-      {!!results.length && !sent && batch && <Button disabled={busy || !selected.size}
-        onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>송장 {selected.size}건 접수</Button>}
+      {!!results.length && !sent && batch && <Button disabled={busy || !packages.size}
+        onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>송장 {packages.size}건 접수</Button>}
     </footer>
   </div>
 }
