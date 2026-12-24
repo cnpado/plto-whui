@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-src 'self' about:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>문자 작성 · PLTO 상태별 미리보기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#1c2028;font:14px/20px "Asta Sans Variable","Malgun Gothic",sans-serif}
+main{max-width:1584px;margin:auto;padding:32px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1,h2,p{margin:0}
+h1{font-size:24px;line-height:32px;letter-spacing:-.04em}
+p{color:#555f71;margin-top:8px}
+small{display:block;color:#54647a;font-weight:600;font-size:12px;line-height:16px;letter-spacing:.08em;margin-bottom:8px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin:24px 0 16px}
+button{cursor:pointer;border:0;border-radius:8px;color:#515968;background:transparent;font:inherit;padding:8px 12px}
+button:hover{background:#e7eaf0}
+button[aria-pressed=true]{background:#20242b;color:white}
+button:focus-visible{outline:2px solid #365fc4;outline-offset:4px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(356px,100%),1fr));gap:16px}
+article{background:#fff;border:1px solid #dfe2e8;border-radius:12px;overflow:hidden}
+article header{padding:8px 12px 8px 16px;border-bottom:1px solid #eceef2;gap:4px}
+h2{font-size:14px;line-height:20px;font-weight:600}
+h2 span{color:#737e90;font-size:12px;margin-right:12px;font-variant-numeric:tabular-nums}
+article button{font-size:12px;padding:4px 8px}
+iframe{display:block;border:0;width:100%;height:528px;background:#fafbfc}
+@media(max-width:520px){main{padding:12px}}
+</style>
+<main>
+<header><div><small>PLTO　/　상태별 미리보기</small><h1>문자 작성</h1>
+<p>각 화면에서 직접 조작해 보세요. 가상 데이터로 동작하며 실제 문자는 발송되지 않습니다.</p></div></header>
+<nav aria-label="상태 필터"></nav>
+<section aria-label="문자 작성 상태"></section>
+</main>
+<script>
+const {states,css,globalCss,frame}=/*PREVIEW_DATA*/
+const fonts=document.createElement("style")
+fonts.textContent=globalCss
+document.head.append(fonts)
+const nav=document.querySelector("nav"), grid=document.querySelector("section")
+function render(category) {
+  grid.replaceChildren()
+  for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.category===category))
+  states.forEach(([group,title,id],index)=>{
+    if(category!=="전체" && category!==group)return
+    const card=document.createElement("article")
+    card.innerHTML='<header><h2><span></span></h2><button type="button">초기화</button></header>'
+    card.querySelector("span").textContent=String(index+1).padStart(2,"0")
+    card.querySelector("h2").append(title)
+    const reset=card.querySelector("button")
+    reset.setAttribute("aria-label",title+" 초기화")
+    reset.onclick=()=>{
+      card.querySelector("iframe")?.remove()
+      const view=document.createElement("iframe")
+      view.title=title
+      view.setAttribute("sandbox","allow-scripts")
+      view.srcdoc='<!doctype html><html lang="ko"><meta charset="utf-8"><style>'+globalCss+
+        'body{margin:0;background:#fafbfc}main{max-width:320px;margin:12px auto}main>div{text-align:right}</style>'+
+        '<style type="text/plain" id="production">'+css+'</style><body data-scenario="'+id+'"><main></main><script>'+
+        frame.replaceAll("</script","<\\/script")+"<\/script></body></html>"
+      card.append(view)
+    }
+    grid.append(card)
+    reset.onclick()
+  })
+}
+for(const group of new Set(["전체",...states.map(s=>s[0])])) {
+  const button=document.createElement("button")
+  button.dataset.category=group
+  button.textContent=group+"　"+states.filter(s=>group==="전체"||s[0]===group).length
+  button.onclick=()=>render(group)
+  nav.append(button)
+}
+render("전체")
+</script>
+</html>

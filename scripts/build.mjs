@@ -106,5 +106,11 @@ if (process.argv.includes("--products-demo")) {
 <style>${fontCss.replace(/chrome-extension:\/\/[^)]+\/fonts\/([^)]+)/g, (_,file)=>"data:font/woff2;base64,"+readFileSync(join(fontOut,file)).toString("base64"))}${properties.join("")}body{margin:0;font:14px 'Asta Sans Variable','Malgun Gothic',sans-serif}main{display:block;margin:24px auto;width:calc(100% - 48px);max-width:1500px;height:calc(100vh - 48px)}</style>
 <style id="app-css">${css}</style><main></main><script>${demo.outputFiles[0].text.replaceAll("</script","<\\/script")}</script></html>`)
 }
+if (process.argv.includes("--states")) {
+  const {buildStates}=await import("./build-states.mjs")
+  const fonts=fontCss.replace(/chrome-extension:\/\/[^)]+\/fonts\/([^)]+)/g, (_,file)=>
+    "data:font/woff2;base64,"+readFileSync(join(fontOut,file)).toString("base64"))
+  await buildStates({root,css,globalCss:fonts+properties.join("")})
+}
 if (!check) syncDir(out, join(root, "dist"))
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → ${check ? "확인만 함" : "dist/"}`)
