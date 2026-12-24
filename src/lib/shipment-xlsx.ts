@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
-import { bundles, cjPacks, cleanProduct, labels, logenRounds, validTracking, type Bundle, type Carrier, type Label, type Row } from "./shipment"
+import { approvedBundles, bundles, cjPacks, cleanProduct, labels, logenRounds, validTracking, type Bundle, type Carrier, type Label, type Row } from "./shipment"
 
 const limit = 16 * 1024 * 1024
 const sheetPath = "xl/worksheets/sheet1.xml"
@@ -99,7 +99,7 @@ function read(bytes: Uint8Array, result?: Carrier, replacements?: Map<string,str
   if (changed) files[sheetPath] = strToU8(new XMLSerializer().serializeToString(doc))
   const props = files["docProps/core.xml"]
   const created = props ? Date.parse(xml(props).getElementsByTagNameNS("*","created")[0]?.textContent ?? "") : NaN
-  return { rows, created, bytes: changed ? zipSync(files, { level: 3 }) : bytes }
+  return { rows, columns:[...headers], created, bytes: changed ? zipSync(files, { level: 3 }) : bytes }
 }
 
 function requireColumns(row: Row, names: string[]) {
@@ -113,7 +113,8 @@ export function prepareOrders(bytes: Uint8Array, mode: Carrier | "detect" | unde
   const carrier: Carrier | undefined = name === "로젠택배" || name === "CJ대한통운" ? name : undefined
   if (mode && !carrier) throw Error("CJ대한통운 또는 로젠택배 주문 양식을 선택하세요.")
   if (carrier) requireColumns(book.rows[0], carrier === "로젠택배" ? ["온라인상품명", ...cjColumns.slice(1)] : cjColumns)
-  return { rows: book.rows, bytes: book.bytes, groups: carrier ? bundles(book.rows, carrier) : [], count: book.rows.length, carrier, created:book.created }
+  const cj = carrier==="CJ대한통운" ? {columns:book.columns,rows:book.rows} : undefined
+  return { rows: book.rows, cj, bytes: book.bytes, groups: carrier ? bundles(book.rows, carrier) : [], count: book.rows.length, carrier, created:book.created }
 }
 
 export function readLabels(bytes: Uint8Array, groups:Bundle[]) {
@@ -134,14 +135,20 @@ export function deliveryRows(pairs: [string, string][], carrier: Carrier,
   if (!pairs.length || pairs.some(([id, no]) => !/^\d{16}$/.test(id) || !validTracking(no, carrier)) ||
       [0, 1].some(i => new Set(pairs.map(p => p[i])).size !== pairs.length))
     throw Error("묶음번호와 운송장번호를 확인하세요. 같은 번호는 두 번 등록할 수 없습니다.")
-  // 입력 쌍의 중복 금지는 유지한다. 원본 대조를 통과한 한 송장만 묶음별 행으로 펼친다.
+  // 송장 한 장에 여러 묶음이 맞아도 사용자가 승인한 묶음만 쓴다.
   const packs = carrier === "CJ대한통운" && source ? cjPacks(source.groups,source.rows) : new Map<string,Bundle[]>()
   const reserved = new Set([...packs.values()].flat().map(g=>g.id))
+  const byNumber = new Map(source?.rows.map(r=>[r.tracking,r]))
+  const assigned = new Set(pairs.map(([,no])=>no))
+  for (const no of packs.keys()) if (!assigned.has(no)) throw Error("CJ 송장에 적용할 묶음을 먼저 선택하세요.")
   const rows: string[][] = []
   for (const [id,no] of pairs) {
     const pack = packs.get(no)
-    if (pack ? pack[0].id !== id : reserved.has(id)) throw Error("합포장 송장과 묶음번호를 다시 확인하세요.")
-    for (const bundle of pack ? pack.map(g=>g.id) : [id]) rows.push([no,carrier,bundle])
+    const row = byNumber.get(no)
+    if (!pack && (reserved.has(id) || row?.approved)) throw Error("합포장 송장과 묶음번호를 다시 확인하세요.")
+    const selected = pack ? approvedBundles(pack,row!,id) : [id]
+    if (!selected.length) throw Error("CJ 송장에 적용할 묶음을 먼저 승인하세요.")
+    for (const bundle of selected) rows.push([no,carrier,bundle])
   }
   const ids = rows.map(row=>row[2])
   if (new Set(ids).size !== ids.length || ids.some(id=>!/^\d{16}$/.test(id))) throw Error("합포장 묶음번호를 확인하세요.")
@@ -151,14 +158,36 @@ export function deliveryRows(pairs: [string, string][], carrier: Carrier,
 export function uploadBytes(pairs: [string, string][], carrier: Carrier = "CJ대한통운",
   source?: {groups:Bundle[]; rows:Label[]}) {
   const rows = [["운송장번호", "택배사", "묶음번호"], ...deliveryRows(pairs,carrier,source)]
-  const body = rows.map((values, i) => '<row r="' + (i+1) + '">' + values.map((v, j) =>
-    '<c r="' + "ABC"[j] + (i+1) + '" t="str"><v>' + v + '</v></c>').join("") + "</row>").join("")
+  return sheetBytes("배송정보",["A","B","C"],rows)
+}
+
+export type CjTemplate = {columns:[string,string][]; rows:Row[]}
+
+// 원본의 열 위치를 유지하되 다른 주문이나 공유 문자열이 파일 내부에 남지 않게 새로 쓴다.
+export function cjReprint(template:CjTemplate, remaining:Bundle[]) {
+  const selected = new Set(remaining.map(g=>g.id))
+  const rows = template.rows.filter(r=>selected.has(r.묶음번호.trim()))
+  const groups = bundles(rows)
+  if (!selected.size || groups.length!==selected.size || groups.some(g=>g.locked))
+    throw Error("추가 출력할 묶음과 원본 주문을 확인하세요.")
+  const names = template.columns.map(([,name])=>name)
+  const bytes = sheetBytes("CJ대한통운",template.columns.map(([col])=>col),
+    [names,...rows.map(r=>names.map(name=>r[name] ?? ""))],names.indexOf("주문수량"))
+  return {bytes,groups,count:rows.length,cj:{columns:template.columns,rows}}
+}
+
+function sheetBytes(name:string, columns:string[], rows:string[][], numeric=-1) {
+  const escape = (s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\r","&#13;")
+  const body = rows.map((values,i)=>'<row r="'+(i+1)+'">'+values.map((v,j)=>{
+    const type = i && j===numeric && /^\d+$/.test(v) ? "n" : "str"
+    return '<c r="'+columns[j]+(i+1)+'" t="'+type+'"><v>'+escape(v)+'</v></c>'
+  }).join("")+"</row>").join("")
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
   const link = (type: string, target: string) => strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/' + type + '" Target="' + target + '"/></Relationships>')
   return zipSync({
     "[Content_Types].xml": strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
     "_rels/.rels": link("officeDocument", "xl/workbook.xml"),
-    "xl/workbook.xml": strToU8('<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets><sheet name="배송정보" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    "xl/workbook.xml": strToU8('<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets><sheet name="'+name+'" sheetId="1" r:id="rId1"/></sheets></workbook>'),
     "xl/_rels/workbook.xml.rels": link("worksheet", "worksheets/sheet1.xml"),
     [sheetPath]: strToU8('<worksheet xmlns="' + ns + '"><sheetData>' + body + '</sheetData></worksheet>'),
   })

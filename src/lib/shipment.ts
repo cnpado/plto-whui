@@ -1,8 +1,8 @@
 export type Row = Record<string, string>
 export type Carrier = "CJ대한통운" | "로젠택배"
 export type Recipient = { name: string; phone: string; address: string; product: string; shop?: string }
-export type Bundle = Recipient & { id: string; locked: boolean; products?: string[]; addOn?: string; cjItem?: { product:string; count:number } }
-export type Label = Recipient & { tracking: string; problem: string; sequence?: string; itemCount?:number }
+export type Bundle = Recipient & { id: string; locked: boolean; products?: string[]; addOn?: string; cjItem?: { product:string; count:number; equivalent?:number } }
+export type Label = Recipient & { tracking: string; problem: string; sequence?: string; itemCount?:number; equivalent?:number; approved?:string[] }
 export type Round = { number: string; file: string; time: string; rows: Label[] }
 
 export function validTracking(value: string, carrier: Carrier) {
@@ -29,8 +29,19 @@ function quantity(value?:string) {
   return /^[1-9]\d*$/.test(value?.trim() ?? "") && Number.isSafeInteger(n) ? n : undefined
 }
 
+// 파일 안에서 식별 열 외의 모든 셀이 같은 행만 같은 번호를 준다.
+function equivalence(ignore:RegExp) {
+  const seen = new Map<string,number>()
+  return (row:Row) => {
+    const value = JSON.stringify(Object.entries(row).filter(([name])=>!ignore.test(name)))
+    if (!seen.has(value)) seen.set(value,seen.size)
+    return seen.get(value)!
+  }
+}
+
 export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운") {
   const groups = new Map<string, Bundle>()
+  const equivalent = equivalence(/^묶음번호$/)
   for (const r of rows) {
     const id = r.묶음번호?.trim()
     if (!/^\d{16}$/.test(id) || r.택배사?.trim() !== carrier)
@@ -40,16 +51,17 @@ export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운") {
     if (carrier === "로젠택배" && r.추가구매옵션?.trim()) item.addOn = r.추가구매옵션.trim()
     const count = quantity(r.주문수량)
     if (carrier === "CJ대한통운" && count && !r.추가구매옵션?.trim() && text(item.product))
-      item.cjItem = { product:text(item.product), count }
+      item.cjItem = { product:text(item.product), count, equivalent:equivalent(r) }
     const group = groups.get(id)
     if (!group) groups.set(id, item)
     else {
       if (group.name !== item.name || group.phone !== item.phone || group.address !== item.address)
         throw Error("같은 묶음번호에 다른 배송지가 있습니다. 원본 주문을 확인하세요.")
       group.locked ||= item.locked
-      if (group.cjItem && item.cjItem && group.cjItem.product === item.cjItem.product)
+      if (group.cjItem && item.cjItem && group.cjItem.product === item.cjItem.product) {
         group.cjItem.count += item.cjItem.count
-      else delete group.cjItem
+        delete group.cjItem.equivalent
+      } else delete group.cjItem
       if (carrier === "로젠택배") {
         group.products ??= [group.product]
         group.products.push(item.product)
@@ -74,9 +86,10 @@ export function labels(rows: Row[], groups:Bundle[] = []): Label[] {
       repeated.add(tracking)
     }
   }
+  const equivalent = equivalence(/^(?:No\.?|접수(?:_x000D_)?\s*순서|운송장번호)$/)
   const results = Array.from(unique, ([tracking,r]) => ({
     name: r.받는분, phone: r.받는분전화번호, address: r.받는분주소, product: r.상품명,
-    tracking, itemCount: !r.수량?.trim() || quantity(r.수량) === 1 ? quantity(r.내품수량) : undefined,
+    tracking, equivalent:equivalent(r), itemCount: !r.수량?.trim() || quantity(r.수량) === 1 ? quantity(r.내품수량) : undefined,
     problem: r.상태.trim() !== "출력확정" ? "출력 미확정" : !validTracking(tracking, "CJ대한통운") ? "번호 오류" : "",
   }))
   // 모든 열이 같은 복사 행도 합포장 수량을 검증한 경우에만 한 장으로 센다.
@@ -171,29 +184,76 @@ export function cjPacks(groups:Bundle[], results:Label[]) {
 }
 
 export function match(groups: Bundle[], results: Label[]) {
-  const byKey = recipientIndex(groups,results)
-  const packs = packsByTracking(byKey,results)
-  return results.map(r => {
-    const candidates = byKey.get(key(r))
-    if (!candidates || r.problem || candidates[0].locked) return ""
-    // 검토 화면은 송장당 한 행을 유지하고 접수할 때만 각 묶음으로 펼친다.
-    return candidates.length === 1 || packs.has(r.tracking) ? candidates[0].id : ""
+  const candidates = recipientIndex(groups,[])
+  const positions = new Map<string,number[]>()
+  results.forEach((r,i)=>{
+    const k = key(r)
+    if (!positions.has(k)) positions.set(k,[])
+    positions.get(k)!.push(i)
   })
+  const ids = results.map(()=>"")
+  for (const [k,indices] of positions) {
+    const orders = candidates.get(k)
+    if (!orders || orders.length !== indices.length || orders.some(g=>g.locked) || indices.some(i=>results[i].problem)) continue
+    if (orders.length > 1) {
+      // 같은 배송지에 각각 출력한 송장은 양쪽 모두 식별 열 외에 구별할 차이가 없을 때만 순서대로 연결한다.
+      const item = orders[0].cjItem, row = results[indices[0]]
+      if (item?.equivalent === undefined || row.equivalent === undefined ||
+        orders.some(g=>g.cjItem?.equivalent !== item.equivalent) ||
+        indices.some(i=>results[i].equivalent !== row.equivalent || results[i].itemCount !== item.count ||
+          text(cleanProduct(results[i].product)) !== item.product)) continue
+    }
+    indices.forEach((i,j)=>{ids[i]=orders[j].id})
+  }
+  return ids
+}
+
+export function approvedBundles(pack:Bundle[], row:Label, id:string) {
+  const approved = row.approved
+  if (!approved?.length || approved[0] !== id || new Set(approved).size !== approved.length ||
+      approved.some(value=>!pack.some(g=>g.id===value))) return []
+  return approved
+}
+
+// 추가 출력 단계는 이번에 남긴 묶음과 새 송장만 다룬다. 앞선 접수 파일을 다시 넣어도 재사용하지 않는다.
+export function newCjLabels(groups:Bundle[], rows:Label[], used:ReadonlySet<string>) {
+  const fresh = rows.filter(r=>!used.has(r.tracking))
+  if (!fresh.length) throw Error("이미 접수한 송장입니다. 새로 출력한 CJ 상세내역을 선택하세요.")
+  const ids = match(groups,fresh)
+  const byId = new Map(groups.map(g=>[g.id,g]))
+  const packs = cjPacks(groups,fresh)
+  const covered = new Set<string>()
+  fresh.forEach((row,i)=>{
+    const pack = packs.get(row.tracking)
+    if (pack) { pack.forEach(g=>covered.add(g.id)); return }
+    const group = byId.get(ids[i])
+    if (!group?.cjItem || group.cjItem.product!==text(cleanProduct(row.product)) || group.cjItem.count!==row.itemCount)
+      throw Error("추가 출력 대상과 수령인·상품·수량이 일치하는 CJ 상세내역을 선택하세요.")
+    covered.add(group.id)
+  })
+  if (covered.size!==groups.length) throw Error("추가 출력 대상 전체가 포함된 CJ 상세내역을 선택하세요.")
+  return fresh
 }
 
 export function reviewOrders(groups:Bundle[],rows:Label[],ids:string[]) {
   const packs = rows.some(r=>r.itemCount) ? cjPacks(groups,rows) : new Map<string,Bundle[]>()
   const reserved = new Set<string>()
   const selected = new Set(ids.filter(Boolean))
-  for (const pack of packs.values()) {
-    const linked = selected.has(pack[0].id)
+  const reprint:Bundle[] = []
+  let undecided = 0
+  rows.forEach((row,i)=>{
+    const pack = packs.get(row.tracking)
+    if (!pack) return
+    const approved = approvedBundles(pack,row,ids[i])
+    if (!approved.length) undecided++
     for (const g of pack) {
       reserved.add(g.id)
-      if (linked) selected.add(g.id)
+      if (approved.includes(g.id)) selected.add(g.id)
+      else if (approved.length) reprint.push(g)
     }
-  }
+  })
   const available = groups.filter(g=>!g.locked)
   const pending = available.filter(g=>!selected.has(g.id))
-  return {packs, pending, available, locked:groups.length-available.length, selectedCount:selected.size,
+  return {packs, pending, reprint, undecided, available, locked:groups.length-available.length, selectedCount:selected.size,
     candidates:pending.filter(g=>!reserved.has(g.id)), byId:new Map(groups.map(g=>[g.id,g]))}
 }

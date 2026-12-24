@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
-import { ShipmentReview } from "@/ui/ShipmentReview"
+import { CjReprint, ShipmentReview } from "@/ui/ShipmentReview"
 import { ShipmentReceipt } from "@/ui/ShipmentReceipt"
 import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
 import { parcels } from "@/lib/split-shipment"
@@ -23,16 +23,29 @@ function Review({state,reset}) {
   if(state==="single") item.내품수량="6"
   if(state==="quantity") item.내품수량="10"
   if(state==="invalid") item.상태="취소"
-  const rows=labels(state==="duplicate"?[item,{...item}]:[item],groups)
-  const [ids,setIds]=useState(()=>state==="removed"?[""]:match(groups,rows))
+  const [rows,setRows]=useState(()=>{
+    const data=labels(state==="duplicate"?[item,{...item}]:[item],groups)
+    if(state==="all") data[0].approved=groups.map(g=>g.id)
+    if(state==="one") data[0].approved=[groups[1].id]
+    return data
+  })
+  const [ids,setIds]=useState(()=>rows[0].approved?[rows[0].approved[0]]:match(groups,rows))
   return <div className="flex flex-col bg-background py-4 text-body text-foreground">
     <ShipmentReview {...reviewOrders(groups,rows,ids)} rows={rows} ids={ids} packages={parcels(rows,ids,{})}
-      busy={false} reset={reset} change={(i,id)=>setIds(ids.map((v,j)=>i===j?id:v))}/>
+      busy={false} reset={reset} change={(i,id,approved)=>{
+        setRows(rows.map((r,j)=>i===j?{...r,approved}:r))
+        setIds(ids.map((v,j)=>i===j?id:v))
+      }}/>
   </div>
 }
 
 function Preview() {
   const [state,setState]=useState(location.hash.slice(1))
+  if (state==="reprint" || state==="ready") {
+    return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
+      <CjReprint count={1} ready={state==="ready"} download={()=>setState("ready")}/>
+    </div>
+  }
   if (["waiting","unknown","checking","partial","failed"].includes(state)) {
     return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
       <ShipmentReceipt status={state==="partial"?1:state} total={2} check={()=>{

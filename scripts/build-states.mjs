@@ -52,9 +52,12 @@ export async function buildStates({root,css,globalCss}) {
   ]})
   await buildGallery({root,css,globalCss,shipments:true,states:[
     ["연결","일반 송장","single"],
-    ["연결","합포장 · 두 묶음에 송장 한 장","pack"],
-    ["연결","합포장 · 중복 행 대조 완료","duplicate"],
-    ["확인 필요","합포장 연결 해제","removed"],
+    ["확인 필요","배송 방식 선택 · 두 묶음에 송장 한 장","pack"],
+    ["연결","함께 발송 · 두 묶음 승인","all"],
+    ["연결","별도 발송 · 한 묶음만 승인","one"],
+    ["진행","첫 접수 후 · 남은 묶음 다운로드","reprint"],
+    ["진행","추가 출력 · 새 송장 대기","ready"],
+    ["확인 필요","동일한 송장 행 중복 · 한 장으로 검토","duplicate"],
     ["확인 필요","내품수량 불일치","quantity"],
     ["확인 필요","상품 옵션 불일치","option"],
     ["확인 필요","출력 미확정","invalid"],
@@ -97,7 +100,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","비교할 수 있도록 안내 문구를 계속 표시합니다. 실제 플토 화면으로 이동하지 않습니다.")
     .replace("문자 작성 상태","업무 탭 안내 상태").replace("min(348px","min(448px")
   if(shipments) html=html.replace("문자 작성 · PLTO","CJ 송장 · PLTO").replace("문자 작성과 전송 결과","CJ 송장 검토와 합포장")
-    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","합포장을 펼쳐 묶음별 수량을 비교하고 연결을 해제하거나 다시 연결해 보세요. 결과 파일 변경은 가상 데이터를 바꿉니다.")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","같은 송장을 쓸 묶음만 선택해 승인하세요. 예시 주문으로 동작하며 실제 접수나 다운로드는 진행하지 않습니다.")
     .replace("문자 작성 상태","송장 검토 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:960px")
   if(orderStatus) html=html.replace("문자 작성 · PLTO","주문 상태 변경 · PLTO").replace("문자 작성과 전송 결과","보류와 출고지시")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","예시 주문으로 동작합니다. 실제 주문 상태는 바뀌지 않습니다.")

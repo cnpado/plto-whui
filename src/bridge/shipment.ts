@@ -1,5 +1,5 @@
 import { currentState, injector, workTabKey } from "./erp-shell"
-import { deliveryRows, prepareOrders, uploadBytes } from "@/lib/shipment-xlsx"
+import { deliveryRows, prepareOrders, uploadBytes, type CjTemplate } from "@/lib/shipment-xlsx"
 import { bundleQuery, dispatchOrders } from "./shipment-orders"
 import { logenQuantities } from "@/lib/logen-quantity"
 import type { Bundle, Carrier, Label } from "@/lib/shipment"
@@ -9,7 +9,7 @@ export function shipmentType(screen = currentState().name): "delivery" | "unstor
   return screen === "main.order_shipment_delivery_list" ? "delivery" : "unstoring"
 }
 
-export type OrderBatch = { name: string; groups: Bundle[]; count: number; account: string; carrier: Carrier; created: number; type: ReturnType<typeof shipmentType> }
+export type OrderBatch = { name: string; groups: Bundle[]; count: number; account: string; carrier: Carrier; created: number; type: ReturnType<typeof shipmentType>; cj?:CjTemplate }
 type Callback = (state: string, result: {url?: {result?: string}}) => unknown
 type Download = (url: string, params: Record<string, unknown>, done: Callback) => unknown
 
@@ -98,7 +98,7 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
           }
           if (account !== workTabKey()) return
           downloadFile(data.bytes, file.name)
-          if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type }
+          if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type, cj:data.cj }
         } catch {
           const fallback = done(state, result)
           if (!manual) open(undefined, "엑셀을 가공하지 못해 원본 다운로드를 요청했습니다. 주문 원본 파일을 직접 선택할 수 있습니다.")
