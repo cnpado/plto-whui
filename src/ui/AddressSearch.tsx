@@ -2,7 +2,7 @@
  * 주소 검색 창의 안쪽 화면. 창 자체(가림막, Esc)는 이 화면을 띄운 쪽이 맡는다: 주소 수정 창(CellEditor) 또는 ERP 우편번호 검색 창(content/address-dialog).
  * Enter로 검색하고 ↓로 결과에 내려가 Enter로 고른다. 결과 자리의 높이는 상태가 바뀌어도 그대로 둔다.
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { CircleAlert, Loader2, Search, X } from "lucide-react"
 
 import type { AddressPage, AddressSource } from "@/bridge/address-search"
@@ -32,6 +32,9 @@ export function AddressSearch({ source }: { source: AddressSource }) {
     return () => { request.current++ }
   }, [])
 
+  // 새 결과는 그린 다음 첫 줄부터 보인다.
+  useLayoutEffect(() => { listRef.current?.scrollTo({ top: 0 }) }, [result])
+
   const run = async (word: string, page: number) => {
     // 늦게 온 이전 검색의 응답은 버린다.
     const id = ++request.current
@@ -46,7 +49,6 @@ export function AddressSearch({ source }: { source: AddressSource }) {
       const data = await source.search(word, page)
       if (id !== request.current) return
       setResult({ keyword: word, page, data })
-      listRef.current?.scrollTo({ top: 0 })
     } catch {
       if (id !== request.current) return
       setResult(null)
@@ -106,7 +108,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
         </Button>
       </form>
 
-      <div ref={listRef} aria-busy={loading} className="h-96 min-h-0 overflow-y-auto px-3 pb-2">
+      <div ref={listRef} aria-busy={loading} className="h-96 min-h-0 overflow-y-auto [overflow-anchor:none] px-3 pb-2">
         {failed ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-12">
             <span className="flex items-center gap-2 text-danger-fg">
