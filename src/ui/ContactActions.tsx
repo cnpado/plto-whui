@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from "react"
 import {Popover,PopoverContent,PopoverTrigger} from "@/components/ui/popover"
-import {X} from "lucide-react"
+import {CircleAlert,Info,Loader2,X} from "lucide-react"
+import {Alert,AlertDescription,AlertTitle} from "@/components/ui/alert"
 import {StatusBadge} from "./StatusBadge"
 import {Select,SelectTrigger,SelectValue,SelectItem,SelectContent} from "@/components/ui/select"
 import {CellLink} from "@/components/ui/cell-button"
@@ -79,7 +80,15 @@ const states={
 function SmsResult({result,recent}:{result:SendResult;recent:boolean}) {
   const [tone,label,hint]=states[result.state]??states.unknown
   const when=new Date(result.at).toTimeString().slice(0,8)
-  return <div className="space-y-1">
+  if(tone==="warning" || tone==="danger") return <Alert variant={tone==="danger"?"destructive":"warning"}>
+    <CircleAlert aria-hidden/>
+    <AlertTitle className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <span>{label}</span>
+      <span className="text-label font-normal tabular-nums text-muted-foreground">{recent?"최근 요청":"요청"} {when}</span>
+    </AlertTitle>
+    <AlertDescription>{result.reason||hint}</AlertDescription>
+  </Alert>
+  return <div role="status" className="space-y-1">
     <div className="flex items-center justify-between gap-2">
       <StatusBadge tone={tone} className="font-medium">{label}</StatusBadge>
       <span className="text-label tabular-nums text-muted-foreground">{recent?"최근 요청":"요청"} {when}</span>
@@ -119,7 +128,7 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
       } catch(e) {
         if(!live) return
         again=!!lookup?.receipt && !!delay
-        fail(!again)
+        fail(!again && !errorText(e).startsWith("최근 30분 내"))
         notify(again?"전송 결과를 다시 확인하고 있습니다…":lookup?.receipt?"결과 조회가 지연되고 있습니다. ‘결과 다시 확인’을 눌러 주세요.":errorText(e))
       }
       if(again) timer=window.setTimeout(()=>void query(attempt+1),delay)
@@ -173,36 +182,43 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
     }
   }}>
     <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={!/^010\d{8}$/.test(phone)} title="010 휴대전화로 문자 작성">{label}</Button></PopoverTrigger>
-    <PopoverContent aria-label="문자 작성" align="end" collisionPadding={12} className="w-80 space-y-3 overflow-y-auto max-h-[var(--radix-popover-content-available-height)]" onKeyDown={e=>e.stopPropagation()}>
-      <div className="flex items-center justify-between gap-2">
+    <PopoverContent aria-label="문자 작성" align="end" collisionPadding={12} className="w-80 max-h-[var(--radix-popover-content-available-height)] space-y-4 overflow-y-auto p-4" onKeyDown={e=>e.stopPropagation()}>
+      <div className="flex items-center gap-2">
+        <span className="text-label text-muted-foreground">받는 번호</span>
         <strong className="panel-heading tabular-nums">{number(phone)}</strong>
-        <Button variant="ghost" size="icon-xs" aria-label="문자 창 닫기" disabled={busy} onClick={()=>toggle(false)}><X/></Button>
+        <Button className="ml-auto" variant="ghost" size="icon-xs" aria-label="문자 창 닫기" disabled={busy} onClick={()=>toggle(false)}><X/></Button>
       </div>
-      {!!senders.length && <>
-        <div className="flex items-center gap-2 text-label">
-          <span className="shrink-0 text-muted-foreground">발신 계정</span>
-          {senders.length===1 || sent ? <>
-            <span className="truncate font-medium">{senders.find(s=>s.id===sender)?.label}</span>
-            <span className="ml-auto shrink-0 text-muted-foreground">Google Messages</span>
-          </> : <Select value={sender} onValueChange={choose} disabled={busy}>
-            <SelectTrigger className="min-w-0 flex-1" aria-label="발신 계정"><SelectValue placeholder="계정 선택"/></SelectTrigger>
+      {!!senders.length && <div className="space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-label">
+            <span className="font-medium">발신 계정</span>
+            <span className="text-muted-foreground">Google Messages</span>
+          </div>
+          <Select value={sender} onValueChange={choose} disabled={senders.length===1 || busy || sent}>
+            <SelectTrigger className="w-full min-w-0 disabled:text-muted-foreground disabled:opacity-100 disabled:[&>svg]:text-subtle-foreground" aria-label="발신 계정">
+              <SelectValue placeholder="계정 선택"/>
+            </SelectTrigger>
             <SelectContent>{senders.map(s=><SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
-          </Select>}
+          </Select>
         </div>
-        {sent ? <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3">{text.trim()}</p> :
-          <div className="space-y-1">
-            <Textarea className="block h-28 w-full" aria-label="문자 내용" placeholder="보낼 내용을 입력하세요" value={text} maxLength={1000} readOnly={busy} onChange={e=>edit(e.target.value)}/>
-            <div className="flex justify-between gap-1 text-label text-muted-foreground">
-              <span>SMS·RCS 전송 시 요금이 발생할 수 있습니다.</span>
-              <span className="tabular-nums">{text.length}/1000</span>
-            </div>
-          </div>}
-      </>}
-      {(busy||status||notice) && <div role="status" className="space-y-1">
-        {status && !busy && <SmsResult result={status} recent={!sent}/>}
-        {busy?<StatusBadge tone="info">{senders.length?"문자 전송 중…":"발신 계정 확인 중…"}</StatusBadge>:
-          notice && <p className={error?"break-words text-table text-danger-fg":"break-words text-table"}>{notice}</p>}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-label">
+            <span className="font-medium">{sent?"요청한 내용":"문자 내용"}</span>
+            {!sent && <span className="tabular-nums text-muted-foreground">{text.length} / 1,000</span>}
+          </div>
+          {sent ? <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3">{text.trim()}</p> :
+            <Textarea className="block h-28 w-full" aria-label="문자 내용" placeholder="보낼 내용을 입력하세요" value={text} maxLength={1000} readOnly={busy} onChange={e=>edit(e.target.value)}/>}
+          {!sent && <p className="pt-1 text-label text-muted-foreground">SMS·RCS 전송 시 요금이 발생할 수 있습니다.</p>}
+        </div>
       </div>}
+      {status && !busy && <SmsResult result={status} recent={!sent}/>}
+      {busy ? <div role="status" className="flex items-center gap-2 text-table text-muted-foreground">
+        <Loader2 aria-hidden className="size-4 motion-safe:animate-spin"/>{senders.length?"문자 전송 중…":"발신 계정 확인 중…"}
+      </div> : notice && <Alert variant={error?"destructive":"default"}>
+        {error?<CircleAlert aria-hidden/>:<Info aria-hidden/>}
+        {error && <AlertTitle>{!senders.length?"발신 계정 확인 필요":lookup?"전송 결과 조회 실패":"문자 전송 확인 필요"}</AlertTitle>}
+        <AlertDescription>{notice}</AlertDescription>
+      </Alert>}
       {!busy && <div className="flex items-center justify-between gap-2">
         <Button size="sm" variant="ghost" disabled={checking} title="최근 30분 내 이 번호로 내가 보낸 마지막 문자" onClick={()=>inspect({receipt:lookup?.receipt})}>
           {checking?"확인 중…":sent?"결과 다시 확인":"최근 전송 결과"}

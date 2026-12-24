@@ -49,16 +49,20 @@ const documentUrl=URL.createObjectURL(new Blob([
 window.addEventListener("message",event=>{
   if(event.data?.type!=="preview-size" || !Number.isFinite(event.data.height)) return
   const view=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)
-  if(view && !view.closest("article").hidden) view.style.height=Math.min(560,Math.max(128,event.data.height))+"px"
+  if(view) view.style.height=Math.min(560,Math.max(128,event.data.height))+"px"
 })
 function render(category) {
-  grid.querySelectorAll("article").forEach(card=>{card.hidden=category!=="전체" && category!==card.dataset.group})
+  grid.querySelectorAll("article").forEach(card=>{
+    card.hidden=category!=="전체" && category!==card.dataset.group
+    if(!card.hidden && !card.querySelector("iframe")) card.querySelector("button").click()
+  })
   for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.category===category))
   if(grid.children.length)return
   states.forEach(([group,title,id],index)=>{
 
     const card=document.createElement("article")
     card.dataset.group=group
+    card.hidden=category!=="전체" && category!==group
     card.innerHTML='<header><h2><span></span></h2><button type="button">초기화</button></header>'
     card.querySelector("span").textContent=String(index+1).padStart(2,"0")
     card.querySelector("h2").append(title)
@@ -68,22 +72,26 @@ function render(category) {
       card.querySelector("iframe")?.remove()
       const view=document.createElement("iframe")
       view.title=title
+      view.style.height=(group==="오류"?520:416)+"px"
       view.setAttribute("sandbox","allow-scripts")
       view.src=documentUrl+"#"+id
       view.loading="lazy"
       card.append(view)
     }
     grid.append(card)
-    reset.onclick()
+    if(!card.hidden) reset.onclick()
   })
 }
-for(const group of new Set(["전체",...states.map(s=>s[0])])) {
+const groups=new Map([["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
+for(const [key,group] of groups) {
   const button=document.createElement("button")
   button.dataset.category=group
   button.textContent=group+"　"+states.filter(s=>group==="전체"||s[0]===group).length
-  button.onclick=()=>render(group)
+  button.onclick=()=>{location.hash=key}
   nav.append(button)
 }
-render("전체")
+const applyFilter=()=>render(groups.get(location.hash.slice(1))??"전체")
+window.addEventListener("hashchange",applyFilter)
+applyFilter()
 </script>
 </html>

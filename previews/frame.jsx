@@ -15,14 +15,20 @@ container.style.cssText="display:flex;justify-content:flex-end"
 const portal=document.createElement("div")
 shadow.append(style,container,portal)
 // 팝오버 주변의 여백만 조정하고 컴포넌트 자체의 폭과 높이는 변경하지 않는다.
-let lastHeight=0
+let lastHeight=0,shrinkTimer
 function fit() {
   const panel=portal.querySelector('[role="dialog"]')
   if(panel && !panel.clientHeight) return
   const height=panel?Math.ceil((panel.scrollHeight+80)/4)*4:128
+  clearTimeout(shrinkTimer)
   if(height===lastHeight) return
-  lastHeight=height
-  parent.postMessage({type:"preview-size",height},"*")
+  const resize=()=>{
+    lastHeight=height
+    parent.postMessage({type:"preview-size",height},"*")
+  }
+  // 첫 응답 직전의 짧은 로딩 상태로 높이를 줄였다가 다시 늘리는 현상을 피한다.
+  if(height<innerHeight) shrinkTimer=setTimeout(resize,120)
+  else resize()
 }
 const sizes=new ResizeObserver(fit)
 new MutationObserver(()=>{
