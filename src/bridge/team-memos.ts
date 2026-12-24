@@ -5,6 +5,7 @@ export type Message = { by: string; editedAt?: number; author?: string; text: st
 type Receipt = { uniq: string; number: string; by: string; at: number }
 export type Settings = { name: string; phone: string; compare: boolean; auto: boolean }
 export type Note = Settings & {
+  privateOwner?: string
   source?: "phone"
   id: string; version: number; created: number; updated: number; messages: Message[]
   completed?: {by:string; at:number; author?:string}
@@ -12,7 +13,7 @@ export type Note = Settings & {
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string; reason?: "hold" }
-export type Feed = { beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
@@ -59,13 +60,14 @@ export async function connectTeamServer(session: Session) {
 }
 
 // 목록 조회만 서버 프로필을 동기화한다. 응답이 유실돼도 쓰기는 반복하지 않는다.
-export async function saveMessage<T = Note>(session: Session, me: string, op: "create"|"reply"|"editMessage"|"deleteMessage", data: object,
+export async function saveMessage<T = Note>(session: Session, me: string, op: "create"|"createPrivate"|"reply"|"editMessage"|"deleteMessage", data: object,
   current: () => boolean, send = request) {
   const login = session.profile?.login
   if (!login || !current()) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
   const feed = await send<Feed>(session, "list")
   if (!current() || feed.me !== me || feed.logins?.[me] !== login)
     throw Error("로그인 계정과 메모 작성자가 일치하지 않아 저장을 중단했습니다.")
+  if (op === "createPrivate" && !feed.privateNotes) throw Error("비공개 메모를 사용하려면 사내 메모 서버를 업데이트해 주세요.")
   return send<T>(session, op, data)
 }
 

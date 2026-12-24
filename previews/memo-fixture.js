@@ -49,7 +49,7 @@ export const logActions=()=>undefined,changeErpMemo=async()=>{},changeLog=async(
 export const connectTeamServer=async()=>{
   if(mode==="loading") return new Promise(()=>{})
   if(mode==="offline") throw Error("사내 서버에 연결하지 못했습니다. 연결 상태를 확인하세요.")
-  return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags:[],importantActions:true,
+  return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags:[],privateNotes:mode!=="legacy",importantActions:true,
     consultation:true,consultationNotes:true,phoneAssigned:true,completionActions:true,messageActions:true,erpFlags:true}
 }
 export async function register(_session,_grid,n,o){
@@ -66,7 +66,8 @@ export async function request(_session,op,data={}){
   if(op.startsWith("sms.")||op.startsWith("phone."))throw Error("미리보기에서는 발신할 수 없습니다.")
   if(op==="flag")return {flags:[]}
   let n=notes.find(n=>n.id===data.id)
-  if(op==="create"){
+  if(op==="create"||op==="createPrivate"){
+    if(op==="createPrivate")data.privateOwner=me
     n=note(String(Date.now()),data.name,data.text,0,{...data,id:String(Date.now()),version:1,important:data.important?stamp:undefined,messages:[msg(me,data.text,1,Date.now())]})
     notes.unshift(n)
   }

@@ -650,7 +650,9 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   const all = () => db.prepare("SELECT body FROM notes").all().map(r => JSON.parse(r.body)).sort((a,b) => b.updated - a.updated)
   const read = (id) => JSON.parse(db.prepare("SELECT body FROM notes WHERE id=?").get(id)?.body ?? "null")
   function handle(account, token, req, local=false) {
-    const { op, id } = req
+    // 전용 요청을 사용해 구버전 서버가 비공개 메모를 공개로 등록하지 못하게 한다.
+    const { id } = req
+    const op = req.op === "createPrivate" ? "create" : req.op
     const admin = typeof op === "string" && op.startsWith("admin.")
     const deny = () => { throw Object.assign(new Error("접근 권한을 확인해 주세요."),{status:403}) }
     if (typeof account !== "string" || !/^[1-9]\d*:[1-9]\d*$/.test(account) || account.split(":")[0] !== company) deny()
@@ -702,7 +704,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all(), flags:flags(),
+    if (op === "list") return { privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -718,7 +720,11 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     // 한 프로세스에서 읽기부터 갱신까지 동기적으로 처리한다. ERP 호출 전에도 접수 상태를 디스크에 남긴다.
     const now = Date.now()
     const note = op === "create" ? { id: randomUUID(), created: now, messages: [], version: 0 } : read(field(id, 36))
-    check(note, "메모를 찾을 수 없습니다.")
+    check(note && (!note.privateOwner || note.privateOwner === account), "메모를 찾을 수 없습니다.")
+    if (req.op === "createPrivate") note.privateOwner = account
+    if (note.privateOwner) {
+      check(op !== "claim" && !req.auto && req.source !== "phone", "비공개 메모는 주문이나 전화상담에 연결할 수 없습니다.")
+    }
     if (op === "seen") {
       for (const m of note.messages) if (m.to.includes(by) && req.through >= m.seq && !m.seen.includes(by)) m.seen.push(by)
     } else {
@@ -750,7 +756,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
         if (op === "create" || op === "settings") {
           note.name = field(req.name, 60)
           note.phone = field(req.phone, 24).replace(/[\s()-]/g, "")
-          note.compare = req.compare === true
+          note.compare = !note.privateOwner && req.compare === true
           note.auto = note.compare && req.auto === true
           check((!note.phone && !note.compare) || /^0\d{8,10}$/.test(note.phone), "연락처를 확인해 주세요.")
         }
@@ -770,6 +776,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
           const text = field(req.text, 1000)
           check(text && (message || note.messages.length < 100))
           const tags = [...text.matchAll(/(?:^|\s)@([가-힣\w.-]+)/gu)].map(m => m[1].replace(/\.+$/, ""))
+          check(!note.privateOwner || !tags.length, "비공개 메모에서는 직원을 멘션할 수 없습니다.")
           const recipients = tags.map(tag => staff.find(id => names[id] === tag || id === tag))
           check(recipients.every(Boolean), "등록되지 않은 @아이디가 있습니다.")
           const to = staff.filter(id => id !== by && recipients.includes(id))

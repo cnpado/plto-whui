@@ -2,15 +2,15 @@ import { MemoFooter, MemoHeader, MemoSheet } from "./MemoSheet"
 import { PhoneDesk } from "./PhoneDesk"
 import { PhoneLink,usePhoneSession } from "./ContactActions"
 import { useDeployment } from "./useDeployment"
-import { MemoComposer } from "./MemoComposer"
+import { MemoComposer, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, Pin, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { OrderStatus } from "./StatusBadge"
 import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import { memoIdentity } from "@/bridge/erp-shell"
 import { pendingMentions } from "@/bridge/mentions"
 import type { ErpGrid } from "@/bridge/erp-grid"
@@ -148,6 +148,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const [id, select] = useState("")
   const [chosen, choose] = useState<Order>()
   const [form, edit] = useState<Settings>(blank)
+  const [personal, setPersonal] = useState(false)
   const [important, markImportant] = useState(false)
   const [text, type] = useState("")
   const [problem, error] = useState("")
@@ -399,7 +400,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     choose(undefined)
     selectLog(undefined)
     if (next !== "detail" && screen !== "detail") search("")
-    if (next === "new") { edit(blank); markImportant(false) }
+    if (next === "new") { edit(blank); markImportant(false); setPersonal(false) }
     if (n) {
       select(n.id)
       if (next === "settings") edit({ name: n.name, phone: n.phone, compare: n.compare, auto: n.auto })
@@ -410,10 +411,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   function save(op: string) {
     if (!feed) return
     void run(async () => {
-      const data = op === "create" ? {...form, important} : op === "settings" ? form : op === "important" ? {important:!note?.important} : {}
+      const isPrivate = op === "create" ? personal : !!note?.privateOwner
+      const settings = {...form, compare:!isPrivate && !!form.phone.trim(), auto:!isPrivate && form.auto}
+      if ((op === "create" || op === "settings") && settings.auto && !settings.compare)
+        throw Error("자동 접수를 사용하려면 연락처를 입력해 주세요.")
+      const data = op === "create" ? {...settings, important} : op === "settings" ? settings : op === "important" ? {important:!note?.important} : {}
       const payload = { ...data, text, id, version: note?.version, through: note?.messages.at(-1)?.seq }
       const saved = op === "create" || op === "reply"
-        ? await saveMessage(session, feed.me, op, payload, current)
+        ? await saveMessage(session, feed.me, op === "create" && personal ? "createPrivate" : op, payload, current)
         : await request<Note>(session, op, payload)
       setFeed(old => old && ({ ...old, notes: [saved, ...old.notes.filter(n => n.id !== saved.id)] }))
       if (op !== "seen") {
@@ -444,7 +449,30 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const notePinned = note ? pinned({note, log:timeline.find(e=>e.id===note.id)?.log}) : false
   const closed = visible.filter(e=>archived(e,feed?.me ?? ""))
   const activeEntries = visible.slice(0,visible.length-closed.length)
+  const privateMemo = screen === "new" ? personal : !!note?.privateOwner
+  const autoSetting = <div className="space-y-1">
+    <label className="flex items-center justify-between gap-2 font-medium">
+      주문에 메모 자동 접수
+      <Switch aria-label="주문에 메모 자동 접수" disabled={busy || privateMemo} checked={!privateMemo && form.auto}
+        onCheckedChange={auto=>edit({...form,auto})}/>
+    </label>
+    <p className="text-label break-keep text-muted-foreground">{privateMemo
+      ? "비공개 메모는 나만 볼 수 있고, 주문 연결과 멘션을 사용할 수 없습니다."
+      : "신규주문 화면에서 주문자 또는 수령자 연락처가 일치하는 새 주문이 한 건이면 이 대화를 주문 메모로 자동 접수합니다."}</p>
+  </div>
   const composer = feed && <MemoComposer feed={feed} text={text} type={type} busy={busy}
+    personal={privateMemo} below={screen==="new" && autoSetting}
+    actions={screen==="new" && <>
+      <Button variant="ghost" size="icon" aria-label="비공개" aria-pressed={personal} disabled={busy || !feed.privateNotes}
+        title={!feed.privateNotes ? "비공개 메모는 서버 업데이트 후 사용할 수 있습니다" : personal ? "나만 보기 · 누르면 전 직원 공개" : "전 직원 공개 · 누르면 나만 보기"}
+        onClick={()=>{setPersonal(!personal);edit({...form,auto:false})}}>
+        {personal ? <LockKeyhole/> : <LockKeyholeOpen/>}
+      </Button>
+      <Button variant="ghost" size="icon" aria-label="상단 고정" aria-pressed={important} disabled={busy || !feed.importantActions}
+        title={important ? "상단 고정 해제" : "완료할 때까지 상단 고정"} onClick={()=>markImportant(!important)}>
+        <Pin className={important ? "fill-current" : undefined}/>
+      </Button>
+    </>}
     save={()=>save(screen === "new" ? "create" : "reply")}/>
   const [history,setHistory]=useState(false)
   const alerts=feed?.phoneAssigned && (feed.consultation ? <PhoneDesk session={session} feed={feed} history={history} setHistory={setHistory}
@@ -502,6 +530,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             title="완료 처리 전까지 고정됩니다." onClick={() => openEntry(entry)}>
             <span className="flex h-5 items-center gap-2">
               <ImportantMark mark={mark}/>
+              {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               <strong className="max-w-[45%] shrink-0 truncate">{name}</strong>
               {product && <span className="min-w-0 flex-1 truncate text-label text-muted-foreground" title={product}>{product}</span>}
               {n && matches(n,feed?.me ?? "") && <MemoBadge level="mention" className="ml-auto">확인 요청</MemoBadge>}
@@ -543,6 +572,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <span className="flex w-2 justify-center"><MemoDot level={level}/></span>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
+                  {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {n?.completed && <MemoBadge level="done" className="ml-auto">완료됨</MemoBadge>}
                   {kind==="전화상담" && n && (n.pending || n.auto) && <MemoBadge level="open" className="ml-auto">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>}
                   {kind === "주문" && <span className="ml-auto">{n && !n.link ?
@@ -556,7 +586,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                     {log?.product && log.product !== heading && <span className="min-w-0 flex-1 truncate font-medium" title={log.product}>/ {log.product}</span>}
                   </div>
                   <div className="space-y-1">
-                    <p className={description ? "line-clamp-2 break-all text-table" : "line-clamp-3 break-all text-table"}>{log?.text ?? n?.messages.at(-1)?.text}</p>
+                    <p className={description ? "line-clamp-2 break-all text-table" : "line-clamp-3 break-all text-table"}>{log?.text ?? (feed && n && mentionText(n.messages.at(-1)?.text ?? "",feed))}</p>
                     {description && <div className="truncate text-caption text-muted-foreground" title={description}>{description}</div>}
                   </div>
                 </div>
@@ -566,7 +596,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </div>
           {reading && <p role="status" className="text-muted-foreground">메모를 불러오는 중…</p>}
           {!reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
-          {feed && <div className="pt-2 text-label text-muted-foreground">@{feed.names[feed.me]} · 전 직원 공개</div>}
+          {feed && <div className="pt-2 text-label text-muted-foreground">@{feed.names[feed.me]}</div>}
         </> : selectedLog && !note ? (() => {
           const thread = memoThread(logs, selectedLog)
           const pinnedIn = (l:LogMemo) => l.status !== "완료" && !!markOf(memoFlags, logRef(l))
@@ -627,18 +657,22 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </div>
           </>
         })() : !feed ? null : screen === "new" || screen === "settings" ? <>
-          <Input aria-label="이름 또는 거래처" value={form.name} placeholder="이름 또는 거래처 (선택)" maxLength={60} onChange={e => edit({...form,name:e.target.value})}/>
-          <Input aria-label="연락처" value={form.phone} placeholder="연락처" maxLength={24} onChange={e => edit({...form,phone:e.target.value})}/>
-          <label className="flex items-center gap-2"><Checkbox checked={form.compare} onCheckedChange={v => edit({...form,compare:!!v,auto:false})}/>주문자·수령자 연락처 대조</label>
-          <label className="flex items-center gap-2"><Checkbox disabled={!form.compare} checked={form.auto} onCheckedChange={v => edit({...form,auto:!!v})}/>주문에 메모 자동 접수</label>
-          {screen === "new" && feed.importantActions && <label className="flex items-center gap-2">
-            <Checkbox checked={important} onCheckedChange={v => markImportant(!!v)}/>중요 메모로 상단 고정</label>}
-          {form.auto && <p className="text-label text-muted-foreground">연결 중인 직원의 신규주문 화면에 메모 작성 후 수집된 일치 주문이 한 건이면 전체 대화를 주문 메모로 등록합니다. 다른 페이지는 대조하지 않습니다.</p>}
-          {screen === "new" ? composer : <Button disabled={busy} onClick={() => save("settings")}>저장</Button>}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="relative">
+              <UserRound aria-hidden className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground"/>
+              <Input className="pl-8" aria-label="이름 또는 거래처" value={form.name} placeholder="이름 또는 거래처" maxLength={60} onChange={e => edit({...form,name:e.target.value})}/>
+            </div>
+            <div className="relative">
+              <Phone aria-hidden className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground"/>
+              <Input className="pl-8" type="tel" aria-label="연락처" value={form.phone} placeholder="연락처" maxLength={24} onChange={e => edit({...form,phone:e.target.value})}/>
+            </div>
+          </div>
+          {screen === "new" ? composer : <>{autoSetting}<Button disabled={busy} onClick={() => save("settings")}>저장</Button></>}
         </> : note && screen === "detail" ? <>
           {consultationReceipt(note) && <p role="status" className="flex items-center gap-2 rounded-md bg-muted p-3 text-table"><Link2 className="size-4"/>전화상담이 주문 메모로 접수되었습니다.</p>}
           <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned ? "bg-danger-bg" : "bg-background")}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
+              {note.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               {notePinned && <MemoBadge level="pinned">중요</MemoBadge>}
               {note.completed ? <MemoBadge level="done">완료됨</MemoBadge>
                 : note.link ? <OrderStatus status={statusFor(note.link.uniq)}/>
@@ -662,7 +696,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             {!note.completed && (!target || feed.importantActions) && <div className="flex flex-wrap gap-2">
               {feed.importantActions && <ImportantToggle important={!!note.important} disabled={busy || !!text} onToggle={() => save("important")}/>}
               {!target && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("settings",note)}><Settings2/>접수 설정</Button>}
-              {!target && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("link")}><Link2/>
+              {!target && !note.privateOwner && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("link")}><Link2/>
                 주문 연결{note.compare && orders.some(o => samePhone(o,note.phone)) && " · 연락처 일치"}</Button>}
             </div>}
           </section>
@@ -681,7 +715,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">대화 <span className="tabular-nums">{note.messages.length}</span></h3>
           <div className="divide-y divide-table-line">
             {note.messages.map(m => <article key={m.seq} className="space-y-2 py-3 first:pt-0">
-              <EditableMessage key={note.id+":"+m.seq} busy={busy} body={m.text}
+              <EditableMessage key={note.id+":"+m.seq} busy={busy} body={m.text} display={mentionText(m.text,feed)}
                 heading={<Author name={feed.names[m.by] ?? m.by} at={m.at} edited={!!m.editedAt}/>}
                 allow={!target && m.by===feed.me ? {edit:true,delete:true} : undefined}
                 blocked={!feed.messageActions ? "수정·삭제를 사용하려면 사내 메모 서버 업데이트가 필요합니다." : undefined}

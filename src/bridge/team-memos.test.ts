@@ -21,7 +21,8 @@ test("등록·답글 직전 프로필을 동기화하고 계정 변경이나 응
   assert.equal(await saveMessage(user,"alice","create",{},()=>true,send),note)
   await assert.rejects(saveMessage(user,"alice","reply",{},()=>true,send),/timeout/)
   await assert.rejects(saveMessage(user,"bob","create",{},()=>true,send),/작성자/)
-  assert.deepEqual(ops,["list","create","list","reply","list"])
+  await assert.rejects(saveMessage(user,"alice","createPrivate",{},()=>true,send),/서버를 업데이트/)
+  assert.deepEqual(ops,["list","create","list","reply","list","list"])
 })
 
 test("자동 접수는 대조를 켠 메모보다 늦게 수집한 단일 신규주문에만 허용", () => {

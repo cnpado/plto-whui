@@ -17,8 +17,8 @@ export function MemoActions({allow, onEdit, onDelete}:{
 
 type Change = {type:"edit"; text:string} | {type:"delete"}
 
-export function EditableMessage({heading,body,allow,busy,save,blocked,confirm}:{
-  heading:ReactNode; body:string; allow?:{edit:boolean;delete:boolean}; busy:boolean
+export function EditableMessage({heading,body,display,allow,busy,save,blocked,confirm}:{
+  heading:ReactNode; body:string; display?:ReactNode; allow?:{edit:boolean;delete:boolean}; busy:boolean
   save:(change:Change)=>Promise<boolean>; blocked?:string; confirm?:string
 }) {
   // 편집 도중 목록이 갱신돼도 시작 시점의 버전으로 저장한다.
@@ -44,7 +44,7 @@ export function EditableMessage({heading,body,allow,busy,save,blocked,confirm}:{
           e.preventDefault(); e.stopPropagation()
           void submit()
         }
-      }}/> : <p className="whitespace-pre-wrap break-all">{body}</p>}
+      }}/> : <p className="whitespace-pre-wrap break-all">{display ?? body}</p>}
     {action && <>
       {blocked ? <p role="status">{blocked}</p> : action.mode === "delete" && <p>{confirm ?? "이 메모를 삭제할까요?"}</p>}
       <div className="flex justify-end gap-1">

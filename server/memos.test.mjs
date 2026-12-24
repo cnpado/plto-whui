@@ -10,6 +10,29 @@ import { createStore, start } from "./memos.mjs"
 const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
 
+test("비공개 메모는 작성자만 읽고 변경하며 멘션과 주문 접수를 차단한다",t=>{
+  const store=createStore(":memory:",users)
+  t.after(()=>store.close())
+  const alice=(op,data={})=>store.handle("1:1","alice",{op,...data})
+  const bob=(op,data={})=>store.handle("1:2","bob",{op,...data})
+  const payload={text:"개인 기록",name:"",phone:"01000000000",compare:true,important:true}
+  assert.equal(alice("list").privateNotes,true)
+  const n=alice("createPrivate",payload)
+  const key={id:n.id,version:n.version}
+  assert.equal(n.compare,false)
+  assert.ok(n.important)
+  assert.equal(alice("list").notes.length,1)
+  assert.equal(bob("list").notes.length,0)
+  for(const op of ["reply","seen","settings","deleteMessage","complete","claim"])
+    assert.throws(()=>bob(op,{...key,text:"답글"}),/찾을 수 없/)
+  assert.throws(()=>alice("claim",{...key,uniq:"123",number:"123"}),/비공개/)
+  assert.throws(()=>alice("reply",{...key,text:"@bob 확인"}),/멘션/)
+  assert.throws(()=>alice("createPrivate",{...payload,auto:true}),/비공개/)
+  assert.equal(alice("reply",{...key,text:"추가 기록"}).messages.length,2)
+  alice("create",payload)
+  assert.equal(bob("list").notes.length,1)
+})
+
 test("전화 상담 출처는 저장과 답글, 주문 접수 완료 후에도 유지된다",t=>{
   const store=createStore(":memory:",users)
   t.after(()=>store.close())
