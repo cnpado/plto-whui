@@ -243,6 +243,8 @@ export class ErpGrid {
   private releaseOrderSort: (() => void) | null = null
   private frame = 0
   private filterCache = new Map<string, (ctx: object) => string>()
+  /** 날짜 필터 결과. ERP의 날짜 변환은 느려서 행·열마다 원래 값이 바뀔 때만 다시 계산한다. */
+  private dateCache = new WeakMap<object, Map<string, { value: unknown; text: string }>>()
   /**
    * 화면 성격(attach 뒤 main.tsx가 정한다).
    * - isOrderList: 주문 목록(배송 주문 엔티티) 화면. 오른쪽 상세 패널을 두고, 도구 열을 숨긴다(정보·메모가 패널에 있음).
@@ -580,14 +582,26 @@ export class ErpGrid {
   plainValue(row: ErpRow, col: ErpColumn): string {
     const v = row.entity[col.key]
     if (!col.cellFilter) return v == null ? "" : String(v)
-    let fn = this.filterCache.get(col.cellFilter)
+    if (!/date/i.test(col.cellFilter) || Object(v) === v) return this.filterText(v, col.cellFilter)
+    let cache = this.dateCache.get(row.entity)
+    if (!cache) this.dateCache.set(row.entity, cache = new Map())
+    const key = col.key + "|" + col.cellFilter
+    const hit = cache.get(key)
+    if (hit && Object.is(hit.value, v)) return hit.text
+    const text = this.filterText(v, col.cellFilter)
+    cache.set(key, { value: v, text })
+    return text
+  }
+
+  private filterText(v: unknown, filter: string): string {
+    let fn = this.filterCache.get(filter)
     if (!fn) {
       try {
-        fn = this.injector.get("$interpolate")(`{{ v | ${col.cellFilter} }}`) as (ctx: object) => string
+        fn = this.injector.get("$interpolate")(`{{ v | ${filter} }}`) as (ctx: object) => string
       } catch {
         fn = (ctx: Any) => (ctx.v == null ? "" : String(ctx.v))
       }
-      this.filterCache.set(col.cellFilter, fn)
+      this.filterCache.set(filter, fn)
     }
     try {
       return fn({ v })

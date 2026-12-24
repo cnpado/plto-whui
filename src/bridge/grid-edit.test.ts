@@ -60,3 +60,22 @@ test("SKU와 쇼핑몰 상품은 각 화면의 조회 경로와 수정 권한을
   assert.equal(single.grid.productContext(), null)
   assert.equal(fixture("main.prod_set_list", "stock/base/list").grid.productContext(), null)
 })
+
+test("날짜 표시는 값이 그대로면 다시 변환하지 않고, ERP가 값을 제자리에서 바꾸면 새로 변환한다", () => {
+  let calls = 0
+  const services: Record<string, unknown> = {
+    $interpolate: () => (ctx: { v: unknown }) => { calls++; return "표시 " + ctx.v },
+  }
+  const grid: ErpGrid = Reflect.construct(ErpGrid, [{}, {}, { appScope: {} }, { get: (name: string) => services[name] }])
+  const row = { entity: { wdate: "2026-12-24", price: 1 } } as unknown as Parameters<ErpGrid["plainValue"]>[0]
+  const col = (key: string, cellFilter: string) => ({ key, cellFilter }) as Parameters<ErpGrid["plainValue"]>[1]
+  assert.equal(grid.plainValue(row, col("wdate", "dateValid")), "표시 2026-12-24")
+  assert.equal(grid.plainValue(row, col("wdate", "dateValid")), "표시 2026-12-24")
+  assert.equal(calls, 1)
+  row.entity.wdate = "2026-12-25"
+  assert.equal(grid.plainValue(row, col("wdate", "dateValid")), "표시 2026-12-25")
+  assert.equal(calls, 2)
+  grid.plainValue(row, col("price", "number"))
+  grid.plainValue(row, col("price", "number"))
+  assert.equal(calls, 4)
+})
