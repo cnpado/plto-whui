@@ -11,8 +11,27 @@ bridgeShadowFocus(shadow)
 const style=document.createElement("style")
 style.textContent=document.querySelector("#production").textContent
 const container=document.createElement("div")
+container.style.cssText="display:flex;justify-content:flex-end"
 const portal=document.createElement("div")
 shadow.append(style,container,portal)
+// 팝오버 주변의 여백만 조정하고 컴포넌트 자체의 폭과 높이는 변경하지 않는다.
+let lastHeight=0
+function fit() {
+  const panel=portal.querySelector('[role="dialog"]')
+  if(panel && !panel.clientHeight) return
+  const height=panel?Math.ceil((panel.scrollHeight+80)/4)*4:128
+  if(height===lastHeight) return
+  lastHeight=height
+  parent.postMessage({type:"preview-size",height},"*")
+}
+const sizes=new ResizeObserver(fit)
+new MutationObserver(()=>{
+  sizes.disconnect()
+  const panel=portal.querySelector('[role="dialog"]')
+  if(panel) sizes.observe(panel)
+  fit()
+}).observe(portal,{childList:true,subtree:true,characterData:true})
+if(scenario==="disabled") fit()
 const session={account:"demo",url:"https://example.invalid"}
 createRoot(container).render(<PortalContainerContext.Provider value={portal}>
   <Sms session={session} phone={scenario==="disabled"?"020000000":"01000000000"}/>

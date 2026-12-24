@@ -11,7 +11,7 @@ export async function buildStates({root,css,globalCss}) {
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     alias:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
-  const inputs=Object.keys(app.metafile.inputs).map(p=>p.replaceAll("\\","/"))
+  const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
   if(!inputs.some(p=>p.endsWith("ui/ContactActions.tsx")) || inputs.some(p=>p.includes("src/bridge/")))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요.")
   const frame=app.outputFiles[0].text
