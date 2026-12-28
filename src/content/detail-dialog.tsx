@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from "react"
-import { createPortal } from "react-dom"
+import { createPortal, flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
 import { topDialog, watchOutside } from "./dialog-dismiss"
@@ -214,16 +214,22 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
     </PortalContainerContext.Provider>)
   }
   // 버튼 활성화와 탭 선택이 바뀌면 다음 전역 화면 갱신을 기다리지 않는다.
-  const observer = new MutationObserver(update)
+  const observer = new MutationObserver(records => {
+    // 플토가 나중에 채우는 옵션 표 등도 원래 버튼이 보이기 전에 바꾼다. 우리가 붙인 요소는 해당하지 않는다.
+    const filled = records.some(r => [...r.addedNodes].some(n => n instanceof Element && !n.shadowRoot))
+    if (filled) flushSync(update)
+    else update()
+  })
   for (const el of [nav, footer, close]) {
     observer.observe(el, { attributes: true, attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "style"],
       childList: true, subtree: true, characterData: true })
   }
+  // 첫 화면은 브라우저가 플토의 원래 창을 그리기 전에 끝낸다.
+  flushSync(update)
   if (product) observer.observe(panel, {
     subtree: true, childList: true, characterData: true,
     attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "aria-hidden", "title", "uib-tooltip", "style"],
   })
-  update()
   return {
     connected: () => [tabsHost, actionsHost, closeHost, nav, panel, footer, close].every(el => el.isConnected),
     dispose() {

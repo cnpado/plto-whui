@@ -1326,6 +1326,12 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
       } catch (e) {
         diag(`표 연결 오류 ${String(e)}`)
       }
+      // 상세 창도 타이머를 기다리면 플토의 원래 창이 먼저 보인다.
+      try {
+        syncDetailDialogs(true, shadowParts)
+      } catch (e) {
+        diag(`상세 창 연결 오류 ${String(e)}`)
+      }
     }
     scheduleEvaluate(change.attach)
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "ui-view"] })
