@@ -5,8 +5,23 @@
  */
 import { FilterChip } from "@/components/ui/filter-chip"
 import { cn, formatCount } from "@/lib/utils"
-import { toneDot, toneText } from "@/ui/tone"
-import { countOf, isAllStatus, type StatusOption } from "./StatusField"
+import { toneDot, toneText, type ToneKey } from "@/ui/tone"
+
+export type StatusOption = {
+  label: string
+  count?: string
+  active: boolean
+  /** 의미 색 점(없으면 점 없음) */
+  tone?: ToneKey
+  /** 건이 있으면 점과 색으로 드러낼 상태(주의·경고) */
+  urgent?: boolean
+  /** 마우스를 올리면 보이는 뜻 */
+  hint?: string
+  select: () => void
+}
+
+export const countOf = (v?: string) => Number(String(v ?? "").replace(/,/g, "")) || 0
+export const isAllStatus = (label: string) => /^전체/.test(label.trim())
 
 /** 여럿을 고르는 상태에서 아무것도 고르지 않은 것은 「전체」다. ERP에 「전체」가 없으면 고른 것을 모두 끄는 칩을 맨 앞에 만든다. */
 export function withAll(options: StatusOption[]): StatusOption[] {

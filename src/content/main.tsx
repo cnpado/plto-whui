@@ -770,8 +770,11 @@ function Frame() {
   return (
     <div className="flex h-full flex-col bg-background">
       {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>
-        {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
-      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={!dispatch && f.state !== "main.work"} />)}
+        {(grid, tabs) => <div className={cn(panel, "flex flex-col")}>
+          {tabs}
+          <div className="min-h-0 flex-1"><DispatchWorkspace grid={grid} search={f.search!}/></div>
+        </div>}
+      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
         <CategoryFrame enabled={f?.state === "main.online_product_list" && !f.original} search={f?.search ?? null}
           tabs={f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} /> : <TypeTabsSkeleton />)}>

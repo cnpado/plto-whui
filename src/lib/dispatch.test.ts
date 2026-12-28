@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { classify, splitValues, type Template } from "./dispatch"
+import { classify, readSettings, splitValues, type Template } from "./dispatch"
 
 const row = { id:"1", product:"[행사] 로지텍 MX", corp:"KH", bundle:"1", order:"", recipient:"", invoice:"", quantity:"1", status:"신규주문" }
 const cj: Template = { id:"cj", name:"CJ", corps:["kh"], phrases:splitValues("펄사, 로지텍\n드리미, 펄사"), mode:"include" }
@@ -33,4 +33,12 @@ test("나머지와 제외는 빈 상품명을 건너뛰고 법인 단독 조건�
     assert.deepEqual(items.map(i => i.matches.map(t => t.id)), [["cj"],["other"],[]])
   }
   assert.equal(classify(rows,[{...cj, phrases:[]}]).counts.get("cj"),3)
+})
+
+test("그룹을 쓰던 설정은 마지막으로 보던 그룹의 탭을 이어받고, 새 설정이 있으면 그대로 쓴다", () => {
+  const old = JSON.stringify({groups:[{id:"a",name:"A",templates:[other]},{id:"b",name:"B",templates:[cj]}],group:"b",tab:"cj"})
+  assert.deepEqual(readSettings(null,old),{templates:[cj],tab:"cj"})
+  assert.deepEqual(readSettings(JSON.stringify({templates:[],tab:""}),old),{templates:[],tab:""})
+  assert.deepEqual(readSettings("깨진 값",null),{templates:[],tab:""})
+  assert.deepEqual(readSettings(null,JSON.stringify({groups:[],group:"",tab:""})),{templates:[],tab:""})
 })

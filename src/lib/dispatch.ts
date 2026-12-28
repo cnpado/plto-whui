@@ -18,10 +18,23 @@ export type Template = {
   mode: "include" | "exclude" | "rest"
   conditions?: Condition[]
 }
-export type Group = { id: string; name: string; templates: Template[] }
 export type DispatchRow = {
   id: string; bundle: string; corp: string; product: string
   entity?: Record<string, unknown>
+}
+
+export type Settings = { templates: Template[]; tab: string }
+/** 저장한 출고 탭. 그룹을 쓰던 때의 설정(previous)만 있으면 마지막으로 보던 그룹의 탭을 이어받는다. */
+export function readSettings(saved: string | null, previous: string | null): Settings {
+  const parse = (text: string | null) => {
+    try { return JSON.parse(text || "null") } catch { return null }
+  }
+  const value = parse(saved)
+  if (Array.isArray(value?.templates)) return { templates: value.templates, tab: String(value.tab ?? "") }
+  const old = parse(previous)
+  const groups: { id: string; templates: Template[] }[] = Array.isArray(old?.groups) ? old.groups : []
+  const group = groups.find(g => g.id === old.group) ?? groups[0]
+  return Array.isArray(group?.templates) ? { templates: group.templates, tab: String(old.tab ?? "") } : { templates: [], tab: "" }
 }
 
 export function splitValues(value: string) {

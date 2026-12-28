@@ -77,7 +77,7 @@ export class DispatchGrid extends ErpGrid {
       ...native, rows, selectedCount, hiddenSelected: selectedCount - rows.filter(r => r.isSelected).length,
       totalItems: this.records.length, pageSize: this.size, page: this.page,
       totalPages: Math.ceil(this.records.length / this.size), loading: this.loading,
-      columns: [{ key:"dispatch_templates", title:"검색 템플릿", width:180, pinned:false,
+      columns: [{ key:"dispatch_templates", title:"출고 탭", width:180, pinned:false,
         resizable:true, movable:true, minWidth:88, maxWidth:640, sortable:false, sort:null,
         align:"left", cellFilter:null }, ...native.columns],
     }

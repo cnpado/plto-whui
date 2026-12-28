@@ -12,7 +12,7 @@ export async function buildStates({root,css,globalCss}) {
     ["저장","상품 정보 저장","product"],
     ["저장","판매가 변경 확인 필요","price"],
     ["삭제·폐기","상세 창 수정 폐기","leave"],
-    ["삭제·폐기","출고 템플릿 그룹 삭제","delete"],
+    ["삭제·폐기","출고 탭 삭제","delete"],
   ]})
   await buildGallery({root,css,globalCss,orderStatus:true,states:[
     ["보류","주문보류","hold-order"],
@@ -25,6 +25,23 @@ export async function buildStates({root,css,globalCss}) {
     ["출고지시","해외 주문","instruct-global"],
     ["출고지시","출고지시 처리 중","instruct-busy"],
     ["출고지시","출고지시 실패","instruct-failed"],
+  ]})
+  await buildGallery({root,css,globalCss,dispatch:true,states:[
+    ["탭","탭이 없는 처음 상태","start"],
+    ["탭","전체","all"],
+    ["탭","저장한 탭 선택","selected"],
+    ["탭","탭이 많음","many"],
+    ["상태","주문 상태 선택","status"],
+    ["상태","주문 선택 · 가능한 작업","work"],
+    ["상태","불러오는 중","loading"],
+    ["상태","주문 없음","zero"],
+    ["편집","탭 추가","add"],
+    ["편집","탭 수정","edit"],
+    ["편집","탭 삭제","delete"],
+    ["확인 필요","여러 탭에 겹치는 주문","overlap"],
+    ["확인 필요","분류가 다른 묶음","mixed"],
+    ["확인 필요","주문 조회 실패","failed"],
+    ["확인 필요","탭 저장 실패","unsaved"],
   ]})
   await buildGallery({root,css,globalCss,statusColors:true,states:[
     ["주문","주문 상태","order-all"],
@@ -124,14 +141,16 @@ export async function buildStates({root,css,globalCss}) {
   ]})
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
-    plugins:shipments?[{name:"demo-shipments",setup(b){
+    plugins:dispatch?[{name:"demo-dispatch",setup(b){
+      b.onResolve({filter:/^@\/bridge\/(dispatch|dispatch-job|erp-search|erp-shell|table-refresh)$|^\.\/Shell$/},()=>({path:path("dispatch-fixture.js")}))
+    }}]:shipments?[{name:"demo-shipments",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|quick-actions|shipment|split-shipment)$/},()=>({path:path("shipment-fixture.js")}))
     }}]:memo?[{name:"demo-data",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|erp-grid|memo-nav|team-memos|hold-memo|consultation|memo-log)$/},()=>({path:path("memo-bindings.js")}))
@@ -140,12 +159,12 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
@@ -165,6 +184,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(statusColors) html=html.replace("문자 작성 · PLTO","상태 색 · PLTO").replace("문자 작성과 전송 결과","주문과 상품의 상태 색")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","위는 머리말 상태 줄, 아래는 표에 보이는 점과 뜻입니다. 건수는 예시입니다.")
     .replace("문자 작성 상태","상태 색").replace("min(348px","min(640px").replace("max-width:320px","max-width:960px")
+  if(dispatch) html=html.replace("문자 작성 · PLTO","통합 출고 관리 · PLTO").replace("문자 작성과 전송 결과","통합 출고 관리 화면")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","상태를 고르고 출고 탭을 추가, 수정, 삭제해 볼 수 있습니다. 주문은 모두 예시이고 표는 결과를 보기 위한 간단한 표입니다. 실제 주문은 바뀌지 않습니다.")
+    .replace("문자 작성 상태","통합 출고 관리 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:1504px")
   if(selection) html=html.replace("문자 작성 · PLTO","선택 표시 · PLTO").replace("문자 작성과 전송 결과","선택 표시와 호버")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","선택은 검정 계열, 파랑은 지금 조작하는 곳에만 씁니다. 선택된 줄과 그 안의 버튼에 마우스를 올려 색을 비교해 보세요. 내용은 모두 예시입니다.")
     .replace("문자 작성 상태","선택 표시 상태").replace("min(348px","min(640px").replace("max-width:320px","max-width:720px")

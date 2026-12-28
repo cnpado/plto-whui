@@ -2,7 +2,7 @@
  * 화면 머리말: ☰ · 제목 · 건수 · 오른쪽 위 버튼 / 검색 줄 / 날짜 줄 / 상태 줄.
  * 주문·판매·상품·문의 상태(StatusRow)는 모든 화면에서 검색 조건 아래 같은 자리에 왼쪽부터 늘 펼쳐 둔다.
  * 유형 탭(상품·작업·문의 유형)은 머리말이 아니라 표 카드 안의 맨 윗줄에 둔다(TypeTabs).
- * 통합 출고 관리(statuses를 넘기는 화면)는 검색 조건 아래를 검색 템플릿이 쓰므로 날짜 줄의 상태 칸(StatusField)을 쓴다.
+ * 통합 출고 관리는 ERP 상태 버튼 대신 직접 조회한 상태(statuses)를 같은 줄에 넘긴다.
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
@@ -17,8 +17,7 @@ import { needsWork, orderStatus } from "@/bridge/order-status"
 import { serviceStatus } from "@/bridge/service-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
-import { StatusField, type StatusOption } from "./StatusField"
-import { StatusRow } from "./StatusRow"
+import { StatusRow, type StatusOption } from "./StatusRow"
 import { TypeTabs } from "./TypeTabs"
 import type { ToneKey } from "@/ui/tone"
 import { Button } from "@/components/ui/button"
@@ -39,8 +38,8 @@ const MATCH_TYPES: Option[] = [
   { label: "완전일치", value: "exact" },
 ]
 
-export function PageHeader({ search, title, total, children, statuses, onReset, typeTabs = true }: {
-  search: ErpSearch; title: string; total?: number; children?: React.ReactNode
+export function PageHeader({ search, title, total, statuses, onReset, typeTabs = true }: {
+  search: ErpSearch; title: string; total?: number
   statuses?: StatusOption[]; onReset?: () => void
   /** 고정 틀은 유형 탭을 표 카드 안에 그리므로 false로 준다. */
   typeTabs?: boolean
@@ -130,8 +129,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
           select: () => search.setInquiryStatus(o.value),
         }))
       : [])
-  const hasStatus = !statuses && statusOptions.length > 0
-  const statusField = statuses && <StatusField label="주문 상태" options={statuses} />
+  const hasStatus = statusOptions.length > 0
 
   // 해외 주문은 쓰지 않는다. 국내/해외 구분은 그리지 않고, ERP가 해외 쪽을 보이고 있으면 국내로 돌린다.
   const overseas = !typeLabel && s.tabs.find((t) => t.active && /해외/.test(t.label))
@@ -190,10 +188,9 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {statusField}
           </div>
         ) : (
-          <div className="flex items-center gap-2">{statusField}</div>
+          <div />
         )}
         <div className="ml-auto flex items-center gap-1">
           <Button ref={detailBtn} variant="ghost" aria-pressed={detail} onClick={() => setDetail((d) => !d)}>
@@ -206,9 +203,8 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
       </div>
 
       {/* 검색 조건과 아래 줄은 선 대신 여백으로 나눈다. */}
-      <div className={hasStatus || children ? "h-1" : "h-3"} />
+      <div className={hasStatus ? "h-1" : "h-3"} />
 
-      {children}
       {/* 4. 상태 줄: 모든 화면에서 같은 자리, 왼쪽부터 */}
       {hasStatus && <StatusRow label={statusLabel ?? "문의 상태"} options={statusOptions} multiple={online} />}
       {typeTabs && <TypeTabs search={search} className="px-4" />}
