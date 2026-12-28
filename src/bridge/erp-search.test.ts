@@ -91,6 +91,23 @@ test("기간이 이미 전체면 항목만 바꿔 조회한다", () => {
   assert.deepEqual(queries, ["ALL/any"])
 })
 
+test("쇼핑몰 상품은 대기 없이 조회하고 검색은 1페이지로, 새로고침은 보던 페이지로 간다", () => {
+  const calls = (state: string) => {
+    const sent: unknown[][] = []
+    const search: ErpSearch = Object.assign(Object.create(ErpSearch.prototype), {
+      view: { getAttribute: () => state }, $root: {},
+      iso: { $apply: (fn: () => void) => fn(), searchDo: (...args: unknown[]) => sent.push(args) },
+    })
+    search.search()
+    search.reload()
+    search.reload(true)
+    return sent
+  }
+  assert.deepEqual(calls("main.online_product_list"), [[true, true], [false, true], [false, false]])
+  // 인자의 뜻이 다를 수 있는 다른 화면은 그대로 부른다.
+  assert.deepEqual(calls("main.prod_product_list"), [[], [], []])
+})
+
 test("메모 이동과 SKU상품 관리의 검색 조건을 유지한다", () => {
   const memo = fixture()
   memo.search.keepPeriod()

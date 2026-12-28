@@ -431,8 +431,23 @@ export class ErpSearch {
     this.apply(() => Object.assign(this.iso.searchForm, patch))
   }
 
+  /** 지금 조건으로 1페이지부터 조회한다. */
   search() {
-    this.apply(() => this.iso.searchDo())
+    this.query(true)
+  }
+
+  /** 보던 페이지를 그대로 두고 다시 조회한다. afterSave: 방금 저장한 값이 조회에 반영되도록 ERP의 대기를 남긴다. */
+  reload(afterSave = false) {
+    this.query(false, !afterSave)
+  }
+
+  private query(firstPage: boolean, noDelay = true) {
+    this.apply(() => {
+      // ERP는 요청 전에 0.8초를 기다리고 보던 페이지도 유지한다. 상품 화면에서는 ERP의 초기화처럼 두 인자(1페이지로, 대기 없이)를 넘긴다.
+      // 다른 화면의 searchDo는 인자의 뜻이 다를 수 있어 그대로 부른다.
+      if (this.isOnlineProductList) this.iso.searchDo(firstPage, noDelay)
+      else this.iso.searchDo()
+    })
   }
 
   /** 메모 등에서 지정한 검색 항목과 기간을 보존한다. */

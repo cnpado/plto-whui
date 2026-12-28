@@ -30,7 +30,7 @@ export function RefreshButton({ at, search, loading }: { at: number; search: Erp
     variant={age?.urgent ? "default" : "secondary"} size="sm"
     className="rounded-full px-3 text-label" title={title} aria-keyshortcuts="F5"
     aria-label={loading ? "갱신 중" : age?.text + " · 새로고침 (F5)"}
-    disabled={loading} onClick={() => manualRefresh(search.view, () => search.search())}>
+    disabled={loading} onClick={() => manualRefresh(search.view, () => search.reload())}>
     <RefreshCw className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
     {loading ? "갱신 중" : <>
       <span className="hidden @[470px]:inline">{age?.text}</span>

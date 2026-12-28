@@ -58,7 +58,7 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
       if (!isRefreshKey(e) || activeView() !== search.view) return
       e.preventDefault()
       e.stopPropagation()
-      if (!e.repeat && !e.isComposing) manualRefresh(search.view, () => search.search())
+      if (!e.repeat && !e.isComposing) manualRefresh(search.view, () => search.reload())
     }
     window.addEventListener("keydown", refresh, true)
     return () => window.removeEventListener("keydown", refresh, true)
