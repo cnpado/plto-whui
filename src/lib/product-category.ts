@@ -1,0 +1,50 @@
+/* 플토의 「마스터상품 사용자 임의 분류」를 폴더 목록으로 편다. 화면·ERP에 기대지 않는 계산만 둔다. */
+
+export interface ProductCategory {
+  id: number
+  parent: number | null
+  name: string
+  /** 하위 분류까지 더한 마스터상품 수 */
+  total: number
+}
+
+export interface CategoryRow extends ProductCategory {
+  depth: number
+  branch: boolean
+  open: boolean
+}
+
+/** 맨 위 분류부터 이 분류까지. 모르는 분류면 빈 배열. */
+export function categoryPath(list: ProductCategory[], id: number): ProductCategory[] {
+  const byId = new Map(list.map((c) => [c.id, c]))
+  const path: ProductCategory[] = []
+  for (let c = byId.get(id); c && !path.includes(c); c = c.parent == null ? undefined : byId.get(c.parent)) path.unshift(c)
+  return path
+}
+
+/** 지금 보일 줄. 이름을 찾는 동안에는 맞는 분류와 그 상위만 모두 펼쳐 보인다. */
+export function categoryRows(list: ProductCategory[], expanded: ReadonlySet<number>, query: string): CategoryRow[] {
+  const ids = new Set(list.map((c) => c.id))
+  const children = new Map<number | null, ProductCategory[]>()
+  for (const c of list) {
+    // 상위를 찾을 수 없는 분류도 사라지지 않게 맨 위에 둔다.
+    const parent = c.parent != null && ids.has(c.parent) ? c.parent : null
+    children.set(parent, [...(children.get(parent) ?? []), c])
+  }
+  const needle = query.trim().toLowerCase()
+  const shown = needle
+    ? new Set(list.filter((c) => c.name.toLowerCase().includes(needle)).flatMap((c) => categoryPath(list, c.id).map((p) => p.id)))
+    : null
+  const rows: CategoryRow[] = []
+  const add = (parent: number | null, depth: number) => {
+    for (const c of children.get(parent) ?? []) {
+      if (shown && !shown.has(c.id)) continue
+      const branch = (children.get(c.id) ?? []).some((child) => !shown || shown.has(child.id))
+      const open = branch && (!!shown || expanded.has(c.id))
+      rows.push({ ...c, depth, branch, open })
+      if (open) add(c.id, depth + 1)
+    }
+  }
+  add(null, 0)
+  return rows
+}
