@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Deployments, type Deployment } from "./Deployments"
+import { ImageStoreSettings, type ImageStore, type ImageStoreInput } from "./ImageStoreSettings"
 import { PhoneSettings } from "./PhoneSettings"
 import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,7 @@ import type { FallbackEvent } from "@/lib/fallback-log"
 
 type System = {
   deployment?:Deployment
+  images?:ImageStore
   local:boolean; rolesOnly?:boolean; phoneAlerts?:string[]
   uptime: number; pending: number; version: string; backup?: string
   update: null | {state: string; available: string|null; checked: number|null}
@@ -35,7 +37,7 @@ function matches(session:Session) {
   return current?.account === session.account && current.login === session.profile?.login
 }
 
-const labels = ["서버 상태","직원 및 권한","백업 및 복구","배포 현황","원래 화면 전환","전화 연동"]
+const labels = ["서버 상태","직원 및 권한","백업 및 복구","배포 현황","원래 화면 전환","전화 연동","이미지 저장소"]
 const time = (n:number) => new Date(n).toLocaleString("ko-KR")
 export function SystemSettings({session,close}:{session:Session;close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -71,6 +73,20 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     } catch (err) {
       if (err instanceof SessionExpired) display(undefined)
       tell(err instanceof Error ? err.message : "연결을 확인하세요.")
+    } finally { locked.current=false; wait(false) }
+  }
+  async function saveImages(store: ImageStoreInput) {
+    if (locked.current || !matches(session)) throw Error("진행 중인 작업이 끝난 뒤 다시 저장해 주세요.")
+    locked.current = true
+    wait(true)
+    tell("")
+    try {
+      // 서버가 업로드, 공개 주소, CORS를 차례로 확인한다(각 15초).
+      const result = await request<System>(session,"admin.imageSave",{store},60000)
+      if (matches(session)) display(result)
+    } catch (err) {
+      if (err instanceof SessionExpired) { display(undefined); tell(err.message) }
+      throw err
     } finally { locked.current=false; wait(false) }
   }
   useEffect(()=>{
@@ -166,7 +182,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         <p>최근 백업　{data.backup ? time(Number(data.backup.slice(5,18))) : "아직 없음"}</p>
         <Button disabled={busy} onClick={()=>run("backup")}>지금 백업</Button>
         <p className="text-muted-foreground">메모와 직원 설정을 서버의 backups 폴더에 저장합니다. 복구는 서버를 중지한 뒤 관리자가 백업 파일을 확인하고 진행합니다.</p>
-      </> : page===5 ? <PhoneSettings session={session} staff={data.staff}/> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
+      </> : page===5 ? <PhoneSettings session={session} staff={data.staff}/> : page===6 ? <ImageStoreSettings store={data.images} busy={busy} save={saveImages}/> : page===4 ? <Fallbacks events={data.fallbacks ?? []}/> : <>
         <Deployments data={data.deployment} version={data.version} available={data.update?.available}/>
         {data.deployment?.beeper?.configured!==undefined && <section className="space-y-2">
           <label className="block font-medium" htmlFor="beeper-key">서버 PC의 Beeper API 키 · {data.deployment.beeper.configured?"등록됨":"미등록"}</label>

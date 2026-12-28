@@ -111,6 +111,15 @@ export async function buildStates({root,css,globalCss}) {
     ["오류","저장소 연결 실패","offline"],
     ["오류","하루 한도 초과 · 목록이 김","many"],
   ]})
+  await buildGallery({root,css,globalCss,imageStore:true,states:[
+    ["설정","연결 전","default"],
+    ["설정","연결됨 · 키 교체","connected"],
+    ["진행","연결 확인 중","checking"],
+    ["결과","저장 완료","saved"],
+    ["오류","키 거부","denied"],
+    ["오류","CORS 정책 없음 · 기존 설정 유지","cors"],
+    ["오류","구버전 메모 서버","old"],
+  ]})
   await buildGallery({root,css,globalCss,addressSearch:true,states:[
     ["입력","검색 전","default"],
     ["검색","검색 중","loading"],
@@ -155,11 +164,11 @@ export async function buildStates({root,css,globalCss}) {
   ]})
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     plugins:dispatch?[{name:"demo-dispatch",setup(b){
@@ -173,7 +182,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
@@ -210,6 +219,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(categoryTemplate) html=html.replace("문자 작성 · PLTO","카테고리 템플릿 설정 · PLTO").replace("문자 작성과 전송 결과","카테고리 템플릿 설정 창")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","템플릿 선택, 검색, 후보 고르기, 펼치기를 해 볼 수 있습니다. 템플릿과 쇼핑몰은 모두 예시이고, 쇼핑몰 상세는 플토가 그리는 양식이라 자리만 보입니다.")
     .replace("문자 작성 상태","카테고리 템플릿 설정 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:1280px")
+  if(imageStore) html=html.replace("문자 작성 · PLTO","이미지 저장소 설정 · PLTO").replace("문자 작성과 전송 결과","시스템 관리의 이미지 저장소")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","계정과 버킷, 키는 모두 예시입니다. 입력한 값은 어디로도 보내지 않습니다.")
+    .replace("문자 작성 상태","이미지 저장소 설정 상태").replace("min(348px","min(640px").replace("max-width:320px","max-width:600px")
   if(detailImage) html=html.replace("문자 작성 · PLTO","상세설명 이미지 · PLTO").replace("문자 작성과 전송 결과","상세설명 이미지 넣기")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","파일을 골라 진행 과정을 볼 수 있습니다. 고른 이미지는 어디로도 보내지 않습니다. 편집기는 플토가 그리므로 자리만 보입니다.")
     .replace("문자 작성 상태","상세설명 이미지 상태").replace("min(348px","min(640px").replace("max-width:320px","max-width:800px")

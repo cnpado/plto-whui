@@ -384,6 +384,23 @@ export function smsGateway(tokenFile,transport=fetch) {
   }
 }
 
+/** 서버 관리자와 실행 계정만 읽는 임시 파일에 비밀값을 적는다. 확인이 끝나면 호출한 쪽이 실제 파일로 바꾼다. */
+function stageSecret(file,value) {
+  const temp=file+"."+randomUUID()+".tmp"
+  writeFileSync(temp,"",{flag:"wx",mode:0o600})
+  try {
+    if(process.platform==="win32") {
+      execFileSync(join(process.env.SystemRoot,"System32","icacls.exe"),[temp,"/inheritance:r","/grant:r",
+        "*S-1-3-4:F","*S-1-5-18:F","*S-1-5-32-544:F","*S-1-5-19:F"],{windowsHide:true,stdio:"ignore",timeout:5000})
+    }
+    writeFileSync(temp,value)
+    return temp
+  } catch(err) {
+    try {unlinkSync(temp)} catch {}
+    throw err
+  }
+}
+
 export function beeperMonitor(file,transport=fetch) {
   const state={api:"확인 중",messages:"확인 중"}
   let nextVersion=0,failures=0,running=false,saving=false,refresh=false
@@ -392,28 +409,21 @@ export function beeperMonitor(file,transport=fetch) {
     const token=field(value,8192)
     check(/^[!-~]+$/.test(token),"Beeper API 키를 확인하세요.")
     saving=true
-    const temp=file+"."+randomUUID()+".tmp"
-    let created=false
+    let temp
     try {
       // 실제 키 파일을 교체하기 전에 서버 PC의 계정 조회로 검증한다.
-      writeFileSync(temp,"",{flag:"wx",mode:0o600})
-      created=true
-      if(process.platform==="win32") {
-        execFileSync(join(process.env.SystemRoot,"System32","icacls.exe"),[temp,"/inheritance:r","/grant:r",
-          "*S-1-3-4:F","*S-1-5-18:F","*S-1-5-32-544:F","*S-1-5-19:F"],{windowsHide:true,stdio:"ignore",timeout:5000})
-      }
-      writeFileSync(temp,token)
+      temp=stageSecret(file,token)
       await smsGateway(temp,transport)({op:"sms.accounts"},"",()=>true)
       authorize()
       renameSync(temp,file)
-      created=false
+      temp=undefined
       if(running) refresh=true
       else void poll()
     } catch(err) {
       if(err.status===400) throw err
       check(false,"서버 PC의 Beeper 키 파일 저장 권한을 확인하세요.")
     } finally {
-      if(created) try {unlinkSync(temp)} catch {}
+      if(temp) try {unlinkSync(temp)} catch {}
       saving=false
     }
   }
@@ -474,26 +484,109 @@ export function beeperMonitor(file,transport=fetch) {
  * 내용 해시와 크기까지 서명하므로 다른 파일을 올리거나 다른 이름에 덮어쓸 수 없다. 서명은 약 15분 뒤 만료된다.
  */
 const IMAGE_BYTES = 10_000_000, IMAGES_PER_DAY = 300
-export function imageGateway(file, now = Date.now) {
+const PLTO = "https://app.playauto.io"
+// 저장소 연결 확인에 쓰는 1×1 GIF. 이름이 내용 해시라 여러 번 확인해도 파일은 하나다.
+const PROBE = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64")
+
+/** 저장소 설정을 확인해 정리한다. 잘못된 항목을 문구로 알린다. */
+function imageConfig(input) {
+  const text = (key, max = 256) => typeof input[key] === "string" && input[key].trim().length <= max ? input[key].trim() : ""
+  const accountId = text("accountId").toLowerCase(), bucket = text("bucket")
+  check(/^[a-f0-9]{32}$/.test(accountId), "계정 ID는 32자리입니다. Cloudflare R2 화면에서 복사해 주세요.")
+  check(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket), "버킷 이름을 확인해 주세요.")
+  let base
+  try { base = new URL(text("publicBaseUrl")) } catch {}
+  check(base?.protocol === "https:" && !base.username && !base.password && !base.search && !base.hash, "공개 주소는 https://로 시작해야 합니다.")
+  const accessKeyId = text("accessKeyId"), secretAccessKey = text("secretAccessKey")
+  check(/^[\w-]+$/.test(accessKeyId), "Access Key ID를 확인해 주세요.")
+  check(/^[!-~]+$/.test(secretAccessKey), "Secret Access Key를 확인해 주세요.")
+  const detailWidth = input.detailWidth ?? 860
+  check(Number.isInteger(detailWidth) && detailWidth >= 100 && detailWidth <= 4000, "상세 이미지 폭은 100~4000px로 입력해 주세요.")
+  return { accountId, bucket, publicBaseUrl:base.href.replace(/\/+$/, ""), accessKeyId, secretAccessKey, detailWidth }
+}
+
+function signImage(config, { sha256, size, type }, at) {
+  const key = "whui/" + sha256.slice(0, 32) + (type === "image/gif" ? ".gif" : ".jpg")
+  const host = config.accountId + ".r2.cloudflarestorage.com", path = "/" + config.bucket + "/" + key
+  const stamp = new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, "")
+  const headers = { "cache-control":"public, max-age=31536000, immutable", "content-type":type,
+    "x-amz-content-sha256":sha256, "x-amz-date":stamp }
+  // 길이는 보내는 쪽이 자동으로 붙인다. 서명에만 넣어 신고한 크기와 다르면 거절되게 한다.
+  const signed = Object.entries({ ...headers, host, "content-length":String(size) }).sort(([a], [b]) => a < b ? -1 : 1)
+  const names = signed.map(([name]) => name).join(";")
+  const canonical = ["PUT", path, "", ...signed.map(([name, value]) => name + ":" + value), "", names, sha256].join("\n")
+  const scope = [stamp.slice(0, 8), "auto", "s3", "aws4_request"]
+  const hmac = (secret, value) => createHmac("sha256", secret).update(value).digest()
+  const secret = scope.reduce(hmac, "AWS4" + config.secretAccessKey)
+  const signature = hmac(secret, ["AWS4-HMAC-SHA256", stamp, scope.join("/"), hash(canonical)].join("\n")).toString("hex")
+  return { upload:"https://" + host + path, url:config.publicBaseUrl + "/" + key,
+    headers:{ ...headers, authorization:"AWS4-HMAC-SHA256 Credential=" + config.accessKeyId + "/" + scope.join("/") +
+      ", SignedHeaders=" + names + ", Signature=" + signature } }
+}
+
+export function imageGateway(file, now = Date.now, transport = fetch) {
   const used = new Map()
+  let saving = false
   function settings() {
-    let raw
-    try { raw = readFileSync(file, "utf8") } catch { return }
-    try {
-      const c = JSON.parse(raw.replace(/^\uFEFF/, ""))
-      const ok = /^[a-f0-9]{32}$/.test(c.accountId) && /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(c.bucket) &&
-        [c.accessKeyId, c.secretAccessKey].every(v => typeof v === "string" && /^[!-~]+$/.test(v))
-      const base = new URL(c.publicBaseUrl)
-      if (!ok || base.protocol !== "https:" || base.search || base.hash) return
-      const width = c.detailWidth ?? 860
-      if (!Number.isInteger(width) || width < 100 || width > 4000) return
-      return { ...c, width, publicBaseUrl: base.href.replace(/\/+$/, "") }
-    } catch {}
+    try { return imageConfig(JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""))) } catch {}
   }
-  return (req, account) => {
+  /** 직원이 쓰는 순서 그대로 확인한다: 올리기, 공개 주소에서 열기, 플토 화면에서 올릴 수 있는지(CORS). */
+  async function verify(config) {
+    const signed = signImage(config, { sha256:hash(PROBE), size:PROBE.length, type:"image/gif" }, now())
+    const call = (url, options, message) => transport(url, { redirect:"error", signal:AbortSignal.timeout(15000), ...options })
+      .catch(() => check(false, message))
+    const put = await call(signed.upload, { method:"PUT", headers:signed.headers, body:PROBE },
+      "Cloudflare R2에 연결하지 못했습니다. 계정 ID와 서버 PC의 인터넷 연결을 확인해 주세요.")
+    check(put.status !== 404, "버킷을 찾을 수 없습니다. 버킷 이름과 계정 ID를 확인해 주세요.")
+    check(put.status !== 401 && put.status !== 403, "R2가 키를 거부했습니다. 키 값, 버킷 이름과 쓰기 권한, 서버 PC의 시계를 확인해 주세요.")
+    check(put.ok, "R2에 시험 이미지를 올리지 못했습니다(HTTP " + put.status + ").")
+    const closed = "시험 이미지가 공개 주소에서 열리지 않습니다. 이 버킷에 연결한 공개 주소인지 확인해 주세요."
+    const shown = await call(signed.url, {}, closed)
+    check(shown.ok && Buffer.from(await shown.arrayBuffer().catch(() => new ArrayBuffer(0))).equals(PROBE), closed)
+    const cors = "버킷의 CORS 정책이 없거나 다릅니다. 아래 정책을 버킷에 추가하고 잠시 뒤 다시 저장해 주세요."
+    const asked = Object.keys(signed.headers).sort()
+    const preflight = await call(signed.upload, { method:"OPTIONS", headers:{ origin:PLTO,
+      "access-control-request-method":"PUT", "access-control-request-headers":asked.join(",") } }, cors)
+    const list = name => (preflight.headers.get(name) ?? "").toLowerCase().split(",").map(v => v.trim())
+    const allowed = list("access-control-allow-headers")
+    check(preflight.ok && [PLTO, "*"].includes(preflight.headers.get("access-control-allow-origin")) &&
+      list("access-control-allow-methods").includes("put") && asked.every(name => allowed.includes(name)), cors)
+  }
+  async function save(input, authorize) {
+    check(input && typeof input === "object")
+    check(!saving, "다른 관리자가 저장소를 확인 중입니다.")
+    const old = settings()
+    const given = key => typeof input[key] === "string" && input[key].trim()
+    // 키를 비워 두면 저장된 키를 쓴다. 둘은 한 쌍이고 다른 계정으로 보내지 않는다.
+    const keep = old && !given("accessKeyId") && !given("secretAccessKey") && given("accountId") && input.accountId.trim().toLowerCase() === old.accountId
+    const config = imageConfig(keep ? { ...input, accessKeyId:old.accessKeyId, secretAccessKey:old.secretAccessKey } : input)
+    saving = true
+    let temp
+    try {
+      await verify(config)
+      authorize()
+      temp = stageSecret(file, JSON.stringify(config, null, 2))
+      renameSync(temp, file)
+      temp = undefined
+    } catch (err) {
+      if (err.status === 400) throw err
+      check(false, "서버 PC의 이미지 저장소 설정 파일 저장 권한을 확인하세요.")
+    } finally {
+      if (temp) try { unlinkSync(temp) } catch {}
+      saving = false
+    }
+  }
+  /** 관리 화면용. 비밀 키는 내보내지 않고 Access Key ID는 끝 4자리만 보인다. */
+  function status() {
     const config = settings()
-    if (req.op === "image.config") return { ready:!!config, width:config?.width }
-    check(config, "서버 PC의 이미지 저장소 설정을 확인하세요.")
+    if (!config) return { configured:false }
+    const { accountId, bucket, publicBaseUrl, detailWidth } = config
+    return { configured:true, accountId, bucket, publicBaseUrl, detailWidth, key:config.accessKeyId.slice(-4) }
+  }
+  function handle(req, account) {
+    const config = settings()
+    if (req.op === "image.config") return { ready:!!config, width:config?.detailWidth }
+    check(config, "시스템 관리에서 이미지 저장소를 연결하세요.")
     const { sha256, size, type } = req
     check(typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) && ["image/jpeg", "image/gif"].includes(type))
     check(Number.isInteger(size) && size > 0 && size <= IMAGE_BYTES, "이미지는 10MB까지 올릴 수 있습니다.")
@@ -502,24 +595,9 @@ export function imageGateway(file, now = Date.now) {
     const count = used.get(account)?.day === day ? used.get(account).count : 0
     check(count < IMAGES_PER_DAY, "오늘 올릴 수 있는 이미지 수(" + IMAGES_PER_DAY + "장)를 넘었습니다.")
     used.set(account, { day, count:count + 1 })
-
-    const key = "whui/" + sha256.slice(0, 32) + (type === "image/gif" ? ".gif" : ".jpg")
-    const host = config.accountId + ".r2.cloudflarestorage.com", path = "/" + config.bucket + "/" + key
-    const stamp = new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, "")
-    const headers = { "cache-control":"public, max-age=31536000, immutable", "content-type":type,
-      "x-amz-content-sha256":sha256, "x-amz-date":stamp }
-    // 길이는 브라우저가 직접 붙인다. 서명에만 넣어 신고한 크기와 다르면 거절되게 한다.
-    const signed = Object.entries({ ...headers, host, "content-length":String(size) }).sort(([a], [b]) => a < b ? -1 : 1)
-    const names = signed.map(([name]) => name).join(";")
-    const canonical = ["PUT", path, "", ...signed.map(([name, value]) => name + ":" + value), "", names, sha256].join("\n")
-    const scope = [stamp.slice(0, 8), "auto", "s3", "aws4_request"]
-    const hmac = (secret, value) => createHmac("sha256", secret).update(value).digest()
-    const secret = scope.reduce(hmac, "AWS4" + config.secretAccessKey)
-    const signature = hmac(secret, ["AWS4-HMAC-SHA256", stamp, scope.join("/"), hash(canonical)].join("\n")).toString("hex")
-    return { upload:"https://" + host + path, url:config.publicBaseUrl + "/" + key,
-      headers:{ ...headers, authorization:"AWS4-HMAC-SHA256 Credential=" + config.accessKeyId + "/" + scope.join("/") +
-        ", SignedHeaders=" + names + ", Signature=" + signature } }
+    return signImage(config, { sha256, size, type }, at)
   }
+  return Object.assign(handle, { status, save })
 }
 
 export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor,images=imageGateway(join(dirname(path),"r2.json"))) {
@@ -654,6 +732,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       check(monitor,"메모 서버를 업데이트하세요.")
       return monitor.save(req.apiKey,authorizeSettings).then(()=>manage({op:"admin.status"},members(),local,actor))
     }
+    if(req.op==="admin.imageSave") return images.save(req.store,authorizeSettings).then(()=>manage({op:"admin.status"},members(),local,actor))
     const { op, target } = req
     if (op === "admin.grant" || op === "admin.revoke") {
       check(local && typeof target === "string" && Object.hasOwn(accounts,target))
@@ -697,6 +776,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       deployment:{beeper:monitor?.status(),signal:releases?.signal,now:Date.now(),devices:db.prepare("SELECT * FROM deployments ORDER BY seen DESC LIMIT 200").all()
         .map(({device,account,running,disk,seen})=>({id:device.slice(0,8),name:updated[account]?.name || "직원",running,disk,seen}))},
       phoneAlerts:phones.status().lines.filter(line=>line.enabled && (line.blocked || line.state==="module")).map(line=>line.slot),
+      images:images.status(),
       update:releases?.status ?? null,
       pending:all().filter(n => n.pending).length, fallbacks:fallbacks() }
   }
