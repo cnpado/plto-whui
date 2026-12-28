@@ -2,6 +2,9 @@ import { useState } from "react"
 import { createRoot } from "react-dom/client"
 import { CjReprint, ShipmentReview } from "@/ui/ShipmentReview"
 import { ShipmentReceipt } from "@/ui/ShipmentReceipt"
+import { ShipmentProblem } from "@/ui/ShipmentProblem"
+import { memoTargets } from "@/lib/split-shipment"
+import { logenRounds } from "@/lib/shipment"
 import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
 import { parcels } from "@/lib/split-shipment"
 
@@ -39,6 +42,28 @@ function Review({state,reset}) {
   </div>
 }
 
+const parcel = {bundle:"1000000000000001",primary:"00000000001",extras:["00000000002"]}
+const logenRow = {"No.":"1",차수:"1",순번:"1",파일명:"가상.xlsx",출력시간:"10:00:00",운송장번호:"00000000001",수하인이름:"가상 고객",수하인주소:order.주소,수하인상세주소:"",수하인휴대폰:"",수하인전화:order.수령자휴대폰번호,물품명:"수첩",주문번호:"예시몰"}
+// 실제 판정 코드가 던진 문제를 그대로 보여 준다.
+const problems = {
+  "bad-row":()=>bundles([order,{...order,묶음번호:"1000000000000002",택배사:"로젠택배"}]),
+  address:()=>bundles([order,{...order,주소:"서울 예시구 다른로 20"}]),
+  "same-number":()=>labels([result,{...result,받는분:"다른 가상 고객"}]),
+  sequence:()=>logenRounds([logenRow,{...logenRow,순번:""}]),
+  invoiced:()=>memoTargets([parcel],[{id:"1",bundle:parcel.bundle,entity:{invoice_no:"1"}}]),
+  memo:()=>memoTargets([parcel],[]),
+}
+
+function Problem({state}) {
+  const [done,setDone]=useState("")
+  let issue
+  try { problems[state]() } catch(e) { issue=e }
+  return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
+    {done ? <p role="status">{done}</p> :
+      <ShipmentProblem issue={issue} busy={false} choose={c=>setDone(c.label+" 선택")} cancel={()=>setDone("취소 선택")}/>}
+  </div>
+}
+
 function Preview() {
   const [state,setState]=useState(location.hash.slice(1))
   if (state==="reprint" || state==="ready") {
@@ -54,6 +79,7 @@ function Preview() {
       }}/>
     </div>
   }
+  if (Object.hasOwn(problems,state)) return <Problem key={state} state={state}/>
   return <Review key={state} state={state} reset={()=>setState(state==="quantity"?"pack":"quantity")}/>
 }
 

@@ -75,6 +75,12 @@ export async function buildStates({root,css,globalCss}) {
     ["진행","송장 반영 조회 중","checking"],
     ["확인 필요","합포장 일부만 반영","partial"],
     ["확인 필요","조회 실패","failed"],
+    ["선택","택배사가 다른 행","bad-row"],
+    ["선택","같은 묶음 · 다른 배송지","address"],
+    ["선택","중복 운송장번호","same-number"],
+    ["선택","차수·순번 없는 행","sequence"],
+    ["선택","이미 송장이 입력된 주문","invoiced"],
+    ["선택","추가 송장 메모 대상 미확정","memo"],
   ]})
 }
 

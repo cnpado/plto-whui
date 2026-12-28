@@ -12,9 +12,10 @@ async function lookup(account:string, jobs:Parcel[]) {
   },AbortSignal.timeout(30000))
 }
 
-export async function prepareNotes(account:string,splits:Parcel[]) {
-  if (!splits.length) return []
-  return memoTargets(splits,await lookup(account,splits))
+export async function prepareNotes(account:string,splits:Parcel[],skip?:ReadonlySet<string>) {
+  const needed = splits.filter(s=>!skip?.has("memo:"+s.bundle))
+  if (!needed.length) return []
+  return memoTargets(needed,await lookup(account,needed),skip)
 }
 
 async function saveNote(account:string,job:MemoJob) {

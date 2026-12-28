@@ -6,6 +6,9 @@ import { confirmFocus } from "./confirm-focus"
 import { Checkbox } from "@/components/ui/checkbox"
 import { CjReprint, ShipmentReview } from "./ShipmentReview"
 import { ShipmentReceipt, type ReceiptStatus } from "./ShipmentReceipt"
+import { ShipmentProblem } from "./ShipmentProblem"
+import { carriers } from "@/lib/carriers"
+import { noSkip, ShipmentIssue, type Choice } from "@/lib/shipment-issue"
 import { workTabKey } from "@/bridge/erp-shell"
 import { erpDialogOpen } from "@/bridge/quick-actions"
 import { isDispatchAccount } from "./dispatch-mode"
@@ -17,7 +20,11 @@ import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
 import { parcels, shipmentPlan, type MemoJob } from "@/lib/split-shipment"
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 
-function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
+type Action = (skip:ReadonlySet<string>) => Promise<void>
+type Problem = { issue:ShipmentIssue; skip:ReadonlySet<string>; retry:Action }
+
+function Panel({ initial, warning, source, minimize, finish, expected, continueWith }: {
+  source?: File
   expected?: string[]
   continueWith:(ids:string[])=>void
   initial?: OrderBatch; warning?: string; minimize: () => void; finish: () => void
@@ -39,6 +46,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
   const [verified, setVerified] = useState(false)
   const [receipt, setReceipt] = useState<ReceiptStatus>()
   const [busy, setBusy] = useState(false)
+  const [problem,setProblem] = useState<Problem>()
   const picker = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [suspended,setSuspended] = useState(false)
@@ -83,6 +91,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
     setRound(undefined)
     if (!keepRounds) setRounds([])
     setMessage("")
+    setProblem(undefined)
     setAuto(false)
   }
 
@@ -102,21 +111,41 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
     } catch (error) { setMessage(error instanceof Error ? error.message : "CJ 양식을 만들지 못했습니다.") }
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: Action, skip = noSkip) {
     if (lock.current || sent || receipt!==undefined) return
     lock.current = true
     setBusy(true)
     setMessage("")
-    try { await action() }
-    catch (e) { setMessage(e instanceof Error ? e.message : "파일과 엑셀 작업 내역을 확인하세요.") }
+    setProblem(undefined)
+    try { await action(skip) }
+    catch (e) {
+      if (e instanceof ShipmentIssue) setProblem({issue:e,skip,retry:action})
+      else setMessage(e instanceof Error ? e.message : "파일과 엑셀 작업 내역을 확인하세요.")
+    }
     finally { lock.current = false; setBusy(false) }
   }
 
-  async function send(order: OrderBatch, rows: Label[], choices: string[]) {
+  function resolve(choice:Choice) {
+    if (problem) void run(problem.retry,new Set([...problem.skip,...choice.skip]))
+  }
+
+  async function send(order: OrderBatch, rows: Label[], selected: string[], skip = noSkip) {
+    const choices = selected.map(id=>skip.has("bundle:"+id) ? "" : id)
     if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
     if (rows.some(r=>used.has(r.tracking))) throw Error("이전 접수에 사용한 송장입니다.")
     const {pairs,splits} = shipmentPlan(order.carrier,rows,choices,preferred)
-    const jobs = await prepareNotes(order.account,splits)
+    if (!pairs.length) throw Error("접수할 송장이 없습니다.")
+    let jobs:MemoJob[]
+    try { jobs = await prepareNotes(order.account,splits,skip) }
+    catch (e) {
+      // 접수 단계의 문제는 파일을 다시 읽지 않고 접수만 이어 간다.
+      if (!(e instanceof ShipmentIssue)) throw e
+      setProblem({issue:e,skip,retry:next=>send(order,rows,selected,next)})
+      return
+    }
+    setIds(choices)
+    const manual = splits.filter(s=>skip.has("memo:"+s.bundle))
+    if (manual.length) setMessage("추가 송장은 직접 기록하세요. "+manual.map(s=>"묶음 "+s.bundle+" · "+s.extras.join(", ")).join(" / "))
     setReceipt("waiting")
     let accepted
     try { accepted = await submitShipment(order, pairs, rows) }
@@ -158,7 +187,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
     finally {lock.current=false;setBusy(false)}
   }
 
-  async function compare(order: OrderBatch, rows: Label[], choices = match(order.groups, rows), added:number[] = []) {
+  async function compare(order: OrderBatch, rows: Label[], choices = match(order.groups, rows), added:number[] = [], resolved = false) {
     if (added.length) {
       const originalIds = choices.slice()
       added.forEach(i=>{originalIds[i]=""})
@@ -169,7 +198,8 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
     setResults(rows)
     setIds(choices)
     // 송장 하나가 여러 묶음에 연결된 경우에는 반드시 검토 화면을 거친다.
-    if (!expected && auto && choices.length === order.groups.length && choices.every(Boolean) &&
+    // 문제를 골라 넘긴 파일도 바로 접수하지 않는다.
+    if (!expected && auto && !resolved && !order.groups.some(g=>g.excluded) && choices.length === order.groups.length && choices.every(Boolean) &&
         new Set(choices).size === choices.length)
       await send(order, rows, choices)
   }
@@ -177,14 +207,14 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
   function load(files: FileList | null, trusted: boolean) {
     const file = files?.[0]
     if (!file || !trusted) return
-    void run(async () => {
+    void run(async skip => {
       if (files.length !== 1 || !/\.xlsx$/i.test(file.name) || file.size > 16 * 1024 * 1024)
         throw Error("16MB 이하의 .xlsx 파일 하나를 선택하세요.")
       const bytes = new Uint8Array(await file.arrayBuffer())
       if (!batch) {
         const account = workTabKey()
         if (!account) throw Error("로그인 계정을 확인하세요.")
-        const {groups, count, carrier, created, cj} = prepareOrders(bytes, "detect")
+        const {groups, count, carrier, created, cj} = prepareOrders(bytes, "detect", undefined, skip)
         if (!carrier) throw Error("택배사를 확인하세요.")
         const order = { name: file.name, groups, count, account, carrier, created, cj, type: shipmentType() }
         if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
@@ -192,20 +222,32 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
         return
       }
       if (!logen) {
-        const rows = readLabels(bytes,batch.groups)
-        return compare(batch,used.size ? newCjLabels(batch.groups,rows,used) : rows)
+        const rows = readLabels(bytes,batch.groups,skip)
+        const next = used.size ? newCjLabels(batch.groups,rows,used) : rows
+        return compare(batch,next,undefined,undefined,skip.size>0)
       }
-      const result = readLogen(bytes)
+      const result = readLogen(bytes,skip)
+      if (skip.size) setAuto(false)
       const {list,chosen} = assessRounds(batch,result.rounds,fileTime(file.name,result.created))
       setRounds(list)
       if (chosen) {
         setRound(chosen.round)
-        await compare(batch,chosen.round.rows,chosen.ids,chosen.added)
+        await compare(batch,chosen.round.rows,chosen.ids,chosen.added,skip.size>0)
       } else {
         setMessage("출력 시각이나 주문 내용만으로 차수를 확정하기 어렵습니다. 출력 내역을 확인하세요.")
       }
     })
   }
+
+  // 다운로드 도중 걸린 파일은 창이 열리자마자 다시 읽어 선택지를 보여 준다.
+  const opened = useRef(false)
+  useEffect(()=>{
+    if (!source || opened.current) return
+    opened.current = true
+    const list = new DataTransfer()
+    list.items.add(source)
+    load(list.files,true)
+  },[])
 
   return <div ref={panel} className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[960px]" : "w-[648px]"}`}>
     <header className="flex items-center gap-3 px-5 py-4">
@@ -218,6 +260,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
     </header>
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pb-5"}>
       {message && <p className="m-3 rounded-md bg-warning-bg p-3 text-warning-fg" role="alert">{message}</p>}
+      {problem && <div className={reviewing ? "m-3" : "mb-3"}><ShipmentProblem issue={problem.issue} busy={busy} choose={resolve} cancel={()=>setProblem(undefined)}/></div>}
       {receipt!==undefined ? <ShipmentReceipt status={receipt} total={review.selectedCount} check={()=>void checkReceipt()}/> :
       sent ? <div className="space-y-3 py-6 text-center" role="status">
         <CheckCircle2 className="mx-auto size-8 text-success-fg" />
@@ -249,7 +292,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
                 const blocked = item.rows.filter(r=>r.problem).length
                 const exact = choices.filter(Boolean).length
                 return <Button key={i} variant="outline" disabled={busy} className="h-auto w-full justify-between gap-3 py-3 text-left"
-                  onClick={e=>{if (e.nativeEvent.isTrusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added)})}}>
+                  onClick={e=>{if (e.nativeEvent.isTrusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added,batch.groups.some(g=>g.excluded))})}}>
                   <strong>{item.number}차</strong>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{item.file || "파일명 없음"}</span>
@@ -266,7 +309,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
             onClick={() => picker.current?.click()} onDragOver={e => e.preventDefault()}
             onDrop={e => { e.preventDefault(); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
             <FileSpreadsheet className="mb-1 size-7 text-success-fg" />
-            <strong>{batch ? logen ? "로젠 하루치 출력완료 파일" : "CJ 파일접수 상세내역" : "플레이오토 CJ·로젠 주문 파일"}을 놓으세요</strong>
+            <strong>{batch ? carriers[batch.carrier].resultName : "플레이오토 CJ·로젠 주문 파일"}을 놓으세요</strong>
             <span className="text-muted-foreground">또는 클릭해서 엑셀 파일 선택 (.xlsx)</span>
           </Button>}
           {batch && !expected && <label className="mt-4 flex items-center gap-2">
@@ -277,11 +320,12 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
             ? "이름·전화번호·주소를 함께 비교합니다. 기존 송장은 덮어쓰지 않습니다."
             : "원본 주문 파일을 먼저 선택한 뒤 택배사 결과 파일을 불러오세요."}</p>
         </> : <ShipmentReview rows={results} {...review} ids={ids} round={round}
-          packages={packages} choosePrimary={(id,n)=>setPreferred(prev=>({...prev,[id]:n}))}
+          packages={packages} choosePrimary={(id,n)=>{setProblem(undefined);setPreferred(prev=>({...prev,[id]:n}))}}
           busy={busy} reset={()=>resetResults(logen)} change={(index,id,approved)=>{
             const current=packages.get(id)
             if (current) setPreferred(prev=>({...prev,[id]:current.primary}))
             setMessage("")
+            setProblem(undefined)
             if (review.packs.has(results[index].tracking))
               setResults(results.map((r,i)=>i===index ? {...r,approved} : r))
             setIds(ids.map((v,i)=>i===index ? id : v))
@@ -298,6 +342,7 @@ function Panel({ initial, warning, minimize, finish, expected, continueWith }: {
         {reviewing && separate && <span>별도 발송 {reprint.length}묶음은 접수 후 추가 출력합니다. </span>}
         {reviewing && !undecided && pending.length>reprint.length && <span>미연결 주문 {pending.length-reprint.length}건은 접수에서 제외됩니다.</span>}
         {reviewing && locked > 0 && <span> 기존 송장 {locked}건 제외</span>}
+        {reviewing && review.excluded > 0 && <span> 문제가 있어 뺀 묶음 {review.excluded}건</span>}
       </div>
       <Button {...(canFinish && !busy && !notes.length && confirmFocus)}
         disabled={busy && receipt===undefined} variant="outline" onClick={canFinish || !batch ? finish : minimize}>{canFinish || !batch ? "닫기" : receipt!==undefined ? "최소화" : "나중에 등록"}</Button>
@@ -323,20 +368,20 @@ export function setupShipments(css: string) {
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)
   document.body.append(host)
-  const tasks: {initial?:OrderBatch; warning?:string; key:number; account:string|null; expected?:string[]}[] = []
+  const tasks: {initial?:OrderBatch; warning?:string; source?:File; key:number; account:string|null; expected?:string[]}[] = []
   const downloads: OrderBatch[] = []
   let seq = 0
   const root = createRoot(dialog)
-  function show(initial?:OrderBatch, warning?:string, expected?:string[]) {
+  function show(initial?:OrderBatch, warning?:string, expected?:string[], source?:File) {
     const account = workTabKey()
     if (tasks[0]?.account !== account) tasks.length = 0
     if (expected) {
       const index = tasks.findIndex(t => t.expected?.length === expected.length && expected.every(id=>t.expected?.includes(id)))
       if (index >= 0) tasks.unshift(...tasks.splice(index,1))
       else tasks.unshift({initial:downloads.find(b=>b.account===account && sameBundles(b,expected)),expected,key:++seq,account})
-    } else if (initial || warning || !tasks.length) tasks.unshift({initial,warning,key:++seq,account})
+    } else if (initial || warning || !tasks.length) tasks.unshift({initial,warning,source,key:++seq,account})
     root.render(<>{tasks.map((task,i)=><div hidden={i!==0} key={task.key}>
-      <Panel {...{initial:task.initial,warning:task.warning,expected:task.expected}} continueWith={ids=>{
+      <Panel {...{initial:task.initial,warning:task.warning,source:task.source,expected:task.expected}} continueWith={ids=>{
         // 통합 출고에서 남은 묶음만 다시 선택해도 같은 추가 출력 작업을 연다.
         task.expected=ids
         show()
@@ -348,8 +393,8 @@ export function setupShipments(css: string) {
     </div>)}</>)
     if (!dialog.open) dialog.showModal()
   }
-  installShipments((batch,warning,manual)=>{
-    if (!manual || !batch) return show(batch,warning)
+  installShipments((batch,warning,manual,source)=>{
+    if (!manual || !batch) return show(batch,warning,undefined,source)
     // 통합 화면에서는 사용자가 송장 등록을 누를 때까지 파일만 보관한다.
     if (warning) window.alert(warning)
     downloads.unshift(batch)

@@ -2,7 +2,9 @@ import { currentState, injector, workTabKey } from "./erp-shell"
 import { deliveryRows, prepareOrders, uploadBytes, type CjTemplate } from "@/lib/shipment-xlsx"
 import { bundleQuery, dispatchOrders } from "./shipment-orders"
 import { logenQuantities } from "@/lib/logen-quantity"
-import type { Bundle, Carrier, Label } from "@/lib/shipment"
+import type { Bundle, Label } from "@/lib/shipment"
+import { carriers, type Carrier } from "@/lib/carriers"
+import { ShipmentIssue } from "@/lib/shipment-issue"
 
 // 배송관리만 출고 후 작업이다. 통합 출고와 일반 송장 등록은 출고관리 기준으로 접수한다.
 export function shipmentType(screen = currentState().name): "delivery" | "unstoring" {
@@ -62,7 +64,7 @@ async function checkLogen(account: string, selected: string[], data: ReturnType<
 }
 
 // ERP가 권한·비밀번호와 선택 주문을 확인한 뒤 반환하는 이번 다운로드 한 건에만 적용한다.
-export function installShipments(open: (batch?: OrderBatch, warning?: string, manual?:boolean) => void,
+export function installShipments(open: (batch?: OrderBatch, warning?: string, manual?:boolean, problem?:File) => void,
   manualFor:(account:string)=>boolean = () => false, correctLogen = () => false) {
   document.addEventListener("click", event => {
     const button = event.target instanceof Element && event.target.closest("button#downloadBtn")
@@ -85,12 +87,15 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
         if (state !== "success" || !url) return done(state, result)
         let batch: OrderBatch | undefined
         let warning: string | undefined
+        let source: File | undefined
         try {
           const file = orderFile(url)
           if (!file || account !== workTabKey()) return done(state, result)
           const res = await fetch(url, { credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30000) })
           if (!res.ok) throw Error()
-          let data = prepareOrders(new Uint8Array(await res.arrayBuffer()), file.carrier)
+          const bytes = new Uint8Array(await res.arrayBuffer())
+          source = new File([bytes], file.name)
+          let data = prepareOrders(bytes, file.carrier)
           if (file.carrier === "로젠택배" && selected && account === workTabKey()) {
             const checked = await checkLogen(account, selected, data)
             data = checked.data
@@ -99,9 +104,11 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
           if (account !== workTabKey()) return
           downloadFile(data.bytes, file.name)
           if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type, cj:data.cj }
-        } catch {
+        } catch (error) {
           const fallback = done(state, result)
-          if (!manual) open(undefined, "엑셀을 가공하지 못해 원본 다운로드를 요청했습니다. 주문 원본 파일을 직접 선택할 수 있습니다.")
+          // 고를 수 있는 문제면 받은 파일을 창에 넘겨 바로 선택지를 보여 준다.
+          if (!manual) open(undefined, "엑셀을 가공하지 못해 원본 다운로드를 요청했습니다. 주문 원본 파일을 직접 선택할 수 있습니다.", false,
+            error instanceof ShipmentIssue ? source : undefined)
           return fallback
         }
         // 원래 성공 콜백은 같은 파일을 다시 연다. 다운로드 창만 닫는다.
@@ -135,7 +142,7 @@ export function reflectedCount(expected:Map<string,string>, carrier:Carrier, ord
   for (const {bundle,entity} of orders) {
     if (!expected.has(bundle)) continue
     seen.add(bundle)
-    if (Number(entity.carr_no) !== (carrier==="로젠택배"?7:4) ||
+    if (Number(entity.carr_no) !== carriers[carrier].code ||
         String(entity.invoice_no ?? "").replace(/[\s-]/g,"") !== expected.get(bundle))
       mismatch.add(bundle)
   }
@@ -159,7 +166,7 @@ export async function submitShipment(batch: OrderBatch, pairs: [string, string][
     { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
   const work = erp.get("workSVC")
   return waitForReceipt(()=>work.addExcelWork("UploadDeliveryInfoExcel", {
-    default_carr_no: batch.carrier === "로젠택배" ? 7 : 4, field: { bundle_no: "묶음번호", invoice_no: "운송장번호", carr_no: "택배사" },
+    default_carr_no: carriers[batch.carrier].code, field: { bundle_no: "묶음번호", invoice_no: "운송장번호", carr_no: "택배사" },
     type: batch.type, overwrite: false, is_global: false, headerRow: 1,
   }, file))
 }

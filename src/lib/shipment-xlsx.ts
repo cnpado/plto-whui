@@ -1,5 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
 import { approvedBundles, bundles, cjPacks, cleanProduct, labels, logenRounds, validTracking, type Bundle, type Carrier, type Label, type Row } from "./shipment"
+import { carriers, isCarrier } from "./carriers"
+import { noSkip } from "./shipment-issue"
 
 const limit = 16 * 1024 * 1024
 const sheetPath = "xl/worksheets/sheet1.xml"
@@ -45,7 +47,8 @@ function read(bytes: Uint8Array, result?: Carrier, replacements?: Map<string,str
   let changed = false
   for (const row of doc.getElementsByTagName("row")) {
     const index = Number(row.getAttribute("r"))
-    const first = index === (logen ? 3 : 1)
+    const headerRow = carriers[result ?? "CJ대한통운"].headerRow
+    const first = index === headerRow
     const data: Row = Object.create(null)
     for (const name of headers.values()) data[name] = ""
     let productCell: Element | undefined
@@ -56,7 +59,7 @@ function read(bytes: Uint8Array, result?: Carrier, replacements?: Map<string,str
       const val = cell.getElementsByTagName("v")[0]?.textContent ?? ""
       const value = type === "s" ? (val ? shared[Number(val)] ?? "" : "") :
         type === "inlineStr" ? cell.getElementsByTagName("is")[0]?.textContent ?? "" : val
-      if (logen && index < 3) {
+      if (index < headerRow) {
         if (index === 1 && col === "A") completed = value.includes("출력완료")
         if (index === 2) parents.set(col, value.trim())
         continue
@@ -107,26 +110,27 @@ function requireColumns(row: Row, names: string[]) {
   if (missing.length) throw Error("필요한 열이 없습니다. " + missing.join(", "))
 }
 
-export function prepareOrders(bytes: Uint8Array, mode: Carrier | "detect" | undefined, replacements?: Map<string,string>) {
+export function prepareOrders(bytes: Uint8Array, mode: Carrier | "detect" | undefined, replacements?: Map<string,string>, skip = noSkip) {
   const book = read(bytes, undefined, mode === "로젠택배" ? replacements : undefined)
-  const name = mode === "detect" ? book.rows[0].택배사?.trim() : mode
-  const carrier: Carrier | undefined = name === "로젠택배" || name === "CJ대한통운" ? name : undefined
+  // 직접 넣은 파일은 첫 행이 잘못돼도 지원하는 택배사를 찾아, 어긋난 행은 bundles에서 묻는다.
+  const name = mode === "detect" ? book.rows.map(r => r.택배사?.trim()).find(isCarrier) : mode
+  const carrier: Carrier | undefined = isCarrier(name) ? name : undefined
   if (mode && !carrier) throw Error("CJ대한통운 또는 로젠택배 주문 양식을 선택하세요.")
-  if (carrier) requireColumns(book.rows[0], carrier === "로젠택배" ? ["온라인상품명", ...cjColumns.slice(1)] : cjColumns)
+  if (carrier) requireColumns(book.rows[0], [carriers[carrier].orderProduct, ...cjColumns.slice(1)])
   const cj = carrier==="CJ대한통운" ? {columns:book.columns,rows:book.rows} : undefined
-  return { rows: book.rows, cj, bytes: book.bytes, groups: carrier ? bundles(book.rows, carrier) : [], count: book.rows.length, carrier, created:book.created }
+  return { rows: book.rows, cj, bytes: book.bytes, groups: carrier ? bundles(book.rows, carrier, skip) : [], count: book.rows.length, carrier, created:book.created }
 }
 
-export function readLabels(bytes: Uint8Array, groups:Bundle[]) {
+export function readLabels(bytes: Uint8Array, groups:Bundle[], skip = noSkip) {
   const { rows } = read(bytes, "CJ대한통운")
   requireColumns(rows[0], resultColumns)
-  return labels(rows,groups)
+  return labels(rows,groups,skip)
 }
 
-export function readLogen(bytes: Uint8Array) {
+export function readLogen(bytes: Uint8Array, skip = noSkip) {
   const { rows, created } = read(bytes, "로젠택배")
   requireColumns(rows[0], logenColumns)
-  return {rounds:logenRounds(rows),created}
+  return {rounds:logenRounds(rows,skip),created}
 }
 
 // 업로드에는 배송지와 수령자를 제외하고 세 열만 담는다. 번호는 전부 문자열로 유지한다.
