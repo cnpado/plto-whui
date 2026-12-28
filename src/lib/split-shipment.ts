@@ -44,7 +44,7 @@ export function memoTargets(splits:Parcel[], orders:LiveOrder[], skip = noSkip) 
   for (const item of splits) {
     if (skip.has("memo:"+item.bundle)) continue
     const matches=orders.filter(o=>o.bundle===item.bundle)
-    const describe = item.bundle+" · 대표 "+item.primary+" · 추가 "+item.extras.join(", ")
+    const describe = {name:"묶음 "+item.bundle,details:["대표 송장 "+item.primary,"추가 송장 "+item.extras.join(", ")]}
     if (matches.some(o=>o.entity.invoice_no)) throw new ShipmentIssue("이미 송장이 입력된 주문이 있습니다",
       "플토에서 주문을 확인하세요. 이 묶음을 빼고 나머지를 접수할 수 있습니다.", [describe],
       [{label:"이 묶음 빼고 접수",skip:["bundle:"+item.bundle]}])

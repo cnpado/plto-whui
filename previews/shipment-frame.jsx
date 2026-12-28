@@ -4,6 +4,7 @@ import { CjReprint, ShipmentReview } from "@/ui/ShipmentReview"
 import { ShipmentReceipt } from "@/ui/ShipmentReceipt"
 import { ShipmentProblem } from "@/ui/ShipmentProblem"
 import { memoTargets } from "@/lib/split-shipment"
+import { AutoSubmit, ShipmentDone, ShipmentDrop, ShipmentRounds, ShipmentSteps } from "@/ui/ShipmentViews"
 import { blockedIssue, lookupIssue } from "@/lib/shipment-upload"
 import { logenRounds } from "@/lib/shipment"
 import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
@@ -67,6 +68,23 @@ function Problem({state}) {
   </div>
 }
 
+function Screen({state}) {
+  const [auto,setAuto]=useState(true)
+  const step = state==="order" ? 0 : state==="done" ? 3 : 1
+  const rounds = logenRounds([logenRow,{...logenRow,차수:"2",운송장번호:"00000000002",출력시간:"14:00:00"}])
+    .map((round,i)=>({round,ids:i?[""]:["1"],delay:(i+1)*600000,added:[]}))
+  return <div className="mx-auto max-w-[648px] bg-background py-4 text-body text-foreground">
+    <ShipmentSteps current={step}/>
+    <div className="px-5">
+      {state==="done" ? <ShipmentDone title="배송정보 3건을 접수했습니다" removed={[parcel.bundle]} manual={[parcel]}/> :
+        state==="rounds" ? <ShipmentRounds rounds={rounds} busy={false} reset={()=>{}} choose={()=>{}}/> : <>
+        <ShipmentDrop carrier={state==="order"?undefined:state==="drop-logen"?"로젠택배":"CJ대한통운"} busy={false} inputRef={null} pick={()=>{}} drop={()=>{}}/>
+        {state!=="order" && <AutoSubmit checked={auto} busy={false} logen={state==="drop-logen"} change={setAuto}/>}
+      </>}
+    </div>
+  </div>
+}
+
 function Preview() {
   const [state,setState]=useState(location.hash.slice(1))
   if (state==="reprint" || state==="ready") {
@@ -82,6 +100,7 @@ function Preview() {
       }}/>
     </div>
   }
+  if (["order","drop","drop-logen","rounds","done"].includes(state)) return <Screen key={state} state={state}/>
   if (Object.hasOwn(problems,state)) return <Problem key={state} state={state}/>
   return <Review key={state} state={state} reset={()=>setState(state==="quantity"?"pack":"quantity")}/>
 }

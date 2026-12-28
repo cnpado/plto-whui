@@ -1,5 +1,5 @@
 import { carriers, type Carrier } from "./carriers"
-import { noSkip, ShipmentIssue } from "./shipment-issue"
+import { noSkip, ShipmentIssue, type IssueItem } from "./shipment-issue"
 
 export type { Carrier }
 export type Row = Record<string, string>
@@ -46,7 +46,7 @@ function equivalence(ignore:RegExp) {
 export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운", skip = noSkip) {
   const groups = new Map<string, Bundle>()
   const equivalent = equivalence(/^묶음번호$/)
-  const invalid: { line: string; token: string }[] = []
+  const invalid: { item: IssueItem; token: string }[] = []
   const conflicts = new Set<string>()
   const excluded = new Set<string>()
   rows.forEach((r, i) => {
@@ -56,7 +56,7 @@ export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운", skip =
     if (wrong) {
       const token = numbered ? "bundle:" + id : "row:" + i
       if (!skip.has(token)) {
-        invalid.push({ token, line: [i + 2 + "행", id || "묶음번호 없음", r.택배사?.trim() || "택배사 없음", r.수령자명].join(" · ") })
+        invalid.push({ token, item: { name: i + 2 + "행 · " + r.수령자명, details: ["묶음번호 " + (id || "없음"), "택배사 " + (r.택배사?.trim() || "없음")] } })
         return
       }
       // 뺀 행의 수령인도 후보에 남겨야 같은 사람의 다른 주문이 유일해 보이지 않는다.
@@ -88,12 +88,12 @@ export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운", skip =
   if (invalid.length) {
     if (invalid.length === rows.length) throw Error(carrier + " 양식의 택배사와 16자리 묶음번호를 확인하세요.")
     throw new ShipmentIssue("택배사나 묶음번호가 다른 행이 있습니다", carrier + " 양식에 맞지 않는 행입니다. 빼고 계속하면 그 행이 속한 묶음은 접수하지 않습니다.",
-      invalid.map(v => v.line), [{ label: invalid.length + "행 빼고 계속", skip: invalid.map(v => v.token) }])
+      invalid.map(v => v.item), [{ label: invalid.length + "행 빼고 계속", skip: invalid.map(v => v.token) }])
   }
   const undecided = [...conflicts].filter(id => !skip.has("bundle:" + id))
   if (undecided.length) throw new ShipmentIssue("같은 묶음번호에 다른 배송지가 있습니다",
     "송장 한 장으로 보낼 수 있는지 원본 주문을 확인하세요. 빼고 계속하면 아래 묶음은 접수하지 않습니다.",
-    undecided.map(id => id + " · " + rows.filter(r => r.묶음번호?.trim() === id).map(r => r.수령자명 + " " + r.주소).join(" / ")),
+    undecided.map(id => ({ name: "묶음 " + id, details: [...new Set(rows.filter(r => r.묶음번호?.trim() === id).map(r => [r.수령자명, r.수령자휴대폰번호, r.주소].join(" · ")))] })),
     [{ label: undecided.length + "개 묶음 빼고 계속", skip: undecided.map(id => "bundle:" + id) }])
   for (const [id, group] of groups) if (conflicts.has(id) || excluded.has(id)) {
     group.locked = true
@@ -105,7 +105,7 @@ export function bundles(rows: Row[], carrier: Carrier = "CJ대한통운", skip =
 
 function duplicates(numbers: string[]) {
   return new ShipmentIssue("중복 운송장번호가 있습니다", "한 송장번호가 여러 행에 있어 어느 주문인지 정할 수 없습니다. CJ에서 한 송장당 한 행으로 다시 내려받거나, 아래 번호를 빼고 계속하세요.",
-    numbers, [{ label: "송장 " + numbers.length + "건 빼고 계속", skip: numbers.map(n => "tracking:" + n) }])
+    numbers.map(n => ({ name: "송장 " + n, details: [] })), [{ label: "송장 " + numbers.length + "건 빼고 계속", skip: numbers.map(n => "tracking:" + n) }])
 }
 
 export function labels(rows: Row[], groups:Bundle[] = [], skip = noSkip): Label[] {
@@ -148,13 +148,13 @@ function key(r: Recipient) {
 export function logenRounds(rows: Row[], skip = noSkip): Round[] {
   const rounds = new Map<string, Round>()
   const counts = new Map<string, number>()
-  const invalid: { line: string; token: string }[] = []
+  const invalid: { item: IssueItem; token: string }[] = []
   for (const [i, r] of rows.entries()) {
     if (r["No."].trim() === "합계" && !r.운송장번호 && !r.차수) continue
     const number = r.차수.trim(), file = r.파일명.trim(), sequence = r.순번.trim()
     if (!/^\d+$/.test(number) || !/^\d+$/.test(sequence)) {
       const token = "row:" + i
-      if (!skip.has(token)) invalid.push({ token, line: [r.운송장번호 || "번호 없음", r.수하인이름, "차수 " + (number || "없음"), "순번 " + (sequence || "없음")].join(" · ") })
+      if (!skip.has(token)) invalid.push({ token, item: { name: (r.운송장번호 || "번호 없음") + " · " + r.수하인이름, details: ["차수 " + (number || "없음") + " · 순번 " + (sequence || "없음")] } })
       continue
     }
     const key = JSON.stringify([number, file])
@@ -170,7 +170,7 @@ export function logenRounds(rows: Row[], skip = noSkip): Round[] {
     })
   }
   if (invalid.length && rounds.size) throw new ShipmentIssue("차수나 순번이 없는 행이 있습니다", "빼고 계속하면 아래 송장은 접수하지 않습니다.",
-    invalid.map(v => v.line), [{ label: invalid.length + "행 빼고 계속", skip: invalid.map(v => v.token) }])
+    invalid.map(v => v.item), [{ label: invalid.length + "행 빼고 계속", skip: invalid.map(v => v.token) }])
   if (invalid.length) throw Error("로젠 차수와 순번을 확인하세요.")
   if (!rounds.size) throw Error("로젠 출력완료 내역이 없습니다.")
   for (const round of rounds.values()) {

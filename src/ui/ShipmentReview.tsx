@@ -86,14 +86,16 @@ function PackChoice({row,pack,busy,approve}:{
   const [draft,setDraft] = useState<string[]>([])
   const selected = row.approved ?? draft
   const remaining = pack.length-selected.length
+  const count = pack.reduce((sum,g)=>sum+(selected.includes(g.id) ? g.cjItem?.count ?? 0 : 0),0)
   return <fieldset className="min-w-0 space-y-2">
     <legend className="font-semibold">이 송장번호를 어느 묶음에 등록할까요?</legend>
-    <p>플토 묶음은 {pack.length}개인데 CJ 송장은 한 장입니다. 함께 발송하는 묶음만 선택하세요.</p>
+    <p>플토 묶음은 {pack.length}개인데 CJ 송장은 한 장(내품수량 {row.itemCount}개)입니다. 함께 발송하는 묶음만 선택하세요.</p>
     {!row.approved && <label className="flex items-center gap-2">
       <Checkbox disabled={busy} checked={!remaining ? true : selected.length ? "indeterminate" : false}
         onCheckedChange={checked=>setDraft(checked===true ? pack.map(g=>g.id) : [])}/>
       모두 같은 송장으로 발송
     </label>}
+    <p className="text-label text-muted-foreground tabular-nums">선택한 수량 {count} / {row.itemCount}개</p>
     <div className="face-card divide-y divide-table-line rounded-lg bg-card">
       {pack.map(g=><label key={g.id} className="flex items-center gap-3 px-3 py-2">
         <Checkbox disabled={busy || !!row.approved} checked={selected.includes(g.id)}
@@ -112,10 +114,19 @@ function PackChoice({row,pack,busy,approve}:{
         "전체 "+pack.length+"개 묶음에 같은 송장번호를 등록합니다."}</span>
       {row.approved ? <Button size="sm" variant="outline" disabled={busy} onClick={()=>approve([])}>선택 변경</Button> :
         <Button size="sm" disabled={busy || !selected.length} onClick={e=>{if(e.nativeEvent.isTrusted) approve(selected)}}>
-          {selected.length ? selected.length+"개 묶음 승인" : "선택 승인"}
+          {selected.length ? selected.length+"개 묶음 승인" : "묶음을 선택하세요"}
         </Button>}
     </div>
   </fieldset>
+}
+
+// 연결할 수 없는 송장은 무엇을 해야 하는지 알려 준다.
+const advice: Record<string,string> = {
+  "출력 미확정": "택배사에서 출력을 확정한 뒤 결과 파일을 다시 내려받아 넣으세요. 이 송장은 접수하지 않습니다.",
+  "번호 오류": "송장번호 자릿수가 맞지 않습니다. 택배사에서 번호를 확인하세요. 이 송장은 접수하지 않습니다.",
+  "출력시간 없음": "로젠에서 출력한 뒤 출력완료 파일을 다시 내려받으세요. 이 송장은 접수하지 않습니다.",
+  "중복 운송장번호": "같은 번호가 여러 건에 있습니다. 택배사에서 확인하세요. 이 송장은 접수하지 않습니다.",
+  "제외한 송장": "앞에서 빼기로 고른 송장입니다. 다시 넣으려면 결과 파일을 새로 불러오세요.",
 }
 
 type View = "linked" | "review" | "pending"
@@ -206,16 +217,17 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
                 <td className="px-3 text-right">
                   <Button variant={group ? "ghost" : "outline"} size="sm" aria-expanded={open}
                     onClick={()=>setExpanded(open ? undefined : i)}>
-                    {pack ? "배송 방식" : group || row.problem ? "비교" : "주문 찾기"}{open ? <ChevronUp/> : <ChevronDown/>}
+                    {pack ? "배송 방식" : row.problem ? "사유" : group ? "비교" : "주문 찾기"}{open ? <ChevronUp/> : <ChevronDown/>}
                   </Button>
                 </td>
               </tr>
               {open && <tr><td colSpan={5} className="face-panel bg-background px-3 pb-4">
                 <div className="flex flex-col gap-4">
-                  <div className={pack ? "" : "grid grid-cols-2 gap-6"}>
+                  {row.problem && <p className="text-warning-fg">{advice[row.problem] ?? "택배사 파일을 확인한 뒤 다시 불러오세요."}</p>}
+                  {!pack && <div className="grid grid-cols-2 gap-6">
                     <Comparison title={row.itemCount ? "CJ 내품수량 "+row.itemCount+"개" : "택배사 송장"} item={row} id={row.tracking}/>
-                    {!pack && group && <Comparison title="플레이오토 묶음" item={group} id={group.id}/>}
-                  </div>
+                    {group && <Comparison title="플레이오토 묶음" item={group} id={group.id}/>}
+                  </div>}
                   {group?.addOn && <p>추가구매옵션 · {group.addOn}</p>}
                   {split && <p>대표 {parcel.primary} · 메모 {parcel.extras.join(", ")}</p>}
                   {pack ? <PackChoice key={group?.id ?? "choose"} row={row} pack={pack} busy={busy}

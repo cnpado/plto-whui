@@ -60,6 +60,11 @@ export async function buildStates({root,css,globalCss}) {
     ["오류","목록 열기 실패","failed"],
   ]})
   await buildGallery({root,css,globalCss,shipments:true,states:[
+    ["진행","1단계 · 주문 파일 넣기","order"],
+    ["진행","2단계 · CJ 결과 넣기","drop"],
+    ["진행","2단계 · 로젠 결과 넣기","drop-logen"],
+    ["확인 필요","로젠 차수 선택","rounds"],
+    ["진행","접수 완료 · 따로 처리할 항목","done"],
     ["연결","일반 송장","single"],
     ["확인 필요","배송 방식 선택 · 두 묶음에 송장 한 장","pack"],
     ["연결","함께 발송 · 두 묶음 승인","all"],
@@ -116,9 +121,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(tabs) html=html.replace("문자 작성 · PLTO","업무 탭 · PLTO").replace("문자 작성과 전송 결과","업무 탭 안내")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","비교할 수 있도록 안내 문구를 계속 표시합니다. 실제 플토 화면으로 이동하지 않습니다.")
     .replace("문자 작성 상태","업무 탭 안내 상태").replace("min(348px","min(448px")
-  if(shipments) html=html.replace("문자 작성 · PLTO","CJ 송장 · PLTO").replace("문자 작성과 전송 결과","CJ 송장 검토와 합포장")
-    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","같은 송장을 쓸 묶음만 선택해 승인하세요. 예시 주문으로 동작하며 실제 접수나 다운로드는 진행하지 않습니다.")
-    .replace("문자 작성 상태","송장 검토 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:960px")
+  if(shipments) html=html.replace("문자 작성 · PLTO","송장 등록 · PLTO").replace("문자 작성과 전송 결과","송장 등록 화면")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","파일 넣기부터 접수 결과까지의 상태입니다. 예시 주문으로 동작하며 실제 접수나 다운로드는 진행하지 않습니다.")
+    .replace("문자 작성 상태","송장 등록 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:960px")
   if(orderStatus) html=html.replace("문자 작성 · PLTO","주문 상태 변경 · PLTO").replace("문자 작성과 전송 결과","보류와 출고지시")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","예시 주문으로 동작합니다. 실제 주문 상태는 바뀌지 않습니다.")
     .replace("문자 작성 상태","주문 상태 변경 창").replace("min(348px","min(512px")

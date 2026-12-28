@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { FileSpreadsheet, X, CheckCircle2, Truck } from "lucide-react"
+import { X, Truck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
-import { Checkbox } from "@/components/ui/checkbox"
 import { CjReprint, ShipmentReview } from "./ShipmentReview"
 import { ShipmentReceipt, type ReceiptStatus } from "./ShipmentReceipt"
 import { ShipmentProblem } from "./ShipmentProblem"
-import { carriers } from "@/lib/carriers"
+import { AutoSubmit, ShipmentDone, ShipmentDrop, ShipmentRounds, ShipmentSteps } from "./ShipmentViews"
 import { noSkip, ShipmentIssue, type Choice } from "@/lib/shipment-issue"
 import { workTabKey } from "@/bridge/erp-shell"
 import { erpDialogOpen } from "@/bridge/quick-actions"
@@ -18,7 +17,7 @@ import { match, newCjLabels, reviewOrders, type Label, type Round } from "@/lib/
 import { cjReprint, deliveryRows, prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
 import { withoutBundles } from "@/lib/shipment-upload"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
-import { parcels, shipmentPlan, type MemoJob } from "@/lib/split-shipment"
+import { parcels, shipmentPlan, type MemoJob, type Parcel } from "@/lib/split-shipment"
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 
 type Action = (skip:ReadonlySet<string>) => Promise<void>
@@ -45,7 +44,7 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
   const [message, setMessage] = useState(warning)
   const [sent, setSent] = useState(0)
   // 실제로 업로드한 내용. 뺀 묶음이 있으면 화면의 연결 상태와 다르다.
-  const [submitted,setSubmitted] = useState<{rows:Label[];ids:string[];bundles:number;removed:Set<string>}>()
+  const [submitted,setSubmitted] = useState<{rows:Label[];ids:string[];bundles:number;removed:Set<string>;manual:Parcel[]}>()
   const [verified, setVerified] = useState(false)
   const [receipt, setReceipt] = useState<ReceiptStatus>()
   const [busy, setBusy] = useState(false)
@@ -153,10 +152,7 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
       setProblem({issue:e,skip,retry:next=>send(order,all,selected,next)})
       return
     }
-    setSubmitted({rows,ids:choices,bundles:bundles.length,removed})
-    const manual = splits.filter(s=>skip.has("memo:"+s.bundle))
-    setMessage([removed.size ? "뺀 묶음 "+[...removed].join(", ")+"은 따로 처리하세요." : "",
-      manual.length ? "추가 송장은 직접 기록하세요. "+manual.map(s=>"묶음 "+s.bundle+" · "+s.extras.join(", ")).join(" / ") : ""].filter(Boolean).join(" "))
+    setSubmitted({rows,ids:choices,bundles:bundles.length,removed,manual:splits.filter(s=>skip.has("memo:"+s.bundle))})
     setReceipt("waiting")
     let accepted
     try { accepted = await submitShipment(order, pairs, rows) }
@@ -270,15 +266,14 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
       </div>
       <Button size="icon-sm" variant="ghost" aria-label="닫기" disabled={busy && receipt===undefined} onClick={canFinish ? finish : minimize}><X /></Button>
     </header>
+    <ShipmentSteps current={sent ? 3 : receipt!==undefined || results.length ? 2 : batch ? 1 : 0}/>
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pb-5"}>
       {message && <p className="m-3 rounded-md bg-warning-bg p-3 text-warning-fg" role="alert">{message}</p>}
       {problem && <div className={reviewing ? "m-3" : "mb-3"}><ShipmentProblem issue={problem.issue} busy={busy} choose={resolve} cancel={()=>setProblem(undefined)}/></div>}
       {receipt!==undefined ? <ShipmentReceipt status={receipt} total={total} check={()=>void checkReceipt()}/> :
-      sent ? <div className="space-y-3 py-6 text-center" role="status">
-        <CheckCircle2 className="mx-auto size-8 text-success-fg" />
-        <h3 className="text-title font-semibold">{verified ? "묶음 "+total+"건의 송장 반영을 확인했습니다" :
-          total > sent ? "송장 "+sent+"건을 묶음 "+total+"건에 접수했습니다"
-            : "배송정보 "+sent+"건을 접수했습니다"}</h3>
+      sent ? <ShipmentDone removed={[...submitted?.removed ?? []]} manual={submitted?.manual ?? []}
+        title={verified ? "묶음 "+total+"건의 송장 반영을 확인했습니다" :
+          total > sent ? "송장 "+sent+"건을 묶음 "+total+"건에 접수했습니다" : "배송정보 "+sent+"건을 접수했습니다"}>
         {!!noteCount && (busy ? <p>대표 송장 반영을 확인하고 추가 송장을 주문 메모에 기록하고 있습니다.</p>
           : <p>분할 포장 메모 {noteCount-notes.length} / {noteCount}건 저장 확인</p>)}
         {!!notes.length && !busy && <div className="space-y-2 rounded-md bg-warning-bg p-3 text-warning-fg">
@@ -286,51 +281,15 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
           {notes.map(n=><p key={n.bundle}>대표 {n.primary} · 추가 {n.extras.join(", ")}</p>)}
           <Button {...confirmFocus} variant="outline" onClick={()=>void retryNotes()}>송장 재접수 없이 메모 다시 확인</Button>
         </div>}
-        <p>작업 관리 → 엑셀 작업에서 최종 성공 여부를 확인하세요.</p>
         {separate && <CjReprint count={reprint.length} download={downloadRemaining}/>}
         {pending.length > reprint.length && <p className="text-warning-fg">그 밖의 미연결 묶음 {pending.length-reprint.length}건은 따로 처리하세요.</p>}
-      </div> : <>
-        <input ref={picker} type="file" accept=".xlsx" className="hidden" disabled={busy}
-          onChange={e => { load(e.currentTarget.files, e.nativeEvent.isTrusted); e.currentTarget.value = "" }} />
+      </ShipmentDone> : <>
         {!results.length ? <>
           {!!used.size && <div className="mb-4"><CjReprint ready count={groups.length} download={downloadRemaining}/></div>}
-          {batch && rounds.length ? <>
-            <div className="mb-3 flex items-center justify-between">
-              <b>이번 주문을 출력한 차수를 선택하세요</b>
-              <Button size="sm" variant="outline" disabled={busy} onClick={()=>resetResults()}>파일 변경</Button>
-            </div>
-            <div className="space-y-2">
-              {rounds.map(({round:item,ids:choices,delay,added},i)=>{
-                const blocked = item.rows.filter(r=>r.problem).length
-                const exact = choices.filter(Boolean).length
-                return <Button key={i} variant="outline" disabled={busy} className="h-auto w-full justify-between gap-3 py-3 text-left"
-                  onClick={e=>{if (e.nativeEvent.isTrusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added,batch.groups.some(g=>g.excluded))})}}>
-                  <strong>{item.number}차</strong>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{item.file || "파일명 없음"}</span>
-                    <span className="text-table text-muted-foreground">{item.time} · 출력 {item.rows.length}건 · 일치 {exact}건
-                      {Number.isFinite(delay) && (delay < 0 ? " · 주문 파일 생성 전" : " · 생성 후 "+Math.floor(delay/60000)+"분")}
-                    </span>
-                  </span>
-                  {!!blocked && <span className="text-warning-fg">접수 제외 {blocked}건</span>}
-                  <span>선택</span>
-                </Button>
-              })}
-            </div>
-          </> : <Button variant="outline" type="button" disabled={busy} className="h-auto w-full flex-col rounded-lg bg-field px-4 py-9"
-            onClick={() => picker.current?.click()} onDragOver={e => e.preventDefault()}
-            onDrop={e => { e.preventDefault(); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
-            <FileSpreadsheet className="mb-1 size-7 text-success-fg" />
-            <strong>{batch ? carriers[batch.carrier].resultName : "플레이오토 CJ·로젠 주문 파일"}을 놓으세요</strong>
-            <span className="text-muted-foreground">또는 클릭해서 엑셀 파일 선택 (.xlsx)</span>
-          </Button>}
-          {batch && !expected && <label className="mt-4 flex items-center gap-2">
-            <Checkbox checked={auto} disabled={busy} onCheckedChange={v => setAuto(v === true)} />
-            {logen ? "모든 묶음이 정확히 일치하면 바로 접수" : "송장과 묶음이 모두 일대일로 일치하면 바로 접수"}
-          </label>}
-          <p className="mt-2 text-table text-muted-foreground">{batch
-            ? "이름·전화번호·주소를 함께 비교합니다. 기존 송장은 덮어쓰지 않습니다."
-            : "원본 주문 파일을 먼저 선택한 뒤 택배사 결과 파일을 불러오세요."}</p>
+          {batch && rounds.length ? <ShipmentRounds rounds={rounds} busy={busy} reset={()=>resetResults()}
+            choose={({round:item,ids:choices,added},trusted)=>{if (trusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added,batch.groups.some(g=>g.excluded))})}}/>
+          : <ShipmentDrop carrier={batch?.carrier} busy={busy} inputRef={picker} pick={load} drop={load}/>}
+          {batch && !expected && <AutoSubmit checked={auto} busy={busy} logen={logen} change={setAuto}/>}
         </> : <ShipmentReview rows={results} {...review} ids={ids} round={round}
           packages={packages} choosePrimary={(id,n)=>{setProblem(undefined);setPreferred(prev=>({...prev,[id]:n}))}}
           busy={busy} reset={()=>resetResults(logen)} change={(index,id,approved)=>{

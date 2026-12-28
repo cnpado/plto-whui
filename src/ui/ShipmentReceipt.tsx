@@ -1,3 +1,4 @@
+import { LoaderCircle, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -8,7 +9,8 @@ export function ShipmentReceipt({status,total,check}:{
   status:ReceiptStatus; total:number; check:()=>void
 }) {
   const waiting = status==="waiting", checking = status==="checking"
-  return <Alert variant={waiting || checking ? "default" : "warning"}>
+  return <Alert variant={waiting || checking ? "default" : "warning"} className="p-4">
+    {waiting || checking ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <TriangleAlert />}
     <AlertTitle>{waiting ? "플토 엑셀 작업 접수 응답을 기다리고 있습니다" :
       checking ? "주문에 반영된 송장을 조회하고 있습니다" :
       status==="failed" ? "주문을 조회하지 못했습니다" :

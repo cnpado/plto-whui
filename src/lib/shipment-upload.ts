@@ -23,7 +23,7 @@ export function blockedIssue(blockers: Blocker[], total: number) {
   const exclude = { label: blockers.length + "개 묶음 빼고 접수", skip: blockers.map(b => "bundle:" + b.bundle) }
   return new ShipmentIssue("플토가 거절할 수 있는 묶음이 있습니다",
     "한 건이라도 오류가 나면 전체가 반영되지 않을 수 있습니다. 플토에서 주문을 처리한 뒤 취소하고 다시 접수하거나, 아래 묶음을 빼고 접수하세요.",
-    blockers.map(b => b.bundle + " · " + b.reason),
+    blockers.map(b => ({ name: "묶음 " + b.bundle, details: [b.reason] })),
     [...(blockers.length < total ? [exclude] : []), { label: "그대로 접수", skip: ["check:off"] }])
 }
 
