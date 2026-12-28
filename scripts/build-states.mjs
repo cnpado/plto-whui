@@ -65,6 +65,7 @@ export async function buildStates({root,css,globalCss}) {
     ["파일","로젠 차수 선택","rounds"],
     ["검토","모두 연결됨","linked"],
     ["검토","주소·수량 불일치와 출력 미확정","review"],
+    ["검토","수량이 달라 자동 접수 멈춤","mismatch"],
     ["검토","송장 한 장에 묶음 두 개","pack"],
     ["검토","로젠 분할 포장","split"],
     ["문제","택배사가 다른 행","bad-row"],

@@ -12,7 +12,7 @@ import { erpDialogOpen } from "@/bridge/quick-actions"
 import { isDispatchAccount } from "./dispatch-mode"
 import { logenQuantityEnabled } from "@/lib/table-settings"
 import { checkShipment, checkUpload, downloadFile, installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
-import { match, newCjLabels, reviewOrders, type Label, type Round } from "@/lib/shipment"
+import { goodsDifferences, match, newCjLabels, reviewOrders, type Label, type Round } from "@/lib/shipment"
 import { cjReprint, deliveryRows, prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
 import { withoutBundles } from "@/lib/shipment-upload"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
@@ -208,7 +208,10 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     // 송장 하나가 여러 묶음에 연결된 경우에는 반드시 검토 화면을 거친다.
     // 문제를 골라 넘긴 파일도 바로 접수하지 않는다.
     if (!expected && auto && !resolved && !order.groups.some(g=>g.excluded) && choices.length === order.groups.length && choices.every(Boolean) &&
-        new Set(choices).size === choices.length)
+        new Set(choices).size === choices.length && rows.every((row,i)=>{
+          const group = order.groups.find(g=>g.id===choices[i])
+          return !!group && !goodsDifferences(group,row).length
+        }))
       await send(order, rows, choices)
   }
 
@@ -304,7 +307,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
         : <ShipmentDrop carrier={batch?.carrier} busy={busy} inputRef={picker} load={load}/>}
         {batch && !expected && <label className="mt-3 flex items-center gap-2">
           <Checkbox checked={auto} disabled={busy} onCheckedChange={v=>setAuto(v===true)}/>
-          모두 일대일로 일치하면 검토 없이 바로 접수
+          수령인·상품·수량이 모두 일치하면 검토 없이 바로 접수
         </label>}
       </ShipmentFiles>
     </>

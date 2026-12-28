@@ -18,6 +18,7 @@ const twin = {...order(0),묶음번호:"1000000000000009",쇼핑몰:"예시몰"}
 let orders = all.map(i=>order(i)), labels = all.map(i=>label(i)), logen
 const pack = () => { orders.push(twin); labels[0].내품수량 = "2" }
 if (state==="pack") pack()
+if (state==="mismatch") labels[2].내품수량 = "3"
 if (state==="review") {
   labels[1].받는분주소 = "경기 예시시 가상로 25 303호"
   labels[2].내품수량 = "3"
@@ -51,7 +52,7 @@ else if (state!=="order") {
   if (state!=="drop" && state!=="drop-logen") source = logen ? file(logenBook(),"출력완료 (2026-12-28 10시30분00초).xlsx") : file(book(labels),"파일접수 상세내역.xlsx")
 }
 // 자동 접수를 거치는 상태는 실제 접수 흐름을 그대로 탄다.
-const auto = ["drop","done","waiting","unknown","blocked","lookup"].includes(state)
+const auto = ["mismatch","drop","done","waiting","unknown","blocked","lookup"].includes(state)
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
 const style=document.createElement("style")

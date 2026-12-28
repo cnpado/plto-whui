@@ -210,6 +210,11 @@ export function differences(g: Bundle, row: Label) {
   return result
 }
 
+// 수령인으로 연결된 송장이라도 내용물이 다르면 사람이 확인한다.
+export function goodsDifferences(g: Bundle, row: Label) {
+  return differences(g, row).filter(v => v === "상품" || v === "수량")
+}
+
 // 같은 배송지의 일부 주문만 골라 수량을 맞추지 않는다. 송장 한 장과 전체 묶음을 대조한다.
 function recipientIndex(groups: Bundle[], results: Label[]) {
   const byKey = new Map<string, Bundle[]>()

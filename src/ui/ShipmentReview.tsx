@@ -9,7 +9,7 @@ import { tableHeadClass } from "./DataTable"
 import { StatusBadge } from "./StatusBadge"
 import { cn } from "@/lib/utils"
 import type { Parcel } from "@/lib/split-shipment"
-import { candidateScore, differences, reviewOrders, type Bundle, type Label, type Recipient, type Round } from "@/lib/shipment"
+import { candidateScore, differences, goodsDifferences, reviewOrders, type Bundle, type Label, type Recipient, type Round } from "@/lib/shipment"
 
 function contains(r: Recipient, query: string, id?: string) {
   return [r.name, r.phone, r.address, r.product, r.shop, id].some(value =>
@@ -159,11 +159,12 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
   }
   // 자동 연결은 수령인만 본다. 상품이나 수량이 다르면 연결된 줄에서도 알린다.
   const mismatch = (row:Label,group?:Bundle) => !group || packs.has(row.tracking) || packages.get(group.id)?.extras.length ? [] :
-    differences(group,row).filter(v=>v==="상품" || v==="수량")
+    goodsDifferences(group,row)
   const suspicious = rows.filter((row,i)=>mismatch(row,byId.get(ids[i])).length).length
   const filtered = rows.map((row,i)=>({row,i,group:byId.get(ids[i]),pack:packs.get(row.tracking)})).filter(({row,i,group,pack})=>
     !!group === (view==="linked") && (contains(row,query,row.tracking) || (group && contains(group,query,ids[i])) ||
       pack?.some(g=>contains(g,query,g.id))))
+    .sort((a,b)=>Number(!mismatch(a.row,a.group).length)-Number(!mismatch(b.row,b.group).length))
   const remaining = pending.filter(g=>contains(g,query,g.id))
   return <div className="flex min-h-0 flex-col px-5 pb-4">
     <div className="flex items-start gap-3">

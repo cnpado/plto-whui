@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { bundles, differences, labels, logenRounds, match } from "./shipment"
+import { bundles, differences, goodsDifferences, labels, logenRounds, match } from "./shipment"
 import { ShipmentIssue } from "./shipment-issue"
 import { memoTargets } from "./split-shipment"
 
@@ -57,4 +57,6 @@ test("연결 화면에 실제로 다른 항목만 알리고 가려진 값은 보
   assert.deepEqual(differences(group,row({})),[])
   assert.deepEqual(differences(group,row({받는분:"홍**",받는분전화번호:"0101234****"})),[])
   assert.deepEqual(differences(group,row({내품수량:"3",받는분주소:"서울 강남구 예시로 1-3",상품명:"다른 상품"})),["주소","상품","수량"])
+  assert.deepEqual(goodsDifferences(group,row({받는분주소:"서울 강남구 예시로 1-3"})),[])
+  assert.deepEqual(goodsDifferences(group,row({내품수량:"3"})),["수량"])
 })
