@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
 import { topDialog, watchOutside } from "./dialog-dismiss"
 import { trackEdits } from "./dialog-edits"
+import { detailImages } from "./detail-images"
 import { productControls } from "./product-controls"
 import { Button } from "@/components/ui/button"
 import { LeaveDialog } from "@/ui/LeaveDialog"
@@ -39,7 +40,8 @@ function runOriginal(button: HTMLButtonElement) {
   if (button.isConnected && modal && topDialog(modal) && available(button) && !disabled(button)) button.click()
 }
 
-function Actions({ footer }: Pick<Parts, "footer">) {
+/** 이미지를 올리는 동안 저장하면 그 이미지가 빠지므로 끝날 때까지 버튼을 막는다. */
+function Actions({ footer, uploading }: Pick<Parts, "footer"> & { uploading: boolean }) {
   const buttons = [...footer.querySelectorAll<HTMLButtonElement>(":scope > button.btn")].filter(available)
   const simple = buttons.length > 0 && [...footer.children].every(el =>
     el.matches("button.btn,.ng-hide,.hide,[hidden],[data-whui-actions]")) &&
@@ -47,7 +49,7 @@ function Actions({ footer }: Pick<Parts, "footer">) {
   useReplacement(footer, simple)
   if (!simple) return null
   return <div className="flex flex-wrap justify-end gap-2">
-    {buttons.map((button, i) => <Button key={i} disabled={disabled(button)} title={button.title || undefined}
+    {buttons.map((button, i) => <Button key={i} disabled={uploading || disabled(button)} title={uploading ? "이미지를 모두 올린 뒤 누를 수 있습니다." : button.title || undefined}
       variant={button.matches(".btn-danger") ? "destructive" : button.matches(".btn-primary,.btn-info,.btn-success") ? "default" : "outline"}
       onClick={event => {
         event.stopPropagation()
@@ -151,6 +153,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const dismiss = shadowParts(closeHost)
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
+  const images = product && detailImages(panel, container, () => update())
   // 드롭다운 목록과 도움말은 본문 스크롤과 하단 버튼에 가리지 않도록 창 바로 아래에 띄운다.
   const popupHost = document.createElement("div")
   const popups = product && shadowParts(popupHost).portal
@@ -163,7 +166,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   }
   if (!edits.has(modal)) edits.set(modal, trackEdits(modal, panel))
   // 작성 중인 메모는 창과 함께 사라지므로 수정한 내용으로 본다.
-  const edited = () => edits.get(modal)!() ||
+  const edited = () => edits.get(modal)!() || !!images?.busy() ||
     [...tabsHost.shadowRoot!.querySelectorAll("textarea")].some(el => el.value.trim())
   const unwatchOutside = watchOutside(modal,
     () => asking || popupOpen([tabsHost.shadowRoot, popupHost.shadowRoot]),
@@ -171,9 +174,10 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const update = () => {
     root.render(<PortalContainerContext.Provider value={portal}>
       {product && <PortalContainerContext.Provider value={popups ?? null}>{product.render()}</PortalContainerContext.Provider>}
+      {images?.render()}
       <DetailTabs nav={nav} panel={panel} target={target}/>
       {asking && <LeaveDialog onStay={() => ask(false)} onLeave={leave}/>}
-      {createPortal(<Actions footer={footer}/>, actions.container)}
+      {createPortal(<Actions footer={footer} uploading={!!images?.busy()}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
     </PortalContainerContext.Provider>)
   }
@@ -195,6 +199,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
       unwatchOutside()
       root.unmount()
       product?.dispose()
+      images?.dispose()
       for (const host of [tabsHost, actionsHost, closeHost, popupHost]) host.remove()
     },
   }
