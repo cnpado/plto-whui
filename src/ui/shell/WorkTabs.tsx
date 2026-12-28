@@ -324,7 +324,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
-    {panel && <div className="absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
+    {panel && <div className="enter-pop origin-top absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}

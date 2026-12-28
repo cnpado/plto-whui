@@ -332,7 +332,7 @@ function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; c
   }
   return <dialog ref={dialog} role="alertdialog" aria-labelledby="replace-title" aria-describedby="replace-body"
     onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }} onKeyDown={(e) => e.stopPropagation()}
-    className="visible fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg bg-background p-6 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
+    className="visible fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg bg-background p-6 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
     <h2 id="replace-title" className="text-title font-semibold">{undo ? `${change.version}판으로 되돌릴까요?` : "새 이미지로 교체할까요?"}</h2>
     <p id="replace-body" className="mt-2 text-muted-foreground">{image.name} 이미지를 쓰는 모든 상품에 바로 반영됩니다. 몇 분 걸릴 수 있습니다. 지금 이미지는 이전 판으로 보관합니다.</p>
     {preview && <div className="mt-4 flex items-center gap-3">

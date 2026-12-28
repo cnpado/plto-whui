@@ -83,7 +83,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       {warning && <Button variant="outline" onClick={()=>warn("")}>{warning}<X/></Button>}
       {visible.map(c=>{
         const dismiss=()=>hide(prev=>({...prev,[c.slot]:c.id}))
-        return <section key={c.id} className="w-80 rounded-lg bg-background p-4 shadow-elev-3">
+        return <section key={c.id} className="enter-up w-80 rounded-lg bg-background p-4 shadow-elev-3">
           <div className="flex items-center justify-between gap-2">
             <strong>{c.kind==="ring"?"전화 수신 중":"통화 중인가요?"}</strong>
             <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={dismiss}><X/></Button>

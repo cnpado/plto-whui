@@ -176,6 +176,11 @@
   --sidebar-border: #3f3f46; /* zinc-700 */
   --sidebar-muted-foreground: #71717a;
 
+  /* 움직임. 나타날 때만 쓴다 */
+  --motion-fast: 120ms; /* 층 2: 메뉴·팝오버·도움말 */
+  --motion-base: 160ms; /* 층 3: 창·드로어·시트·알림 */
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
   /* 겹침 순서. 새 화면 안에서 떠 있는 것만. 한 컴포넌트 안의 순서는 z-10~50을 그대로 쓴다. docs/design-tokens.md 「겹침 순서」 */
   --z-sheet: 60;
   --z-toast: 100;
@@ -383,4 +388,52 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .memo-mention-count { animation: memo-mention-pulse 1.6s ease-in-out infinite; }
+}
+
+/*
+ * 나타나는 효과. 규칙은 docs/design-tokens.md 「움직임」.
+ * 자리를 잡는 translate·scale 속성과 겹치지 않게 transform으로만 움직이고, 끝난 뒤에는 아무 값도 남기지 않는다.
+ * 닫을 때는 효과 없이 바로 사라진다. Windows에서 애니메이션을 끄면 나타날 때도 바로 보인다.
+ */
+@keyframes enter-fade { from { opacity: 0; } }
+@keyframes enter-pop { from { opacity: 0; transform: scale(0.98); } }
+@keyframes enter-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes enter-down { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes enter-left { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes enter-right { from { opacity: 0; transform: translateX(8px); } }
+@utility enter-fade {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-fade var(--motion-fast) var(--motion-ease);
+  }
+}
+@utility enter-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-pop var(--motion-fast) var(--motion-ease);
+  }
+}
+@utility enter-up {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-up var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-down {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-down var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-left {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-left var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-right {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-right var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-dialog {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-up var(--motion-base) var(--motion-ease);
+    &::backdrop { animation: enter-fade var(--motion-base) var(--motion-ease); }
+  }
 }

@@ -101,7 +101,7 @@ function PhoneAlerts({session,write}:{session:Session;write:()=>void}) {
   return <div className="fixed bottom-4 right-4 z-(--z-toast) grid gap-2 text-body text-foreground" aria-live="polite">
     {visible.map(c=>{
       const close=()=>hide(prev=>({...prev,[c.slot]:c.id}))
-      return <section key={c.id} className="w-80 rounded-lg bg-background p-4 shadow-elev-3">
+      return <section key={c.id} className="enter-up w-80 rounded-lg bg-background p-4 shadow-elev-3">
         <div className="flex items-center justify-between gap-2">
           <strong className="truncate">{c.name} · {{ring:"전화 수신 중",call:"통화 중인가요?",end:"수신 종료"}[c.kind]}</strong>
           <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={close}><X/></Button>
