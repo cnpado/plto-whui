@@ -1,4 +1,5 @@
 import { watchDetailOpen } from "@/bridge/detail-target"
+import { selectedMaster } from "@/bridge/product-tree"
 import { MemoButton } from "@/components/ui/cell-button"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoDot } from "./MemoImportant"
@@ -6,26 +7,32 @@ import type { ErpGrid, ErpRow, ErpSnapshot } from "@/bridge/erp-grid"
 
 export type RowAction = { label: string; disabled: boolean; click: (event: Event) => void }
 
-function canOpenDetail(isOrderList: boolean, row: ErpRow, snapshot: ErpSnapshot) {
-  if (!snapshot.rows.includes(row)) return false
-  if (snapshot.selectedCount <= 1) return true
+/** 상세를 열 행. 여러 건을 골라 대상을 하나로 정할 수 없으면 없다. */
+function detailRow(isOrderList: boolean, row: ErpRow, product: boolean, snapshot: ErpSnapshot): ErpRow | undefined {
+  if (!snapshot.rows.includes(row)) return
+  if (snapshot.selectedCount <= 1) return row
   // 선택 건수에는 숨겨진 행도 포함된다. 모든 선택이 같은 묶음임을 확인할 수 있을 때만 허용한다.
+  if (!row.isSelected || snapshot.hiddenSelected) return
+  // 마스터상품을 고르면 하위 상품도 함께 선택된다. 이때는 어느 행에서 우클릭해도 마스터상품을 연다.
+  if (product) return selectedMaster(snapshot.rows)
   const bundle = String(row.entity.bundle_no ?? "").trim()
-  if (!isOrderList || !row.isSelected || !bundle || snapshot.hiddenSelected) return false
-  return snapshot.rows.every(r => !r.isSelected || String(r.entity.bundle_no ?? "").trim() === bundle)
+  if (!isOrderList || !bundle) return
+  return snapshot.rows.every(r => !r.isSelected || String(r.entity.bundle_no ?? "").trim() === bundle) ? row : undefined
 }
 
 export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapshot: ErpSnapshot) {
-  const button = grid.templateButton(row, "widget", "상세")
-  const label = grid.isOrderList ? "주문 상세" : product ? "상품 상세" : "상세"
+  const target = detailRow(grid.isOrderList, row, product, snapshot)
+  const button = grid.templateButton(target ?? row, "widget", "상세")
+  const label = grid.isOrderList ? "주문 상세" : !product ? "상세" : target && snapshot.selectedCount > 1 ? "마스터상품 상세" : "상품 상세"
   const detail = button && {
     label,
-    disabled: button.disabled || !canOpenDetail(grid.isOrderList, row, snapshot),
+    disabled: button.disabled || !target,
     click(event: Event) {
-      if (!canOpenDetail(grid.isOrderList, row, grid.snapshot())) return
-      const current = grid.templateButton(row, "widget", "상세")
+      // 메뉴를 연 뒤 선택이 바뀌어 대상이 달라졌으면 열지 않는다.
+      if (!target || detailRow(grid.isOrderList, row, product, grid.snapshot()) !== target) return
+      const current = grid.templateButton(target, "widget", "상세")
       if (current && !current.disabled) {
-        watchDetailOpen(grid, row, product)
+        watchDetailOpen(grid, target, product)
         current.click(event)
       }
     },
