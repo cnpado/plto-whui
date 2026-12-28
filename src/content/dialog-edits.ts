@@ -83,7 +83,17 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
   panel.addEventListener("whui:edited", onDrop)
   window.addEventListener("blur", onBlur)
 
-  return () => {
+  // 값이 달라진 입력칸과 편집기. 버튼으로 연 창에서 바꾼 값은 어느 칸인지 알 수 없어 넣지 않는다.
+  function changed() {
+    const found = new Set<Element>()
+    for (const el of touched) if (before.get(el) !== valueOf(el)) found.add(el)
+    for (const el of before.keys()) if (changedByScript(el)) found.add(el)
+    for (const [editor, data] of editors) {
+      try { if (editor.getData() !== data && editor.container) found.add(editor.container.$) } catch { /* 닫힌 편집기 */ }
+    }
+    return [...found].filter((el) => panel.contains(el))
+  }
+  return Object.assign(() => {
     if (acted) return true
     for (const el of touched) if (before.get(el) !== valueOf(el)) return true
     for (const el of before.keys()) if (changedByScript(el)) return true
@@ -91,5 +101,5 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
       try { if (editor.getData() !== data) return true } catch { /* 닫힌 편집기 */ }
     }
     return false
-  }
+  }, { changed })
 }

@@ -4,11 +4,13 @@ import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
 import { topDialog, watchOutside } from "./dialog-dismiss"
 import { trackEdits } from "./dialog-edits"
-import { detailImages } from "./detail-images"
+import { detailImages, EDITED } from "./detail-images"
 import { productControls } from "./product-controls"
+import { describeChanges, ProductDialog, type Change } from "./product-dialog"
 import { Button } from "@/components/ui/button"
 import { LeaveDialog } from "@/ui/LeaveDialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { productForm } from "@/bridge/product-form"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
 import { PortalContainerContext } from "@/lib/portal"
 import { Memos } from "@/ui/DetailPanel"
@@ -27,7 +29,7 @@ const available = (el: HTMLElement) =>
 const disabled = (el: HTMLElement) => el.matches(":disabled,.disabled,[aria-disabled=true]")
 
 // React가 그려진 동안만 대체한 원본을 가린다. 기존 Angular 이벤트와 유효성 검사는 원본에서 실행한다.
-function useReplacement(el: HTMLElement, replace = true) {
+export function useReplacement(el: HTMLElement, replace = true) {
   useLayoutEffect(() => {
     if (!replace) return
     el.setAttribute("data-whui-replaced", "")
@@ -60,7 +62,7 @@ function Actions({ footer, uploading }: Pick<Parts, "footer"> & { uploading: boo
   </div>
 }
 
-function Activity({ target, log }: { target: DetailTarget; log: boolean }) {
+export function Activity({ target, log }: { target: DetailTarget; log: boolean }) {
   const { grid, row, code } = target
   if (!currentDetail(target)) return <p role="status" className="py-4 text-muted-foreground">
     목록이 변경되었습니다. 상세 창을 닫고 해당 행을 다시 열어 주세요.
@@ -130,7 +132,7 @@ function Close({ close }: Pick<Parts, "close">) {
     }}><X/></Button>
 }
 
-const edits = new WeakMap<Element, () => boolean>()
+const edits = new WeakMap<Element, ReturnType<typeof trackEdits>>()
 /** 열려 있는 목록·달력. 이때 바깥을 누르면 그것만 닫는다. */
 const POPUP = "[data-radix-popper-content-wrapper], [role=listbox], [role=menu]"
 const NATIVE_POPUP = ".select2-container--open, .bootstrap-select.open, .dropdown.open, .btn-group.open, .daterangepicker, .ui-datepicker, .datepicker-dropdown, .cke_dialog, .cke_panel"
@@ -144,13 +146,29 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const closeHost = document.createElement("div")
   actionsHost.setAttribute("data-whui-actions", "")
   closeHost.style.order = "1"
-  tabsHost.setAttribute("data-whui-detail-tabs", "")
+  // 구역으로 묶은 상품 양식(bridge/product-form.ts)은 탭 대신 구역 목록을 둔다.
+  const form = productForm(modal)
+  const headerHost = document.createElement("div")
+  const activityHost = document.createElement("div")
+  const summaryHost = document.createElement("div")
+  tabsHost.setAttribute(form ? "data-whui-product-nav" : "data-whui-detail-tabs", "")
   nav.before(tabsHost)
+  if (form) {
+    headerHost.style.cssText = "flex: 1; min-width: 0"
+    close.before(headerHost)
+    activityHost.setAttribute("data-whui-product-activity", "")
+    activityHost.hidden = true
+    panel.after(activityHost)
+    summaryHost.setAttribute("data-whui-actions", "")
+    summaryHost.style.cssText = "flex: 1; min-width: 0"
+    footer.prepend(summaryHost)
+  }
   footer.append(actionsHost)
   close.after(closeHost)
   const { container, portal } = shadowParts(tabsHost)
   const actions = shadowParts(actionsHost)
   const dismiss = shadowParts(closeHost)
+  const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container }
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
   const images = product && detailImages(panel, container, () => update())
@@ -167,15 +185,29 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   if (!edits.has(modal)) edits.set(modal, trackEdits(modal, panel))
   // 작성 중인 메모는 창과 함께 사라지므로 수정한 내용으로 본다.
   const edited = () => edits.get(modal)!() || !!images?.busy() ||
-    [...tabsHost.shadowRoot!.querySelectorAll("textarea")].some(el => el.value.trim())
+    [tabsHost, activityHost].some(host => [...host.shadowRoot?.querySelectorAll("textarea") ?? []].some(el => el.value.trim()))
   const unwatchOutside = watchOutside(modal,
-    () => asking || popupOpen([tabsHost.shadowRoot, popupHost.shadowRoot]),
+    () => asking || popupOpen([tabsHost, activityHost, popupHost].map(host => host.shadowRoot)),
     () => { if (edited()) ask(true); else leave() })
+  let changes: Change[] = []
+  let timer = 0
+  const countEdits = () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      const next = describeChanges(edits.get(modal)!.changed())
+      if (JSON.stringify(next) === JSON.stringify(changes)) return
+      changes = next
+      update()
+    }, 300)
+  }
+  const EDIT_EVENTS = ["input", "change", "click", "drop", "focusout", EDITED]
+  if (frame) for (const type of EDIT_EVENTS) panel.addEventListener(type, countEdits)
   const update = () => {
     root.render(<PortalContainerContext.Provider value={portal}>
       {product && <PortalContainerContext.Provider value={popups ?? null}>{product.render()}</PortalContainerContext.Provider>}
       {images?.render()}
-      <DetailTabs nav={nav} panel={panel} target={target}/>
+      {frame ? <ProductDialog {...frame} modal={modal} nav={nav} panel={panel} target={target} changes={changes}/>
+        : <DetailTabs nav={nav} panel={panel} target={target}/>}
       {asking && <LeaveDialog onStay={() => ask(false)} onLeave={leave}/>}
       {createPortal(<Actions footer={footer} uploading={!!images?.busy()}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
@@ -196,11 +228,13 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
     connected: () => [tabsHost, actionsHost, closeHost, nav, panel, footer, close].every(el => el.isConnected),
     dispose() {
       observer.disconnect()
+      window.clearTimeout(timer)
+      for (const type of EDIT_EVENTS) panel.removeEventListener(type, countEdits)
       unwatchOutside()
       root.unmount()
       product?.dispose()
       images?.dispose()
-      for (const host of [tabsHost, actionsHost, closeHost, popupHost]) host.remove()
+      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost]) host.remove()
     },
   }
 }

@@ -1,0 +1,57 @@
+/** 상품 수정 창의 머리말, 구역 목록, 바뀐 항목 안내. 입력칸은 플토 양식이 그린다(bridge/product-form.ts). */
+import { CircleAlert } from "lucide-react"
+import { type ReactNode } from "react"
+import { saleStatus } from "@/bridge/sale-status"
+import type { ProductView } from "@/bridge/product-form"
+import { Badge } from "@/components/ui/badge"
+import { ListButton } from "@/components/ui/list-button"
+import { cn } from "@/lib/utils"
+import { toneDot } from "./tone"
+
+export function ProductHeader({ view, image }: { view: ProductView; image: string }) {
+  const tone = saleStatus(view.status)?.tone
+  const facts = [view.shop, view.code, view.shopNo && `상품코드 ${view.shopNo}`].filter(Boolean)
+  return <div className="flex min-w-0 items-center gap-3 py-1">
+    {image
+      ? <img src={image} alt="" className="size-10 shrink-0 rounded-md border object-cover" />
+      : <span aria-hidden className="size-10 shrink-0 rounded-md bg-field" />}
+    <div className="min-w-0">
+      <h1 className="truncate text-title font-semibold" title={view.name}>{view.name || "이름 없는 상품"}</h1>
+      <p className="flex min-w-0 items-center gap-2 text-table text-muted-foreground">
+        <Badge variant="secondary">{view.master ? "마스터상품" : "쇼핑몰 상품"}</Badge>
+        {view.status && <span className="flex shrink-0 items-center gap-1 text-foreground">
+          <span aria-hidden className={cn("size-2 rounded-full", toneDot[tone ?? "muted"])} />{view.status}
+        </span>}
+        <span className="truncate" title={facts.join(" · ")}>{facts.join(" · ")}</span>
+      </p>
+    </div>
+  </div>
+}
+
+export type NavItem = { id: string; label: string; problem?: boolean; changed?: boolean; mark?: ReactNode; disabled?: boolean }
+
+export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][]; current: string; onSelect(id: string): void }) {
+  return <nav aria-label="상품 정보 구역" className="flex flex-col gap-1">
+    {groups.map((items, i) => <div key={i} className={cn("flex flex-col gap-1", i > 0 && "mt-2 border-t pt-3")}>
+      {items.map(({ id, label, problem, changed, mark, disabled }) =>
+        <ListButton key={id} disabled={disabled} selected={id === current} picked={id === current}
+          aria-current={id === current ? "true" : undefined} onClick={() => onSelect(id)}
+          className="h-8 px-3 text-body">
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {mark}
+          {problem ? <CircleAlert role="img" aria-label="확인할 항목 있음" className="text-destructive" />
+            : changed && <span className="text-label font-normal text-muted-foreground">수정</span>}
+        </ListButton>)}
+    </div>)}
+  </nav>
+}
+
+const SHOWN_LABELS = 3
+/** 창 아래에서 무엇을 고쳤는지 알려 준다. 버튼으로 연 창에서 바꾼 값은 이름을 알 수 없어 넣지 않는다. */
+export function ChangeSummary({ labels }: { labels: string[] }) {
+  const rest = labels.length - SHOWN_LABELS
+  return <p role="status" className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={labels.join(", ")}>
+    {labels.length > 0 && <>수정한 항목 <span className="font-medium text-foreground">{labels.slice(0, SHOWN_LABELS).join(", ")}</span>
+      {rest > 0 && ` 외 ${rest}개`}</>}
+  </p>
+}

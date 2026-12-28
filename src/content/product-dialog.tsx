@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
+import { SECTIONS, type ProductFormSource } from "@/bridge/product-form"
+import type { DetailTarget } from "@/bridge/detail-target"
+import { PortalContainerContext } from "@/lib/portal"
+import { MemoDot } from "@/ui/MemoImportant"
+import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
+import { ChangeSummary, ProductHeader, ProductNav, type NavItem } from "@/ui/ProductForm"
+import { Activity, useReplacement } from "./detail-dialog"
+
+const find = (panel: Element, id: string) => panel.querySelector<HTMLElement>(`[data-whui-section="${id}"]`)
+const shown = (el: Element) => el.getClientRects().length > 0
+
+const ERRORS = ".validation-error-label, .validation-error-label2, .validation-error-label-fix"
+/** 플토가 문제라고 한 탭 안에서 실제로 고칠 자리. */
+function problemIn(section: HTMLElement) {
+  return [...section.querySelectorAll<HTMLElement>(ERRORS)].find((el) => shown(el) && el.textContent?.trim()) ??
+    [...section.querySelectorAll<HTMLElement>("input.ng-invalid, select.ng-invalid, textarea.ng-invalid")].find((el) => shown(el.parentElement!))
+}
+
+export type Change = { section: string; label: string }
+/** 달라진 입력칸이 속한 구역과 항목 이름. 겹치면 한 번만 적는다. */
+export function describeChanges(elements: Element[]): Change[] {
+  const found = new Map<string, Change>()
+  for (const el of elements) {
+    const section = el.closest<HTMLElement>("[data-whui-section]")
+    if (!section) continue
+    const name = el.closest("[data-whui-span] > td")?.previousElementSibling?.textContent?.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim()
+    const label = name || section.querySelector(":scope > h2")?.textContent || ""
+    if (label) found.set(label, { section: section.dataset.whuiSection!, label })
+  }
+  return [...found.values()]
+}
+
+/** 본문만 움직인다. scrollIntoView는 바깥 창까지 밀 수 있다. */
+function reveal(body: HTMLElement, el: Element, middle = false) {
+  const top = el.getBoundingClientRect().top - body.getBoundingClientRect().top
+  // 구역 사이의 선 1px은 머리말 선과 겹치지 않게 넘긴다.
+  body.scrollTop += top + (middle ? -body.clientHeight / 2 : 1)
+}
+
+type Props = {
+  form: ProductFormSource
+  modal: HTMLElement
+  nav: HTMLElement
+  panel: HTMLElement
+  header: HTMLElement
+  activity: { container: HTMLElement; portal: HTMLElement }
+  summary: HTMLElement
+  target?: DetailTarget
+  changes: Change[]
+}
+
+export function ProductDialog({ form, modal, nav, panel, header, activity, summary, target, changes }: Props) {
+  const view = useSyncExternalStore(form.subscribe, form.view)
+  const flags = useMemoFlags()
+  const [page, setPage] = useState<"form" | "memo" | "log">("form")
+  const [visited, setVisited] = useState(false)
+  const [current, setCurrent] = useState<string>("")
+  // 구역을 눌러 옮긴 뒤에는 사용자가 직접 스크롤할 때까지 누른 구역을 그대로 표시한다.
+  const pinned = useRef(false)
+  const back = useRef(0)
+  const body = panel.parentElement!
+  const title = modal.querySelector<HTMLElement>(".modal-header > .modal-title")
+  useReplacement(nav)
+  useReplacement(title ?? nav)
+
+  const shared = !!target && page !== "form"
+  useReplacement(panel, shared)
+  const host = (activity.container.getRootNode() as ShadowRoot).host as HTMLElement
+  useEffect(() => { host.hidden = !shared }, [host, shared])
+
+  const onForm = !shared && view.tab < 6
+  const sections = SECTIONS.filter(({ id }) => find(panel, id))
+  const problems = new Set(sections.filter(({ id, tab }) => view.invalid.includes(tab) && problemIn(find(panel, id)!)).map((s) => s.id))
+  const changed = new Set(changes.map((c) => c.section))
+
+  useEffect(() => {
+    if (!onForm) return
+    const track = () => {
+      if (pinned.current) return
+      const top = body.getBoundingClientRect().top + 96
+      const passed = SECTIONS.filter(({ id }) => { const el = find(panel, id); return el && el.getBoundingClientRect().top <= top })
+      const last = body.scrollTop + body.clientHeight >= body.scrollHeight - 2 && body.scrollTop > 0
+      const found = last ? SECTIONS.filter(({ id }) => find(panel, id)).at(-1) : passed.at(-1)
+      setCurrent(found?.id ?? sections[0]?.id ?? "")
+    }
+    const release = () => { pinned.current = false }
+    track()
+    body.addEventListener("scroll", track, { passive: true })
+    for (const type of ["wheel", "pointerdown", "keydown"]) body.addEventListener(type, release, { passive: true })
+    return () => {
+      body.removeEventListener("scroll", track)
+      for (const type of ["wheel", "pointerdown", "keydown"]) body.removeEventListener(type, release)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [body, panel, onForm])
+
+  const open = (next: "form" | "memo" | "log", then?: () => void) => {
+    if (onForm) back.current = body.scrollTop
+    if (target) {
+      setPage(next)
+      if (next !== "form") setVisited(true)
+    } else form.show(next === "form" ? 2 : next === "memo" ? 6 : 7)
+    // 화면이 바뀐 다음에 자리를 옮긴다.
+    setTimeout(() => { if (then) then(); else body.scrollTop = next === "form" ? back.current : 0 }, 0)
+  }
+  const go = (id: string) => open("form", () => {
+    pinned.current = true
+    setCurrent(id)
+    const el = find(panel, id)
+    if (el) reveal(body, el)
+  })
+
+  const latest = useRef(open)
+  latest.current = open
+  useEffect(() => form.onJump((tab) => latest.current("form", () => {
+    // 플토가 안내 글을 그린 뒤 그 자리로 간다.
+    setTimeout(() => {
+      const own = SECTIONS.filter((s) => s.tab === tab).flatMap(({ id }) => find(panel, id) ?? [])
+      const spot = own.map(problemIn).find(Boolean)
+      if (spot ?? own[0]) reveal(body, spot ?? own[0], !!spot)
+    }, 60)
+  })), [form, panel])
+
+  const level = target && targetLevel(flags, target.code, target.id, Number(target.row.entity.memo_yn) > 0,
+    Number(target.row.entity.memo_complete_yn) > 0)
+  const extra: NavItem[] = [
+    { id: "memo", label: "메모", mark: level ? <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]} /> : undefined },
+    { id: "log", label: "로그" },
+  ]
+  const selected = shared ? page : view.tab === 6 ? "memo" : view.tab === 7 ? "log" : current
+  return <>
+    <ProductNav current={selected} onSelect={(id) => id === "memo" || id === "log" ? open(id) : go(id)}
+      groups={[sections.map(({ id, title }) => ({ id, label: title, problem: problems.has(id), changed: changed.has(id) })), extra]} />
+    {createPortal(<ProductHeader view={view} image={find(panel, "image")?.querySelector<HTMLImageElement>(".is-added img")?.src ?? ""} />, header)}
+    {createPortal(<ChangeSummary labels={changes.map((c) => c.label)} />, summary)}
+    {target && visited && createPortal(<PortalContainerContext.Provider value={activity.portal}>
+      <Activity target={target} log={page === "log"} />
+    </PortalContainerContext.Provider>, activity.container)}
+  </>
+}

@@ -4,6 +4,7 @@ import { findAddresses } from "@/bridge/address-search"
 import { installCategoryDialog, type CategoryDialogSource } from "@/bridge/category-dialog"
 import { injector } from "@/bridge/erp-shell"
 import { installModalClose } from "@/bridge/modal-close"
+import { installProductForm } from "@/bridge/product-form"
 import { holdOrders, installTakeover, instructOrders, type Takeover } from "@/bridge/modal-takeover"
 import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
@@ -69,6 +70,7 @@ let mounted = false
 export function setupTakeoverDialogs(enabled: () => boolean, shadowParts: ShadowParts) {
   installModalClose(injector(), enabled)
   installCategoryDialog(injector(), enabled, (host, source) => mountCategory(host, source, shadowParts))
+  installProductForm(injector(), enabled, (e) => diag(`상품 양식 정리 오류 ${String(e)}`))
   installTakeover(injector(), enabled, (takeover) => {
     if (!mounted) {
       mounted = true

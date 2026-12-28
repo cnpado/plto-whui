@@ -109,10 +109,12 @@ function ProductButton({ el }: { el: HTMLElement }) {
   const { text, label, Icon, expanded, busy } = description
   const off = disabled(el) || busy
   const tip = tipOf(el)
+  // 구역으로 묶은 창에서는 저장만 강조하고 양식 안의 버튼은 같은 높이로 맞춘다. 표 안은 칸이 좁아 그대로 둔다.
+  const plain = !!el.closest("[data-whui-product]")
   return withTip(tip, <Button aria-label={label} title={tip ? undefined : el.title || (!text ? label : undefined)}
     aria-expanded={expanded} aria-busy={busy || undefined} disabled={off}
-    variant={el.matches(".btn-primary,.btn-success,.btn-info") ? "default" : el.matches(".btn-danger") ? "destructive" : "outline"}
-    size={expanded !== undefined ? "icon-sm" : !text ? "icon" : el.matches(".btn-xs,.btn-sm") ? "sm" : "default"}
+    variant={!plain && el.matches(".btn-primary,.btn-success,.btn-info") ? "default" : el.matches(".btn-danger") ? "destructive" : "outline"}
+    size={expanded !== undefined ? "icon-sm" : !text ? "icon" : el.matches(".btn-xs,.btn-sm") && !(plain && !el.closest(".table-gmp")) ? "sm" : "default"}
     onClick={event => {
       event.stopPropagation()
       const current = describeButton(el)
@@ -223,7 +225,7 @@ function placeHost(host: HTMLElement, el: HTMLElement, kind: Control["kind"]) {
   if (kind === "help") {
     // 24px 버튼이 20px 줄 높이를 늘리지 않게 한다. 양식 라벨에서는 모두 오른쪽 끝에 맞춘다.
     style.marginBlock = "-2px"
-    if (el.matches(".fl-r") || el.parentElement?.matches(".table-p > tbody > tr > th")) style.float = "right"
+    if (el.matches(".fl-r") || el.parentElement?.matches(".table-p:not([data-whui-rows]) > tbody > tr > th")) style.float = "right"
   }
   if (kind === "action" && !el.textContent?.trim() && el.style.position === "absolute") {
     Object.assign(style, { position: "absolute", right: "4px", top: "50%", transform: "translateY(-50%)" })
