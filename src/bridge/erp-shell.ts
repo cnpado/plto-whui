@@ -109,14 +109,18 @@ export function injector(): Any {
   return ng?.element(document.body).injector?.()
 }
 
+function titleText(raw: string) {
+  if (!/[<&]/.test(raw)) return raw.trim()
+  return new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
+}
+
 /** 지금 화면 이름(main.order_shipment_order_list …)과 제목. */
 export function currentState(): { name: string; title: string } {
   try {
     const $state = injector()?.get("$state")
     const cur = $state?.current
     const raw = String(cur?.data?.pageTitle ?? "")
-    const title = new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
-    return { name: String(cur?.name ?? ""), title }
+    return { name: String(cur?.name ?? ""), title: titleText(raw) }
   } catch {
     return { name: "", title: "" }
   }
@@ -169,7 +173,7 @@ export function activeView(): HTMLElement | null {
 export function stateTitle(name: string): string {
   try {
     const raw = String(injector()?.get("$state")?.get(name)?.data?.pageTitle ?? "")
-    return new DOMParser().parseFromString(raw, "text/html").body.textContent?.trim() ?? ""
+    return titleText(raw)
   } catch {
     return ""
   }
@@ -179,12 +183,23 @@ export function stateTitle(name: string): string {
  * 화면 전환 알림(ui-router $stateChange*). 누르는 순간(start) 갈 화면 이름을 알 수 있어,
  * ERP가 옛 화면을 지우기 전에 머리말 제목을 바꾸고 자리표시를 보일 수 있다. 붙였으면 true.
  */
-export function onStateChange(cb: (phase: "start" | "end", to: string) => void): boolean {
+export type NavigationPhase = "start" | "end" | "error" | "missing" | "cancel"
+
+export function onStateChange(cb: (phase: NavigationPhase, to: string, status?: number) => void): boolean {
   try {
     const root = injector()?.get("$rootScope")
     if (!root?.$on) return false
     root.$on("$stateChangeStart", (_e: unknown, to: Any) => cb("start", String(to?.name ?? "")))
-    for (const ev of ["$stateChangeSuccess", "$stateChangeError", "$stateNotFound"]) root.$on(ev, () => cb("end", ""))
+    root.$on("$stateChangeSuccess", (_e: unknown, to: Any) => cb("end", String(to?.name ?? "")))
+    root.$on("$stateChangeError", (_e: unknown, to: Any, _params: unknown, _from: unknown, _fromParams: unknown, error: Any) => {
+      // 오류 본문에는 요청 내용이 들어 있을 수 있어 상태 코드만 전달한다.
+      const response = error?.response ?? error
+      // Angular는 사용자가 직접 취소한 요청에도 네트워크 오류와 같은 -1을 쓴다.
+      if (response?.xhrStatus === "abort") return cb("cancel", String(to?.name ?? ""))
+      const status = response?.status
+      cb("error", String(to?.name ?? ""), Number.isInteger(status) ? status : undefined)
+    })
+    root.$on("$stateNotFound", (_e: unknown, redirect: Any) => cb("missing", String(redirect?.to?.name ?? redirect?.to ?? "")))
     return true
   } catch {
     return false

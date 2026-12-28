@@ -25,10 +25,13 @@ export function captureTable(grid: HTMLElement): Preview | null {
   })
   const rows: string[][] = []
   for (const tr of grid.querySelectorAll<HTMLTableRowElement>("tbody tr")) {
-    if (tr.cells.length !== headers.length || !tr.querySelector("[data-cell]")) continue
+    if (!tr.hasAttribute("data-group") || !tr.querySelector("[data-cell]")) continue
     const box = tr.getBoundingClientRect()
     if (box.bottom <= bounds.top + 36 || box.top >= bounds.bottom) continue
-    rows.push(columns.map(c => (tr.cells[c.index].textContent ?? "").trim().slice(0, 160)))
+    // 가로 가상화로 빈 칸이 여러 열을 차지할 수 있다. 머리칸과 같은 열 번호로 찾는다.
+    const cells = new Map(Array.from(tr.cells, cell => [Number(cell.getAttribute("aria-colindex")) - 1, cell]))
+    if (columns.some(c => !cells.has(c.index))) return null
+    rows.push(columns.map(c => (cells.get(c.index)?.textContent ?? "").trim().slice(0, 160)))
     if (rows.length === 40) break
   }
   return rows.length && columns.length ? { columns, rows } : null
@@ -72,7 +75,7 @@ function paint(root: ShadowRoot, title: string, preview: Preview, time: number) 
   return status
 }
 
-export function createTablePreview(css: string, owner: () => string, live: (id: string) => HTMLElement | null) {
+export function createTablePreview(css: string, owner: () => string, live: (id: string, view?: HTMLElement | null) => HTMLElement | null) {
   const cache = new RecentViews<Preview>()
   let cancel = () => {}
   let expiry = 0
@@ -86,7 +89,7 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     if (e.composedPath().some(el => el instanceof Element && el.matches('[test-id="navi-dropdown-logout"],[test-id="navi-dropdown-lock_screen"]'))) clear()
   }, true)
   let lastOwner = ""
-  function start(from: string, to: string, title: string) {
+  function start(from: string, to: string, title: () => string, view: HTMLElement | null) {
     cancel()
     const account = owner()
     if (!account || !to.startsWith("main.")) return clear()
@@ -94,7 +97,7 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     lastOwner = account
     if (changed) return clear()
     if (from === to) return
-    const source = live(from)
+    const source = live(from, view)
     if (source) cache.save(account, from, captureTable(source))
     window.clearTimeout(expiry)
     expiry = window.setTimeout(clear, 120_000)
@@ -106,16 +109,18 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
     const style = document.createElement("style")
     style.textContent = css
     root.append(style)
-    const status = paint(root, title, entry.value, entry.time)
+    const status = paint(root, title(), entry.value, entry.time)
     const wrap = document.querySelector<HTMLElement>(".content-wrapper.content-wrapper-main")
     const previous = wrap?.inert
     if (wrap) wrap.inert = true
     document.body.append(host)
     let poll = 0
+    let confirm = 0
     let ready = 0
     const timeout = window.setTimeout(() => stop(), 8000)
     function stop() {
       window.clearTimeout(poll)
+      cancelAnimationFrame(confirm)
       window.clearTimeout(timeout)
       host.remove()
       if (wrap && !previous) wrap.inert = false
@@ -128,7 +133,9 @@ export function createTablePreview(css: string, owner: () => string, live: (id: 
       if (grid?.dataset.loading === "true" && status.textContent !== "갱신 중…") status.textContent = "갱신 중…"
       ready = grid?.dataset.loading === "false" && grid.getClientRects().length ? ready + 1 : 0
       if (ready >= 2) return stop()
-      poll = window.setTimeout(check, 50)
+      // 첫 준비 신호 뒤에는 다음 그리기에서 확인해, 이미 뜬 표를 추가로 50ms 덮지 않는다.
+      if (ready) confirm = requestAnimationFrame(check)
+      else poll = window.setTimeout(check, 50)
     }
     check()
   }

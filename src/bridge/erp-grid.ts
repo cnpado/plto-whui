@@ -9,13 +9,15 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
-import { countSelection, reconcileSelection } from "./grid-selection"
+import { findAddresses, type AddressPage } from "./address-search"
+import { countSelection, onlySelected, reconcileSelection } from "./grid-selection"
 import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
+import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
-import { otherProducts } from "./bundle-products"
+import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { ResultClock } from "./table-refresh"
@@ -233,6 +235,8 @@ const clocks = new WeakMap<object, ResultClock>()
 export class ErpGrid {
   private readonly clock: ResultClock
   private stopClock?: () => void
+  private firstRows?: () => void
+  private resumeRows?: () => void
 
   get refreshedAt() {
     return this.clock.at
@@ -312,9 +316,33 @@ export class ErpGrid {
     // 탭이 숨겨진 사이 끝나는 조회도 기록한다. 로딩 해제만으로는 갱신 처리하지 않는다.
     const observe = () => {
       this.clock.observe(grid.options.data, !!grid.appScope.gridDataLoading)
+      if (this.resumeRows && !grid.appScope.gridDataLoading) this.resumeBackgroundRows()
+      if (this.firstRows) this.checkRows()
     }
     observe()
     this.stopClock = grid.appScope.$watch(observe)
+  }
+
+  pauseBackgroundRows() {
+    if (this.isOrderList && this.grid.appScope.gridDataLoading && !this.resumeRows) {
+      this.resumeRows = pauseHiddenOrderRows()
+    }
+  }
+
+  resumeBackgroundRows() {
+    this.resumeRows?.()
+    this.resumeRows = undefined
+  }
+
+  onFirstRows(callback: () => void) {
+    this.firstRows = callback
+    this.checkRows()
+  }
+
+  private checkRows() {
+    if (this.grid.appScope.gridDataLoading || !this.grid.rows?.length) return
+    this.firstRows?.()
+    this.firstRows = undefined
   }
 
   /** ERP 열 field 목록(화면 성격 판단용). */
@@ -337,6 +365,8 @@ export class ErpGrid {
     const grid = ctrl?.grid
     if (!grid?.options || !grid.api) return { ok: false, reason: "no-grid-controller" }
     if (!Array.isArray(grid.options.data)) return { ok: false, reason: "data-not-array" }
+    // 컨트롤러가 먼저 생기고 열은 다음 digest에 준비될 수 있다. 주문 표 분류와 기본 정렬은 한 번만 한다.
+    if (!grid.columns?.some((c: Any) => !c.isRowHeader && (c.field || c.name))) return { ok: false, reason: "no-data-columns" }
     if (typeof grid.sortColumn !== "function") return { ok: false, reason: "no-sortColumn" }
     if (typeof grid.api.selection?.toggleRowSelection !== "function") return { ok: false, reason: "no-selection-api" }
     if (typeof grid.api.pagination?.seek !== "function") return { ok: false, reason: "no-pagination-api" }
@@ -378,6 +408,11 @@ export class ErpGrid {
 
   getVersion = (): number => this.version
 
+  // 첫 응답 전 빈 표는 Angular의 다른 초기화 작업마다 다시 그리지 않는다.
+  // 행이 생기거나 빈 응답이 확정되는 즉시 최신 열·선택·페이지를 함께 읽는다.
+  getTableVersion = (): number =>
+    this.grid.appScope.gridDataLoading && !this.grid.rows?.length ? -1 : this.version
+
   /** 같은 DOM 자리에 ERP가 컨트롤러만 교체한 경우도 이전 표를 재사용하지 않는다. */
   stillAttached(): boolean {
     const ng = (window as Any).angular
@@ -404,6 +439,8 @@ export class ErpGrid {
   }
 
   detach() {
+    this.resumeBackgroundRows()
+    this.firstRows = undefined
     this.stopClock?.()
     this.releaseOrderSort?.()
     this.releaseOrderSort = null
@@ -545,8 +582,9 @@ export class ErpGrid {
     const canResize = o.enableColumnResizing !== false && typeof this.grid.api.colResizable?.raise?.columnSizeChanged === "function"
     const canMove = o.enableColumnMoving !== false && typeof this.grid.api.colMovable?.moveColumn === "function"
     const minSize = Number(o.minimumColumnSize) || 30
+    const includeHidden = this.isOrderList || this.skuProduct || !!this.productQuery
     return this.grid.columns
-      .filter((c: Any) => !c.isRowHeader && (this.isOrderList || this.skuProduct || !!this.productQuery || c.visible !== false))
+      .filter((c: Any) => !c.isRowHeader && (includeHidden || c.visible !== false))
       .map((c: Any): ErpColumn => {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""
@@ -681,7 +719,24 @@ export class ErpGrid {
     return this.productQuery ? productSelection(this.businessRows().filter(r => r.visible !== false), rows) : rows
   }
 
-  /** 행 선택 토글. ERP의 rowSelectionChanged 처리(묶음 단위 선택 등)가 그대로 돈다. */
+  /** 이 행과 함께 고를 같은 묶음의 행. 접혀 있는 행도 포함한다. */
+  bundleRows(row: ErpRow): ErpRow[] {
+    return this.productQuery ? [row] : bundleMates(this.businessRows().filter(r => r.visible !== false), row)
+  }
+
+  /** 묶음 전체 선택 토글. 일부만 선택돼 있으면 모두 선택한다. ERP가 묶음을 함께 골라 주지 않으므로 행마다 적용한다. */
+  toggleBundle(row: ErpRow) {
+    const targets = this.bundleRows(row)
+    if (targets.length < 2) return this.toggleRow(row)
+    const selected = !targets.every(r => r.isSelected)
+    this.apply(() => {
+      for (const target of targets) {
+        if (!!target.isSelected !== selected) this.grid.api.selection.toggleRowSelection(target.entity, null)
+      }
+    })
+  }
+
+  /** 행 하나의 선택 토글. 마스터상품은 하위 상품까지 적용한다. 주문 묶음 전체는 toggleBundle을 쓴다. */
   toggleRow(row: ErpRow) {
     this.apply(() => {
       const selected = !row.isSelected
@@ -698,12 +753,43 @@ export class ErpGrid {
     })
   }
 
-  /** 다른 선택을 풀고 이 행만 선택한다. */
+  /** 다른 선택을 풀고 이 행만 선택한다. 마스터상품이어도 하위 상품은 넣지 않는다. */
   selectOnly(row: ErpRow) {
     this.apply(() => {
       this.grid.api.selection.clearSelectedRows()
-      for (const r of this.selectionTargets([row])) this.grid.api.selection.selectRow(r.entity)
+      this.grid.api.selection.selectRow(row.entity)
     })
+  }
+
+  private contextRow: ErpRow | null = null
+  protected selectionRows(): ErpRow[] { return this.businessRows() }
+
+  /**
+   * 우클릭 대상 정하기. 고른 행을 우클릭하면 고른 행 전체, 고른 행이 없으면 그 행만 대상이다.
+   * 다른 행을 고른 채 고르지 않은 행을 우클릭하면 false(메뉴를 열지 않는다).
+   */
+  beginContext(row: ErpRow): boolean {
+    this.endContext()
+    if (row.isSelected) return true
+    if (this.selectionRows().some(r => r.isSelected)) return false
+    this.contextRow = row
+    return true
+  }
+
+  /**
+   * 고른 행 없이 우클릭한 대상만 ERP에 잠시 선택돼 있는지. ERP 작업은 실제 선택만 읽으므로 피할 수 없다.
+   * 이때 화면에는 선택한 행이 없는 것으로 보인다.
+   */
+  contextOnly(): boolean {
+    const key = this.isOrderList ? "uniq" : this.skuProduct ? "prod_no" : this.productQuery ? "ol_shop_no" : ""
+    return !!this.contextRow && onlySelected(this.selectionRows(), this.contextRow, key)
+  }
+
+  /** 우클릭 대상의 임시 선택을 푼다. 그사이 선택이 달라졌으면 건드리지 않는다. */
+  endContext() {
+    const only = this.contextOnly()
+    this.contextRow = null
+    if (only) this.setAllSelected(false)
   }
 
   /**
@@ -729,10 +815,6 @@ export class ErpGrid {
 
     const marker: unknown[] = []
     this.apply(() => {
-      // 우클릭으로 마스터가 새로 선택될 때도 메뉴를 만들기 전에 하위 상품을 포함한다.
-      if (!row.isSelected && this.productQuery && row.entity.shop_cd === "Z000") {
-        for (const r of this.selectionTargets([row])) if (r !== row && !r.isSelected) g.api.selection.selectRow(r.entity)
-      }
       scope.contextMenu = marker
       const fake = document.createElement("div")
       fake.className = "ui-grid-row-inner"
@@ -1020,10 +1102,15 @@ export class ErpGrid {
     const fn = this.service("shipmentModel")?.updateOrder
     if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
-    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "to_htel", "to_tel", "to_addr1", "to_addr2"]
+    const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "ship_msg", "to_name", "to_htel", "to_tel", "to_zipcd", "to_addr1", "to_addr2"]
     const miss = need.filter((k) => !src.includes(k))
     if (miss.length) return `ERP 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
     return null
+  }
+
+  /** ERP 「주문 정보 수정」의 돋보기와 같은 주소 조회. 원본 검색 창은 띄우지 않는다. */
+  async searchAddress(keyword: string, page: number): Promise<AddressPage> {
+    return findAddresses(this.injector, keyword, page)
   }
 
   protected editRows(): Record<string, unknown>[] { return this.grid.options.data }
@@ -1053,6 +1140,9 @@ export class ErpGrid {
       )
     })
   }
+
+  /** 저장을 끝낸 뒤 정리한다. */
+  finishEdit() {}
 
   /** 지금 검색 조건 그대로 ERP가 목록을 다시 불러오게 한다(ERP 저장 후와 같음). */
   reloadData() {
@@ -1158,7 +1248,7 @@ export class ErpGrid {
     return this.grid.columns.find((c: Any) => !c.isRowHeader && (c.field ?? c.name) === key)
   }
 
-  useDefaultOrderSort() {
+  useDefaultOrderSort(report?: (message: string) => void) {
     if (!this.isOrderList || this.releaseOrderSort || typeof this.grid.getColumnSorting !== "function") return
 
     const scope = this.grid.appScope
@@ -1196,8 +1286,11 @@ export class ErpGrid {
     // 물류배송 등 일부 화면은 보낸 조건을 국내/해외로 나누지 않고 pageData에 바로 둔다.
     const pageData = scope.$parent?.pageData
     const sentQuery = this.orderQuery ?? (pageData && "orderby" in pageData ? pageData : undefined)
-    let beforeFirst = scope.gridDataLoading === true && !sentQuery
-    const reloadNow = !beforeFirst && (!isDefault(getSorted()) || !isDefaultOrderSort(sentQuery?.orderby))
+    // 일부 화면은 요청을 만들기 전에 국내·해외 각각에 빈 객체를 먼저 배정한다.
+    let beforeFirst = scope.gridDataLoading === true && (!sentQuery || !Object.keys(sentQuery).length)
+    // 저장된 열 표시가 서버에 보낸 정렬과 다를 수 있다. 같은 요청을 다시 보내지 않고 표시만 맞춘다.
+    const reloadNow = !beforeFirst && !isDefaultOrderSort(sentQuery?.orderby)
+    if (!beforeFirst && !reloadNow) setDefault()
     // 이미 나간 조회를 기본 정렬로 다시 할 때도 그 조회에 기간을 함께 넣어 머리말이 또 조회하지 않게 한다.
     const first = beforeFirst || reloadNow ? awaitOrderQuery(this.wrapper.closest("[ui-view]"), scope.$root) : null
 
@@ -1206,6 +1299,7 @@ export class ErpGrid {
         beforeFirst = false
         setDefault()
         first?.sending()
+        report?.("첫 조회에 기본 조건 적용")
       }
       // ERP의 sortChanged가 다중 정렬에 쓰는 형식이다. 페이지 이동도 같은 서버 정렬을 사용한다.
       if (!isDefault(getSorted())) return requestWillAction.call(this, data)
@@ -1222,6 +1316,9 @@ export class ErpGrid {
       if (loading) return
       offLoading?.()
       if (!beforeFirst) return
+      beforeFirst = false
+      first?.sending()
+      report?.("첫 조회 완료 후 기본 조건 재조회")
       methods.reloadData(undefined, true, true)
     }) as () => void : undefined
     this.releaseOrderSort = () => {
@@ -1232,6 +1329,7 @@ export class ErpGrid {
       if (request.requestWillAction === applyRequestSort) request.requestWillAction = requestWillAction
     }
     if (reloadNow) {
+      report?.("기본 정렬 재조회")
       first?.sending()
       this.apply(() => methods.reloadData(undefined, true, true))
     }

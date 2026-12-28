@@ -39,6 +39,15 @@ export function productSelection(rows: ErpRow[], targets: ErpRow[]) {
   return [...result]
 }
 
+/** 선택이 한 마스터상품과 그 하위 상품으로만 이뤄졌으면 그 마스터상품. 마스터가 빠졌거나 다른 상품이 섞이면 없다. */
+export function selectedMaster(rows: ErpRow[]): ErpRow | undefined {
+  const selected = rows.filter(r => r.isSelected)
+  const heads = selected.filter(master)
+  if (heads.length !== 1) return
+  const group = new Set(productSelection(rows, heads))
+  return selected.every(r => group.has(r)) ? heads[0] : undefined
+}
+
 export function productTree(rows: ErpRow[], word: string, field: string, exact: boolean) {
   const buckets = productGroups(rows)
   const needle = word.toLowerCase()

@@ -27,6 +27,21 @@ test("원본 표에 없는 다음 페이지 주문에도 쇼핑몰 셀 템플릿
   assert.equal(g.cellTemplate(g.snapshot().rows[0],"shop_name"),'<img src="/assets/images/shop.png">')
 })
 
+test("통합 출고도 선택 없이 우클릭한 행만 대상으로 쓰고, 다른 페이지에 선택이 있으면 막는다", () => {
+  const grid = new TestGrid(new Source(),[{uniq:1},{uniq:2},{uniq:3}],false)
+  const [first, second] = grid.snapshot().rows
+  assert.equal(grid.beginContext(first),true)
+  grid.prepareContextMenu(first)
+  assert.deepEqual(grid.selectedIds(),["1"])
+  assert.equal(grid.contextOnly(),true)
+  assert.equal(grid.beginContext(second),true)
+  assert.deepEqual(grid.selectedIds(),[])
+  grid.seek(2)
+  grid.toggleRow(grid.snapshot().rows[0])
+  assert.equal(grid.beginContext(first),false)
+  assert.deepEqual(grid.selectedIds(),["3"])
+})
+
 test("통합 출고는 모든 결과를 선택해도 원래 표의 선택과 페이지를 유지한다", () => {
   const source = new Source()
   const grid = new TestGrid(source,[{uniq:1},{uniq:2},{uniq:3}],false)

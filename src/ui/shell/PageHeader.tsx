@@ -6,12 +6,13 @@
  * ERP의 국내/해외 탭은 그리지 않는다(해외 주문을 쓰지 않음).
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
 import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, RotateCcw, Search, SlidersHorizontal, X, type LucideProps } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
+import { screenTiming } from "@/lib/diag"
 import { needsHand } from "@/bridge/order-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
@@ -45,6 +46,9 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
 }) {
   useSyncExternalStore(search.subscribe, search.getVersion)
   const s = search.snapshot()
+  useLayoutEffect(() => {
+    screenTiming.header(search.view.getAttribute("ui-view") ?? "")
+  }, [search])
   useEffect(() => {
     if (s.hasDate) search.initializePeriod()
   }, [search, s.hasDate, s.keyItems.length])

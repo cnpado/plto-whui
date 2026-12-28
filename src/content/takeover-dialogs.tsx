@@ -1,0 +1,78 @@
+import { useSyncExternalStore } from "react"
+import { createRoot } from "react-dom/client"
+import { findAddresses } from "@/bridge/address-search"
+import { injector } from "@/bridge/erp-shell"
+import { installModalClose } from "@/bridge/modal-close"
+import { holdOrders, installTakeover, instructOrders, type Takeover } from "@/bridge/modal-takeover"
+import { diag } from "@/lib/diag"
+import { PortalContainerContext } from "@/lib/portal"
+import { AddressSearch } from "@/ui/AddressSearch"
+import { DialogFrame } from "@/ui/DialogFrame"
+import { HoldDialog, InstructDialog } from "@/ui/OrderStatusDialogs"
+
+type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
+type Entry = { id: number; takeover: Takeover }
+
+let entries: Entry[] = []
+let seq = 0
+const listeners = new Set<() => void>()
+function set(next: Entry[]) {
+  entries = next
+  listeners.forEach((l) => l())
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => { listeners.delete(l) }
+}
+
+function View({ id, takeover }: Entry) {
+  const { request, services } = takeover
+  const leave = () => set(entries.filter((e) => e.id !== id))
+  // 창을 먼저 내린 뒤 ERP에 결과를 알린다. ERP가 이어서 띄우는 안내가 가려지지 않는다.
+  const finish = (value: unknown) => { leave(); takeover.finish(value) }
+  const cancel = () => { leave(); takeover.cancel() }
+  switch (request.kind) {
+    case "address":
+      return <DialogFrame label="주소 검색" onClose={cancel} className="w-[600px]">
+        <AddressSearch source={{ search: (keyword, page) => findAddresses(services, keyword, page), pick: finish, close: cancel }} />
+      </DialogFrame>
+    case "hold":
+      return <HoldDialog status={request.status} total={request.orders.length} close={cancel}
+        run={async (reason) => { await holdOrders(services, request, reason); finish("success") }} />
+    case "instruct":
+      return <InstructDialog request={request} close={cancel}
+        run={async (choice) => { await instructOrders(services, request, choice); finish("success") }} />
+  }
+}
+
+function Views() {
+  return useSyncExternalStore(subscribe, () => entries).map((e) => <View key={e.id} {...e} />)
+}
+
+let mounted = false
+/** 새 화면이 켜져 있는 동안 맡기로 한 ERP 작업 창을 새 화면으로 띄운다. 여러 번 불러도 한 번만 잇는다. */
+export function setupTakeoverDialogs(enabled: () => boolean, shadowParts: ShadowParts) {
+  installModalClose(injector(), enabled)
+  installTakeover(injector(), enabled, (takeover) => {
+    if (!mounted) {
+      mounted = true
+      const host = document.createElement("div")
+      document.body.append(host)
+      const { container, portal } = shadowParts(host)
+      createRoot(container, {
+        // 그리지 못하면 기다리는 ERP 화면을 취소로 풀어 준다.
+        onUncaughtError: (e) => {
+          diag(`작업 창 오류 ${String(e)}`)
+          const waiting = entries
+          entries = []
+          mounted = false
+          setTimeout(() => {
+            host.remove()
+            waiting.forEach((w) => w.takeover.cancel())
+          })
+        },
+      }).render(<PortalContainerContext.Provider value={portal}><Views /></PortalContainerContext.Provider>)
+    }
+    set([...entries, { id: ++seq, takeover }])
+  })
+}

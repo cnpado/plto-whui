@@ -45,7 +45,8 @@ const DEFAULT = [{ key: "wdate", sort: "desc" }, { key: "ord_time", sort: "desc"
 
 test("첫 조회 전에 붙으면 ERP의 첫 조회 한 번에 기본 정렬과 1주를 넣는다", () => {
   const f = fixture()
-  f.make().useDefaultOrderSort()
+  const log: string[] = []
+  f.make().useDefaultOrderSort(message => log.push(message))
   assert.equal(f.sent.length, 0)
   f.erpFirst()
   f.loaded()
@@ -54,6 +55,35 @@ test("첫 조회 전에 붙으면 ERP의 첫 조회 한 번에 기본 정렬과 
   assert.equal(f.sent[0].selectDate, "WEEK")
   assert.equal((Date.parse(f.sent[0].edate!) - Date.parse(f.sent[0].sdate!)) / 86400000, 7)
   assert.deepEqual(f.sortedKeys(), ["wdate", "ord_time"])
+  assert.deepEqual(log, ["첫 조회에 기본 조건 적용"])
+})
+
+test("첫 요청이 이미 기본 정렬이면 저장된 머리글만 고치고 같은 요청을 반복하지 않는다", () => {
+  for (const loading of [true, false]) {
+    for (const flat of [true, false]) {
+      const f = fixture({ loading, flat, query: { orderby: DEFAULT } })
+      f.form.selectDate = "WEEK"
+      f.make().useDefaultOrderSort()
+      f.search.initializePeriod()
+      f.loaded()
+      assert.equal(f.sent.length, 0)
+      assert.deepEqual(f.sortedKeys(), ["wdate", "ord_time"])
+    }
+  }
+})
+
+test("정렬이 맞아도 기본 기간이 다르면 1주 조건은 반영한다", () => {
+  const previous = globalThis.window
+  Object.assign(globalThis, { window: { setTimeout: (fn: () => void) => fn() } })
+  try {
+    const f = fixture({ query: { orderby: DEFAULT } })
+    f.make().useDefaultOrderSort()
+    f.search.initializePeriod()
+    assert.deepEqual(f.sent.map(d => [d.selectDate, d.orderby]), [["WEEK", DEFAULT]])
+  } finally {
+    if (previous) globalThis.window = previous
+    else Reflect.deleteProperty(globalThis, "window")
+  }
 })
 
 test("메모에서 이동해 정한 기간은 첫 조회에서도 유지한다", () => {
@@ -64,6 +94,39 @@ test("메모에서 이동해 정한 기간은 첫 조회에서도 유지한다",
   f.erpFirst()
   assert.equal(f.sent[0].sdate, "2026-01-02")
   assert.deepEqual(f.sent[0].orderby, DEFAULT)
+})
+
+test("국내 조건이 빈 객체로 준비될 때도 ERP의 첫 요청을 기다려 한 번만 조회한다", () => {
+  const f = fixture({ query: {} })
+  f.make().useDefaultOrderSort()
+  assert.equal(f.sent.length, 0)
+  f.erpFirst()
+  f.loaded()
+  assert.deepEqual(f.sent.map(d => [d.selectDate, d.orderby]), [["WEEK", DEFAULT]])
+})
+
+test("로딩 중 빈 표만 갱신을 모으고 첫 행·빈 응답·선택 변경은 즉시 구분한다", () => {
+  for (const empty of [false, true]) {
+    const scope = { gridDataLoading: true }
+    const rows: object[] = []
+    const grid: ErpGrid = Reflect.construct(ErpGrid, [{}, {}, { appScope: scope, rows }, {}])
+    const signals = new Set([grid.getTableVersion()])
+    for (let i = 0; i < 10; i++) {
+      grid.refreshVersion()
+      signals.add(grid.getTableVersion())
+    }
+    assert.equal(signals.size, 1)
+    assert.equal(grid.getVersion(), 10)
+    if (!empty) {
+      rows.push({})
+      assert.equal(grid.getTableVersion(), 10)
+    }
+    scope.gridDataLoading = false
+    grid.refreshVersion()
+    assert.equal(grid.getTableVersion(), 11)
+    grid.refreshVersion()
+    assert.equal(grid.getTableVersion(), 12)
+  }
 })
 
 test("첫 조회가 이미 나간 뒤 붙으면 기본 정렬로 한 번 다시 조회하고, 정해 둔 기간은 바꾸지 않는다", () => {

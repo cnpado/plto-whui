@@ -8,7 +8,7 @@
  * - 작업 창: Bootstrap 모달(.modal). 주문수집·노출항목설정 등 모두 머리(.modal-header)·본문·바닥(.modal-footer) 구조.
  *   머리·바닥·버튼·창 테두리는 다시 꾸미고, 본문은 기본 여백과 글꼴·입력칸 모양을 맞춘다.
  *
- * 버튼, 키보드, 닫힘 시각, 쌓임 위치는 ERP 동작을 유지하고 빠진 접근성 이름만 보완한다.
+ * 단일 확인 버튼의 초기 포커스와 빠진 접근성 이름을 보완한다. 버튼과 단축키 동작은 ERP가 처리한다.
  * ERP가 새 알림·창을 더해도 같은 틀이면 그대로 적용된다. 새 화면 틀을 끄면(html[data-whui-shell] 없음) ERP 원래 모양으로 돌아간다.
  * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 면 단계(docs/design-tokens.md)를 따른다:
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
@@ -210,7 +210,7 @@ ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
 ${s} button.confirm:hover, ${s} .divbutton:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${s} button.cancel:hover { background: ${C.fieldHover} !important; }
-${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} button.confirm:focus, ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 `
 }
 
@@ -243,9 +243,28 @@ ${p} .swal2-confirm { ${PRIMARY} }
 ${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
 ${p} .swal2-confirm:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.fieldHover} !important; }
-${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${p} .swal2-confirm:focus, ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
+}
+
+// SweetAlert는 같은 DOM을 다시 열기도 한다. 한 번 열린 동안에는 사용자의 Tab 이동을 존중한다.
+let focusedAction: HTMLButtonElement | undefined
+export function syncAlertFocus(doc: Document) {
+  const visible = (el: Element) => el.checkVisibility({ checkVisibilityCSS: true })
+  const alerts = [...doc.querySelectorAll(".sweet-alert:not(.hideSweetAlert), .swal2-popup:not(.swal2-hide,.swal2-toast)")].filter(visible)
+  const alert = alerts.length === 1 ? alerts[0] : undefined
+  if (!alert) {
+    focusedAction = undefined
+    return
+  }
+  // 입력이나 여러 선택지가 있으면 ERP가 정한 순서를 따른다.
+  if ([...alert.querySelectorAll("input, textarea, select, [contenteditable=true], .divbutton")].some(visible)) return
+  const buttons = [...alert.querySelectorAll<HTMLButtonElement>("button.confirm, button.swal2-confirm")].filter(visible)
+  const action = buttons.length === 1 ? buttons[0] : undefined
+  if (!action || action === focusedAction || action.matches(":disabled, .disabled, [aria-disabled=true]")) return
+  action.focus({ preventScroll: true })
+  if (doc.activeElement === action) focusedAction = action
 }
 
 // 원본에 이름이 없는 작업 창만 보완한다. 제목이 늦게 들어오는 경우 다음 화면 갱신에서 연결한다.
@@ -342,6 +361,10 @@ function detailModalCss(sh: string): string {
   const tabs = `${body} > .nav-tabs-lg`
   const panel = `${body} > .box-content-tabon`
   const order = `${panel} .shipment-payment-form`
+  const orderTable = `${order} .n-table-gmp-detail`
+  const orderCell = `${orderTable} > tbody > tr > :is(th,td)`
+  // 공통 입력칸 규칙보다 앞서도록 우선순위를 높인다.
+  const orderLocked = `${orderTable} :is(input,textarea,select).form-control:is([readonly],:disabled):not(#whui-none):not(#whui-none)`
   const product = `${panel} .prodform_add`
   const formTable = `${product} :is(.table-p,.table-gmp)`
   const shownRow = ":not(.ng-hide,.hide)"
@@ -402,23 +425,43 @@ ${table} .input-group-addon {
 ${order} h3.text-bold {
   margin: 0 0 8px !important; color: ${C.fg}; font: 600 16px/24px ${FONT} !important;
 }
+/* 표마다 공용 표 모양(native-tables)의 카드가 있으므로 원본의 바깥 상자는 여백과 선을 비운다. */
 ${order} .alpha-grey.border-on {
-  padding: 0 !important; margin-bottom: 24px !important; background: transparent !important; border: 0 !important;
+  padding: 0 !important; margin: 0 0 24px !important; background: transparent !important; border: 0 !important;
 }
-${order} .n-table-gmp-detail:is(.mt-15,.mt-20) { margin-top: 16px !important; }
+${orderTable} { margin-bottom: 0 !important; }
+${orderCell} { color: ${C.fg}; vertical-align: middle !important; text-align: left !important; white-space: normal !important; }
+${orderTable} > tbody > tr > th > .icon-help { color: ${C.subtle} !important; }
+${orderTable} :is(input,select).form-control { height: 32px !important; padding-block: 4px !important; }
+${orderTable} .input-group-btn > .btn { height: 28px; vertical-align: middle; margin-left: 0 !important; margin-right: 4px; padding: 4px 8px !important; border-radius: ${R.control} !important; }
+${orderTable} .input-group-btn > .btn[ptgui-zipcode] { ${BUTTON_FACE} ${OUTLINE} height: 32px; margin-left: 8px !important; padding: 4px 12px !important; }
+${orderTable} .input-group-btn > .btn[ptgui-zipcode]:hover { background: ${C.fieldHover} !important; }
+/* 추가 구매 옵션: 이름, 수량, 단위를 한 줄에 둔다. */
+${orderTable} .form-inline { display: flex; align-items: center; gap: 8px; }
+${orderTable} .form-inline > .form-control { margin: 0 !important; }
+${orderTable} .form-inline > .form-control:first-of-type { flex: 1; min-width: 0; }
+/* 고칠 수 없는 칸은 면 없이 글자만 둬 고칠 수 있는 칸과 구분한다. 글자의 시작점은 다른 값과 맞춘다. */
+${orderLocked} { padding-inline: 0 !important; background: transparent !important; color: ${C.fg} !important; opacity: 1 !important; box-shadow: none !important; border-color: transparent !important; }
+${orderLocked}::placeholder { color: transparent !important; }
+/* 발송이 끝나 고칠 수 없다는 안내 */
+${panel} > .detail-mode-edit > p.text-red {
+  margin: 0 0 16px !important; padding: 8px 12px; border-radius: ${R.control}; background: ${C.dangerBg}; color: ${C.dangerFg} !important;
+  font: 500 13px/20px ${FONT};
+}
+${orderTable}:is(.mt-15,.mt-20) { margin-top: 16px !important; }
 ${order} .btn-link.pt-5 {
   color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: ${R.control}; font: 500 13px/20px ${FONT};
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
-/* 긴 상품 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
-${body}:has(> .box-content-tabon .prodform_add) {
+/* 긴 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
+${body}:has(> .box-content-tabon :is(.prodform_add,.shipment-payment-form)) {
   scroll-padding-top: 64px;
 }
 /* 탭마다 내용 길이가 달라도 하단 버튼이 움직이지 않도록 ERP의 최대 높이와 같은 높이를 유지한다. */
 ${body} { min-height: calc(100vh - 200px); }
 /* 이전 주문을 고르기 전의 빈 미리보기 상자 */
 ${order} #preOrder-detail-box:not(:has(.order-detail-summary)) { display: none; }
-${body}:has(> .box-content-tabon:not([data-whui-replaced]) .prodform_add) > [data-whui-detail-tabs] {
+${body}:has(> .box-content-tabon:not([data-whui-replaced]) :is(.prodform_add,.shipment-payment-form)) > [data-whui-detail-tabs] {
   position: sticky; top: -20px; z-index: 10; /* 본문의 위 여백 20px까지 덮는다 */ background: ${C.background};
   padding-block: 8px; margin-block: -8px;
 }

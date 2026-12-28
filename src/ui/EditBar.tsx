@@ -10,11 +10,12 @@ import { AlertTriangle, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, X
 
 import { Button } from "@/components/ui/button"
 import { FloatingBar } from "@/components/ui/floating-bar"
+import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
+import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
 import { cn } from "@/lib/utils"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { DispatchGrid } from "@/bridge/dispatch"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { saveDrafts, type SavePhase } from "@/bridge/order-save"
 
@@ -89,7 +90,7 @@ export function EditBar({
     } catch (e) {
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {
-      if (grid instanceof DispatchGrid) grid.finishEdit()
+      grid.finishEdit()
       setPhase(null)
     }
   }
@@ -163,14 +164,8 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="주문 정보 저장 결과"
-        className="flex max-h-[80vh] w-[620px] max-w-full flex-col overflow-y-auto rounded-lg bg-background shadow-elev-3"
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
+    <DialogFrame label="주문 정보 저장 결과" onClose={onClose} outside className="w-[620px]">
+      <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <header className="px-5 py-4">
           <h2 className="text-title font-semibold">저장 결과</h2>
           <p className="mt-1 text-label text-muted-foreground">
@@ -216,12 +211,12 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
         </ReviewList>
         <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
           {remaining > 0 && <span className="text-label text-muted-foreground">남은 수정 내역: 주문 {remaining}건 (다시 저장하거나 되돌릴 수 있습니다)</span>}
-          <Button size="sm" className="ml-auto" onClick={onClose}>
+          <Button {...confirmFocus} size="sm" className="ml-auto" onClick={onClose}>
             닫기
           </Button>
         </footer>
       </div>
-    </div>
+    </DialogFrame>
   )
 }
 
@@ -244,17 +239,12 @@ function SaveDialog({
   const errors = store.errors(current)
   const saving = phase !== null
   const offPage = drafts.filter((d) => !current.has(d.uniq)).length
+  const saveBlocked = errors.length > 0 || drafts.length === offPage
   const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
 
   return (
-    <div className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-overlay p-6" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="주문 정보 저장"
-        className="flex max-h-[80vh] w-[620px] max-w-full flex-col overflow-y-auto rounded-lg bg-background shadow-elev-3"
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
+    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[620px]">
+      <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <header className="px-5 py-4">
           <h2 className="text-title font-semibold">주문 정보 저장</h2>
           <p className="mt-1 text-label text-muted-foreground">
@@ -302,15 +292,15 @@ function SaveDialog({
           ) : offPage ? (
             <span className="text-label text-muted-foreground">이 페이지에 없는 주문 {offPage}건은 지금 ERP 값을 확인할 수 없어 저장하지 않습니다.</span>
           ) : null}
-          <Button autoFocus variant="outline" size="sm" className="ml-auto" disabled={saving} onClick={onClose}>
+          <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" size="sm" className="ml-auto" disabled={saving} onClick={onClose}>
             취소
           </Button>
-          <Button size="sm" disabled={saving || errors.length > 0 || drafts.length - offPage === 0} onClick={onSave}>
+          <Button {...(!saveBlocked && !saving && confirmFocus)} size="sm" disabled={saving || saveBlocked} onClick={onSave}>
             {saving && <Loader2 className="animate-spin" />}
             주문 {drafts.length - offPage}건 저장
           </Button>
         </footer>
       </div>
-    </div>
+    </DialogFrame>
   )
 }

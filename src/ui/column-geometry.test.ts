@@ -1,6 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {previewOffsets} from "./column-geometry"
+import {bodyColumns, columnOrigin, previewOffsets} from "./column-geometry"
 
 const columns = [{id:"A",width:80},{id:"B",width:160},{id:"C",width:120}]
 
@@ -15,4 +15,43 @@ test("제자리, 취소, 사라진 열에는 미리보기를 남기지 않는다
   assert.equal(previewOffsets(columns,"B",{key:"C",side:"before"}).size,0)
   assert.equal(previewOffsets(columns,"B",null).size,0)
   assert.equal(previewOffsets(columns,"B",{key:"D",side:"after"}).size,0)
+})
+
+test("가로 스크롤 중 고정 열과 보이는 열은 남고, 합쳐진 빈 칸까지 더하면 항상 머리칸 수와 같다", () => {
+  const cols = Array.from({ length: 60 }, (_, i) => ({ id: String(i), width: 40 + i % 6 * 52, pinned: i < 3 }))
+  const fixed = cols.slice(0, 3).reduce((sum, c) => sum + c.width, 0)
+  const width = cols.reduce((sum, c) => sum + c.width, 0)
+  for (const viewport of [480, 1200, 1920]) {
+    for (let left = 0; left <= width - viewport; left += 31) {
+      const cells = bodyColumns(cols, columnOrigin(left), viewport)
+      let index = 0
+      let x = 0
+      for (const cell of cells) {
+        assert.equal(cell.index, index)
+        const count = "span" in cell ? cell.span : 1
+        for (let n = 0; n < count; n++) {
+          const c = cols[index++]
+          if (c.pinned || (x < left + viewport && x + c.width > left + fixed)) {
+            assert("column" in cell)
+            assert.equal(cell.column, c)
+          }
+          x += c.width
+        }
+      }
+      assert.equal(index, cols.length)
+    }
+  }
+})
+
+test("화면 밖 편집 칸을 유지하고 열 이동 중에는 전체를 그린다", () => {
+  const cols = Array.from({ length: 48 }, (_, i) => ({ id: String(i), width: 120, pinned: i < 4 }))
+  const visible = bodyColumns(cols, 0, 1200)
+  assert.equal(visible.filter(c => "column" in c).length, 13)
+  assert.deepEqual(visible.at(-1), { index: 13, span: 35 })
+  const editing = bodyColumns(cols, 0, 1200, "42")
+  assert.deepEqual(editing.slice(-3), [{index:13, span:29}, {index:42, column:cols[42]}, {index:43, span:5}])
+  assert.equal(bodyColumns(cols, 3200, 0).length, cols.length)
+  assert.equal(columnOrigin(159), 0)
+  assert.equal(columnOrigin(160), 320)
+  assert.equal(columnOrigin(479), 320)
 })

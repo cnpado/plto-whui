@@ -27,6 +27,7 @@ import appCss from "virtual:app-css"
 import { setupShipments } from "@/ui/Shipments"
 import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
+import { orderListStates, orderNavigation } from "@/bridge/order-navigation"
 import { OrderTable } from "@/ui/OrderTable"
 import { ProductSheet } from "@/ui/ProductSheet"
 import { ServiceSheet } from "@/ui/ServiceSheet"
@@ -55,12 +56,14 @@ import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
 import { syncDetailDialogs } from "./detail-dialog"
+import { setupTakeoverDialogs } from "./takeover-dialogs"
 import { syncConnectedTables } from "./connected-tables"
 import { syncNativeTables } from "./native-tables"
+import { retryDelay, screenChanges } from "./screen-changes"
 import { LAYER } from "@/lib/layers"
-import { labelWorkModals, nativeColors, overlayCss } from "./overlays"
+import { labelWorkModals, nativeColors, overlayCss, syncAlertFocus } from "./overlays"
 import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
-import { diag } from "@/lib/diag"
+import { diag, screenTiming } from "@/lib/diag"
 import { logFallback, logReturn, noteScreen, startFallbackLog } from "@/lib/fallback-log"
 import { useFallbackPrompt } from "@/ui/FallbackReason"
 
@@ -81,13 +84,7 @@ const SCREEN_STATUS: Record<string, string> = {
 const FRAME_STATES = new Set([
   "main.work",
   ...PRODUCT_STATES,
-  "main.order_shipment_payment_list",
-  "main.order_shipment_order_list",
-  "main.order_shipment_unstoring_list",
-  "main.order_shipment_delivery_list",
-  "main.order_shipment_fulfillment_order_list",
-  "main.order_shipment_integrated_list",
-  "main.order_shipment_claim_list",
+  ...orderListStates,
   "main.order_customer_inquiry_list",
 ])
 const FRAME_ID = "whui-frame"
@@ -144,6 +141,8 @@ ${panelCss}`
 function shellCss() {
   const sh = `html[data-whui-shell="on"]`
   const view = `${sh} [data-whui-view="on"]`
+  const behindFrame = `${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view]`
+  const framedView = `${behindFrame}:is(${[...FRAME_STATES].map(state => `[ui-view="${state}"]`).join(",")})`
   const drawer = `${view}[data-whui-detail="open"] left-content`
   const card = `${sh} .a-content-tabs-box:has(.${HOST_CLASS}:not([hidden]))`
   return `
@@ -208,9 +207,21 @@ ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
 ${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }
 /* ERP의 body 최소 폭(1399px)을 풀어 좁은 창에서도 표가 창 안에 맞게 줄고 고정 열이 풀리게 한다. */
 ${sh}[data-whui-frame="on"] body { min-width: 0 !important; }
-${sh}[data-whui-frame="on"] .content-wrapper-main > [ui-view] {
+${behindFrame} {
   position: fixed !important; top: var(--whui-tab-height, 0px) !important; left: 64px !important; right: 0 !important; height: calc(100vh - var(--whui-tab-height, 0px)) !important; margin: 0 !important;
   overflow: hidden !important; visibility: hidden !important; pointer-events: none !important;
+}
+/* Angular가 화면을 조립하는 첫 순간부터 검색바와 원본 표를 최종 배치로 둔다.
+   상세검색과 원래 표로 전환하면 제한을 풀고 ERP가 다시 잰다. */
+${framedView}:not([data-whui-detail="open"]) left-content[id$="_searchbar"]:not(.modal *, [role="dialog"] *) { display: none !important; }
+${framedView} pa-ui-grid[parent="domestic"]:not(.modal *, [role="dialog"] *) {
+  width: 1200px !important;
+}
+/* 원본도 가상 목록이다. 높이만 제한해 보이지 않는 행의 Angular 바인딩을 줄인다.
+   조회 건수·페이지 크기·선택·정렬에는 원본 전체 데이터와 API를 그대로 쓴다. */
+${framedView} :is(pa-ui-grid[parent="domestic"], [data-whui-grid="hidden"]):not(.modal *, [role="dialog"] *) > .ui-grid {
+  max-height: 360px !important;
+  contain: layout paint;
 }
 ${sh}[data-whui-frame="on"] [data-whui-detail="open"] left-content { visibility: visible !important; pointer-events: auto !important; }
 ${skeletonCss(`${sh}:not([data-whui-frame])`)}
@@ -218,8 +229,12 @@ ${overlayCss(sh)}`
 }
 
 
+function setFlag(el: Element, key: string, value: string) {
+  if (el.getAttribute(key) !== value) el.setAttribute(key, value)
+}
+
 function setStatus(s: string) {
-  html.setAttribute("data-whui-status", s)
+  setFlag(html, "data-whui-status", s)
 }
 
 /** 지금 원래 ERP 표를 보여야 하는지: 사용자가 골랐거나, ERP가 「주문 정보 수정」 모드일 때. */
@@ -379,7 +394,9 @@ function classify(grid: ErpGrid, wrapper: HTMLElement) {
   // 주문 화면(main.order_…)이면서 배송 주문 열이 있는 표만. 정산 주문관리처럼 열이 비슷한 다른 화면은 빼고 표만 둔다.
   grid.isOrderList = state.startsWith("main.order_") && keys.has("shop_ord_no") && keys.has("ord_status")
   grid.screenStatus = grid.isOrderList ? (SCREEN_STATUS[state] ?? null) : null
-  grid.useDefaultOrderSort()
+  screenTiming.bind(state, grid.gridEl)
+  grid.useDefaultOrderSort(message => screenTiming.query(grid.gridEl, message))
+  grid.onFirstRows(() => screenTiming.rows(grid.gridEl))
 }
 
 function mount(wrapper: HTMLElement, grid: ErpGrid) {
@@ -484,7 +501,7 @@ function evaluate() {
   toolbars.forEach((hide, tb) => (hide ? tb.setAttribute("data-whui-toolbar", "hidden") : tb.removeAttribute("data-whui-toolbar")))
   for (const m of mounts.values()) syncHeight(m)
   if (frame?.grid) status = frame.grid.isEditMode() ? "on:edit-mode" : showOriginal ? "on:original" : "on"
-  if (status.startsWith("on")) html.setAttribute("data-whui", "on")
+  if (status.startsWith("on")) setFlag(html, "data-whui", "on")
   else html.removeAttribute("data-whui")
   setStatus(status)
 }
@@ -539,8 +556,8 @@ function setShell(on: boolean) {
 }
 
 function MemoAnchor() {
-  const { active } = useSyncExternalStore(subscribeFrame, getFrame)
-  return <TeamMemos grid={active?.grid ?? undefined}/>
+  const grid = useSyncExternalStore(subscribeFrame, getActiveGrid)
+  return <TeamMemos grid={grid}/>
 }
 
 function renderShell() {
@@ -609,7 +626,7 @@ function evaluateShell() {
     shellMount = { host, root: createRoot(container), portal }
     renderShell()
   }
-  if (shellOn) html.setAttribute("data-whui-shell", "on")
+  if (shellOn) setFlag(html, "data-whui-shell", "on")
   else {
     html.removeAttribute("data-whui-shell")
     uncloakAll()
@@ -623,6 +640,7 @@ function evaluateShell() {
   if (!shellOn) return
   const view = activeView()
   if (view && !headers.has(view) && !FRAME_STATES.has(view.getAttribute("ui-view") ?? "")) mountHeader(view)
+  return view
 }
 
 /** 메뉴가 최소 한 묶음은 그려졌는지(로그인 정보가 늦게 오면 비어 있다). */
@@ -669,6 +687,7 @@ const parked = new Map<string, FrameState>()
 let owner: string | null = null
 let snapshot = { active: frame as FrameState | null, hidden: [] as FrameState[] }
 const getFrame = () => snapshot
+const getActiveGrid = () => snapshot.active?.grid ?? undefined
 
 function setFrame(f: FrameState | null) {
   if (f === frame && parked.size === snapshot.hidden.length &&
@@ -710,6 +729,7 @@ function discard(state: string) {
 
 function parkFrame(f: FrameState | null) {
   if (!f) return
+  f.grid?.resumeBackgroundRows()
   if (!owner || !f.grid || !f.view?.isConnected || f.original || showOriginal ||
       f.grid.isEditMode() || !f.grid.stillAttached()) return releaseFrame(f)
   // 검색바는 Angular watch가 있어 전환마다 분리한다.
@@ -717,7 +737,8 @@ function parkFrame(f: FrameState | null) {
   f.view.removeAttribute("data-whui-view")
   f.view.removeAttribute("data-whui-detail")
   discard(f.state)
-  parked.set(f.state, { ...f, search: null })
+  // 감시만 분리하고 숨은 App의 props는 그대로 둔다. 복귀할 때는 새 화면의 검색바를 연결한다.
+  parked.set(f.state, f)
   // ERP가 탭을 제거하면 evaluateFrame에서 함께 해제한다.
 }
 
@@ -790,8 +811,7 @@ function ensureFrameHost(): boolean {
   return true
 }
 
-function previewGrid(state: string) {
-  const view = activeView()
+function previewGrid(state: string, view = activeView()) {
   if (!view || view.getAttribute("ui-view") !== state) return null
   const host = frame?.state === state && frame.view === view && frame.grid && !frame.original
     ? frameMount?.host
@@ -805,18 +825,38 @@ const previews = createTablePreview(appCss, () => shellOn && !showOriginal && !e
   html.hasAttribute("data-whui-shell") ? workTabKey() ?? "" : "", previewGrid)
 
 let stateHooked = false
+let switchingFrame = 0
 function hookStateEvents() {
   if (stateHooked) return
-  stateHooked = onStateChange((phase, to) => {
-    if ((phase === "start" ? to : currentState().name) !== dispatchSource) setDispatchAccount(null)
-    diag(phase === "start" ? `화면 전환 시작 ${to}` : `화면 전환 끝 ${currentState().name}`)
-    if (phase === "end") noteScreen()
+  stateHooked = onStateChange((phase, to, status) => {
+    // 플토가 메뉴 한 번에 같은 상태의 시작 이벤트를 연속으로 보낸다.
+    // 같은 전환의 미리보기 캡처·레이아웃 측정과 시작 시각 초기화를 반복하지 않는다.
+    if (phase === "start" && to && pendingTarget === to) return
+    const failed = phase === "error" || phase === "missing" || phase === "cancel"
+    // 뒤늦게 도착한 실패가 사용자가 새로 연 화면의 전환을 끝내지 않도록 한다.
+    if (failed && pendingTarget && to && pendingTarget !== to) return
+    orderNavigation.change(phase, to, status, diag)
+    if (phase === "start") frame?.grid?.resumeBackgroundRows()
+    const arrived = phase !== "start" ? currentState() : null
+    if (failed) {
+      screenTiming.arrived("")
+      if (phase === "cancel") diag(`화면 전환 취소 ${to}`)
+      else diag(`화면 전환 실패 ${to} · ${phase === "missing" ? "경로 없음" : "상태 " + (status ?? "미상")}`)
+    } else if (arrived) screenTiming.arrived(arrived.name)
+    else screenTiming.start(to)
+    if ((arrived?.name ?? to) !== dispatchSource) setDispatchAccount(null)
+    if (!failed) {
+      diag(arrived ? `화면 전환 끝 ${arrived.name}` : `화면 전환 시작 ${to}`)
+      if (arrived) noteScreen(arrived)
+    }
     try {
       if (phase === "start") {
-        const from = activeView()?.getAttribute("ui-view") ?? ""
         if (openErpTab(to)) previews.stop()
-        else previews.start(from, to, stateTitle(to) || "목록")
-      } else if (pendingTarget && pendingTarget !== currentState().name) previews.stop()
+        else {
+          const view = activeView()
+          previews.start(view?.getAttribute("ui-view") ?? "", to, () => stateTitle(to) || "목록", view)
+        }
+      } else if (failed || pendingTarget && pendingTarget !== arrived?.name) previews.stop()
     } catch {
       previews.clear()
     }
@@ -824,19 +864,18 @@ function hookStateEvents() {
     // 전환 중 표시: 틀 밖 화면 사이에서 옛 화면이 사라지고 새 화면이 오기 전에도 자리표시를 보인다(skeleton.ts).
     if (phase === "start") html.setAttribute("data-whui-switching", "")
     else html.removeAttribute("data-whui-switching")
-    // 누르는 순간 제목·자리표시로 바꾼다(ERP가 옛 화면을 지우기 전).
-    if (phase === "start") {
-      try {
-        evaluateFrame(true)
-      } catch {
-        /* 다음 평가에서 다시 본다 */
-      }
-    }
-    scheduleEvaluate(phase === "end")
+    // 다음 그리기 전에 전환까지 끝나면 중간 화면을 만들지 않고 도착한 화면만 붙인다.
+    if (switchingFrame) cancelAnimationFrame(switchingFrame)
+    switchingFrame = phase === "start" ? requestAnimationFrame(() => {
+      switchingFrame = 0
+      if (!pendingTarget) return
+      try { evaluateFrame() } catch { /* 다음 평가에서 다시 본다 */ }
+    }) : 0
+    scheduleEvaluate(phase !== "start")
   })
 }
 
-function evaluateFrame(starting = false) {
+function evaluateFrame(visible?: HTMLElement | null) {
   if (!frameEnabled()) {
     if (frame || parked.size || html.hasAttribute("data-whui-frame")) teardownFrame()
     return
@@ -851,12 +890,12 @@ function evaluateFrame(starting = false) {
         item.grid.isEditMode()) discard(state)
   }
   // 막힌 전환(권한 등)은 transition이 곧 비므로 기다리던 화면을 잊는다.
-  if (pendingTarget && !starting && !transitioning()) {
+  if (pendingTarget && !transitioning()) {
     pendingTarget = null
     html.removeAttribute("data-whui-switching")
   }
   const target = pendingTarget ?? currentState().name
-  const view = activeView()
+  const view = visible === undefined ? activeView() : visible
   const vState = view?.getAttribute("ui-view") ?? ""
 
   if (!FRAME_STATES.has(target)) {
@@ -866,7 +905,7 @@ function evaluateFrame(starting = false) {
         parkFrame(frame)
         setFrame(freshFrame(target))
       }
-      html.setAttribute("data-whui-frame", "on")
+      setFlag(html, "data-whui-frame", "on")
       return
     }
     parkFrame(frame)
@@ -909,6 +948,9 @@ function evaluateFrame(starting = false) {
       if (saved.view === v && saved.wrapper === w && saved.grid?.stillAttached()) {
         parked.delete(target)
         saved.grid.refreshVersion()
+        screenTiming.bind(target, saved.grid.gridEl, true)
+        const restored = saved.grid
+        restored.onFirstRows(() => screenTiming.rows(restored.gridEl))
         f = { ...f, grid: saved.grid, gridKey: saved.gridKey, wrapper: w }
         diag(`틀: 표 재사용 ${target}`)
       } else discard(target)
@@ -918,6 +960,7 @@ function evaluateFrame(starting = false) {
       if (r.ok) {
         diag(`틀: 표 붙임 ${target}`)
         classify(r.grid, w)
+        if (!wantsOriginal(r.grid)) r.grid.pauseBackgroundRows()
         f = { ...f, grid: r.grid, wrapper: w, gridKey: ++keySeq }
       }
     }
@@ -925,20 +968,20 @@ function evaluateFrame(starting = false) {
   const original = !!f.grid && wantsOriginal(f.grid)
   if (f.wrapper) {
     if (original) f.wrapper.removeAttribute("data-whui-grid")
-    else f.wrapper.setAttribute("data-whui-grid", "hidden")
+    else setFlag(f.wrapper, "data-whui-grid", "hidden")
   }
   if (f.grid) {
     const tb = toolbarRow(f.grid.gridEl)
     if (tb) {
       if (original) tb.removeAttribute("data-whui-toolbar")
-      else tb.setAttribute("data-whui-toolbar", "hidden")
+      else setFlag(tb, "data-whui-toolbar", "hidden")
     }
   }
   if (f.original !== original) {
     f = { ...f, original }
     if (original) scheduleShellResize()
   }
-  html.setAttribute("data-whui-frame", original ? "original" : "on")
+  setFlag(html, "data-whui-frame", original ? "original" : "on")
   setFrame(f)
 }
 
@@ -1120,7 +1163,7 @@ function partsOf(v: HTMLElement): Claim {
 }
 
 /** 다 붙은 화면은 보이고, 늦은 화면도 보인다. 보이는 화면에 붙은 것을 배운다. */
-function settleCloaks() {
+function settleCloaks(view: HTMLElement | null) {
   for (const [v, c] of cloaks) {
     if (!v.isConnected) {
       cloaks.delete(v)
@@ -1134,7 +1177,6 @@ function settleCloaks() {
     cloaks.delete(v)
     if (!done) learn(v.getAttribute("ui-view") ?? "", got.h || got.t ? got : null)
   }
-  const view = activeView()
   if (view && !cloaks.has(view) && html.getAttribute("data-whui-shell") === "on") {
     const got = partsOf(view)
     const state = view.getAttribute("ui-view") ?? ""
@@ -1151,9 +1193,14 @@ function uncloakAll() {
 
 let timer = 0
 let timerAt = 0
-function scheduleEvaluate(now = false) {
-  // 가린 화면이 있으면 바로바로 다시 본다(가린 시간을 줄인다). 돌아왔을 때(now)는 곧바로.
-  const delay = now ? 0 : cloaks.size || (frame && (!frame.search || !frame.grid)) ? 30 : 150
+let retries = 0
+let checkAll = false
+function scheduleEvaluate(now = false, retry = false) {
+  // 예약된 재시도보다 먼저 실제 변화가 생기면 같은 타이머에서도 전체 검사를 빠뜨리지 않는다.
+  if (!retry) checkAll = true
+  if (now) retries = 0
+  const waiting = cloaks.size || (frame && (!frame.search || !frame.grid))
+  const delay = now ? 0 : retry ? retryDelay(retries++) : waiting ? 30 : 150
   const at = performance.now() + delay
   if (timer) {
     if (timerAt <= at) return
@@ -1162,8 +1209,26 @@ function scheduleEvaluate(now = false) {
   timerAt = at
   timer = window.setTimeout(() => {
     timer = 0
+    const onlyFrame = !checkAll && !cloaks.size && !!frame && frameEnabled()
+    checkAll = false
+    if (onlyFrame) {
+      try {
+        // Angular가 검색바나 표를 준비하는 동안에는 모달과 다른 탭을 매번 다시 훑지 않는다.
+        const last = frame
+        evaluateFrame()
+        if (frame === last) {
+          if (!frame?.view) reopenMissingView()
+          if (frame && (!frame.search || !frame.grid)) scheduleEvaluate(false, true)
+          else retries = 0
+          return
+        }
+      } catch {
+        // 아래 전체 검사에서 복구한다.
+      }
+    }
+    let view: HTMLElement | null = null
     try {
-      evaluateShell()
+      view = evaluateShell() ?? null
     } catch (e) {
       // 틀에서 오류가 나면 ERP 원래 틀로 돌린다(표는 따로 판단).
       headers.forEach(unmountHeader)
@@ -1172,23 +1237,25 @@ function scheduleEvaluate(now = false) {
       console.warn("[whui] 새 화면 틀을 내리고 ERP 원래 틀로 되돌렸습니다.", e)
     }
     try {
-      const enabled = html.getAttribute("data-whui-shell") === "on"
-      if (enabled) {
-        labelWorkModals()
-        syncNativeTables()
-      }
-      syncDetailDialogs(enabled, shadowParts)
-      syncConnectedTables(enabled, shadowParts)
-    } catch (e) {
-      diag(`상세 창 연결 오류 ${String(e)}`)
-    }
-    try {
-      evaluateFrame()
+      evaluateFrame(view)
     } catch (e) {
       frameBroken = true
       teardownFrame()
       diag(`고정 틀 오류 ${String(e)}`)
       console.warn("[whui] 고정 틀을 내리고 화면마다 붙이는 방식으로 되돌렸습니다.", e)
+    }
+    try {
+      const enabled = html.getAttribute("data-whui-shell") === "on"
+      if (enabled) {
+        labelWorkModals()
+        syncAlertFocus(document)
+        syncNativeTables()
+      }
+      if (enabled) setupTakeoverDialogs(() => html.getAttribute("data-whui-shell") === "on", shadowParts)
+      syncDetailDialogs(enabled, shadowParts)
+      syncConnectedTables(enabled, shadowParts)
+    } catch (e) {
+      diag(`상세 창 연결 오류 ${String(e)}`)
     }
     try {
       evaluate()
@@ -1201,7 +1268,7 @@ function scheduleEvaluate(now = false) {
       console.warn("[whui] 새 표를 내리고 ERP 표로 되돌렸습니다.", e)
     }
     try {
-      settleCloaks()
+      settleCloaks(view)
     } catch {
       uncloakAll()
     }
@@ -1211,28 +1278,44 @@ function scheduleEvaluate(now = false) {
       diag(`화면 다시 열기 오류 ${String(e)}`)
     }
     // 가린 화면이 남아 있으면 DOM 변화가 없어도 다시 본다(늦은 화면을 CLOAK_MAX 뒤에 보이도록).
-    if (cloaks.size || (frame && (!frame.search || !frame.grid))) scheduleEvaluate()
+    if (cloaks.size || (frame && (!frame.search || !frame.grid))) scheduleEvaluate(false, true)
+    else retries = 0
   }, delay)
+}
+
+// ERP가 다음 타이머에서 첫 요청을 보낼 수 있다. 새 주문 표는 전체 화면 검사 타이머를
+// 기다리지 않고 연결해 첫 요청에 기본 정렬과 기간을 넣는다.
+function tryFirstOrderGrid() {
+  if (!frameEnabled()) return
+  const target = pendingTarget ?? currentState().name
+  if (!target.startsWith("main.order_shipment_") || !FRAME_STATES.has(target) || parked.has(target)) return
+  if (frame?.state === target && frame.grid?.gridEl.isConnected) return
+  // 표가 아직 없으면 activeView의 레이아웃 측정도 하지 않는다.
+  const view = document.querySelector<HTMLElement>(`[ui-view="${target}"]:not(.ng-hide)`)
+  if (view?.querySelector("[id] > .ui-grid") && view === activeView()) evaluateFrame(view)
 }
 
 if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui) {
   ;(window as unknown as { __whui?: boolean }).__whui = true
   setupShipments(appCss)
   new MutationObserver((records) => {
-    // 새 표 안쪽 변화는 무시한다.
-    if (
-      records.every(
-        (r) => [...mounts.values()].some((m) => m.host.contains(r.target)) || shellMount?.host.contains(r.target),
-      )
-    )
-      return
-    try {
-      cloakNewViews()
-    } catch {
-      uncloakAll()
+    // body 관찰은 Shadow DOM 안쪽까지 들어가지 않는다.
+    const change = screenChanges(records)
+    if (!change) return
+    if (change.attach) {
+      try {
+        cloakNewViews()
+      } catch {
+        uncloakAll()
+      }
+      try {
+        tryFirstOrderGrid()
+      } catch (e) {
+        diag(`첫 조회 연결 재시도 ${String(e)}`)
+      }
     }
     // 이 콜백은 그리기 전에 돈다. 표는 여기서 바로 맞춰 원본 모양이 먼저 보이지 않게 한다.
-    if (html.getAttribute("data-whui-shell") === "on" && records.some((r) => r.addedNodes.length)) {
+    if (change.syncTables && html.getAttribute("data-whui-shell") === "on") {
       try {
         syncNativeTables()
         syncConnectedTables(true, shadowParts)
@@ -1240,9 +1323,9 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
         diag(`표 연결 오류 ${String(e)}`)
       }
     }
-    scheduleEvaluate()
-  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] })
-  window.addEventListener("hashchange", () => scheduleEvaluate())
+    scheduleEvaluate(change.attach)
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "ui-view"] })
+  window.addEventListener("hashchange", () => scheduleEvaluate(true))
   hookReturn()
   startFallbackLog()
   diag(`시작 ${location.hash}${document.hidden ? " (숨은 탭에서 읽힘)" : ""}`)
@@ -1250,5 +1333,5 @@ if (window.top === window && !(window as unknown as { __whui?: boolean }).__whui
   window.addEventListener("beforeunload", (e) => {
     if (editStore.size) e.preventDefault()
   })
-  scheduleEvaluate()
+  scheduleEvaluate(true)
 }

@@ -44,7 +44,7 @@ async function input(selector,value) {
   el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 async function open() {
-  if(["general","empty","loading","offline"].includes(mode))return
+  if(["general","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")
@@ -53,12 +53,18 @@ async function open() {
     if(mode!=="history")await click("010-0000-0000")
     return
   }
-  if(["new","mention","auto"].includes(mode)){
+  if(["new","mention","auto","private","tagged","legacy"].includes(mode)){
     await click("새 메모")
-    if(mode==="mention")await click("직원 멘션")
+    if(mode==="mention")await input("textarea","@")
+    if(mode==="tagged")await input("textarea","@이유진 배송 일정을 확인해 주세요.")
+    if(mode==="private"){
+      await click("비공개")
+      await click("상단 고정")
+      await input("textarea","내일 오전에 입고 일정 다시 확인하기")
+    }
     if(mode==="auto"){
       await input('input[placeholder="연락처"]',"01000000000")
-      for(let i=0;i<2;i++)(await until(()=>shadow.querySelectorAll('[role=checkbox]')[i])).click()
+      await click("주문에 메모 자동 접수")
     }
     return
   }
@@ -69,7 +75,8 @@ async function open() {
     return
   }
   if(mode==="completed")await click("완료됨 1")
-  await click(mode==="completed"?"김가람":mode==="pinned"?"출고 마감 안내":"출고 전에 재고")
+  await click(mode==="completed"?"김가람":["pinned","complete-confirm"].includes(mode)?"출고 마감 안내":"출고 전에 재고")
+  if(mode==="complete-confirm")await click("완료 처리")
   if(mode==="settings")await click("접수 설정")
   if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")
   if(["link","match","mismatch"].includes(mode)){

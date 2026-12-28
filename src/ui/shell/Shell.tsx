@@ -36,6 +36,7 @@ import {
 } from "lucide-react"
 
 import { WorkTabs, PinButton, useTabs } from "./WorkTabs"
+import { TabNotice } from "./TabNotice"
 import { SystemSettings, useAdmin } from "../SystemSettings"
 import { dispatchId, dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "../dispatch-mode"
 import logoUrl from "@/assets/playauto-logo.svg"
@@ -81,11 +82,16 @@ function useErpMenu() {
   const [v, setV] = useState(read)
   useEffect(() => {
     const on = () => setV(read())
-    // ERP 메뉴는 로그인 정보가 오면 늦게 그려진다. 바뀔 만한 때마다 다시 읽는다.
-    window.addEventListener("hashchange", on)
+    // 주소가 바뀐 순간에는 활성 탭만 맞춘다. 메뉴와 건수는 메뉴를 열 때와 정기 갱신 때 읽는다.
+    const change = () => {
+      const account = workTabKey()
+      const state = currentState()
+      setV(old => old.account === account ? { ...old, ...state } : read())
+    }
+    window.addEventListener("hashchange", change)
     const t = window.setInterval(on, 1500)
     return () => {
-      window.removeEventListener("hashchange", on)
+      window.removeEventListener("hashchange", change)
       window.clearInterval(t)
     }
   }, [])
@@ -167,7 +173,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       {reasonPrompt}
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
-      {tabs.notice && <div role="status" className="pointer-events-none fixed top-12 left-1/2 z-(--z-notice) -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{tabs.notice}</div>}
+      {tabs.notice && <TabNotice text={tabs.notice} />}
       <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"

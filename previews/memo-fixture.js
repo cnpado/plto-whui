@@ -34,6 +34,17 @@ let notes=[
   note("call2","한지우","마우스 색상 변경 문의입니다.",30,{source:"phone",auto:true}),
   note("linked","정다온","수령지 변경 요청을 접수했습니다.",110,{source:"phone",link:linked}),
 ]
+if(mode==="multi"){
+  const m=notes.find(n=>n.id==="detail").messages[0]
+  m.text="출고 전 요청하신 색상으로 교환 가능한지 확인 부탁드립니다. @김하늘 재고 확인 후 @박서윤 고객에게 안내해 주세요."
+  m.to=[me,"yun"]
+  m.seen=["yun"]
+}
+if(mode==="pinnedMention")notes.find(n=>n.id==="detail").important=stamp
+if(mode==="signals"){
+  notes.find(n=>n.id==="call").important=stamp
+  notes.find(n=>n.id==="auto").messages=[msg("jin","@김하늘 주문 접수를 확인해 주세요.",1,ago(19),[me])]
+}
 const logs=["주문","상품","주문","상품","주문","상품"].map((kind,i)=>{
   const order=orders[i%3],product=order.shop_sale_name
   return {kind,id:"log:"+(101+i),title:kind==="상품"?product:order.order_name,product,shop:order.shop_id,
@@ -45,11 +56,15 @@ logs.push(...logs.slice(0,2).map((l,i)=>({...l,id:"log:"+(201+i),time:ago(300),t
 if(["empty","loading","offline"].includes(mode)){notes=[];logs.length=0}
 export const loadLog=async()=>({items:logs,more:false})
 export const orderStatuses=async()=>new Map([["501","신규주문"],["502","배송중"],["503","배송완료"]])
-export const logActions=()=>undefined,changeErpMemo=async()=>{},changeLog=async()=>{}
+let flags=mode==="order"?[{...stamp,memo:"201",code:"uniq",target:String(orders[0].uniq)}]:[]
+export const logActions=()=>({toggle:true,edit:false,delete:false}),changeErpMemo=async()=>{}
+export async function changeLog(log,change){
+  if(change.type==="toggle")log.status=log.status==="완료"?"등록":"완료"
+}
 export const connectTeamServer=async()=>{
   if(mode==="loading") return new Promise(()=>{})
   if(mode==="offline") throw Error("사내 서버에 연결하지 못했습니다. 연결 상태를 확인하세요.")
-  return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags:[],importantActions:true,
+  return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags,privateNotes:mode!=="legacy",importantActions:true,
     consultation:true,consultationNotes:true,phoneAssigned:true,completionActions:true,messageActions:true,erpFlags:true}
 }
 export async function register(_session,_grid,n,o){
@@ -64,9 +79,14 @@ export async function request(_session,op,data={}){
   if(op==="phone.lines")return [{slot:"A",name:"가상 회선",available:false}]
   if(op==="sms.accounts")return [{id:"demo",label:"온라인팀"}]
   if(op.startsWith("sms.")||op.startsWith("phone."))throw Error("미리보기에서는 발신할 수 없습니다.")
-  if(op==="flag")return {flags:[]}
+  if(op==="flag"){
+    flags=flags.filter(f=>f.memo!==data.memo)
+    if(data.important)flags.push({...stamp,...data})
+    return {flags}
+  }
   let n=notes.find(n=>n.id===data.id)
-  if(op==="create"){
+  if(op==="create"||op==="createPrivate"){
+    if(op==="createPrivate")data.privateOwner=me
     n=note(String(Date.now()),data.name,data.text,0,{...data,id:String(Date.now()),version:1,important:data.important?stamp:undefined,messages:[msg(me,data.text,1,Date.now())]})
     notes.unshift(n)
   }

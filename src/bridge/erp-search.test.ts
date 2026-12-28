@@ -2,6 +2,48 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { ErpSearch } from "./erp-search"
 
+test("같은 시점에 머리말과 유형 탭이 읽는 검색 상태는 공유하고 다음 갱신에는 다시 읽는다", async () => {
+  const view = { querySelectorAll: () => [], getAttribute: () => "main.work" }
+  const lc = { querySelector: () => null, querySelectorAll: () => [] }
+  const form = { search_word: "기존" }
+  const search: ErpSearch = Object.assign(Object.create(ErpSearch.prototype), { view, lc, iso: { searchForm: form } })
+  const first = search.snapshot()
+  assert.equal(search.snapshot(), first)
+  await Promise.resolve()
+  form.search_word = "변경"
+  assert.equal(search.snapshot().form.search_word, "변경")
+})
+
+test("연속된 검색바 감시는 마지막 조건만 읽고 분리한 뒤에는 예약된 검사도 건너뛴다", async () => {
+  let watch = () => {}
+  let reads = 0
+  const iso = {
+    searchForm: { search_word: "" },
+    $watch(fn: () => void) { watch = fn; return () => {} },
+  }
+  const view = { querySelector: () => null, querySelectorAll: () => [] }
+  const lc = { querySelectorAll: () => { reads++; return [] } }
+  const search: ErpSearch = Reflect.construct(ErpSearch, [view, lc, iso, {}])
+  watch()
+  iso.searchForm.search_word = "상품"
+  watch()
+  watch()
+  await Promise.resolve()
+  assert.equal(reads, 1)
+  assert.equal(search.getVersion(), 1)
+  watch()
+  await Promise.resolve()
+  assert.equal(search.getVersion(), 1)
+  iso.searchForm.search_word = "상품명"
+  watch()
+  await Promise.resolve()
+  assert.equal(search.getVersion(), 2)
+  watch()
+  search.detach()
+  await Promise.resolve()
+  assert.equal(reads, 3)
+})
+
 function fixture(state = "main.online_product_list") {
   const form = { selectDate: "WEEK", search_key: "name", date_type: "wdate" }
   const items = [{ label: "전체", value: "any" }]

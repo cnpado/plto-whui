@@ -2,6 +2,7 @@ import { workTabKey } from "./erp-shell"
 import { dispatchOrders } from "./shipment-orders"
 export { dispatchOrders }
 import { ErpGrid, type ErpRow, type ErpSnapshot, type ErpMenuEntry } from "./erp-grid"
+import { bundleMates } from "./bundle-products"
 import { isDispatchOrder, stages } from "@/lib/dispatch-job"
 
 // 원본 표의 열·정렬·검색·서식을 그대로 쓰고 템플릿 결과의 페이지와 선택은 별도로 관리한다.
@@ -90,6 +91,15 @@ export class DispatchGrid extends ErpGrid {
   }
   seek(page: number) { this.page = page; this.schedule() }
   setPageSize(size: number) { this.size = size; this.seek(1) }
+  protected selectionRows() { return this.records }
+  // 묶음이 페이지 경계에서 갈라져도 일부만 처리되지 않도록 모든 페이지에서 찾는다.
+  bundleRows(row: ErpRow) { return bundleMates(this.records, row) }
+  toggleBundle(row: ErpRow) {
+    const targets = this.bundleRows(row)
+    const selected = !targets.every(r => r.isSelected)
+    targets.forEach(r => { r.isSelected = selected })
+    this.schedule()
+  }
   toggleRow(row: ErpRow) { row.isSelected = !row.isSelected; this.schedule() }
   selectRows(rows: ErpRow[]) { rows.forEach(r => { r.isSelected = true }); this.schedule() }
   selectOnly(row: ErpRow) { this.setAllSelected(false); this.selectRows([row]) }
@@ -120,13 +130,13 @@ export class DispatchGrid extends ErpGrid {
     this.lifetime.signal.throwIfAborted()
     if (!this.edits || this.edits.account!==workTabKey()) throw Error("로그인 계정이 변경되었습니다.")
     const rows = this.orderEntities()
-    const contact = ["to_addr1","to_addr2","to_tel","to_htel"]
+    const contact = ["to_name","to_zipcd","to_addr1","to_addr2","to_tel","to_htel"]
     for (const item of list) {
       const old = rows.get(String(item.uniq))
       if (!old || !old.bundle_no || !contact.some(k=>old[k]!==item[k])) continue
       if (this.verified?.some(r=>r.bundle===String(old.bundle_no) &&
         !contact.every(k=>old[k]===item[k] || r.entity[k]===item[k] || list.some(v=>String(v.uniq)===r.id && v[k]===item[k]))))
-        throw Error("같은 묶음의 주소와 연락처를 함께 수정해야 합니다. 전체에서 묶음을 확인하세요.")
+        throw Error("같은 묶음의 이름, 주소, 연락처를 함께 수정해야 합니다. 전체에서 묶음을 확인하세요.")
     }
     await super.saveOrderEdits(list)
   }

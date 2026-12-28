@@ -6,7 +6,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { EditStore, PAYLOAD_KEYS } from "./order-edit"
+import { applyEdit, editedText } from "../ui/CellEditor"
+import { EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
 import { saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
 
 type Entity = Record<string, unknown>
@@ -263,4 +264,41 @@ test("저장하는 사이에 같은 주문을 또 고쳤으면 그 초안은 지
 
   assert.equal(outcomesOf(report)[0].status, "saved")
   assert.equal(s.list()[0]?.changes.shop_opt_name, "저장 중에 고친 옵션")
+})
+
+test("검색한 우편번호와 주소를 같은 묶음 전체에 맞추고 함께 저장한다", async () => {
+  const bundle = { bundle_no: "B" }
+  const erp = fakeErp([order("1", { ...bundle, to_zipcd: "00001" }), order("2", { ...bundle, to_zipcd: "00009" })])
+  const s = store()
+  const rows = [erp.entity("1"), erp.entity("2")]
+  // 고친 주문의 우편번호는 그대로지만 묶음의 다른 주문은 다르다.
+  applyEdit(s, rows, rows[0], { to_zipcd: "00001", to_addr1: "새시 새구 5", to_addr2: "101호" })
+  assert.equal(editedText(s, rows[1], "to_addr1"), "[00001]새시 새구 5 101호")
+  await saveDrafts(s, erp.deps)
+  assert.deepEqual(erp.sent[0].map(r => [r.to_zipcd, r.to_addr1, r.to_addr2]), Array(2).fill(["00001", "새시 새구 5", "101호"]))
+  assert.equal(s.size, 0)
+})
+
+test("수령자명은 묶음 전체에, 배송메세지는 그 주문에만 저장한다", async () => {
+  const erp = fakeErp([order("1", { bundle_no: "B" }), order("2", { bundle_no: "B" })])
+  const s = store()
+  const rows = [erp.entity("1"), erp.entity("2")]
+  applyEdit(s, rows, rows[0], { to_name: "새 수령자" })
+  applyEdit(s, rows, rows[0], { ship_msg: "문 앞" })
+
+  await saveDrafts(s, erp.deps)
+
+  assert.deepEqual(["1", "2"].map((u) => erp.db.get(u)!.to_name), ["새 수령자", "새 수령자"])
+  assert.deepEqual(["1", "2"].map((u) => erp.db.get(u)!.ship_msg), ["문 앞", ""])
+  assert.equal(s.size, 0)
+})
+
+test("수령자명과 배송메세지의 입력 규칙은 플토와 같다", () => {
+  assert.equal(validate("to_name", "홍길동 (주)A-1"), null)
+  assert.equal(validate("to_name", ""), "수령자명은(는) 꼭 입력해야 합니다.")
+  assert.equal(validate("to_name", "이름|"), "이름에 쓸 수 없는 글자가 있습니다.")
+  assert.equal(validate("to_name", "가".repeat(30)), null)
+  assert.equal(validate("to_name", "가".repeat(31)), "60바이트까지 쓸 수 있습니다. (지금 62)")
+  assert.equal(validate("ship_msg", ""), null)
+  assert.equal(validate("ship_msg", "가".repeat(51)), "100바이트까지 쓸 수 있습니다. (지금 102)")
 })

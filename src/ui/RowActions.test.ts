@@ -17,7 +17,7 @@ function setup(bundles: unknown[], isOrderList = true) {
     templateButton: (row: ErpRow) => ({ disabled: false, click: () => opened.push(row) }),
   } as unknown as ErpGrid
   const detail = () => rowActions(grid, rows.at(-1)!, !isOrderList, snapshot()).detail!
-  return { rows, opened, detail }
+  return { rows, opened, detail, grid, snapshot }
 }
 
 test("한 묶음에서 우클릭한 주문만 열고 선택은 유지한다", () => {
@@ -49,4 +49,32 @@ test("메뉴를 연 뒤 다른 묶음이 선택되면 숨겨진 행도 실행 �
   action.click(new Event("click"))
   assert.deepEqual(opened, [])
   assert.equal(detail().disabled, true)
+})
+
+test("마스터상품과 하위 상품이 함께 선택되면 어느 행에서든 마스터상품을 연다", () => {
+  const { rows, opened, grid, snapshot } = setup([1, 1, 1, 1], false)
+  rows.forEach((r, i) => { r.entity = { sale_no: i < 3 ? 7 : 8, shop_cd: i === 1 ? "Z000" : "A" } })
+  rows[3].isSelected = false
+  const detail = (i: number) => rowActions(grid, rows[i], true, snapshot()).detail!
+  for (const i of [0, 1]) {
+    const action = detail(i)
+    assert.equal(action.disabled, false)
+    assert.equal(action.label, "마스터상품 상세")
+    action.click(new Event("click"))
+  }
+  assert.deepEqual(opened, [rows[1], rows[1]])
+  assert.deepEqual(rows.map(r => r.isSelected), [true, true, true, false])
+  // 메뉴를 연 뒤 다른 상품이 섞이면 열지 않는다.
+  const stale = detail(1)
+  rows[3].isSelected = true
+  stale.click(new Event("click"))
+  assert.equal(opened.length, 2)
+  assert.equal(detail(1).disabled, true)
+  // 마스터상품 없이 하위 상품만 여럿이면 막는다.
+  rows[1].isSelected = rows[3].isSelected = false
+  assert.equal(detail(0).disabled, true)
+  // 하위 상품 하나만 고르면 그 상품을 연다.
+  rows[2].isSelected = false
+  detail(0).click(new Event("click"))
+  assert.equal(opened.at(-1), rows[0])
 })

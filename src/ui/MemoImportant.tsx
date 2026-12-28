@@ -2,6 +2,7 @@ import { useState, type ReactElement, type ReactNode } from "react"
 import { AtSign, Check, Pin, PinOff } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { confirmFocus } from "./confirm-focus"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
@@ -18,17 +19,17 @@ const BADGE: Record<MemoLevel, string> = {
  * 메모 상태 점. 메모 창, 주문 상세, 주문·상품 표, 메모 버튼이 모두 이것만 쓴다.
  * 고정은 빨강, 진행 중은 주황, 태그는 속이 빈 주황 고리(점과 같은 크기), 완료·확인함은 회색이다.
  */
-export function MemoDot({ level, size = "sm", label, className }: { level: MemoLevel; size?: "sm" | "md"; label?: string; className?: string }) {
-  const text = label ?? MEMO_LEVEL_LABEL[level]
+export function MemoDot({ level, size = "sm", label, className }: { level: MemoLevel | "pinnedMention"; size?: "sm" | "md"; label?: string; className?: string }) {
+  const text = label ?? (level === "pinnedMention" ? "고정 메모와 미확인 멘션 있음" : MEMO_LEVEL_LABEL[level])
   return <span role="img" aria-label={text} title={text}
     className={cn("shrink-0 rounded-full", size === "md" ? "size-3" : "size-2",
-      level === "mention" ? (size === "md" ? "border-[3px]" : "border-2") + " border-memo-open" : DOT[level], className)}/>
+      level === "pinnedMention" ? "border-2 border-danger" : level === "mention" ? (size === "md" ? "border-[3px]" : "border-2") + " border-memo-open" : DOT[level], className)}/>
 }
 
 /** 상태 글자 배지. 색은 점과 같은 단계를 따른다. */
-export function MemoBadge({ level, children, className }: { level: MemoLevel; children: ReactNode; className?: string }) {
+export function MemoBadge({ level, children, className, tag=false }: { level: MemoLevel; children: ReactNode; className?: string; tag?:boolean }) {
   return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[level], className)}>
-    {level === "mention" && <AtSign className="size-3"/>}{children}
+    {(tag || level === "mention") && <AtSign className="size-3"/>}{children}
   </Badge>
 }
 
@@ -53,14 +54,15 @@ export function ConfirmComplete({ important, busy, onConfirm, children }: {
   if (!important) return <span className="contents" onClickCapture={e => { e.stopPropagation(); onConfirm() }}>{children}</span>
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>{children}</PopoverTrigger>
-    <PopoverContent align="end" className="w-72 space-y-3 text-body" onKeyDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+    <PopoverContent align="end" className="w-72 space-y-3 text-body" onOpenAutoFocus={e => e.preventDefault()}
+      onKeyDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
       <div className="space-y-1">
         <strong className="block">중요 메모를 완료할까요?</strong>
         <p className="text-muted-foreground">작업을 모두 마친 경우에만 누르세요. 완료하면 모든 직원에게 완료로 표시되고 상단 고정이 해제됩니다.</p>
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>취소</Button>
-        <Button size="sm" disabled={busy} onClick={() => { setOpen(false); onConfirm() }}><Check/>작업 완료</Button>
+        <Button {...confirmFocus} size="sm" disabled={busy} onClick={() => { setOpen(false); onConfirm() }}><Check/>작업 완료</Button>
       </div>
     </PopoverContent>
   </Popover>

@@ -10,11 +10,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
-import { Check, Copy, ImageOff, Loader2, Lock, MessageSquareText, Pencil, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
+import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
 import { MemoActions } from "./MemoActions"
+import { CopyButton } from "./CopyButton"
 
 import { StatusBadge } from "./StatusBadge"
-import {PhoneLink} from "./ContactActions"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
@@ -26,8 +26,10 @@ import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
 import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
-import { COLUMN_EDITS, editBlockReason, type EditStore } from "@/bridge/order-edit"
-import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
+import { confirmFocus } from "./confirm-focus"
+import { COLUMN_EDITS, type EditStore } from "@/bridge/order-edit"
+import { CellEditor, applyEdit, makeEditRequest, type EditRequest } from "./CellEditor"
+import { SumRow, type EditCtx } from "./EditRow"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 import { nickOf, parseNick } from "@/lib/corp"
@@ -45,32 +47,6 @@ function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
   return s === "" || s === "-" || /^0+(\.0+)?$/.test(s.replace(/,/g, ""))
 }
 
-function CopyButton({ text }: { text: string }) {
-  const [done, setDone] = useState(false)
-  return (
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      className="size-5 shrink-0 text-subtle-foreground hover:text-foreground"
-      title="복사"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setDone(true)
-          window.setTimeout(() => setDone(false), 1200)
-        })
-      }}
-    >
-      {done ? <Check className="text-success-fg" /> : <Copy />}
-    </Button>
-  )
-}
-
-interface EditCtx {
-  store: EditStore
-  unsupported: string | null
-  open: (row: ErpRow, keys: string, el: Element) => void
-}
-
 const txt = (v: unknown) => (v == null ? "" : String(v)).trim()
 /** ERP가 사진 없는 상품에 넣는 그림(회색 X). 이 그림이거나 사진을 못 불러오면 아이콘 자리표시를 그린다. */
 const NO_IMAGE = /no[-_]?image|noimg/i
@@ -86,79 +62,6 @@ export function ProductImage({ src }: { src: string }) {
     )
   }
   return <img src={src} alt="" className="size-12 shrink-0 rounded-md bg-muted object-cover" onError={() => setFailed(true)} />
-}
-
-/**
- * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
- * 비어 있으면 숨긴다(고칠 수 있는 값은 채워 넣을 수 있게 「-」로 남긴다).
- */
-export function SumRow({
-  label,
-  value,
-  copy,
-  edit,
-  after,
-  strong,
-}: {
-  label?: string
-  value: ReactNode
-  copy?: string
-  edit?: { ctx: EditCtx; row: ErpRow; colKey: string }
-  after?: ReactNode
-  strong?: boolean
-}) {
-  const keys = edit ? COLUMN_EDITS[edit.colKey] : undefined
-  const dirty = !!keys && keys.some((k) => edit!.ctx.store.changed(String(edit!.row.entity.uniq), k))
-  const empty = value === "" || value == null
-  if (empty && !keys) return null
-  const block = keys ? (edit!.ctx.unsupported ?? editBlockReason(edit!.row.entity)) : null
-  return (
-    <div
-      className={cn(
-        "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-1",
-        label ? "grid-cols-[88px_1fr] @max-[236px]/summary:grid-cols-1" : "grid-cols-1",
-        keys && !block && "hover:bg-field focus-within:bg-field",
-        dirty && "bg-edited hover:bg-edited focus-within:bg-edited",
-      )}
-      onDoubleClick={(e) => keys && !block && edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget)}
-    >
-      {label && <dt className="text-label leading-5 text-muted-foreground">{label}</dt>}
-      <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
-        <span className={cn("min-w-0 flex-1", strong && "font-medium")}>
-          {dirty ? (
-            <span
-              className="text-edited-foreground"
-              title={`원래: ${keys!.map((k) => edit!.ctx.store.original(edit!.row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}
-            >
-              {editedText(edit!.ctx.store, edit!.row.entity, edit!.colKey) || "(비어 있음)"}
-            </span>
-          ) : empty ? (
-            <span className="text-subtle-foreground">-</span>
-          ) : (
-            typeof value==="string" && label && /^(주문자|수령자) (휴대폰|전화)$/.test(label)?<PhoneLink value={value}/>:value
-          )}
-        </span>
-        {after}
-        {copy && <CopyButton text={copy} />}
-        {keys &&
-          (block ? (
-            <span className="invisible inline-flex size-5 shrink-0 items-center justify-center text-subtle-foreground group-hover/field:visible" title={block}>
-              <Lock className="size-4" />
-            </span>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="size-5 shrink-0 text-subtle-foreground opacity-0 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100"
-              title="고치기 (더블클릭)"
-              onClick={(e) => edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget.closest(".group\\/field")!)}
-            >
-              <Pencil />
-            </Button>
-          ))}
-      </dd>
-    </div>
-  )
 }
 
 /** ERP 요약 탭의 상품 한 건: 이미지·상품명과 상품별 값. */
@@ -246,11 +149,11 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
       <SumRow label="주문자명" value={txt(e.order_name)} />
       <SumRow label="주문자 휴대폰" value={txt(e.order_htel)} />
       {txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
-      <SumRow label="수령자명" value={txt(e.to_name)} />
+      <SumRow label="수령자명" value={txt(e.to_name)} edit={{ ctx, row, colKey: "to_name" }} />
       <SumRow label="수령자 휴대폰" value={txt(e.to_htel)} edit={{ ctx, row, colKey: "to_htel" }} />
       {txt(e.to_tel) && txt(e.to_tel)!==txt(e.to_htel) && <SumRow label="수령자 전화" value={txt(e.to_tel)} edit={{ctx,row,colKey:"to_tel"}}/>}
       <SumRow label="주소" value={addr} edit={{ ctx, row, colKey: "to_addr1" }} />
-      <SumRow label="배송메세지" value={txt(e.ship_msg)} />
+      <SumRow label="배송메세지" value={txt(e.ship_msg)} edit={{ ctx, row, colKey: "ship_msg" }} />
       {grid.canSeePrice() && <SumRow label="주문금액" value={price} />}
       <SumRow label="배송방법" value={emphasized("ship_method", e, settings) ? <Emphasis>{txt(e.ship_method)}</Emphasis> : txt(e.ship_method)} />
       <SumRow label="택배사" value={txt(e.carr_name)} />
@@ -510,7 +413,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
               const current = action?.memo.no === m.no ? action.change : undefined
               const disabled = !!action || pending || posting
               return (
-                <li key={m.no} className={cn("group/memo py-3", pinned && "-mx-4 bg-danger-bg px-4")} onKeyDown={e=>{
+                <li key={m.no} className={cn("group/memo py-3", pinned && "memo-pinned -mx-4 bg-danger-bg px-4")} onKeyDown={e=>{
                   if (!current || e.nativeEvent.isComposing) return
                   e.stopPropagation()
                   if (e.key === "Escape") {e.preventDefault(); cancel()}
@@ -550,7 +453,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                   {current && <div className="mt-2 flex items-center justify-end gap-1">
                     {current.type === "delete" && <span className="mr-auto text-label">이 메모를 삭제할까요?</span>}
                     <Button size="xs" variant="ghost" disabled={pending} onClick={cancel}>취소</Button>
-                    <Button size="xs" variant={current.type === "delete" ? "destructive" : "default"}
+                    <Button {...(current.type === "delete" && confirmFocus)} size="xs" variant={current.type === "delete" ? "destructive" : "default"}
                       disabled={pending || (current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content)))}
                       onClick={()=>void submit(m,current)}>{current.type === "delete" ? "삭제" : "저장"}</Button>
                   </div>}
@@ -614,6 +517,9 @@ function detailMode() {
   return window.innerHeight < 650 ? "tabs" : window.innerHeight < 800 ? "compact" : "normal"
 }
 
+const emptyVersion = () => 0
+const noSubscription = () => () => {}
+
 export function DetailPanel({
   section,
   onSection,
@@ -632,24 +538,26 @@ export function DetailPanel({
   /** 패널 접기(작업 영역의 Resizable 칸을 접는다) */
   onCollapse: () => void
 }) {
-  useSyncExternalStore(store.subscribe, store.getVersion)
+  const hasOrder = uniq !== null || !!fallback
+  useSyncExternalStore(hasOrder ? store.subscribe : noSubscription, hasOrder ? store.getVersion : emptyVersion)
   const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
   const editCtx: EditCtx = {
     store,
-    unsupported: grid.orderEditUnsupported(),
+    unsupported: hasOrder ? grid.orderEditUnsupported() : null,
     open: (r, key, el) => {
       const keys = COLUMN_EDITS[key]
       if (!keys) return
       setEditing({ req: makeEditRequest(store, grid.snapshot().rows.map((x) => x.entity), r.entity, keys, el), row: r })
     },
   }
-  // ERP digest마다 다시 그려 최신 행 값을 보인다.
-  useSyncExternalStore(grid.subscribe, grid.getVersion)
+  // 주문을 처음 누르기 전에는 빈 패널에서 표 전체를 다시 읽지 않는다.
+  useSyncExternalStore(hasOrder ? grid.subscribe : noSubscription, hasOrder ? grid.getVersion : emptyVersion)
   const mode = useSyncExternalStore(observeHeight, detailMode)
   const tabs = mode === "tabs"
   const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
-  const rows = grid.snapshot().rows
+  const rows = hasOrder ? grid.snapshot().rows : []
+  const { badgeImgOn } = useTableSettings()
   const fresh = uniq != null ? rows.find((r) => String(r.entity.uniq) === uniq) : undefined
   const row = fresh ?? fallback
   // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
@@ -693,7 +601,7 @@ export function DetailPanel({
                 {BADGES.map((k) =>
                   isEmpty(grid, row, k) ? null : (
                     <span key={k} className={cn("inline-flex min-w-0 items-center gap-1 text-label", k === "ship_unable_reason" && "text-muted-foreground [overflow-wrap:anywhere]")} title={grid.fieldColumn(k).title}>
-                      <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} />
+                      <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} badgeImgOn={badgeImgOn} />
                     </span>
                   ),
                 )}
@@ -720,6 +628,7 @@ export function DetailPanel({
       {editing && (
         <CellEditor
           req={editing.req}
+          searchAddress={(keyword, page) => grid.searchAddress(keyword, page)}
           onCancel={() => setEditing(null)}
           onApply={(values) => {
             applyEdit(store, grid.snapshot().rows.map((x) => x.entity), editing.row.entity, values)

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { X } from "lucide-react"
@@ -6,6 +6,7 @@ import { topDialog, watchOutside } from "./dialog-dismiss"
 import { trackEdits } from "./dialog-edits"
 import { productControls } from "./product-controls"
 import { Button } from "@/components/ui/button"
+import { LeaveDialog } from "@/ui/LeaveDialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
 import { PortalContainerContext } from "@/lib/portal"
@@ -95,9 +96,9 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
       onValueChange={label => {
         const tab = tabs.find(t => t.label === label)
         if (!tab || tab.blocked || !tab.a.isConnected) return
-        // 긴 기본정보 양식에서 다른 탭으로 이동하면 그 탭의 첫 항목부터 보여 준다.
+        // 긴 양식에서 다른 탭으로 이동하면 그 탭의 첫 항목부터 보여 준다.
         const body = nav.closest<HTMLElement>(".modal-body")
-        if (body && panel.querySelector(".prodform_add")) body.scrollTop = 0
+        if (body) body.scrollTop = 0
         if (target && (label === "메모" || label === "로그")) {
           setActivity(label)
           setVisited(true)
@@ -125,28 +126,6 @@ function Close({ close }: Pick<Parts, "close">) {
       event.stopPropagation()
       runOriginal(close)
     }}><X/></Button>
-}
-
-/** 저장하지 않은 내용이 있을 때 창 바깥을 누르면 묻는다. */
-function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
-  // Esc가 뒤의 상세 창까지 닫지 않도록 키 입력을 여기서 멈춘다.
-  return <dialog ref={dialog} role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-body"
-    onCancel={event => { event.preventDefault(); onStay() }} onClick={event => event.stopPropagation()}
-    onKeyDown={event => event.stopPropagation()}
-    className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg bg-background p-6 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
-    <h2 id="leave-title" className="text-title font-semibold">저장하지 않고 닫을까요?</h2>
-    <p id="leave-body" className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p>
-    <div className="mt-5 flex justify-end gap-2">
-      <Button autoFocus variant="outline" onClick={onStay}>계속 수정</Button>
-      <Button variant="destructive" onClick={onLeave}>저장하지 않고 닫기</Button>
-    </div>
-  </dialog>
 }
 
 const edits = new WeakMap<Element, () => boolean>()

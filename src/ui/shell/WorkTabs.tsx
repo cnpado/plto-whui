@@ -5,6 +5,9 @@ import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
+import { orderNavigation } from "@/bridge/order-navigation"
+import { tabMessages } from "./TabNotice"
+import { screenTiming } from "@/lib/diag"
 import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -23,10 +26,10 @@ export function useTabs(key: string | null, state: string, close: () => void) {
   const [prefs, setPrefs] = useState(() => read(key))
   const [notice, notify] = useState("")
   const timer = useRef<number | undefined>(undefined)
-  function message(text: string) {
+  function message(text: string, duration = 1600) {
     window.clearTimeout(timer.current)
     notify(text)
-    timer.current = window.setTimeout(() => notify(""), 1600)
+    timer.current = window.setTimeout(() => notify(""), duration)
   }
   useEffect(() => {
     function sync(e: StorageEvent) {
@@ -34,6 +37,7 @@ export function useTabs(key: string | null, state: string, close: () => void) {
     }
     window.addEventListener("storage", sync)
     return () => {
+      orderNavigation.cancel()
       window.removeEventListener("storage", sync)
       window.clearTimeout(timer.current)
     }
@@ -48,7 +52,7 @@ export function useTabs(key: string | null, state: string, close: () => void) {
     try {
       if (key) return localStorage.setItem(key, JSON.stringify(next))
     } catch { /* 저장이 막혀 있어도 현재 화면에서는 사용 가능 */ }
-    message("업무 탭 설정을 현재 화면에서만 유지합니다")
+    message(tabMessages.session)
   }
   function toggle(id: string) {
     const pins = prefs.pins.includes(id) ? prefs.pins.filter(p => p !== id) : [...prefs.pins, id]
@@ -59,8 +63,14 @@ export function useTabs(key: string | null, state: string, close: () => void) {
   useEffect(() => { closed.current.delete(state) }, [state])
   function visit(item: MenuItem) {
     close()
-    if (item.state && item.state === state) message("현재 " + item.label + " 화면입니다")
-    else go(item, !!item.state && closed.current.has(item.state))
+    if (item.state && item.state === state) {
+      orderNavigation.cancel()
+      message(tabMessages.current(item.label))
+    } else {
+      orderNavigation.select(item.state, () => message(tabMessages.failed, 4000))
+      if (item.state) screenTiming.click(item.state)
+      go(item, !!item.state && closed.current.has(item.state))
+    }
   }
   return { ...prefs, notice, visit, toggle,
     markClosed: (id: string) => closed.current.add(id),

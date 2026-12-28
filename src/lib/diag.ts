@@ -4,6 +4,8 @@
  * 개발자 도구 콘솔에서 __whuiLog()로 꺼내 본다. 주문·고객 정보는 남기지 않는다(화면 이름·상태만).
  * 같은 탭 sessionStorage에 최근 300줄만 둔다(새로고침해도 남고, 탭을 닫으면 사라진다).
  */
+import { ScreenTiming } from "./screen-timing"
+export const screenTiming = new ScreenTiming(diag)
 const KEY = "whui:diag"
 const MAX = 300
 

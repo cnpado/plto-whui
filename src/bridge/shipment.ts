@@ -1,15 +1,15 @@
 import { currentState, injector, workTabKey } from "./erp-shell"
-import { prepareOrders, uploadBytes } from "@/lib/shipment-xlsx"
+import { deliveryRows, prepareOrders, uploadBytes, type CjTemplate } from "@/lib/shipment-xlsx"
 import { bundleQuery, dispatchOrders } from "./shipment-orders"
 import { logenQuantities } from "@/lib/logen-quantity"
-import type { Bundle, Carrier } from "@/lib/shipment"
+import type { Bundle, Carrier, Label } from "@/lib/shipment"
 
 // 배송관리만 출고 후 작업이다. 통합 출고와 일반 송장 등록은 출고관리 기준으로 접수한다.
 export function shipmentType(screen = currentState().name): "delivery" | "unstoring" {
   return screen === "main.order_shipment_delivery_list" ? "delivery" : "unstoring"
 }
 
-export type OrderBatch = { name: string; groups: Bundle[]; count: number; account: string; carrier: Carrier; created: number; type: ReturnType<typeof shipmentType> }
+export type OrderBatch = { name: string; groups: Bundle[]; count: number; account: string; carrier: Carrier; created: number; type: ReturnType<typeof shipmentType>; cj?:CjTemplate }
 type Callback = (state: string, result: {url?: {result?: string}}) => unknown
 type Download = (url: string, params: Record<string, unknown>, done: Callback) => unknown
 
@@ -98,7 +98,7 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
           }
           if (account !== workTabKey()) return
           downloadFile(data.bytes, file.name)
-          if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type }
+          if (file.carrier) batch = { name: file.name, groups: data.groups, count: data.count, account, carrier:file.carrier, created:data.created, type, cj:data.cj }
         } catch {
           const fallback = done(state, result)
           if (!manual) open(undefined, "엑셀을 가공하지 못해 원본 다운로드를 요청했습니다. 주문 원본 파일을 직접 선택할 수 있습니다.")
@@ -114,18 +114,52 @@ export function installShipments(open: (batch?: OrderBatch, warning?: string, ma
   }, true)
 }
 
-export async function submitShipment(batch: OrderBatch, pairs: [string, string][]) {
+// 대기만 끝낸다. 플토에서 작업이 계속될 수 있으므로 실패로 단정하거나 재접수하지 않는다.
+export async function waitForReceipt(start:()=>PromiseLike<unknown>, timeout=30000) {
+  let timer:ReturnType<typeof setTimeout> | undefined
+  try {
+    const response = start()
+    if (typeof response?.then !== "function") return false
+    return await Promise.race([
+      Promise.resolve(response).then(error=>error === undefined),
+      new Promise<boolean>(resolve=>{ timer=setTimeout(()=>resolve(false),timeout) }),
+    ])
+  } catch { return false }
+  finally { clearTimeout(timer) }
+}
+
+type ShipmentOrder = {bundle:string; entity:Record<string,unknown>}
+
+export function reflectedCount(expected:Map<string,string>, carrier:Carrier, orders:ShipmentOrder[]) {
+  const seen = new Set<string>(), mismatch = new Set<string>()
+  for (const {bundle,entity} of orders) {
+    if (!expected.has(bundle)) continue
+    seen.add(bundle)
+    if (Number(entity.carr_no) !== (carrier==="로젠택배"?7:4) ||
+        String(entity.invoice_no ?? "").replace(/[\s-]/g,"") !== expected.get(bundle))
+      mismatch.add(bundle)
+  }
+  return seen.size - mismatch.size
+}
+
+export async function checkShipment(batch:OrderBatch, pairs:[string,string][], rows:Label[]) {
+  const expected = new Map(deliveryRows(pairs,batch.carrier,{groups:batch.groups,rows}).map(([no,,id])=>[id,no]))
+  const orders = await dispatchOrders(batch.account,bundleQuery([...expected.keys()]),AbortSignal.timeout(30000))
+  return reflectedCount(expected,batch.carrier,orders)
+}
+
+export async function submitShipment(batch: OrderBatch, pairs: [string, string][], rows:Label[]) {
   const erp = injector()
   if (!erp || batch.account !== workTabKey()) throw Error("로그인 계정이 바뀌었습니다. 주문을 다시 내려받으세요.")
   if (pairs.some(([id]) => !batch.groups.some(g => g.id === id && !g.locked)))
     throw Error("등록할 수 없는 묶음번호가 있습니다.")
   if (!erp.get("commonSVC").checkPermission("shipping.roles.excelOrder", erp.get("userInfo").permission))
     throw Error("배송정보 엑셀 작업 권한이 없습니다.")
-  const file = new File([new Uint8Array(uploadBytes(pairs, batch.carrier))], batch.carrier + "_배송정보.xlsx",
+  const file = new File([new Uint8Array(uploadBytes(pairs, batch.carrier, {groups:batch.groups,rows}))], batch.carrier + "_배송정보.xlsx",
     { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
-  const error = await erp.get("workSVC").addExcelWork("UploadDeliveryInfoExcel", {
+  const work = erp.get("workSVC")
+  return waitForReceipt(()=>work.addExcelWork("UploadDeliveryInfoExcel", {
     default_carr_no: batch.carrier === "로젠택배" ? 7 : 4, field: { bundle_no: "묶음번호", invoice_no: "운송장번호", carr_no: "택배사" },
     type: batch.type, overwrite: false, is_global: false, headerRow: 1,
-  }, file)
-  if (error !== undefined) throw Error("접수 여부를 작업 관리에서 확인하세요. 자동으로 재시도하지 않습니다.")
+  }, file))
 }

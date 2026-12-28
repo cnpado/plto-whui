@@ -108,6 +108,12 @@ export const MEMO_LEVEL_LABEL: Record<MemoLevel, string> = {
   pinned: "중요 · 완료 전까지 고정", mention: "나에게 확인 요청", open: "진행 중", done: "완료 또는 확인함",
 }
 
+export function tabSignal(hasPin:boolean, hasRequest:boolean, hasOpen:boolean) {
+  if (hasPin) return hasRequest ? "pinnedMention" : "pinned"
+  if (hasRequest) return "mention"
+  return hasOpen ? "open" : undefined
+}
+
 /** 공동 메모. 나를 태그한 메모를 확인했으면 완료와 같이 회색으로 둔다. */
 export function noteLevel(n: Note, me = ""): MemoLevel {
   if (n.important && !n.completed) return "pinned"

@@ -2,12 +2,14 @@ import {PhoneLink} from "./ContactActions"
 import { Fragment, useState } from "react"
 import { ChevronDown, ChevronUp, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { tableHeadClass } from "./DataTable"
 import { StatusBadge } from "./StatusBadge"
 import { cn } from "@/lib/utils"
 import type { Parcel } from "@/lib/split-shipment"
-import { candidateScore, type Bundle, type Label, type Recipient, type Round } from "@/lib/shipment"
+import { candidateScore, reviewOrders, type Bundle, type Label, type Recipient, type Round } from "@/lib/shipment"
 
 function contains(r: Recipient, query: string, id?: string) {
   return [r.name, r.phone, r.address, r.product, r.shop, id].some(value =>
@@ -54,7 +56,7 @@ function Candidates({ pending, row, choose, busy, packages }: {
       {matches.map(({g})=><div key={g.id} className="flex items-center gap-4 px-3 py-2 hover:bg-row-hover focus-within:bg-row-hover">
         <div className="min-w-0 flex-1 break-words">
           <p><strong>{g.name}</strong>　{g.phone}　<span className="text-muted-foreground">{g.shop} · {g.id}</span></p>
-          <p>{g.address}</p><p>{g.product}</p>
+          <p>{g.address}</p><p>{g.product}{g.cjItem && " · 주문 "+g.cjItem.count+"개"}</p>
           {g.addOn && <p>추가구매옵션 · {g.addOn}</p>}
         </div>
         <Button size="sm" variant="outline" disabled={busy} onClick={()=>choose(g.id)}>{packages.has(g.id) ? "분할 포장으로 추가" : "이 주문 연결"}</Button>
@@ -63,18 +65,71 @@ function Candidates({ pending, row, choose, busy, packages }: {
   </div>
 }
 
+export function CjReprint({count,download,ready=false}:{
+  count:number; download:()=>void; ready?:boolean
+}) {
+  return <Alert className="text-left">
+    <AlertTitle>별도 발송 · {count}개 묶음</AlertTitle>
+    <AlertDescription className="space-y-3">
+      <p>{ready ? "이 엑셀을 CJ에 올려 새 송장을 출력한 뒤, 아래에 새 파일접수 상세내역을 넣으세요." :
+        "이번에 접수하지 않은 묶음만 담은 CJ 양식을 내려받아 새 송장을 출력하세요."}</p>
+      <Button variant={ready ? "outline" : "default"} onClick={e=>{if(e.nativeEvent.isTrusted) download()}}>
+        {ready ? "CJ 양식 다시 다운로드" : "CJ 추가 출력용 엑셀 다운로드"}
+      </Button>
+    </AlertDescription>
+  </Alert>
+}
+
+function PackChoice({row,pack,busy,approve}:{
+  row:Label; pack:Bundle[]; busy:boolean; approve:(ids:string[])=>void
+}) {
+  const [draft,setDraft] = useState<string[]>([])
+  const selected = row.approved ?? draft
+  const remaining = pack.length-selected.length
+  return <fieldset className="min-w-0 space-y-2">
+    <legend className="font-semibold">이 송장번호를 어느 묶음에 등록할까요?</legend>
+    <p>플토 묶음은 {pack.length}개인데 CJ 송장은 한 장입니다. 함께 발송하는 묶음만 선택하세요.</p>
+    {!row.approved && <label className="flex items-center gap-2">
+      <Checkbox disabled={busy} checked={!remaining ? true : selected.length ? "indeterminate" : false}
+        onCheckedChange={checked=>setDraft(checked===true ? pack.map(g=>g.id) : [])}/>
+      모두 같은 송장으로 발송
+    </label>}
+    <div className="face-card divide-y divide-table-line rounded-lg bg-card">
+      {pack.map(g=><label key={g.id} className="flex items-center gap-3 px-3 py-2">
+        <Checkbox disabled={busy || !!row.approved} checked={selected.includes(g.id)}
+          onCheckedChange={checked=>setDraft(checked===true ? [...draft,g.id] : draft.filter(id=>id!==g.id))}/>
+        <span className="tabular-nums">{g.id}</span>
+        <span className="min-w-0 flex-1 break-words">{g.shop} {g.product}</span>
+        <b>{g.cjItem?.count}개</b>
+        <span className={cn("w-20 text-right",selected.includes(g.id) ? "text-success-fg" : "text-muted-foreground")}>
+          {selected.includes(g.id) ? "이번 송장" : selected.length ? "추가 출력" : "미선택"}
+        </span>
+      </label>)}
+    </div>
+    <div className="flex items-center justify-between gap-3">
+      <span>{!selected.length ? "한 묶음만 선택하면 나머지는 별도 발송합니다." : remaining ?
+        "선택한 "+selected.length+"개 묶음만 접수하고 나머지 "+remaining+"개는 새 송장을 출력합니다. 기존 송장의 표기 수량을 확인하세요." :
+        "전체 "+pack.length+"개 묶음에 같은 송장번호를 등록합니다."}</span>
+      {row.approved ? <Button size="sm" variant="outline" disabled={busy} onClick={()=>approve([])}>선택 변경</Button> :
+        <Button size="sm" disabled={busy || !selected.length} onClick={e=>{if(e.nativeEvent.isTrusted) approve(selected)}}>
+          {selected.length ? selected.length+"개 묶음 승인" : "선택 승인"}
+        </Button>}
+    </div>
+  </fieldset>
+}
+
 type View = "linked" | "review" | "pending"
 
-export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, reset, packages, choosePrimary }: {
+export function ShipmentReview({ rows, pending, byId, packs, candidates, available, ids, round, busy, change, reset, packages, choosePrimary, undecided, reprint }: ReturnType<typeof reviewOrders> & {
   packages:Map<string,Parcel>; choosePrimary:(id:string,n:string)=>void
-  rows:Label[]; pending:Bundle[]; byId:Map<string,Bundle>; ids:string[]; round?:Round
-  busy:boolean; change:(index:number,id:string)=>void; reset:()=>void
+  rows:Label[]; ids:string[]; round?:Round
+  busy:boolean; change:(index:number,id:string,approved?:string[])=>void; reset:()=>void
 }) {
   const linked = ids.filter(Boolean).length
   const review = rows.length - linked
   const [view,setView] = useState<View>(review ? "review" : "linked")
   const [query,setQuery] = useState("")
-  const [expanded,setExpanded] = useState<number>()
+  const [expanded,setExpanded] = useState<number|undefined>(()=>rows.findIndex(r=>packs.has(r.tracking)))
   const orders = view === "pending"
   const tabs = [["linked","연결됨",linked],["review","확인 필요",review],["pending","미연결 주문",pending.length]] as const
   function switchView(key: View) {
@@ -82,17 +137,22 @@ export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, 
     setQuery("")
     setExpanded(undefined)
   }
-  function assign(i:number,id:string) {
-    change(i,id)
+  function assign(i:number,id:string,approved?:string[]) {
+    change(i,id,approved)
     switchView(id && review === 1 ? "linked" : "review")
     if (!id) setExpanded(i)
+    else if (approved) setExpanded(rows.findIndex((r,j)=>j!==i && !ids[j] && packs.has(r.tracking)))
   }
-  const filtered = rows.map((row,i)=>({row,i,group:byId.get(ids[i])})).filter(({row,i,group})=>
-    !!group === (view==="linked") && (contains(row,query,row.tracking) || (group && contains(group,query,ids[i]))))
+  const filtered = rows.map((row,i)=>({row,i,group:byId.get(ids[i]),pack:packs.get(row.tracking)})).filter(({row,i,group,pack})=>
+    !!group === (view==="linked") && (contains(row,query,row.tracking) || (group && contains(group,query,ids[i])) ||
+      pack?.some(g=>contains(g,query,g.id))))
   const remaining = pending.filter(g=>contains(g,query,g.id))
   return <div className="flex min-h-0 flex-col">
     <div className="face-panel mx-5 flex flex-wrap items-center gap-2 rounded-lg bg-background p-3">
       <strong>{round ? round.number + "차" : "결과 파일"} 송장 {rows.length}건</strong>
+      {!!packs.size && <span className={undecided ? "text-warning-fg" : "text-info-fg"}>
+        {undecided ? "배송 방식 승인 필요 "+undecided+"건" : "배송 방식 승인 완료 · 추가 출력 "+reprint.length+"묶음"}
+      </span>}
       {round && <span className="text-muted-foreground tabular-nums">{round.time} 출력</span>}
       {round && <span className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={round.file}>{round.file}</span>}
       <Button variant="outline" size="sm" disabled={busy} className="ml-auto" onClick={reset}>{round ? "차수 변경" : "결과 파일 변경"}</Button>
@@ -125,8 +185,8 @@ export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, 
         <tbody className="[&>tr:not(:last-child,[data-expanded])>td]:border-b [&_td]:border-table-line">
           {orders ? remaining.map(g=><tr key={g.id} className="hover:bg-row-hover">
             <td className="px-3 tabular-nums">{g.id}</td><RecipientCells item={g}/>
-            <td className="px-3 text-right text-muted-foreground">송장 없음</td>
-          </tr>) : filtered.map(({row,i,group})=>{
+            <td className="px-3 text-right text-muted-foreground">{reprint.includes(g) ? "추가 출력" : "송장 없음"}</td>
+          </tr>) : filtered.map(({row,i,group,pack})=>{
             const open = expanded===i
             const parcel = packages.get(ids[i])
             const split = !!parcel?.extras.length
@@ -137,7 +197,8 @@ export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, 
                   <strong className="tabular-nums">{row.tracking || "번호 없음"}</strong>
                   <div className="text-label">
                     <StatusBadge tone={group && !row.problem ? "success" : "warning"}>
-                      {row.problem || (split ? primary ? "대표 송장" : "추가 송장 · 메모" : group ? "연결됨" : "확인 필요")}
+                      {row.problem || (pack ? group ? "승인 · "+row.approved?.length+"묶음" : "승인 필요" :
+                        split ? primary ? "대표 송장" : "추가 송장 · 메모" : group ? "연결됨" : "확인 필요")}
                     </StatusBadge>
                   </div>
                 </td>
@@ -145,22 +206,24 @@ export function ShipmentReview({ rows, pending, byId, ids, round, busy, change, 
                 <td className="px-3 text-right">
                   <Button variant={group ? "ghost" : "outline"} size="sm" aria-expanded={open}
                     onClick={()=>setExpanded(open ? undefined : i)}>
-                    {group || row.problem ? "비교" : "주문 찾기"}{open ? <ChevronUp/> : <ChevronDown/>}
+                    {pack ? "배송 방식" : group || row.problem ? "비교" : "주문 찾기"}{open ? <ChevronUp/> : <ChevronDown/>}
                   </Button>
                 </td>
               </tr>
               {open && <tr><td colSpan={5} className="face-panel bg-background px-3 pb-4">
                 <div className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-6">
-                    <Comparison title="택배사 송장" item={row} id={row.tracking}/>
-                    {group && <Comparison title="플레이오토 묶음" item={group} id={group.id}/>}
+                  <div className={pack ? "" : "grid grid-cols-2 gap-6"}>
+                    <Comparison title={row.itemCount ? "CJ 내품수량 "+row.itemCount+"개" : "택배사 송장"} item={row} id={row.tracking}/>
+                    {!pack && group && <Comparison title="플레이오토 묶음" item={group} id={group.id}/>}
                   </div>
                   {group?.addOn && <p>추가구매옵션 · {group.addOn}</p>}
                   {split && <p>대표 {parcel.primary} · 메모 {parcel.extras.join(", ")}</p>}
-                  {group ? <div className="flex justify-end gap-2">
+                  {pack ? <PackChoice key={group?.id ?? "choose"} row={row} pack={pack} busy={busy}
+                    approve={selected=>assign(i,selected[0] ?? "",selected.length ? selected : undefined)}/> :
+                  group ? <div className="flex justify-end gap-2">
                     {split && !primary && <Button size="sm" disabled={busy} onClick={()=>choosePrimary(group.id,row.tracking)}>대표 송장으로 변경</Button>}
                     <Button size="sm" variant="outline" disabled={busy} onClick={()=>assign(i,"")}>연결 해제</Button>
-                  </div> : !row.problem && <Candidates packages={packages} pending={round ? [...byId.values()].filter(g=>!g.locked) : pending} row={row} busy={busy} choose={id=>assign(i,id)}/>}
+                  </div> : !row.problem && <Candidates packages={packages} pending={round ? available : candidates} row={row} busy={busy} choose={id=>assign(i,id)}/>}
                 </div>
               </td></tr>}
             </Fragment>

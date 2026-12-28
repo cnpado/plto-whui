@@ -138,8 +138,9 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
   const [name,rename]=useState("")
   const seq=useRef(0)
   const lock=useRef(false)
-  const recent=recentNotes(feed.notes,call.phone)
-  const past=recentHistory(feed.notes,call.phone)
+  const shared=feed.notes.filter(n=>!n.privateOwner)
+  const recent=recentNotes(shared,call.phone)
+  const past=recentHistory(shared,call.phone)
   const ended=call.kind==="end"
   const [historical]=useState(ended)
   const duration=Math.max(0,Math.floor(((ended?call.at:now)-(call.connected??call.started))/1000))

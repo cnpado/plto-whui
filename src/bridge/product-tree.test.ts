@@ -36,6 +36,53 @@ test("마스터를 켜고 끌 때 접힌 하위 상품을 포함하고 다른 �
   grid.selectRows([head, rows[0]])
   assert.deepEqual(selected(), ["a", "m", "b", "c"])
 })
+test("이 행만 선택과 우클릭은 마스터상품의 하위 상품을 넣지 않는다", () => {
+  const rows = [row("m", 1, "Z000"), row("a", 1, "A"), row("b", 1, "B")]
+  const find = (entity: ErpRow["entity"]) => rows.find(r => r.entity === entity)!
+  const clearSelectedRows = () => rows.forEach(r => { r.isSelected = false })
+  const selection = { clearSelectedRows, selectRow(entity: ErpRow["entity"]) { find(entity).isSelected = true } }
+  const element = () => ({ setAttribute() {}, style: {}, appendChild() {}, remove() {}, dispatchEvent: () => {
+    // ERP 처리기: 우클릭한 행을 선택에 더하고 메뉴를 만든다.
+    rows[0].isSelected = true
+    appScope.contextMenu = []
+  } })
+  const appScope: { contextMenu?: unknown[] } = {}
+  const host = { hasAttribute: () => false, parentElement: { firstElementChild: null as unknown }, appendChild() {} }
+  host.parentElement.firstElementChild = host
+  const grid: ErpGrid = Object.create(ErpGrid.prototype, {
+    grid: { value: { rows, appScope, api: { selection } } },
+    gridEl: { value: { querySelectorAll: () => [host], closest: () => null } },
+    productQuery: { value: {} },
+    businessRows: { value: () => rows },
+    apply: { value: (fn: () => void) => fn() },
+  })
+  const selected = () => rows.filter(r => r.isSelected).map(r => r.uid)
+  const saved = { document: globalThis.document, MouseEvent: globalThis.MouseEvent }
+  Object.assign(globalThis, { document: { createElement: element }, MouseEvent: class {} })
+  try {
+    assert.equal(grid.beginContext(rows[0]), true)
+    assert.deepEqual(grid.prepareContextMenu(rows[0]), [])
+  } finally {
+    Object.assign(globalThis, saved)
+  }
+  assert.deepEqual(selected(), ["m"])
+  assert.equal(grid.contextOnly(), true)
+  grid.endContext()
+  assert.deepEqual(selected(), [])
+  // 작업 중 선택이 달라졌으면 그대로 둔다.
+  grid.beginContext(rows[1])
+  rows[1].isSelected = rows[2].isSelected = true
+  assert.equal(grid.contextOnly(), false)
+  grid.endContext()
+  assert.deepEqual(selected(), ["a", "b"])
+  // 고른 행은 선택 전체가 대상이고, 고르지 않은 행은 막는다.
+  assert.equal(grid.beginContext(rows[1]), true)
+  assert.equal(grid.contextOnly(), false)
+  assert.equal(grid.beginContext(rows[0]), false)
+  assert.deepEqual(selected(), ["a", "b"])
+  grid.selectOnly(rows[0])
+  assert.deepEqual(selected(), ["m"])
+})
 test("마스터 우선, 검색 일치 하위 상품 우선, 접어도 원본 보존",()=>{
   const rows=[row("a",1,"A"),row("b",2,"Z000"),row("m",1,"Z000"),row("c",1,"B","품절")]
   const tree=productTree(rows,"c","shop_sale_no",true)

@@ -1,8 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { strFromU8, unzipSync } from "fflate"
-import { address, bundles, candidateScore, cleanProduct, labels, logenRounds, match } from "./shipment"
-import { uploadBytes } from "./shipment-xlsx"
+import { address, bundles, candidateScore, cjPacks, cleanProduct, labels, logenRounds, match, newCjLabels, reviewOrders } from "./shipment"
+import { shipmentPlan } from "./split-shipment"
+import { cjReprint, deliveryRows, uploadBytes, type CjTemplate } from "./shipment-xlsx"
 import { orderFile } from "../bridge/shipment"
 
 const order = {
@@ -53,6 +54,119 @@ test("업로드는 문자열 번호를 유지하고 중복과 형식 오류를 �
   assert.throws(()=>uploadBytes([[id,no],[id,"123456789012"]]))
   assert.throws(()=>uploadBytes([[id,no],["2234567890123456",no]]))
   assert.throws(()=>uploadBytes([[id,"<invalid>"]]))
+})
+
+const first = {...order, "상품명+옵션":"상품  ", 주문수량:"6"}
+const second = {...first, 묶음번호:"2234567890123456"}
+const combined = {...result, 수량:"1", 내품수량:"12"}
+
+test("CJ가 여러 묶음을 한 장으로 출력하면 승인 전에는 자동 연결과 접수를 모두 막는다",()=>{
+  const groups = bundles([first,second])
+  for (const data of [[combined],[combined,{...combined}]]) {
+    const rows = labels(data,groups)
+    const ids = match(groups,rows)
+    assert.deepEqual(ids,[""])
+    assert.equal(reviewOrders(groups,rows,ids).undecided,1)
+    const pair:[string,string]=[first.묶음번호,rows[0].tracking]
+    assert.throws(()=>uploadBytes([pair],"CJ대한통운",{groups,rows}))
+    assert.throws(()=>uploadBytes([["3234567890123456","123456789012"]],"CJ대한통운",{groups,rows}))
+    for(const approved of [[first.묶음번호,first.묶음번호],[first.묶음번호,"3234567890123456"]])
+      assert.throws(()=>uploadBytes([pair],"CJ대한통운",{groups,rows:[{...rows[0],approved}]}))
+    rows[0].approved=groups.map(g=>g.id)
+    ids[0]=first.묶음번호
+    const review = reviewOrders(groups,rows,ids)
+    assert.equal(review.undecided,0)
+    assert.equal(review.reprint.length,0)
+    assert.deepEqual(review.pending,[])
+    assert.equal(review.selectedCount,2)
+    assert.deepEqual(review.packs.get(rows[0].tracking),groups)
+    const removed = reviewOrders(groups,rows,[""])
+    assert.equal(removed.selectedCount,0)
+    assert.deepEqual(removed.pending,groups)
+    assert.deepEqual(removed.candidates,[])
+    const {pairs,splits} = shipmentPlan("CJ대한통운",rows,ids,{})
+    assert.deepEqual(splits,[])
+    const file = uploadBytes(pairs,"CJ대한통운",{groups,rows})
+    const xml = strFromU8(unzipSync(file)["xl/worksheets/sheet1.xml"])
+    assert.deepEqual(Array.from(xml.matchAll(/<v>([^<]+)<\/v>/g),m=>m[1]).slice(3),
+      groups.flatMap(g=>[rows[0].tracking,"CJ대한통운",g.id]))
+    for (const pair of [[second.묶음번호,rows[0].tracking],[first.묶음번호,"123456789012"]] as [string,string][])
+      assert.throws(()=>uploadBytes([pair],"CJ대한통운",{groups,rows}))
+  }
+})
+
+test("플토와 CJ가 같은 수량으로 각각 나뉘면 일대일 연결하고, 배송 요청이 다르면 보류한다",()=>{
+  const requests=[{...first,배송메세지:"문 앞"},{...second,배송메세지:"문 앞"}]
+  const rows=labels([{...combined,내품수량:"6"},{...combined,내품수량:"6",운송장번호:"123456789012"}])
+  const groups=bundles(requests)
+  assert.deepEqual(match(groups,rows),groups.map(g=>g.id))
+  assert.equal(cjPacks(groups,rows).size,0)
+  assert.deepEqual(match(bundles([requests[0],{...requests[1],배송메세지:"경비실"}]),rows),["",""])
+  assert.deepEqual(match(groups,labels([combined,{...combined,운송장번호:"123456789012"}])),["",""])
+  assert.deepEqual(match(groups,labels([{...combined,내품수량:"6"},{...combined,내품수량:"6",상태:"취소",운송장번호:"123456789012"}])),["",""])
+})
+
+test("CJ 한 묶음만 승인하면 공란 없이 먼저 접수하고 남은 원본 행만 추가 출력한다",()=>{
+  const other={...first,묶음번호:"3234567890123456",수령자명:"다른고객"}
+  const source=[{...first,주문수량:"3",배송메세지:"A&B <문 앞>"},{...first,주문수량:"3"},second,other]
+  const template:CjTemplate={columns:[["A","수령자명"],["B","주문수량"],["C","배송메세지"],["L","묶음번호"]],rows:source}
+  const groups=bundles(source)
+  const rows=labels([combined,{...result,받는분:other.수령자명,운송장번호:"123456789012"}])
+  rows[0].approved=[second.묶음번호]
+  const ids=[second.묶음번호,other.묶음번호]
+  const review=reviewOrders(groups,rows,ids)
+  assert.equal(review.selectedCount,2)
+  assert.deepEqual(review.reprint.map(g=>g.id),[first.묶음번호])
+  const {pairs}=shipmentPlan("CJ대한통운",rows,ids,{})
+  assert.deepEqual(deliveryRows(pairs,"CJ대한통운",{groups,rows}),ids.map((id,i)=>[rows[i].tracking,"CJ대한통운",id]))
+  const upload=strFromU8(unzipSync(uploadBytes(pairs,"CJ대한통운",{groups,rows}))["xl/worksheets/sheet1.xml"])
+  assert(!upload.includes(first.묶음번호) && !upload.includes("<v></v>"))
+  const next=cjReprint(template,review.reprint)
+  const xml=strFromU8(unzipSync(next.bytes)["xl/worksheets/sheet1.xml"])
+  assert.equal(next.count,2)
+  assert.equal(next.groups.length,1)
+  assert(xml.includes("A&amp;B &lt;문 앞&gt;") && xml.includes('r="L3"') && xml.includes(first.묶음번호))
+  assert(!xml.includes(second.묶음번호) && !xml.includes(other.수령자명))
+  const used=new Set(rows.map(r=>r.tracking))
+  assert.throws(()=>newCjLabels(next.groups,rows,used))
+  const fresh=labels([{...combined,운송장번호:"333333333333",내품수량:"6"}])
+  for (const change of [{itemCount:12},{name:"다른고객"},{product:"다른 상품"},{problem:"취소"}])
+    assert.throws(()=>newCjLabels(next.groups,[{...fresh[0],...change}],used))
+  const remaining=newCjLabels(next.groups,[...rows,...fresh],used)
+  assert.deepEqual(remaining,fresh)
+  const final=shipmentPlan("CJ대한통운",remaining,match(next.groups,remaining),{})
+  assert.deepEqual(final.pairs,[[first.묶음번호,"333333333333"]])
+})
+
+test("CJ 세 묶음 중 두 묶음을 승인하면 선택한 두 묶음에만 같은 송장을 쓴다",()=>{
+  const groups=bundles([first,second,{...first,묶음번호:"3234567890123456"}])
+  const rows=labels([{...combined,내품수량:"18"}])
+  const approved=[groups[2].id,groups[0].id]
+  rows[0].approved=approved
+  const review=reviewOrders(groups,rows,[approved[0]])
+  assert.deepEqual(review.reprint,[groups[1]])
+  const data=deliveryRows([[approved[0],rows[0].tracking]],"CJ대한통운",{groups,rows})
+  assert.deepEqual(data.map(r=>r[2]),approved)
+})
+
+test("CJ 합포장은 같은 묶음의 여러 행을 합산하며 일부 주문만 골라 맞추지 않는다",()=>{
+  const half = {...first,주문수량:"3"}
+  const rows = labels([combined])
+  assert.equal(cjPacks(bundles([half,half,second]),rows).size,1)
+  assert.equal(cjPacks(bundles([half,{...half,"상품명+옵션":"다른 상품"},second]),rows).size,0)
+  assert.equal(cjPacks(bundles([first,second,{...first,묶음번호:"3234567890123456"}]),rows).size,0)
+})
+
+test("CJ 합포장은 수량·상품·출력·기존 송장과 중복 행을 확인한다",()=>{
+  const groups = bundles([first,second])
+  for (const change of [{내품수량:"11"},{내품수량:""},{내품수량:"1.2e1"},{수량:"2"},
+    {상품명:"다른 옵션"},{상태:"취소"},{운송장번호:"123"},{받는분:"홍**"}])
+    assert.equal(cjPacks(groups,labels([{...combined,...change}])).size,0)
+  for (const change of [{주문수량:""},{주문수량:"0"},{운송장번호:"기존 송장"},{"상품명+옵션":"다른 옵션"},{추가구매옵션:"별도 옵션"}])
+    assert.equal(cjPacks(bundles([first,{...second,...change}]),labels([combined])).size,0)
+  assert.deepEqual(match(groups,labels([combined,{...combined,운송장번호:"123456789012"}])),["",""])
+  assert.throws(()=>labels([combined,{...combined,내품수량:"11"}],groups))
+  assert.throws(()=>labels([combined,combined],bundles([first])))
 })
 
 test("주문 엑셀의 알려진 파일 경로만 가공한다", () => {
