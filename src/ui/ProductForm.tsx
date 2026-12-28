@@ -36,7 +36,7 @@ export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][];
       {items.map(({ id, label, problem, changed, mark, disabled }) =>
         <ListButton key={id} disabled={disabled} selected={id === current} picked={id === current}
           aria-current={id === current ? "true" : undefined} onClick={() => onSelect(id)}
-          className="h-8 px-3 text-body">
+          className="h-8 px-3 text-body has-[>svg]:px-3">
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {mark}
           {problem ? <CircleAlert role="img" aria-label="확인할 항목 있음" className="text-destructive" />

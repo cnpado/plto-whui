@@ -25,7 +25,8 @@ export function describeChanges(elements: Element[]): Change[] {
   for (const el of elements) {
     const section = el.closest<HTMLElement>("[data-whui-section]")
     if (!section) continue
-    const name = el.closest("[data-whui-span] > td")?.previousElementSibling?.textContent?.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim()
+    const cell = el.closest<HTMLElement>("[data-whui-span] > td")
+    const name = (cell?.dataset.whuiName ?? cell?.previousElementSibling?.textContent)?.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim()
     const label = name || section.querySelector(":scope > h2")?.textContent || ""
     if (label) found.set(label, { section: section.dataset.whuiSection!, label })
   }
@@ -119,7 +120,11 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
     setTimeout(() => {
       const own = SECTIONS.filter((s) => s.tab === tab).flatMap(({ id }) => find(panel, id) ?? [])
       const spot = own.map(problemIn).find(Boolean)
-      if (spot ?? own[0]) reveal(body, spot ?? own[0], !!spot)
+      const to = spot ?? own[0]
+      if (!to) return
+      pinned.current = true
+      setCurrent(to.closest<HTMLElement>("[data-whui-section]")!.dataset.whuiSection!)
+      reveal(body, to, !!spot)
     }, 60)
   })), [form, panel])
 

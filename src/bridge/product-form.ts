@@ -26,27 +26,29 @@ export type SectionId = (typeof SECTIONS)[number]["id"]
 
 /** half: 두 칸이 한 줄에 나란히, pair: 한 줄에 항목이 둘, wide: 이름을 위에 두고 전체 폭 */
 type Span = "full" | "half" | "pair" | "wide"
-type Rule = [key: string, section: SectionId, span?: Span]
+/** 전체 폭 줄의 칸을 공통 열에 놓는 방법(content/product-form-css.ts의 "공통 열"). 없으면 원본 배치를 따른다. */
+type Cell = "short" | "long" | "name" | "keyword" | "fields" | "box" | "action" | "model"
+type Rule = [key: string, section: SectionId, span?: Span, cell?: Cell]
 // 앞에서부터 처음 맞는 규칙을 쓰고, 구역 안에서도 이 순서로 놓는다. half는 둘이 이어져야 한 줄을 채운다.
 const ROWS: Rule[] = [
-  ["판매자관리코드", "info"], ["상품명", "info"], ["promotion_name", "info"], ["키워드", "info"], ["차대번호", "info"],
+  ["판매자관리코드", "info", "full", "short"], ["상품명", "info", "full", "name"], ["promotion_name", "info", "full", "name"], ["키워드", "info", "full", "keyword"], ["차대번호", "info"],
   ["판매가", "price", "pair"], ["원가", "price", "pair"], ["판매수량", "price", "half"], ["단위가격", "price", "half"],
   ["SKU상품매칭", "option", "wide"], ["추가구매옵션", "option", "wide"],
-  ["원산지", "ship"], ["제조국", "ship"], ["과세여부", "ship", "half"], ["HS코드", "ship", "half"], ["배송비종류", "ship"], ["해외배송여부", "ship"], ["박스사이즈", "ship"],
+  ["원산지", "ship", "full", "fields"], ["제조국", "ship"], ["과세여부", "ship", "half"], ["HS코드", "ship", "half"], ["배송비종류", "ship", "full", "fields"], ["해외배송여부", "ship", "full", "fields"], ["박스사이즈", "ship", "full", "box"],
   ["내일배송상품", "ship", "half"], ["내일배송가능여부", "ship", "half"], ["배송처", "ship", "half"], ["배송택배사", "ship", "half"], ["배송소요일", "ship", "half"],
   ["묶음배송", "ship", "half"], ["최소구매수량", "ship"], ["최대구매수량", "ship"],
-  ["상품정보제공고시", "notice"], ["인증정보", "notice"], ["미성년자구매", "notice"],
-  ["모델명", "model"], ["모델번호", "model", "half"], ["사은품", "model", "half"], ["제조일자", "model", "half"], ["유효일자", "model", "half"],
+  ["상품정보제공고시", "notice", "full", "action"], ["인증정보", "notice"], ["미성년자구매", "notice"],
+  ["모델명", "model", "full", "model"], ["모델번호", "model", "half"], ["사은품", "model", "half"], ["제조일자", "model", "half"], ["유효일자", "model", "half"],
   ["바코드", "model", "half"], ["표준상품코드", "model", "half"], ["ISBN", "model", "half"], ["상품상태", "model", "half"],
 ]
 
 /** 플토 양식의 항목 이름으로 구역과 놓는 방법을 정한다. 새로 생긴 항목은 마지막 구역에 그대로 둔다. */
-export function placeRow(label: string): { section: SectionId; span: Span; order: number } {
+export function placeRow(label: string): { section: SectionId; span: Span; order: number; cell?: Cell } {
   const name = label.replace(/\s+/g, "")
   const order = name === "카테고리" ? -1 : ROWS.findIndex(([key]) => name.includes(key))
-  if (order < 0) return name === "카테고리" ? { section: "info", span: "full", order } : { section: "model", span: "full", order: ROWS.length }
-  const [, section, span = "full"] = ROWS[order]
-  return { section, span, order }
+  if (order < 0) return name === "카테고리" ? { section: "info", span: "full", order, cell: "long" } : { section: "model", span: "full", order: ROWS.length }
+  const [, section, span = "full", cell] = ROWS[order]
+  return { section, span, order, cell }
 }
 
 /** 이름 칸에 한 줄로 들어가게 줄인다. 뜻은 옆의 도움말에 그대로 있다. */
@@ -77,6 +79,21 @@ function foldNotice(doc: Document, tab: Element) {
   alert.querySelector(".alert-heading")?.remove()
   alert.replaceWith(details)
   details.append(summary, alert)
+}
+
+/** 이름 하나에 칸이 셋인 줄. 다른 줄과 같은 열에 맞도록 이름을 둘로 나눈다. */
+function splitModel(doc: Document, head: Element | null, field: Element) {
+  const name = [...head?.childNodes ?? []].find((n) => n.nodeType === 3 && n.nodeValue!.trim() === "모델명/브랜드/제조사")
+  if (!name || field.querySelectorAll(":scope > div:first-child > .input-group > .form-control").length !== 3) {
+    field.removeAttribute("data-whui-cell")
+    return
+  }
+  name.nodeValue = "모델명"
+  field.setAttribute("data-whui-name", "모델명/브랜드/제조사")
+  const label = doc.createElement("span")
+  label.className = "whui-label"
+  label.textContent = "브랜드/제조사"
+  field.prepend(label)
 }
 
 function table(doc: Document) {
@@ -117,7 +134,7 @@ export function rebuildProductForm(content: string, doc = document.implementatio
     sections.set(id, el.querySelector("tbody")!)
   }
   const placed = rows.map((row) => ({ row, head: row.querySelector(":scope > th"), ...placeRow(text(row.querySelector(":scope > th"))) }))
-  for (const { row, head, section: id, span } of placed.sort((a, b) => a.order - b.order)) {
+  for (const { row, head, section: id, span, cell } of placed.sort((a, b) => a.order - b.order)) {
     // 이름이 비는 쇼핑몰이 있다(11번가의 홍보문구).
     for (const node of head?.querySelectorAll("*") ?? []) {
       for (const child of node.childNodes) if (child.nodeType === 3 && child.nodeValue!.includes("{{::promotion_name}}")) {
@@ -125,6 +142,9 @@ export function rebuildProductForm(content: string, doc = document.implementatio
       }
     }
     row.setAttribute("data-whui-span", row.querySelectorAll(":scope > th").length > 1 ? "pair" : span)
+    const field = row.querySelector(":scope > td")
+    if (cell && field) field.setAttribute("data-whui-cell", cell)
+    if (cell === "model" && field) splitModel(doc, head, field)
     sections.get(id)!.append(row)
   }
   source.remove()

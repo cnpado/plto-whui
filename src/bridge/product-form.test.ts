@@ -25,6 +25,9 @@ test("항목을 이름으로 구역에 나눈다", () => {
   assert.equal(placeRow("등록 상품 선택 (SKU상품 매칭)").span, "wide")
   assert.equal(placeRow("모델명/브랜드/제조사").span, "full")
   assert.equal(placeRow("ISBN 코드").section, "model")
+  assert.equal(placeRow("쇼핑몰 상품명").cell, "name")
+  assert.equal(placeRow("해외배송여부").cell, "fields")
+  assert.equal(placeRow("새로 생긴 항목").cell, undefined)
 })
 
 test("카테고리를 구역의 맨 앞에, 모르는 항목을 맨 뒤에 둔다", () => {
