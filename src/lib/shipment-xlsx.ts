@@ -180,7 +180,7 @@ export function cjReprint(template:CjTemplate, remaining:Bundle[]) {
   return {bytes,groups,count:rows.length,cj:{columns:template.columns,rows}}
 }
 
-function sheetBytes(name:string, columns:string[], rows:string[][], numeric=-1) {
+export function sheetBytes(name:string, columns:string[], rows:string[][], numeric=-1) {
   const escape = (s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\r","&#13;")
   const body = rows.map((values,i)=>'<row r="'+(i+1)+'">'+values.map((v,j)=>{
     const type = i && j===numeric && /^\d+$/.test(v) ? "n" : "str"

@@ -28,8 +28,8 @@ export function blockedIssue(blockers: Blocker[], total: number) {
 }
 
 export function lookupIssue() {
-  return new ShipmentIssue("주문 상태를 확인하지 못했습니다", "거절될 행이 있는지 점검하지 못했습니다. 잠시 뒤 다시 접수하거나 점검 없이 접수하세요.",
-    [], [{ label: "점검 없이 접수", skip: ["check:off"] }])
+  return new ShipmentIssue("주문 상태를 확인하지 못했습니다", "거절될 행이 있는지 점검하지 못했습니다. 다시 확인하거나 점검 없이 접수하세요.",
+    [], [{ label: "다시 확인", skip: [] }, { label: "점검 없이 접수", skip: ["check:off"] }])
 }
 
 // 뺀 묶음을 송장 연결과 합포장 승인에서 함께 지운다. 화면의 연결 상태는 바꾸지 않는다.

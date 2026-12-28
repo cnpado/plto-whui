@@ -1,114 +1,65 @@
-import { useState } from "react"
 import { createRoot } from "react-dom/client"
-import { CjReprint, ShipmentReview } from "@/ui/ShipmentReview"
-import { ShipmentReceipt } from "@/ui/ShipmentReceipt"
-import { ShipmentProblem } from "@/ui/ShipmentProblem"
-import { memoTargets } from "@/lib/split-shipment"
-import { AutoSubmit, ShipmentDone, ShipmentDrop, ShipmentRounds, ShipmentSteps } from "@/ui/ShipmentViews"
-import { blockedIssue, lookupIssue } from "@/lib/shipment-upload"
-import { logenRounds } from "@/lib/shipment"
-import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
-import { parcels } from "@/lib/split-shipment"
+import { ShipmentPanel } from "@/ui/Shipments"
+import { prepareOrders, sheetBytes } from "@/lib/shipment-xlsx"
 
-const order = {
-  묶음번호:"1000000000000001", 택배사:"CJ대한통운", 쇼핑몰:"예시몰", 운송장번호:"",
-  수령자명:"가상 고객", 수령자휴대폰번호:"010-0000-0000", 주소:"서울 예시구 예시로 10 가상동 101호",
-  "상품명+옵션":"수첩 / 하늘색", 주문수량:"6",
-}
-const result = {
-  상태:"출력확정", 운송장번호:"0000-0000-0001", 받는분:order.수령자명, 받는분전화번호:order.수령자휴대폰번호,
-  받는분주소:order.주소, 상품명:order["상품명+옵션"], 내품수량:"12", 수량:"1",
-}
+// 가상 엑셀을 만들어 실제 창에 넣는다. 상태마다 다른 것은 파일 내용뿐이다.
+const state = location.hash.slice(1)
+const people = [["김하늘","서울 예시구 예시로 10 가상동 101호","무선 마우스 / 흰색"],["이바다","경기 예시시 가상로 25 302호","기계식 키보드 / 갈축"],
+  ["박구름","부산 예시구 모래길 7 1204호","노트북 거치대 / 은색"],["최나무","대전 예시구 숲길 31 5층","USB 허브 / 4포트"],
+  ["정노을","인천 예시구 바람로 88 가동 203호","모니터 받침대 / 원목"],["한별","광주 예시구 달빛로 12 701호","웹캠 / 검정"]]
+const phone = i => "010-0000-000"+i
+const order = (i,more) => ({묶음번호:"100000000000000"+(i+1),택배사:"CJ대한통운",쇼핑몰:i%2 ? "예시몰" : "가상마켓",운송장번호:"",수령자명:people[i][0],
+  수령자휴대폰번호:phone(i),주소:people[i][1],"상품명+옵션":people[i][2],온라인상품명:people[i][2],주문수량:"1",추가구매옵션:"",...more})
+const label = (i,more) => ({상태:"출력확정",운송장번호:"00000000010"+i,받는분:people[i][0],받는분전화번호:phone(i),받는분주소:people[i][1],
+  상품명:people[i][2],내품수량:"1",수량:"1",...more})
+const all = people.map((_,i)=>i)
+const twin = {...order(0),묶음번호:"1000000000000009",쇼핑몰:"예시몰"}
 
-function Review({state,reset}) {
-  const second = {...order,묶음번호:"1000000000000002"}
-  if(state==="option") second["상품명+옵션"]="수첩 / 연두색"
-  const groups=bundles(state==="single"?[order]:[order,second])
-  const item={...result}
-  if(state==="single") item.내품수량="6"
-  if(state==="quantity") item.내품수량="10"
-  if(state==="invalid") item.상태="취소"
-  const [rows,setRows]=useState(()=>{
-    const data=labels(state==="duplicate"?[item,{...item}]:[item],groups)
-    if(state==="all") data[0].approved=groups.map(g=>g.id)
-    if(state==="one") data[0].approved=[groups[1].id]
-    return data
-  })
-  const [ids,setIds]=useState(()=>rows[0].approved?[rows[0].approved[0]]:match(groups,rows))
-  return <div className="flex flex-col bg-background py-4 text-body text-foreground">
-    <ShipmentReview {...reviewOrders(groups,rows,ids)} rows={rows} ids={ids} packages={parcels(rows,ids,{})}
-      busy={false} reset={reset} change={(i,id,approved)=>{
-        setRows(rows.map((r,j)=>i===j?{...r,approved}:r))
-        setIds(ids.map((v,j)=>i===j?id:v))
-      }}/>
-  </div>
+let orders = all.map(i=>order(i)), labels = all.map(i=>label(i)), logen
+const pack = () => { orders.push(twin); labels[0].내품수량 = "2" }
+if (state==="pack") pack()
+if (state==="review") {
+  labels[1].받는분주소 = "경기 예시시 가상로 25 303호"
+  labels[2].내품수량 = "3"
+  labels[4].상태 = "접수"
+  labels.pop()
 }
+if (state==="bad-row") orders[2].택배사 = "로젠택배"
+if (state==="address") orders.push({...orders[3],주소:"대전 예시구 다른길 2"})
+if (state==="same-number") labels[3].운송장번호 = labels[2].운송장번호
+if (["rounds","split","memo"].includes(state)) logen = true
+if (logen) orders = orders.slice(0,3).map(o=>({...o,택배사:"로젠택배"}))
 
-const parcel = {bundle:"1000000000000001",primary:"00000000001",extras:["00000000002"]}
-const logenRow = {"No.":"1",차수:"1",순번:"1",파일명:"가상.xlsx",출력시간:"10:00:00",운송장번호:"00000000001",수하인이름:"가상 고객",수하인주소:order.주소,수하인상세주소:"",수하인휴대폰:"",수하인전화:order.수령자휴대폰번호,물품명:"수첩",주문번호:"예시몰"}
-// 실제 판정 코드가 던진 문제를 그대로 보여 준다.
-const problems = {
-  "bad-row":()=>bundles([order,{...order,묶음번호:"1000000000000002",택배사:"로젠택배"}]),
-  address:()=>bundles([order,{...order,주소:"서울 예시구 다른로 20"}]),
-  "same-number":()=>labels([result,{...result,받는분:"다른 가상 고객"}]),
-  sequence:()=>logenRounds([logenRow,{...logenRow,순번:""}]),
-  invoiced:()=>memoTargets([parcel],[{id:"1",bundle:parcel.bundle,entity:{invoice_no:"1"}}]),
-  memo:()=>memoTargets([parcel],[]),
-  blocked:()=>{ throw blockedIssue([{bundle:parcel.bundle,reason:"이미 송장이 입력됨"}],2) },
-  lookup:()=>{ throw lookupIssue() },
+const book = rows => sheetBytes("예시",Object.keys(rows[0]).map((_,i)=>String.fromCharCode(65+i)),[Object.keys(rows[0]),...rows.map(Object.values)])
+function logenBook() {
+  const head = ["No.","차수","순번","운송장번호","이름","주소","상세주소","전화","휴대폰","물품명","주문번호","파일명","출력시간"]
+  const rounds = state==="rounds" ? [["1","10:02:00"],["2","10:04:30"]] : [["1","10:02:00"]]
+  let n = 0
+  const rows = rounds.flatMap(([round,time])=>[...orders.map((o,i)=>[o,o.온라인상품명,i]),...(state==="rounds" ? [] : [[orders[0],"충전 케이블",3]])]
+    .map(([o,product,i])=>[String(++n),round,String(i+1),"1000000000"+(10+n),o.수령자명,o.주소,"","",o.수령자휴대폰번호,product,o.쇼핑몰,"",time]))
+  return sheetBytes("예시",head.map((_,i)=>String.fromCharCode(65+i)),[["주문등록 출력완료"],head.map((_,i)=>i>3 && i<9 ? "수하인" : ""),head,...rows])
 }
-
-function Problem({state}) {
-  const [done,setDone]=useState("")
-  let issue
-  try { problems[state]() } catch(e) { issue=e }
-  return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
-    {done ? <p role="status">{done}</p> :
-      <ShipmentProblem issue={issue} busy={false} choose={c=>setDone(c.label+" 선택")} cancel={()=>setDone("취소 선택")}/>}
-  </div>
+const file = (bytes,name) => new File([bytes],name)
+const name = (logen ? "로젠택배" : "CJ대한통운")+" 양식_20261228100000000.xlsx"
+const bytes = book(orders)
+const orderProblem = state==="bad-row" || state==="address"
+let initial, source
+if (orderProblem) source = file(bytes,name)
+else if (state!=="order") {
+  const data = prepareOrders(bytes,"detect")
+  initial = {name,groups:data.groups,count:data.count,account:"demo",carrier:data.carrier,created:data.created,type:"unstoring",cj:data.cj}
+  if (state!=="drop" && state!=="drop-logen") source = logen ? file(logenBook(),"출력완료 (2026-12-28 10시30분00초).xlsx") : file(book(labels),"파일접수 상세내역.xlsx")
 }
-
-function Screen({state}) {
-  const [auto,setAuto]=useState(true)
-  const step = state==="order" ? 0 : state==="done" ? 3 : 1
-  const rounds = logenRounds([logenRow,{...logenRow,차수:"2",운송장번호:"00000000002",출력시간:"14:00:00"}])
-    .map((round,i)=>({round,ids:i?[""]:["1"],delay:(i+1)*600000,added:[]}))
-  return <div className="mx-auto max-w-[648px] bg-background py-4 text-body text-foreground">
-    <ShipmentSteps current={step}/>
-    <div className="px-5">
-      {state==="done" ? <ShipmentDone title="배송정보 3건을 접수했습니다" removed={[parcel.bundle]} manual={[parcel]}/> :
-        state==="rounds" ? <ShipmentRounds rounds={rounds} busy={false} reset={()=>{}} choose={()=>{}}/> : <>
-        <ShipmentDrop carrier={state==="order"?undefined:state==="drop-logen"?"로젠택배":"CJ대한통운"} busy={false} inputRef={null} pick={()=>{}} drop={()=>{}}/>
-        {state!=="order" && <AutoSubmit checked={auto} busy={false} logen={state==="drop-logen"} change={setAuto}/>}
-      </>}
-    </div>
-  </div>
-}
-
-function Preview() {
-  const [state,setState]=useState(location.hash.slice(1))
-  if (state==="reprint" || state==="ready") {
-    return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
-      <CjReprint count={1} ready={state==="ready"} download={()=>setState("ready")}/>
-    </div>
-  }
-  if (["waiting","unknown","checking","partial","failed"].includes(state)) {
-    return <div className="mx-auto max-w-[648px] bg-background p-5 text-body text-foreground">
-      <ShipmentReceipt status={state==="partial"?1:state} total={2} check={()=>{
-        setState("checking")
-        setTimeout(()=>setState(state==="partial"?"failed":"partial"),800)
-      }}/>
-    </div>
-  }
-  if (["order","drop","drop-logen","rounds","done"].includes(state)) return <Screen key={state} state={state}/>
-  if (Object.hasOwn(problems,state)) return <Problem key={state} state={state}/>
-  return <Review key={state} state={state} reset={()=>setState(state==="quantity"?"pack":"quantity")}/>
-}
+// 자동 접수를 거치는 상태는 실제 접수 흐름을 그대로 탄다.
+const auto = ["drop","done","waiting","unknown","blocked","lookup"].includes(state)
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
 const style=document.createElement("style")
-style.textContent=document.querySelector("#production").textContent
+style.textContent=document.querySelector("#production").textContent+"\n[data-window]>div{max-height:680px!important;margin:auto}"
 const container=document.createElement("div")
+container.dataset.window=""
+container.className="w-fit mx-auto rounded-lg bg-background shadow-elev-3"
 shadow.append(style,container)
-createRoot(container).render(<Preview/>)
-new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:container.offsetHeight+24},"*")).observe(container)
+createRoot(container).render(<ShipmentPanel initial={initial} source={source} expected={auto || !initial ? undefined : initial.groups.map(g=>g.id)}
+  minimize={()=>{}} finish={()=>{}} continueWith={()=>{}}/>)
+new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:container.offsetHeight+48},"*")).observe(container)

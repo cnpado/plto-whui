@@ -194,6 +194,22 @@ export function candidateScore(g: Bundle, row: Label) {
     Number(!!row.product && cleanProduct(row.product).trim() === g.product.trim()) * 2
 }
 
+// 사람이 비교할 때 보여 줄 차이. 가려진 값은 보이는 앞부분만 견준다.
+export function differences(g: Bundle, row: Label) {
+  const same = (a: string, b: string) => {
+    const [x] = a.split("*"), [y] = b.split("*")
+    return a.includes("*") || b.includes("*") ? x.startsWith(y) || y.startsWith(x) : a === b
+  }
+  const goods = (value: string) => text(cleanProduct(value)).replace(/\s/g, "")
+  const result: string[] = []
+  if (!same(text(row.name), text(g.name))) result.push("수령자")
+  if (!same(phone(row.phone), phone(g.phone))) result.push("전화번호")
+  if (!same(address(row.address), address(g.address))) result.push("주소")
+  if (![g.product, ...(g.products ?? [])].some(p => goods(p) === goods(row.product))) result.push("상품")
+  if (row.itemCount && g.cjItem && row.itemCount !== g.cjItem.count) result.push("수량")
+  return result
+}
+
 // 같은 배송지의 일부 주문만 골라 수량을 맞추지 않는다. 송장 한 장과 전체 묶음을 대조한다.
 function recipientIndex(groups: Bundle[], results: Label[]) {
   const byKey = new Map<string, Bundle[]>()

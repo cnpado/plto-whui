@@ -60,34 +60,21 @@ export async function buildStates({root,css,globalCss}) {
     ["오류","목록 열기 실패","failed"],
   ]})
   await buildGallery({root,css,globalCss,shipments:true,states:[
-    ["진행","1단계 · 주문 파일 넣기","order"],
-    ["진행","2단계 · CJ 결과 넣기","drop"],
-    ["진행","2단계 · 로젠 결과 넣기","drop-logen"],
-    ["확인 필요","로젠 차수 선택","rounds"],
-    ["진행","접수 완료 · 따로 처리할 항목","done"],
-    ["연결","일반 송장","single"],
-    ["확인 필요","배송 방식 선택 · 두 묶음에 송장 한 장","pack"],
-    ["연결","함께 발송 · 두 묶음 승인","all"],
-    ["연결","별도 발송 · 한 묶음만 승인","one"],
-    ["진행","첫 접수 후 · 남은 묶음 다운로드","reprint"],
-    ["진행","추가 출력 · 새 송장 대기","ready"],
-    ["확인 필요","동일한 송장 행 중복 · 한 장으로 검토","duplicate"],
-    ["확인 필요","내품수량 불일치","quantity"],
-    ["확인 필요","상품 옵션 불일치","option"],
-    ["확인 필요","출력 미확정","invalid"],
-    ["진행","접수 응답 대기","waiting"],
-    ["확인 필요","접수 여부 미확인","unknown"],
-    ["진행","송장 반영 조회 중","checking"],
-    ["확인 필요","합포장 일부만 반영","partial"],
-    ["확인 필요","조회 실패","failed"],
-    ["선택","택배사가 다른 행","bad-row"],
-    ["선택","같은 묶음 · 다른 배송지","address"],
-    ["선택","중복 운송장번호","same-number"],
-    ["선택","차수·순번 없는 행","sequence"],
-    ["선택","이미 송장이 입력된 주문","invoiced"],
-    ["선택","추가 송장 메모 대상 미확정","memo"],
-    ["선택","접수 전 점검 · 거절될 묶음","blocked"],
-    ["선택","접수 전 점검 · 조회 실패","lookup"],
+    ["파일","주문 파일 넣기","order"],
+    ["파일","택배사 결과 넣기","drop"],
+    ["파일","로젠 차수 선택","rounds"],
+    ["검토","모두 연결됨","linked"],
+    ["검토","주소·수량 불일치와 출력 미확정","review"],
+    ["검토","송장 한 장에 묶음 두 개","pack"],
+    ["검토","로젠 분할 포장","split"],
+    ["문제","택배사가 다른 행","bad-row"],
+    ["문제","같은 묶음의 다른 배송지","address"],
+    ["문제","중복 운송장번호","same-number"],
+    ["문제","플토가 거절할 묶음","blocked"],
+    ["문제","주문 상태 조회 실패","lookup"],
+    ["결과","접수 응답 대기","waiting"],
+    ["결과","접수 여부 미확인","unknown"],
+    ["결과","접수 완료","done"],
   ]})
 }
 
@@ -98,7 +85,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     entryPoints:[path(statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
-    plugins:memo?[{name:"demo-data",setup(b){
+    plugins:shipments?[{name:"demo-shipments",setup(b){
+      b.onResolve({filter:/^@\/bridge\/(erp-shell|quick-actions|shipment|split-shipment)$/},()=>({path:path("shipment-fixture.js")}))
+    }}]:memo?[{name:"demo-data",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|erp-grid|memo-nav|team-memos|hold-memo|consultation|memo-log)$/},()=>({path:path("memo-bindings.js")}))
       b.onResolve({filter:/^\.\/(erp-shell|erp-grid|team-memos|template|useDeployment|SystemSettings)$/},()=>({path:path("memo-fixture.js")}))
     }}]:[],

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { bundles, labels, logenRounds, match } from "./shipment"
+import { bundles, differences, labels, logenRounds, match } from "./shipment"
 import { ShipmentIssue } from "./shipment-issue"
 import { memoTargets } from "./split-shipment"
 
@@ -49,4 +49,12 @@ test("메모 대상이 불확실하면 대표만 접수하거나 묶음을 빼�
   const found = issue(()=>memoTargets([parcel],[]))
   assert.deepEqual(found.choices.map(c=>c.skip[0]),["memo:"+parcel.bundle,"bundle:"+parcel.bundle])
   assert.deepEqual(memoTargets([parcel],[],new Set(found.choices[0].skip)),[])
+})
+
+test("연결 화면에 실제로 다른 항목만 알리고 가려진 값은 보이는 부분만 비교한다", () => {
+  const [group] = bundles([{...order,주문수량:"1"}])
+  const row = (change:object) => labels([{...result,내품수량:"1",...change}])[0]
+  assert.deepEqual(differences(group,row({})),[])
+  assert.deepEqual(differences(group,row({받는분:"홍**",받는분전화번호:"0101234****"})),[])
+  assert.deepEqual(differences(group,row({내품수량:"3",받는분주소:"서울 강남구 예시로 1-3",상품명:"다른 상품"})),["주소","상품","수량"])
 })
