@@ -12,6 +12,7 @@ import {
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu"
 import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
+import { CategoryMenu, type CategoryMenuProps } from "./CategoryMenu"
 import type { RowAction } from "./RowActions"
 import { SelectionContextItems } from "./SelectionActions"
 import { hasSelectionActions, productSendAction, runAction, selectionLabels, type ActionModel } from "./action-model"
@@ -30,6 +31,8 @@ export interface RowMenuState {
   temporary?: boolean
   /** 화면의 작업(도구 줄 「선택한 n건 처리」와 같은 목록을 「처리」 묶음으로 보인다) */
   actions?: ActionModel
+  /** 상품 분류에 넣기. 분류가 있는 화면에서만 준다. */
+  assign?: CategoryMenuProps
 }
 
 /**
@@ -209,6 +212,7 @@ export function RowContextMenuContent({
           이 행만 선택
         </ContextMenuItem>
       )}
+      {menu.assign && <CategoryMenu {...menu.assign} />}
       {menu.actions && hasSelectionActions(menu.actions) && <SelectionContextItems model={menu.actions} />}
       {(!entries || entries.length > 0) && <ContextMenuSeparator />}
       {entries ? (

@@ -77,3 +77,15 @@ export function categoryRows(list: ProductCategory[], expanded: ReadonlySet<numb
   add(null, 0)
   return rows
 }
+
+export interface CategoryNode extends ProductCategory {
+  children: CategoryNode[]
+}
+
+/** 메뉴로 펼칠 나무. 상위를 찾을 수 없는 분류는 맨 위에 둔다. */
+export function categoryTree(list: ProductCategory[]): CategoryNode[] {
+  const nodes = new Map(list.map((c) => [c.id, { ...c, children: [] as CategoryNode[] }]))
+  const roots: CategoryNode[] = []
+  for (const node of nodes.values()) (node.parent == null ? roots : nodes.get(node.parent)?.children ?? roots).push(node)
+  return roots
+}

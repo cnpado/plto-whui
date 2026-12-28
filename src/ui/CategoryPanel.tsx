@@ -4,7 +4,7 @@
  * 접으면 유형 탭 줄 맨 앞에 버튼만 남고, 걸린 분류의 이름과 해제 버튼을 보인다.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { ChevronRight, Folder, FolderOpen, FolderTree, PanelLeftClose, Settings2, X } from "lucide-react"
+import { ChevronRight, LoaderCircle, Folder, FolderOpen, FolderTree, PanelLeftClose, Settings2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { categoryPath, categoryRows, type ProductCategory } from "@/lib/product-category"
 import { cn } from "@/lib/utils"
+
+/** 끄는 상품을 접힌 폴더 위에 이만큼 두면 펼친다. */
+const OPEN_AFTER = 600
 
 /** 고른 폴더. 플토가 미분류만 조회하는 조건을 주지 않아 미분류는 두지 않는다(2026-12-28 확인). */
 export type CategoryPick = "all" | number
@@ -26,6 +29,10 @@ export interface CategoryPanelProps {
   onRetry?: () => void
   /** 플토의 분류 관리 창 */
   onManage?: () => void
+  /** 상품을 폴더로 끌어 넣기. 끄는 상품이 없으면 active가 false다. */
+  drop?: { active: boolean; onDrop: (id: number) => void }
+  /** 상품을 넣고 있는 폴더 */
+  saving?: number | null
 }
 
 interface Row {
@@ -41,11 +48,19 @@ interface Row {
 const pickName = (categories: ProductCategory[], value: CategoryPick) =>
   value === "all" ? "" : categoryPath(categories, value).map((c) => c.name).join(" > ")
 
-export function CategoryPanel({ categories, total, value, onChange, status = "ready", onRetry, onManage, onCollapse }: CategoryPanelProps & { onCollapse: () => void }) {
+export function CategoryPanel({ categories, total, value, onChange, status = "ready", onRetry, onManage, onCollapse, drop, saving }: CategoryPanelProps & { onCollapse: () => void }) {
   const [query, setQuery] = useState("")
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
   const [focused, setFocused] = useState<CategoryPick>(value)
   const tree = useRef<HTMLDivElement>(null)
+  // 끄는 상품이 올라와 있는 폴더
+  const [over, setOver] = useState<number | null>(null)
+  const target = drop?.active ? over : null
+  useEffect(() => {
+    if (target == null) return
+    const timer = window.setTimeout(() => setExpanded((prev) => prev.has(target) ? prev : new Set([...prev, target])), OPEN_AFTER)
+    return () => window.clearTimeout(timer)
+  }, [target])
 
   // 고른 폴더가 접힌 상위 안에 숨지 않게 한다.
   useEffect(() => {
@@ -147,11 +162,28 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                     title={typeof row.key === "number" ? pickName(categories, row.key) : undefined}
                     onClick={() => { setFocused(row.key); onChange(row.key) }}
                     onKeyDown={(e) => onKeyDown(e, row, i)}
+                    onDragOver={(e) => {
+                      if (!drop?.active || typeof row.key !== "number") return
+                      e.preventDefault()
+                      e.dataTransfer.dropEffect = "move"
+                      if (over !== row.key) setOver(row.key)
+                    }}
+                    onDragLeave={(e) => {
+                      if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setOver((prev) => prev === row.key ? null : prev)
+                    }}
+                    onDrop={(e) => {
+                      if (!drop?.active || typeof row.key !== "number") return
+                      e.preventDefault()
+                      setOver(null)
+                      drop.onDrop(row.key)
+                    }}
+                    aria-busy={saving === row.key || undefined}
                     style={{ paddingLeft: row.depth * 16 }}
                     className={cn(
                       "flex h-7 cursor-pointer items-center gap-1 rounded-md pr-2 text-table outline-none select-none focus-visible:ring-3 focus-visible:ring-ring-soft focus-visible:ring-inset",
                       selected ? "face-selected font-semibold" : "hover:bg-field",
                       row.key === "all" && "mb-2",
+                      row.key === target && cn("ring-2 ring-ring ring-inset", !selected && "bg-ring-soft hover:bg-ring-soft"),
                     )}
                   >
                     {typeof row.key === "number" ? (
@@ -169,7 +201,8 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                       </>
                     ) : <span className="w-1 shrink-0" />}
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                    <span className={cn("font-normal tabular-nums", row.count ? "text-muted-foreground" : "text-subtle-foreground")}>{row.count?.toLocaleString()}</span>
+                    {saving === row.key ? <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" role="status" aria-label="분류에 넣는 중" />
+                      : <span className={cn("font-normal tabular-nums", row.count ? "text-muted-foreground" : "text-subtle-foreground")}>{row.count?.toLocaleString()}</span>}
                   </div>
                 )
               })}
@@ -237,7 +270,9 @@ export function CategoryLayout({ category, open: wanted, onOpenChange, tabs, chi
             <div className="flex min-w-0 shrink-0 items-center gap-3">
               {category && !open && (
                 <div className="flex min-w-0 shrink-0 items-center rounded-md bg-field">
-                  <Button data-category-toggle variant="outline" size="sm" className="min-w-0" title={name || "분류 펼치기"} onClick={() => onOpenChange(true)}>
+                  <Button data-category-toggle variant="outline" size="sm" className="min-w-0" title={name || "분류 펼치기"} onClick={() => onOpenChange(true)}
+                    // 상품을 끌고 오면 폴더를 펼쳐 넣을 곳을 보인다.
+                    onDragEnter={() => { if (category.drop?.active) onOpenChange(true) }}>
                     <FolderTree />
                     <span>분류</span>
                     {name && <span className="max-w-48 truncate font-semibold">{name.split(" > ").at(-1)}</span>}

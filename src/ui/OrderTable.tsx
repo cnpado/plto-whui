@@ -12,6 +12,8 @@ import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
+import { trackDrag } from "@/lib/drag-label"
+import { assignButton, assignToCategory, endCategoryDrag, mastersFor, startCategoryDrag } from "@/bridge/category-assign"
 import { dialogOpen } from "@/bridge/quick-actions"
 import { DispatchGrid } from "@/bridge/dispatch"
 import { RefreshButton } from "./RefreshButton"
@@ -428,6 +430,7 @@ type CellDraftOf = (row: ErpRow, col: string) => CellDraft | null
 
 /** 줄에서 누른 일을 표가 처리하는 함수들. 늘 같은 ref로 넘기므로 함수가 바뀌어도 줄을 다시 그리지 않고, 누를 때는 최신 함수를 부른다. */
 interface RowApi {
+  onDragStart: (e: React.DragEvent, row: ErpRow) => void
   onRowContextMenu: (row: ErpRow) => void
   onCellClick: (e: React.MouseEvent, row: ErpRow, col: string) => void
   selectRow: (row: ErpRow, focus: Focus) => void
@@ -468,6 +471,8 @@ interface OrderRowProps {
   groupStart: boolean
   groupEnd: boolean
   striped: boolean
+  /** 끌어서 분류 폴더에 넣을 수 있는 줄 */
+  draggable: boolean
   link: BundlePos | null
   bundle: string
   hasLocal: boolean
@@ -497,7 +502,7 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
   branch, closed, selected, current, active, target, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
@@ -523,6 +528,8 @@ const OrderRow = memo(function OrderRow({
               striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
       )}
       style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}
+      draggable={draggable && !editing}
+      onDragStart={draggable ? (e) => api.current.onDragStart(e, erpRow) : undefined}
       onContextMenu={() => api.current.onRowContextMenu(erpRow)}
     >
       {cells.map((cell) => {
@@ -1221,6 +1228,16 @@ export function OrderTable({
     }
   }, [grid])
 
+  /** 분류 폴더가 있는 화면이고 분류를 바꿀 권한이 있는지 */
+  const assignable = () => !!search?.isOnlineProductList && !!assignButton(search.view)
+  const onDragStart = (e: React.DragEvent, row: ErpRow) => {
+    // 칸 안의 입력칸·링크에서 시작한 끌기는 브라우저에 맡긴다.
+    if ((e.target as Element) !== e.currentTarget) return
+    const count = assignable() ? startCategoryDrag(grid, row) : 0
+    if (!count) return e.preventDefault()
+    trackDrag(e.dataTransfer, e.currentTarget, `마스터상품 ${count.toLocaleString()}개`, endCategoryDrag)
+  }
+
   const buildMenu = (erpRow: ErpRow): RowMenuState => {
     const entries = grid.prepareContextMenu(erpRow)
     const after = grid.snapshot()
@@ -1254,7 +1271,11 @@ export function OrderTable({
           ...(entries?.filter(e=>e.kind!=="item" || !/^(주문)?상세(보기)?$/.test(e.text.replace(/\s/g,""))) ?? []),
         ]}
     }
-    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, actions: readActionModel(grid),
+    const folders = search && assignable() ? search.categories() : null
+    const masters = folders ? mastersFor(grid, erpRow) : []
+    const assign = search && folders?.ready
+      ? { count: masters.length, categories: folders.categories, run: (id: number) => assignToCategory(grid, search, masters, id) } : undefined
+    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, assign, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 
   }
@@ -1531,6 +1552,7 @@ export function OrderTable({
   }
 
   const api: RowApi = {
+    onDragStart,
     onRowContextMenu,
     onCellClick,
     selectRow: (row, f) => {
@@ -1674,6 +1696,7 @@ export function OrderTable({
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
                   // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
                   striped={grid.isOrderList ? orderStripes[index] : products ? products.alternate.has(erpRow.uid) : index % 2 === 1}
+                  draggable={!!search?.isOnlineProductList}
                   link={link} bundle={bundle} hasLocal={hasLocal} extra={extra}
                   opened={hasLocal ? !collapsedGroups.has(bundle) : !!extra}
                   partial={!contextOnly && !!mates && mates.some(r => r.isSelected) && !mates.every(r => r.isSelected)}

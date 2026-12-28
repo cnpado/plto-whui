@@ -5,6 +5,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 
 import type { ErpSearch } from "@/bridge/erp-search"
+import { assignState, assignToCategory, endCategoryDrag, subscribeAssign } from "@/bridge/category-assign"
 import { manualRefresh } from "@/bridge/table-refresh"
 import { CategoryLayout, type CategoryPanelProps } from "./CategoryPanel"
 
@@ -29,6 +30,7 @@ export function CategoryFrame({ enabled, search, tabs, children }: {
   children: ReactNode
 }) {
   useSyncExternalStore(search?.subscribe ?? noop, search?.getVersion ?? zero)
+  const { drag, saving } = useSyncExternalStore(subscribeAssign, assignState)
   const [open, setOpen] = useState(savedOpen)
   const [late, setLate] = useState(false)
   const data = enabled ? search?.categories() ?? null : null
@@ -49,6 +51,11 @@ export function CategoryFrame({ enabled, search, tabs, children }: {
     // 저장하지 않은 수정이 있으면 표가 조회를 막을 수 있게 머리말 검색과 같은 길로 보낸다.
     onChange: (value) => search && manualRefresh(search.view, () => search.setCategory(typeof value === "number" ? value : null)),
     onRetry: search ? () => { setLate(false); manualRefresh(search.view, () => search.search()) } : undefined,
+    saving,
+    drop: search ? { active: !!drag && !!data?.ready, onDrop: (id) => {
+      endCategoryDrag()
+      if (drag) assignToCategory(drag.grid, search, drag.masters, id)
+    } } : undefined,
     onManage: manage ? () => manage.click() : undefined,
   } : null
 

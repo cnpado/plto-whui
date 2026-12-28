@@ -761,6 +761,11 @@ export class ErpGrid {
     })
   }
 
+  /** 화면(pa-ui-grid)의 표 함수 묶음. ERP 작업은 여기의 selectedData로 대상을 읽는다. */
+  get screenMethods(): { selectedData: (...args: Any[]) => Any } {
+    return this.grid.appScope.$parent.grid.methods
+  }
+
   private contextRow: ErpRow | null = null
   protected selectionRows(): ErpRow[] { return this.businessRows() }
 

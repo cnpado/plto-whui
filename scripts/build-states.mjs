@@ -59,6 +59,9 @@ export async function buildStates({root,css,globalCss}) {
     ["상태","불러오는 중","loading"],
     ["상태","만든 분류 없음","empty"],
     ["상태","분류 조회 실패","failed"],
+    ["상품 넣기","폴더로 끌어 넣기","drag"],
+    ["상품 넣기","넣는 중","saving"],
+    ["상품 넣기","우클릭 메뉴","menu"],
   ]})
   await buildGallery({root,css,globalCss,addressSearch:true,states:[
     ["입력","검색 전","default"],

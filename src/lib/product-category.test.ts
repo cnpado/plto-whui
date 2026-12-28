@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { categoryIds, categoryPath, categoryRows, pickedCategory, readCategories } from "./product-category"
+import { categoryIds, categoryPath, categoryRows, categoryTree, pickedCategory, readCategories } from "./product-category"
 
 const list = [
   { id: 1, parent: null, name: "소모품", total: 9 },
@@ -43,4 +43,9 @@ test("분류 경로는 맨 위부터 읽고 순환해도 멈춘다", () => {
   assert.deepEqual(categoryPath(list, 3).map((c) => c.name), ["소모품", "용지", "A4"])
   assert.deepEqual(categoryPath(list, 100), [])
   assert.equal(categoryPath([{ id: 1, parent: 2, name: "가", total: 0 }, { id: 2, parent: 1, name: "나", total: 0 }], 1).length, 2)
+})
+
+test("메뉴 나무는 모든 분류를 한 번씩 담고 상위를 모르면 맨 위에 둔다", () => {
+  const shape = (nodes: ReturnType<typeof categoryTree>): unknown[] => nodes.map((n) => n.children.length ? [n.name, shape(n.children)] : n.name)
+  assert.deepEqual(shape(categoryTree(list)), [["소모품", [["용지", ["A4"]]]], "입력장치", "상위 없음"])
 })
