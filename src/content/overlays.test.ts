@@ -32,6 +32,12 @@ test("공용 표 토큰은 새 표와 플토 표가 같다", () => {
   assert.equal(same(nativeColors.field), same(token("muted")))
 })
 
+// 상세 창과 표의 줄을 :has()로 고르면 옵션이 많은 상품에서 작은 변화마다 전체 스타일을 다시 계산한다. 표시(form-marks.ts)로 고른다.
+test("상세 창 규칙은 창이나 표의 줄을 :has()로 고르지 않는다", () => {
+  const css = overlayCss("html")
+  for (const slow of [".style_b:has(", "> tr:has(", "#testRows:has(", ".input-group:not(#whui-none):has("]) assert(!css.includes(slow), slow)
+})
+
 test("문서 쪽 스타일은 정한 색과 모서리만 쓴다", () => {
   const css = overlayCss("html").replace(/url\("[^"]*"\)/g, "")
   const allowed = new Set(Object.values(nativeColors).map(same))

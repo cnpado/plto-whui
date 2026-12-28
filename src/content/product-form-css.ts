@@ -158,9 +158,9 @@ ${cell("model")} > div:nth-of-type(1) > .input-group > .form-control:nth-of-type
 ${cell("model")} > div:nth-of-type(1) > .input-group > .form-control:nth-of-type(2) { grid-column: 6; }
 ${cell("model")} > div:nth-of-type(1) > .input-group > .form-control:nth-of-type(3) { grid-column: 7; }
 /* 대표 SKU상품: 다른 줄처럼 이름과 입력칸으로 둔다. */
-${row}[data-whui-span=wide] > td .row.border-on:has(> .col-xs-10 > select) { display: grid; grid-template-columns: 144px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 0 !important; border: 0 !important; }
-${row}[data-whui-span=wide] > td .row.border-on:has(> .col-xs-10 > select)::before, ${row}[data-whui-span=wide] > td .row.border-on:has(> .col-xs-10 > select)::after { display: none; }
-${row}[data-whui-span=wide] > td .row.border-on:has(> .col-xs-10 > select) > [class*=col-] { float: none; width: auto; padding: 0 !important; color: ${C.text}; font: 500 13px/20px ${font}; }
+${row}[data-whui-span=wide] > td [data-whui-pick] { display: grid; grid-template-columns: 144px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 0 !important; border: 0 !important; }
+${row}[data-whui-span=wide] > td [data-whui-pick]::before, ${row}[data-whui-span=wide] > td [data-whui-pick]::after { display: none; }
+${row}[data-whui-span=wide] > td [data-whui-pick] > [class*=col-] { float: none; width: auto; padding: 0 !important; color: ${C.text}; font: 500 13px/20px ${font}; }
 
 /* 나란히 둔 항목은 원본의 폭 지정을 풀어 칸을 채운다. */
 ${half} > div, ${half} > gtin-checker, ${half} > div > .input-group { width: 100% !important; max-width: none !important; float: none !important; }

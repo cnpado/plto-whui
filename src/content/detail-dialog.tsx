@@ -5,6 +5,7 @@ import { X } from "lucide-react"
 import { topDialog, watchOutside } from "./dialog-dismiss"
 import { trackEdits } from "./dialog-edits"
 import { detailImages, EDITED } from "./detail-images"
+import { markForm } from "./form-marks"
 import { productControls } from "./product-controls"
 import { describeChanges, ProductDialog, type Change } from "./product-dialog"
 import { Button } from "@/components/ui/button"
@@ -203,6 +204,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const EDIT_EVENTS = ["input", "change", "click", "drop", "focusout", EDITED]
   if (frame) for (const type of EDIT_EVENTS) panel.addEventListener(type, countEdits)
   const update = () => {
+    if (product) markForm(panel)
     root.render(<PortalContainerContext.Provider value={portal}>
       {product && <PortalContainerContext.Provider value={popups ?? null}>{product.render()}</PortalContainerContext.Provider>}
       {images?.render()}
@@ -228,7 +230,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   flushSync(update)
   if (product) observer.observe(panel, {
     subtree: true, childList: true, characterData: true,
-    attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "aria-hidden", "title", "uib-tooltip", "style"],
+    attributeFilter: ["class", "disabled", "aria-disabled", "hidden", "aria-hidden", "title", "uib-tooltip", "style", "width"],
   })
   return {
     connected: () => [tabsHost, actionsHost, closeHost, nav, panel, footer, close].every(el => el.isConnected),
@@ -256,6 +258,7 @@ export function syncDetailDialogs(enabled: boolean, shadowParts: ShadowParts) {
   for (const modal of document.querySelectorAll<HTMLElement>(".modal:not(.notice-modal-window)")) {
     if (mounted.has(modal)) continue
     const content = modal.querySelector(":scope > .modal-full > .modal-content > form > .modal-content.style_b")
+    if (content && !content.hasAttribute("data-whui-form") && content.querySelector(".shipment-payment-form, .prodform_add")) content.setAttribute("data-whui-form", "")
     const body = content?.querySelector(":scope > .modal-body")
     const nav = body?.querySelector<HTMLElement>(":scope > .nav-tabs-lg")
     const panel = body?.querySelector<HTMLElement>(":scope > .box-content-tabon")

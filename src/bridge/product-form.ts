@@ -145,6 +145,8 @@ export function rebuildProductForm(content: string, doc = document.implementatio
     const field = row.querySelector(":scope > td")
     if (cell && field) field.setAttribute("data-whui-cell", cell)
     if (cell === "model" && field) splitModel(doc, head, field)
+    // 대표 SKU상품처럼 전체 폭 안에서 이름과 고르는 칸이 나란한 줄
+    for (const select of row.querySelectorAll(".row.border-on > .col-xs-10 > select")) select.parentElement!.parentElement!.setAttribute("data-whui-pick", "")
     sections.get(id)!.append(row)
   }
   source.remove()

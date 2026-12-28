@@ -358,7 +358,9 @@ ${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !importa
 
 /** 우클릭 → E로 여는 주문·상품 상세. 원본 탭 전환, 표 열 너비, 편집기 내부 스타일은 유지한다. */
 function detailModalCss(sh: string): string {
-  const detail = `${sh} ${workModal} .modal-full > .modal-content > form > .modal-content.style_b:has(.shipment-payment-form, .prodform_add)`
+  // 창에 붙인 표시(detail-dialog.tsx)로 고른다. 여기서 자손을 :has()로 찾으면 창 안의 어떤 변화에도 전체 스타일을 다시 계산해,
+  // 옵션이 많은 상품에서 매번 0.1초 가까이 멈춘다.
+  const detail = `${sh} ${workModal} .modal-full > .modal-content > form > .modal-content.style_b[data-whui-form]`
   const body = `${detail} > .modal-body`
   const tabs = `${body} > .nav-tabs-lg`
   const panel = `${body} > .box-content-tabon`
@@ -371,11 +373,11 @@ function detailModalCss(sh: string): string {
   const formTable = `${product} :is(.table-p,.table-gmp)`
   const shownRow = ":not(.ng-hide,.hide)"
   const topRow = `${formTable} > :is(thead,tbody:first-child,colgroup + tbody) > tr:nth-child(1 of ${shownRow})`
-  /** 이름 칸과 입력 칸이 나란한 줄(열 제목만 있는 줄 제외) */
-  const labelled = `${product} .table-p > tbody > tr:has(> th):has(> td)`
+  /** 이름 칸과 입력 칸이 나란한 줄(열 제목만 있는 줄 제외). data-whui-* 표시는 form-marks.ts가 붙인다. */
+  const labelled = `${product} .table-p > tbody > tr[data-whui-labelled]`
   const optionTable = `${product} #testRows`
   const optionScroll = `${product} div[style*="overflow-x: auto"]:has(> #testRows)`
-  const names = (width: number) => `${optionTable}:has(col[ng-if="attr1"][width="${width}px"]) > * > tr`
+  const names = (width: number) => `${optionTable}[data-whui-names="${width}px"] > * > tr`
   const nameCell = `[ng-if="attr1"]`
   const skuCell = `:nth-child(4)[ng-if="sol_stock_auth"]`
   const pinned = `position: sticky; z-index: 5; left: 41px; /* grid4-ok: 표 테두리 1px + 체크 칸 40px */ box-shadow: 1px 0 ${C.border};`
@@ -456,14 +458,14 @@ ${order} .btn-link.pt-5 {
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
 /* 긴 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
-${body}:has(> .box-content-tabon :is(.prodform_add,.shipment-payment-form)) {
+${body}:has(> .box-content-tabon) {
   scroll-padding-top: 64px;
 }
 /* 탭마다 내용 길이가 달라도 하단 버튼이 움직이지 않도록 ERP의 최대 높이와 같은 높이를 유지한다. */
 ${body} { min-height: calc(100vh - 200px); }
 /* 이전 주문을 고르기 전의 빈 미리보기 상자 */
 ${order} #preOrder-detail-box:not(:has(.order-detail-summary)) { display: none; }
-${body}:has(> .box-content-tabon:not([data-whui-replaced]) :is(.prodform_add,.shipment-payment-form)) > [data-whui-detail-tabs] {
+${body}:has(> .box-content-tabon:not([data-whui-replaced])) > [data-whui-detail-tabs] {
   position: sticky; top: -20px; z-index: 10; /* 본문의 위 여백 20px까지 덮는다 */ background: ${C.background};
   padding-block: 8px; margin-block: -8px;
 }
@@ -490,7 +492,7 @@ ${product} .input-group > .input-group-addon {
 }
 ${product} .input-group > .input-group-addon:first-child { border-radius: ${R.control} 0 0 ${R.control} !important; }
 ${joined} > .input-group-addon:first-child ~ .form-control { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
-${joined}:has(> .form-control + .input-group-addon) > .form-control { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+${joined}[data-whui-suffixed] > .form-control { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
 ${product} .input-group > .col-xs-auto > .help-block { margin-block: 4px; }
 /* 입력칸 옆 버튼. 옵션 표 안은 칸이 좁아 4px만 띄운다. */
 ${product} .input-group > .form-control ~ .input-group-btn:has(> .btn) { padding-left: 8px; }
@@ -508,7 +510,7 @@ ${product} .table-p td > div[style*="height: 30px"]:first-child:has(> div:only-c
    칸이 모자란 줄(단위 가격) 위에서는 윗줄이 아래 선을 그린다. */
 ${formTable} { border-collapse: separate !important; border-spacing: 0; border: 1px solid ${C.border} !important; border-radius: ${R.surface}; }
 ${formTable} > :is(thead,tbody) > tr > :is(th,td) { border-width: 1px 0 0 1px !important; border-style: solid !important; border-color: ${C.border} !important; }
-${formTable} > tbody > tr:has(+ tr > td[colspan="1"]:nth-child(2):last-child) > :nth-child(n + 3) { box-shadow: 0 1px ${C.border}; }
+${formTable} > tbody > tr[data-whui-short-next] > :nth-child(n + 3) { box-shadow: 0 1px ${C.border}; }
 ${formTable} > :is(thead,tbody) > tr > :first-child { border-left-width: 0 !important; }
 ${topRow} > * { border-top-width: 0 !important; }
 ${topRow} > :first-child { border-top-left-radius: 11px; }
@@ -522,7 +524,7 @@ ${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child))
 /* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙는다. 고정 폭이 표 폭의 절반을 넘으면
    (두 개는 좁은 화면, 세 개부터는 항상) 대신 SKU코드를 고정한다. */
 ${optionTable} > * > tr > :first-child { position: sticky; z-index: 5; left: 1px; box-shadow: -1px 0 ${C.border}, 1px 0 ${C.border}; }
-${names(230)} > ${nameCell}, ${optionTable}:not(:has(col[ng-if="attr1"][width="230px"])) > * > tr > ${skuCell} { ${pinned} }
+${names(230)} > ${nameCell}, ${optionTable}:not([data-whui-names="230px"]) > * > tr > ${skuCell} { ${pinned} }
 @media (min-width: 1400px) {
   ${names(460)} > ${nameCell} { ${pinned} }
   ${names(460)} > ${skuCell} { position: static; box-shadow: none; }
@@ -537,7 +539,7 @@ ${product} .p-10.grey:has(.form-control) { background: transparent !important; }
 /* 라벨 칸은 면과 세로선 없이 글자만 두고, 32px 컨트롤이 있는 줄에서는 첫 줄을 그 가운데에 맞춘다. */
 ${labelled} > :is(th,td) { border-left-width: 0 !important; }
 ${labelled} > th { background: transparent !important; }
-${labelled}:has(> td :is(.form-control,button,.bootstrap-tagsinput,.radio-inline,.checkbox-inline,.checkbox)) > th { padding-top: 18px !important; /* grid4-ok: 칸 여백 12px + (32 - 20) / 2 */ }
+${labelled}[data-whui-labelled=control] > th { padding-top: 18px !important; /* grid4-ok: 칸 여백 12px + (32 - 20) / 2 */ }
 ${labelled} > td > .radio-list :is(.radio-inline,.checkbox-inline), ${labelled} > td .checkbox.pt-8 { line-height: 32px; }
 ${labelled} > td .checkbox.pt-8 { padding-top: 0 !important; margin-top: 0; min-height: 32px; }
 ${product} .border-top.border-top-grey-100 { border: 0 !important; margin-top: 4px !important; padding: 0 !important; }
