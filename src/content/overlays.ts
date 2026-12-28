@@ -94,28 +94,34 @@ export function overlayCss(sh: string): string {
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
 function nativeControlsCss(sh: string) {
   const scope = `${sh} :is([ui-view^="main."], .modal-body, #whui-frame > [slot])`
+  // 종류를 :is()로 묶으면 브라우저가 모든 요소에 규칙을 대 본다. 하나씩 풀어 쓰면 해당 클래스가 있는 요소만 본다.
+  // :not(whui-none)은 묶어 쓸 때와 우선순위를 맞춘다.
+  const each = (kinds: string[], rest: string) => (state = "") => kinds.map((kind) => `${scope} ${kind}${rest}${state}`).join(", ")
+  // 새 버튼으로 바꿔 보이지 않는 원본은 건너뛴다. 옵션이 많은 상품에서는 수백 개다.
   // 원본이 배경 그림을 직접 넣은 버튼(상세페이지 만들기)은 글자도 흰색이라 배경을 바꾸지 않는다.
-  const button = `${scope} :is(button.btn, a.btn, input.btn, span.defalut-btn, button.label, .grid-pagination-button):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *,[style*="background: url"])`
-  const primary = `${button}:is(.btn-primary,.btn-success,.btn-info,.a-btn-black,.current-page,[ng-click^="inqConfirm"])`
-  const field = `${scope} :is(input.form-control,textarea.form-control,select.form-control,.select2-selection--single):not(.select2-hidden-accessible,[type=checkbox],[type=radio],[type=file],[type=color],[contenteditable] *)`
+  const button = each(["button.btn", "a.btn", "input.btn", "span.defalut-btn", "button.label", ".grid-pagination-button:not(whui-none)"],
+    `:where(:not([data-whui-replaced])):not(.btn-link,.close,.a-sidebar-btn,[contenteditable] *,.note-editor *,.ui-datepicker *,[style*="background: url"])`)
+  const primary = (state = "") => button(`:is(.btn-primary,.btn-success,.btn-info,.a-btn-black,.current-page,[ng-click^="inqConfirm"])${state}`)
+  const field = each(["input.form-control", "textarea.form-control", "select.form-control", ".select2-selection--single:not(whui-none)"],
+    `:not(.select2-hidden-accessible,[type=checkbox],[type=radio],[type=file],[type=color],[contenteditable] *)`)
   const shown = ":not(.ng-hide,.hide)"
   const required = `th:has(> .ast${shown}), th:has(> .fa-asterisk${shown}), th div:has(> .fa-asterisk${shown})`
   const tabs = `${scope} .a-content-nav-tabs > li:not(.text)`
   return `
-${button} { ${BUTTON_FACE} ${OUTLINE} }
-${button}:hover { background: ${C.fieldHover} !important; }
-${button}:is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button) { font-size: 12px !important; line-height: 16px !important; }
-${button}:is(.btn-danger,.a-btn-red,.btn-delete) { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
-${primary} { ${PRIMARY} }
-${primary}:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
-${button}:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
-${button}:is(:disabled,.disabled,[aria-disabled=true]) { opacity: .5 !important; cursor: not-allowed; }
-${field} { ${FIELD} }
-${field}:hover { background-color: ${C.fieldHover} !important; }
-${field}:is(:focus,:focus-visible) { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
-${field}:is(.ng-invalid.ng-dirty,[aria-invalid=true]) { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
-${field}:disabled { opacity: .5 !important; }
-${field}::placeholder, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.subtle} !important; opacity: 1 !important; }
+${button()} { ${BUTTON_FACE} ${OUTLINE} }
+${button(":hover")} { background: ${C.fieldHover} !important; }
+${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size: 12px !important; line-height: 16px !important; }
+${button(":is(.btn-danger,.a-btn-red,.btn-delete)")} { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
+${primary()} { ${PRIMARY} }
+${primary(":hover")} { background: ${C.primaryHover} !important; border-color: transparent !important; }
+${button(":focus-visible")} { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${button(":is(:disabled,.disabled,[aria-disabled=true])")} { opacity: .5 !important; cursor: not-allowed; }
+${field()} { ${FIELD} }
+${field(":hover")} { background-color: ${C.fieldHover} !important; }
+${field(":is(:focus,:focus-visible)")} { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true])")} { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
+${field(":disabled")} { opacity: .5 !important; }
+${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.subtle} !important; opacity: 1 !important; }
 /* 필수 항목: 앞의 별표 대신 이름 뒤에 빨간 점을 둔다. 표시 여부(ng-show)는 원본 별표를 따른다. */
 ${scope} th > .ast, ${scope} :is(th,th div) > .fa-asterisk { display: none !important; }
 ${scope} :is(${required})::after {
@@ -371,15 +377,14 @@ function detailModalCss(sh: string): string {
   const orderLocked = `${orderTable} :is(input,textarea,select).form-control:is([readonly],:disabled):not(#whui-none):not(#whui-none)`
   const product = `${panel} .prodform_add`
   const formTable = `${product} :is(.table-p,.table-gmp)`
-  const shownRow = ":not(.ng-hide,.hide)"
-  const topRow = `${formTable} > :is(thead,tbody:first-child,colgroup + tbody) > tr:nth-child(1 of ${shownRow})`
+  const topRow = `${formTable} > :is(thead,tbody:first-child,colgroup + tbody) > tr[data-whui-top][data-whui-top]`
   /** 이름 칸과 입력 칸이 나란한 줄(열 제목만 있는 줄 제외). data-whui-* 표시는 form-marks.ts가 붙인다. */
   const labelled = `${product} .table-p > tbody > tr[data-whui-labelled]`
   const optionTable = `${product} #testRows`
   const optionScroll = `${product} div[style*="overflow-x: auto"]:has(> #testRows)`
   const names = (width: number) => `${optionTable}[data-whui-names="${width}px"] > * > tr`
-  const nameCell = `[ng-if="attr1"]`
-  const skuCell = `:nth-child(4)[ng-if="sol_stock_auth"]`
+  const nameCell = `:is(th,td)[ng-if="attr1"]`
+  const skuCell = `:is(th,td):nth-child(4)[ng-if="sol_stock_auth"]`
   const pinned = `position: sticky; z-index: 5; left: 41px; /* grid4-ok: 표 테두리 1px + 체크 칸 40px */ box-shadow: 1px 0 ${C.border};`
   // 공통 입력칸 규칙(nativeControlsCss)은 #id가 든 :is() 때문에 우선순위가 높다. 이어 붙은 모서리만 그보다 앞서게 한다.
   const joined = `${product} .input-group:not(#whui-none)`
@@ -506,16 +511,17 @@ ${product} :is(.radio-inline,.checkbox-inline) > input:is([type=checkbox],[type=
 }
 /* 접기 버튼만 있는 줄을 오른쪽에 띄워 다음 내용과 같은 줄에 둔다. */
 ${product} .table-p td > div[style*="height: 30px"]:first-child:has(> div:only-child > .btn-link) { float: right; margin: 4px 0 0 8px; /* grid4-ok: 원본 인라인 스타일을 찾는 선택자 */ }
-/* 양식 표와 옵션 표의 외곽을 상자와 같은 모서리로 둔다. 합쳐진 테두리는 둥글게 할 수 없어 바깥 선은 표가, 안쪽 선은 칸이 그린다.
+/* 칸을 고를 때는 태그(th, td)를 꼭 적는다. "> *"나 "> :first-child"로 끝나면 줄에 마우스가 오갈 때마다 줄 안의 모든 요소를 다시 계산한다.
+   양식 표와 옵션 표의 외곽을 상자와 같은 모서리로 둔다. 합쳐진 테두리는 둥글게 할 수 없어 바깥 선은 표가, 안쪽 선은 칸이 그린다.
    칸이 모자란 줄(단위 가격) 위에서는 윗줄이 아래 선을 그린다. */
 ${formTable} { border-collapse: separate !important; border-spacing: 0; border: 1px solid ${C.border} !important; border-radius: ${R.surface}; }
 ${formTable} > :is(thead,tbody) > tr > :is(th,td) { border-width: 1px 0 0 1px !important; border-style: solid !important; border-color: ${C.border} !important; }
-${formTable} > tbody > tr[data-whui-short-next] > :nth-child(n + 3) { box-shadow: 0 1px ${C.border}; }
-${formTable} > :is(thead,tbody) > tr > :first-child { border-left-width: 0 !important; }
-${topRow} > * { border-top-width: 0 !important; }
-${topRow} > :first-child { border-top-left-radius: 11px; }
-${topRow} > :last-child { border-top-right-radius: 11px; }
-${formTable} > tbody:last-child > tr:nth-last-child(1 of ${shownRow}) > :first-child { border-bottom-left-radius: 11px; }
+${formTable} > tbody > tr[data-whui-short-next] > :is(th,td):nth-child(n + 3) { box-shadow: 0 1px ${C.border}; }
+${formTable} > :is(thead,tbody) > tr > :is(th,td):first-child { border-left-width: 0 !important; }
+${topRow} > :is(th,td) { border-top-width: 0 !important; }
+${topRow} > :is(th,td):first-child { border-top-left-radius: 11px; }
+${topRow} > :is(th,td):last-child { border-top-right-radius: 11px; }
+${formTable} > tbody:last-child > tr[data-whui-bottom][data-whui-bottom] > :is(th,td):first-child { border-bottom-left-radius: 11px; }
 ${product} .row.border-on { border: 1px solid ${C.border} !important; border-radius: ${R.surface}; }
 ${product} span.defalut-btn { box-sizing: border-box; height: 32px; padding: 4px 12px !important; } /* 원본 클래스 이름의 철자 그대로 */
 ${product} .btn[style*="background: url"] { border-radius: ${R.control} !important; }
@@ -523,7 +529,7 @@ ${product} .table-gmp .thumbnail { border-radius: ${R.control} !important; }
 ${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child)) { display: none; }
 /* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙는다. 고정 폭이 표 폭의 절반을 넘으면
    (두 개는 좁은 화면, 세 개부터는 항상) 대신 SKU코드를 고정한다. */
-${optionTable} > * > tr > :first-child { position: sticky; z-index: 5; left: 1px; box-shadow: -1px 0 ${C.border}, 1px 0 ${C.border}; }
+${optionTable} > * > tr > :is(th,td):first-child { position: sticky; z-index: 5; left: 1px; box-shadow: -1px 0 ${C.border}, 1px 0 ${C.border}; }
 ${names(230)} > ${nameCell}, ${optionTable}:not([data-whui-names="230px"]) > * > tr > ${skuCell} { ${pinned} }
 @media (min-width: 1400px) {
   ${names(460)} > ${nameCell} { ${pinned} }
@@ -552,7 +558,7 @@ ${product} .accordion-control-g[href] .col-xs-8::before {
   content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px;
   background: ${C.muted}; ${mask(ICON.chevron)} transition: transform .15s;
 }
-${product} .panel:has(> .panel-collapse.in) > .accordion-control-g .col-xs-8::before { transform: rotate(90deg); }
+${product} .panel[data-whui-open] > .accordion-control-g .col-xs-8::before { transform: rotate(90deg); }
 ${product} .box-content > .panel > .accordion-control-g > .row:hover { background: ${C.field} !important; }
 ${product} .help-block:not(.text-danger,.has-error *), ${product} .text-muted { color: ${C.muted}; }
 /* 키워드 자동완성과 삭제 이벤트는 기존 플러그인에서 처리한다. */

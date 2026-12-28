@@ -11,7 +11,7 @@ test("연결된 원본 표 안쪽 변화는 건너뛰고 새 탭·표 교체·�
     querySelector() { return null }
   }
   const change = (parent: string, added = "", attributeName = "") => ({
-    target: new NodeStub("", parent), addedNodes: added ? [new NodeStub(added)] : [], attributeName,
+    target: new NodeStub("", parent), addedNodes: added ? [new NodeStub(added)] : [], removedNodes: [], attributeName,
   }) as unknown as MutationRecord
   const previous = globalThis.Element
   Object.assign(globalThis, { Element: NodeStub })
@@ -26,6 +26,28 @@ test("연결된 원본 표 안쪽 변화는 건너뛰고 새 탭·표 교체·�
     assert.deepEqual(screenChanges([change("", "", "class")]), { attach: false, syncTables: false })
     const tab = { ...change("", "", "class"), target: new NodeStub('[ui-view^="main."]') } as unknown as MutationRecord
     assert.deepEqual(screenChanges([tab]), { attach: true, syncTables: false })
+  } finally {
+    if (previous) globalThis.Element = previous
+    else Reflect.deleteProperty(globalThis, "Element")
+  }
+})
+
+test("플토 도움말이 뜨고 사라지는 변화는 화면 검사를 일으키지 않는다", () => {
+  class NodeStub {
+    constructor(public selector = "", public parent = "") {}
+    closest(s: string) { return this.parent && s.includes(this.parent) ? this : null }
+    matches(s: string) { return !!this.selector && s.includes(this.selector) }
+    querySelector() { return null }
+  }
+  const record = (parent: string, addedNodes: NodeStub[] = [], removedNodes: NodeStub[] = []) =>
+    ({ target: new NodeStub("", parent), addedNodes, removedNodes, attributeName: null }) as unknown as MutationRecord
+  const previous = globalThis.Element
+  Object.assign(globalThis, { Element: NodeStub })
+  try {
+    const hint = new NodeStub(".tooltip")
+    assert.equal(screenChanges([record("", [hint]), record(".tooltip"), record("", [], [hint])]), null)
+    assert.deepEqual(screenChanges([record("", [hint, new NodeStub(".modal")])]), { attach: false, syncTables: true })
+    assert.deepEqual(screenChanges([record("", [], [new NodeStub(".modal")])]), { attach: false, syncTables: false })
   } finally {
     if (previous) globalThis.Element = previous
     else Reflect.deleteProperty(globalThis, "Element")
