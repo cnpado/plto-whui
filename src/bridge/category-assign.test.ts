@@ -23,26 +23,31 @@ function fixture(change: (scope: any) => void = () => {}) {
     },
     apply() { calls.push("apply:" + scope.olCateDatas.map((c: any) => c.ol_cate_no).join(">")); resolve() },
   }
+  const seen: string[] = []
+  const quiet = (on: boolean) => { seen.push(on ? "hide" : "show") }
   const button = { click() {
+    seen.push("open")
     scope.selectedLength = methods.selectedData("all").length
     change(scope)
     top = { key: { result, dismiss: () => { calls.push("dismiss"); reject() } }, value: { modalScope: scope } }
   } }
   const services = { get: (name: string) => name === "$uibModalStack" ? { getTop: () => top } : { $apply: (fn: () => void) => fn() } }
-  return { calls, methods, original, button, services, scope, resolve, reject }
+  return { seen, quiet, calls, methods, original, button, services, scope, resolve, reject }
 }
 const masters = [{ ol_shop_no: 1 }, { ol_shop_no: 2 }]
 
 test("고른 폴더와 마스터상품으로 플토 창의 적용을 누른다", async () => {
   const f = fixture()
-  assert.equal(await applyCategory(f.services, { ...f, masters, path: [1, 2, 3] }), true)
+  assert.equal(await applyCategory(f.services, { ...f, masters, path: [1, 2, 3] }, f.quiet), true)
   assert.deepEqual(f.calls, ["apply:1>2>3"])
   assert.equal(f.methods.selectedData, f.original)
+  // 열기 전에 숨기고 닫힌 뒤에 푼다.
+  assert.deepEqual(f.seen, ["hide", "open", "show"])
 })
 
 test("맨 위 폴더도 글자로 넣어 고른다", async () => {
   const f = fixture()
-  await applyCategory(f.services, { ...f, masters, path: [1] })
+  await applyCategory(f.services, { ...f, masters, path: [1] }, f.quiet)
   assert.deepEqual(f.calls, ["apply:1"])
 })
 
@@ -54,8 +59,9 @@ test("상품 수나 폴더가 다르거나 없는 분류면 저장하지 않고 
     [[9], () => {}],
   ] as [number[], (s: any) => void][]) {
     const f = fixture(change)
-    await assert.rejects(applyCategory(f.services, { ...f, masters, path }))
+    await assert.rejects(applyCategory(f.services, { ...f, masters, path }, f.quiet))
     assert.deepEqual(f.calls, ["dismiss"])
+    assert.equal(f.seen.at(-1), "show")
     assert.equal(f.methods.selectedData, f.original)
   }
 })
@@ -63,7 +69,7 @@ test("상품 수나 폴더가 다르거나 없는 분류면 저장하지 않고 
 test("플토가 저장하지 않고 창을 닫으면 false", async () => {
   const f = fixture()
   f.scope.apply = f.reject
-  assert.equal(await applyCategory(f.services, { ...f, masters, path: [1] }), false)
+  assert.equal(await applyCategory(f.services, { ...f, masters, path: [1] }, f.quiet), false)
 })
 
 test("넣을 대상은 고른 행 전부 또는 끈 행 하나이고, 하위 상품은 마스터상품 하나로 센다", () => {

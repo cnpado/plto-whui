@@ -203,6 +203,8 @@ ${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="sea
 ${card} { border: 0 !important; border-radius: 0 !important; background: ${nativeColors.background} !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
+/* 새 화면이 ERP 창을 대신 다루는 동안(bridge/category-assign) 창과 가림막을 보이지 않게 둔다. */
+html[data-whui-quiet-modal] body :is(.modal, .modal-backdrop) { opacity: 0 !important; pointer-events: none !important; animation: none !important; transition: none !important; }
 #${FRAME_ID} { display: none; }
 ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
 ${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }

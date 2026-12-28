@@ -35,10 +35,24 @@ const REVEAL_MS = 8000
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-/** 저장되면 true, 저장하지 않고 닫혔으면 false. 창을 열거나 고르지 못하면 저장하지 않고 오류를 던진다. */
-export async function applyCategory(services: Any, { button, methods, masters, path }: AssignRequest): Promise<boolean> {
+/**
+ * 저장되면 true, 저장하지 않고 닫혔으면 false. 창을 열거나 고르지 못하면 저장하지 않고 오류를 던진다.
+ * quiet는 ERP 창과 가림막을 숨기고 보인다. 열기 전에 숨기고 창이 화면에서 지워진 뒤에 푼다.
+ */
+export async function applyCategory(services: Any, request: AssignRequest, quiet: (on: boolean) => void): Promise<boolean> {
   const stack = services.get("$uibModalStack")
   if (stack.getTop()) throw new Error("먼저 열려 있는 창을 닫아 주세요.")
+  let top: Any
+  quiet(true)
+  try {
+    return await drive(services, stack, request, quiet, (t) => { top = t })
+  } finally {
+    for (let i = 0; i < 40 && top?.value.modalDomEl?.[0]?.isConnected; i++) await wait(25)
+    quiet(false)
+  }
+}
+
+async function drive(services: Any, stack: Any, { button, methods, masters, path }: AssignRequest, quiet: (on: boolean) => void, opened: (top: Any) => void): Promise<boolean> {
   // 쇼핑몰 상품 탭의 selectedData는 마스터상품을 빼므로, 플토가 대상을 읽는 순간에만 바꿔 준다.
   const original = methods.selectedData
   methods.selectedData = () => masters
@@ -49,10 +63,8 @@ export async function applyCategory(services: Any, { button, methods, masters, p
     top = stack.getTop()
     return Array.isArray(top?.value.modalScope?.olCateSearchList) && top.value.modalScope.olCateSearchList.length > 0
   }
-  for (let i = 0; i < 100 && !ready(); i++) {
-    if (top) hide(top, true)
-    await wait(50)
-  }
+  for (let i = 0; i < 100 && !ready(); i++) await wait(50)
+  opened(top)
   const scope = top?.value.modalScope
   const cancel = (message: string) => {
     top?.key.dismiss("cancel")
@@ -60,7 +72,6 @@ export async function applyCategory(services: Any, { button, methods, masters, p
   }
   if (!ready() || typeof scope.olCateSearchSelect !== "function" || typeof scope.apply !== "function" || !Array.isArray(scope.olCateDatas))
     throw cancel("플토의 분류 창을 열지 못했습니다.")
-  hide(top, true)
 
   // 분류 값은 상위부터 이은 번호다. 숫자로 넣으면 앞서 고른 폴더가 남으므로 늘 글자로 넣는다.
   const value = path.join("_")
@@ -73,22 +84,24 @@ export async function applyCategory(services: Any, { button, methods, masters, p
   if (scope.mode !== "setting" || picked.join("_") !== value || Number(scope.selectedLength) !== masters.length)
     throw cancel("고른 분류나 상품을 플토 창에서 확인하지 못해 넣지 않았습니다.")
 
-  const reveal = setTimeout(() => hide(top, false), REVEAL_MS)
+  // 오래 걸리거나 ERP가 다른 창을 이어서 띄우면 사용자가 볼 수 있게 한다.
+  const start = Date.now()
+  const watch = setInterval(() => {
+    const now = stack.getTop()
+    if (Date.now() - start < REVEAL_MS && (!now || now.key === top.key)) return
+    clearInterval(watch)
+    quiet(false)
+  }, 100)
   const closed = top.key.result.then(() => true, () => false)
   try {
     services.get("$rootScope").$apply(() => { scope.apply() })
     return await closed
-  } catch (e) {
-    hide(top, false)
-    throw e
   } finally {
-    clearTimeout(reveal)
+    clearInterval(watch)
   }
 }
 
-function hide(top: Any, on: boolean) {
-  for (const el of [top.value.modalDomEl?.[0], top.value.backdropDomEl?.[0]]) if (el) el.style.visibility = on ? "hidden" : ""
-}
+const quietModal = (on: boolean) => { document.documentElement.toggleAttribute("data-whui-quiet-modal", on) }
 
 // ---- 끌기와 진행 상태. 표와 폴더 패널이 함께 본다 --------------------------------
 
@@ -139,7 +152,7 @@ async function run(grid: ErpGrid, search: ErpSearch, masters: Any[], id: number)
     if (!button) throw new Error("이 계정에서는 분류를 바꿀 수 없습니다.")
     const path = categoryPath(search.categories()?.categories ?? [], id).map((c) => c.id)
     if (!path.length) throw new Error("분류를 찾지 못했습니다. 새로고침한 뒤 다시 넣어 주세요.")
-    await applyCategory(services, { button, methods: grid.screenMethods, masters, path })
+    await applyCategory(services, { button, methods: grid.screenMethods, masters, path }, quietModal)
     // 창이 어떻게 닫혔든 실제 건수를 다시 읽는다.
     search.search()
   } catch (e) {
