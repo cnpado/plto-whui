@@ -85,7 +85,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
             <p className="sticky top-0 z-10 rounded-md bg-muted px-2 py-1 text-label font-medium text-muted-foreground tabular-nums">{label} · {list.length}</p>
             {!list.length && !off && <p className="p-2 text-caption text-muted-foreground">여기에 열을 놓으세요</p>}
             {list.map(c => <div key={c.key} draggable className={cn("group/column flex cursor-grab items-center gap-2 rounded-md px-1 focus-within:bg-row-hover hover:bg-row-hover",
-              hint === c.key && "ring-1 ring-inset ring-brand", drag === c.key && "opacity-50")}
+              hint === c.key && "ring-1 ring-inset ring-ring", drag === c.key && "opacity-50")}
               onDragStart={e => { e.dataTransfer.setData("text/plain", c.key); setDrag(c.key) }}
               onDragEnd={clear}
               onDragOver={e => { if (drag && !off) { e.preventDefault(); setHint(c.key) } }}

@@ -3,6 +3,10 @@ import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
 import {setMemoLauncher} from "@/ui/memo-launcher"
+import {MemoButton} from "@/components/ui/cell-button"
+import {MemoIcon} from "@/ui/MemoImportant"
+import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
+import {OrderStatus} from "@/ui/StatusBadge"
 import {grid,mode} from "./memo-fixture.js"
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -12,8 +16,20 @@ const style=document.createElement("style")
 style.textContent=document.querySelector("#production").textContent
 const root=document.createElement("div"),portal=document.createElement("div")
 shadow.append(style,root,portal)
-setMemoLauncher({open:true})
-createRoot(root).render(<PortalContainerContext.Provider value={portal}><TeamMemos grid={grid}/></PortalContainerContext.Provider>)
+// 표의 메모 칸과 주문상태 칸. 메모가 없는 줄은 마우스를 올리면 메모 아이콘이 보인다.
+const rows=[["pinned","주문보류"],["mention","신규주문"],["open","신규주문"],[undefined,"신규주문"],["open","배송중"],["done","배송완료"]]
+function Cells() {
+  return <ul className="bg-background text-table text-foreground">
+    {rows.map(([level,status],i)=><li key={i} className="flex h-9 items-center gap-2 px-4">
+      <span className="w-7"><MemoButton aria-label="주문 메모 보기" mark={level && <MemoIcon level={level}/>}/></span>
+      <span className="w-24"><OrderStatus status={status}/></span>
+      <span className="text-muted-foreground">{level?MEMO_LEVEL_LABEL[level]:"메모 없음"}</span>
+    </li>)}
+  </ul>
+}
+const table=mode==="table"
+setMemoLauncher({open:!table})
+createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><TeamMemos grid={grid}/></PortalContainerContext.Provider>)
 
 // 화면 내부 상태를 주입하지 않고 실제 버튼과 입력 이벤트로 원하는 경로를 연다.
 function until(get) {
@@ -44,7 +60,7 @@ async function input(selector,value) {
   el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 async function open() {
-  if(["general","signals","empty","loading","offline"].includes(mode))return
+  if(["table","general","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")

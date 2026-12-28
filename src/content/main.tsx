@@ -48,6 +48,7 @@ import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { UpdateDialog } from "@/ui/UpdateDialog"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { TypeTabs } from "@/ui/shell/TypeTabs"
+import { CategoryFrame } from "@/ui/CategoryFrame"
 import { Dispatch } from "@/ui/Dispatch"
 import { dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "@/ui/dispatch-mode"
 import type { DispatchGrid } from "@/bridge/dispatch"
@@ -202,6 +203,8 @@ ${view}[data-whui-detail="open"] left-content .a-search > div:has([ng-model="sea
 ${card} { border: 0 !important; border-radius: 0 !important; background: ${nativeColors.background} !important; overflow: hidden !important; padding-top: 0 !important; }
 ${sh} [data-whui-toolbar="hidden"] { display: none !important; }
 ${sh} [data-whui-cloak] { visibility: hidden !important; }
+/* 새 화면이 ERP 창을 대신 다루는 동안(bridge/category-assign) 창과 가림막을 보이지 않게 둔다. */
+html[data-whui-quiet-modal] body :is(.modal, .modal-backdrop) { opacity: 0 !important; pointer-events: none !important; animation: none !important; transition: none !important; }
 #${FRAME_ID} { display: none; }
 ${sh}[data-whui-frame] #${FRAME_ID} { display: block; }
 ${sh}[data-whui-frame="on"] #${FRAME_ID} { height: calc(100vh - var(--whui-tab-height, 0px)); }
@@ -767,12 +770,14 @@ function Frame() {
   return (
     <div className="flex h-full flex-col bg-background">
       {dispatch && f.grid && f.search ? <Dispatch key={f.gridKey} account={account} source={f.grid} search={f.search}>
-        {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
-      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={!dispatch && f.state !== "main.work"} />)}
+        {(grid, tabs) => <div className={cn(panel, "flex flex-col")}>
+          {tabs}
+          <div className="min-h-0 flex-1"><DispatchWorkspace grid={grid} search={f.search!}/></div>
+        </div>}
+      </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
-        <div className="flex h-full flex-col">
-          {f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} /> : <TypeTabsSkeleton />)}
-          <div className="min-h-0 flex-1">
+        <CategoryFrame enabled={f?.state === "main.online_product_list" && !f.original} search={f?.search ?? null}
+          tabs={f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} /> : <TypeTabsSkeleton />)}>
             {tables.map(item => (
               <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>
                 <div className="h-full" data-workspace={item.gridKey}>
@@ -781,8 +786,7 @@ function Frame() {
               </Activity>
             ))}
             {f && !f.grid && <WorkspaceSkeleton detail={!PRODUCT_STATES.has(f.state)} />}
-          </div>
-        </div>
+        </CategoryFrame>
       </div>
     </div>
   )

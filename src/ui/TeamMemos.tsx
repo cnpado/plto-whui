@@ -22,7 +22,7 @@ import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
-import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot } from "./MemoImportant"
+import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
@@ -287,7 +287,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const tabPins = pins.filter(e => memoTab(e) === tab)
 
   useEffect(() => { setMemoLauncher({ pinned: pins.length > 0 }) }, [pins.length])
-  // 목록의 점은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
+  // 목록의 아이콘은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
   const levelOf = ({note:n,log}:TimelineEntry):MemoLevel => n ? noteLevel(n, feed?.me)
     : log && log.status !== "완료" && flagged(log.id.slice(4)) ? "pinned" : log?.status === "완료" ? "done" : "open"
   function tabIndicator(t:MemoTab) {
@@ -564,14 +564,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               return <ListButton key={entryId} className="block w-full space-y-1 rounded-lg p-2 whitespace-normal hover:bg-row-hover focus-visible:bg-row-hover"
                 onClick={() => openEntry(entry)}>
                 <div className="flex h-5 items-center gap-2 text-caption text-muted-foreground">
-                  <span className="flex w-2 justify-center"><MemoDot level={level}/></span>
+                  <MemoIcon level={level}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
                   {!request && status && <span className="ml-auto shrink-0">{status}</span>}
                 </div>
-                <div className="space-y-1 pl-4">
+                <div className="space-y-1 pl-6">
                   <div className="flex h-5 items-center gap-2">
                     <strong className="truncate font-semibold">{heading}</strong>
                     {request && status}
@@ -622,7 +622,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 const goal = l.target
                 const markable = !!goal && !l.receipt && canMark(memoFlags, ref)
                 return <article key={l.id} data-memo={l.id} className={cn("-mx-2 space-y-2 rounded-md p-2",
-                  isPinned ? "memo-pinned bg-danger-bg" : l.id === selectedLog.id && "memo-selected bg-row-selected")}>
+                  isPinned ? "memo-pinned bg-danger-bg" : l.id === selectedLog.id && "face-picked bg-row-selected")}>
                   <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
                     heading={<>
                       <Author name={l.by || "작성자 미상"} at={l.time}/>
@@ -733,7 +733,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결해 주세요.</p>}
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)
-            .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} className="block w-full space-y-1 rounded-lg bg-panel p-3 whitespace-normal aria-pressed:bg-row-selected aria-pressed:hover:bg-row-selected-hover" onClick={() => choose(chosen ? undefined : o)}>
+            .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} picked={chosen === o} className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", chosen !== o && "bg-panel")} onClick={() => choose(chosen ? undefined : o)}>
               <strong>{String(o.shop_ord_no)} · {String(o.shop_id)}</strong>
               <p>{[o.shop_sale_name,o.shop_opt_name,o.sale_cnt+"개"].join(" ")}</p>
               <p>{String(o.order_name)} → {String(o.to_name)}</p>

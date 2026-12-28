@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { classify, splitValues, type Template } from "./dispatch"
+import { classify, readSettings, splitValues, type Template } from "./dispatch"
 
 const row = { id:"1", product:"[행사] 로지텍 MX", corp:"KH", bundle:"1", order:"", recipient:"", invoice:"", quantity:"1", status:"신규주문" }
-const cj: Template = { id:"cj", name:"CJ", corps:["kh"], phrases:splitValues("펄사, 로지텍\n드리미, 펄사"), mode:"include" }
+const cj: Template = { id:"cj", name:"CJ", corps:["kh"], phrases:splitValues("펄사, 로지텍\n드리미, 펄사"), mode:"include", bundle:false }
 const other: Template = { ...cj, id:"other", phrases:[], mode:"rest" }
 
 test("같은 항목 포함과 제외를 조합하고 쇼핑몰·빈 송장 조건을 함께 적용한다", () => {
@@ -33,4 +33,37 @@ test("나머지와 제외는 빈 상품명을 건너뛰고 법인 단독 조건�
     assert.deepEqual(items.map(i => i.matches.map(t => t.id)), [["cj"],["other"],[]])
   }
   assert.equal(classify(rows,[{...cj, phrases:[]}]).counts.get("cj"),3)
+})
+
+test("합포장은 조건에 맞는 주문이 하나라도 있으면 묶음 전체를 같은 탭에 넣고, 따로 정하지 않은 탭도 그렇게 한다", () => {
+  const tab: Template = {...cj,bundle:undefined}
+  const rows = [row,{...row,id:"2",product:"사은품"},{...row,id:"3",product:"사은품",bundle:"2"},{...row,id:"4",product:"사은품",bundle:""},{...row,id:"5",bundle:""}]
+  const {items,counts} = classify(rows,[tab])
+  assert.deepEqual(items.map(i => i.matches.length),[1,1,0,0,1])
+  assert.deepEqual(items.map(i => i.joined.size),[0,1,0,0,0])
+  assert.equal(counts.get("cj"),3)
+  assert(items.every(i => !i.mixed))
+  assert.deepEqual(classify(rows,[{...tab,bundle:false}]).items.map(i => i.mixed),[true,true,false,false,false])
+})
+
+test("한 묶음의 상품이 서로 다른 탭에 맞으면 묶음 확인이 아니라 중복이다", () => {
+  const rows = [row,{...row,id:"2",product:"프린터"}]
+  const {items} = classify(rows,[{...cj,bundle:true},{...cj,id:"printer",phrases:["프린터"],bundle:true}])
+  assert.deepEqual(items.map(i => i.matches.map(t => t.id)),[["cj","printer"],["cj","printer"]])
+  assert(items.every(i => !i.mixed))
+})
+
+test("나머지 탭은 합포장이어도 다른 탭에 들어간 주문을 데려오지 않는다", () => {
+  const rows = [row,{...row,id:"2",product:"기타"},{...row,id:"3",product:""}]
+  const rest: Template = {...other,bundle:true}
+  assert.deepEqual(classify(rows,[cj,rest]).items.map(i => i.matches.map(t => t.id)),[["cj"],["other"],["other"]])
+  assert.deepEqual(classify(rows,[{...cj,bundle:true},rest]).items.map(i => i.matches.map(t => t.id)),[["cj"],["cj"],["cj"]])
+})
+
+test("그룹을 쓰던 설정은 마지막으로 보던 그룹의 탭을 이어받고, 새 설정이 있으면 그대로 쓴다", () => {
+  const old = JSON.stringify({groups:[{id:"a",name:"A",templates:[other]},{id:"b",name:"B",templates:[cj]}],group:"b",tab:"cj"})
+  assert.deepEqual(readSettings(null,old),{templates:[cj],tab:"cj"})
+  assert.deepEqual(readSettings(JSON.stringify({templates:[],tab:""}),old),{templates:[],tab:""})
+  assert.deepEqual(readSettings("깨진 값",null),{templates:[],tab:""})
+  assert.deepEqual(readSettings(null,JSON.stringify({groups:[],group:"",tab:""})),{templates:[],tab:""})
 })

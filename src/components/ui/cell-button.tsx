@@ -21,7 +21,7 @@ export function CellLink({ className, ...props }: Props) {
   )} />
 }
 
-/** 표의 메모 칸. 메모가 있으면 상태 점(mark)을, 없으면 마우스를 올렸을 때만 메모 아이콘을 보인다. */
+/** 표의 메모 칸. 메모가 있으면 상태 아이콘(mark)을, 없으면 마우스를 올렸을 때만 옅은 메모 아이콘을 보인다. */
 export function MemoButton({ mark, ...props }: Props & { mark?: ReactNode }) {
   return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
     {mark ?? <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}

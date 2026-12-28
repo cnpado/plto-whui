@@ -6,7 +6,7 @@ export const fields = {
   supp_name:"매입처", stock_cd:"재고관리코드",
 }
 export const operators = {
-  include:"하나라도 포함", exclude:"모두 제외", equal:"일치", unequal:"불일치", empty:"값 없음", present:"값 있음",
+  include:"포함", exclude:"제외", equal:"일치", unequal:"불일치", empty:"값 없음", present:"값 있음",
 }
 export type Field = keyof typeof fields
 export type Condition = { field:Field; op:keyof typeof operators; values:string[] }
@@ -17,11 +17,26 @@ export type Template = {
   phrases: string[]
   mode: "include" | "exclude" | "rest"
   conditions?: Condition[]
+  /** 조건에 맞는 주문과 같은 묶음(합포장)의 나머지 주문도 넣는다. 정하지 않은 탭은 넣는다. */
+  bundle?: boolean
 }
-export type Group = { id: string; name: string; templates: Template[] }
 export type DispatchRow = {
   id: string; bundle: string; corp: string; product: string
   entity?: Record<string, unknown>
+}
+
+export type Settings = { templates: Template[]; tab: string }
+/** 저장한 출고 탭. 그룹을 쓰던 때의 설정(previous)만 있으면 마지막으로 보던 그룹의 탭을 이어받는다. */
+export function readSettings(saved: string | null, previous: string | null): Settings {
+  const parse = (text: string | null) => {
+    try { return JSON.parse(text || "null") } catch { return null }
+  }
+  const value = parse(saved)
+  if (Array.isArray(value?.templates)) return { templates: value.templates, tab: String(value.tab ?? "") }
+  const old = parse(previous)
+  const groups: { id: string; templates: Template[] }[] = Array.isArray(old?.groups) ? old.groups : []
+  const group = groups.find(g => g.id === old.group) ?? groups[0]
+  return Array.isArray(group?.templates) ? { templates: group.templates, tab: String(old.tab ?? "") } : { templates: [], tab: "" }
 }
 
 export function splitValues(value: string) {
@@ -55,30 +70,41 @@ function predicate({ field, op, values }: Condition) {
   }
 }
 
+/**
+ * 주문마다 들어갈 탭을 정한다. joined는 조건에는 맞지 않지만 합포장이라 함께 들어간 탭이다.
+ * mixed는 한 묶음의 주문들이 서로 다른 탭에 놓인 경우다. 묶음 전체가 같은 여러 탭에 들면 중복이지 mixed가 아니다.
+ */
 export function classify<T extends DispatchRow>(rows: T[], templates: Template[]) {
   const rules = templates.map(t => ({ template:t, tests:conditionsOf(t).map(predicate) }))
-  const counts = new Map(templates.map(t => [t.id, 0]))
-  const bundles = new Map<string, Set<string>>()
-  const results = rows.map(row => {
-    const candidates = rules.filter(r => r.tests.every(test => test(row))).map(r => r.template)
-    let matches = candidates.filter(t => t.mode !== "rest")
-    if (row.product.trim() && !matches.length) matches = candidates.filter(t => t.mode === "rest")
-    for (const t of matches) counts.set(t.id, counts.get(t.id)! + 1)
-    if (row.bundle) {
-      const ids = bundles.get(row.bundle) ?? new Set<string>()
-      if (!matches.length) ids.add("")
-      for (const t of matches) ids.add(t.id)
-      bundles.set(row.bundle, ids)
-    }
-    return { row, matches }
+  const bundles = new Map<string, number[]>()
+  rows.forEach((row,i) => {
+    if (row.bundle) bundles.set(row.bundle, [...bundles.get(row.bundle) ?? [],i])
   })
-  const seen = new Set<string>()
-  const resultsPerBundle = new Set<string>()
-  for (const { bundle } of rows) {
-    if (bundle && seen.has(bundle)) resultsPerBundle.add(bundle)
-    seen.add(bundle)
+  const found = rows.map(() => new Set<string>())
+  const joined = rows.map(() => new Set<string>())
+  function place(mode: "normal" | "rest") {
+    const free = found.map(ids => !ids.size)
+    for (const { template:t, tests } of rules) {
+      if ((t.mode === "rest") !== (mode === "rest")) continue
+      const direct = rows.flatMap((row,i) => tests.every(test => test(row)) &&
+        (mode === "normal" || (free[i] && row.product.trim())) ? [i] : [])
+      for (const i of direct) found[i].add(t.id)
+      if (t.bundle === false) continue
+      for (const i of direct) for (const mate of bundles.get(rows[i].bundle) ?? []) {
+        // 나머지 탭은 묶음이라도 다른 탭에 들어간 주문을 데려오지 않는다.
+        if (found[mate].has(t.id) || (mode === "rest" && !free[mate])) continue
+        found[mate].add(t.id)
+        joined[mate].add(t.id)
+      }
+    }
   }
-  const items = results.map(item => ({ ...item, mixed: (bundles.get(item.row.bundle)?.size ?? 0) > 1 &&
-    resultsPerBundle.has(item.row.bundle) }))
+  place("normal")
+  place("rest")
+  const counts = new Map(templates.map(t => [t.id, found.filter(ids => ids.has(t.id)).length]))
+  const placed = found.map(ids => templates.filter(t => ids.has(t.id)))
+  const mixed = new Set<string>()
+  for (const [bundle, members] of bundles)
+    if (new Set(members.map(i => placed[i].map(t => t.id).join("|"))).size > 1) mixed.add(bundle)
+  const items = rows.map((row,i) => ({ row, matches:placed[i], joined:joined[i], mixed:mixed.has(row.bundle) }))
   return { items, counts }
 }

@@ -80,6 +80,7 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
   for (const type of ["input", "change"]) panel.addEventListener(type, onEdit, true)
   panel.addEventListener("click", onClick, true)
   panel.addEventListener("drop", onDrop, true)
+  panel.addEventListener("whui:edited", onDrop)
   window.addEventListener("blur", onBlur)
 
   return () => {

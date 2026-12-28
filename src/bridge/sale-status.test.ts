@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import { saleStatus } from "./sale-status"
 
 test("판매 상태는 중요도별 색조로 나뉜다", () => {
-  assert.equal(saleStatus("판매대기")?.tone, "muted")
+  assert.equal(saleStatus("판매대기")?.tone, "warning")
   assert.equal(saleStatus("판매중지")?.tone, "muted")
   assert.equal(saleStatus("판매중")?.tone, "success")
   assert.equal(saleStatus("수정대기")?.tone, "warning")
-  assert.equal(saleStatus("승인대기")?.tone, "muted")
+  assert.equal(saleStatus("승인대기")?.tone, "info")
   assert.equal(saleStatus("종료대기")?.tone, "warning")
   assert.equal(saleStatus("일시품절")?.tone, "danger")
   assert.equal(saleStatus("반려")?.tone, "danger")

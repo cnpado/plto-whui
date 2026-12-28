@@ -6,6 +6,7 @@ import { ExternalLink } from "lucide-react"
 
 import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { orderTone } from "@/bridge/order-status"
+import { serviceStatus } from "@/bridge/service-status"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Hint } from "@/ui/Hint"
@@ -53,6 +54,7 @@ function dotMeaning({ row, col }: Ctx, tone: Tone): string | undefined {
 /**
  * 상태 배지의 색.
  * - 상품 화면의 판매 상태: ERP 색 클래스 대신 실무 의미로 정한 색조(bridge/sale-status.ts).
+ * - 문의·작업·SKU 상태: 열마다 정한 색(bridge/service-status.ts).
  * - 주문상태: 어느 화면에서든 같은 상태는 같은 색(bridge/order-status.ts).
  */
 function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
@@ -61,7 +63,7 @@ function statusTone({ grid, col }: Ctx, text: string, tone: Tone): Tone {
     const sale = saleStatus(t)
     if (sale) return sale.tone
   }
-  return col === "ord_status" ? orderTone(t) : tone
+  return col === "ord_status" ? orderTone(t) : serviceStatus(col, t)?.tone ?? tone
 }
 
 /** ng-class 값(객체·문자열·배열)에서 켜진 클래스 이름만 뽑는다. */
@@ -242,6 +244,12 @@ export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: Reg
   }
   if (col.key === "ord_status" && !tpl && row.entity.ord_status)
     return <OrderStatus status={String(row.entity.ord_status)}/>
+  if (!grid.isOrderList && /^(state_name|stock_status|set_status)$/.test(col.key)) {
+    // 플토는 이 상태들을 글자로만 그린다. 아는 상태면 다른 상태처럼 점을 붙인다.
+    const text = cleanText(tpl === null ? grid.plainValue(row, col) : grid.interpolate(textOf(parseTemplate(tpl)), row)).trim()
+    const status = serviceStatus(col.key, text)
+    if (status) return <StatusBadge tone={status.tone}>{highlight(text, match)}</StatusBadge>
+  }
   if (col.key === "addcontent_name") {
     if (row.entity.shop_cd === "Z000") return null
     const items = appliedContent(row.entity)

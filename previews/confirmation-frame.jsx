@@ -47,14 +47,11 @@ function Order() {
 function Preview() {
   const [message,set]=useState("")
   const close=()=>set("창을 닫았습니다.")
-  useLayoutEffect(()=>{
-    if(mode==="delete") Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="삭제")?.click()
-  },[])
   if(message) return <p role="status">{message}</p>
   if(mode==="leave") return <LeaveDialog onStay={()=>set("수정을 계속합니다.")} onLeave={()=>set("수정을 취소하고 닫았습니다.")}/>
   if(mode==="delete"){
-    const group={id:"demo",name:"오전 출고",templates:[]}
-    return <DispatchEditor edit={{kind:"group",group}} groups={[group]} rows={[]} close={close} save={()=>set("예시 그룹을 삭제했습니다.")}/>
+    const template={id:"demo",name:"CJ KH",corps:["KH"],phrases:[],mode:"include"}
+    return <DispatchEditor edit={{template,removing:true}} templates={[template]} rows={[]} close={close} save={()=>set("예시 탭을 삭제했습니다.")}/>
   }
   if(mode==="product" || mode==="price"){
     const item={key:"sale_price",original:"20,000",value:mode==="price"?"8,000":"19,000",account:"마스터 상품",name:"데스크 매트",code:"예시 코드",status:"판매중"}

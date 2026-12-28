@@ -39,6 +39,13 @@ export function productSelection(rows: ErpRow[], targets: ErpRow[]) {
   return [...result]
 }
 
+/** 이 행들이 속한 마스터상품. 이 페이지에서 마스터상품을 찾을 수 없는 행은 뺀다. */
+export function selectionMasters(rows: ErpRow[], targets: ErpRow[]): ErpRow[] {
+  const groups = productGroups(rows)
+  const heads = targets.map(row => master(row) ? row : groups.get(productId(row))?.find(master))
+  return [...new Set(heads.filter(row => !!row))]
+}
+
 /** 선택이 한 마스터상품과 그 하위 상품으로만 이뤄졌으면 그 마스터상품. 마스터가 빠졌거나 다른 상품이 섞이면 없다. */
 export function selectedMaster(rows: ErpRow[]): ErpRow | undefined {
   const selected = rows.filter(r => r.isSelected)

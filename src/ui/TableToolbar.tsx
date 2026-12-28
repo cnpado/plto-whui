@@ -128,7 +128,7 @@ export function TableToolbar({
   return (
     <div ref={rowRef} className={cn("flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 py-1", !shell && "px-3")}>
       <p ref={firstRef} className="mr-2 flex items-center gap-1 whitespace-nowrap text-table text-muted-foreground tabular-nums">
-        선택 <span><b className={cn("font-semibold", count > 0 ? "text-brand" : "text-foreground")}>{count.toLocaleString()}</b>{(masters > 0 || tb.bundle) && "건"}</span>
+        선택 <span><b className={cn("font-semibold", count > 0 ? "text-foreground" : "text-muted-foreground")}>{count.toLocaleString()}</b>{(masters > 0 || tb.bundle) && "건"}</span>
         {masters > 0 ? (
           <span>(마스터 {masters} · 쇼핑몰 {count - masters})</span>
         ) : !tb.bundle && (
@@ -140,7 +140,7 @@ export function TableToolbar({
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
         {tb.bundle && (
           <span className="ml-2 inline-flex items-center gap-1">
-            합포장 <span><b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-brand" : "text-foreground")}>{formatCount(tb.bundle.selected)}</b>건</span>
+            합포장 <span><b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-foreground" : "text-muted-foreground")}>{formatCount(tb.bundle.selected)}</b>건</span>
           </span>
         )}
         {snap.loading && <Loader2 className="ml-1 size-4 animate-spin" aria-label="불러오는 중" />}

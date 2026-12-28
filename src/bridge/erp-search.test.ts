@@ -21,7 +21,7 @@ test("연속된 검색바 감시는 마지막 조건만 읽고 분리한 뒤에�
     searchForm: { search_word: "" },
     $watch(fn: () => void) { watch = fn; return () => {} },
   }
-  const view = { querySelector: () => null, querySelectorAll: () => [] }
+  const view = { querySelector: () => null, querySelectorAll: () => [], getAttribute: () => "main.work" }
   const lc = { querySelectorAll: () => { reads++; return [] } }
   const search: ErpSearch = Reflect.construct(ErpSearch, [view, lc, iso, {}])
   watch()
@@ -99,4 +99,37 @@ test("메모 이동과 SKU상품 관리의 검색 조건을 유지한다", () =>
     assert.equal(f.form.search_key, "name")
     assert.deepEqual(f.queries, [])
   }
+})
+
+test("분류를 걸어도 걸기 전 건수를 유지하고 다른 조건이 바뀌면 고른 분류의 건수만 남긴다", () => {
+  const list = (a: number, b: number, c: number) => [
+    { ol_cate_no: 1, pa_ol_cate_no: null, ol_cate_name: "소모품", accum_cnt: a },
+    { ol_cate_no: 2, pa_ol_cate_no: 1, ol_cate_name: "용지", accum_cnt: b },
+    { ol_cate_no: 3, pa_ol_cate_no: null, ol_cate_name: "입력장치", accum_cnt: c },
+  ]
+  const form: Record<string, unknown> = { search_word: "", prod_type: "" }
+  const parent = { onlineCateResults: { list: list(5, 5, 7), count: 20 } }
+  const sent: unknown[] = []
+  const iso = { searchForm: form, $parent: parent, $apply: (fn: () => void) => fn(), searchDo: () => sent.push(form.ol_cate_no) }
+  const search: ErpSearch = Object.assign(Object.create(ErpSearch.prototype), {
+    view: { getAttribute: () => "main.online_product_list" }, iso, $root: {},
+  })
+  const totals = () => search.categories()!.categories.map((c) => c.total)
+  assert.equal(search.categories()!.total, 20)
+  search.setCategory(1)
+  assert.deepEqual(sent, [[1, 2]])
+  parent.onlineCateResults = { list: list(5, 5, 0), count: 5 }
+  assert.deepEqual([search.categories()!.picked, search.categories()!.total, totals()], [1, 20, [5, 5, 7]])
+  // 유형 탭은 건수에 영향을 주지 않는다.
+  form.prod_type = "master"
+  assert.deepEqual(totals(), [5, 5, 7])
+  form.search_word = "A4"
+  parent.onlineCateResults = { list: list(2, 2, 0), count: 2 }
+  assert.deepEqual([search.categories()!.total, totals(), search.categoryName], [undefined, [2, 2, undefined], "소모품"])
+  search.setCategory(null)
+  assert.equal("ol_cate_no" in form, false)
+  // 분류를 푼 직후 아직 남아 있는 좁은 집계는 전체 건수로 쓰지 않는다.
+  assert.deepEqual([search.categories()!.total, totals()], [20, [5, 5, 7]])
+  parent.onlineCateResults = { list: list(2, 2, 1), count: 4 }
+  assert.deepEqual([search.categories()!.total, totals()], [4, [2, 2, 1]])
 })

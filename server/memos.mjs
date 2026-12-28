@@ -3,7 +3,7 @@ import { execFile, execFileSync, spawn } from "node:child_process"
 import { createInterface } from "node:readline"
 import { writeFileSync, existsSync, renameSync, unlinkSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
-import { randomUUID, randomBytes, createHash } from "node:crypto"
+import { randomUUID, randomBytes, createHash, createHmac } from "node:crypto"
 import { createServer as https } from "node:https"
 import { createServer as http } from "node:http"
 import { readFileSync, mkdirSync, readdirSync } from "node:fs"
@@ -469,7 +469,60 @@ export function beeperMonitor(file,transport=fetch) {
   return {poll,save,status:()=>({...state,configured:existsSync(file),update:state.running && state.latest ? newer(state.latest,state.running):null})}
 }
 
-export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor) {
+/*
+ * 상품 상세설명 이미지: 파일 하나만 올릴 수 있는 R2 요청에 서명해 돌려준다. 이미지는 브라우저가 R2로 직접 보낸다.
+ * 내용 해시와 크기까지 서명하므로 다른 파일을 올리거나 다른 이름에 덮어쓸 수 없다. 서명은 약 15분 뒤 만료된다.
+ */
+const IMAGE_BYTES = 10_000_000, IMAGES_PER_DAY = 300
+export function imageGateway(file, now = Date.now) {
+  const used = new Map()
+  function settings() {
+    let raw
+    try { raw = readFileSync(file, "utf8") } catch { return }
+    try {
+      const c = JSON.parse(raw.replace(/^\uFEFF/, ""))
+      const ok = /^[a-f0-9]{32}$/.test(c.accountId) && /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(c.bucket) &&
+        [c.accessKeyId, c.secretAccessKey].every(v => typeof v === "string" && /^[!-~]+$/.test(v))
+      const base = new URL(c.publicBaseUrl)
+      if (!ok || base.protocol !== "https:" || base.search || base.hash) return
+      const width = c.detailWidth ?? 860
+      if (!Number.isInteger(width) || width < 100 || width > 4000) return
+      return { ...c, width, publicBaseUrl: base.href.replace(/\/+$/, "") }
+    } catch {}
+  }
+  return (req, account) => {
+    const config = settings()
+    if (req.op === "image.config") return { ready:!!config, width:config?.width }
+    check(config, "서버 PC의 이미지 저장소 설정을 확인하세요.")
+    const { sha256, size, type } = req
+    check(typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) && ["image/jpeg", "image/gif"].includes(type))
+    check(Number.isInteger(size) && size > 0 && size <= IMAGE_BYTES, "이미지는 10MB까지 올릴 수 있습니다.")
+    const at = now()
+    const day = new Date(at + 32400000).toISOString().slice(0, 10)
+    const count = used.get(account)?.day === day ? used.get(account).count : 0
+    check(count < IMAGES_PER_DAY, "오늘 올릴 수 있는 이미지 수(" + IMAGES_PER_DAY + "장)를 넘었습니다.")
+    used.set(account, { day, count:count + 1 })
+
+    const key = "whui/" + sha256.slice(0, 32) + (type === "image/gif" ? ".gif" : ".jpg")
+    const host = config.accountId + ".r2.cloudflarestorage.com", path = "/" + config.bucket + "/" + key
+    const stamp = new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, "")
+    const headers = { "cache-control":"public, max-age=31536000, immutable", "content-type":type,
+      "x-amz-content-sha256":sha256, "x-amz-date":stamp }
+    // 길이는 브라우저가 직접 붙인다. 서명에만 넣어 신고한 크기와 다르면 거절되게 한다.
+    const signed = Object.entries({ ...headers, host, "content-length":String(size) }).sort(([a], [b]) => a < b ? -1 : 1)
+    const names = signed.map(([name]) => name).join(";")
+    const canonical = ["PUT", path, "", ...signed.map(([name, value]) => name + ":" + value), "", names, sha256].join("\n")
+    const scope = [stamp.slice(0, 8), "auto", "s3", "aws4_request"]
+    const hmac = (secret, value) => createHmac("sha256", secret).update(value).digest()
+    const secret = scope.reduce(hmac, "AWS4" + config.secretAccessKey)
+    const signature = hmac(secret, ["AWS4-HMAC-SHA256", stamp, scope.join("/"), hash(canonical)].join("\n")).toString("hex")
+    return { upload:"https://" + host + path, url:config.publicBaseUrl + "/" + key,
+      headers:{ ...headers, authorization:"AWS4-HMAC-SHA256 Credential=" + config.accessKeyId + "/" + scope.join("/") +
+        ", SignedHeaders=" + names + ", Signature=" + signature } }
+  }
+}
+
+export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor,images=imageGateway(join(dirname(path),"r2.json"))) {
   const staff = Object.values(users).map(u => u.id)
   check(new Set(staff).size === staff.length &&
     staff.every(id => /^[가-힣\w.-]{1,32}$/u.test(id)) &&
@@ -694,6 +747,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       return {version:releases?.version}
     }
     if (op==="sms.accounts" || op==="sms.send" || op==="sms.status") return sms(req,account,()=>phones.outlets(account).length>0)
+    if (op==="image.config" || op==="image.sign") return images(req,account)
     if (op==="phone.lines") return phones.outlets(account)
     if (op==="phone.dial") return phones.dial(account,req)
     if (op==="phone.history") return phones.incoming(account,true)
@@ -884,7 +938,7 @@ export function start(config, releases) {
   const tokenPath=config.beeperTokenFile ?? join(dirname(config.database),"beeper.token")
   const monitor=beeperMonitor(tokenPath)
   const store = createStore(config.database, config.users, releases, config.company, centrexRuntime(config.database),
-    smsGateway(tokenPath),monitor)
+    smsGateway(tokenPath),monitor,imageGateway(config.imageStoreFile ?? join(dirname(config.database),"r2.json")))
   const channel=releases && releaseListener(releases,config.updatePublicKey ? createPublicKey(readFileSync(config.updatePublicKey)) : null,config.releaseSignal ?? relayOrigin)
   if(channel) releases.signal=channel.state
   const listener = async (req, res) => {

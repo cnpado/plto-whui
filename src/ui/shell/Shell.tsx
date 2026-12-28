@@ -233,7 +233,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
                         {it.badge && it.badge !== "0" && (
-                          <span className="rounded-full bg-brand px-2 text-caption text-brand-foreground tabular-nums">{it.badge}</span>
+                          <span className="rounded-full bg-info px-2 text-caption text-primary-foreground tabular-nums">{it.badge}</span>
                         )}
                       </ListButton>
                     {it.state && <PinButton tabs={tabs} id={it.state} label={it.label} />}
@@ -330,7 +330,7 @@ function UpdateRailItem() {
         }}>
         <ArrowUpCircle className="size-5 shrink-0" strokeWidth={1.75} />
         <span className="text-label font-semibold whitespace-nowrap">{applying ? "적용 중" : "업데이트"}</span>
-        <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" aria-label="새 버전 있음" />
+        <span className="absolute top-2 right-2 size-2 rounded-full bg-info" aria-label="새 버전 있음" />
       </RailButton>
     </li>
   )
@@ -384,7 +384,7 @@ function HelpMenu() {
           <RailButton title="도움말" round active={open}>
             <CircleHelp className="size-5 shrink-0" strokeWidth={1.75} />
             <span className="text-label font-semibold whitespace-nowrap">도움말</span>
-            {unread && <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" aria-label="읽지 않은 채팅" />}
+            {unread && <span className="absolute top-2 right-2 size-2 rounded-full bg-info" aria-label="읽지 않은 채팅" />}
           </RailButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end" sideOffset={8} className="min-w-52">
@@ -398,7 +398,7 @@ function HelpMenu() {
                   <span>{it.label}</span>
                   {it.sub && <span className="text-caption text-muted-foreground tabular-nums select-text">{it.sub}</span>}
                 </span>
-                {it.badge && <span className="rounded-full bg-brand px-2 text-caption text-brand-foreground tabular-nums">{it.badge}</span>}
+                {it.badge && <span className="rounded-full bg-info px-2 text-caption text-primary-foreground tabular-nums">{it.badge}</span>}
               </DropdownMenuItem>
             )
           })}

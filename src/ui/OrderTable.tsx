@@ -12,6 +12,8 @@ import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
+import { trackDrag } from "@/lib/drag-label"
+import { assignButton, assignToCategory, endCategoryDrag, mastersFor, startCategoryDrag } from "@/bridge/category-assign"
 import { dialogOpen } from "@/bridge/quick-actions"
 import { DispatchGrid } from "@/bridge/dispatch"
 import { RefreshButton } from "./RefreshButton"
@@ -35,7 +37,7 @@ import { SkeletonRows } from "./Skeletons"
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { rowActions, ProductMemo } from "./RowActions"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
-import { MemoDot } from "./MemoImportant"
+import { MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { readActionModel } from "./action-model"
@@ -67,7 +69,7 @@ function OrderMemo({ row, open }: { row: ErpRow; open: () => void }) {
   if (!(Number(row.entity.memo_yn) > 0)) return null
   const level = targetLevel(flags, "uniq", row.entity.uniq, true, Number(row.entity.memo_complete_yn) > 0)!
   const label = "주문 메모 보기 · " + MEMO_LEVEL_LABEL[level]
-  return <MemoButton mark={<MemoDot level={level} size="md" label={label}/>} title={label} aria-label={label} onClick={open} />
+  return <MemoButton mark={<MemoIcon level={level} label={label}/>} title={label} aria-label={label} onClick={open} />
 }
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
@@ -219,7 +221,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-        isDragging && "z-40 bg-field-hover text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
+        isDragging && "z-40 bg-field-hover text-foreground shadow-[inset_1px_0_var(--color-ring),inset_-1px_0_var(--color-ring),inset_0_2px_var(--color-ring)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -229,8 +231,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       {isMemo ? (
         <Button variant="ghost" size="icon-xs" aria-pressed={ctx.memoSort}
           aria-label={(ctx.grid.isOrderList ? "주문 메모" : "상품 메모") + (ctx.memoSort ? " 정렬 해제" : " 정렬")}
-          title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨강 중요(고정), 주황 진행 중, @ 나에게 확인 요청, 회색 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
-          className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-brand")}
+          title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨간 핀 중요(고정), 주황 @ 나에게 확인 요청, 주황 메모지 진행 중, 회색 메모지 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
+          className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-foreground")}
           onKeyDown={e => e.stopPropagation()} onClick={() => ctx.setMemoSort(!ctx.memoSort)}>
           <StickyNote className="size-4" />
         </Button>
@@ -282,8 +284,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
             // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
             "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
-            "hover:after:bg-brand-soft! focus-visible:after:bg-brand-soft!",
-            resizing && "after:bg-brand!",
+            "hover:after:bg-ring-soft! focus-visible:after:bg-ring-soft!",
+            resizing && "after:bg-ring!",
           )}
         />
       )}
@@ -428,6 +430,7 @@ type CellDraftOf = (row: ErpRow, col: string) => CellDraft | null
 
 /** 줄에서 누른 일을 표가 처리하는 함수들. 늘 같은 ref로 넘기므로 함수가 바뀌어도 줄을 다시 그리지 않고, 누를 때는 최신 함수를 부른다. */
 interface RowApi {
+  onDragStart: (e: React.DragEvent, row: ErpRow) => void
   onRowContextMenu: (row: ErpRow) => void
   onCellClick: (e: React.MouseEvent, row: ErpRow, col: string) => void
   selectRow: (row: ErpRow, focus: Focus) => void
@@ -468,6 +471,8 @@ interface OrderRowProps {
   groupStart: boolean
   groupEnd: boolean
   striped: boolean
+  /** 끌어서 분류 폴더에 넣을 수 있는 줄 */
+  draggable: boolean
   link: BundlePos | null
   bundle: string
   hasLocal: boolean
@@ -497,7 +502,7 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
   branch, closed, selected, current, active, target, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
@@ -511,18 +516,20 @@ const OrderRow = memo(function OrderRow({
       className={cn(
         // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
         "group/row cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
-        // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
+        // 고른 행: 검은 체크박스와 짙은 회색 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
         // 지금 보고 있는 줄은 한 단계 더 짙게. 칸 테두리·체크박스·연결선(input)도 묻히지 않게 함께 올린다.
         selected || target
-          ? current
-            ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-info-line)]"
-            : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
+          ? cn("face-picked", current
+            ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-row-selected-strong)]"
+            : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]")
           : current
           ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_CURRENT)
           : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_HOVER,
               striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
       )}
       style={{ height: ROW_H + (groupEnd && !extra ? GROUP_GAP : 0) }}
+      draggable={draggable && !editing}
+      onDragStart={draggable ? (e) => api.current.onDragStart(e, erpRow) : undefined}
       onContextMenu={() => api.current.onRowContextMenu(erpRow)}
     >
       {cells.map((cell) => {
@@ -562,7 +569,7 @@ const OrderRow = memo(function OrderRow({
               corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
               lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
               cell.column.pinned && "z-10",
-              dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
+              dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-ring),inset_-1px_0_var(--color-ring)]",
               erp?.align === "center" && "text-center",
               erp?.align === "right" && "text-right tabular-nums",
             )}
@@ -645,7 +652,7 @@ const OrderRow = memo(function OrderRow({
                     <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
                       className="shrink-0 text-caption font-medium text-subtle-foreground tabular-nums">{branch.count}</span>}
-                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption text-brand">선택 {branch.selected}</span>}
+                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
                   </span>
                 ) : branch?.head && closed && erp.key === "sale_status" ? (
                   <span title={branch.summary} className={cn("text-caption", branch.attention ? "text-warning-fg" : "text-muted-foreground")}>{branch.summary}</span>
@@ -1221,6 +1228,16 @@ export function OrderTable({
     }
   }, [grid])
 
+  /** 분류 폴더가 있는 화면이고 분류를 바꿀 권한이 있는지 */
+  const assignable = () => !!search?.isOnlineProductList && !!assignButton(search.view)
+  const onDragStart = (e: React.DragEvent, row: ErpRow) => {
+    // 칸 안의 입력칸·링크에서 시작한 끌기는 브라우저에 맡긴다.
+    if ((e.target as Element) !== e.currentTarget) return
+    const count = assignable() ? startCategoryDrag(grid, row) : 0
+    if (!count) return e.preventDefault()
+    trackDrag(e.dataTransfer, e.currentTarget, `마스터상품 ${count.toLocaleString()}개`, endCategoryDrag)
+  }
+
   const buildMenu = (erpRow: ErpRow): RowMenuState => {
     const entries = grid.prepareContextMenu(erpRow)
     const after = grid.snapshot()
@@ -1254,7 +1271,11 @@ export function OrderTable({
           ...(entries?.filter(e=>e.kind!=="item" || !/^(주문)?상세(보기)?$/.test(e.text.replace(/\s/g,""))) ?? []),
         ]}
     }
-    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, actions: readActionModel(grid),
+    const folders = search && assignable() ? search.categories() : null
+    const masters = folders ? mastersFor(grid, erpRow) : []
+    const assign = search && folders?.ready
+      ? { count: masters.length, categories: folders.categories, run: (id: number) => assignToCategory(grid, search, masters, id) } : undefined
+    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, assign, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 
   }
@@ -1531,6 +1552,7 @@ export function OrderTable({
   }
 
   const api: RowApi = {
+    onDragStart,
     onRowContextMenu,
     onCellClick,
     selectRow: (row, f) => {
@@ -1674,6 +1696,7 @@ export function OrderTable({
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
                   // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
                   striped={grid.isOrderList ? orderStripes[index] : products ? products.alternate.has(erpRow.uid) : index % 2 === 1}
+                  draggable={!!search?.isOnlineProductList}
                   link={link} bundle={bundle} hasLocal={hasLocal} extra={extra}
                   opened={hasLocal ? !collapsedGroups.has(bundle) : !!extra}
                   partial={!contextOnly && !!mates && mates.some(r => r.isSelected) && !mates.every(r => r.isSelected)}
