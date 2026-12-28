@@ -82,6 +82,16 @@ export function visibleImages(images: LibraryImage[], filter: LibraryFilter, que
   return rows.sort((a, b) => (filter === "suggested" ? fitness(b, context) - fitness(a, context) : 0) || recent(a, b))
 }
 
+/** 에디터 옆 드로어의 첫 목록. 방금 올린 것, 추천, 그 밖에 최근 꺼내 쓴 것 순이고 같은 이미지는 한 번만 둔다. */
+export function drawerImages(images: LibraryImage[], freshIds: string[], context: LibraryContext, limit = 6) {
+  const byId = new Map(images.map((i) => [i.id, i]))
+  const fresh = [...freshIds].reverse().flatMap((id) => byId.get(id) ?? []).filter((i) => !i.hidden)
+  const suggested = visibleImages(images, "suggested", "", context).filter((i) => !fresh.includes(i))
+  const recentlyUsed = visibleImages(images, "all", "", context)
+    .filter((i) => i.lastUsed && (!i.purpose || FITS[context.place].includes(i.purpose)) && !fresh.includes(i) && !suggested.includes(i)).slice(0, limit)
+  return { fresh, suggested, recent: recentlyUsed }
+}
+
 /** 누른 순서가 넣는 순서다. 한 장만 넣는 자리에서는 새로 누른 이미지로 바꾼다. */
 export function togglePick(picked: string[], id: string, max = Infinity) {
   if (picked.includes(id)) return picked.filter((p) => p !== id)
@@ -90,7 +100,7 @@ export function togglePick(picked: string[], id: string, max = Infinity) {
 }
 
 /** 넣을 순서를 바꾼다. 끝을 넘으면 그대로 둔다. */
-export function movePick(picked: string[], from: number, to: number) {
+export function movePick<T>(picked: T[], from: number, to: number) {
   if (from === to || !picked[from] || to < 0 || to >= picked.length) return picked
   const next = [...picked]
   next.splice(to, 0, ...next.splice(from, 1))

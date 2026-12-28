@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { matchesQuery, movePick, togglePick, visibleImages, type LibraryContext, type LibraryImage } from "./image-library"
+import { drawerImages, matchesQuery, movePick, togglePick, visibleImages, type LibraryContext, type LibraryImage } from "./image-library"
 
 const image = (id: string, extra: Partial<LibraryImage> = {}): LibraryImage =>
   ({ id, url: "", name: id, purpose: "shipping", brand: "", product: "", width: 860, height: 400, added: 1, by: "", used: 0, ...extra })
@@ -42,4 +42,14 @@ test("넣을 순서를 옮기고 끝에서는 그대로 둔다", () => {
   assert.deepEqual(movePick(["a", "b", "c"], 0, 1), ["b", "a", "c"])
   assert.deepEqual(movePick(["a", "b"], 0, -1), ["a", "b"])
   assert.deepEqual(movePick(["a", "b"], 1, 2), ["a", "b"])
+})
+
+test("드로어에는 방금 올린 것, 추천, 그 밖에 최근 쓴 것을 겹치지 않게 보인다", () => {
+  const images = [
+    image("공용", { lastUsed: 5 }), image("올림1", { purpose: null }), image("올림2"),
+    image("다른 브랜드", { brand: "나래", lastUsed: 8 }), image("다른 브랜드 예전", { brand: "나래", lastUsed: 2 }),
+    image("쓴 적 없음", { brand: "나래" }), image("대표", { purpose: "thumbnail", lastUsed: 9 }), image("숨김", { hidden: true, lastUsed: 9 }),
+  ]
+  const { fresh, suggested, recent } = drawerImages(images, ["올림1", "올림2"], context, 1)
+  assert.deepEqual([ids(fresh), ids(suggested), ids(recent)], [["올림2", "올림1"], ["공용"], ["다른 브랜드"]])
 })
