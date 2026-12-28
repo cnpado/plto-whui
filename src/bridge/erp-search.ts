@@ -12,6 +12,7 @@
  */
 
 import { parseNick } from "@/lib/corp"
+import { categoryIds, categoryPath, pickedCategory, readCategories, type ProductCategory } from "@/lib/product-category"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
@@ -130,6 +131,23 @@ const SHOP_ID = "shop_id"
 /** 쇼핑몰 필터 값: 표 행의 shop_cd·shop_id로 만든 「코드|ID」(건수 세기와 같은 열쇠) */
 const shopValue = (o: Any) => `${o.shop_cd}|${o.shop_id ?? ""}`
 const hasWords = (v: unknown) => (Array.isArray(v) ? v.length > 0 : String(v ?? "").trim() !== "")
+
+export interface CategorySnapshot {
+  /** 집계가 아직 오지 않았으면 false */
+  ready: boolean
+  categories: ProductCategory[]
+  /** 분류를 걸지 않았을 때의 마스터상품 수. 모르면 없다. */
+  total?: number
+  picked: number | null
+}
+
+/**
+ * 분류를 걸지 않고 조회했을 때의 분류별 건수. ERP는 분류를 걸면 다른 분류의 건수를 0으로 주므로 따로 남긴다.
+ * 표와 머리말이 검색바를 각각 붙이고 화면을 오가도 이어지도록 검색바별로 둔다.
+ */
+const fullCategories = new WeakMap<object, { list: unknown; key: string; categories: ProductCategory[]; total: number }>()
+/** 분류를 건 동안 온 집계. 분류를 푼 뒤 새 결과가 오기 전에 전체 건수로 잘못 남기지 않는다. */
+const narrowedLists = new WeakSet<object>()
 
 // 머리말과 표가 같은 ERP 검색바에 각각 붙으므로 검색바별로 한 번만 적용한다.
 const initializedPeriods = new WeakSet<object>()
@@ -350,6 +368,7 @@ export class ErpSearch {
       f.shop_id,
       f.inq_status,
       ...FILTER_DEFS.map((d) => (d.kind === "detail" ? f[d.field] : "")),
+      this.isOnlineProductList ? this.categoryKey() : "",
     ].join("|")
     return k
   }
@@ -479,6 +498,73 @@ export class ErpSearch {
       s?.calendarChange?.("edate")
     })
     this.search()
+  }
+
+  // ---- 상품 분류(마스터상품 사용자 임의 분류) ------------------------------------
+
+  private get categoryResult(): Any {
+    return this.iso.$parent?.onlineCateResults
+  }
+
+  private categoryIds(): number[] {
+    const ids = this.iso.searchForm?.ol_cate_no
+    return (Array.isArray(ids) ? ids : ids == null || ids === "" ? [] : [ids]).map(Number)
+  }
+
+  /** 분류별 건수를 바꾸는 다른 조건. 유형 탭은 건수에 영향을 주지 않는다. */
+  private categoryScope(): string {
+    const { ol_cate_no: _cate, prod_type: _type, std_ol_type: _kind, ...rest } = this.iso.searchForm ?? {}
+    return JSON.stringify(rest)
+  }
+
+  private categoryKey(): string {
+    const r = this.categoryResult
+    const list = Array.isArray(r?.list) ? r.list : null
+    const ids = this.categoryIds()
+    if (list && ids.length) narrowedLists.add(list)
+    else if (list && !narrowedLists.has(list) && fullCategories.get(this.iso)?.list !== list)
+      fullCategories.set(this.iso, { list, key: this.categoryScope(), categories: readCategories(list), total: Number(r.count) || 0 })
+    return [ids.join(","), r?.count, list?.map((c: Any) => `${c.ol_cate_no}:${c.pa_ol_cate_no}:${c.ol_cate_name}:${c.accum_cnt}`).join(","),
+      ids.length ? this.categoryScope() : ""].join("/")
+  }
+
+  /** 분류 폴더와 건수. 쇼핑몰 상품 관리가 아니면 null. */
+  categories(): CategorySnapshot | null {
+    if (!this.isOnlineProductList) return null
+    this.categoryKey()
+    const list = this.categoryResult?.list
+    if (!Array.isArray(list)) return { ready: false, categories: [], picked: null }
+    const now = readCategories(list)
+    const ids = this.categoryIds()
+    const picked = pickedCategory(now, ids)
+    const full = fullCategories.get(this.iso)
+    if (picked == null) return { ready: true, categories: full?.categories ?? now, total: full?.total, picked }
+    if (full?.key === this.categoryScope()) return { ready: true, categories: full.categories, total: full.total, picked }
+    // 분류를 건 채 다른 조건을 바꾸면 고른 분류 안의 건수만 안다.
+    const known = new Set(ids)
+    return { ready: true, categories: now.map((c) => known.has(c.id) ? c : { ...c, total: undefined }), picked }
+  }
+
+  /** 지금 걸린 분류의 이름(상위 포함) */
+  get categoryName(): string {
+    const s = this.categories()
+    return s?.picked == null ? "" : categoryPath(s.categories, s.picked).map((c) => c.name).join(" > ")
+  }
+
+  /** 분류를 걸고(하위 포함) 다시 조회한다. null은 해제. */
+  setCategory(id: number | null) {
+    const s = this.categories()
+    if (!s?.ready) return
+    this.apply(() => {
+      if (id == null) delete this.iso.searchForm.ol_cate_no
+      else this.iso.searchForm.ol_cate_no = categoryIds(s.categories, id)
+    })
+    this.search()
+  }
+
+  /** ERP의 분류 관리 창을 여는 원래 버튼. 권한이 없어 그리지 않았으면 null. */
+  get categoryManageButton(): HTMLElement | null {
+    return this.lc.querySelector<HTMLElement>('[ng-click="setOnlineCategory()"]')
   }
 
   // ---- 열 머리 필터 ----------------------------------------------------------

@@ -38,6 +38,7 @@ export function EmptyState({ search, loading, subject = "주문이" }: { search:
       const key = s.keyItems.find((o) => o.value === s.form.search_key)?.label
       conditions.push(`${key ? `${key} ` : ""}「${s.form.search_word.trim()}」`)
     }
+    if (search.categoryName) conditions.push(`분류 ${search.categoryName}`)
     for (const f of search.filters()) if (f.selected.length) conditions.push(`${f.label} ${f.selected.length > 1 ? `${f.selected.length}개` : (f.options.find((o) => o.value === f.selected[0])?.label ?? "")}`.trim())
   }
 

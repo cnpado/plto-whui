@@ -4,8 +4,37 @@ export interface ProductCategory {
   id: number
   parent: number | null
   name: string
-  /** 하위 분류까지 더한 마스터상품 수 */
-  total: number
+  /** 하위 분류까지 더한 마스터상품 수. 지금 조건의 건수를 모르면 없다. */
+  total?: number
+}
+
+/** 플토의 분류 집계 한 건 */
+export interface RawCategory {
+  ol_cate_no: number | string
+  pa_ol_cate_no?: number | string | null
+  ol_cate_name?: string
+  accum_cnt?: number | string
+}
+
+export const readCategories = (list: RawCategory[]): ProductCategory[] => list.map((c) => ({
+  id: Number(c.ol_cate_no),
+  parent: c.pa_ol_cate_no == null || c.pa_ol_cate_no === "" ? null : Number(c.pa_ol_cate_no),
+  name: String(c.ol_cate_name ?? ""),
+  total: Number(c.accum_cnt) || 0,
+}))
+
+/** 고른 분류와 모든 하위 분류의 번호. 플토는 준 번호의 상품만 찾으므로 하위까지 함께 보낸다. */
+export const categoryIds = (list: ProductCategory[], id: number): number[] =>
+  [id, ...list.filter((c) => c.id !== id && categoryPath(list, c.id).some((p) => p.id === id)).map((c) => c.id)]
+
+/** 검색 조건에 든 번호들에서 사용자가 고른 분류. 상위가 함께 들지 않은 것이 고른 분류다. */
+export function pickedCategory(list: ProductCategory[], ids: number[]): number | null {
+  const set = new Set(ids)
+  const top = ids.find((id) => {
+    const parent = list.find((c) => c.id === id)?.parent
+    return parent == null || !set.has(parent)
+  })
+  return top ?? null
 }
 
 export interface CategoryRow extends ProductCategory {

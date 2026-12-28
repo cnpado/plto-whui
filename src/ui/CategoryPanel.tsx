@@ -13,15 +13,13 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { categoryPath, categoryRows, type ProductCategory } from "@/lib/product-category"
 import { cn } from "@/lib/utils"
 
-/** 고른 폴더. 전체 상품과 미분류는 폴더가 아니라 따로 둔다. */
-export type CategoryPick = "all" | "none" | number
+/** 고른 폴더. 플토가 미분류만 조회하는 조건을 주지 않아 미분류는 두지 않는다(2026-12-28 확인). */
+export type CategoryPick = "all" | number
 
 export interface CategoryPanelProps {
   categories: ProductCategory[]
-  /** 분류를 걸지 않았을 때의 마스터상품 수 */
-  total: number
-  /** 미분류 상품 수. 미분류만 조회할 수 없으면 주지 않는다(줄을 그리지 않음). */
-  unclassified?: number
+  /** 분류를 걸지 않았을 때의 마스터상품 수. 모르면 비워 둔다. */
+  total?: number
   value: CategoryPick
   onChange: (value: CategoryPick) => void
   status?: "ready" | "loading" | "failed"
@@ -33,7 +31,7 @@ export interface CategoryPanelProps {
 interface Row {
   key: CategoryPick
   name: string
-  count: number
+  count?: number
   depth: number
   parent: number | null
   branch: boolean
@@ -41,9 +39,9 @@ interface Row {
 }
 
 const pickName = (categories: ProductCategory[], value: CategoryPick) =>
-  value === "all" ? "" : value === "none" ? "미분류" : categoryPath(categories, value).map((c) => c.name).join(" > ")
+  value === "all" ? "" : categoryPath(categories, value).map((c) => c.name).join(" > ")
 
-export function CategoryPanel({ categories, total, unclassified, value, onChange, status = "ready", onRetry, onManage, onCollapse }: CategoryPanelProps & { onCollapse: () => void }) {
+export function CategoryPanel({ categories, total, value, onChange, status = "ready", onRetry, onManage, onCollapse }: CategoryPanelProps & { onCollapse: () => void }) {
   const [query, setQuery] = useState("")
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
   const [focused, setFocused] = useState<CategoryPick>(value)
@@ -57,13 +55,10 @@ export function CategoryPanel({ categories, total, unclassified, value, onChange
     setExpanded((prev) => parents.every((c) => prev.has(c.id)) ? prev : new Set([...prev, ...parents.map((c) => c.id)]))
   }, [categories, value])
 
-  const rows = useMemo<Row[]>(() => {
-    const fixed = (key: "all" | "none", name: string, count: number): Row => ({ key, name, count, depth: 0, parent: null, branch: false, open: false })
-    return [
-      ...(query.trim() ? [] : [fixed("all", "전체 상품", total), ...(unclassified == null ? [] : [fixed("none", "미분류", unclassified)])]),
-      ...categoryRows(categories, expanded, query).map((c): Row => ({ key: c.id, name: c.name, count: c.total, depth: c.depth, parent: c.parent, branch: c.branch, open: c.open })),
-    ]
-  }, [categories, expanded, query, total, unclassified])
+  const rows = useMemo<Row[]>(() => [
+    ...(query.trim() ? [] : [{ key: "all" as const, name: "전체 상품", count: total, depth: 0, parent: null, branch: false, open: false }]),
+    ...categoryRows(categories, expanded, query).map((c): Row => ({ key: c.id, name: c.name, count: c.total, depth: c.depth, parent: c.parent, branch: c.branch, open: c.open })),
+  ], [categories, expanded, query, total])
   // 초점을 둘 줄이 접히거나 걸러지면 첫 줄이 대신 받는다.
   const tabStop = rows.some((r) => r.key === focused) ? focused : rows[0]?.key
 
@@ -156,7 +151,7 @@ export function CategoryPanel({ categories, total, unclassified, value, onChange
                     className={cn(
                       "flex h-7 cursor-pointer items-center gap-1 rounded-md pr-2 text-table outline-none select-none focus-visible:ring-3 focus-visible:ring-ring-soft focus-visible:ring-inset",
                       selected ? "bg-row-selected font-semibold" : "hover:bg-field",
-                      row.key === "none" && "mb-2",
+                      row.key === "all" && "mb-2",
                     )}
                   >
                     {typeof row.key === "number" ? (
@@ -174,7 +169,7 @@ export function CategoryPanel({ categories, total, unclassified, value, onChange
                       </>
                     ) : <span className="w-1 shrink-0" />}
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                    <span className={cn("font-normal tabular-nums", row.count ? "text-muted-foreground" : "text-subtle-foreground")}>{row.count.toLocaleString()}</span>
+                    <span className={cn("font-normal tabular-nums", row.count ? "text-muted-foreground" : "text-subtle-foreground")}>{row.count?.toLocaleString()}</span>
                   </div>
                 )
               })}
@@ -189,39 +184,58 @@ export function CategoryPanel({ categories, total, unclassified, value, onChange
   )
 }
 
-/** 분류 폴더 | 유형 탭과 표. 사이 선을 끌어 폴더 폭을 바꾼다(200~400px). */
-export function CategoryLayout({ open, onOpenChange, tabs, children, ...panel }: CategoryPanelProps & {
+const WIDTH_KEY = "whui:category-width"
+const savedWidth = () => {
+  try {
+    const n = Number(localStorage.getItem(WIDTH_KEY))
+    if (n >= 200 && n <= 400) return n
+  } catch { /* 저장소를 못 쓰면 기본 폭 */ }
+  return 240
+}
+
+/**
+ * 분류 폴더 | 유형 탭과 표. 사이 선을 끌어 폴더 폭을 바꾼다(200~400px).
+ * 분류가 없는 화면은 category를 null로 준다. 고정 틀이 화면을 바꿔도 표를 다시 만들지 않도록 자리는 늘 같다.
+ */
+export function CategoryLayout({ category, open: wanted, onOpenChange, tabs, children }: {
+  category: CategoryPanelProps | null
   open: boolean
   onOpenChange: (open: boolean) => void
   /** 유형 탭 줄 */
   tabs: ReactNode
   children: ReactNode
 }) {
+  const open = wanted && !!category
   const root = useRef<HTMLDivElement>(null)
-  const width = useRef(240)
-  const before = useRef(open)
+  const [width] = useState(() => ({ current: savedWidth() }))
+  const before = useRef(wanted)
   // 누른 버튼이 사라지므로 반대쪽 버튼으로 초점을 옮긴다.
   useEffect(() => {
-    if (before.current === open) return
-    before.current = open
+    if (before.current === wanted) return
+    before.current = wanted
     root.current?.querySelector<HTMLElement>("[data-category-toggle]")?.focus()
-  }, [open])
-  const name = pickName(panel.categories, panel.value)
+  }, [wanted])
+  const name = category ? pickName(category.categories, category.value) : ""
 
   return (
     <div ref={root} className="h-full">
       <ResizablePanelGroup orientation="horizontal">
         {open && (
           <ResizablePanel id="category" groupResizeBehavior="preserve-pixel-size" defaultSize={width.current} minSize={200} maxSize={400}
-            onResize={(size) => { width.current = size.inPixels }}>
-            <CategoryPanel {...panel} onCollapse={() => onOpenChange(false)} />
+            onResize={(size) => {
+              // 틀이 숨는 동안 재는 0은 남기지 않는다.
+              if (size.inPixels < 200) return
+              width.current = Math.round(size.inPixels)
+              try { localStorage.setItem(WIDTH_KEY, String(width.current)) } catch { /* 이번 화면에만 적용 */ }
+            }}>
+            <CategoryPanel {...category!} onCollapse={() => onOpenChange(false)} />
           </ResizablePanel>
         )}
         {open && <ResizableHandle />}
         <ResizablePanel id="products" minSize={480}>
           <div className="flex h-full flex-col">
             <div className="flex min-w-0 shrink-0 items-center gap-3">
-              {!open && (
+              {category && !open && (
                 <div className="flex min-w-0 shrink-0 items-center rounded-md bg-field">
                   <Button data-category-toggle variant="outline" size="sm" className="min-w-0" title={name || "분류 펼치기"} onClick={() => onOpenChange(true)}>
                     <FolderTree />
@@ -229,7 +243,7 @@ export function CategoryLayout({ open, onOpenChange, tabs, children, ...panel }:
                     {name && <span className="max-w-48 truncate text-brand">{name.split(" > ").at(-1)}</span>}
                   </Button>
                   {name && (
-                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:bg-field-hover" title="분류 해제" aria-label="분류 해제" onClick={() => panel.onChange("all")}>
+                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:bg-field-hover" title="분류 해제" aria-label="분류 해제" onClick={() => category.onChange("all")}>
                       <X />
                     </Button>
                   )}

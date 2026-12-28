@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { categoryPath, categoryRows } from "./product-category"
+import { categoryIds, categoryPath, categoryRows, pickedCategory, readCategories } from "./product-category"
 
 const list = [
   { id: 1, parent: null, name: "소모품", total: 9 },
@@ -24,6 +24,19 @@ test("이름을 찾으면 맞는 분류를 상위와 함께 펼친다", () => {
   assert.deepEqual(names([], " a4 "), ["0소모품", "1용지", "2A4"])
   assert.equal(categoryRows(list, new Set(), "용지").at(-1)?.branch, false)
   assert.deepEqual(names([], "없는 이름"), [])
+})
+
+test("분류를 고르면 하위까지 보내고 보낸 번호에서 고른 분류를 되찾는다", () => {
+  assert.deepEqual(categoryIds(list, 1), [1, 2, 3])
+  assert.deepEqual(categoryIds(list, 3), [3])
+  assert.equal(pickedCategory(list, [3, 2, 1]), 1)
+  assert.equal(pickedCategory(list, [3]), 3)
+  assert.equal(pickedCategory(list, []), null)
+})
+
+test("플토 집계의 문자 번호와 빈 상위를 읽는다", () => {
+  assert.deepEqual(readCategories([{ ol_cate_no: "7", pa_ol_cate_no: null, ol_cate_name: "용지", accum_cnt: "3" }]),
+    [{ id: 7, parent: null, name: "용지", total: 3 }])
 })
 
 test("분류 경로는 맨 위부터 읽고 순환해도 멈춘다", () => {

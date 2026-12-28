@@ -46,7 +46,7 @@ function add(items,parent) {
 const classified=add(state==="empty"?[]:sample,null)
 const total=start?2500:classified+386
 const idOf=name=>categories.find(c=>c.name===name)?.id
-const initial={leaf:idOf("토너"),"closed-leaf":idOf("토너"),parent:idOf("용지"),zero:idOf("행사 상품"),none:"none",start:"none"}[state]??"all"
+const initial={leaf:idOf("토너"),"closed-leaf":idOf("토너"),parent:idOf("용지"),zero:idOf("행사 상품"),partial:idOf("소모품")}[state]??"all"
 const statuses=["판매중","판매중","판매대기","판매중","일시품절","판매중","수정대기"]
 
 function Preview() {
@@ -55,7 +55,10 @@ function Preview() {
   const [status,setStatus]=useState(["loading","failed"].includes(state)?state:"ready")
   const [message,notify]=useState("")
   const [type,setType]=useState("마스터상품")
-  const count=value==="all"?total:value==="none"?total-classified:categories.find(c=>c.id===value).total
+  const count=value==="all"?total:categories.find(c=>c.id===value).total
+  // 분류를 건 채 다른 조건을 바꾸면 고른 분류 안의 건수만 안다.
+  const partial=state==="partial"&&value===initial
+  const shownCategories=partial?categories.map(c=>categoryPath(categories,c.id).some(p=>p.id===value)?c:{...c,total:undefined}):categories
   const tabs=[["마스터상품",1],["쇼핑몰 상품(일반)",3],["쇼핑몰 상품(단일)",2],["쇼핑몰 상품(해외)",0]]
     .map(([label,times])=>({label,count:String(count*times),active:label===type,el:{click:()=>setType(label)}}))
   const search={subscribe:()=>()=>{},getVersion:()=>0,typeTabLabel:"상품 유형",snapshot:()=>({tabs})}
@@ -69,10 +72,9 @@ function Preview() {
     return {name:(folder?.name??"미분류")+" 예시 상품 "+(i+1),path:folder?categoryPath(categories,folder.id).map(c=>c.name).join(" > "):"미분류",status:statuses[i%statuses.length],price:(12900+i*4100).toLocaleString()}
   })
   return <div className="bg-background p-4 text-foreground" style={{height:528}}>
-    <CategoryLayout open={open} onOpenChange={setOpen} categories={status==="ready"?categories:[]} total={total}
-      unclassified={state==="unsupported"?undefined:total-classified} value={value} onChange={change} status={status}
-      onRetry={()=>{setStatus("loading");setTimeout(()=>setStatus("ready"),800)}}
-      onManage={()=>notify("실제 화면에서는 플토의 분류 관리 창이 열립니다.")} tabs={<TypeTabs search={search}/>}>
+    <CategoryLayout open={open} onOpenChange={setOpen} category={{categories:status==="ready"?shownCategories:[],total:partial?undefined:total,value,onChange:change,status,
+      onRetry:()=>{setStatus("loading");setTimeout(()=>setStatus("ready"),800)},
+      onManage:()=>notify("실제 화면에서는 플토의 분류 관리 창이 열립니다.")}} tabs={<TypeTabs search={search}/>}>
       <div className="flex h-11 items-center text-table text-muted-foreground">
         <span role="status">{message || <>선택 0 / <b className="font-semibold text-foreground">{Number(tabs.find(t=>t.active).count).toLocaleString()}</b>건</>}</span>
       </div>

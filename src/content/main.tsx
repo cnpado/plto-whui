@@ -48,6 +48,7 @@ import { Shell, ShellOffButton } from "@/ui/shell/Shell"
 import { UpdateDialog } from "@/ui/UpdateDialog"
 import { PageHeader } from "@/ui/shell/PageHeader"
 import { TypeTabs } from "@/ui/shell/TypeTabs"
+import { CategoryFrame } from "@/ui/CategoryFrame"
 import { Dispatch } from "@/ui/Dispatch"
 import { dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "@/ui/dispatch-mode"
 import type { DispatchGrid } from "@/bridge/dispatch"
@@ -770,9 +771,8 @@ function Frame() {
         {grid => <div className={panel}><DispatchWorkspace grid={grid} search={f.search!}/></div>}
       </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={!dispatch && f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
-        <div className="flex h-full flex-col">
-          {f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} /> : <TypeTabsSkeleton />)}
-          <div className="min-h-0 flex-1">
+        <CategoryFrame enabled={f?.state === "main.online_product_list" && !f.original} search={f?.search ?? null}
+          tabs={f && f.state in TYPE_TAB_STATES && (f.search ? <TypeTabs key={f.searchKey} search={f.search} /> : <TypeTabsSkeleton />)}>
             {tables.map(item => (
               <Activity key={item.gridKey} mode={item === f && !dispatch ? "visible" : "hidden"}>
                 <div className="h-full" data-workspace={item.gridKey}>
@@ -781,8 +781,7 @@ function Frame() {
               </Activity>
             ))}
             {f && !f.grid && <WorkspaceSkeleton detail={!PRODUCT_STATES.has(f.state)} />}
-          </div>
-        </div>
+        </CategoryFrame>
       </div>
     </div>
   )
