@@ -108,13 +108,23 @@ test("쇼핑몰 상품은 대기 없이 조회하고 검색은 1페이지로, �
   assert.deepEqual(calls("main.prod_product_list"), [[], [], []])
 })
 
-test("메모 이동과 SKU상품 관리의 검색 조건을 유지한다", () => {
-  const memo = fixture()
-  memo.search.keepPeriod()
-  for (const f of [memo, fixture("main.prod_product_list")]) {
-    f.search.initializePeriod()
-    assert.equal(f.form.search_key, "name")
-    assert.deepEqual(f.queries, [])
+test("메모 이동은 조회하지 않고 SKU상품 관리는 검색 항목을 유지한 채 전체 기간으로 연다", () => {
+  const previous = globalThis.window
+  Object.assign(globalThis, { window: { setTimeout: (fn: () => void) => fn() } })
+  try {
+    const memo = fixture()
+    memo.search.keepPeriod()
+    memo.search.initializePeriod()
+    assert.equal(memo.form.search_key, "name")
+    assert.deepEqual(memo.queries, [])
+
+    const sku = fixture("main.prod_product_list")
+    sku.search.initializePeriod()
+    assert.equal(sku.form.search_key, "name")
+    assert.deepEqual(sku.queries, ["ALL/name"])
+  } finally {
+    if (previous) globalThis.window = previous
+    else Reflect.deleteProperty(globalThis, "window")
   }
 })
 
@@ -149,4 +159,41 @@ test("분류를 걸어도 걸기 전 건수를 유지하고 다른 조건이 바
   assert.deepEqual([search.categories()!.total, totals()], [20, [5, 5, 7]])
   parent.onlineCateResults = { list: list(2, 2, 1), count: 4 }
   assert.deepEqual([search.categories()!.total, totals()], [4, [2, 2, 1]])
+})
+
+test("원장 목록은 전체 기간, 내역 목록은 1주로 연다", () => {
+  const previous = globalThis.window
+  Object.assign(globalThis, { window: { setTimeout: (fn: () => void) => fn() } })
+  try {
+    const master = fixture("main.prod_product_list")
+    master.search.initializePeriod()
+    assert.equal(master.form.selectDate, "ALL")
+    assert.equal(master.form.search_key, "name")
+
+    const history = fixture("main.work")
+    history.search.initializePeriod()
+    assert.equal(history.form.selectDate, "WEEK")
+  } finally {
+    if (previous) globalThis.window = previous
+    else Reflect.deleteProperty(globalThis, "window")
+  }
+})
+
+test("ERP가 건수를 0으로 줘도 표에 줄이 있으면 표의 건수를 보인다", () => {
+  const previous = globalThis.window
+  let rows = [{}, {}]
+  Object.assign(globalThis, { window: { angular: { element: () => ({ controller: () => ({ grid: { options: { totalItems: rows.length, data: rows } } }) }) } } })
+  try {
+    const count = () => (Object.assign(Object.create(ErpSearch.prototype), {
+      view: { querySelector: () => ({}), querySelectorAll: () => [], getAttribute: () => "main.configs_user" },
+      lc: { querySelector: () => null, querySelectorAll: () => [] },
+      iso: { searchForm: {}, searchData: { totalCount: 0 } },
+    }) as ErpSearch).snapshot().total
+    assert.equal(count(), 2)
+    rows = []
+    assert.equal(count(), 0)
+  } finally {
+    if (previous) globalThis.window = previous
+    else Reflect.deleteProperty(globalThis, "window")
+  }
 })

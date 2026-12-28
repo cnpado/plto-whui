@@ -152,6 +152,15 @@ const narrowedLists = new WeakSet<object>()
 // 머리말과 표가 같은 ERP 검색바에 각각 붙으므로 검색바별로 한 번만 적용한다.
 const initializedPeriods = new WeakSet<object>()
 
+/** 원장(상품·재고·템플릿) 목록은 언제 등록했든 다 보여야 하므로 전체 기간으로 연다. 내역 목록은 1주. */
+const ALL_PERIOD_STATES = new Set([
+  "main.online_product_list",
+  "main.prod_product_list",
+  "main.prod_set_list",
+  "main.stock_inventory_list",
+  "main.setForm_template_list",
+])
+
 export const DATE_PRESETS: { key: string; label: string }[] = [
   { key: "TODAY", label: "오늘" },
   { key: "PREDAY", label: "어제" },
@@ -343,6 +352,15 @@ export class ErpSearch {
     this.listeners.forEach((l) => l())
   }
 
+  /** ERP 조회 건수. 사용자 관리처럼 표에는 줄이 있는데 0을 주는 화면은 표의 건수를 쓴다. */
+  private totalCount(): unknown {
+    const total = this.iso.searchData?.totalCount
+    if (total == null || Number(total) !== 0) return total
+    const el = this.view.querySelector("pa-ui-grid > .ui-grid")
+    const options = el && (window as Any).angular?.element(el).controller("uiGrid")?.grid?.options
+    return options?.data?.length ? Math.max(Number(options.totalItems) || 0, options.data.length) : total
+  }
+
   /** 보이는 값이 바뀌었는지만 본다. */
   private key(): string {
     const f = this.iso.searchForm ?? {}
@@ -356,7 +374,7 @@ export class ErpSearch {
       f.selectDate,
       this.iso.searchData?.search_date_type?.length,
       this.iso.searchData?.search_key_items?.length,
-      this.iso.searchData?.totalCount,
+      this.totalCount(),
       ...Array.from(this.view.querySelectorAll(`${MIRROR_ROOTS}, .a-content-nav-tabs > li`)).map(
         (b) => text(b) + (b.matches(".active, .disabled, [disabled]") ? "*" : "") + b.querySelectorAll(".active, .disabled, [disabled]").length,
       ),
@@ -392,7 +410,7 @@ export class ErpSearch {
     const str = (v: unknown) => (v == null ? "" : String(v))
     const opts = (list: Any): Option[] =>
       Array.isArray(list) ? list.map((o: Any) => ({ label: str(o.label), value: str(o.value) })) : []
-    const total = Number(d.totalCount)
+    const total = Number(this.totalCount())
     const states = this.readStates()
     const tabs = this.readTabs()
     // SKU상품 관리에서만 분류와 상태는 같은 countSearch를 사용하며 '전체'가 양쪽에 있다.
@@ -471,7 +489,7 @@ export class ErpSearch {
 
   private applySearchDefaults() {
     const form = this.iso.searchForm
-    const period = this.isOnlineProductList ? "ALL" : "WEEK"
+    const period = ALL_PERIOD_STATES.has(this.view.getAttribute("ui-view") ?? "") ? "ALL" : "WEEK"
     const items = this.iso.searchData?.search_key_items
     const all = this.isOnlineProductList && Array.isArray(items)
       ? items.find(item => String(item.label).trim() === "전체")

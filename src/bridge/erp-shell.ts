@@ -6,6 +6,7 @@
  */
 
 import { memoMember } from "./memo-account"
+import { orderListStates } from "./order-navigation"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
@@ -58,6 +59,13 @@ function viewCounts() {
   return counts
 }
 
+/** 업무 탭 숫자는 처리할 일이 있는 화면만 둔다: 주문·문의는 조회 건수, 작업 관리는 진행 중인 작업 수. */
+export function tabCountOf(state: string | null, badge: string, counts: Map<string, string>): string | null {
+  if (state === "main.work") return Number(badge) > 0 ? badge : null
+  if (!state || !(orderListStates.has(state) || state === "main.order_customer_inquiry_list")) return null
+  return badge || counts.get(state) || null
+}
+
 function itemOf(a: HTMLElement, counts: Map<string, string>): MenuItem | null {
   const t = text(a)
   if (!t) return null
@@ -67,7 +75,7 @@ function itemOf(a: HTMLElement, counts: Map<string, string>): MenuItem | null {
   const state = stateOf(a)
   const label = m?.[1] ?? (suffix ? t.slice(0, -suffix.length).trim() : t)
   const count = (m?.[2] ?? suffix).replaceAll(",", "")
-  return { label, badge: count || null, tabCount: count || (state && counts.get(state)) || null, state, anchor: a }
+  return { label, badge: count || null, tabCount: tabCountOf(state, count, counts), state, anchor: a }
 }
 
 /** ERP 왼쪽 메뉴를 읽는다. 메뉴가 아직 없으면 null. */

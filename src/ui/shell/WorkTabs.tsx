@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { cn } from "@/lib/utils"
-import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
+import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, staleTabs, type Preferences } from "./work-tabs"
 
 function read(key: string | null) {
   try { return parseTabs(key && localStorage.getItem(key)) }
@@ -194,8 +194,13 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   useLayoutEffect(() => {
     const before = previousPins.current
     previousPins.current = tabs.pins
-    setIds(old => openTabs(old, before, tabs.pins, current))
     if (current) history.current = [current, ...history.current.filter(id => id !== current)]
+    setIds(old => {
+      const next = openTabs(old, before, tabs.pins, current)
+      const stale = staleTabs(next, history.current)
+      stale.forEach(tabs.markClosed)
+      return next.filter(id => !stale.includes(id))
+    })
   }, [current, tabs.pins])
   const regular = ids.filter(id => items.has(id) && !pins.includes(id))
   const fallback = !current && !!title

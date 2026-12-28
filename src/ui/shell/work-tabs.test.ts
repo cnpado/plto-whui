@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { tabCountLabel, parseTabs, moveTab, openTabs, returnTab } from "./work-tabs"
+import { tabCountLabel, parseTabs, moveTab, openTabs, returnTab, staleTabs } from "./work-tabs"
 
 test("invalid storage resets safely and duplicate pins collapse", () => {
   assert.deepEqual(parseTabs("{"), { pins: [] })
@@ -35,4 +35,10 @@ test("탭의 0건과 다섯 자리 숫자는 그대로 표시하고 큰 수는 �
   assert.equal(tabCountLabel("99999"), "99,999")
   assert.equal(tabCountLabel("100000"), "10만")
   assert.equal(tabCountLabel("1000000"), "99만+")
+})
+
+test("개수를 넘으면 오래 안 본 탭부터 닫는다", () => {
+  assert.deepEqual(staleTabs(["a", "b", "c"], ["c", "a", "b"], 3), [])
+  assert.deepEqual(staleTabs(["a", "b", "c"], ["c", "a", "b"], 2), ["b"])
+  assert.deepEqual(staleTabs(["a", "b", "c"], ["c"], 2), ["b"])
 })
