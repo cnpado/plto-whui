@@ -33,7 +33,6 @@ export function Dispatch({ account, source, search, children }: {
     setSelection(selected)
     setRows(prev=>prev.map(r=>byId.get(r.id) ?? r).filter(isDispatchOrder))
   },[])
-  const rows = useMemo(() => status ? all.filter(r=>r.entity.ord_status === status) : all,[all,status])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const version = useSyncExternalStore(source.subscribe, source.getVersion)
@@ -67,11 +66,13 @@ export function Dispatch({ account, source, search, children }: {
     }).finally(() => { if (!ctrl.signal.aborted) setLoading(false) }), 150)
     return () => { clearTimeout(timer); ctrl.abort() }
   }, [query, result, busy, account])
-  const { items, counts } = useMemo(() => classify(rows, templates), [rows, templates])
+  // 묶음의 상품이 서로 다른 상태여도 분류가 갈리지 않게 전체에서 나눈 뒤 상태로 거른다.
+  const classified = useMemo(() => classify(all, templates).items, [all, templates])
+  const items = useMemo(() => status ? classified.filter(i => i.row.entity.ord_status === status) : classified, [classified, status])
   const overlap = items.filter(i => i.matches.length > 1).length
   const mixed = items.filter(i => i.mixed).length
-  const tabs: DispatchTab[] = [{ id:"", name:"전체", count:rows.length },
-    ...templates.map(t => ({ id:t.id, name:t.name, count:counts.get(t.id) ?? 0, saved:true }))]
+  const tabs: DispatchTab[] = [{ id:"", name:"전체", count:items.length },
+    ...templates.map(t => ({ id:t.id, name:t.name, count:items.filter(i => i.matches.includes(t)).length, saved:true }))]
   if (templates.length) {
     tabs.push({ id:"other", name:"미분류", count:items.filter(i => !i.matches.length).length })
     if (overlap || tab === "overlap") tabs.push({ id:"overlap", name:"중복", count:overlap, alert:true })
@@ -114,6 +115,6 @@ export function Dispatch({ account, source, search, children }: {
         </div>}
       </div>)}
     </DispatchToolbarActions.Provider>
-    {edit && <DispatchEditor edit={edit} rows={rows} templates={templates} save={save} close={() => setEdit(undefined)}/>}
+    {edit && <DispatchEditor edit={edit} rows={all} pending={pending} templates={templates} save={save} close={() => setEdit(undefined)}/>}
   </>
 }

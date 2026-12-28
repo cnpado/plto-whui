@@ -16,12 +16,17 @@ const orders=sample.map(([corp,product,status,bundle],i)=>({
 const tab=(id,name,corp,words=[],more={})=>({id,name,corps:[],phrases:[],mode:"include",...more,
   conditions:[{field:"corp",op:"equal",values:[corp]},...(words.length?[{field:"product",op:"include",values:words}]:[])]})
 const plain=[tab("cj-kh","CJ KH","KH"),tab("printer","로젠 프린터","IP",["프린터"]),tab("toner","로젠 토너","IP",["토너"])]
+const several={...plain[0],conditions:[{field:"corp",op:"equal",values:["KH"]},{field:"product",op:"include",values:["마우스","키보드"]},
+  {field:"product",op:"exclude",values:["마우스패드"]},{field:"invoice_no",op:"empty",values:[]}]}
 const templates=mode==="start"?[]
+  :mode==="conditions"?[several,...plain.slice(1)]
+  :mode==="edit-overlap"?[...plain,tab("mouse","마우스 특가","KH",["마우스"])]
   :mode==="overlap"?[...plain,tab("mouse","마우스 특가","KH",["마우스"])]
-  :mode==="mixed"?plain
+  :mode==="mixed"?plain.map(t=>({...t,bundle:false}))
+  :mode==="bundle"?[plain[1],plain[0]]
   :mode==="many"?[...plain,...["CJ IP 소모품","로젠 KH 대형","퀵 당일 출고","직접 수령","도서산간 확인","행사 상품 이름이 아주 긴 출고 탭 예시","화물 배송"].map((name,i)=>tab("m"+i,name,i%2?"KH":"IP",["없는 상품"]))]
   :[tab("cj-kh","CJ KH","KH"),tab("logen-ip","로젠 IP","IP")]
-const store=new Map([["demo:dispatch:2",JSON.stringify({templates,tab:{selected:"cj-kh",edit:"cj-kh",delete:"cj-kh",zero:"cj-kh"}[mode]??""})]])
+const store=new Map([["demo:dispatch:2",JSON.stringify({templates,tab:{selected:"cj-kh",edit:"cj-kh",conditions:"cj-kh","edit-overlap":"cj-kh",bundle:"printer",leave:"cj-kh",delete:"cj-kh",zero:"cj-kh"}[mode]??""})]])
 const storage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem:(k,v)=>{
   if(mode==="unsaved") throw Error("저장 제한 예시")
   store.set(k,v)
@@ -67,3 +72,6 @@ export const activeView=()=>null
 export const openDrawer=noop
 export const isRefreshKey=()=>false
 export const manualRefresh=(_view,run)=>run()
+// 파일로 연 미리보기는 보안 연결이 아니라 crypto.randomUUID가 없다. 실제 플토(HTTPS)에는 있다.
+let made=0
+crypto.randomUUID??=()=>"demo-"+(++made)
