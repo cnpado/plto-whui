@@ -2,17 +2,16 @@
  * 주문상태의 실무 의미와 색조. 화면과 ERP 색 클래스에 상관없이 같은 상태는 늘 같은 색이다.
  * 문서: docs/design-tokens.md 「주문상태의 의미와 색」. 의미를 바꾸면 문서도 같이 고친다.
  *
- * 기준은 「우리가 지금 무엇을 해야 하는가」다.
- * - 급함(danger): 늦었거나 구매자가 답을 기다린다. 먼저 본다.
- * - 멈춤(warning): 우리가 보류해 두었다. 사유가 풀리면 다시 진행한다.
- * - 처리할 일(info): 정상 순서대로 우리가 다음 단계를 처리해야 한다.
- * - 진행 중(violet): 배송이나 회수가 움직이는 중. 기다리면 된다.
- * - 끝남(success): 배송이 문제없이 끝났다.
- * - 정리됨(muted): 취소·반품·교환이 끝나 더 할 일이 없다.
+ * 색은 널리 통용되는 시멘틱 컬러를 따른다. 새로운 뜻을 만들지 않는다.
+ * - 대기·주의(warning, 노랑): 처리를 기다린다. 새 주문, 보류, 클레임 요청.
+ * - 진행 중(info, 파랑): 배송이나 회수가 움직이는 중.
+ * - 완료(success, 초록): 문제없이 끝났다.
+ * - 오류·지연(danger, 빨강): 늦어져 문제가 된 상태.
+ * - 종료(muted, 회색): 취소·반품·교환이 끝나 더 할 일이 없다.
  */
 import type { Tone } from "./template"
 
-export type OrderStatusLevel = "urgent" | "hold" | "todo" | "progress" | "done" | "closed"
+export type OrderStatusLevel = "danger" | "pending" | "progress" | "done" | "closed"
 
 export type OrderStatusMeaning = {
   level: OrderStatusLevel
@@ -22,10 +21,9 @@ export type OrderStatusMeaning = {
 }
 
 const LEVEL_TONE: Record<OrderStatusLevel, Exclude<Tone, null>> = {
-  urgent: "danger",
-  hold: "warning",
-  todo: "info",
-  progress: "violet",
+  danger: "danger",
+  pending: "warning",
+  progress: "info",
   done: "success",
   closed: "muted",
 }
@@ -34,40 +32,40 @@ const define = (level: OrderStatusLevel, meaning: string): OrderStatusMeaning =>
 
 /** 플토가 쓰는 주문·클레임 상태 전부(2026-12-28 플토 코드에서 확인) */
 export const ORDER_STATUS: Record<string, OrderStatusMeaning> = {
-  결제완료: define("todo", "결제된 새 주문. 주문확인을 하면 신규주문이 됨."),
-  신규주문: define("todo", "처리를 시작할 주문. 내용을 확인하고 출고지시."),
-  출고대기: define("todo", "출고지시한 주문. 송장을 등록하거나 출력."),
-  운송장출력: define("todo", "송장이 준비된 주문. 포장해 보내고 출고완료."),
-  주문보류: define("hold", "출고지시 전에 멈춰 둔 주문. 사유가 풀리면 보류 해제."),
-  출고보류: define("hold", "출고 전에 멈춰 둔 주문. 사유가 풀리면 보류 해제."),
-  배송지연: define("urgent", "발송이 늦어진 주문. 먼저 처리."),
+  결제완료: define("pending", "결제된 새 주문. 주문확인을 하면 신규주문이 됨."),
+  신규주문: define("pending", "처리를 시작할 주문. 내용을 확인하고 출고지시."),
+  출고대기: define("pending", "출고지시한 주문. 송장을 등록하거나 출력."),
+  운송장출력: define("progress", "송장이 준비된 주문. 포장해 보내고 출고완료."),
+  주문보류: define("pending", "출고지시 전에 멈춰 둔 주문. 사유가 풀리면 보류 해제."),
+  출고보류: define("pending", "출고 전에 멈춰 둔 주문. 사유가 풀리면 보류 해제."),
+  배송지연: define("danger", "발송이 늦어진 주문. 먼저 처리."),
   출고완료: define("progress", "상품을 내보낸 주문. 택배사의 배송이 시작되기를 기다림."),
   배송중: define("progress", "택배사가 배송하는 중."),
   배송완료: define("done", "구매자가 상품을 받음."),
   구매결정: define("done", "구매자가 구매를 확정함."),
   판매완료: define("done", "판매가 문제없이 끝남."),
 
-  취소요청: define("urgent", "구매자가 취소를 요청함. 출고하기 전에 확인."),
-  취소지연: define("urgent", "취소 처리가 늦어짐. 먼저 처리."),
-  취소보류: define("hold", "취소 처리를 멈춰 둠."),
+  취소요청: define("pending", "구매자가 취소를 요청함. 출고하기 전에 확인."),
+  취소지연: define("danger", "취소 처리가 늦어짐. 먼저 처리."),
+  취소보류: define("pending", "취소 처리를 멈춰 둠."),
   취소완료: define("closed", "취소가 끝남."),
-  반품요청: define("urgent", "구매자가 반품을 요청함. 확인하고 접수."),
-  반품지연: define("urgent", "반품 처리가 늦어짐. 먼저 처리."),
-  반품보류: define("hold", "반품 처리를 멈춰 둠."),
+  반품요청: define("pending", "구매자가 반품을 요청함. 확인하고 접수."),
+  반품지연: define("danger", "반품 처리가 늦어짐. 먼저 처리."),
+  반품보류: define("pending", "반품 처리를 멈춰 둠."),
   반품접수: define("progress", "반품을 접수함. 상품 회수를 기다림."),
   반품진행: define("progress", "반품을 진행하는 중."),
-  반품회수완료: define("todo", "반품 상품이 돌아옴. 상품을 확인하고 반품완료."),
+  반품회수완료: define("pending", "반품 상품이 돌아옴. 상품을 확인하고 반품완료."),
   반품완료: define("closed", "반품이 끝남."),
-  교환요청: define("urgent", "구매자가 교환을 요청함. 확인하고 접수."),
-  교환지연: define("urgent", "교환 처리가 늦어짐. 먼저 처리."),
-  교환보류: define("hold", "교환 처리를 멈춰 둠."),
+  교환요청: define("pending", "구매자가 교환을 요청함. 확인하고 접수."),
+  교환지연: define("danger", "교환 처리가 늦어짐. 먼저 처리."),
+  교환보류: define("pending", "교환 처리를 멈춰 둠."),
   교환접수: define("progress", "교환을 접수함. 상품 회수를 기다림."),
   교환진행: define("progress", "교환을 진행하는 중."),
-  교환회수완료: define("todo", "교환할 상품이 돌아옴. 상품을 확인하고 다시 보냄."),
+  교환회수완료: define("pending", "교환할 상품이 돌아옴. 상품을 확인하고 다시 보냄."),
   교환완료: define("closed", "교환이 끝남."),
-  맞교환요청: define("urgent", "구매자가 맞교환을 요청함. 확인하고 처리."),
+  맞교환요청: define("pending", "구매자가 맞교환을 요청함. 확인하고 처리."),
   맞교환완료: define("closed", "맞교환이 끝남."),
-  주문재확인: define("urgent", "주문 내용을 다시 확인해야 함."),
+  주문재확인: define("pending", "주문 내용을 다시 확인해야 함."),
   삭제: define("closed", "삭제한 주문."),
 }
 
@@ -76,13 +74,13 @@ export function orderStatus(label: string): OrderStatusMeaning | null {
   const text = label.replace(/\s+/g, "")
   if (Object.hasOwn(ORDER_STATUS, text)) return ORDER_STATUS[text]
   // 플토가 새 상태를 더해도 손이 가야 하는 것은 놓치지 않는다.
-  if (/지연|요청|재확인/.test(text)) return define("urgent", "확인이 필요한 상태.")
-  if (/보류/.test(text)) return define("hold", "처리를 멈춰 둔 상태.")
+  if (/지연/.test(text)) return define("danger", "처리가 늦어진 상태.")
+  if (/요청|재확인|보류/.test(text)) return define("pending", "확인이 필요한 상태.")
   return null
 }
 
-/** 건이 있으면 건수까지 색으로 강조할 상태(급함·멈춤·처리할 일) */
+/** 건이 있으면 건수까지 색으로 강조할 상태(대기·주의와 오류·지연) */
 export const needsWork = (status: OrderStatusMeaning | null) =>
-  !!status && ["urgent", "hold", "todo"].includes(status.level)
+  status?.level === "pending" || status?.level === "danger"
 
 export const orderTone = (status: string): Exclude<Tone, null> => orderStatus(status)?.tone ?? "muted"

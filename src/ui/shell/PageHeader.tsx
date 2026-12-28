@@ -105,7 +105,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
   const statusOptions: StatusOption[] = statuses ?? (statusLabel
     ? s.states.map((st) => {
         // 판매 상태는 실무 의미(bridge/sale-status.ts)의 색.
-        // 상품 상태(SKU)는 품절 빨강·재고부족 노랑, 주문 상태는 할 일에 따라 나눈 색(bridge/order-status.ts).
+        // 상품 상태(SKU)는 품절 빨강·재고부족 노랑, 주문 상태는 시멘틱 컬러(bridge/order-status.ts).
         const sale = online ? saleStatus(st.label) : null
         const stockTone: ToneKey | undefined = view === "main.prod_product_list"
           ? /품절/.test(st.label) ? "danger" : /재고\s*부족/.test(st.label) ? "warning" : undefined

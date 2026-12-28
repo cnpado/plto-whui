@@ -100,7 +100,7 @@ export function Dispatch({ account, source, search, children }: {
       statuses={["",...stages].map(value=>({
         label:value || "전체", active:status === value,
         tone:orderStatus(value)?.tone, hint:orderStatus(value)?.meaning,
-        urgent:orderStatus(value)?.level === "hold",
+        urgent:/보류/.test(value),
         count:String(all.filter(r=>!value || r.entity.ord_status === value).length),
         select:()=>{setSelection([]);setStatus(value)},
       }))} onReset={()=>{setSelection([]);setStatus("")}}>

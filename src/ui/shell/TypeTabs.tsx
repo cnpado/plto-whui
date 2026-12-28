@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react"
 
 import type { ErpSearch } from "@/bridge/erp-search"
-import { orderStatus } from "@/bridge/order-status"
+import { needsWork, orderStatus } from "@/bridge/order-status"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn, formatCount } from "@/lib/utils"
 import { toneText } from "@/ui/tone"
@@ -28,14 +28,14 @@ export function TypeTabs({ search, className }: { search: ErpSearch; className?:
       {tabs.map((t) => {
         // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
         const status = orderStatus(t.label)
-        const alert = t.count && t.count !== "0" && (status?.level === "urgent" || status?.level === "hold")
+        const alert = needsWork(status) && t.count && t.count !== "0"
         return (
         <ToggleGroupItem key={t.label} value={t.label}>
           {t.label}
           <span
             className={cn(
               "font-medium tabular-nums",
-              alert ? toneText[status.tone] : "text-subtle-foreground",
+              alert && status ? toneText[status.tone] : "text-subtle-foreground",
             )}
           >
             {formatCount(t.count)}
