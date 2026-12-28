@@ -20,6 +20,7 @@ const rules = [
   { re: /(?<![-\w])shadow-\[(?!inset)[^\]]+\]/g, why: "임의 그림자 대신 면 단계 토큰(안쪽 선 inset만 허용)" },
   { re: /(?<![-\w])(?:bg|text|border|ring|outline|fill|stroke)-(?!current\/)[a-z][a-z-]*\/\d+/g, why: "투명도를 붙이는 대신 역할 토큰(-hover·-soft 등)" },
   { re: /(?<![-\w])z-\[\d+\]/g, why: "숫자 대신 겹침 순서 토큰 z-(--z-…)" },
+  { re: /(?<![\w-])(?:(?:bg|text|border|ring|outline|fill|stroke)-brand\b|--(?:color-)?brand\b)[\w-]*/g, why: "brand는 없앴다. 선택은 face-selected·face-picked, 조작 중은 ring, 진행·알림은 info" },
   { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
 ]
 

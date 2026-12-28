@@ -150,7 +150,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                     style={{ paddingLeft: row.depth * 16 }}
                     className={cn(
                       "flex h-7 cursor-pointer items-center gap-1 rounded-md pr-2 text-table outline-none select-none focus-visible:ring-3 focus-visible:ring-ring-soft focus-visible:ring-inset",
-                      selected ? "bg-row-selected font-semibold" : "hover:bg-field",
+                      selected ? "face-selected font-semibold" : "hover:bg-field",
                       row.key === "all" && "mb-2",
                     )}
                   >
@@ -240,7 +240,7 @@ export function CategoryLayout({ category, open: wanted, onOpenChange, tabs, chi
                   <Button data-category-toggle variant="outline" size="sm" className="min-w-0" title={name || "분류 펼치기"} onClick={() => onOpenChange(true)}>
                     <FolderTree />
                     <span>분류</span>
-                    {name && <span className="max-w-48 truncate text-brand">{name.split(" > ").at(-1)}</span>}
+                    {name && <span className="max-w-48 truncate font-semibold">{name.split(" > ").at(-1)}</span>}
                   </Button>
                   {name && (
                     <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:bg-field-hover" title="분류 해제" aria-label="분류 해제" onClick={() => category.onChange("all")}>

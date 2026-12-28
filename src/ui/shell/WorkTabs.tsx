@@ -282,7 +282,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
               if (!fixed) dismiss([id])
             }}
             className={cn("flex h-8 w-36 shrink-0 items-center rounded-md hover:text-foreground", fixed && "pr-2",
-              id === shown && active, drag === id && "opacity-50", target === id && "ring-2 ring-brand")}>
+              id === shown && active, drag === id && "opacity-50", target === id && "ring-2 ring-ring")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
             {item.tabCount != null && <span className="work-tab-count grid h-7 w-9 shrink-0 place-items-center text-caption font-medium tabular-nums text-muted-foreground">

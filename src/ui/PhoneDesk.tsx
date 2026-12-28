@@ -211,7 +211,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4">
       {(!!recent.length || !!past.length) && <section aria-label="같은 번호의 최근 메모" className="space-y-1 text-table">
         <p className="text-label text-muted-foreground">같은 번호의 최근 메모</p>
-        {recent.map(n=><ListButton key={n.id} className="block w-full whitespace-normal aria-pressed:bg-row-selected aria-pressed:hover:bg-row-selected-hover" disabled={disabled} aria-pressed={reply===n.id}
+        {recent.map(n=><ListButton key={n.id} picked={reply===n.id} className="block w-full whitespace-normal" disabled={disabled} aria-pressed={reply===n.id}
           onClick={()=>{setReply(reply===n.id?"":n.id);choose(undefined);toggle(false)}}>
           <span className="block truncate text-label text-muted-foreground">{stamp(n.updated)} · {n.name || n.messages.at(-1)?.author} · {reply===n.id?"답글 선택됨":"답글 쓰기"}</span>
           <span className="line-clamp-2">{n.messages.at(-1)?.text}</span>
@@ -237,7 +237,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       </form>}
       {!result?<p>주문 조회 중…</p>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
         <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>}
-      {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", selected===o ? "bg-row-selected" : "bg-background")}>
+      {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", selected===o ? "face-picked bg-row-selected" : "bg-background")}>
         <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", selected===o ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
           <span className="flex items-center gap-2">
             <strong className="flex-1 truncate">{[...new Set([o.order_name,o.to_name].map(value).filter(Boolean))].join(" / ")}</strong>

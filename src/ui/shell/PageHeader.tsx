@@ -150,7 +150,7 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
           </Button>
           <h1 className="flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-title font-semibold">{title}</span>
-            {(total ?? s.total) != null && <span className="text-title font-semibold text-brand tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
+            {(total ?? s.total) != null && <span className="text-title font-semibold text-muted-foreground tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
           </h1>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">

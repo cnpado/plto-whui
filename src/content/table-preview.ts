@@ -47,7 +47,7 @@ function paint(root: ShadowRoot, title: string, preview: Preview, time: number) 
   label.textContent = title
   const status = document.createElement("span")
   status.setAttribute("role", "status")
-  status.className = "text-label font-medium text-brand"
+  status.className = "text-label font-medium text-info-fg"
   status.textContent = "화면 전환 중…"
   const stamp = document.createElement("span")
   stamp.className = "text-caption text-muted-foreground"

@@ -471,7 +471,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
       }}>
         {order && <div className="mb-1 flex items-center gap-2 text-caption text-muted-foreground" title={[order, product].filter(Boolean).join(" · ")}>
           <span className="truncate tabular-nums">주문 {order}</span>
-          {draft && !posting && <span className="ml-auto shrink-0 text-brand">작성 중</span>}
+          {draft && !posting && <span className="ml-auto shrink-0 text-info-fg">작성 중</span>}
         </div>}
         <div className="flex items-end justify-end gap-1 @max-[224px]:flex-wrap">
           <Textarea

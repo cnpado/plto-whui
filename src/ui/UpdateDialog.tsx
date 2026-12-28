@@ -38,7 +38,7 @@ export function UpdateDialog() {
       className="visible pointer-events-auto fixed inset-0 m-auto w-[460px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 backdrop:bg-overlay">
       <div className="flex max-h-[88vh] flex-col">
         <header className="flex items-center gap-2 px-5 py-4">
-          <CircleCheck className="size-5 shrink-0 text-brand" aria-hidden />
+          <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
           <h2 id="update-title" className="text-title font-semibold">PLTO 업데이트 완료</h2>
           <span className="text-label tabular-nums text-muted-foreground">v{notice.version}</span>
           <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="닫기" onClick={close}><X /></Button>

@@ -226,7 +226,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
       <div
         key={o.value}
         aria-disabled={off || undefined}
-        className={cn("group/opt flex h-8 items-center gap-2 rounded-md pr-2", inGroup ? "pl-6" : "pl-2", off ? "text-subtle-foreground" : picked.has(o.value) ? "bg-row-selected hover:bg-row-selected-hover" : "hover:bg-row-hover focus-within:bg-row-hover")}
+        className={cn("group/opt flex h-8 items-center gap-2 rounded-md pr-2", inGroup ? "pl-6" : "pl-2", off ? "text-subtle-foreground" : picked.has(o.value) ? "face-picked bg-row-selected hover:bg-row-selected-hover" : "hover:bg-row-hover focus-within:bg-row-hover")}
       >
         <label className={cn("flex min-w-0 flex-1 items-center gap-2", !off && "cursor-pointer")}>
           <Checkbox disabled={off} checked={picked.has(o.value)} onCheckedChange={() => toggle(o.value)} />

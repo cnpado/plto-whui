@@ -622,7 +622,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 const goal = l.target
                 const markable = !!goal && !l.receipt && canMark(memoFlags, ref)
                 return <article key={l.id} data-memo={l.id} className={cn("-mx-2 space-y-2 rounded-md p-2",
-                  isPinned ? "memo-pinned bg-danger-bg" : l.id === selectedLog.id && "memo-selected bg-row-selected")}>
+                  isPinned ? "memo-pinned bg-danger-bg" : l.id === selectedLog.id && "face-picked bg-row-selected")}>
                   <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
                     heading={<>
                       <Author name={l.by || "작성자 미상"} at={l.time}/>
@@ -733,7 +733,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결해 주세요.</p>}
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)
-            .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} className="block w-full space-y-1 rounded-lg bg-panel p-3 whitespace-normal aria-pressed:bg-row-selected aria-pressed:hover:bg-row-selected-hover" onClick={() => choose(chosen ? undefined : o)}>
+            .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} picked={chosen === o} className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", chosen !== o && "bg-panel")} onClick={() => choose(chosen ? undefined : o)}>
               <strong>{String(o.shop_ord_no)} · {String(o.shop_id)}</strong>
               <p>{[o.shop_sale_name,o.shop_opt_name,o.sale_cnt+"개"].join(" ")}</p>
               <p>{String(o.order_name)} → {String(o.to_name)}</p>

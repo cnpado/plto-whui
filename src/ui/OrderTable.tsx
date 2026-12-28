@@ -219,7 +219,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         erp?.movable && "cursor-grab active:cursor-grabbing",
         // 고정 열 경계선은 옆으로 밀었을 때만(아래 행과 같은 규칙)
         lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
-        isDragging && "z-40 bg-field-hover text-brand shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand),inset_0_2px_var(--color-brand)]",
+        isDragging && "z-40 bg-field-hover text-foreground shadow-[inset_1px_0_var(--color-ring),inset_-1px_0_var(--color-ring),inset_0_2px_var(--color-ring)]",
         erp?.align === "center" && "text-center",
         erp?.align === "right" && "text-right",
       )}
@@ -230,7 +230,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         <Button variant="ghost" size="icon-xs" aria-pressed={ctx.memoSort}
           aria-label={(ctx.grid.isOrderList ? "주문 메모" : "상품 메모") + (ctx.memoSort ? " 정렬 해제" : " 정렬")}
           title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨간 핀 중요(고정), 주황 @ 나에게 확인 요청, 주황 메모지 진행 중, 회색 메모지 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
-          className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-brand")}
+          className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-foreground")}
           onKeyDown={e => e.stopPropagation()} onClick={() => ctx.setMemoSort(!ctx.memoSort)}>
           <StickyNote className="size-4" />
         </Button>
@@ -282,8 +282,8 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
             // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
             "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
-            "hover:after:bg-brand-soft! focus-visible:after:bg-brand-soft!",
-            resizing && "after:bg-brand!",
+            "hover:after:bg-ring-soft! focus-visible:after:bg-ring-soft!",
+            resizing && "after:bg-ring!",
           )}
         />
       )}
@@ -511,12 +511,12 @@ const OrderRow = memo(function OrderRow({
       className={cn(
         // tr 자체 면(shadcn 기본 hover·선택 색)은 끈다. 면은 칸(td)이 --row-bg로 칠한다.
         "group/row cursor-default border-b-0 hover:bg-transparent has-aria-expanded:bg-transparent data-[state=selected]:bg-transparent",
-        // 고른 행: 체크박스와 옅은 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
+        // 고른 행: 검은 체크박스와 짙은 회색 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
         // 지금 보고 있는 줄은 한 단계 더 짙게. 칸 테두리·체크박스·연결선(input)도 묻히지 않게 함께 올린다.
         selected || target
-          ? current
-            ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-info-line)]"
-            : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]"
+          ? cn("face-picked", current
+            ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-row-selected-strong)]"
+            : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]")
           : current
           ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_CURRENT)
           : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_HOVER,
@@ -562,7 +562,7 @@ const OrderRow = memo(function OrderRow({
               corner && roundBelow && cn(first && "before:rounded-bl-md", lastCell && "before:rounded-br-md"),
               lastPinned && "in-data-[scrolled-x]:shadow-[inset_-1px_0_0_var(--color-border)]",
               cell.column.pinned && "z-10",
-              dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-brand),inset_-1px_0_var(--color-brand)]",
+              dragKey===cell.column.id && "relative z-15 bg-accent shadow-[inset_1px_0_var(--color-ring),inset_-1px_0_var(--color-ring)]",
               erp?.align === "center" && "text-center",
               erp?.align === "right" && "text-right tabular-nums",
             )}
@@ -645,7 +645,7 @@ const OrderRow = memo(function OrderRow({
                     <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
                       className="shrink-0 text-caption font-medium text-subtle-foreground tabular-nums">{branch.count}</span>}
-                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption text-brand">선택 {branch.selected}</span>}
+                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
                   </span>
                 ) : branch?.head && closed && erp.key === "sale_status" ? (
                   <span title={branch.summary} className={cn("text-caption", branch.attention ? "text-warning-fg" : "text-muted-foreground")}>{branch.summary}</span>

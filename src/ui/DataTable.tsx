@@ -108,9 +108,9 @@ export function SortableHeader({ column, label, hint, onSort, onHeaderKey }: {
     >
       <span className="truncate">{label}</span>
       {column.sort === "asc" ? (
-        <ArrowUp className="size-4 shrink-0 text-brand" />
+        <ArrowUp className="size-4 shrink-0 text-foreground" />
       ) : column.sort === "desc" ? (
-        <ArrowDown className="size-4 shrink-0 text-brand" />
+        <ArrowDown className="size-4 shrink-0 text-foreground" />
       ) : (
         <ChevronsUpDown className="size-3 shrink-0 text-subtle-foreground" />
       )}
@@ -156,7 +156,7 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       </TableHeader>
       <TableBody>
         {rows.map(row => <TableRow key={row.key} data-state={row.selected ? "selected" : undefined} onClick={row.onSelect}
-          className="group/row border-b-0 hover:bg-row-hover data-[state=selected]:bg-row-selected">
+          className={cn("group/row border-b-0", row.selected ? "face-picked bg-row-selected hover:bg-row-selected data-[state=selected]:bg-row-selected" : "hover:bg-row-hover")}>
           {selection && <TableCell className={cn(cellClass, "px-2")} onClick={e => e.stopPropagation()}>
             <Checkbox className="block" aria-label="줄 선택" checked={!!row.selected} onCheckedChange={() => row.onSelect?.()}/>
           </TableCell>}

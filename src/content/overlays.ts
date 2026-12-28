@@ -33,7 +33,7 @@ const C = {
   fieldHover: "#e4e4e7",
   accent: "#f4f4f5",
   rowStripe: "#fafafa",
-  rowSelected: "#e6effd",
+  rowSelected: "#dcdce0",
   /** 포커스 바깥 테두리(app.css --ring-soft) */
   ring: "rgb(59 130 246 / 0.3)",
   /** app.css --primary-hover */
@@ -123,7 +123,7 @@ ${scope} :is(${required})::after {
   border-radius: 50%; background: ${C.danger}; vertical-align: middle;
 }
 ${scope} input[type=radio] { accent-color: ${C.fg}; }
-${scope} input[type=checkbox] { accent-color: ${C.info}; }
+${scope} input[type=checkbox] { accent-color: ${C.fg}; }
 ${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
   border-radius: 6px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
@@ -580,7 +580,7 @@ ${product} input:is([type=checkbox], [type=radio]):not(.cke *) {
   border: 1px solid ${C.input} !important; border-radius: ${R.tag}; background: ${C.background} center / 12px no-repeat !important;
 }
 ${product} input[type=radio]:not(.cke *) { border-radius: 50%; }
-${product} input[type=checkbox]:checked:not(.cke *) { border-color: ${C.info} !important; background-color: ${C.info} !important; background-image: ${ICON.check} !important; }
+${product} input[type=checkbox]:checked:not(.cke *) { border-color: ${C.fg} !important; background-color: ${C.fg} !important; background-image: ${ICON.check} !important; }
 ${product} input[type=radio]:checked:not(.cke *) { border-color: ${C.fg} !important; background: radial-gradient(circle, ${C.fg} 4px, transparent 4.5px) !important; }
 ${product} input:is([type=checkbox], [type=radio]):disabled:not(.cke *) { opacity: .5; cursor: not-allowed; }
 ${product} input:is([type=checkbox], [type=radio]):focus-visible {

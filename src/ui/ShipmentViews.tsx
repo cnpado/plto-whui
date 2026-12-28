@@ -37,7 +37,7 @@ export function ShipmentDrop({ carrier, busy, load, inputRef }: {
   return <>
     <input ref={inputRef} type="file" accept=".xlsx" className="hidden" disabled={busy}
       onChange={e => { load(e.currentTarget.files, e.nativeEvent.isTrusted); e.currentTarget.value = "" }} />
-    <Button variant="outline" disabled={busy} className={cn("mt-1 h-28 w-full flex-col gap-1 rounded-lg whitespace-normal", over && "bg-brand-soft hover:bg-brand-soft")}
+    <Button variant="outline" disabled={busy} className={cn("mt-1 h-28 w-full flex-col gap-1 rounded-lg whitespace-normal", over && "bg-ring-soft hover:bg-ring-soft")}
       onClick={e => (e.currentTarget.previousElementSibling as HTMLInputElement).click()}
       onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
