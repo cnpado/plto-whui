@@ -13,7 +13,7 @@ import type { DateRange } from "react-day-picker"
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
 import { screenTiming } from "@/lib/diag"
-import { needsHand } from "@/bridge/order-status"
+import { needsWork, orderStatus } from "@/bridge/order-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
@@ -105,20 +105,20 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
   const statusOptions: StatusOption[] = statuses ?? (statusLabel
     ? s.states.map((st) => {
         // 판매 상태는 실무 의미(bridge/sale-status.ts)의 색.
-        // 상품 상태(SKU)는 품절 빨강·재고부족 노랑, 주문 상태는 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)만 노랑.
+        // 상품 상태(SKU)는 품절 빨강·재고부족 노랑, 주문 상태는 할 일에 따라 나눈 색(bridge/order-status.ts).
         const sale = online ? saleStatus(st.label) : null
         const stockTone: ToneKey | undefined = view === "main.prod_product_list"
           ? /품절/.test(st.label) ? "danger" : /재고\s*부족/.test(st.label) ? "warning" : undefined
           : undefined
-        const attention = !online && needsHand(st.label)
-        const tone: ToneKey | undefined = sale ? sale.tone : stockTone ?? (attention ? "warning" : undefined)
+        const order = statusLabel === "주문 상태" ? orderStatus(st.label) : null
+        const tone: ToneKey | undefined = sale?.tone ?? stockTone ?? order?.tone
         return {
           label: st.label,
           count: st.count,
           active: st.active,
           tone,
-          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || attention,
-          hint: sale?.meaning,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || needsWork(order),
+          hint: (sale ?? order)?.meaning,
           select: () => st.el.click(),
         }
       })

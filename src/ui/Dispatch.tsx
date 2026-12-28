@@ -5,6 +5,7 @@ import { SearchTemplateBar } from "./SearchTemplateBar"
 import { classify, type Group } from "@/lib/dispatch"
 import { DispatchGrid, dispatchOrders } from "@/bridge/dispatch"
 import type { ErpGrid } from "@/bridge/erp-grid"
+import { orderStatus } from "@/bridge/order-status"
 import { DispatchEditor, type Edit } from "./DispatchEditor"
 import { DispatchFlow, DispatchToolbarActions } from "./DispatchFlow"
 import { PageHeader } from "./shell/PageHeader"
@@ -98,6 +99,8 @@ export function Dispatch({ account, source, search, children }: {
     <PageHeader search={search} title={dispatchTitle + " β"} total={grid.snapshot().totalItems}
       statuses={["",...stages].map(value=>({
         label:value || "전체", active:status === value,
+        tone:orderStatus(value)?.tone, hint:orderStatus(value)?.meaning,
+        urgent:orderStatus(value)?.level === "hold",
         count:String(all.filter(r=>!value || r.entity.ord_status === value).length),
         select:()=>{setSelection([]);setStatus(value)},
       }))} onReset={()=>{setSelection([]);setStatus("")}}>

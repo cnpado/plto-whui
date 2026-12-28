@@ -6,9 +6,10 @@
 import { useSyncExternalStore } from "react"
 
 import type { ErpSearch } from "@/bridge/erp-search"
-import { needsHand } from "@/bridge/order-status"
+import { orderStatus } from "@/bridge/order-status"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn, formatCount } from "@/lib/utils"
+import { toneText } from "@/ui/tone"
 
 export function TypeTabs({ search, className }: { search: ErpSearch; className?: string }) {
   useSyncExternalStore(search.subscribe, search.getVersion)
@@ -24,20 +25,24 @@ export function TypeTabs({ search, className }: { search: ErpSearch; className?:
       value={tabs.find((t) => t.active)?.label ?? ""}
       onValueChange={(v) => v && tabs.find((t) => t.label === v)?.el.click()}
     >
-      {tabs.map((t) => (
+      {tabs.map((t) => {
+        // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
+        const status = orderStatus(t.label)
+        const alert = t.count && t.count !== "0" && (status?.level === "urgent" || status?.level === "hold")
+        return (
         <ToggleGroupItem key={t.label} value={t.label}>
           {t.label}
           <span
             className={cn(
               "font-medium tabular-nums",
-              // 손이 가야 하는 상태(보류·지연·클레임 요청·재확인)에 건이 있으면 눈에 띄게.
-              needsHand(t.label) && t.count && t.count !== "0" ? "text-warning-fg" : "text-subtle-foreground",
+              alert ? toneText[status.tone] : "text-subtle-foreground",
             )}
           >
             {formatCount(t.count)}
           </span>
         </ToggleGroupItem>
-      ))}
+        )
+      })}
     </ToggleGroup>
   )
 }
