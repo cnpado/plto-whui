@@ -9,34 +9,13 @@ MCP-PlayAuto와 같은 버킷을 쓸 수 있다. whUI가 올린 이미지는 `wh
 메모 서버를 이 기능이 든 버전으로 업데이트한 다음 아래를 설정한다.
 
 1. Cloudflare R2에서 **이 버킷에만 객체 읽기 및 쓰기**를 허용하는 API 토큰을 만들고 Access Key ID와 Secret Access Key를 받는다. MCP-PlayAuto의 키를 함께 쓰지 않는다. 한쪽을 교체하거나 폐기해도 다른 쪽이 멈추지 않게 하기 위해서다.
-2. 버킷의 CORS 정책에 아래 항목을 추가한다. 이미 정책이 있으면 배열에 덧붙인다.
+2. 플토에서 **설정 → 시스템 관리 → 이미지 저장소**를 열고 화면의 CORS 정책을 복사해 버킷 설정에 추가한다. 이미 정책이 있으면 배열에 덧붙인다.
+3. 같은 화면에 계정 ID, 버킷 이름, 공개 주소, 키를 입력하고 **확인 후 저장**을 누른다. 서버가 1×1 시험 이미지를 올려 업로드, 공개 주소, CORS를 차례로 확인하고, 모두 통과한 설정만 저장한다. 실패하면 이유를 알려 주고 기존 설정을 유지한다. CORS는 추가한 뒤 반영되기까지 조금 걸릴 수 있다.
+4. 상품 상세 창을 다시 열어 상세설명 위에 **이미지 넣기**가 보이는지 확인한다.
 
-```json
-[
-  {
-    "AllowedOrigins": ["https://app.playauto.io"],
-    "AllowedMethods": ["PUT"],
-    "AllowedHeaders": ["authorization", "cache-control", "content-type", "x-amz-content-sha256", "x-amz-date"],
-    "MaxAgeSeconds": 3600
-  }
-]
-```
-
-3. 메모 서버의 SQLite 파일과 같은 폴더에 `r2.json`을 UTF-8로 만든다. 예시 설정에서는 `C:\PlayautoMemo\data\r2.json`이다. 다른 경로를 쓰려면 `memos.json`에 `imageStoreFile`을 절대 경로로 지정하고 서버를 재시작한다.
-
-```json
-{
-  "accountId": "Cloudflare 계정 ID(32자리)",
-  "bucket": "버킷 이름",
-  "publicBaseUrl": "https://버킷에 연결한 공개 주소",
-  "accessKeyId": "1에서 만든 Access Key ID",
-  "secretAccessKey": "1에서 만든 Secret Access Key",
-  "detailWidth": 860
-}
-```
-
-4. 관리자와 메모 서버 실행 계정만 이 파일을 읽도록 NTFS 권한을 제한한다. 키는 채팅, 저장소, 공유 폴더에 올리지 않는다. 내용만 바꿀 때는 서버를 재시작하지 않아도 된다.
-5. 상품 상세 창을 다시 열어 상세설명 위에 **이미지 넣기**가 보이는지 확인한다. 보이지 않으면 서버 버전과 `r2.json`의 값을 확인한다.
+- 관리자로 지정된 계정만 바꿀 수 있다. 저장한 Secret Access Key는 다시 보여 주지 않고 Access Key ID는 끝 4자리만 보인다. 키 칸을 비워 두면 저장된 키를 유지한 채 버킷, 공개 주소, 폭만 바꾼다. 계정 ID를 바꿀 때는 키도 다시 입력한다.
+- 시험 이미지는 `whui/`에 하나만 남고 다시 확인해도 늘어나지 않는다.
+- 키는 메모 서버의 SQLite 파일과 같은 폴더의 `r2.json`에 저장하며 Windows에서는 관리자와 서버 실행 계정만 읽도록 권한을 제한한다. 다른 경로를 쓰려면 `memos.json`에 `imageStoreFile`을 절대 경로로 지정하고 서버를 재시작한다. 이 파일을 옮기거나 공유하지 않는다.
 
 ## 동작과 제한
 
