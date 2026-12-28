@@ -14,6 +14,7 @@ import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
 import { screenTiming } from "@/lib/diag"
 import { needsWork, orderStatus } from "@/bridge/order-status"
+import { serviceStatus } from "@/bridge/service-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
 import { StatusField, type StatusOption } from "./StatusField"
@@ -105,20 +106,18 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
   const statusOptions: StatusOption[] = statuses ?? (statusLabel
     ? s.states.map((st) => {
         // 판매 상태는 실무 의미(bridge/sale-status.ts)의 색.
-        // 상품 상태(SKU)는 품절 빨강·재고부족 노랑, 주문 상태는 시멘틱 컬러(bridge/order-status.ts).
+        // 상품 상태(SKU)는 bridge/service-status.ts, 주문 상태는 시멘틱 컬러(bridge/order-status.ts).
         const sale = online ? saleStatus(st.label) : null
-        const stockTone: ToneKey | undefined = view === "main.prod_product_list"
-          ? /품절/.test(st.label) ? "danger" : /재고\s*부족/.test(st.label) ? "warning" : undefined
-          : undefined
+        const stock = view === "main.prod_product_list" ? serviceStatus("stock_status", st.label) : null
         const order = statusLabel === "주문 상태" ? orderStatus(st.label) : null
-        const tone: ToneKey | undefined = sale?.tone ?? stockTone ?? order?.tone
+        const tone: ToneKey | undefined = (sale ?? stock ?? order)?.tone
         return {
           label: st.label,
           count: st.count,
           active: st.active,
           tone,
-          urgent: sale ? sale.level === "caution" || sale.level === "alert" : !!stockTone || needsWork(order),
-          hint: (sale ?? order)?.meaning,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : stock?.tone === "danger" || stock?.tone === "warning" || needsWork(order),
+          hint: (sale ?? stock ?? order)?.meaning,
           select: () => st.el.click(),
         }
       })
@@ -126,6 +125,8 @@ export function PageHeader({ search, title, total, children, statuses, onReset, 
       ? Array.from(inquiry.options, (o) => ({
           label: o.value ? o.text : "전체",
           active: o.value === inquiry.value,
+          tone: serviceStatus("inq_status", o.value)?.tone,
+          hint: serviceStatus("inq_status", o.value)?.meaning,
           select: () => search.setInquiryStatus(o.value),
         }))
       : [])

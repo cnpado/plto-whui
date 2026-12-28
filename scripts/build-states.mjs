@@ -31,6 +31,9 @@ export async function buildStates({root,css,globalCss}) {
     ["주문","주문 상태 · 모두 0건","order-empty"],
     ["클레임","클레임 상태","claim-all"],
     ["상품","쇼핑몰 상품 판매 상태","sale-all"],
+    ["상품","SKU 상품 상태","stock-all"],
+    ["문의","문의 상태","inquiry-all"],
+    ["작업","작업 상태 · 표","work-all"],
   ]})
   await buildGallery({root,css,globalCss,addressSearch:true,states:[
     ["입력","검색 전","default"],
@@ -90,7 +93,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
   const component=statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")

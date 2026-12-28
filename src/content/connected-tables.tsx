@@ -3,6 +3,7 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { ErpGrid, type ErpColumn, type ErpRow } from "@/bridge/erp-grid"
 import { saleStatus } from "@/bridge/sale-status"
+import { serviceStatus } from "@/bridge/service-status"
 import { buttonsWidth, drawable, readNativeList, type NativeItem, type NativeList } from "@/bridge/table-source"
 import { cleanText, parseTemplate, textOf } from "@/bridge/template"
 import { diag } from "@/lib/diag"
@@ -21,7 +22,7 @@ const alignOf = (kind?: Kind) => kind === "number" || kind === "money" ? "right"
 
 function valueOf(kind: Kind | undefined, text: string): TableValue {
   if (kind === "number" || kind === "money") return { kind, value: text }
-  if (kind === "status") return { kind, text, tone: saleStatus(text)?.tone ?? null }
+  if (kind === "status") return { kind, text, tone: (saleStatus(text) ?? serviceStatus("stock_status", text))?.tone ?? null }
   return { kind: kind ?? "text", text }
 }
 
