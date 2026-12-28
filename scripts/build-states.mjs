@@ -111,6 +111,29 @@ export async function buildStates({root,css,globalCss}) {
     ["오류","저장소 연결 실패","offline"],
     ["오류","하루 한도 초과 · 목록이 김","many"],
   ]})
+  await buildGallery({root,css,globalCss,imageLibrary:true,states:[
+    ["넣기","상세설명에서 열기 · 추천","default"],
+    ["넣기","순서대로 고름 · 정보 보기","picked"],
+    ["넣기","세트 모두 고르기","set"],
+    ["넣기","고른 이미지를 세트로 저장","saveset"],
+    ["넣기","상품 이미지 칸 · 최대 3장","slot"],
+    ["넣기","대표 이미지 칸 · 한 장","single"],
+    ["넣기","머리말·꼬리말에서 열기","template"],
+    ["넣기","찾기","search"],
+    ["올리기","올리는 중","uploading"],
+    ["올리기","올린 이미지를 바로 고름","added"],
+    ["올리기","일부 실패","partial"],
+    ["올리기","저장소 연결 전 · 꺼내 쓰기만","disconnected"],
+    ["관리","전체 보기","manage"],
+    ["관리","정리 필요 · 여러 장 한 번에","bulk"],
+    ["관리","공용 이미지 이전 판으로 되돌리기","replace"],
+    ["관리","교체 권한 없는 계정","staff"],
+    ["안내","불러오는 중","loading"],
+    ["안내","보관한 이미지 없음","empty"],
+    ["안내","추천할 이미지가 적은 상품","nomatch"],
+    ["안내","보관함 불러오기 실패","error"],
+    ["안내","정보 저장 실패","unsaved"],
+  ]})
   await buildGallery({root,css,globalCss,imageStore:true,states:[
     ["설정","연결 전","default"],
     ["설정","연결됨 · 키 교체","connected"],
@@ -164,11 +187,11 @@ export async function buildStates({root,css,globalCss}) {
   ]})
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     plugins:dispatch?[{name:"demo-dispatch",setup(b){
@@ -182,12 +205,12 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
@@ -219,6 +242,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(categoryTemplate) html=html.replace("문자 작성 · PLTO","카테고리 템플릿 설정 · PLTO").replace("문자 작성과 전송 결과","카테고리 템플릿 설정 창")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","템플릿 선택, 검색, 후보 고르기, 펼치기를 해 볼 수 있습니다. 템플릿과 쇼핑몰은 모두 예시이고, 쇼핑몰 상세는 플토가 그리는 양식이라 자리만 보입니다.")
     .replace("문자 작성 상태","카테고리 템플릿 설정 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:1280px")
+  if(imageLibrary) html=html.replace("문자 작성 · PLTO","이미지 보관함 · PLTO").replace("문자 작성과 전송 결과","이미지 보관함")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","이미지를 고르고, 찾고, 정리하고, 새로 올려 볼 수 있습니다. 브랜드와 상품, 이미지는 모두 예시이고 고른 파일은 어디로도 보내지 않습니다.")
+    .replace("문자 작성 상태","이미지 보관함 상태").replace("min(348px","min(1080px").replace("max-width:320px;margin:12px auto","max-width:1360px;margin:0 auto")
   if(imageStore) html=html.replace("문자 작성 · PLTO","이미지 저장소 설정 · PLTO").replace("문자 작성과 전송 결과","시스템 관리의 이미지 저장소")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","계정과 버킷, 키는 모두 예시입니다. 입력한 값은 어디로도 보내지 않습니다.")
     .replace("문자 작성 상태","이미지 저장소 설정 상태").replace("min(348px","min(640px").replace("max-width:320px","max-width:600px")
