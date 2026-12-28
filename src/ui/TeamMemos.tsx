@@ -22,7 +22,7 @@ import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
-import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot } from "./MemoImportant"
+import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
@@ -287,7 +287,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const tabPins = pins.filter(e => memoTab(e) === tab)
 
   useEffect(() => { setMemoLauncher({ pinned: pins.length > 0 }) }, [pins.length])
-  // 목록의 점은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
+  // 목록의 아이콘은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
   const levelOf = ({note:n,log}:TimelineEntry):MemoLevel => n ? noteLevel(n, feed?.me)
     : log && log.status !== "완료" && flagged(log.id.slice(4)) ? "pinned" : log?.status === "완료" ? "done" : "open"
   function tabIndicator(t:MemoTab) {
@@ -564,14 +564,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               return <ListButton key={entryId} className="block w-full space-y-1 rounded-lg p-2 whitespace-normal hover:bg-row-hover focus-visible:bg-row-hover"
                 onClick={() => openEntry(entry)}>
                 <div className="flex h-5 items-center gap-2 text-caption text-muted-foreground">
-                  <span className="flex w-2 justify-center"><MemoDot level={level}/></span>
+                  <MemoIcon level={level}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
                   {!request && status && <span className="ml-auto shrink-0">{status}</span>}
                 </div>
-                <div className="space-y-1 pl-4">
+                <div className="space-y-1 pl-6">
                   <div className="flex h-5 items-center gap-2">
                     <strong className="truncate font-semibold">{heading}</strong>
                     {request && status}

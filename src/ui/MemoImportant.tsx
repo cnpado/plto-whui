@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react"
-import { AtSign, Check, Pin, PinOff } from "lucide-react"
+import { AtSign, Check, Pin, PinOff, StickyNote, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -16,14 +16,27 @@ const BADGE: Record<MemoLevel, string> = {
 }
 
 /**
- * 메모 상태 점. 메모 창, 주문 상세, 주문·상품 표, 메모 버튼이 모두 이것만 쓴다.
+ * 메모 알림 점. 메모 창과 상세의 탭, 업무 탭 줄의 메모 버튼처럼 「메모」라는 이름 옆에서만 쓴다.
+ * 주문·상품 상태 점과 함께 놓이는 표와 메모 목록에는 MemoIcon을 쓴다.
  * 고정은 빨강, 진행 중은 주황, 태그는 속이 빈 주황 고리(점과 같은 크기), 완료·확인함은 회색이다.
  */
-export function MemoDot({ level, size = "sm", label, className }: { level: MemoLevel | "pinnedMention"; size?: "sm" | "md"; label?: string; className?: string }) {
+export function MemoDot({ level, label, className }: { level: MemoLevel | "pinnedMention"; label?: string; className?: string }) {
   const text = label ?? (level === "pinnedMention" ? "고정 메모와 미확인 멘션 있음" : MEMO_LEVEL_LABEL[level])
   return <span role="img" aria-label={text} title={text}
-    className={cn("shrink-0 rounded-full", size === "md" ? "size-3" : "size-2",
-      level === "pinnedMention" ? "border-2 border-danger" : level === "mention" ? (size === "md" ? "border-[3px]" : "border-2") + " border-memo-open" : DOT[level], className)}/>
+    className={cn("size-2 shrink-0 rounded-full",
+      level === "pinnedMention" ? "border-2 border-danger" : level === "mention" ? "border-2 border-memo-open" : DOT[level], className)}/>
+}
+
+const ICON: Record<MemoLevel, [LucideIcon, string]> = {
+  pinned: [Pin, "text-danger"], mention: [AtSign, "text-memo-open"],
+  open: [StickyNote, "text-memo-open"], done: [StickyNote, "text-subtle-foreground"],
+}
+
+/** 메모 상태 아이콘. 상태 점과 나란히 놓이는 표와 메모 목록에서 모양만으로 메모임을 알아보게 한다. */
+export function MemoIcon({ level, label, className }: { level: MemoLevel; label?: string; className?: string }) {
+  const [Icon, tone] = ICON[level]
+  const text = label ?? MEMO_LEVEL_LABEL[level]
+  return <Icon role="img" aria-label={text} className={cn("size-4 shrink-0", tone, className)}><title>{text}</title></Icon>
 }
 
 /** 상태 글자 배지. 색은 점과 같은 단계를 따른다. */
