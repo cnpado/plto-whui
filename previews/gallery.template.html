@@ -34,7 +34,7 @@ iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
 <section aria-label="문자 작성 상태"></section>
 </main>
 <script>
-const {states,css,globalCss,frame,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection}=/*PREVIEW_DATA*/
+const {states,css,globalCss,frame,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate}=/*PREVIEW_DATA*/
 const fonts=document.createElement("style")
 fonts.textContent=globalCss
 document.head.append(fonts)
@@ -86,7 +86,7 @@ function render(category) {
     if(!card.hidden) reset.onclick()
   })
 }
-const groups=new Map(selection?[["all","전체"],["one","하나 고르기"],["many","여러 개 고르기"],["active","조작 중"]]:categories?[["all","전체"],["folder","폴더"],["find","찾기"],["fold","접기"],["state","상태"]]:statusColors?[["all","전체"],["order","주문"],["claim","클레임"],["sale","상품"],["inquiry","문의"],["work","작업"]]:orderStatus?[["all","전체"],["hold","보류"],["instruct","출고지시"]]:confirmations?[["all","전체"],["save","저장"],["discard","삭제·폐기"]]:address?[["all","전체"],["input","입력"],["search","검색"],["errors","오류"]]:shipments?[["all","전체"],["file","파일"],["review","검토"],["problem","문제"],["results","결과"]]:tabs?[["all","전체"],["info","안내"],["errors","오류"]]:memo?[["all","전체"],["table","표"],["list","목록"],["compose","작성"],["detail","상세"],["link","주문 연결"],["phone","전화"],["other","기타"]]:[["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
+const groups=new Map(categoryTemplate?[["all","전체"],["template","템플릿"],["shop","쇼핑몰"],["save","저장"]]:selection?[["all","전체"],["one","하나 고르기"],["many","여러 개 고르기"],["active","조작 중"]]:categories?[["all","전체"],["folder","폴더"],["find","찾기"],["fold","접기"],["state","상태"]]:statusColors?[["all","전체"],["order","주문"],["claim","클레임"],["sale","상품"],["inquiry","문의"],["work","작업"]]:orderStatus?[["all","전체"],["hold","보류"],["instruct","출고지시"]]:confirmations?[["all","전체"],["save","저장"],["discard","삭제·폐기"]]:address?[["all","전체"],["input","입력"],["search","검색"],["errors","오류"]]:shipments?[["all","전체"],["file","파일"],["review","검토"],["problem","문제"],["results","결과"]]:tabs?[["all","전체"],["info","안내"],["errors","오류"]]:memo?[["all","전체"],["table","표"],["list","목록"],["compose","작성"],["detail","상세"],["link","주문 연결"],["phone","전화"],["other","기타"]]:[["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
 for(const [key,group] of groups) {
   const button=document.createElement("button")
   button.dataset.category=group

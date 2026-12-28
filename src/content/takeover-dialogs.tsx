@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
 import { findAddresses } from "@/bridge/address-search"
-import { installCategoryDialog } from "@/bridge/category-dialog"
+import { installCategoryDialog, type CategoryDialogSource } from "@/bridge/category-dialog"
 import { injector } from "@/bridge/erp-shell"
 import { installModalClose } from "@/bridge/modal-close"
 import { holdOrders, installTakeover, instructOrders, type Takeover } from "@/bridge/modal-takeover"
 import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
 import { AddressSearch } from "@/ui/AddressSearch"
+import { CategoryTemplateDialog } from "@/ui/CategoryTemplateDialog"
 import { DialogFrame } from "@/ui/DialogFrame"
 import { HoldDialog, InstructDialog } from "@/ui/OrderStatusDialogs"
 
@@ -50,11 +51,24 @@ function Views() {
   return useSyncExternalStore(subscribe, () => entries).map((e) => <View key={e.id} {...e} />)
 }
 
+/** 플토 창 안에 그리는 화면. 창이 사라지면 함께 지운다. */
+function mountCategory(host: HTMLElement, source: CategoryDialogSource, shadowParts: ShadowParts) {
+  const { container, portal } = shadowParts(host)
+  const root = createRoot(container, {
+    onUncaughtError: (e) => {
+      diag(`카테고리 템플릿 창 오류 ${String(e)}`)
+      source.close()
+    },
+  })
+  root.render(<PortalContainerContext.Provider value={portal}><CategoryTemplateDialog source={source} /></PortalContainerContext.Provider>)
+  return () => root.unmount()
+}
+
 let mounted = false
 /** 새 화면이 켜져 있는 동안 맡기로 한 ERP 작업 창을 새 화면으로 띄운다. 여러 번 불러도 한 번만 잇는다. */
 export function setupTakeoverDialogs(enabled: () => boolean, shadowParts: ShadowParts) {
   installModalClose(injector(), enabled)
-  installCategoryDialog(injector(), enabled)
+  installCategoryDialog(injector(), enabled, (host, source) => mountCategory(host, source, shadowParts))
   installTakeover(injector(), enabled, (takeover) => {
     if (!mounted) {
       mounted = true
