@@ -4,6 +4,7 @@ import { CjReprint, ShipmentReview } from "@/ui/ShipmentReview"
 import { ShipmentReceipt } from "@/ui/ShipmentReceipt"
 import { ShipmentProblem } from "@/ui/ShipmentProblem"
 import { memoTargets } from "@/lib/split-shipment"
+import { blockedIssue, lookupIssue } from "@/lib/shipment-upload"
 import { logenRounds } from "@/lib/shipment"
 import { bundles, labels, match, reviewOrders } from "@/lib/shipment"
 import { parcels } from "@/lib/split-shipment"
@@ -52,6 +53,8 @@ const problems = {
   sequence:()=>logenRounds([logenRow,{...logenRow,순번:""}]),
   invoiced:()=>memoTargets([parcel],[{id:"1",bundle:parcel.bundle,entity:{invoice_no:"1"}}]),
   memo:()=>memoTargets([parcel],[]),
+  blocked:()=>{ throw blockedIssue([{bundle:parcel.bundle,reason:"이미 송장이 입력됨"}],2) },
+  lookup:()=>{ throw lookupIssue() },
 }
 
 function Problem({state}) {

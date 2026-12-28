@@ -13,9 +13,10 @@ import { workTabKey } from "@/bridge/erp-shell"
 import { erpDialogOpen } from "@/bridge/quick-actions"
 import { isDispatchAccount } from "./dispatch-mode"
 import { logenQuantityEnabled } from "@/lib/table-settings"
-import { checkShipment, downloadFile, installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
+import { checkShipment, checkUpload, downloadFile, installShipments, shipmentType, submitShipment, type OrderBatch } from "@/bridge/shipment"
 import { match, newCjLabels, reviewOrders, type Label, type Round } from "@/lib/shipment"
-import { cjReprint, prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
+import { cjReprint, deliveryRows, prepareOrders, readLabels, readLogen } from "@/lib/shipment-xlsx"
+import { withoutBundles } from "@/lib/shipment-upload"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
 import { parcels, shipmentPlan, type MemoJob } from "@/lib/split-shipment"
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
@@ -43,6 +44,8 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
   const [auto, setAuto] = useState(!!initial && !expected)
   const [message, setMessage] = useState(warning)
   const [sent, setSent] = useState(0)
+  // 실제로 업로드한 내용. 뺀 묶음이 있으면 화면의 연결 상태와 다르다.
+  const [submitted,setSubmitted] = useState<{rows:Label[];ids:string[];bundles:number;removed:Set<string>}>()
   const [verified, setVerified] = useState(false)
   const [receipt, setReceipt] = useState<ReceiptStatus>()
   const [busy, setBusy] = useState(false)
@@ -53,7 +56,9 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
   const lock = useRef(false)
   const groups = batch?.groups ?? []
   const review = useMemo(()=>reviewOrders(groups,results,ids),[groups,results,ids])
-  const {pending,locked,reprint,undecided} = review
+  const {pending,locked,undecided} = review
+  const reprint = review.reprint.filter(g=>!submitted?.removed.has(g.id))
+  const total = submitted?.bundles ?? review.selectedCount
   const separate = reprint.length > 0
   const canFinish = !!sent && !separate
   const reviewing = !!results.length && !sent && receipt===undefined
@@ -106,6 +111,7 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
       if (expected) continueWith(next.groups.map(g=>g.id))
       setBatch({...batch,name,groups:next.groups,count:next.count,cj:next.cj})
       setSent(0)
+      setSubmitted(undefined)
       setVerified(false)
       resetResults()
     } catch (error) { setMessage(error instanceof Error ? error.message : "CJ 양식을 만들지 못했습니다.") }
@@ -129,27 +135,32 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
     if (problem) void run(problem.retry,new Set([...problem.skip,...choice.skip]))
   }
 
-  async function send(order: OrderBatch, rows: Label[], selected: string[], skip = noSkip) {
-    const choices = selected.map(id=>skip.has("bundle:"+id) ? "" : id)
+  async function send(order: OrderBatch, all: Label[], selected: string[], skip = noSkip) {
     if (expected && !sameBundles(order,expected)) throw Error("출고 작업의 묶음번호와 주문 파일이 다릅니다.")
-    if (rows.some(r=>used.has(r.tracking))) throw Error("이전 접수에 사용한 송장입니다.")
+    if (all.some(r=>used.has(r.tracking))) throw Error("이전 접수에 사용한 송장입니다.")
+    const {rows,ids:choices} = withoutBundles(order.groups,all,selected,skip)
     const {pairs,splits} = shipmentPlan(order.carrier,rows,choices,preferred)
     if (!pairs.length) throw Error("접수할 송장이 없습니다.")
+    const bundles = deliveryRows(pairs,order.carrier,{groups:order.groups,rows}).map(row=>row[2])
+    const removed = new Set(order.groups.filter(g=>skip.has("bundle:"+g.id)).map(g=>g.id))
     let jobs:MemoJob[]
-    try { jobs = await prepareNotes(order.account,splits,skip) }
-    catch (e) {
+    try {
+      if (!skip.has("check:off")) await checkUpload(order,bundles)
+      jobs = await prepareNotes(order.account,splits,skip)
+    } catch (e) {
       // 접수 단계의 문제는 파일을 다시 읽지 않고 접수만 이어 간다.
       if (!(e instanceof ShipmentIssue)) throw e
-      setProblem({issue:e,skip,retry:next=>send(order,rows,selected,next)})
+      setProblem({issue:e,skip,retry:next=>send(order,all,selected,next)})
       return
     }
-    setIds(choices)
+    setSubmitted({rows,ids:choices,bundles:bundles.length,removed})
     const manual = splits.filter(s=>skip.has("memo:"+s.bundle))
-    if (manual.length) setMessage("추가 송장은 직접 기록하세요. "+manual.map(s=>"묶음 "+s.bundle+" · "+s.extras.join(", ")).join(" / "))
+    setMessage([removed.size ? "뺀 묶음 "+[...removed].join(", ")+"은 따로 처리하세요." : "",
+      manual.length ? "추가 송장은 직접 기록하세요. "+manual.map(s=>"묶음 "+s.bundle+" · "+s.extras.join(", ")).join(" / ") : ""].filter(Boolean).join(" "))
     setReceipt("waiting")
     let accepted
     try { accepted = await submitShipment(order, pairs, rows) }
-    catch (e) { setReceipt(undefined); throw e }
+    catch (e) { setReceipt(undefined); setSubmitted(undefined); throw e }
     if (!accepted) {
       setNotes(jobs)
       setReceipt("unknown")
@@ -167,9 +178,10 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
     lock.current=true
     setReceipt("checking")
     try {
-      const {pairs}=shipmentPlan(batch.carrier,results,ids,preferred)
-      const count=await checkShipment(batch,pairs,results)
-      if (count !== review.selectedCount) { setReceipt(count); return }
+      if (!submitted) return
+      const {pairs}=shipmentPlan(batch.carrier,submitted.rows,submitted.ids,preferred)
+      const count=await checkShipment(batch,pairs,submitted.rows)
+      if (count !== submitted.bundles) { setReceipt(count); return }
       setReceipt(undefined)
       setVerified(true)
       setSent(pairs.length)
@@ -261,11 +273,11 @@ function Panel({ initial, warning, source, minimize, finish, expected, continueW
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pb-5"}>
       {message && <p className="m-3 rounded-md bg-warning-bg p-3 text-warning-fg" role="alert">{message}</p>}
       {problem && <div className={reviewing ? "m-3" : "mb-3"}><ShipmentProblem issue={problem.issue} busy={busy} choose={resolve} cancel={()=>setProblem(undefined)}/></div>}
-      {receipt!==undefined ? <ShipmentReceipt status={receipt} total={review.selectedCount} check={()=>void checkReceipt()}/> :
+      {receipt!==undefined ? <ShipmentReceipt status={receipt} total={total} check={()=>void checkReceipt()}/> :
       sent ? <div className="space-y-3 py-6 text-center" role="status">
         <CheckCircle2 className="mx-auto size-8 text-success-fg" />
-        <h3 className="text-title font-semibold">{verified ? "묶음 "+review.selectedCount+"건의 송장 반영을 확인했습니다" :
-          review.selectedCount > sent ? "송장 "+sent+"건을 묶음 "+review.selectedCount+"건에 접수했습니다"
+        <h3 className="text-title font-semibold">{verified ? "묶음 "+total+"건의 송장 반영을 확인했습니다" :
+          total > sent ? "송장 "+sent+"건을 묶음 "+total+"건에 접수했습니다"
             : "배송정보 "+sent+"건을 접수했습니다"}</h3>
         {!!noteCount && (busy ? <p>대표 송장 반영을 확인하고 추가 송장을 주문 메모에 기록하고 있습니다.</p>
           : <p>분할 포장 메모 {noteCount-notes.length} / {noteCount}건 저장 확인</p>)}

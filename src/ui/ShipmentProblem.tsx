@@ -9,9 +9,9 @@ export function ShipmentProblem({ issue, busy, choose, cancel }: {
     <AlertTitle>{issue.title}</AlertTitle>
     <AlertDescription className="space-y-3">
       <p>{issue.message}</p>
-      <ul className="face-card max-h-40 divide-y divide-table-line overflow-auto rounded-lg bg-card">
+      {!!issue.items.length && <ul className="face-card max-h-40 divide-y divide-table-line overflow-auto rounded-lg bg-card">
         {issue.items.map((item, i) => <li key={i} className="break-words px-3 py-2 tabular-nums">{item}</li>)}
-      </ul>
+      </ul>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={busy} onClick={cancel}>취소</Button>
         {issue.choices.map((choice, i) => <Button key={choice.label} size="sm" variant={i ? "outline" : "default"} disabled={busy}

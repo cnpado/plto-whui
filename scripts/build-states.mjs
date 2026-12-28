@@ -81,6 +81,8 @@ export async function buildStates({root,css,globalCss}) {
     ["선택","차수·순번 없는 행","sequence"],
     ["선택","이미 송장이 입력된 주문","invoiced"],
     ["선택","추가 송장 메모 대상 미확정","memo"],
+    ["선택","접수 전 점검 · 거절될 묶음","blocked"],
+    ["선택","접수 전 점검 · 조회 실패","lookup"],
   ]})
 }
 

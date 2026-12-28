@@ -5,6 +5,7 @@ import { logenQuantities } from "@/lib/logen-quantity"
 import type { Bundle, Label } from "@/lib/shipment"
 import { carriers, type Carrier } from "@/lib/carriers"
 import { ShipmentIssue } from "@/lib/shipment-issue"
+import { blockedIssue, lookupIssue, uploadBlockers } from "@/lib/shipment-upload"
 
 // 배송관리만 출고 후 작업이다. 통합 출고와 일반 송장 등록은 출고관리 기준으로 접수한다.
 export function shipmentType(screen = currentState().name): "delivery" | "unstoring" {
@@ -153,6 +154,15 @@ export async function checkShipment(batch:OrderBatch, pairs:[string,string][], r
   const expected = new Map(deliveryRows(pairs,batch.carrier,{groups:batch.groups,rows}).map(([no,,id])=>[id,no]))
   const orders = await dispatchOrders(batch.account,bundleQuery([...expected.keys()]),AbortSignal.timeout(30000))
   return reflectedCount(expected,batch.carrier,orders)
+}
+
+// 업로드 파일을 만들기 직전의 플토 상태로 점검한다. 문제가 있으면 사용자가 고른다.
+export async function checkUpload(batch:OrderBatch, bundles:string[]) {
+  let orders
+  try { orders = await dispatchOrders(batch.account,bundleQuery(bundles),AbortSignal.timeout(30000)) }
+  catch { throw lookupIssue() }
+  const blockers = uploadBlockers(bundles,orders,batch.type)
+  if (blockers.length) throw blockedIssue(blockers,bundles.length)
 }
 
 export async function submitShipment(batch: OrderBatch, pairs: [string, string][], rows:Label[]) {
