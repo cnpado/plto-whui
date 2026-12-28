@@ -14,6 +14,7 @@
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
  */
 
+import { categoryDialogCss } from "./category-dialog"
 import { nativeTableCss } from "./native-tables"
 
 const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
@@ -71,6 +72,7 @@ const ICON = {
   notice: icon(`<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`),
   info: icon(`<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`),
   x: icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`),
+  search: icon(`<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>`),
 }
 
 const mask = (url: string) => `-webkit-mask: ${url} center / contain no-repeat; mask: ${url} center / contain no-repeat;`
@@ -86,7 +88,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, { font: FONT, icon: ICON, mask })}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
