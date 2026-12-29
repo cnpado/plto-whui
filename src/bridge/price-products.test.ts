@@ -1,7 +1,7 @@
 /* 가격 일괄 조정 시험. 상품과 계정은 모두 지어낸 것이고 저장 요청은 보내지 않는다. */
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { loadPriceProducts, priceSelection, savePriceProducts, type PriceIO } from "./price-products"
+import { findPriceProducts, loadPriceProducts, priceSelection, savePriceProducts, type PriceIO } from "./price-products"
 
 type Entity = Record<string, unknown>
 const row = (sale_no: number, ol_shop_no: number, shop_cd: string, extra: Entity = {}): Entity => ({
@@ -47,12 +47,24 @@ test("마스터상품을 고르면 단일상품까지, 쇼핑몰 상품만 고�
 test("분류는 여러 쪽이어도 모두 받고, 고른 상품 조건이 듣지 않으면 넓은 결과를 쓰지 않는다", async () => {
   const rows = Array.from({ length: 450 }, (_, i) => [row(i + 1, 1000 + i, "Z000"), row(i + 1, 5000 + i, "A001")]).flat()
   const { io, queries, state } = erp(rows)
-  assert.equal((await loadPriceProducts(io, { categories: [3, 4] })).length, 450)
+  const found = await findPriceProducts(io, { word: "", categories: [3, 4], start: 0 })
+  assert.deepEqual([found.products.length, found.total, found.next], [450, 450, null])
   assert.deepEqual(queries.map(q => q.start), [0, 200, 400])
   assert.deepEqual(queries[0].ol_cate_no, [3, 4])
   assert.equal(queries[0].onlyNormal, false)
   state.ignoreFilter = true
   await assert.rejects(loadPriceProducts(io, { masters: [1], items: [] }), /고른 상품만/)
+})
+
+test("분류 없이 찾으면 나눠 받고 다음 위치를 알리며, 쇼핑몰 상품을 마스터상품 이름으로 묶는다", async () => {
+  const rows = Array.from({ length: 70 }, (_, i) => [row(i + 1, 1000 + i, "Z000", { shop_sale_name: "마스터" + i, c_sale_cd: "M" + i }), row(i + 1, 5000 + i, "A006")]).flat()
+  const { io, queries } = erp(rows)
+  const first = await findPriceProducts(io, { word: " 마우스 ", categories: [], start: 0 })
+  assert.deepEqual([first.products.length, first.total, first.next], [50, 70, 50])
+  assert.deepEqual([first.products[0].product, first.products[0].title, first.products[0].masterCode], [1, "마스터0", "M0"])
+  const second = await findPriceProducts(io, { word: "마우스", categories: [], start: first.next! })
+  assert.deepEqual([second.products.length, second.next], [20, null])
+  assert.deepEqual(queries.map(q => [q.search_word, q.start, "ol_cate_no" in q]), [["마우스", 0, false], ["마우스", 50, false]])
 })
 
 test("일반·단일 상품을 각각의 구분으로 한 개씩 저장하고 다시 조회해 확인한다", async () => {

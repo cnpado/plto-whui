@@ -10,10 +10,17 @@ type Entity = Record<string, unknown>
 
 /** 고른 행. 마스터상품(masters)은 하위 쇼핑몰 상품 전체, 쇼핑몰 상품(items)은 그 상품만 대상이다. 값은 sale_no와 ol_shop_no. */
 export interface PriceSelection { masters: number[]; items: { product: number; id: string }[] }
-export type PriceScope = { categories: number[] } | PriceSelection
+/** 창 안에서 상품 찾기. 분류는 하위까지 넣은 번호이고 비우면 전체다. */
+export interface PriceSearch { word: string; categories: number[]; start: number }
+/** next: 이어서 찾을 위치. 더 없으면 null. total은 조건에 맞는 마스터상품 수. */
+export interface PriceFound { products: PriceProduct[]; total: number; next: number | null }
 
 export interface PriceProduct {
   id: string
+  /** 같은 마스터상품의 쇼핑몰 상품을 묶는 번호와 이름, 판매자관리코드 */
+  product: number
+  title: string
+  masterCode: string
   name: string
   code: string
   shopCode: string
@@ -34,6 +41,8 @@ export interface PriceIO {
 }
 
 const PAGE = 200
+/** 분류를 고르지 않고 찾을 때 한 번에 보일 마스터상품 수 */
+const BROWSE = 50
 const CHUNK = 100
 const isMaster = (e: Entity) => e.shop_cd === "Z000"
 
@@ -56,17 +65,23 @@ function priceQuery(filter: Entity, start: number, now = new Date()): Entity {
   }
 }
 
+async function listPage(io: PriceIO, filter: Entity, start: number) {
+  const data = await io.list(priceQuery(filter, start)) as { results?: unknown; recordsFiltered?: unknown } | null
+  const total = Number(data?.recordsFiltered)
+  if (!Array.isArray(data?.results) || !Number.isSafeInteger(total) || total < 0) throw new Error("상품 조회 결과를 확인할 수 없습니다.")
+  return { rows: data.results as Entity[], total }
+}
+
 /** 조건에 맞는 상품을 끝까지 받는다. 도중에 목록이 달라져 빠지거나 겹치면 일부만 쓰지 않고 실패한다. */
 async function listAll(io: PriceIO, filter: Entity): Promise<Entity[]> {
   const rows: Entity[] = []
   const masters = new Set<unknown>()
   for (let start = 0, total = 1; start < total; start += PAGE) {
     if (start) await io.wait()
-    const data = await io.list(priceQuery(filter, start)) as { results?: unknown; recordsFiltered?: unknown } | null
-    total = Number(data?.recordsFiltered)
-    if (!Array.isArray(data?.results) || !Number.isSafeInteger(total) || total < 0) throw new Error("상품 조회 결과를 확인할 수 없습니다.")
-    for (const e of data.results as Entity[]) if (isMaster(e)) masters.add(e.sale_no)
-    rows.push(...data.results as Entity[])
+    const page = await listPage(io, filter, start)
+    total = page.total
+    for (const e of page.rows) if (isMaster(e)) masters.add(e.sale_no)
+    rows.push(...page.rows)
     if (start + PAGE >= total && masters.size !== total) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도해 주세요.")
   }
   if (new Set(rows.map(e => e.ol_shop_no)).size !== rows.length) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도해 주세요.")
@@ -96,25 +111,39 @@ function requireContext(io: PriceIO, account?: string) {
 }
 
 /** 가격을 고칠 수 있는 쇼핑몰 상품. 마스터상품, 원화가 아니거나 가격이 0원인 상품은 뺀다. */
-export async function loadPriceProducts(io: PriceIO, scope: PriceScope): Promise<PriceProduct[]> {
-  const { account } = requireContext(io)
-  let rows: Entity[]
-  if ("categories" in scope) {
-    if (!scope.categories.length) return []
-    rows = await listAll(io, { ol_cate_no: scope.categories })
-  } else {
-    const masters = new Set(scope.masters), ids = new Set(scope.items.map(i => i.id))
-    rows = (await listProducts(io, [...new Set([...scope.masters, ...scope.items.map(i => i.product)])]))
-      .filter(e => masters.has(Number(e.sale_no)) || ids.has(String(e.ol_shop_no)))
-  }
-  const ctx = requireContext(io, account)
+function priceProducts(rows: Entity[], ctx: ProductContext): PriceProduct[] {
+  const masters = new Map(rows.filter(isMaster).map(e => [e.sale_no, e]))
   return rows.filter(e => !isMaster(e) && Number.isSafeInteger(e.sale_price) && Number(e.sale_price) > 0 &&
     editableProduct(e, contextFor(ctx, Number(e.std_ol_yn) === 1), "sale_price"))
-    .map(e => ({
-      id: String(e.ol_shop_no), name: String(e.shop_sale_name ?? ""), code: String(e.shop_sale_no || e.c_sale_cd || e.ol_shop_no),
-      shopCode: String(e.shop_cd), shop: String(e.shop_name || e.shop_cd), account: String(e.shop_id),
-      status: String(e.sale_status ?? ""), price: Number(e.sale_price), entity: e,
-    }))
+    .map(e => {
+      const head = masters.get(e.sale_no) ?? e
+      return {
+        id: String(e.ol_shop_no), product: Number(e.sale_no), title: String(head.shop_sale_name ?? ""), masterCode: String(head.c_sale_cd ?? ""),
+        name: String(e.shop_sale_name ?? ""), code: String(e.shop_sale_no || e.c_sale_cd || e.ol_shop_no),
+        shopCode: String(e.shop_cd), shop: String(e.shop_name || e.shop_cd), account: String(e.shop_id),
+        status: String(e.sale_status ?? ""), price: Number(e.sale_price), entity: e,
+      }
+    })
+}
+
+/** 표에서 고른 상품 */
+export async function loadPriceProducts(io: PriceIO, { masters, items }: PriceSelection): Promise<PriceProduct[]> {
+  const { account } = requireContext(io)
+  const heads = new Set(masters), ids = new Set(items.map(i => i.id))
+  const rows = await listProducts(io, [...new Set([...masters, ...items.map(i => i.product)])])
+  return priceProducts(rows, requireContext(io, account)).filter(p => heads.has(p.product) || ids.has(p.id))
+}
+
+/** 상품명이나 코드, 분류로 찾는다. 분류를 고르면 「모두 선택」이 분류 전체를 뜻하도록 끝까지 받는다. */
+export async function findPriceProducts(io: PriceIO, { word, categories, start }: PriceSearch): Promise<PriceFound> {
+  const { account } = requireContext(io)
+  const filter: Entity = { search_word: word.trim() }
+  if (categories.length) {
+    const rows = await listAll(io, { ...filter, ol_cate_no: categories })
+    return { products: priceProducts(rows, requireContext(io, account)), total: rows.filter(isMaster).length, next: null }
+  }
+  const { rows, total } = await listPage(io, { ...filter, length: BROWSE }, start)
+  return { products: priceProducts(rows, requireContext(io, account)), total, next: start + BROWSE < total ? start + BROWSE : null }
 }
 
 /** 보여 준 원래 가격 그대로인 상품만 새 가격으로 저장한다. 전송이 실패하거나 멈추면 남은 상품은 보내지 않는다. */
