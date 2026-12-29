@@ -1137,11 +1137,14 @@ export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket
           state.received=Date.now()
           for(const finish of waiting) finish()
           releases.command("admin.check")
-          // GitHub 최신 파일 전파가 늦거나 기존 확인과 겹친 경우 한 번만 재시도한다.
-          clearTimeout(recheck)
-          recheck=setTimeout(()=>{
-            if(!closed && !releases.status?.available && newer(state.target,releases.version)) releases.command("admin.check")
-          },30000)
+          // 신호는 파일 공개 직후에 온다. GitHub의 최신 주소가 바뀌거나 다운로드가 될 때까지 5초마다, 최대 5분 동안 다시 확인한다.
+          clearInterval(recheck)
+          let left=60
+          recheck=setInterval(()=>{
+            // 알린 버전을 찾았으면 적용은 관리자 프로세스가 맡는다. 적용에 실패한 버전도 다시 받지 않는다.
+            if(!left-- || !newer(state.target,releases.version) || !newer(state.target,releases.status?.available)) return clearInterval(recheck)
+            releases.command("admin.check")
+          },5000)
         } catch { /* ignore invalid messages */ }
       }
     } catch { reconnect() }
@@ -1151,7 +1154,7 @@ export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket
   return {state,wait,close(){
     closed=true
     clearTimeout(retry)
-    clearTimeout(recheck)
+    clearInterval(recheck)
     clearInterval(pulse)
     ws?.close()
     for(const finish of waiting) finish()
