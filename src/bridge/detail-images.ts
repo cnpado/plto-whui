@@ -10,6 +10,8 @@ export type ImageServer = {
   /** 이미지 보관함을 쓸 수 있는지. 이전 버전 서버면 false */
   library: boolean
   width: number
+  /** 보관함을 쓸 수 없는 이유 */
+  reason?: string
 }
 export type UploadedImage = { url: string; width: number; height: number; sha256: string; type: string }
 
@@ -20,12 +22,13 @@ function session(): Session {
 }
 export const imageRequest = async <T>(op: string, data = {}) => request<T>(session(), op, data)
 
-/** 서버가 구버전이거나 저장소를 설정하지 않았고 보관한 이미지도 없으면 undefined이고, 이때는 편집기를 원래대로 둔다. */
-export async function imageServer(): Promise<ImageServer | undefined> {
+/** 서버가 구버전이거나 연결되지 않아도 이유를 담아 돌려준다. 본문 정리와 템플릿은 서버 없이 쓸 수 있다. */
+export async function imageServer(): Promise<ImageServer> {
   try {
     const { ready, library, width } = await imageRequest<Partial<ImageServer>>("image.config")
-    return ready || library ? { ready: !!ready, library: !!library, width: width ?? 860 } : undefined
-  } catch { return undefined }
+    return { ready: !!ready, library: !!library, width: width ?? 860, reason: library === undefined ? "메모 서버를 업데이트하면 보관한 이미지를 꺼내 쓸 수 있습니다."
+      : library ? undefined : "이미지 저장소가 아직 연결되지 않았습니다. 관리자에게 알려 주세요." }
+  } catch { return { ready: false, library: false, width: 860, reason: "메모 서버에 연결하지 못했습니다. 상품 창을 닫았다가 다시 열어 주세요." } }
 }
 
 /** 공개 주소의 이미지 크기. 열리지 않으면 실패한다. */

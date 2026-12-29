@@ -147,6 +147,8 @@ export async function buildStates({root,css,globalCss}) {
     ["올리기","올린 이미지를 바로 고름","added"],
     ["올리기","일부 실패","partial"],
     ["올리기","저장소 연결 전 · 꺼내 쓰기만","disconnected"],
+    ["올리기","메모 서버 이전 버전 · 보관함 없음","old-server"],
+    ["템플릿","보관함 없이도 템플릿 사용","t-old-server"],
     ["관리","전체 보기","manage"],
     ["관리","정리 필요 · 여러 장 한 번에","bulk"],
     ["관리","공용 이미지 이전 판으로 되돌리기","replace"],

@@ -10,6 +10,7 @@ import {LAYER} from "@/lib/layers"
 import {DetailImageDesk} from "@/ui/DetailImageDesk"
 import {createEditor,mountEditor} from "./detail-editor-fixture.js"
 import {createTemplates} from "./detail-template-fixture.js"
+import {noLibrary} from "@/bridge/image-library"
 import {createLibrary,draw,file,samples,wait} from "./image-library-fixture.js"
 
 const scenario=location.hash.slice(1)
@@ -19,7 +20,8 @@ const MOUSE={brand:"예시브랜드",product:"예시 무선 마우스 저소음 
 const context=scenario==="nomatch"?{place:"detail",brand:"새브랜드",product:"새 상품"}:{place:"detail",brand:MOUSE.brand,product:MOUSE.product}
 const all=samples(MOUSE)
 const images=scenario==="empty"?[]:scenario==="nomatch"?all.filter(i=>i.brand||!i.purpose).map(i=>({...i,lastUsed:undefined})):all
-const source=createLibrary({context,images,status:["loading","error"].includes(scenario)?scenario:"ready",
+const off=["old-server","t-old-server"].includes(scenario)
+const source=off?noLibrary("메모 서버를 업데이트하면 보관한 이미지를 꺼내 쓸 수 있습니다."):createLibrary({context,images,status:["loading","error"].includes(scenario)?scenario:"ready",
   sets:["empty","nomatch"].includes(scenario)?[]:[{id:"s1",name:"기본 배송·교환 안내",images:["i1","i2","i3"]},{id:"s2",name:"예시브랜드 상단 묶음",images:["i4","i7","i10"]}]})
 
 const style=document.createElement("style")
@@ -58,7 +60,7 @@ const send=async f=>{
   const image=await source.add(f)
   return imageTag(image.url,Math.min(image.width,860))
 }
-const upload=scenario==="disconnected"?null:createImageUpload(send,body.insertHtml)
+const upload=scenario==="disconnected"||off?null:createImageUpload(send,body.insertHtml)
 const shelve=upload&&createImageUpload(async f=>{await source.add(f);return ""},()=>{})
 
 const part=host=>{
@@ -98,10 +100,10 @@ void (async()=>{
   await wait(500)
   await press("상세설명",modal.querySelector("[data-whui-product-nav]").shadowRoot)
   await wait(100)
-  const pick=["open","search","uploading","uploaded","loading","error","empty","nomatch","disconnected","readonly"]
+  const pick=["open","search","uploading","uploaded","loading","error","empty","nomatch","disconnected","readonly","old-server"]
   if(pick.includes(scenario)) await press("넣기")
   const steps={inserted:["넣기","원산지 대한민국"],set:["넣기","기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
-    "t-chosen":["본문"],"t-none":["본문"],"t-master":["본문"],"t-readonly":["본문"],"t-deleted":["본문"],
+    "t-chosen":["본문"],"t-old-server":["본문"],"t-none":["본문"],"t-master":["본문"],"t-readonly":["본문"],"t-deleted":["본문"],
     "t-first":["본문",FIELD],"t-dialog":["본문",FIELD],"t-loading":["본문",FIELD],"t-reading":["본문",FIELD],"t-unread":["본문",FIELD],"t-error":["본문",FIELD],
     removed:["본문","이름 없는 이미지 빼기"],swap:["본문","배송 안내 바꾸기"]}[scenario]??[]
 

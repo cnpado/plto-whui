@@ -24,6 +24,13 @@ export function imageName(file: string) {
   return !name || name === "image" ? "붙여넣은 이미지" : name
 }
 
+/** 서버의 보관함을 쓸 수 없을 때. 드로어의 「넣기」에 이유만 보인다. */
+export function noLibrary(message: string): LibrarySource {
+  const view: LibraryView = { status: "off", message, images: [], sets: [], fresh: [], canReplace: false }
+  const off = async () => { throw Error(message) }
+  return { subscribe: () => () => {}, view: () => view, reload() {}, update: off, saveSet: off, removeSet: off, replace: off, restore: off }
+}
+
 export function serverLibrary({ request, measure }: ImageLibraryServer, context: () => LibraryContext): ServerLibrary {
   let view: LibraryView = { status: "loading", images: [], sets: [], fresh: [], canReplace: false }
   let started = false

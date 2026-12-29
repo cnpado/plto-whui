@@ -110,7 +110,8 @@ export function movePick<T>(picked: T[], from: number, to: number) {
 }
 
 export type LibraryView = {
-  status: "loading" | "ready" | "error"
+  /** off: 서버가 보관함을 지원하지 않거나 연결되지 않았다. message에 이유가 있다. */
+  status: "loading" | "ready" | "error" | "off"
   message?: string
   images: LibraryImage[]
   sets: ImageSet[]

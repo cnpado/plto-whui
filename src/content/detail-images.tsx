@@ -1,12 +1,12 @@
 import { createPortal } from "react-dom"
 import { imageRequest, imageServer, measureImage, uploadDetailImage, type ImageServer } from "@/bridge/detail-images"
 import { editorBody, type EditorBody } from "@/bridge/editor-body"
-import { serverLibrary, type ServerLibrary } from "@/bridge/image-library"
+import { noLibrary, serverLibrary, type ServerLibrary } from "@/bridge/image-library"
 import { productTemplate, type ProductFormSource } from "@/bridge/product-form"
 import type { DetailBody } from "@/lib/detail-body"
 import { imageTag } from "@/lib/detail-image"
 import type { TemplateEditorMount, TemplateSource } from "@/lib/detail-template"
-import type { LibraryContext } from "@/lib/image-library"
+import type { LibraryContext, LibrarySource } from "@/lib/image-library"
 import { createImageUpload, type ImageUpload } from "@/lib/image-upload"
 import { LAYER } from "@/lib/layers"
 import { PortalContainerContext } from "@/lib/portal"
@@ -26,11 +26,12 @@ const MODEL_DELAY = 200
 const TEMPLATE = "data-whui-template"
 type Template = { source: TemplateSource; editor: TemplateEditorMount; send: (file: File) => Promise<string>; layer: HTMLElement }
 
-/** 상품 상세 창의 상세설명 편집기마다 이미지 줄과 드로어를 붙인다. 저장소와 보관함이 모두 없으면 아무것도 바꾸지 않는다. */
+/** 상품 상세 창의 상세설명 편집기마다 이미지 줄과 드로어를 붙인다. 저장소나 보관함이 없어도 본문 정리와 템플릿은 쓸 수 있다. */
 export function detailImages(panel: HTMLElement, form: ProductFormSource | undefined, shadowParts: (host: HTMLElement) => Shadow, changed: () => void) {
   const entries = new Map<Any, Entry>()
   let server: ImageServer | undefined
   let library: ServerLibrary | null = null
+  let shelf: LibrarySource = noLibrary("")
   let disposed = false
   let asked = false
   let seq = 0
@@ -53,7 +54,7 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
   function templates(): Template | null {
     const modal = panel.closest(".modal")
     const source = modal && productTemplate(modal)
-    if (!source || !library || !form || form.view().master) return null
+    if (!source || !form || form.view().master) return null
     if (!template) {
       const host = document.createElement("div")
       host.setAttribute("data-whui-images", "")
@@ -63,7 +64,7 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
         host,
         layer: shadowParts(host).container,
         source: { ...source, choose(no) { source.choose(no); panel.dispatchEvent(new CustomEvent(EDITED)) } },
-        editor: templateEditor(server!.width, () => ({ find: url => library!.view().images.find(i => i.url === url), used: urls => library!.used(urls) }), () => server!.ready),
+        editor: templateEditor(server!.width, () => ({ find: url => library?.view().images.find(i => i.url === url), used: urls => library?.used(urls) }), () => server!.ready),
         send: async file => {
           const { url, width } = await send(file)
           return imageTag(url, width)
@@ -127,9 +128,10 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
       if (editors.length && !asked) {
         asked = true
         void imageServer().then(value => {
-          if (disposed || !value) return
+          if (disposed) return
           server = value
           if (value.library) library = serverLibrary({ request: imageRequest, measure: measureImage }, context)
+          shelf = library ?? noLibrary(value.reason ?? "")
           changed()
         })
       }
@@ -146,9 +148,9 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
       const chosen = main ? templates() : null
       panel.toggleAttribute(TEMPLATE, !!chosen)
       return Array.from(entries, ([editor, { side, row, drawer, upload, shelve, body, key }]) => {
-        side.show(!!library)
+        side.show(true)
         return createPortal(<PortalContainerContext.Provider value={row.portal}>
-          <DetailImageDesk upload={server!.ready ? upload : null} shelve={server!.ready ? shelve : null} source={library} body={body} context={now} template={editor === main ? chosen : null} drawer={drawer.container}/>
+          <DetailImageDesk upload={server!.ready ? upload : null} shelve={server!.ready ? shelve : null} source={shelf} body={body} context={now} template={editor === main ? chosen : null} drawer={drawer.container}/>
         </PortalContainerContext.Provider>, row.container, "images-" + key)
       })
     },

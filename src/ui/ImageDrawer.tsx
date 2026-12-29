@@ -72,16 +72,16 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
             </div>} />
         : <>{top}<Body name={name} images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
             onMove={(from, to) => run(`${nameOf(images[from])} · ${to + 1}번째로 옮김`, () => body.move(from, to))}
-            onSwap={(id) => { setMessage(null); setSwap(id); setTab("insert") }}
+            onSwap={library.status === "off" ? undefined : (id) => { setMessage(null); setSwap(id); setTab("insert") }}
             onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} /></>}
       {message && <div className="flex shrink-0 items-center gap-2 border-t border-table-line px-3 py-2">
         <p role={message.failed ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", message.failed ? "text-destructive" : "text-muted-foreground")}>{message.text}</p>
         {undo && !message.failed && <Button variant="outline" size="xs" onClick={() => run("되돌렸습니다.", body.undo)}><Undo2 />되돌리기</Button>}
       </div>}
-      <footer className="flex shrink-0 gap-2 border-t border-table-line p-3">
+      {(upload || library.status !== "off") && <footer className="flex shrink-0 gap-2 border-t border-table-line p-3">
         {upload && <Upload upload={upload} disabled={mode === "readonly"} />}
-        <Button variant="outline" size="sm" className="flex-1" onClick={onLibrary}><Images />전체 보기</Button>
-      </footer>
+        {library.status !== "off" && <Button variant="outline" size="sm" className="flex-1" onClick={onLibrary}><Images />전체 보기</Button>}
+      </footer>}
     </aside>
   )
 }
@@ -125,6 +125,7 @@ function Insert({ name, source, context, used, body, locked, swap, onInsert, onL
   }, [view, query])
 
   if (view.status === "loading") return <Center><p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />불러오는 중입니다.</p></Center>
+  if (view.status === "off") return <Center><p className="break-keep text-muted-foreground">{view.message}</p></Center>
   if (view.status === "error") return <Center>
     <p role="alert" className="break-keep">{view.message || "보관함을 불러오지 못했습니다."}</p>
     <Button variant="outline" size="sm" onClick={source.reload}><RefreshCw />다시 불러오기</Button>
@@ -190,7 +191,8 @@ function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRem
   nameOf: (image: BodyImage) => string
   onShow: (id: string) => void
   onMove: (from: number, to: number) => void
-  onSwap: (id: string) => void
+  /** 보관함이 없으면 바꿀 이미지를 고를 수 없다. */
+  onSwap?: (id: string) => void
   onRemove: (image: BodyImage) => void
   onInsert: () => void
 }) {
@@ -243,7 +245,7 @@ function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRem
             </span>
           </ListButton>
           {!locked && <>
-            <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={`${name} 바꾸기`} title="다른 이미지로 바꾸기" onClick={() => onSwap(image.id)}><Replace /></Button>
+            {onSwap && <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={`${name} 바꾸기`} title="다른 이미지로 바꾸기" onClick={() => onSwap(image.id)}><Replace /></Button>}
             <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={`${name} 빼기`} title={`${place}에서 빼기`} onClick={() => onRemove(image)}><Trash2 /></Button>
           </>}
         </li>
