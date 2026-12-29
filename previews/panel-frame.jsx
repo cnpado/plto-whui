@@ -29,7 +29,7 @@ shadow.append(style,root,portal)
 
 const RULES={
   main:"주 작업 하나만 흰 바탕에 바로 놓고 가장 넓은 자리를 줍니다.",
-  side:"돕는 정보와 조건은 왼쪽 회색 면에 둡니다. 묶음마다 한 겹이고 큰 패널로 다시 싸지 않습니다.",
+  side:"돕는 정보와 조건은 왼쪽 회색 면에 둡니다. 같은 대상에 함께 적용되는 것은 한 패널에 두고 거리로 구분합니다.",
   step:"순서가 있으면 번호를 붙이고, 아직 못 하는 단계에는 무엇을 하면 열리는지 한 줄로 보입니다.",
   foot:"버튼 줄은 아래에 고정합니다. 오른쪽 끝에 주 버튼 하나, 왼쪽 끝에 지금 끝내지 않는 동작을 둡니다.",
   warn:"누르기 전에 읽을 경고와 실패 이유는 스크롤되는 본문이 아니라 버튼 바로 위에 둡니다.",
@@ -130,13 +130,13 @@ function Stock(){
     <div className="flex flex-col sm:h-[480px]">
       <Title>재고 한 번에 조정</Title>
       {done?<div className="flex-1 px-5 pb-5"><Done text={done} onReset={()=>setDone("")}/></div>:<div className="flex min-h-0 flex-1 gap-4 px-5 pb-4 max-sm:flex-col">
-        <div aria-label="조정 조건" role="group" className="flex shrink-0 flex-col gap-2 sm:w-80">
-          <section className="face-panel flex flex-col gap-2 rounded-lg bg-background p-3"><h3 className="flex items-center gap-2 text-label font-semibold">조정 {mark("side")}</h3>
+        <div aria-label="고른 상품에 적용할 조건" role="group" className="face-panel flex shrink-0 flex-col gap-6 rounded-lg bg-background p-4 sm:w-80 sm:overflow-y-auto">
+          <section className="flex flex-col gap-2"><h3 className="flex items-center gap-2 text-label font-semibold">조정 {mark("side")}</h3>
             <div className="flex items-center gap-2"><ToggleGroup type="single" aria-label="조정 방향" value={way} onValueChange={v=>v&&setWay(v)}><ToggleGroupItem value="add">늘리기</ToggleGroupItem><ToggleGroupItem value="cut">줄이기</ToggleGroupItem></ToggleGroup>
               <Input aria-label="조정 수량" className="w-20 text-right" value={count} onChange={e=>setCount(e.target.value)}/>개</div>
             {n==null&&<p className="text-label text-danger-fg">0부터 9999까지 입력하세요.</p>}</section>
-          <section className="face-panel flex flex-col gap-2 rounded-lg bg-background p-3"><h3 className="text-label font-semibold">사유</h3>
-            <div role="radiogroup" aria-label="사유" className="-mx-1">{["입고","실사 차이","파손"].map(r=><RadioItem key={r} checked={reason===r} onSelect={()=>setReason(r)}>{r}</RadioItem>)}</div></section>
+          <section className="flex flex-col gap-2"><h3 className="text-label font-semibold">사유</h3>
+            <div role="radiogroup" aria-label="사유" className="-mx-2">{["입고","실사 차이","파손"].map(r=><RadioItem key={r} checked={reason===r} onSelect={()=>setReason(r)}>{r}</RadioItem>)}</div></section>
         </div>
         <div role="group" aria-label="상품" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           <h3 className="flex items-center gap-2 font-semibold">조정할 상품을 고르세요 {mark("main")}</h3>
