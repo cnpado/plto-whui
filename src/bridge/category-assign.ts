@@ -154,7 +154,7 @@ async function run(grid: ErpGrid, search: ErpSearch, masters: Any[], id: number)
     if (!path.length) throw new Error("분류를 찾지 못했습니다. 새로고침한 뒤 다시 넣어 주세요.")
     await applyCategory(services, { button, methods: grid.screenMethods, masters, path }, quietModal)
     // 창이 어떻게 닫혔든 실제 건수를 다시 읽는다.
-    search.search()
+    search.reload(true)
   } catch (e) {
     services?.get("commonSVC").showToaster("error", "실패", e instanceof Error ? e.message : "분류에 넣지 못했습니다.")
   } finally {

@@ -10,11 +10,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
-import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "lucide-react"
+import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
 import { MemoActions } from "./MemoActions"
 import { CopyButton } from "./CopyButton"
 
 import { StatusBadge } from "./StatusBadge"
+import { StopAlert, useClaimStops } from "./ClaimStop"
+import { stopMark } from "@/lib/claims"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
@@ -33,6 +35,8 @@ import { SumRow, type EditCtx } from "./EditRow"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 import { nickOf, parseNick } from "@/lib/corp"
+import { fallbackPhone } from "@/lib/orderer-phone"
+import { FallbackPhone } from "./FallbackPhone"
 import { CorpChip } from "@/ui/CorpChip"
 
 // 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
@@ -122,6 +126,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
 /** ERP 요약 탭의 주문 한 번 값: 주문자·수령자·금액·주소·배송. */
 function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: EditCtx }) {
   const e = row.entity
+  const ordererMobile = fallbackPhone(e.order_tel, e.order_htel)
   const krw = (txt(e.ord_curr_cd) || "KRW") === "KRW"
   const sales = Number(e.sales)
   const price = Number.isFinite(sales)
@@ -148,7 +153,9 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
     <dl>
       <SumRow label="주문자명" value={txt(e.order_name)} />
       <SumRow label="주문자 휴대폰" value={txt(e.order_htel)} />
-      {txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
+      {ordererMobile
+        ? <SumRow label="주문자 전화" value={<FallbackPhone value={ordererMobile} />} />
+        : txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
       <SumRow label="수령자명" value={txt(e.to_name)} edit={{ ctx, row, colKey: "to_name" }} />
       <SumRow label="수령자 휴대폰" value={txt(e.to_htel)} edit={{ ctx, row, colKey: "to_htel" }} />
       {txt(e.to_tel) && txt(e.to_tel)!==txt(e.to_htel) && <SumRow label="수령자 전화" value={txt(e.to_tel)} edit={{ctx,row,colKey:"to_tel"}}/>}
@@ -312,7 +319,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
     setPending(true)
     setFailure("")
     try { await setImportant(latestFlags.current, memo, code, uniq, important) }
-    catch (err) { setFailure(err instanceof Error ? err.message : "중요 표시를 바꾸지 못했습니다.") }
+    catch (err) { setFailure(err instanceof Error ? err.message : "고정을 바꾸지 못했습니다.") }
     finally { writing.current = false; setPending(false) }
   }
   const { text: draft = "", posting = false, error: postError, important = false } = entry ?? {}
@@ -363,7 +370,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           if (!added) throw Error()
           await setImportant(latestFlags.current, added, code, uniq, true)
           update({ text: "" })
-        } catch { update({ text: "", error: "메모는 등록했지만 중요 표시를 하지 못했습니다. 메모에서 깃발을 눌러 주세요." }) }
+        } catch { update({ text: "", error: "메모는 등록했지만 고정하지 못했습니다. 메모에서 핀을 눌러 주세요." }) }
       }
     } catch (e) {
       update({ text: draft, important, error: e instanceof Error ? e.message : String(e) })
@@ -430,11 +437,11 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
                     <div className="ml-auto flex shrink-0 items-center gap-1">
                       {markable && <Button variant="ghost" size="icon-xs" disabled={disabled}
-                        title={mark ? "중요 해제" : "중요 표시 · 완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정"}
-                        aria-label={mark ? "중요 해제" : "중요 표시"} aria-pressed={!!mark} onClick={()=>void flag(m,!mark)}>
+                        title={mark ? "고정 해제" : "진행 중으로 고정 · 완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정"}
+                        aria-label={mark ? "고정 해제" : "진행 중으로 고정"} aria-pressed={!!mark} onClick={()=>void flag(m,!mark)}>
                         {mark ? <PinOff className="text-danger-fg"/> : <Pin className="text-muted-foreground"/>}
                       </Button>}
-                      <MemoBadge level={done ? "done" : pinned ? "pinned" : "open"}>{pinned ? "중요" : m.status || "미완료"}</MemoBadge>
+                      <MemoBadge level={done ? "done" : pinned ? "pinned" : "open"}>{pinned ? "진행 중" : m.status || "미완료"}</MemoBadge>
                       {!disabled && <MemoActions allow={allow}
                         onEdit={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}
                         onDelete={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}/>}
@@ -492,7 +499,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             className="mr-1 max-h-20 min-h-9 min-w-0 flex-1 field-sizing-content text-table @max-[224px]:mr-0 @max-[224px]:flex-none"
           />
           {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting}
-            title={important ? "중요 메모로 등록 · 누르면 해제" : "중요 메모로 등록"} aria-label="중요 메모로 등록" aria-pressed={important}
+            title={important ? "진행 중으로 고정해 등록 · 누르면 해제" : "진행 중으로 고정해 등록 · 완료할 때까지 유지"} aria-label="진행 중으로 고정해 등록" aria-pressed={important}
             onClick={() => update({ text: draft, important: !important })}>
             <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}
@@ -564,6 +571,8 @@ export function DetailPanel({
   const stale = !!row && !fresh
   const flags = useMemoFlags()
   const memoLevel = row && targetLevel(flags, "uniq", row.entity.uniq, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
+  const stops = useClaimStops()
+  const stop = row && stopMark(row.entity, stops)
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
   const bundleNo = row ? txt(row.entity.bundle_no) : ""
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
@@ -596,6 +605,7 @@ export function DetailPanel({
           )}>
           <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
+              {stop && <div className="px-4 pb-3"><StopAlert mark={stop} /></div>}
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 empty:hidden">
                 {BADGES.map((k) =>

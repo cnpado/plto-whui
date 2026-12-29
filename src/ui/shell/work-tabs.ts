@@ -25,6 +25,16 @@ export function openTabs(ids: string[], previousPins: string[], pins: string[], 
   return [...new Set([...ids, ...previousPins, current])].filter(id => id && !pins.includes(id))
 }
 
+/** 고정하지 않은 업무 탭의 최대 개수. */
+export const MAX_TABS = 10
+
+/** 개수를 넘으면 닫을 탭: 방문 이력(최근 순)에서 가장 오래 안 본 것부터. */
+export function staleTabs(ids: string[], history: string[], max = MAX_TABS) {
+  const recent = history.filter(id => ids.includes(id))
+  const ordered = [...recent, ...ids.filter(id => !recent.includes(id))]
+  return ordered.slice(max)
+}
+
 export function returnTab(history: string[], available: string[]) {
   return history.find(id => available.includes(id)) ?? available[0]
 }

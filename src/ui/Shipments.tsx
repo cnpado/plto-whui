@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { X } from "lucide-react"
+import { X } from "@/components/icons"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -365,7 +365,7 @@ export function setupShipments(css: string) {
   const style = document.createElement("style")
   style.textContent = css
   const dialog = document.createElement("dialog")
-  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg bg-background p-0 shadow-elev-3 backdrop:bg-overlay"
+  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg bg-background p-0 shadow-elev-3 enter-dialog backdrop:bg-overlay"
   dialog.setAttribute("aria-label","송장 등록")
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)

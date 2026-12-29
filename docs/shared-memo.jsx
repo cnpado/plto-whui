@@ -1,5 +1,5 @@
 import {useState, useRef, useEffect} from "react"
-import {MessagesSquare, X, ArrowLeft, Plus, Search, Link2, Check, AtSign, Send, ChevronRight, Phone, ArrowUpRight} from "lucide-react"
+import {MessagesSquare, X, ArrowLeft, Plus, Search, Link2, Check, AtSign, Send, ChevronRight, Phone, ArrowUpRight} from "../src/components/icons"
 import css from "./shared-memo.css"
 
 const staff = {minsu:"김민수", sujin:"이수진", sjpark:"이수진", jihun:"박지훈"}

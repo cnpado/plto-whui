@@ -1,6 +1,6 @@
 import * as React from "react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRight } from "@/components/icons"
 
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
@@ -21,7 +21,7 @@ function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.Comp
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-(--z-popover) max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
+          "z-(--z-popover) enter-pop origin-(--radix-dropdown-menu-content-transform-origin) max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
           className,
         )}
         {...props}
@@ -86,7 +86,7 @@ function DropdownMenuSubTrigger({ className, children, ...props }: React.Compone
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
+      <ChevronRight className="ml-auto size-4 text-muted-foreground" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }
@@ -98,7 +98,7 @@ function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<ty
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
         className={cn(
-          "z-(--z-submenu) max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
+          "z-(--z-submenu) enter-pop origin-(--radix-dropdown-menu-content-transform-origin) max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
           className,
         )}
         {...props}

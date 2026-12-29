@@ -4,11 +4,13 @@ import type { ErpMenuEntry } from "@/bridge/erp-grid"
 import { foldSections, rowMenuShortcut, withoutDuplicates } from "./RowContextMenu"
 import { buildActionModel, productSendAction } from "./action-model"
 
-test("우클릭 Q는 상품전송, E는 상세 보기이며 조합키와 입력 중에는 동작하지 않는다", () => {
+test("우클릭 Q는 상품전송, E는 상세 보기, V는 상품 페이지 열기이며 조합키와 입력 중에는 동작하지 않는다", () => {
   const q = { key: "ㅂ", code: "KeyQ", altKey: false, metaKey: false, ctrlKey: false, shiftKey: false, isComposing: false }
   assert.equal(rowMenuShortcut(q), "send")
   assert.equal(rowMenuShortcut({ ...q, code: "", key: "q" }), "send")
   assert.equal(rowMenuShortcut({ ...q, code: "KeyE", key: "ㄷ" }), "detail")
+  assert.equal(rowMenuShortcut({ ...q, code: "KeyV", key: "ㅍ" }), "shop")
+  assert.equal(rowMenuShortcut({ ...q, code: "KeyV", ctrlKey: true }), undefined)
   assert.equal(rowMenuShortcut({ ...q, ctrlKey: true }), undefined)
   assert.equal(rowMenuShortcut({ ...q, isComposing: true }), undefined)
 })

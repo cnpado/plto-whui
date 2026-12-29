@@ -50,7 +50,7 @@ export function CategoryFrame({ enabled, search, tabs, children }: {
     status: data?.ready ? "ready" : late ? "failed" : "loading",
     // 저장하지 않은 수정이 있으면 표가 조회를 막을 수 있게 머리말 검색과 같은 길로 보낸다.
     onChange: (value) => search && manualRefresh(search.view, () => search.setCategory(typeof value === "number" ? value : null)),
-    onRetry: search ? () => { setLate(false); manualRefresh(search.view, () => search.search()) } : undefined,
+    onRetry: search ? () => { setLate(false); manualRefresh(search.view, () => search.reload()) } : undefined,
     saving,
     drop: search ? { active: !!drag && !!data?.ready, onDrop: (id) => {
       endCategoryDrag()

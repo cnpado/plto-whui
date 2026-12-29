@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>클레임 알아차리기 개선안</title>
+<style>
+:root{--fg:#18181b;--sub:#71717a;--faint:#a1a1aa;--line:#e4e4e7;--tline:#efeff1;--panel:#f7f7f8;--field:#f4f4f5;--current:#e4e4e7;
+--danger:#ef4444;--danger-fg:#b91c1c;--danger-fill:#fee2e2;--danger-bg:#fef2f2;--warn:#f59e0b;--warn-fg:#b45309;--warn-fill:#fef3c7;
+--ok:#10b981;--ok-fg:#047857;--info:#3f3f46;--info-fill:#d4d4d8}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--fg);font:14px/20px "Asta Sans Variable","Asta Sans","Malgun Gothic","맑은 고딕",sans-serif;letter-spacing:-.01em;word-break:keep-all}
+button{font:inherit;color:inherit;letter-spacing:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid #71717a;outline-offset:2px}
+.doc{max-width:760px;margin:0 auto;padding:0 24px}
+h1{font-size:28px;line-height:36px;letter-spacing:-.03em;margin:64px 0 16px}
+h2{font-size:20px;line-height:28px;letter-spacing:-.02em;margin:64px 0 12px}
+h3{font-size:16px;line-height:24px;margin:32px 0 4px}
+p{margin:0 0 12px;font-size:16px;line-height:28px}
+.doc li{font-size:16px;line-height:28px}
+.doc ul,.doc ol{margin:0 0 12px;padding-left:24px}
+.small{font-size:13px;line-height:20px;color:var(--sub)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:20px}
+th{font-weight:600;text-align:left;color:var(--sub);font-size:12px;line-height:16px}
+.doc th,.doc td{padding:12px 16px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.doc td:first-child{font-weight:600;white-space:nowrap}
+
+/* 화면 시안 */
+.stage{max-width:1320px;margin:24px auto 0;padding:0 24px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.try button{height:36px;padding:0 12px;border-radius:8px;background:var(--field);font-weight:500}
+.try button[aria-pressed=true]{background:var(--fg);color:#fff}
+.app{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr);height:560px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.rail{background:#18181b;color:#a1a1aa;padding:12px 8px;display:flex;flex-direction:column;gap:16px}
+.rail div{height:48px;border-radius:12px;display:grid;place-items:center;font-size:12px;line-height:16px;font-weight:600}
+.rail .on{background:#000;color:#fff}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;align-items:center;height:40px;padding-left:12px;background:var(--field);color:var(--sub);font-size:13px;flex-shrink:0}
+.bar .tab{height:32px;padding:0 16px;border-radius:8px;white-space:nowrap}
+.bar .tab[aria-pressed=true]{background:#fff;color:var(--fg);font-weight:600}
+.bar .end{margin-left:auto;display:flex;height:40px}
+.bar .end>*{display:flex;align-items:center;gap:8px;padding:0 16px;height:40px;white-space:nowrap}
+.claim[aria-expanded=true]{background:#fff}
+.claim.has{color:var(--fg);font-weight:600}
+.num{min-width:20px;height:20px;padding:0 4px;border-radius:12px;background:var(--warn-fill);color:var(--warn-fg);font-size:12px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.num.danger{background:var(--danger);color:#fff}
+.new{font-size:12px;color:var(--warn-fg)}
+.head{padding:16px}
+.head strong{font-size:16px;line-height:24px}
+.list{flex:1;overflow:auto}
+.list table{min-width:600px;font-size:13px}
+.list th{background:var(--field);height:36px;padding:0 16px;font-weight:500}
+.list td{height:44px;padding:4px 16px;border-bottom:1px solid var(--tline)}
+.list tr.stop td{background:var(--danger-bg)}
+.list tr.stop td:not(:last-child){color:var(--sub);text-decoration:line-through}
+.mark{font-weight:600;color:var(--danger-fg)}
+.mark.warn{color:var(--warn-fg)}
+.pop{position:absolute;top:40px;right:16px;width:360px;max-width:calc(100% - 32px);max-height:480px;overflow:auto;background:#fff;border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:3}
+.pop h4{margin:0;padding:12px 8px 4px;font-size:13px;line-height:20px}
+.pop .item{display:block;width:100%;text-align:left;border-radius:8px;padding:8px;font-size:13px}
+.pop .item:hover{background:var(--panel)}
+.pop .item span{display:block;color:var(--sub)}
+.pop .all{width:100%;height:36px;margin-top:8px;border-radius:8px;background:var(--field);font-weight:600}
+.toast{position:absolute;right:16px;bottom:16px;width:340px;max-width:calc(100% - 32px);background:#fff;border-radius:12px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:2;font-size:13px;line-height:20px}
+.toast strong{display:block;font-size:14px}
+.toast.danger strong{color:var(--danger-fg)}
+.toast .acts{display:flex;gap:8px;margin-top:12px}
+.toast .acts button{height:32px;padding:0 12px;border-radius:8px;background:var(--field);font-weight:600}
+.toast .acts button:first-child{background:var(--fg);color:#fff}
+footer{height:96px}
+@media(max-width:560px){.app{grid-template-columns:minmax(0,1fr)}.rail,.bar .memo{display:none}.stage,.doc{padding:0 16px}.bar{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>어느 화면에서 일하든 클레임이 보입니다</h1>
+<p>지금은 클레임주문 관리를 직접 열어야 새 반품이나 교환을 알 수 있습니다. 주문을 확인하고 출고하는 동안에는 아무 표시가 없습니다. 클레임을 찾으러 가는 대신, <strong>일하던 화면으로 클레임이 찾아오게</strong> 바꾸자는 제안입니다.</p>
+</div>
+
+<div class="stage">
+<div class="try" role="group" aria-label="상황 고르기"><button data-case="none">클레임 없음</button><button data-case="some">처리할 클레임 있음</button><button data-case="new">방금 반품이 들어옴</button><button data-case="stop">출고 준비 중 취소요청</button></div>
+<div class="app" aria-label="일반 업무 화면 시안">
+  <div class="rail"><div class="on">주문</div><div>문의</div><div>상품</div><div>재고</div></div>
+  <div class="main">
+    <div class="bar"><span id="tabs"></span><div class="end"><button id="claim" aria-haspopup="dialog"></button><span class="memo">메모</span></div></div>
+    <div class="head"><strong id="title"></strong></div>
+    <div class="list"><table><thead><tr><th>상품</th><th>쇼핑몰</th><th>수량</th><th>상태</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+  <div class="pop" id="pop" role="dialog" aria-label="처리할 클레임" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+<p class="small" style="margin-top:12px">위에서 상황을 바꾸고, 업무 탭을 옮기거나 ‘클레임’을 눌러 보세요. 주문은 모두 가상입니다.</p>
+</div>
+
+<div class="doc">
+<h2>세 곳에서 알립니다</h2>
+<h3>1. 업무 탭 줄의 ‘클레임’ 버튼</h3>
+<p>메모 버튼 옆에 늘 있습니다. 어느 화면으로 옮겨도 자리가 같고, 처리할 건수가 보입니다. <strong>봤다고 사라지지 않고, 처리해야 줄어듭니다.</strong> 누르면 하던 화면을 떠나지 않고 급한 순서로 훑어볼 수 있습니다.</p>
+<h3>2. 새로 들어왔을 때 한 번</h3>
+<p>오른쪽 아래에 짧게 알리고 8초 뒤 사라집니다. 여러 건이면 하나로 묶습니다. 플토를 보고 있지 않을 때만 Windows 알림으로 보냅니다. 놓쳐도 버튼에 ‘새 1건’이 남습니다.</p>
+<h3>3. 지금 다루는 주문 위</h3>
+<p>출고하려고 띄워 둔 주문에 취소요청이 들어오면 그 줄에 바로 표시합니다. 이 경우만은 물건이 나가기 전에 멈춰야 하므로, 확인할 때까지 알림이 남습니다. 같은 묶음의 다른 주문에도 표시합니다.</p>
+
+<h2>급한 정도에 따라 다르게</h2>
+<div class="scroll"><table>
+<thead><tr><th>상황</th><th>알리는 방법</th><th>사라지는 때</th></tr></thead>
+<tbody>
+<tr><td>출고 전 취소요청</td><td>빨간 숫자, 주문 줄 표시, 남아 있는 알림</td><td>‘확인’을 누를 때. 숫자는 처리할 때까지</td></tr>
+<tr><td>새 반품·교환</td><td>노란 숫자, ‘새 n건’, 짧은 알림 한 번</td><td>‘새’는 목록을 열 때. 숫자는 처리할 때까지</td></tr>
+<tr><td>오래 멈춘 클레임</td><td>빨간 숫자, 목록 맨 위. 알림은 띄우지 않음</td><td>처리할 때</td></tr>
+<tr><td>처리할 것 없음</td><td>회색 버튼만</td><td>항상 보임</td></tr>
+</tbody></table></div>
+<p style="margin-top:16px">모든 클레임을 큰 알림으로 띄우면 금방 무시하게 됩니다. 멈추게 하는 알림은 출고 전 취소요청 하나로 제한합니다.</p>
+
+<h2>누른 다음</h2>
+<p>목록에서 한 건을 누르면 클레임주문 관리에서 그 주문이 바로 열립니다. 출고한 상품을 회수하고 검수한 뒤 환불하는 흐름은 <a href="claim-recovery-proposal.html" style="color:inherit">클레임 회수 추적 개선안</a>에서 이어집니다.</p>
+
+<h2>만드는 순서</h2>
+<ol>
+<li><strong>버튼과 목록, 새 클레임 알림:</strong> 가장 큰 문제인 ‘있는 줄 모름’을 먼저 해결합니다. 플토 상태만으로 만들 수 있습니다.</li>
+<li><strong>주문 줄 표시와 출고 전 취소요청 알림</strong></li>
+<li><strong>회수 추적:</strong> 회수 단계를 기록하기 시작하면 회수가 늦은 건과 환불됐는데 미회수인 건도 숫자에 넣습니다.</li>
+</ol>
+
+<h3>한계</h3>
+<ul>
+<li>쇼핑몰에 들어온 클레임은 플토가 주문을 동기화한 뒤에야 알 수 있습니다. 그 뒤로는 3분마다 확인하는 것을 기준으로 잡았습니다.</li>
+<li>플토 탭이 하나도 열려 있지 않으면 알릴 수 없습니다.</li>
+<li>1단계에서는 플토가 ‘반품완료’로 표시한 건을 셀 수 없습니다. 상품이 돌아왔는지는 회수 기록이 있어야 압니다.</li>
+</ul>
+
+<h2>정해 주실 것</h2>
+<ol>
+<li><strong>주문재확인도 숫자에 넣을까요?</strong> 오래 남아 있는 건이 많으면 숫자가 줄지 않아 새 클레임이 묻힙니다. 숫자에서는 빼고 목록 아래에 따로 두는 것을 추천합니다.</li>
+<li><strong>모든 직원에게 알릴까요?</strong> 버튼은 모두에게 보이고, 떠오르는 알림은 각자 끌 수 있게 하는 것을 추천합니다.</li>
+</ol>
+</div>
+<footer></footer>
+
+<script>
+const SCREENS={"신규주문":[["무선 키보드 블랙","쿠팡",1,"신규주문"],["저소음 마우스","스마트스토어",2,"신규주문"],["실리콘 키스킨","지마켓",1,"신규주문"]],
+"출고관리":[["USB 허브 4포트","11번가",1,"운송장출력"],["노트북 거치대","옥션",1,"운송장출력","stop"],["노트북 파우치","옥션",1,"운송장출력","same"],["충전 케이블 2m","스마트스토어",3,"출고대기"]],
+"배송관리":[["블루투스 스피커","토스 쇼핑",1,"배송중"],["모니터 받침대","쿠팡",1,"배송완료"]]}
+const LATE={g:"오래 멈춤",t:"저소음 마우스",s:"반품요청 · 쿠팡 · 9일째",urgent:true}
+const OLD=[{g:"처리할 클레임",t:"실리콘 키스킨",s:"교환요청 · 스마트스토어 · 1일째"},{g:"처리할 클레임",t:"충전 케이블 2m",s:"반품요청 · 지마켓 · 2일째"}]
+const NEW={g:"새로 들어옴",t:"USB 허브 4포트",s:"반품요청 · 11번가 · 방금",fresh:true}
+const STOP={g:"출고 멈춤",t:"노트북 거치대",s:"취소요청 · 옥션 · 송장 출력한 주문",urgent:true,fresh:true}
+const CASES={none:[],some:OLD,new:[NEW,...OLD],stop:[STOP,LATE,...OLD]}
+let state,screen="신규주문",open=false,seen=false,toast=false,timer
+const $=id=>document.getElementById(id)
+function choose(next){
+  state=next;open=false;seen=false;toast=next==="new"||next==="stop"
+  if(next==="stop")screen="출고관리"
+  clearTimeout(timer)
+  if(next==="new")timer=setTimeout(()=>{toast=false;draw()},8000)
+  draw()
+}
+function draw(){
+  const list=CASES[state],urgent=list.some(c=>c.urgent),fresh=seen?0:list.filter(c=>c.fresh).length
+  document.querySelectorAll("[data-case]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.case===state))
+  $("tabs").innerHTML=Object.keys(SCREENS).map(s=>`<button class="tab" data-screen="${s}" aria-pressed="${s===screen}">${s}</button>`).join("")
+  const b=$("claim")
+  b.className="claim"+(list.length?" has":"");b.setAttribute("aria-expanded",open)
+  b.innerHTML="클레임"+(list.length?`<span class="num ${urgent?"danger":""}">${list.length}</span>`:"")+(fresh?`<span class="new">새 ${fresh}건</span>`:"")
+  $("title").textContent=screen
+  $("rows").innerHTML=SCREENS[screen].map(([p,s,n,st,flag])=>{
+    const f=state==="stop"?flag:""
+    return `<tr class="${f==="stop"?"stop":""}"><td>${p}</td><td>${s}</td><td>${n}</td><td>${f==="stop"?'<span class="mark">취소요청 · 출고하지 마세요</span>':f==="same"?st+' <span class="mark warn">같은 묶음에 취소요청</span>':st}</td></tr>`}).join("")
+  $("pop").hidden=!open
+  let g=""
+  $("pop").innerHTML=(list.length?list.map(c=>{const h=c.g!==g?`<h4>${g=c.g}</h4>`:"";return h+`<button class="item"><strong>${c.t}</strong><span>${c.s}</span></button>`}).join(""):`<h4>처리할 클레임이 없습니다</h4>`)+`<button class="all">클레임주문 관리 열기</button>`
+  $("toast").hidden=!toast||open
+  $("toast").className="toast"+(state==="stop"?" danger":"")
+  $("toast").innerHTML=state==="stop"
+    ?`<strong>출고 전에 멈춰 주세요</strong>송장을 출력한 ‘노트북 거치대’에 취소요청이 들어왔습니다.<div class="acts"><button data-open>주문 보기</button><button data-close>확인</button></div>`
+    :`<strong>새 반품요청 1건</strong>USB 허브 4포트 · 11번가<div class="acts"><button data-open>보기</button><button data-close>닫기</button></div>`
+}
+document.addEventListener("click",e=>{
+  const on=s=>e.target.closest(s)
+  if(on("[data-case]"))return choose(on("[data-case]").dataset.case)
+  if(on("[data-screen]")){screen=on("[data-screen]").dataset.screen;open=false}
+  else if(on("[data-open]")){open=true;seen=true;toast=false}
+  else if(on("[data-close]"))toast=false
+  else if(on("#claim")){open=!open;if(open){seen=true;if(state!=="stop")toast=false}}
+  else if(open&&!on("#pop"))open=false
+  else return
+  draw()
+})
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&open){open=false;draw()}})
+choose("some")
+</script>
+</body>
+</html>

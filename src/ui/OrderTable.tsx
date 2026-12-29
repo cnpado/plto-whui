@@ -9,7 +9,7 @@ import { Fragment, memo, useLayoutEffect, useEffect, useMemo, useRef, useState, 
 import { bodyColumns, columnOrigin, contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
-import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
+import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "@/components/icons"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
 import { trackDrag } from "@/lib/drag-label"
@@ -36,6 +36,8 @@ import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { rowActions, ProductMemo } from "./RowActions"
+import { StopBadge, useClaimStops } from "./ClaimStop"
+import { stopMark, type StopMark } from "@/lib/claims"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
@@ -43,6 +45,7 @@ import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
+import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
@@ -231,7 +234,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       {isMemo ? (
         <Button variant="ghost" size="icon-xs" aria-pressed={ctx.memoSort}
           aria-label={(ctx.grid.isOrderList ? "주문 메모" : "상품 메모") + (ctx.memoSort ? " 정렬 해제" : " 정렬")}
-          title={ctx.memoSort ? "메모 정렬 중 · 중요 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨간 핀 중요(고정), 주황 @ 나에게 확인 요청, 주황 메모지 진행 중, 회색 메모지 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
+          title={ctx.memoSort ? "메모 정렬 중 · 고정 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨간 핀 진행 중(고정), 빨간 @ 나에게 확인 요청, 주황 메모지 미완료, 회색 메모지 완료\n눌러서 고정 > 메모 있음 > 없음 순으로 정렬"}
           className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-foreground")}
           onKeyDown={e => e.stopPropagation()} onClick={() => ctx.setMemoSort(!ctx.memoSort)}>
           <StickyNote className="size-4" />
@@ -486,6 +489,8 @@ interface OrderRowProps {
   current: boolean
   active: boolean
   target: boolean
+  /** 조회한 뒤 취소요청이 들어온 주문(self)이나 같은 묶음의 주문(mate) */
+  stop: StopMark | undefined
   focusCol: string | null
   editing: boolean
   product: boolean
@@ -503,7 +508,7 @@ interface OrderRowProps {
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
   api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
-  branch, closed, selected, current, active, target, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
+  branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
   return (
@@ -524,6 +529,8 @@ const OrderRow = memo(function OrderRow({
             : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]")
           : current
           ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_CURRENT)
+          : stop
+          ? "[--row-bg:var(--color-danger-bg)] [--cell-hover:var(--color-danger-bg-hover)] data-hover:[--row-bg:var(--color-danger-bg-hover)]"
           : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_HOVER,
               striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
       )}
@@ -634,7 +641,9 @@ const OrderRow = memo(function OrderRow({
                 onCommit={(value, mv) => api.current.commitEdit(erpRow, erp.key, value, mv)}
                 onCancel={() => api.current.cancelEdit()}
               >
-                {inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
+                {stop && erp.key === "ord_status" ? (
+                  <StopBadge mark={stop} status={String(erpRow.entity.ord_status ?? "")} />
+                ) : inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
                   <RelatedPopover grid={grid} row={erpRow} kind="order">
                     {highlight(relatedNumber(erpRow.entity, "order"), match)}
                   </RelatedPopover>
@@ -774,8 +783,11 @@ export function OrderTable({
   detailCollapsed = false,
   onOpenDetail,
   search = null,
+  tools,
 }: {
   grid: ErpGrid
+  /** 표 도구 줄 오른쪽에 더할 이 화면만의 버튼 */
+  tools?: ReactNode
   /** 이 화면의 ERP 검색바. 있으면 열 머리 필터를 단다. */
   search?: ErpSearch | null
   onShowOriginal?: () => void
@@ -841,6 +853,7 @@ export function OrderTable({
     [snap.rows, productQuery, word, field, exact])
   const hasTree = !!products?.ids.length
   const [memoSort, setMemoSort] = useState(false)
+  const stops = useClaimStops()
   // 메모 서버는 15초마다 같은 내용도 새 객체로 준다. 정렬을 켰을 때만 줄 순서를 다시 계산한다.
   const allFlags = useMemoFlags()
   const memoFlags = memoSort ? allFlags : null
@@ -896,8 +909,14 @@ export function OrderTable({
   const someSelected = !contextOnly && !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
-  const sourceColumns = useMemo(() => grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns,
-    [grid.isOrderList, snap.columns])
+  // 상세 버튼뿐인 열은 숨긴다(두 번 누르기·Enter·우클릭으로 연다). 결과가 비면 앞의 판단을 지킨다.
+  const detailColumns = useRef<string[]>([])
+  const sourceColumns = useMemo(() => {
+    if (grid.isOrderList) return snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key))
+    if (snap.rows.length) detailColumns.current = snap.columns
+      .filter(c => snap.rows.every(r => grid.opensDetailOnly(r, c.key))).map(c => c.key)
+    return snap.columns.filter(c => !detailColumns.current.includes(c.key))
+  }, [grid, snap.columns, snap.rows])
   const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null, snap.rows)
   const shownColumns = layout.columns
   const colSig = shownColumns
@@ -1420,7 +1439,7 @@ export function OrderTable({
         return
       }
       if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
-        const action = grid.templateButton(row, "widget", "수정") ?? grid.templateButton(row, "widget", "상세")
+        const action = grid.templateButton(row, "widget", "수정") ?? grid.detailButton(row)
         if (action && !action.disabled) {
           if (product) watchDetailOpen(grid, row, true)
           return action.click(new MouseEvent("click"))
@@ -1458,7 +1477,8 @@ export function OrderTable({
     if (!r || !col) return
     const keys = grid.isOrderList && COLUMN_EDITS[col.key]
     const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
-    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : cleanText(grid.plainValue(r, col)).trim())
+    const mobile = col.key === "order_tel" ? fallbackPhone(r.entity.order_tel, r.entity.order_htel) : null
+    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : mobile ?? cleanText(grid.plainValue(r, col)).trim())
     void navigator.clipboard?.writeText(text)
   }
 
@@ -1600,6 +1620,7 @@ export function OrderTable({
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
+        tools={tools}
         grid={grid}
         snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
         onShowOriginal={onShowOriginal}
@@ -1703,7 +1724,7 @@ export function OrderTable({
                   branch={branch} closed={!!branch && collapsedGroups.has(branch.id)}
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
-                  target={erpRow.uid === revealOrder?.uid} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
+                  target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
                   editing={inlineEditing && focus?.uid === erpRow.uid}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
                   product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Select as SelectPrimitive } from "radix-ui"
-import { CheckIcon, ChevronDownIcon } from "lucide-react"
+import { Check, ChevronDown } from "@/components/icons"
 
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
@@ -47,7 +47,7 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
@@ -63,7 +63,7 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         position={position}
         sideOffset={4}
         className={cn(
-          "relative z-(--z-popover) max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
+          "relative z-(--z-popover) enter-pop origin-(--radix-select-content-transform-origin) max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
           position === "popper" && "w-full min-w-(--radix-select-trigger-width)",
           className,
         )}
@@ -87,7 +87,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
     >
       <span className="absolute right-2 flex size-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          <Check className="size-4" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight } from "@/components/icons"
 import { cn } from "@/lib/utils"
 
 /** 주문·상품 저장 창에서 검토할 목록만 스크롤하고 설명과 확인 동작은 남겨 둔다. */

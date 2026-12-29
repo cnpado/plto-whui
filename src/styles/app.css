@@ -43,7 +43,7 @@
 /*
  * 디자인 토큰. 규칙은 docs/design-tokens.md.
  *
- * - 색은 Figma 변수(Tailwind zinc·blue… hex)를 바탕으로 역할 이름을 붙인다. 화면 코드는 역할 이름만 쓴다
+ * - 색은 Figma 변수(Tailwind zinc·emerald… hex)를 바탕으로 역할 이름을 붙인다. 화면 코드는 역할 이름만 쓴다
  *   (bg-primary, text-muted-foreground, bg-warning-bg …). zinc-500 같은 팔레트 이름은 쓰지 않는다(npm run lint:tokens).
  * - Shadow DOM 안에서 쓰므로 변수는 :host에 둔다.
  */
@@ -102,8 +102,8 @@
   --primary-foreground: #ffffff;
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
-  --ring: #3b82f6; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
-  --ring-soft: rgb(59 130 246 / 0.3); /* 포커스 바깥 테두리. 버튼·입력칸·체크박스가 같이 쓴다 */
+  --ring: #52525b; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
+  --ring-soft: rgb(24 24 27 / 0.2); /* 포커스 바깥 테두리. 버튼·입력칸·체크박스가 같이 쓴다 */
   --destructive: #dc2626; /* red-600 */
   --destructive-hover: rgb(220 38 38 / 0.9);
   --destructive-soft: rgb(220 38 38 / 0.2); /* 오류 칸의 포커스 바깥 테두리 */
@@ -129,15 +129,15 @@
   --warning-bg-hover: #fef3c7;
   --warning-fill: #fef3c7;
   --warning-line: #fde68a;
-  /* 메모 표시: 고정(중요)은 danger, 진행 중·태그는 주황, 완료·확인은 회색(subtle-foreground) */
+  /* 메모 표시: 고정·태그는 danger, 미완료는 주황, 완료·확인은 회색(subtle-foreground) */
   --memo-open: #f97316; /* orange-500: 점 */
   --memo-open-fg: #c2410c; /* orange-700: 글자 */
   --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
-  --info: #3b82f6;
-  --info-fg: #1d4ed8;
-  --info-bg: #eff6ff;
-  --info-fill: #dbeafe;
-  --info-line: #bfdbfe;
+  --info: #3f3f46;
+  --info-fg: #27272a;
+  --info-bg: #f4f4f5;
+  --info-fill: #d4d4d8;
+  --info-line: #d4d4d8;
   --violet: #8b5cf6;
   --violet-fg: #6d28d9;
   --violet-bg: #f5f3ff;
@@ -149,8 +149,8 @@
   --neutral-fill: #e4e4e7;
 
   /* 법인 색(쇼핑몰 계정 별칭 #법인). 상태·의미 색조(success·danger·warning·info·violet·neutral)에 쓰지 않는 색만 쓴다. */
-  --corp-1-fill: #cffafe; /* cyan */
-  --corp-1-fg: #0e7490;
+  --corp-1-fill: #ccfbf1; /* teal */
+  --corp-1-fg: #0f766e;
   --corp-2-fill: #fce7f3; /* pink */
   --corp-2-fg: #be185d;
   --corp-3-fill: #ecfccb; /* lime */
@@ -175,6 +175,11 @@
   --sidebar-panel-active: #18181b;
   --sidebar-border: #3f3f46; /* zinc-700 */
   --sidebar-muted-foreground: #71717a;
+
+  /* 움직임. 나타날 때만 쓴다 */
+  --motion-fast: 120ms; /* 층 2: 메뉴·팝오버·도움말 */
+  --motion-base: 160ms; /* 층 3: 창·드로어·시트·알림 */
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* 겹침 순서. 새 화면 안에서 떠 있는 것만. 한 컴포넌트 안의 순서는 z-10~50을 그대로 쓴다. docs/design-tokens.md 「겹침 순서」 */
   --z-sheet: 60;
@@ -322,6 +327,7 @@
 @layer components {
   /* 메모 위의 보조 버튼은 바탕을 비추고 호버 시 카드 색을 한 단계 진하게 한다. */
   .memo-pinned [data-slot="button"] { --field: transparent; --field-hover: var(--danger-bg-hover); --accent: var(--danger-bg-hover); }
+  .memo-pinned [data-slot="toggle-group"] { --field: var(--danger-bg-hover); }
   .face-panel { --background: var(--panel); --muted: var(--panel-field); --accent: var(--panel-field); --field: var(--panel-field); --field-hover: var(--panel-field-hover); }
   .face-card { --background: var(--card); --muted: var(--secondary); --accent: var(--secondary); --field: var(--secondary); --field-hover: var(--border); }
   /* 선택한 면. 면이 바뀌면 그 위의 글자·아이콘·버튼 호버도 함께 바뀌어야 탁해지지 않는다. 회색 면(face-panel) 안에서도 이기도록 뒤에 둔다. */
@@ -360,6 +366,14 @@
   }
 }
 
+/* 어두운 레일·☰ 메뉴에서는 포커스 테두리를 밝게 둔다. */
+.on-dark {
+  --ring: #f4f4f5;
+  --ring-soft: rgb(255 255 255 / 0.3);
+  --color-ring: var(--ring);
+  --color-ring-soft: var(--ring-soft);
+}
+
 /* 마우스로 확인창을 열어도 Enter로 실행할 대상을 표시한다. */
 [data-confirm-focus]:focus {
   outline: 1px solid var(--ring);
@@ -377,10 +391,51 @@
   letter-spacing: -.025em;
   font-size: 11px;
 }
-@keyframes memo-mention-pulse {
-  0%, 55%, 100% { opacity: 1; }
-  78% { opacity: .48; }
+
+/*
+ * 나타나는 효과. 규칙은 docs/design-tokens.md 「움직임」.
+ * 자리를 잡는 translate·scale 속성과 겹치지 않게 transform으로만 움직이고, 끝난 뒤에는 아무 값도 남기지 않는다.
+ * 닫을 때는 효과 없이 바로 사라진다. Windows에서 애니메이션을 끄면 나타날 때도 바로 보인다.
+ */
+@keyframes enter-fade { from { opacity: 0; } }
+@keyframes enter-pop { from { opacity: 0; transform: scale(0.98); } }
+@keyframes enter-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes enter-down { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes enter-left { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes enter-right { from { opacity: 0; transform: translateX(8px); } }
+@utility enter-fade {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-fade var(--motion-fast) var(--motion-ease);
+  }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .memo-mention-count { animation: memo-mention-pulse 1.6s ease-in-out infinite; }
+@utility enter-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-pop var(--motion-fast) var(--motion-ease);
+  }
+}
+@utility enter-up {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-up var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-down {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-down var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-left {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-left var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-right {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-right var(--motion-base) var(--motion-ease);
+  }
+}
+@utility enter-dialog {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: enter-up var(--motion-base) var(--motion-ease);
+    &::backdrop { animation: enter-fade var(--motion-base) var(--motion-ease); }
+  }
 }

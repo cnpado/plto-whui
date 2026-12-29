@@ -8,17 +8,19 @@ export type MemoLauncher = {
   /** 메모를 쓸 수 있는 계정인지(아니면 버튼을 숨긴다) */
   available: boolean
   open: boolean
-  /** 나에게 확인 요청된 메모 수 */
+  /** 꼭 봐야 하는 메모 수(lib/memo-work.ts) */
   count: number
-  /** 완료되지 않은 일반 메모 또는 주문 연결 대기 */
-  attention: boolean
-  /** 완료되지 않은 중요(고정) 메모가 있는지 */
-  pinned: boolean
+  /** 메모를 연 뒤 새로 들어온 꼭 봐야 하는 메모가 있는지 */
+  fresh: boolean
+  /** 말풍선으로 알릴 태그 수와, 말풍선을 닫는 함수 */
+  tagged: number
+  dismiss: () => void
   /** 서버 연결 문제 */
   alert: boolean
 }
 
-let state: MemoLauncher = { available: false, open: false, count: 0, attention:false, pinned: false, alert: false }
+export const EMPTY_LAUNCHER: MemoLauncher = { available: false, open: false, count: 0, fresh: false, tagged: 0, dismiss: () => {}, alert: false }
+let state = EMPTY_LAUNCHER
 const listeners = new Set<() => void>()
 
 export function setMemoLauncher(next: Partial<MemoLauncher>) {

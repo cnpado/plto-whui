@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { PanelRightClose } from "lucide-react"
+import { PanelRightClose } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { tabFocus } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"

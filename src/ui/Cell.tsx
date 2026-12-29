@@ -1,8 +1,10 @@
 import {PhoneLink} from "./ContactActions"
+import { FallbackPhone } from "./FallbackPhone"
+import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellLink } from "@/components/ui/cell-button"
 import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
-import { ExternalLink } from "lucide-react"
+import { ExternalLink } from "@/components/icons"
 
 import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { orderTone } from "@/bridge/order-status"
@@ -234,6 +236,10 @@ function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedCon
 
 export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn; badgeImgOn: boolean }) {
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "order_tel") {
+    const mobile = fallbackPhone(row.entity.order_tel, row.entity.order_htel)
+    if (mobile) return <FallbackPhone value={mobile}>{highlight(mobile,match)}</FallbackPhone>
+  }
   if (/^(order|to)_(htel|tel)$/.test(col.key)) {
     const value=cleanText(grid.plainValue(row,col)).trim()
     if(value && !tpl) return <PhoneLink value={value}>{highlight(value,match)}</PhoneLink>
@@ -242,6 +248,9 @@ export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: Reg
       if(text && /^[+() 0-9-]+$/.test(text)) return <PhoneLink value={text}>{highlight(text,match)}</PhoneLink>
     }
   }
+  // 입/출고 내역은 대부분이 0이라, 움직인 수량이 눈에 띄게 0을 흐리게 둔다.
+  if (/^(in|out|notsale_type)_cnt$/.test(col.key) && String(row.entity[col.key]) === "0")
+    return <span className="text-subtle-foreground">0</span>
   if (col.key === "ord_status" && !tpl && row.entity.ord_status)
     return <OrderStatus status={String(row.entity.ord_status)}/>
   if (!grid.isOrderList && /^(state_name|stock_status|set_status)$/.test(col.key)) {

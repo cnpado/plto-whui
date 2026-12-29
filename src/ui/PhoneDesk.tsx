@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from "react"
-import {ChevronDown,ChevronUp,Phone,X} from "lucide-react"
+import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "@/components/icons"
 import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Checkbox} from "@/components/ui/checkbox"
 import {ListButton} from "@/components/ui/list-button"
+import {Notice} from "@/components/ui/notice"
 import {canDismiss,checkAccount,connectOrder,lookup,recentHistory,recentNotes,type Incoming} from "@/bridge/consultation"
 import {request,saveMessage,type Feed,type Order,type Session} from "@/bridge/team-memos"
 import {loadErpMemos} from "@/bridge/erp-grid"
@@ -79,23 +80,15 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
   }
   const close=()=>{select(undefined);dirty.current=false;warn("");setHistory(false)}
   return <>
-    <div className="fixed bottom-4 right-4 z-(--z-toast) grid gap-2 text-body text-foreground" aria-live="polite">
-      {warning && <Button variant="outline" onClick={()=>warn("")}>{warning}<X/></Button>}
-      {visible.map(c=>{
-        const dismiss=()=>hide(prev=>({...prev,[c.slot]:c.id}))
-        return <section key={c.id} className="w-80 rounded-lg bg-background p-4 shadow-elev-3">
-          <div className="flex items-center justify-between gap-2">
-            <strong>{c.kind==="ring"?"전화 수신 중":"통화 중인가요?"}</strong>
-            <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={dismiss}><X/></Button>
-          </div>
-          <p>{number(c.phone)} · {c.name}</p>
-          {c.kind==="call" && <div className="mt-3 flex gap-2">
-            <Button size="sm" disabled={claiming} onClick={()=>void enter(c)}>제가 통화 중</Button>
-            <Button size="sm" variant="outline" onClick={dismiss}>다른 직원이 통화 중</Button>
-          </div>}
-        </section>
-      })}
-    </div>
+    {warning && <Notice icon={TriangleAlert} tone="warning" title={warning} onClose={()=>warn("")}/>}
+    {visible.map(c=>{
+      const dismiss=()=>hide(prev=>({...prev,[c.slot]:c.id}))
+      return <Notice key={c.id} icon={Phone} title={c.kind==="ring"?"전화 수신 중":"통화 중인가요?"} onClose={dismiss} closeLabel="전화 알림 닫기"
+        actions={c.kind==="call" && <>
+          <Button size="sm" disabled={claiming} onClick={()=>void enter(c)}>제가 통화 중</Button>
+          <Button size="sm" variant="outline" onClick={dismiss}>다른 직원이 통화 중</Button>
+        </>}><span className="tabular-nums">{number(c.phone)}</span> · {c.name}</Notice>
+    })}
     {(active || history) && <MemoSheet aria-label="전화 상담" data-whui-area="전화 상담" onKeyDown={e=>e.stopPropagation()}
       className="z-(--z-sheet)">
       {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}

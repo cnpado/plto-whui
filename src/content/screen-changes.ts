@@ -3,6 +3,9 @@ const hiddenGrid = '[data-whui-grid="hidden"] > .ui-grid'
 // ui-grid 컨트롤러가 생긴 다음 갱신에서 열이 준비되는 경우도 첫 조회 전에 잡는다.
 const structure = '[ui-view], left-content, .ui-grid, .ui-grid-header-cell, .a-sidebar-ul'
 const tables = 'table, .modal'
+// 마우스를 올리면 뜨는 플토 도움말. 화면 구성과 무관한데, 옵션 표 위를 지나갈 때마다 붙고 떨어져 매번 전체 검사를 일으켰다.
+const hint = '.tooltip, .popover'
+const isHint = (node: Node) => node instanceof Element && node.matches(hint)
 
 export function screenChanges(records: MutationRecord[]) {
   let relevant = false
@@ -10,7 +13,9 @@ export function screenChanges(records: MutationRecord[]) {
   let syncTables = false
   for (const record of records) {
     const target = record.target
-    if (!(target instanceof Element) || target.closest(hiddenGrid)) continue
+    if (!(target instanceof Element) || target.closest(hiddenGrid) || target.closest(hint)) continue
+    const nodes = [...record.addedNodes, ...record.removedNodes]
+    if (nodes.length && nodes.every(isHint)) continue
     relevant = true
     // 이미 열었던 업무 탭은 새 노드 없이 ng-hide만 바뀐다.
     if (record.attributeName === "ui-view" ||

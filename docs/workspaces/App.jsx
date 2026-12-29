@@ -1,5 +1,5 @@
 import {useState,useEffect,useRef} from "react"
-import {ShoppingBasket,MessageCircleQuestionMark,Warehouse,Package2,ChartPie,Wallet,Database,Logs,Settings,CreditCard,LayoutGrid,X,Search,BookOpen,ChevronDown,Check,ArrowRight} from "lucide-react"
+import {ShoppingBasket,MessageCircleQuestionMark,Warehouse,Package2,ChartPie,Wallet,Database,Logs,Settings,CreditCard,LayoutGrid,X,Search,BookOpen,ChevronDown,Check,ArrowRight} from "../../src/components/icons"
 import {pages,sections,pattern} from "./catalog"
 import {Workspace} from "./Workspace"
 

@@ -152,6 +152,18 @@ const narrowedLists = new WeakSet<object>()
 // 머리말과 표가 같은 ERP 검색바에 각각 붙으므로 검색바별로 한 번만 적용한다.
 const initializedPeriods = new WeakSet<object>()
 
+/** 원장(상품·재고·템플릿) 목록은 언제 등록했든 다 보여야 하므로 전체 기간으로 연다. 내역 목록은 1주. */
+/** 상태 버튼에 「전체」가 없는 화면. 값은 플토의 countSearch에 주면 조건이 풀리는 이름. */
+const RESET_STATE: Record<string, string> = { "main.stock_inventory_list": "all", "main.prod_set_list": "total" }
+
+const ALL_PERIOD_STATES = new Set([
+  "main.online_product_list",
+  "main.prod_product_list",
+  "main.prod_set_list",
+  "main.stock_inventory_list",
+  "main.setForm_template_list",
+])
+
 export const DATE_PRESETS: { key: string; label: string }[] = [
   { key: "TODAY", label: "오늘" },
   { key: "PREDAY", label: "어제" },
@@ -343,6 +355,15 @@ export class ErpSearch {
     this.listeners.forEach((l) => l())
   }
 
+  /** ERP 조회 건수. 사용자 관리처럼 표에는 줄이 있는데 0을 주는 화면은 표의 건수를 쓴다. */
+  private totalCount(): unknown {
+    const total = this.iso.searchData?.totalCount
+    if (total == null || Number(total) !== 0) return total
+    const el = this.view.querySelector("pa-ui-grid > .ui-grid")
+    const options = el && (window as Any).angular?.element(el).controller("uiGrid")?.grid?.options
+    return options?.data?.length ? Math.max(Number(options.totalItems) || 0, options.data.length) : total
+  }
+
   /** 보이는 값이 바뀌었는지만 본다. */
   private key(): string {
     const f = this.iso.searchForm ?? {}
@@ -356,7 +377,7 @@ export class ErpSearch {
       f.selectDate,
       this.iso.searchData?.search_date_type?.length,
       this.iso.searchData?.search_key_items?.length,
-      this.iso.searchData?.totalCount,
+      this.totalCount(),
       ...Array.from(this.view.querySelectorAll(`${MIRROR_ROOTS}, .a-content-nav-tabs > li`)).map(
         (b) => text(b) + (b.matches(".active, .disabled, [disabled]") ? "*" : "") + b.querySelectorAll(".active, .disabled, [disabled]").length,
       ),
@@ -392,7 +413,7 @@ export class ErpSearch {
     const str = (v: unknown) => (v == null ? "" : String(v))
     const opts = (list: Any): Option[] =>
       Array.isArray(list) ? list.map((o: Any) => ({ label: str(o.label), value: str(o.value) })) : []
-    const total = Number(d.totalCount)
+    const total = Number(this.totalCount())
     const states = this.readStates()
     const tabs = this.readTabs()
     // SKU상품 관리에서만 분류와 상태는 같은 countSearch를 사용하며 '전체'가 양쪽에 있다.
@@ -431,8 +452,23 @@ export class ErpSearch {
     this.apply(() => Object.assign(this.iso.searchForm, patch))
   }
 
+  /** 지금 조건으로 1페이지부터 조회한다. */
   search() {
-    this.apply(() => this.iso.searchDo())
+    this.query(true)
+  }
+
+  /** 보던 페이지를 그대로 두고 다시 조회한다. afterSave: 방금 저장한 값이 조회에 반영되도록 ERP의 대기를 남긴다. */
+  reload(afterSave = false) {
+    this.query(false, !afterSave)
+  }
+
+  private query(firstPage: boolean, noDelay = true) {
+    this.apply(() => {
+      // ERP는 요청 전에 0.8초를 기다리고 보던 페이지도 유지한다. 상품 화면에서는 ERP의 초기화처럼 두 인자(1페이지로, 대기 없이)를 넘긴다.
+      // 다른 화면의 searchDo는 인자의 뜻이 다를 수 있어 그대로 부른다.
+      if (this.isOnlineProductList) this.iso.searchDo(firstPage, noDelay)
+      else this.iso.searchDo()
+    })
   }
 
   /** 메모 등에서 지정한 검색 항목과 기간을 보존한다. */
@@ -456,7 +492,7 @@ export class ErpSearch {
 
   private applySearchDefaults() {
     const form = this.iso.searchForm
-    const period = this.isOnlineProductList ? "ALL" : "WEEK"
+    const period = ALL_PERIOD_STATES.has(this.view.getAttribute("ui-view") ?? "") ? "ALL" : "WEEK"
     const items = this.iso.searchData?.search_key_items
     const all = this.isOnlineProductList && Array.isArray(items)
       ? items.find(item => String(item.label).trim() === "전체")
@@ -769,8 +805,25 @@ export class ErpSearch {
       })
   }
 
+  private allState?: HTMLButtonElement
+
+  /** 플토에 없는 「전체」를 상태 줄 맨 앞에 만든다. */
+  private withReset(states: StateTab[]): StateTab[] {
+    const reset = RESET_STATE[this.view.getAttribute("ui-view") ?? ""]
+    if (!reset || !states.length || states.some((s) => s.label.startsWith("전체"))) return states
+    if (!this.allState) {
+      this.allState = document.createElement("button")
+      this.allState.onclick = () => {
+        const grid = this.view.querySelector("[ui-grid]")
+        const scope = grid && (window as Any).angular?.element(grid).controller("uiGrid")?.grid?.appScope
+        if (typeof scope?.countSearch === "function") this.apply(() => scope.countSearch(reset))
+      }
+    }
+    return [{ label: "전체", count: "", active: !states.some((s) => s.active), el: this.allState }, ...states]
+  }
+
   private readStates(): StateTab[] {
-    return Array.from(this.view.querySelectorAll<HTMLElement>(STATE_SEL))
+    return this.withReset(Array.from(this.view.querySelectorAll<HTMLElement>(STATE_SEL))
       .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))
       .map((el) => {
         // .pui-order-desc: 이름 .mb-5 · 수 .pui-order-data / 전체 주문 조회: 이름 span · 수 나머지 글자 / 클레임: 이름 span · 수 p
@@ -779,7 +832,7 @@ export class ErpSearch {
         // 이름 칸에 수까지 들어 있는 화면(「전체 50」)은 끝의 수를 떼어 건수로 둔다.
         const m = !count ? label.match(/^(.*?)\s+([\d,]+)$/) : null
         return { label: m ? m[1] : label, count: m ? m[2] : count, active: el.classList.contains("active"), el }
-      })
+      }))
   }
 
   private readTabs(): StateTab[] {

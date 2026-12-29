@@ -1,0 +1,27 @@
+/*
+ * 쿠폰 방어용 가격 계산. 화면·ERP에 기대지 않는 계산만 둔다.
+ * 사용자가 쓰던 수식을 그대로 옮겼다(할인율 r).
+ *   옥션   =ROUNDUP(ROUND(판매가/(1-r),6),-1)
+ *   지마켓 =ROUNDDOWN(ROUND(판매가/(1-r),6),-1)
+ * 인하는 그 반대 계산이다. 끝수도 인상 때와 반대로 맞추므로, 10원 단위 가격은 인상했다가 같은 할인율로 인하하면 원래 값으로 돌아온다.
+ */
+export type PriceDirection = "raise" | "lower"
+/** 인상할 때 10원 아래 끝수를 다루는 방법 */
+export type PriceRounding = "up" | "down"
+
+/** 지마켓만 내림이다. 수식이 정해지지 않은 쇼핑몰은 할인가가 원래 값보다 낮아지지 않게 올림으로 둔다. */
+export const defaultRounding = (shopCode: string): PriceRounding => shopCode === "A006" ? "down" : "up"
+
+/** 할인율(%)을 0.01% 단위 정수로 읽는다. 0 초과 100 미만이 아니면 null. */
+export function parseRate(text: string): number | null {
+  const value = text.trim()
+  if (!/^\d{1,2}(?:\.\d{1,2})?$/.test(value)) return null
+  return Math.round(Number(value) * 100) || null
+}
+
+export function adjustPrice(price: number, rate: number, direction: PriceDirection, rounding: PriceRounding): number {
+  const left = 10000 - rate
+  const raw = direction === "raise" ? price * 10000 / left : price * left / 10000
+  const value = Math.round(raw * 1e6) / 1e6
+  return ((rounding === "up") === (direction === "raise") ? Math.ceil(value / 10) : Math.floor(value / 10)) * 10
+}

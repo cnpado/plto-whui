@@ -17,11 +17,12 @@ import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
+import { priceSelection, type PriceIO } from "./price-products"
 import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { ResultClock } from "./table-refresh"
-import { hasClass, htmlToText, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
+import { hasClass, htmlToText, labelOf, parseTemplate, textOf, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -589,7 +590,9 @@ export class ErpGrid {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""
         // 사용자가 폭을 바꾼 열은 width가 숫자다. '*' 같은 비율 폭이면 ui-grid가 계산한 drawnWidth를 쓴다.
-        const width = (typeof c.width === "number" ? c.width : Number(c.drawnWidth)) || Number(def.width) || 120
+        let width = (typeof c.width === "number" ? c.width : Number(c.drawnWidth)) || Number(def.width) || 120
+        // 입/출고 내역의 등록일은 플토 기본 폭(135)에서 시각이 잘린다. 사용자가 바꾼 폭은 그대로 둔다.
+        if (def.name === "wdate" && width === 135) width = 152
         const pinned = c.renderContainer === "left"
         return {
           nativeHidden: c.visible === false,
@@ -706,6 +709,24 @@ export class ErpGrid {
     if (!btn) return null
     const dis = btn.attrs["ng-disabled"]
     return { disabled: dis ? !!this.evaluate(dis, row) : false, click: (e) => this.run(btn.attrs["ng-click"], row, e) }
+  }
+
+  /** 상세를 여는 버튼. 화면에 따라 열 이름(widget·detail…)과 버튼 이름(상세·주문상세)이 다르다. */
+  detailButton(row: ErpRow) {
+    const keys = ["widget", ...Object.keys(row.entity._uiGridData?.uiGridColTemplates ?? {})]
+    for (const key of keys) {
+      const button = this.templateButton(row, key, "상세") ?? this.templateButton(row, key, "주문상세")
+      if (button) return button
+    }
+    return null
+  }
+
+  /** 이 칸에 상세를 여는 버튼 말고는 아무것도 없는지. */
+  opensDetailOnly(row: ErpRow, key: string): boolean {
+    const html = this.cellTemplate(row, key)
+    if (!html?.includes("상세")) return false
+    const nodes = parseTemplate(html)
+    return /^(주문)?상세$/.test(textOf(nodes).replace(/\s/g, "")) && !!this.detailButton(row)
   }
 
   /** ERP 템플릿 버튼의 ng-click 식을 그대로 실행한다(상세 열기, 메모, 매칭 등). */
@@ -994,25 +1015,61 @@ export class ErpGrid {
         await this.reloadAndWait()
         if (before === current().rows) throw new Error("새 상품 목록을 확인할 수 없습니다.")
       },
-      send: payload => new Promise<void>((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error("저장 응답이 없습니다. 반영 여부를 확인하세요.")), 30000)
-        this.apply(() => {
-          try {
-            const { ctx } = current()
-            const done = (status: string, response: Any) => {
-              window.clearTimeout(timer)
-              if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
-              else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
-            }
-            if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
-            else this.service("onlineProductModel").editBatch(payload, done)
-          } catch (error) {
-            window.clearTimeout(timer)
-            reject(error)
-          }
-        })
-      }),
+      send: payload => this.sendProduct(payload, () => current().ctx),
     })
+  }
+
+  private sendProduct(payload: Record<string, unknown>, context: () => ProductContext) {
+    return new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("저장 응답이 없습니다. 반영 여부를 확인하세요.")), 30000)
+      this.apply(() => {
+        try {
+          const ctx = context()
+          const done = (status: string, response: Any) => {
+            window.clearTimeout(timer)
+            if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
+            else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
+          }
+          if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
+          else this.service("onlineProductModel").editBatch(payload, done)
+        } catch (error) {
+          window.clearTimeout(timer)
+          reject(error)
+        }
+      })
+    })
+  }
+
+  /** 가격 일괄 조정 대상으로 고른 행. 접히거나 숨은 행도 선택돼 있으면 포함한다. */
+  priceSelection() {
+    return priceSelection(this.businessRows().filter(r => r.isSelected).map(r => r.entity))
+  }
+
+  /** 표의 탭·검색과 관계없이 쇼핑몰 상품을 조회하고 판매가를 저장하는 통로. */
+  priceIO(): PriceIO {
+    const context = () => this.stillAttached() ? this.productContext() : null
+    return {
+      context,
+      wait: () => new Promise(resolve => window.setTimeout(resolve, 430)),
+      list: async query => {
+        const model = this.service("onlineProductModel")
+        if (!context() || !String(model?.onlineProductList).includes("/app/product/online/list")) throw new Error("상품 조회를 지원하지 않는 화면입니다.")
+        let timer: number | undefined
+        try {
+          const response = await Promise.race([model.onlineProductList(query), new Promise((_, reject) => {
+            timer = window.setTimeout(() => reject(new Error()), 30000)
+          })]).catch(() => { throw new Error("상품 조회에 실패했습니다. 다시 시도해 주세요.") })
+          return response?.data
+        } finally {
+          window.clearTimeout(timer)
+        }
+      },
+      send: payload => this.sendProduct(payload, () => {
+        const ctx = context()
+        if (!ctx) throw new Error("현재 계정과 가격 수정 권한을 확인할 수 없습니다.")
+        return ctx
+      }),
+    }
   }
 
   // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------

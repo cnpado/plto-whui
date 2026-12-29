@@ -20,7 +20,7 @@ const buttonVariants = cva(
         outline: "bg-field text-foreground hover:bg-field-hover aria-expanded:bg-field-hover",
         secondary: "bg-secondary text-secondary-foreground hover:bg-field-hover",
         ghost: "text-foreground hover:bg-accent aria-expanded:bg-accent aria-pressed:bg-accent",
-        link: "text-info-fg underline-offset-4 hover:underline",
+        link: "text-info-fg underline underline-offset-4",
       },
       size: {
         default: "h-8 px-3 text-body has-[>svg]:px-3",

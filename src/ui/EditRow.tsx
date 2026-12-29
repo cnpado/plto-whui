@@ -1,6 +1,6 @@
 /* 주문 값 한 줄. 표의 수정과 같은 항목은 여기서도 고친다. 오른쪽 상세 패널과 관련 주문 창이 함께 쓴다. */
 import type { ReactNode } from "react"
-import { Lock, Pencil } from "lucide-react"
+import { Lock, Pencil } from "@/components/icons"
 
 import type { ErpRow } from "@/bridge/erp-grid"
 import { COLUMN_EDITS, EDIT_FIELDS, editBlockReason, type EditStore } from "@/bridge/order-edit"

@@ -3,7 +3,7 @@
  * Enter로 검색하고 ↓로 결과에 내려가 Enter로 고른다. 결과 자리의 높이는 상태가 바뀌어도 그대로 둔다.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { CircleAlert, Loader2, Search, X } from "lucide-react"
+import { CircleAlert, Loader2, Search, X } from "@/components/icons"
 
 import type { AddressPage, AddressSource } from "@/bridge/address-search"
 import { Button } from "@/components/ui/button"

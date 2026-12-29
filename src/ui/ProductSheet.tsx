@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
 import { Button } from "@/components/ui/button"
 import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
+import { findPriceProducts, loadPriceProducts, savePriceProducts, type PriceSelection } from "@/bridge/price-products"
 import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
 import { Memos } from "./DetailPanel"
@@ -25,7 +27,7 @@ function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (v
 }
 
 export function ProductSheet(props: Props) {
-  const { grid } = props
+  const { grid, search } = props
   const [log, setLog] = useState(false)
   const [panelRow, setPanelRow] = useState<ErpRow>()
   const scope = useSyncExternalStore(grid.subscribe, grid.productEditScope)
@@ -49,6 +51,7 @@ export function ProductSheet(props: Props) {
   const sheet = useRef<HTMLDivElement>(null)
   const review = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
+  const [adjust, setAdjust] = useState<PriceSelection | null>(null)
   const groups = productGroups(drafts)
   useSheetSave(sheet, review, !!ctx, open || saving)
 
@@ -98,10 +101,17 @@ export function ProductSheet(props: Props) {
     }
   }
 
+  // 가격 조정은 저장한 뒤 표를 다시 불러온다. 표에서 고치던 초안이 있으면 먼저 정리하게 한다.
+  const editing = byScope.size > 0 || saving
+  const priceTools = ctx && !ctx.sku && ctx.prices && <Button variant="outline" size="sm" disabled={editing}
+    title={editing ? "표에서 고친 내용을 먼저 저장하거나 되돌리세요." : "상품을 찾아 고르고 판매가를 할인율로 역산해 고칩니다."}
+    onClick={() => setAdjust(grid.priceSelection())}>가격 일괄 조정</Button>
+  const categories = adjust ? search?.categories() : null
+
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
     <div className="flex min-h-0 flex-1">
       <div className="min-w-0 flex-1">
-        <OrderTable key={scope} {...props} pendingEdits={!!byScope.size || saving} cellDraft={cellDraft} onActivate={(row, section) => {
+        <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={!!byScope.size || saving} cellDraft={cellDraft} onActivate={(row, section) => {
           if (section === "memo") setLog(false)
           if (section === "memo" || panelRow) setPanelRow(row)
         }}/>
@@ -122,6 +132,13 @@ export function ProductSheet(props: Props) {
       }}>모두 되돌리기</Button>
       <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
     </div>}
+    {adjust && <PriceAdjustDialog selection={adjust} categories={categories?.categories ?? []} category={categories?.picked ?? null}
+      load={picked => loadPriceProducts(grid.priceIO(), picked)}
+      find={query => findPriceProducts(grid.priceIO(), query)}
+      save={async (items, hooks) => {
+        try { return await savePriceProducts(grid.priceIO(), items, hooks) } finally { grid.reloadData() }
+      }}
+      onClose={() => setAdjust(null)}/>}
     {open && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}
       enabled={!!ctx} saving={saving} save={save} close={() => { if (!busy.current) setOpen(false) }}
       revert={id => {

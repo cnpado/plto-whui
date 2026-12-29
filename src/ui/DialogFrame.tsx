@@ -52,7 +52,7 @@ export function DialogFrame({ label, onClose, outside, className, children }: {
         if (event.key === "Escape" && !onClose) event.preventDefault()
       }}
       className={cn(
-        "visible pointer-events-auto fixed inset-0 m-auto max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-background p-0 text-table text-foreground shadow-elev-3 backdrop:bg-overlay",
+        "visible pointer-events-auto fixed inset-0 m-auto max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-background p-0 text-table text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay",
         className,
       )}
     >

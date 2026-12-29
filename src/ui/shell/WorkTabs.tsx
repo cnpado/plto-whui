@@ -1,8 +1,10 @@
 import { ListButton } from "@/components/ui/list-button"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff, Import, Plus } from "lucide-react"
-import { MemoDot } from "../MemoImportant"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, Import, Plus } from "@/components/icons"
+import { MemoTabButton } from "../MemoTabButton"
 import { SellerCenter } from "../SellerCenter"
+import { ClaimCenter } from "./ClaimCenter"
+import { PinButton } from "./PinButton"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { orderNavigation } from "@/bridge/order-navigation"
@@ -15,7 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { cn } from "@/lib/utils"
-import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, type Preferences } from "./work-tabs"
+import { tabCountLabel, moveTab, openTabs, returnTab, parseTabs, staleTabs, type Preferences } from "./work-tabs"
 
 function read(key: string | null) {
   try { return parseTabs(key && localStorage.getItem(key)) }
@@ -78,15 +80,6 @@ export function useTabs(key: string | null, state: string, close: () => void) {
 }
 
 type Tabs = ReturnType<typeof useTabs>
-export function PinButton({ tabs, id, label }: { tabs: Tabs; id: string; label: string }) {
-  const on = tabs.pins.includes(id)
-  return <Button variant="ghost" size="icon-sm" title={label + (on ? " 고정 해제" : " 업무 탭에 고정")} aria-pressed={on}
-    className="text-inherit hover:bg-current/10 aria-pressed:bg-transparent aria-pressed:hover:bg-current/10"
-    onClick={() => tabs.toggle(id)}>
-    <Pin className={cn("size-4", on && "fill-current")} />
-  </Button>
-}
-
 function WorkTab({ item, current, list, index, visit, move, hitTest, start, over }: {
   item: MenuItem
   current: boolean
@@ -146,8 +139,11 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
   )
 }
 
-export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string }) {
+const CLAIM_LIST = "main.order_shipment_claim_list"
+
+export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string; account: string | null }) {
   const [panel, show] = useState<"add" | "list" | null>(null)
+  const closePanel = useCallback(() => show(null), [])
   const [query, search] = useState("")
   const [drag, start] = useState("")
   const [target, over] = useState("")
@@ -194,8 +190,13 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
   useLayoutEffect(() => {
     const before = previousPins.current
     previousPins.current = tabs.pins
-    setIds(old => openTabs(old, before, tabs.pins, current))
     if (current) history.current = [current, ...history.current.filter(id => id !== current)]
+    setIds(old => {
+      const next = openTabs(old, before, tabs.pins, current)
+      const stale = staleTabs(next, history.current)
+      stale.forEach(tabs.markClosed)
+      return next.filter(id => !stale.includes(id))
+    })
   }, [current, tabs.pins])
   const regular = ids.filter(id => items.has(id) && !pins.includes(id))
   const fallback = !current && !!title
@@ -294,7 +295,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         {/* 고정은 우클릭으로. 마우스를 올릴 때마다 핀이 튀어나오던 것은 거슬려서 뺐다. */}
         <ContextMenuContent className="w-44">
           <ContextMenuItem className="text-table" onSelect={() => tabs.toggle(id)}>
-            <Pin className={cn("size-4", pinned && "fill-current")} />
+            <Star className={cn("size-4", pinned && "fill-current")} />
             {pinned ? "고정 해제" : "탭 고정"}
           </ContextMenuItem>
           {!fixed && <ContextMenuItem className="text-table" onSelect={() => dismiss([id])}>
@@ -324,7 +325,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
     {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
-    {panel && <div className="absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
+    {panel && <div className="enter-pop origin-top absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}
@@ -370,7 +371,11 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         <QuickActions onRun={() => show(null)} />
         <SellerCenter className={shortcutItem} onOpen={() => show(null)} />
       </div>
-      <MemoLauncherButton onOpen={() => show(null)} />
+      <div className="flex h-full">
+        {/* 클레임 화면을 볼 권한이 없으면 플토 메뉴에도 없으므로 조회하지 않는다. */}
+        {account && items.has(CLAIM_LIST) && <ClaimCenter account={account} onOpen={closePanel} onScreen={() => visit(items.get(CLAIM_LIST)!)} />}
+        <MemoLauncherButton onOpen={() => show(null)} />
+      </div>
     </div>
   </nav>
 }
@@ -420,19 +425,7 @@ function QuickActions({ onRun }: { onRun: () => void }) {
 
 /** 공동 메모 시트를 여닫는 버튼. 시트(TeamMemos)는 이 줄 바로 아래 오른쪽에 펼쳐진다. */
 function MemoLauncherButton({ onOpen }: { onOpen: () => void }) {
-  const memo = useMemoLauncher()
-  if (!memo.available) return null
-  return (
-    <Button variant="ghost" size="sm" aria-expanded={memo.open}
-      className="-mr-3 h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4" aria-label={["메모", memo.pinned && "중요 메모 있음", memo.count ? `확인 요청 ${memo.count}건` : memo.attention && "미완료 또는 연결 대기 있음"].filter(Boolean).join(", ")}
-      onClick={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }}>
-      <MessagesSquare className="size-4" />메모
-      {/* 알림 자리는 하나다. 태그가 있으면 점 대신 @를 같은 색(중요 메모가 있으면 빨강)으로 보인다. */}
-      {memo.count > 0 ? <AtSign role="img" aria-label={`나에게 확인 요청 ${memo.count}건`} strokeWidth={3}
-        className={cn("memo-mention-count size-4", memo.pinned ? "text-danger" : "text-memo-open")}><title>{`나에게 확인 요청 ${memo.count}건`}</title></AtSign>
-        : memo.pinned ? <MemoDot level="pinned" label="중요 메모 있음"/>
-        : memo.attention && <MemoDot level="open" label="미완료 일반 메모 또는 주문 연결 대기"/>}
-      {memo.alert && <WifiOff className="size-4 text-warning-fg" aria-label="메모 서버 연결 문제" />}
-    </Button>
-  )
+  const { available, dismiss, ...memo } = useMemoLauncher()
+  if (!available) return null
+  return <MemoTabButton {...memo} onDismiss={dismiss} onToggle={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }} />
 }

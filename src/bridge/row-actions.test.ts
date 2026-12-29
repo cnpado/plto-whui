@@ -32,3 +32,9 @@ test("상태를 바꾸는 작업", () => {
   assert.equal(changesStatus("상품동기화"), false)
   assert.equal(changesStatus("부분수정"), false)
 })
+
+test("재고·원장·작업 화면의 버튼은 선택 처리에 두고, 재고 일괄 수정은 선택 없이 엑셀에 둔다", () => {
+  for (const label of ["입고", "출고", "판매불가", "재고이동"]) assert.deepEqual(actionInfo(label), { kind: "stock", need: "required" })
+  for (const label of ["세트 삭제", "배송처복사", "매입처 삭제", "템플릿 복사", "작업 삭제", "매칭수정", "사유 수정"]) assert.equal(actionInfo(label)?.kind, "edit")
+  assert.deepEqual(actionInfo("재고 일괄 수정"), { kind: "file", need: "none" })
+})

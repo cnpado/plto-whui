@@ -2,6 +2,7 @@ import {createRoot} from "react-dom/client"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
+import {NoticeProvider} from "@/components/ui/notice"
 import {setMemoLauncher} from "@/ui/memo-launcher"
 import {MemoButton} from "@/components/ui/cell-button"
 import {MemoIcon} from "@/ui/MemoImportant"
@@ -29,7 +30,7 @@ function Cells() {
 }
 const table=mode==="table"
 setMemoLauncher({open:!table})
-createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><TeamMemos grid={grid}/></PortalContainerContext.Provider>)
+createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/></NoticeProvider></PortalContainerContext.Provider>)
 
 // 화면 내부 상태를 주입하지 않고 실제 버튼과 입력 이벤트로 원하는 경로를 연다.
 function until(get) {
@@ -60,7 +61,7 @@ async function input(selector,value) {
   el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 async function open() {
-  if(["table","general","signals","empty","loading","offline"].includes(mode))return
+  if(["table","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")
@@ -69,13 +70,15 @@ async function open() {
     if(mode!=="history")await click("010-0000-0000")
     return
   }
-  if(["new","mention","auto","private","tagged","legacy"].includes(mode)){
+  if(["new","mention","auto","private","tagged","legacy","pin","pin-notice"].includes(mode)){
     await click("새 메모")
     if(mode==="mention")await input("textarea","@")
     if(mode==="tagged")await input("textarea","@이유진 배송 일정을 확인해 주세요.")
+    if(mode.startsWith("pin")||mode==="legacy")await click("고정")
+    if(mode==="pin-notice")await click("공지")
     if(mode==="private"){
       await click("비공개")
-      await click("상단 고정")
+      await click("고정")
       await input("textarea","내일 오전에 입고 일정 다시 확인하기")
     }
     if(mode==="auto"){
@@ -91,7 +94,7 @@ async function open() {
     return
   }
   if(mode==="completed")await click("완료됨 1")
-  await click(mode==="completed"?"김가람":["pinned","complete-confirm"].includes(mode)?"출고 마감 안내":"출고 전에 재고")
+  await click(mode==="completed"?"김가람":["pinned","complete-confirm"].includes(mode)?"출고 마감 안내":["notice","notice-read"].includes(mode)?"연말 배송 안내":"출고 전에 재고")
   if(mode==="complete-confirm")await click("완료 처리")
   if(mode==="settings")await click("접수 설정")
   if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")

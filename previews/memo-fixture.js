@@ -24,6 +24,7 @@ const msg=(by,text,seq,at,to=[])=>({by,author:names[by],text,seq,at,to,seen:[]})
 const note=(id,name,text,age,other={})=>({id,name,phone,version:1,compare:true,auto:false,created:ago(age),updated:ago(age),messages:[msg("jin",text,1,ago(age))],...other})
 const linked={...stamp,uniq:"501",number:"DEMO-1000"}
 let notes=[
+  ...(mode.startsWith("notice")?[note("notice","연말 배송 안내","12월 31일은 택배 마감이 오후 1시로 당겨집니다.",50,{phone:"",compare:false,notice:{by:"jin",at:ago(50),author:names.jin,seen:mode.endsWith("-read")?["jin",me]:["jin"]}})]:[]),
   note("pin","출고 마감 안내","오늘 묶음 배송은 오후 3시까지 확인해 주세요.",60,{important:stamp,phone:"",compare:false}),
   note("detail","정다온","",8,{messages:[msg("jin","블랙 옵션으로 변경할 수 있을까요? @김하늘 확인 부탁드려요.",1,ago(25),[me]),msg(me,"출고 전에 재고를 확인해 보겠습니다.",2,ago(8))]}),
   note("general","한지우","세금계산서 발행일을 내일로 요청하셨습니다.",39),
@@ -64,7 +65,7 @@ export async function changeLog(log,change){
 export const connectTeamServer=async()=>{
   if(mode==="loading") return new Promise(()=>{})
   if(mode==="offline") throw Error("사내 서버에 연결하지 못했습니다. 연결 상태를 확인하세요.")
-  return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags,privateNotes:mode!=="legacy",importantActions:true,
+  return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags,privateNotes:mode!=="legacy",importantActions:true,notices:mode!=="legacy",
     consultation:true,consultationNotes:true,phoneAssigned:true,completionActions:true,messageActions:true,erpFlags:true}
 }
 export async function register(_session,_grid,n,o){
@@ -87,14 +88,16 @@ export async function request(_session,op,data={}){
   let n=notes.find(n=>n.id===data.id)
   if(op==="create"||op==="createPrivate"){
     if(op==="createPrivate")data.privateOwner=me
-    n=note(String(Date.now()),data.name,data.text,0,{...data,id:String(Date.now()),version:1,important:data.important?stamp:undefined,messages:[msg(me,data.text,1,Date.now())]})
+    n=note(String(Date.now()),data.name,data.text,0,{...data,id:String(Date.now()),version:1,important:data.important?stamp:undefined,notice:data.notice?{...stamp,seen:[me]}:undefined,messages:[msg(me,data.text,1,Date.now())]})
     notes.unshift(n)
   }
   if(!n)throw Error("가상 메모를 찾을 수 없습니다.")
-  if(op==="seen") n.messages.forEach(m=>m.seen.push(me))
+  if(["seen","reply","complete"].includes(op)){n.messages.forEach(m=>m.seen.push(me));if(n.notice&&!n.notice.seen.includes(me))n.notice.seen.push(me)}
   if(op==="reply") n.messages.push(msg(me,data.text,n.messages.length+1,Date.now()))
   if(op==="settings") Object.assign(n,{name:data.name,phone:data.phone,auto:data.auto,compare:data.compare})
-  if(op==="important") n.important=data.important?stamp:undefined
+  if(op==="important"){n.important=data.important?stamp:undefined;n.notice=undefined}
+  if(op==="notice"){n.notice=data.notice?{...stamp,at:Date.now(),seen:[me]}:undefined;n.important=undefined}
+  if(op==="complete"){n.important=undefined;n.notice=undefined}
   if(op==="complete"||op==="reopen") n.completed=op==="complete"?stamp:undefined
   if(op==="editMessage") Object.assign(n.messages.find(m=>m.seq===data.seq),{text:data.text,editedAt:Date.now()})
   if(op==="deleteMessage") {

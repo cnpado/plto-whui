@@ -1,13 +1,13 @@
 /*
  * 작업 메뉴들. 자리 나누기는 action-model.ts, 결과 선택 필요 여부는 bridge/row-actions.ts.
  * - SelectionActionsButton: 도구 줄의 선택 처리 입구. 늘 같은 자리, 선택 전에는 비활성.
- *   메뉴는 등록 → 상태 변경 → 발주 → 인쇄(묶음 제목으로 펼침) → 쇼핑몰 전송 ▸ → 주문(상품·문의) 편집 ▸ → 메시지 발송 ▸(하위 메뉴).
+ *   메뉴는 등록 → 입출고 → 상태 변경 → 발주 → 인쇄(묶음 제목으로 펼침) → 쇼핑몰 전송 ▸ → 주문(상품·문의) 편집 ▸ → 메시지 발송 ▸(하위 메뉴).
  *   쇼핑몰 전송은 상태를 바꾸는 것 → 그 밖의 전송 → 스케줄러 예약 순으로 나눈다.
  * - ActionMenuButton: 도구 줄 오른쪽 「메시지 ▾」「엑셀 ▾」「규칙 관리 ▾」.
  * - SelectionContextItems: 행 우클릭 메뉴의 같은 목록.
  */
 import type { ComponentType } from "react"
-import { ChevronDown, type LucideProps } from "lucide-react"
+import { ChevronDown, type IconProps } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -31,7 +31,7 @@ const hintOf = (i: ActionItem, count: number) => {
 const offOf = (i: ActionItem, count: number) => i.disabled || (i.info.need === "required" && !count)
 
 /** 펼침(묶음 제목) 결과 하위 메뉴 결 */
-const OPEN_KINDS = ["create", "advance", "purchase", "print"] as const
+const OPEN_KINDS = ["create", "stock", "advance", "purchase", "print"] as const
 const SUB_KINDS = ["send", "edit", "contact"] as const
 
 const subLabel = (k: SelectionKind, noun: string) => (k === "edit" ? editLabel(noun) : KIND_LABEL[k])
@@ -142,7 +142,7 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
 /** 도구 줄 오른쪽의 결별 메뉴(엑셀·관리·연락). */
 export function ActionMenuButton({ label, icon: I, items, count, align = "end" }: {
   label: string
-  icon?: ComponentType<LucideProps>
+  icon?: ComponentType<IconProps>
   items: ActionItem[]
   count: number
   align?: "start" | "end"
@@ -165,7 +165,7 @@ export function ActionMenuButton({ label, icon: I, items, count, align = "end" }
 }
 
 /** 접힌 도구 줄 ⋯ 안에서 결별 메뉴를 하위 메뉴로. */
-export function ActionSubMenu({ label, icon: I, items, count }: { label: string; icon?: ComponentType<LucideProps>; items: ActionItem[]; count: number }) {
+export function ActionSubMenu({ label, icon: I, items, count }: { label: string; icon?: ComponentType<IconProps>; items: ActionItem[]; count: number }) {
   if (!items.length) return null
   return (
     <DropdownMenuSub>

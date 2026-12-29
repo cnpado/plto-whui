@@ -52,7 +52,8 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
     if (!event.isTrusted) return
     remember()
     const target = event.target as Element
-    if (target.closest(".cke")) rememberEditors()
+    // 이미지 드로어는 누르는 즉시 편집기 내용을 바꾼다. 바뀌기 전 내용을 기억해 둔다.
+    if (target.closest(".cke, [data-whui-images]")) rememberEditors()
     const group = target.closest(GROUP)
     if (group && panel.contains(group)) touched.add(group)
   }
@@ -83,7 +84,17 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
   panel.addEventListener("whui:edited", onDrop)
   window.addEventListener("blur", onBlur)
 
-  return () => {
+  // 값이 달라진 입력칸과 편집기. 버튼으로 연 창에서 바꾼 값은 어느 칸인지 알 수 없어 넣지 않는다.
+  function changed() {
+    const found = new Set<Element>()
+    for (const el of touched) if (before.get(el) !== valueOf(el)) found.add(el)
+    for (const el of before.keys()) if (changedByScript(el)) found.add(el)
+    for (const [editor, data] of editors) {
+      try { if (editor.getData() !== data && editor.container) found.add(editor.container.$) } catch { /* 닫힌 편집기 */ }
+    }
+    return [...found].filter((el) => panel.contains(el))
+  }
+  return Object.assign(() => {
     if (acted) return true
     for (const el of touched) if (before.get(el) !== valueOf(el)) return true
     for (const el of before.keys()) if (changedByScript(el)) return true
@@ -91,5 +102,5 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
       try { if (editor.getData() !== data) return true } catch { /* 닫힌 편집기 */ }
     }
     return false
-  }
+  }, { changed })
 }

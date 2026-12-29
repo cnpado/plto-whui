@@ -3,7 +3,7 @@
  * 자리·크기는 실제 머리말(PageHeader)·표(OrderTable)와 같게 둬서, 데이터가 오면 칸만 바뀌어 보이게 한다.
  */
 import { memo, useId } from "react"
-import { Menu } from "lucide-react"
+import { Menu } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { useDefaultLayout } from "@/components/ui/resizable"

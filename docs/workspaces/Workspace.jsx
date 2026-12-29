@@ -1,5 +1,5 @@
 import {useState,useMemo,useEffect,useRef} from "react"
-import {ArrowDown,ArrowUp,ArrowUpDown,Search,PanelRightOpen,PanelRightClose,RefreshCw,ChevronDown,ChevronUp,Folder,MoreHorizontal,ChevronLeft,ChevronRight,SlidersHorizontal,Check,RotateCcw,Clock3,ChevronsUp,ChevronsDown} from "lucide-react"
+import {ArrowDown,ArrowUp,ArrowUpDown,Search,PanelRightOpen,PanelRightClose,RefreshCw,ChevronDown,ChevronUp,Folder,Ellipsis,ChevronLeft,ChevronRight,SlidersHorizontal,Check,RotateCcw,Clock3,ChevronsUp,ChevronsDown} from "../../src/components/icons"
 import {dataset} from "./records"
 import {Badge,Detail} from "./detail"
 import {money} from "./catalog"
@@ -121,7 +121,7 @@ export function Workspace({p,show,initialTab}){
     for(const [name,group] of list){
       painted.push(<tr key={name} className="folder"><td colSpan={ncols}><div className="line">
         <button onClick={()=>toggle(name)}>{closed.includes(name)?<ChevronDown/>:<ChevronUp/>}<Folder/>{name}<span className="dim">{group.length}</span></button>
-        <button className="push" title="그룹 작업" onClick={()=>show(name,"그룹 제목에서 복사와 삭제에 접근합니다. 예시 화면에서는 실행되지 않습니다.",["그룹 복사","그룹 삭제"])}><MoreHorizontal/></button>
+        <button className="push" title="그룹 작업" onClick={()=>show(name,"그룹 제목에서 복사와 삭제에 접근합니다. 예시 화면에서는 실행되지 않습니다.",["그룹 복사","그룹 삭제"])}><Ellipsis/></button>
       </div></td></tr>)
       if(!closed.includes(name))group.forEach(r=>painted.push(renderRow(r,false)))
     }
@@ -130,8 +130,8 @@ export function Workspace({p,show,initialTab}){
     <div className="title line"><h1>{p.name}</h1><b className="blue">{found.length.toLocaleString()}</b>
       <div className="push line">
         {k==="work"&&<button className="outline" onClick={()=>announce("예시 목록을 새로 확인했습니다.")}><RefreshCw/>새로고침</button>}
-        {k==="work"&&<button title="작업 도구" className="outline" onClick={()=>show("작업 관리","전체삭제는 목록 새로고침과 구분해 별도 메뉴에 배치합니다. 시안에서는 실행되지 않습니다.",["전체삭제"])}><MoreHorizontal/></button>}
-        {k==="inquiry"&&<button className="outline" title="문의 도구" onClick={()=>show("문의 도구","엑셀과 삭제는 일괄 답변 동작에서 분리했습니다. 시안에서는 실행하지 않습니다.",["엑셀","삭제"])}><MoreHorizontal/></button>}
+        {k==="work"&&<button title="작업 도구" className="outline" onClick={()=>show("작업 관리","전체삭제는 목록 새로고침과 구분해 별도 메뉴에 배치합니다. 시안에서는 실행되지 않습니다.",["전체삭제"])}><Ellipsis/></button>}
+        {k==="inquiry"&&<button className="outline" title="문의 도구" onClick={()=>show("문의 도구","엑셀과 삭제는 일괄 답변 동작에서 분리했습니다. 시안에서는 실행하지 않습니다.",["엑셀","삭제"])}><Ellipsis/></button>}
         {k==="inquiry"&&["답변 템플릿 설정","문의수집"].map(t=><button key={t} className={t==="문의수집"?"primary":"outline"} onClick={()=>show(t,"원본의 상단 버튼 위치를 유지합니다. 시안에서는 설정 변경이나 수집을 실행하지 않습니다.")}>{t}</button>)}
         {k==="product"&&<span className="dim">국내 일반상품의 상품명·가격은 더블클릭 후 Enter</span>}
         {k==="order"&&<button className="outline" onClick={()=>show("주문 도구","실행 위치를 확인하는 시안입니다.",["주문서 인쇄","데이터 정렬","엑셀 다운로드"])}>업무 도구<ChevronDown/></button>}

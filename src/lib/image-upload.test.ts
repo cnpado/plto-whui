@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createImageUpload } from "./image-upload"
-import { fitWidth, imageTag, onlyImages } from "./detail-image"
+import { fitWidth, imageTag, onlyImages, soleImage } from "./detail-image"
 
 const file = (name: string, type = "image/png") => new File(["x"], name, { type })
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
@@ -62,4 +62,12 @@ test("이미지 파일만 있을 때 가로채고 글자가 함께 오면 원래
 
 test("주소를 속성 안에서 이스케이프한다", () => {
   assert(/src="https:\/\/i\.example\.com\/a\.jpg\?x=1&amp;y=&quot;" width="860"/.test(imageTag('https://i.example.com/a.jpg?x=1&y="', 860)))
+})
+
+test("드로어에서 끌어 온 이미지 한 장만 알아본다", () => {
+  const tag = imageTag("https://i.example.com/a.jpg?x=1&y=2", 0)
+  assert(!/width="|width:0/.test(tag))
+  assert.equal(soleImage(tag), "https://i.example.com/a.jpg?x=1&y=2")
+  assert.equal(soleImage(`<html><body>\r\n<!--StartFragment-->${tag}<!--EndFragment-->\r\n</body></html>`), "https://i.example.com/a.jpg?x=1&y=2")
+  for (const html of ["", "<p>글</p>", tag + tag, `<p>글</p>${tag}`, `${tag}뒷글`, "<img alt=''>"]) assert.equal(soleImage(html), null)
 })

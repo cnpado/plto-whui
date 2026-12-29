@@ -3,7 +3,7 @@
  * 값은 머리말과 같은 ERP 검색바에서 읽는다. 검색바가 없는 화면이면 글만 보인다.
  */
 import { useSyncExternalStore } from "react"
-import { RotateCcw, SearchX } from "lucide-react"
+import { RotateCcw, SearchX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { DATE_PRESETS, type ErpSearch } from "@/bridge/erp-search"

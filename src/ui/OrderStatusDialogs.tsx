@@ -3,7 +3,7 @@
  * ERP 창 대신 뜬다(bridge/modal-takeover). 처리 중에는 닫거나 다시 누를 수 없고, 실패하면 적은 내용을 두고 이유를 보인다.
  */
 import { useState, type ReactNode } from "react"
-import { Loader2, X } from "lucide-react"
+import { Loader2, X } from "@/components/icons"
 
 import type { InstructChoice, InstructRequest } from "@/bridge/modal-takeover"
 import { Button } from "@/components/ui/button"

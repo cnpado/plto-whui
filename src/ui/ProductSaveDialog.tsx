@@ -28,7 +28,7 @@ export function ProductSaveDialog({ groups, sku, enabled, saving, revert, close,
   }, [])
 
   return <dialog ref={dialog} aria-label="상품 정보 저장" onCancel={e => { e.preventDefault(); if (!saving) close() }}
-    className="m-auto w-[620px] max-w-[94vw] rounded-lg bg-background p-0 text-foreground shadow-elev-3 backdrop:bg-overlay">
+    className="m-auto w-[620px] max-w-[94vw] rounded-lg bg-background p-0 text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
     <div className="flex max-h-[80vh] flex-col">
       <header className="px-5 py-4">
         <h2 className="text-title font-semibold">상품 정보 저장</h2>

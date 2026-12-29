@@ -3,13 +3,15 @@ import {createRoot} from "react-dom/client"
 import {Button} from "@/components/ui/button"
 import {Calendar} from "@/components/ui/calendar"
 import {Checkbox} from "@/components/ui/checkbox"
+import {ContextMenu,ContextMenuTrigger} from "@/components/ui/context-menu"
 import {FilterChip} from "@/components/ui/filter-chip"
 import {Input} from "@/components/ui/input"
 import {ListButton} from "@/components/ui/list-button"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
-import {bridgeShadowFocus} from "@/lib/portal"
+import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {CategoryPanel} from "@/ui/CategoryPanel"
 import {DataTable} from "@/ui/DataTable"
+import {RowContextMenuContent} from "@/ui/RowContextMenu"
 
 const state=location.hash.slice(1)
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -17,8 +19,8 @@ installScrollbars(shadow)
 bridgeShadowFocus(shadow)
 const style=document.createElement("style")
 style.textContent=document.querySelector("#production").textContent
-const container=document.createElement("div")
-shadow.append(style,container)
+const container=document.createElement("div"),portal=document.createElement("div")
+shadow.append(style,container,portal)
 
 const folders=[
   {id:1,parent:null,name:"소모품",total:695},{id:2,parent:1,name:"용지",total:173},{id:3,parent:2,name:"낱장",total:88},
@@ -62,6 +64,18 @@ function Boxes() {
 function Focus() {
   return <div className="flex items-center gap-2"><Input autoFocus aria-label="입력 예시" defaultValue="입력 중인 칸"/><Button variant="outline">Tab으로 이동</Button></div>
 }
-const views={folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>}
-createRoot(container).render(<div className="bg-background p-4 text-foreground">{views[state]}</div>)
+// 행을 우클릭한 메뉴. 열린 상태로 시작하고, 닫으면 다시 우클릭해 연다.
+function RowMenu({detail,selected=1,link=true}) {
+  const [done,say]=useState("")
+  const action=(label)=>({label,disabled:false,click:()=>say(label+" · 예시라 실제로 열지 않습니다.")})
+  const menu={row:{},detail:action(detail),add:null,shop:link?action("상품 페이지 열기"):null,selected,offscreen:0,
+    entries:[{kind:"item",text:"주문 메모",enabled:true,run:()=>say("주문 메모")},{kind:"item",text:"관리번호 복사",enabled:true,run:()=>say("관리번호 복사")}]}
+  const open=el=>{if(el&&!el.dataset.opened){el.dataset.opened="1";setTimeout(()=>el.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:24,clientY:56})),50)}}
+  return <div style={{height:320}}><ContextMenu modal={false}>
+    <ContextMenuTrigger asChild><div ref={open} className="face-panel rounded-lg p-3 text-table">예시 상품 1 · 여기를 우클릭</div></ContextMenuTrigger>
+    <RowContextMenuContent menu={menu} onAction={()=>{}} onSelectOnly={()=>{}}/>
+  </ContextMenu><p role="status" className="absolute bottom-3 text-label text-muted-foreground">{done}</p></div>
+}
+const views={"menu-order":<RowMenu detail="주문 상세"/>,"menu-many":<RowMenu detail="주문 상세" selected={3}/>,"menu-product":<RowMenu detail="상품 상세"/>,"menu-nolink":<RowMenu detail="상품 상세" link={false}/>,folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>}
+createRoot(container).render(<PortalContainerContext.Provider value={portal}><div className="relative bg-background p-4 text-foreground">{views[state]}</div></PortalContainerContext.Provider>)
 new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:Math.ceil(container.getBoundingClientRect().height)+24},"*")).observe(container)

@@ -1,19 +1,24 @@
 import { useRef, useSyncExternalStore } from "react"
-import { ImagePlus, Loader2 } from "lucide-react"
+import { ImagePlus, Loader2 } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { IMAGE_TYPES } from "@/lib/detail-image"
 import type { ImageUpload } from "@/lib/image-upload"
 
 /** 상세설명 편집기 위의 이미지 넣기 줄. 끌어 놓기와 붙여넣기는 편집기가 같은 upload로 넘긴다. */
-export function DetailImageBar({ upload, disabled = false }: { upload: ImageUpload; disabled?: boolean }) {
+export function DetailImageBar({ upload, disabled = false, pick = true }: {
+  upload: ImageUpload
+  disabled?: boolean
+  /** 이미지 드로어가 있으면 올리기 버튼은 드로어에만 둔다. */
+  pick?: boolean
+}) {
   const { busy, done, total, added, failed } = useSyncExternalStore(upload.subscribe, upload.view)
   const input = useRef<HTMLInputElement>(null)
   return <div className="grid gap-2 pb-2">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <Button variant="outline" disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => input.current?.click()}>
+      {pick && <Button variant="outline" disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => input.current?.click()}>
         {busy ? <Loader2 className="animate-spin"/> : <ImagePlus/>}이미지 넣기
-      </Button>
+      </Button>}
       <input ref={input} type="file" hidden multiple accept={IMAGE_TYPES.join()} aria-label="상세설명에 넣을 이미지"
         onChange={event => {
           const files = [...event.currentTarget.files ?? []]

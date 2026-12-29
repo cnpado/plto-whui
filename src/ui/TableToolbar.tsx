@@ -18,15 +18,15 @@ import {
   Gift,
   Loader2,
   MessageSquareText,
-  MoreHorizontal,
+  Ellipsis,
   PanelRightOpen,
   Puzzle,
   Settings2,
   Undo2,
   Warehouse,
   Zap,
-  type LucideProps,
-} from "lucide-react"
+  type IconProps,
+} from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -50,7 +50,7 @@ import { ActionMenuButton, ActionSubMenu, ProductSendButton, SelectionActionsBut
 import { buildActionModel, gridNoun, hasSelectionActions, type ActionItem } from "@/ui/action-model"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
-const ICONS: [RegExp, ComponentType<LucideProps>][] = [
+const ICONS: [RegExp, ComponentType<IconProps>][] = [
   [/^작업/, Zap],
   [/엑셀/, FileSpreadsheet],
   [/추가 ?기능/, Puzzle],
@@ -65,7 +65,7 @@ const iconOf = (label: string) => ICONS.find(([re]) => re.test(label))?.[1]
 
 interface KindMenu {
   label: string
-  icon: ComponentType<LucideProps>
+  icon: ComponentType<IconProps>
   items: ActionItem[]
 }
 
@@ -85,6 +85,7 @@ function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
 
 export function TableToolbar({
   layoutSettings,
+  tools,
   grid,
   snap,
   onShowOriginal,
@@ -92,6 +93,8 @@ export function TableToolbar({
   filters,
 }: {
   layoutSettings?: ReactNode
+  /** 이 화면만의 버튼. 접히지 않게 처리 버튼과 함께 둔다. */
+  tools?: ReactNode
   grid: ErpGrid
   snap: ErpSnapshot
   onShowOriginal?: () => void
@@ -150,6 +153,7 @@ export function TableToolbar({
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {dispatch && <DispatchTools grid={grid} count={count} />}
+        {tools}
         {/* 처리 버튼은 접히지 않게 결별 메뉴(메시지…) 왼쪽에 둔다. */}
         {stageTools.map((t) => (
           <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
@@ -248,7 +252,7 @@ function MoreTools({ menus, count }: { menus: KindMenu[]; count: number }) {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="icon-sm" aria-label="표 도구 더 보기" title={menus.map((m) => m.label).join(" · ")}>
-          <MoreHorizontal />
+          <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">

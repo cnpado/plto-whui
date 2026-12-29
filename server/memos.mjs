@@ -505,23 +505,30 @@ function imageConfig(input) {
   return { accountId, bucket, publicBaseUrl:base.href.replace(/\/+$/, ""), accessKeyId, secretAccessKey, detailWidth }
 }
 
-function signImage(config, { sha256, size, type }, at) {
-  const key = "whui/" + sha256.slice(0, 32) + (type === "image/gif" ? ".gif" : ".jpg")
-  const host = config.accountId + ".r2.cloudflarestorage.com", path = "/" + config.bucket + "/" + key
+/** R2에 보낼 요청의 서명(SigV4). 적은 머리말은 모두 서명하고, 주소의 물음표 뒤는 이름순으로 넘긴다. */
+function signR2(config, { method, path, query = "", headers, sha256 }, at) {
+  const host = config.accountId + ".r2.cloudflarestorage.com"
   const stamp = new Date(at).toISOString().replace(/[-:]|\.\d{3}/g, "")
-  const headers = { "cache-control":"public, max-age=31536000, immutable", "content-type":type,
-    "x-amz-content-sha256":sha256, "x-amz-date":stamp }
-  // 길이는 보내는 쪽이 자동으로 붙인다. 서명에만 넣어 신고한 크기와 다르면 거절되게 한다.
-  const signed = Object.entries({ ...headers, host, "content-length":String(size) }).sort(([a], [b]) => a < b ? -1 : 1)
+  const signed = Object.entries({ ...headers, host, "x-amz-content-sha256":sha256, "x-amz-date":stamp }).sort(([a], [b]) => a < b ? -1 : 1)
   const names = signed.map(([name]) => name).join(";")
-  const canonical = ["PUT", path, "", ...signed.map(([name, value]) => name + ":" + value), "", names, sha256].join("\n")
+  const canonical = [method, path, query, ...signed.map(([name, value]) => name + ":" + value), "", names, sha256].join("\n")
   const scope = [stamp.slice(0, 8), "auto", "s3", "aws4_request"]
   const hmac = (secret, value) => createHmac("sha256", secret).update(value).digest()
   const secret = scope.reduce(hmac, "AWS4" + config.secretAccessKey)
   const signature = hmac(secret, ["AWS4-HMAC-SHA256", stamp, scope.join("/"), hash(canonical)].join("\n")).toString("hex")
-  return { upload:"https://" + host + path, url:config.publicBaseUrl + "/" + key,
-    headers:{ ...headers, authorization:"AWS4-HMAC-SHA256 Credential=" + config.accessKeyId + "/" + scope.join("/") +
-      ", SignedHeaders=" + names + ", Signature=" + signature } }
+  return { url:"https://" + host + path + (query && "?" + query), headers:{ "x-amz-content-sha256":sha256, "x-amz-date":stamp,
+    authorization:"AWS4-HMAC-SHA256 Credential=" + config.accessKeyId + "/" + scope.join("/") + ", SignedHeaders=" + names + ", Signature=" + signature } }
+}
+
+const imageFile = (sha256, type) => sha256.slice(0, 32) + (type === "image/gif" ? ".gif" : ".jpg")
+const isImage = (sha256, type) => typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) && ["image/jpeg", "image/gif"].includes(type)
+
+function signImage(config, { sha256, size, type }, at) {
+  const key = "whui/" + imageFile(sha256, type)
+  const headers = { "cache-control":"public, max-age=31536000, immutable", "content-type":type }
+  // 길이는 보내는 쪽이 자동으로 붙인다. 서명에만 넣어 신고한 크기와 다르면 거절되게 한다.
+  const signed = signR2(config, { method:"PUT", path:"/" + config.bucket + "/" + key, headers:{ ...headers, "content-length":String(size) }, sha256 }, at)
+  return { upload:signed.url, url:config.publicBaseUrl + "/" + key, headers:{ ...headers, ...signed.headers } }
 }
 
 export function imageGateway(file, now = Date.now, transport = fetch) {
@@ -588,7 +595,7 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
     if (req.op === "image.config") return { ready:!!config, width:config?.detailWidth }
     check(config, "시스템 관리에서 이미지 저장소를 연결하세요.")
     const { sha256, size, type } = req
-    check(typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) && ["image/jpeg", "image/gif"].includes(type))
+    check(isImage(sha256, type))
     check(Number.isInteger(size) && size > 0 && size <= IMAGE_BYTES, "이미지는 10MB까지 올릴 수 있습니다.")
     const at = now()
     const day = new Date(at + 32400000).toISOString().slice(0, 10)
@@ -597,7 +604,112 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
     used.set(account, { day, count:count + 1 })
     return signImage(config, { sha256, size, type }, at)
   }
-  return Object.assign(handle, { status, save })
+  /** 저장소의 whui/ 아래에 있는 이미지. 보관함을 만들기 전이나 이전 버전에서 올린 이미지를 찾는다. */
+  async function files() {
+    const config = settings(), found = [], probe = imageFile(hash(PROBE), "image/gif")
+    let next = ""
+    for (let page = 0; config && page < 20; page++) {
+      const query = (next && "continuation-token=" + encodeURIComponent(next) + "&") + "list-type=2&prefix=whui%2F"
+      const { url, headers } = signR2(config, { method:"GET", path:"/" + config.bucket, query, headers:{}, sha256:hash("") }, now())
+      const res = await transport(url, { headers, redirect:"error", signal:AbortSignal.timeout(15000) })
+      if (!res.ok) throw Error("HTTP " + res.status)
+      const xml = await res.text()
+      for (const [, item] of xml.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
+        const id = item.match(/<Key>whui\/([a-f0-9]{32}\.(?:jpg|gif))<\/Key>/)?.[1]
+        const added = Date.parse(item.match(/<LastModified>([^<]+)</)?.[1])
+        if (id && id !== probe) found.push({ id, url:config.publicBaseUrl + "/whui/" + id, added:added || now() })
+      }
+      next = xml.match(/<NextContinuationToken>([^<]+)</)?.[1].replace(/&amp;/g, "&") ?? ""
+      if (!next) break
+    }
+    return found
+  }
+  function locate(sha256, type) {
+    const config = settings()
+    check(config, "시스템 관리에서 이미지 저장소를 연결하세요.")
+    check(isImage(sha256, type))
+    const id = imageFile(sha256, type)
+    return { id, url:config.publicBaseUrl + "/whui/" + id }
+  }
+  return Object.assign(handle, { status, save, files, locate })
+}
+
+const PURPOSES = ["shipping", "notice", "brand", "cert", "guide", "detail", "thumbnail"]
+const SCAN_EVERY = 3600000, SCAN_WAIT = 4000
+/** 이미지 보관함. 이미지는 R2에, 이름·용도·대상·사용 횟수와 세트는 여기에 둔다. 지우지 않고 숨기기만 한다. */
+export function imageShelf(db, images, now = Date.now) {
+  db.exec("CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS image_sets (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
+  const rows = table => db.prepare("SELECT id, body FROM " + table).all().map(r => ({ id:r.id, ...JSON.parse(r.body) }))
+  const read = id => {
+    const row = typeof id === "string" && db.prepare("SELECT body FROM images WHERE id=?").get(id)
+    check(row, "이미지를 찾을 수 없습니다. 보관함을 다시 불러와 주세요.")
+    return { id, ...JSON.parse(row.body) }
+  }
+  const write = ({ id, ...body }) => {
+    db.prepare("INSERT INTO images VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body").run(id, JSON.stringify(body))
+    return { id, ...body }
+  }
+  const several = (ids, max) => {
+    check(Array.isArray(ids) && ids.length > 0 && ids.length <= max)
+    return [...new Set(ids)].map(read)
+  }
+  const side = value => { check(Number.isInteger(value) && value >= 0 && value <= 100000); return value }
+  const FIELDS = { name:v => { const name = field(v, 100); check(name, "이미지 이름을 입력해 주세요."); return name },
+    purpose:v => { check(v === null || PURPOSES.includes(v)); return v },
+    brand:v => field(v, 100), product:v => field(v, 300), code:v => field(v, 100),
+    hidden:v => { check(typeof v === "boolean"); return v } }
+  let scanned = -Infinity, scanning
+  function scan() {
+    if (scanning || !images.files || now() - scanned < SCAN_EVERY) return scanning
+    return scanning = images.files().then(found => {
+      const known = db.prepare("SELECT 1 FROM images WHERE id=?")
+      for (const { id, url, added } of found) if (!known.get(id))
+        write({ id, url, name:"이전에 올린 이미지 " + id.slice(0, 6), purpose:null, brand:"", product:"", code:"", width:0, height:0, added, by:"", used:0 })
+      scanned = now()
+    // 목록 권한이 없거나 연결이 끊겨도 이미 기록한 이미지는 쓸 수 있다. 다음에 열 때 다시 찾는다.
+    }).catch(() => {}).finally(() => { scanning = undefined })
+  }
+  const any = () => !!db.prepare("SELECT 1 FROM images LIMIT 1").get()
+  function handle(req, by) {
+    const { op } = req
+    if (op === "image.list") {
+      const list = () => ({ images:rows("images"), sets:rows("image_sets").sort((a, b) => a.added - b.added) })
+      const found = scan()
+      return found ? Promise.race([found, new Promise(done => setTimeout(done, SCAN_WAIT).unref())]).then(list) : list()
+    }
+    if (op === "image.add") {
+      const { id, url } = images.locate(req.sha256, req.type)
+      const old = db.prepare("SELECT body FROM images WHERE id=?").get(id)
+      // 같은 이미지를 다시 올리면 정리해 둔 이름과 용도를 지킨다.
+      if (old) return { images:[write({ id, ...JSON.parse(old.body), hidden:false })] }
+      const text = Object.fromEntries(["name", "purpose", "brand", "product", "code"].map(key => [key, FIELDS[key](req[key])]))
+      return { images:[write({ id, url, ...text, width:side(req.width), height:side(req.height), added:now(), by, used:0 })] }
+    }
+    if (op === "image.update") {
+      const { patch } = req
+      check(patch && typeof patch === "object" && Object.keys(patch).length > 0 && Object.keys(patch).every(key => Object.hasOwn(FIELDS, key)))
+      const next = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, FIELDS[key](value)]))
+      // 상품 이름을 직접 고치면 올릴 때 적어 둔 상품코드는 더 맞지 않는다.
+      if ("product" in next && !("code" in next)) next.code = ""
+      return { images:several(req.ids, 200).map(image => write({ ...image, ...next })) }
+    }
+    if (op === "image.use") return { images:several(req.ids, 200).map(image => write({ ...image, used:image.used + 1, lastUsed:now() })) }
+    if (op === "image.size") {
+      const image = read(req.id)
+      return { images:[image.width ? image : write({ ...image, width:side(req.width), height:side(req.height) })] }
+    }
+    if (op === "image.set") {
+      const name = field(req.name, 40), list = several(req.images, 50).map(image => image.id)
+      check(name, "세트 이름을 입력해 주세요.")
+      check(!rows("image_sets").some(set => set.name === name), "같은 이름의 세트가 있습니다. 다른 이름을 입력해 주세요.")
+      db.prepare("INSERT INTO image_sets VALUES (?,?)").run(randomUUID(), JSON.stringify({ name, images:list, by, added:now() }))
+    } else {
+      check(op === "image.unset")
+      check(db.prepare("DELETE FROM image_sets WHERE id=?").run(field(req.id, 36)).changes === 1, "이미 푼 세트입니다.")
+    }
+    return { sets:rows("image_sets").sort((a, b) => a.added - b.added) }
+  }
+  return Object.assign(handle, { any })
 }
 
 export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor,images=imageGateway(join(dirname(path),"r2.json"))) {
@@ -622,6 +734,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   db.exec("CREATE TABLE IF NOT EXISTS admins (account TEXT PRIMARY KEY, login TEXT)")
   // 플레이오토 메모(주문·상품)의 중요 표시. 메모 자체는 플레이오토에 있고 여기에는 메모 번호와 대상만 둔다.
   db.exec("CREATE TABLE IF NOT EXISTS flags (memo TEXT PRIMARY KEY, body TEXT)")
+  const shelf = imageShelf(db, images)
   const flags = () => db.prepare("SELECT memo, body FROM flags").all().map(r => ({ memo:r.memo, ...JSON.parse(r.body) }))
   const role = db.prepare("SELECT login FROM admins WHERE account=?")
   function access(account) {
@@ -827,7 +940,9 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       return {version:releases?.version}
     }
     if (op==="sms.accounts" || op==="sms.send" || op==="sms.status") return sms(req,account,()=>phones.outlets(account).length>0)
-    if (op==="image.config" || op==="image.sign") return images(req,account)
+    if (op==="image.sign") return images(req,account)
+    // 저장소 연결이 끊겨도 보관한 이미지는 꺼내 쓴다. library가 없으면 보관함을 모르는 이전 서버다.
+    if (op==="image.config") { const config=images(req,account); return {...config,library:config.ready || shelf.any()} }
     if (op==="phone.lines") return phones.outlets(account)
     if (op==="phone.dial") return phones.dial(account,req)
     if (op==="phone.history") return phones.incoming(account,true)
@@ -838,7 +953,13 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     const names = mentionNames(accounts)
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
-    if (op === "list") return { privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
+    if (typeof op === "string" && op.startsWith("image.")) {
+      const name = image => ({ ...image, by:names[image.by] ?? "" })
+      const send = result => result.images ? { ...result, images:result.images.map(name) } : result
+      const result = shelf(req, by)
+      return result instanceof Promise ? result.then(send) : send(result)
+    }
+    if (op === "list") return { privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -859,23 +980,44 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     if (note.privateOwner) {
       check(op !== "claim" && !req.auto && req.source !== "phone", "비공개 메모는 주문이나 전화상담에 연결할 수 없습니다.")
     }
-    if (op === "seen") {
-      for (const m of note.messages) if (m.to.includes(by) && req.through >= m.seq && !m.seen.includes(by)) m.seen.push(by)
-    } else {
+    // 확인: 버튼을 누르거나, 답글을 쓰거나, 완료했을 때. 열어 본 것만으로는 확인하지 않는다.
+    const confirm = through => {
+      for (const m of note.messages) if (m.to.includes(by) && through >= m.seq && !m.seen.includes(by)) m.seen.push(by)
+      if (note.notice && !note.notice.seen.includes(by)) note.notice.seen.push(by)
+    }
+    // 공지는 모두가 읽는 일반 메모다. 주문이나 전화상담에 접수되는 메모에는 붙이지 않는다.
+    const post = () => {
+      check(!note.privateOwner && !note.auto && !note.link && !note.pending && note.source !== "phone" && req.source !== "phone",
+        "비공개 메모와 주문·전화상담 메모는 공지로 올릴 수 없습니다.")
+      note.notice = {by,at:now,author:names[by],seen:[by]}
+      delete note.important
+    }
+    if (op === "seen") confirm(req.through)
+    else {
       check(op === "create" || note.version === req.version, "다른 직원이 먼저 변경했습니다. 새로고침 후 확인해 주세요.")
       if (op === "complete" || op === "reopen") {
         check(!note.link && !note.pending && !note.auto, "일반 메모만 완료할 수 있습니다.")
         check(Boolean(note.completed) === (op === "reopen"), "메모 상태를 다시 확인해 주세요.")
         if (op === "complete") {
+          confirm(Infinity)
           note.completed = {by,at:now,author:names[by]}
           delete note.important
+          delete note.notice
         } else delete note.completed
       } else if (op === "important") {
         // 중요 표시는 완료 전까지 모든 직원의 메모 창 상단에 고정된다.
-        check(!note.completed, "진행 중인 메모만 중요 표시를 바꿀 수 있습니다.")
+        check(!note.completed, "완료되지 않은 메모만 고정을 바꿀 수 있습니다.")
         check(typeof req.important === "boolean" && Boolean(note.important) !== req.important, "메모 상태를 다시 확인해 주세요.")
-        if (req.important) note.important = {by,at:now,author:names[by]}
-        else delete note.important
+        if (req.important) {
+          note.important = {by,at:now,author:names[by]}
+          delete note.notice
+        } else delete note.important
+      } else if (op === "notice") {
+        // 공지는 내릴 때까지 메모 창 위에 남고, 직원마다 확인하면 그 직원에게만 강조를 푼다.
+        check(!note.completed, "완료되지 않은 메모만 공지로 올릴 수 있습니다.")
+        check(typeof req.notice === "boolean" && Boolean(note.notice) !== req.notice, "메모 상태를 다시 확인해 주세요.")
+        if (req.notice) post()
+        else delete note.notice
       } else if (op === "release") {
         check(note.pending?.by === by && req.uniq === note.pending.uniq)
         delete note.pending
@@ -892,9 +1034,12 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
           note.phone = field(req.phone, 24).replace(/[\s()-]/g, "")
           note.compare = !note.privateOwner && req.compare === true
           note.auto = note.compare && req.auto === true
+          check(!note.auto || !note.notice, "공지는 주문에 자동 접수할 수 없습니다. 공지를 먼저 해제해 주세요.")
           check((!note.phone && !note.compare) || /^0\d{8,10}$/.test(note.phone), "연락처를 확인해 주세요.")
         }
         if (op === "create" && req.important === true) note.important = {by,at:now,author:names[by]}
+        if (op === "create" && req.notice === true) post()
+        if (op === "reply") confirm(Infinity)
         const changing = op === "editMessage" || op === "deleteMessage"
         const message = changing && note.messages.find(m => m.seq === req.seq)
         if (changing) check(message && message.by === by, "본인이 작성한 메시지만 변경할 수 있습니다.")
@@ -925,6 +1070,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
           check(/^[1-9]\d*$/.test(uniq))
           if (req.auto) check(note.auto && all().filter(n => n.compare && !n.completed && !n.link && n.phone === note.phone).length === 1,
             "같은 번호의 메모가 여러 건입니다. 직접 연결해 주세요.")
+          check(!note.notice, "공지는 주문에 연결할 수 없습니다. 공지를 먼저 해제해 주세요.")
           note.pending = { uniq, number: field(req.number, 128), by, at: now }
         } else check(op === "settings")
       }

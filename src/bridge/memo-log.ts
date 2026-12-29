@@ -95,6 +95,11 @@ export async function changeLog(log:LogMemo,change:MemoChange,current:()=>boolea
 export type TimelineEntry = {id:string; time:number; note?:Note; log?:LogMemo}
 export const requested = (n: Note, me: string) => n.messages.some(m => m.to.includes(me) && !m.seen.includes(me))
 
+/** 내가 아직 확인하지 않은 공지 */
+export const noticePending = (n: Note, me: string) => !!n.notice && !n.completed && !n.notice.seen.includes(me)
+/** 「확인했습니다」를 기다리는 메모: 나를 태그했거나 공지인데 아직 확인하지 않음 */
+export const awaiting = (n: Note, me: string) => requested(n, me) || noticePending(n, me)
+
 export function readVersion({note,log}:TimelineEntry) {
   const last = note?.messages.at(-1)
   return last ? last.seq + ":" + last.at + (note?.messages.map(m=>m.editedAt ? ":"+m.seq+"-"+m.editedAt : "").join("") ?? "") : log?.modified || log?.id || ""
@@ -120,17 +125,6 @@ export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
   return log?.kind === "주문" || note?.link || note?.pending || note?.auto ? "주문" : "일반"
 }
 
-export function memoHighlights(entries:TimelineEntry[]) {
-  let generalCount = 0
-  let waiting = 0
-  for (const entry of entries) {
-    const {note} = entry
-    if (memoTab(entry)==="일반" && !note?.completed) generalCount++
-    if (note && note.source!=="phone" && !note.link && (note.auto || note.pending)) waiting++
-  }
-  return {generalCount,waiting}
-}
-
 // 중요 표시된 메모는 완료하기 전까지 메모 창 상단에 고정한다.
 // 주문에 접수된 공동 메모는 플레이오토 주문 메모가 완료되면 함께 내려간다.
 export function pinned({note,log}:Pick<TimelineEntry,"note"|"log">, flagged:(memo:string)=>boolean = ()=>false) {
@@ -152,7 +146,7 @@ export function memoTimeline(notes: Note[], logs: LogMemo[], me = "") {
       item.time = log.time || item.time
     } else items.set(log.id, { id:log.id, time:log.time, log })
   }
-  const priority = ({note}:TimelineEntry) => note && requested(note,me) ? 2 : note?.completed ? -1 : !note?.link && (note?.pending || note?.auto) ? 1 : 0
+  const priority = ({note}:TimelineEntry) => note?.notice && !note.completed ? 3 : note && requested(note,me) ? 2 : note?.completed ? -1 : !note?.link && (note?.pending || note?.auto) ? 1 : 0
   return [...items.values()].sort((a,b)=>priority(b)-priority(a) || b.time-a.time)
 }
 
