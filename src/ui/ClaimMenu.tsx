@@ -56,7 +56,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
       </Button>
     </PopoverTrigger>
     <PopoverContent align="end" sideOffset={0} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-56px))] w-[360px] flex-col p-0 text-table">
-      <p className="panel-heading shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims ? count : ""}</span></p>
+      <p className="panel-heading shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims && (count || !rechecks?.length) ? count : ""}</span></p>
       {failed && <p role="status" className="mx-4 mb-2 shrink-0 rounded-md bg-warning-bg px-3 py-2 break-keep text-warning-fg">
         {claims ? "최근 상태를 확인하지 못해 이전 목록을 보여 줍니다." : "클레임을 조회하지 못했습니다. 잠시 뒤 다시 확인합니다."}
       </p>}

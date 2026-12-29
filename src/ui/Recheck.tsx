@@ -78,6 +78,28 @@ function Step({ number, title, children }: { number: number; title: string; chil
   </section>
 }
 
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="flex min-w-0 flex-col gap-1"><dt className="text-label text-muted-foreground">{label}</dt><dd className="min-w-0 break-words">{children}</dd></div>
+}
+
+/** 읽기만 하는 정보. 조작하는 오른쪽 흰 면과 회색 면으로 나눈다. */
+function OrderInfo({ item, status }: { item: Recheck; status: string }) {
+  return <aside aria-label="주문 정보" className="face-panel flex shrink-0 flex-col gap-4 bg-background p-5 sm:w-64 sm:overflow-y-auto">
+    <strong className="text-body font-semibold break-keep">{item.product}</strong>
+    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-1">
+      <Info label="플토 상태"><OrderStatus status={status} /></Info>
+      <Info label="쇼핑몰 계정">{item.shop} · {item.account}</Info>
+      <Info label="주문번호"><span className="inline-flex items-center gap-1 tabular-nums">{item.number}<CopyButton text={item.number} /></span></Info>
+      {status === "주문재확인" && <Info label="주문재확인이 된 지">{daysLabel(item.days)}</Info>}
+    </dl>
+    {returned(item) && <section aria-label="이전 변경 기록" className="flex flex-col gap-2 rounded-md bg-warning-bg p-3">
+      <p className="flex items-center gap-2 font-semibold text-warning-fg"><TriangleAlert className="size-4 shrink-0" />다시 돌아온 주문</p>
+      <ul className="flex flex-col gap-2">{item.changes.map((c, i) => <li key={i}>
+        <span className="block text-label text-muted-foreground">{c.day} · {c.by}</span>{c.from} → {c.to}</li>)}</ul>
+    </section>}
+  </aside>
+}
+
 export type RecheckView = "check" | "confirm" | "applying" | "done" | "later" | "hand"
 
 export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, onLater, onHand, onClose, start }: {
@@ -102,7 +124,6 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
   const [error, setError] = useState(start?.error ?? "")
   const [reason, setReason] = useState("")
   const [name, setName] = useState("")
-  const last = returned(item)
   const repeat = isRepeat(item, status)
   const busy = view === "applying"
 
@@ -119,92 +140,88 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
   }
 
   const back = <Button variant="outline" onClick={() => setView("check")}>돌아가기</Button>
-  return <DialogFrame label="주문재확인 처리" onClose={busy ? undefined : onClose} className="w-[640px]">
-    <header className="flex items-center justify-between py-3 pr-3 pl-5">
-      <h2 className="text-title font-semibold">주문재확인 처리</h2>
-      <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={onClose}><X /></Button>
-    </header>
-    <div aria-busy={busy} className="flex max-h-[calc(100vh-160px)] flex-col gap-5 overflow-y-auto px-5 pb-5">
-      <div className="face-panel flex flex-col gap-1 rounded-lg p-3">
-        <strong className="text-body font-semibold">{item.product}</strong>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-          <span>{item.shop} · {item.account}</span>
-          <span className="inline-flex items-center gap-1 tabular-nums">{item.number}<CopyButton text={item.number} /></span>
-          <OrderStatus status={view === "done" ? status : "주문재확인"} />
-          <span>{daysLabel(item.days)}</span>
-        </span>
+  return <DialogFrame label="주문재확인 처리" onClose={busy ? undefined : onClose} className="w-[840px]">
+    <div className="flex max-h-[calc(100vh-32px)] flex-col overflow-y-auto sm:h-[520px] sm:flex-row sm:overflow-hidden">
+      <OrderInfo item={item} status={view === "done" ? status : "주문재확인"} />
+      <div aria-busy={busy} className="flex min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
+          <h2 className="text-title font-semibold">주문재확인 처리</h2>
+          <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={onClose}><X /></Button>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-6 px-5 pt-1 pb-5 sm:overflow-y-auto">
+          {view === "check" && <>
+            <Step number={1} title="쇼핑몰에서 실제 상태를 확인하세요">
+              {seller
+                ? <div className="flex flex-wrap gap-2">
+                  <Button variant={seen ? "outline" : "default"} onClick={() => { onSeller(); setSeen(true) }}>판매자센터 열기<ExternalLink /></Button>
+                  {!seen && <Button variant="ghost" onClick={() => setSeen(true)}>이미 확인했습니다</Button>}
+                </div>
+                : <Alert><AlertTitle>연결된 판매자센터 계정을 찾지 못했습니다</AlertTitle>
+                  <AlertDescription className="flex flex-col items-start gap-2">상단 판매자센터에서 계정을 골라 확인해 주세요.
+                    {!seen && <Button variant="outline" onClick={() => setSeen(true)}>쇼핑몰에서 확인했습니다</Button>}</AlertDescription></Alert>}
+            </Step>
+            <Step number={2} title="쇼핑몰에서 본 상태를 고르세요">
+              {seen
+                ? <div role="radiogroup" aria-label="쇼핑몰에서 본 상태" className="-mx-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {SHOP_STATUS.map(([group, list]) => <div key={group} role="group" aria-label={group}>
+                    <p className="px-2 py-1 text-label text-muted-foreground">{group}</p>
+                    {list.map(s => <RadioItem key={s} checked={status === s} onSelect={() => { setStatus(s); setError("") }}>{s}</RadioItem>)}
+                  </div>)}
+                </div>
+                : <p className="text-muted-foreground">쇼핑몰을 확인하면 고를 수 있습니다.</p>}
+              {seen && <p className="text-label text-muted-foreground">부분취소처럼 맞는 상태가 없으면 「나중에」를 눌러 사유를 남기세요.</p>}
+            </Step>
+          </>}
+
+          {view === "confirm" && <div className="flex flex-col gap-3">
+            <p className="text-body">이 주문을 <b className="font-semibold">{status}</b> 상태로 바꿀까요?</p>
+            <p className="flex items-center gap-3"><OrderStatus status="주문재확인" /><span aria-hidden className="text-muted-foreground">→</span><OrderStatus status={status} /></p>
+            <p className="text-muted-foreground">쇼핑몰에서 본 상태와 같은지 한 번 더 확인하세요. 바꾼 사람과 시간이 기록됩니다.</p>
+          </div>}
+
+          {busy && <p role="status" className="flex items-center gap-2 text-body"><Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />{status} 상태로 바꾸고 플토에서 다시 확인하는 중입니다.</p>}
+
+          {view === "done" && <Alert variant="success"><CircleCheck /><AlertTitle>플토에서 {status} 상태를 확인했습니다</AlertTitle>
+            <AlertDescription>동기화 뒤 다시 주문재확인이 되면 이전 기록과 함께 알립니다.</AlertDescription></Alert>}
+
+          {view === "later" && <div className="flex flex-col gap-2">
+            <p id="recheck-later" className="text-body font-semibold">지금 처리할 수 없는 이유</p>
+            <div role="radiogroup" aria-labelledby="recheck-later" className="-mx-2">
+              {LATER_REASONS.map(r => <RadioItem key={r} checked={reason === r} onSelect={() => setReason(r)}>{r}</RadioItem>)}
+            </div>
+            <p className="text-label text-muted-foreground">클레임 목록에 사유와 함께 남고, 내일 다시 알립니다.</p>
+          </div>}
+
+          {view === "hand" && <div className="flex flex-col gap-2">
+            <p className="text-body font-semibold">담당을 넘길 직원</p>
+            <SimpleSelect aria-label="담당을 넘길 직원" className="w-60" value={name} onChange={setName}
+              options={[{ label: "직원 선택", value: "" }, ...staff.map(s => ({ label: s, value: s }))]} />
+            <p className="text-label text-muted-foreground">받는 직원에게 알리고, 넘긴 기록을 남깁니다.</p>
+          </div>}
+        </div>
+
+        {/* 누르기 전에 읽어야 하는 안내는 본문과 함께 밀려나지 않게 버튼 바로 위에 둔다. */}
+        {!busy && <footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
+          {view === "check" && repeat && <Alert variant="warning"><TriangleAlert /><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
+            <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기면 플레이오토 문의 자료로 모읍니다.</AlertDescription></Alert>}
+          {view === "check" && error && <Alert variant="destructive"><TriangleAlert /><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {view === "check" && <>
+              <div className="mr-auto flex gap-2">
+                <Button variant="outline" onClick={() => setView("later")}>나중에</Button>
+                <Button variant="outline" onClick={() => setView("hand")}>담당 넘기기</Button>
+              </div>
+              {repeat && <Button variant="outline" onClick={() => setView("confirm")}>그래도 바꾸기</Button>}
+              {repeat ? <Button onClick={() => onRepeat(status)}>반복 건으로 남기기</Button>
+                : <Button disabled={!seen || !status} onClick={() => setView("confirm")}>플토에 반영</Button>}
+            </>}
+            {view === "confirm" && <>{back}<Button {...confirmFocus} onClick={() => void submit()}>{status} 상태로 변경</Button></>}
+            {view === "later" && <>{back}<Button disabled={!reason} onClick={() => onLater(reason)}>나중에 처리</Button></>}
+            {view === "hand" && <>{back}<Button disabled={!name} onClick={() => onHand(name)}>담당 넘기기</Button></>}
+            {view === "done" && <Button {...confirmFocus} onClick={onClose}>닫기</Button>}
+          </div>
+        </footer>}
       </div>
-
-      {view === "check" && <>
-        {last && <Alert variant="warning"><TriangleAlert /><AlertTitle>상태를 바꿨지만 다시 주문재확인이 된 주문입니다</AlertTitle>
-          <AlertDescription>{last.day} {last.by} 님이 {last.from} 상태를 {last.to} 상태로 바꿨습니다.</AlertDescription></Alert>}
-        <Step number={1} title="쇼핑몰에서 실제 상태를 확인하세요">
-          {seller
-            ? <div className="flex flex-wrap gap-2">
-              <Button variant={seen ? "outline" : "default"} onClick={() => { onSeller(); setSeen(true) }}>판매자센터 열기<ExternalLink /></Button>
-              {!seen && <Button variant="ghost" onClick={() => setSeen(true)}>이미 확인했습니다</Button>}
-            </div>
-            : <Alert><AlertTitle>연결된 판매자센터 계정을 찾지 못했습니다</AlertTitle>
-              <AlertDescription className="flex flex-col items-start gap-2">상단 판매자센터에서 계정을 골라 확인해 주세요.
-                {!seen && <Button variant="outline" onClick={() => setSeen(true)}>쇼핑몰에서 확인했습니다</Button>}</AlertDescription></Alert>}
-        </Step>
-        <Step number={2} title="쇼핑몰에서 본 상태를 고르세요">
-          {seen
-            ? <div role="radiogroup" aria-label="쇼핑몰에서 본 상태" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {SHOP_STATUS.map(([group, list]) => <div key={group}>
-                <p className="px-2 py-1 text-label text-muted-foreground">{group}</p>
-                {list.map(s => <RadioItem key={s} checked={status === s} onSelect={() => { setStatus(s); setError("") }}>{s}</RadioItem>)}
-              </div>)}
-            </div>
-            : <p className="text-muted-foreground">쇼핑몰을 확인하면 고를 수 있습니다.</p>}
-          {seen && <p className="text-label text-muted-foreground">부분취소처럼 맞는 상태가 없으면 고르지 말고 「나중에」를 눌러 사유를 남기세요.</p>}
-        </Step>
-        {repeat && <Alert><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
-          <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기면 플레이오토 문의 자료로 모읍니다.</AlertDescription></Alert>}
-        {error && <Alert variant="destructive"><TriangleAlert /><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-      </>}
-
-      {view === "confirm" && <div className="flex flex-col gap-2">
-        <p className="text-body">이 주문을 <b className="font-semibold">{status}</b> 상태로 바꿀까요?</p>
-        <p className="flex items-center gap-3"><OrderStatus status="주문재확인" /><span aria-hidden className="text-muted-foreground">→</span><OrderStatus status={status} /></p>
-        <p className="text-muted-foreground">쇼핑몰에서 본 상태와 같은지 한 번 더 확인하세요. 바꾼 사람과 시간이 기록됩니다.</p>
-      </div>}
-
-      {busy && <p role="status" className="flex items-center gap-2 text-body"><Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />{status} 상태로 바꾸고 플토에서 다시 확인하는 중입니다.</p>}
-
-      {view === "done" && <Alert variant="success"><CircleCheck /><AlertTitle>플토에서 {status} 상태를 확인했습니다</AlertTitle>
-        <AlertDescription>동기화 뒤 다시 주문재확인이 되면 이전 기록과 함께 알립니다.</AlertDescription></Alert>}
-
-      {view === "later" && <div className="flex flex-col gap-1">
-        <p id="recheck-later" className="text-body font-semibold">지금 처리할 수 없는 이유</p>
-        <div role="radiogroup" aria-labelledby="recheck-later">
-          {LATER_REASONS.map(r => <RadioItem key={r} checked={reason === r} onSelect={() => setReason(r)}>{r}</RadioItem>)}
-        </div>
-        <p className="text-label text-muted-foreground">클레임 목록에 사유와 함께 남고, 내일 다시 알립니다.</p>
-      </div>}
-
-      {view === "hand" && <div className="flex flex-col gap-2">
-        <p className="text-body font-semibold">담당을 넘길 직원</p>
-        <SimpleSelect aria-label="담당을 넘길 직원" className="w-60" value={name} onChange={setName}
-          options={[{ label: "직원 선택", value: "" }, ...staff.map(s => ({ label: s, value: s }))]} />
-        <p className="text-label text-muted-foreground">받는 직원에게 알리고, 넘긴 기록을 남깁니다.</p>
-      </div>}
     </div>
-
-    {!busy && <footer className="flex flex-wrap items-center justify-end gap-2 px-5 pb-5">
-      {view === "check" && <>
-        <div className="mr-auto flex gap-2">
-          <Button variant="outline" onClick={() => setView("later")}>나중에</Button>
-          <Button variant="outline" onClick={() => setView("hand")}>담당 넘기기</Button>
-        </div>
-        {repeat && <Button variant="outline" onClick={() => setView("confirm")}>그래도 바꾸기</Button>}
-        {repeat ? <Button onClick={() => onRepeat(status)}>반복 건으로 남기기</Button>
-          : <Button disabled={!seen || !status} onClick={() => setView("confirm")}>플토에 반영</Button>}
-      </>}
-      {view === "confirm" && <>{back}<Button {...confirmFocus} onClick={() => void submit()}>{status} 상태로 변경</Button></>}
-      {view === "later" && <>{back}<Button disabled={!reason} onClick={() => onLater(reason)}>나중에 처리</Button></>}
-      {view === "hand" && <>{back}<Button disabled={!name} onClick={() => onHand(name)}>담당 넘기기</Button></>}
-      {view === "done" && <Button {...confirmFocus} onClick={onClose}>닫기</Button>}
-    </footer>}
   </DialogFrame>
 }

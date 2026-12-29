@@ -475,7 +475,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     .replace("문자 작성 상태","아이콘 상태").replace("min(348px","min(640px").replace("max-width:320px","max-width:960px")
   if(recheck) html=html.replace("문자 작성 · PLTO","주문재확인 처리 · PLTO").replace("문자 작성과 전송 결과","주문재확인 처리 흐름")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","첫 카드에서 전체 흐름을 직접 해 볼 수 있습니다. 주문과 직원은 모두 예시이고 실제 주문 상태는 바뀌지 않습니다. 시안이며 아직 플토 화면에 연결하지 않았습니다.")
-    .replace("문자 작성 상태","주문재확인 처리 상태").replace("min(348px","min(680px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
+    .replace("문자 작성 상태","주문재확인 처리 상태").replace("min(348px","min(900px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   if(claims) html=html.replace("문자 작성 · PLTO","클레임과 알림 · PLTO").replace("문자 작성과 전송 결과","클레임 버튼과 오른쪽 아래 알림")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","버튼을 눌러 목록을 열고 알림에 마우스를 올려 볼 수 있습니다. 클레임은 모두 예시이고, 비교할 수 있도록 「8초 뒤 사라짐」을 뺀 알림은 계속 표시합니다.")
     .replace("문자 작성 상태","클레임과 알림 상태").replace("min(348px","min(416px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")

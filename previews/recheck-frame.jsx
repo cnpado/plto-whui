@@ -21,7 +21,7 @@ const item=(id,product,shop,days,more)=>({id,product,shop,account:"demo-shop",nu
 const me={name:"나",mine:true,minutes:4},other={name:"김민지",mine:false,minutes:6}
 const speaker=item("1001","블루투스 스피커","토스 쇼핑",1)
 const stand=item("1002","모니터 받침대","쿠팡",5)
-const back=item("1003","노트북 거치대","쿠팡",0,{changes:[{by:"박서준",day:"12월 23일",from:"취소요청",to:"취소완료"}]})
+const back=item("1003","노트북 거치대","쿠팡",0,{changes:[{by:"박서준",day:"12월 23일",from:"취소요청",to:"취소완료"},{by:"박서준",day:"12월 23일",from:"신규주문",to:"취소요청"}]})
 const long=item("1004","기계식 키보드 저소음 적축 텐키리스 한영 각인 화이트 사무용 USB 유선 104키 선택 상품","스마트스토어",3)
 const waiting=item("1005","충전 케이블 2m","스마트스토어",12,{later:"쇼핑몰 답변을 기다림"})
 const staff=["김민지","박서준","이도윤"]
@@ -62,7 +62,8 @@ function Flow(){
   const [items,set]=useState([speaker,back]),[open,setOpen]=useState(null),[message,show]=useState("알림에서 「내가 확인하기」를 눌러 보세요.")
   const finish=text=>{
     if(text!=="창을 닫았습니다.") set(list=>list.filter(i=>i.id!==open.id))
-    show(text);setOpen(null)
+    if(text!=="창을 닫았습니다."||items.some(i=>i.id===open.id)) show(text)
+    setOpen(null)
   }
   const take=i=>{const next={...i,owner:me};set(list=>list.map(x=>x.id===i.id?next:x));setOpen(next)}
   return <>
@@ -70,7 +71,7 @@ function Flow(){
       <Button variant="outline" onClick={()=>{set([speaker,back]);show("처음부터 다시 시작했습니다.")}}>처음부터</Button></div>
     <RecheckNotice items={items} onTake={take}/>
     <RecheckMineNotice items={items} onOpen={setOpen}/>
-    {open&&<RecheckDialog item={open} staff={staff} seller onSeller={()=>{}} apply={async()=>{await wait(800);set(list=>list.filter(i=>i.id!==open.id))}}
+    {open&&<RecheckDialog item={open} staff={staff} seller onSeller={()=>{}} apply={async()=>{await wait(800);set(list=>list.filter(i=>i.id!==open.id));show("상태가 바뀐 것을 확인했습니다. 다음 주문을 맡아 보세요.")}}
       onRepeat={()=>finish("반복 건으로 남겼습니다.")} onLater={r=>finish("나중에 처리: "+r)} onHand={n=>finish(n+" 님에게 넘겼습니다.")} onClose={()=>finish("창을 닫았습니다.")}/>}
   </>
 }
