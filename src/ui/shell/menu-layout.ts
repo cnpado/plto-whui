@@ -1,5 +1,5 @@
 /*
- * 사이드바 재배치 (시안). ERP 왼쪽 메뉴에서 읽은 항목을 화면 이름(state)으로 옮겨 7묶음으로 만든다.
+ * 사이드바 배치. ERP 왼쪽 메뉴에서 읽은 항목을 화면 이름(state)으로 옮겨 7묶음으로 만든다.
  * 권한 때문에 ERP가 숨긴 항목은 읽히지 않으므로 그대로 빠지고, 대응표에 없는 화면은 원래 묶음에 남는다.
  */
 import type { MenuItem, MenuSection } from "@/bridge/erp-shell"

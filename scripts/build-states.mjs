@@ -201,15 +201,15 @@ export async function buildStates({root,css,globalCss}) {
     ["오류","글자 수 초과","long"],
   ]})
   await buildGallery({root,css,globalCss,menu:true,states:[
-    ["지금","주문 메뉴","before-order"],
-    ["지금","재고 메뉴","before-stock"],
-    ["제안","메뉴 닫힘 · 레일","closed"],
-    ["제안","주문","order"],
-    ["제안","상품","product"],
-    ["제안","재고","stock"],
-    ["제안","정산·통계","calculate"],
-    ["제안","작업과 기록","work"],
-    ["제안","설정 · 관리자","settings"],
+    ["이전","주문 메뉴","before-order"],
+    ["이전","재고 메뉴","before-stock"],
+    ["지금","메뉴 닫힘 · 레일","closed"],
+    ["지금","주문","order"],
+    ["지금","상품","product"],
+    ["지금","재고","stock"],
+    ["지금","정산·통계","calculate"],
+    ["지금","작업과 기록","work"],
+    ["지금","설정 · 관리자","settings"],
     ["권한","일부 화면만 쓰는 계정","limited"],
     ["권한","대응표에 없는 새 화면","added"],
     ["화면 찾기","열기","search"],
@@ -324,8 +324,8 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(address) html=html.replace("문자 작성 · PLTO","주소 수정 · PLTO").replace("문자 작성과 전송 결과","주소 수정과 주소 검색")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","주소 검색은 가상 주소로 동작합니다. 실제 주소를 조회하거나 주문을 바꾸지 않습니다.")
     .replace("문자 작성 상태","주소 수정 상태").replace("min(348px","min(384px")
-  if(menu) html=html.replace("문자 작성 · PLTO","사이드바 개편 시안 · PLTO").replace("문자 작성과 전송 결과","사이드바 개편 시안")
-    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","레일을 눌러 메뉴를 열고, 화면 찾기는 「화면 찾기」 버튼이나 Ctrl+K로 엽니다. 아직 실제 화면에는 넣지 않은 시안이고 건수는 예시입니다.")
+  if(menu) html=html.replace("문자 작성 · PLTO","사이드바 · PLTO").replace("문자 작성과 전송 결과","사이드바와 화면 찾기")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","레일을 눌러 메뉴를 열고, 화면 찾기는 「화면 찾기」 버튼이나 Ctrl+K로 엽니다. 실제 화면과 같은 컴포넌트이고 건수는 예시입니다.")
     .replace("문자 작성 상태","사이드바 상태").replace("min(348px","min(480px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   writeFileSync(path(file),html)
   console.log(path(file)+" · "+states.length+"개 상태")

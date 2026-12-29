@@ -26,19 +26,22 @@ import {
 import { WorkTabs, useTabs } from "./WorkTabs"
 import { RailButton, RailItem } from "./Rail"
 import { MenuDrawer } from "./MenuDrawer"
+import { ScreenSearch } from "./ScreenSearch"
+import { arrangeMenu, type ArrangedSection } from "./menu-layout"
+import { dialogOpen } from "@/bridge/quick-actions"
 import { TabNotice } from "./TabNotice"
 import { SystemSettings, useAdmin } from "../SystemSettings"
 import { dispatchId, dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "../dispatch-mode"
 import logoUrl from "@/assets/playauto-logo.svg"
 import { cn } from "@/lib/utils"
-import { activeSection, currentState, workTabKey, readMenu, type MenuSection } from "@/bridge/erp-shell"
+import { activeSection, currentState, workTabKey, readMenu, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { readHelp, type HelpItem, type HelpKind } from "@/bridge/erp-help"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 type Icon = ComponentType<LucideProps>
 
-/** 아래 묶음(작업·로그·설정·결제)은 레일 아래쪽에 둔다. */
-const BOTTOM = ["navi-work", "navi-log", "navi-settings", "navi-pay_list"]
+/** 아래 묶음(작업·설정)은 레일 아래쪽에 둔다. */
+const BOTTOM = ["navi-work", "navi-log", "navi-settings", "navi-pay_list"]  // 로그·결제는 대응표에 없는 화면이 생기면 남는다.
 
 /** ERP 위쪽 헤더(숨김)의 계정 메뉴 중 꼭 필요한 것. 원래 버튼을 누른다. */
 const ACCOUNT: { testId: string; label: string; icon: Icon }[] = [
@@ -85,13 +88,29 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   const [{ menu: native, name, title, account }, refresh] = data
   const dispatch = useDispatchAccount() === account && !!account && name === dispatchSource
   useEffect(() => () => setDispatchAccount(null), [account])
-  const menu = native.map(section => {
+  const menu = arrangeMenu(native).map((section): ArrangedSection => {
     const source = section.items.find(item => item.state === dispatchSource)
     if (!source || !account) return section
-    const items = [...section.items]
-    items.splice(items.indexOf(source), 0, { label: dispatchTitle, badge: "β", state: dispatchId, anchor: source.anchor })
-    return { ...section, items }
+    const dispatchItem: MenuItem = { label: dispatchTitle, badge: "β", state: dispatchId, anchor: source.anchor }
+    // 통합 출고 관리는 출고관리 바로 앞에 둔다.
+    const add = (items: MenuItem[]) => items.flatMap(item => item === source ? [dispatchItem, item] : [item])
+    return { ...section, items: add(section.items), groups: section.groups.map(g => ({ ...g, items: add(g.items) })) }
   })
+  const [search, setSearch] = useState(false)
+  // Ctrl+K(맥은 ⌘K)로 화면 찾기. 편집기의 링크 넣기와 열려 있는 창은 건드리지 않는다.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyK") return
+      if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable || dialogOpen()) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      setDrawer(null)
+      setSearch(true)
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [])
   const orderMenu = menu.find(section => section.items.some(item => item.state === dispatchId))
   const state = dispatch && orderMenu ? dispatchId : name
   const current = activeSection(menu, state)
@@ -136,7 +155,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   }, [drawer])
 
   const top = menu.filter((s) => !BOTTOM.includes(s.key))
-  const bottom = BOTTOM.map((k) => menu.find((s) => s.key === k)).filter((s): s is MenuSection => !!s)
+  const bottom = BOTTOM.map((k) => menu.find((s) => s.key === k)).filter((s): s is ArrangedSection => !!s)
   const shown = drawer ? menu.find((s) => s.key === drawer) : null
 
   const pick = (s: MenuSection) => {
@@ -152,6 +171,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <TabNotice text={tabs.notice} />}
+      {search && <ScreenSearch sections={menu} onClose={() => setSearch(false)} onPick={item => { setSearch(false); tabs.visit(item) }} />}
       <nav aria-label="ERP 메뉴" className="on-dark fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"
@@ -181,7 +201,8 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
           <div className="fixed inset-0 left-16 z-(--z-drawer-scrim)" onPointerDown={() => setDrawer(null)} />
           <MenuDrawer
             title={shown.title}
-            groups={[{ heading: null, items: shown.direct ? [shown.direct] : shown.items }]}
+            groups={shown.groups}
+            onSearch={() => { setDrawer(null); setSearch(true) }}
             state={state}
             pins={tabs}
             onClose={() => setDrawer(null)}
