@@ -97,19 +97,15 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
     return { ...section, items: add(section.items), groups: section.groups.map(g => ({ ...g, items: add(g.items) })) }
   })
   const [search, setSearch] = useState(false)
-  // Ctrl+K(맥은 ⌘K)로 화면 찾기. 편집기의 링크 넣기와 열려 있는 창은 건드리지 않는다.
+  // Ctrl+K는 mention-bridge가 받아 알린다. 창이 열려 있으면 그 위에 겹쳐 열지 않는다.
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyK") return
-      if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable || dialogOpen()) return
-      e.preventDefault()
-      e.stopPropagation()
-      if (e.repeat) return
+    function open() {
+      if (dialogOpen()) return
       setDrawer(null)
       setSearch(true)
     }
-    window.addEventListener("keydown", onKey, true)
-    return () => window.removeEventListener("keydown", onKey, true)
+    window.addEventListener("whui:screen-search", open)
+    return () => window.removeEventListener("whui:screen-search", open)
   }, [])
   const orderMenu = menu.find(section => section.items.some(item => item.state === dispatchId))
   const state = dispatch && orderMenu ? dispatchId : name

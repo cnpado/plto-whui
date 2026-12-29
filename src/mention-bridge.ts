@@ -1,4 +1,14 @@
 /// <reference types="chrome" />
+// 화면 찾기 Ctrl+K(맥은 ⌘K). 플토의 채널톡 검색이 같은 키를 쓰므로, 페이지보다 먼저 도는 이 스크립트에서 가져온다.
+// 새 화면이 꺼져 있거나 편집기에서 글을 쓰는 중(링크 넣기)이면 그대로 둔다.
+window.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyK") return
+  if (document.documentElement.dataset.whuiShell !== "on" || (e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  if (!e.repeat) window.dispatchEvent(new Event("whui:screen-search"))
+}, true)
+
 // 로그인 뒤 화면이 준비된 탭에서만 새 소식을 요청한다.
 window.addEventListener("whui:request-changelog", () => {
   if (!chrome.runtime.id || document.visibilityState !== "visible") return
