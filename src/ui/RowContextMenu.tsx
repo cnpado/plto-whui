@@ -20,6 +20,8 @@ import { hasSelectionActions, productSendAction, runAction, selectionLabels, typ
 export interface RowMenuState {
   detail: RowAction | null
   add: RowAction | null
+  /** 쇼핑몰의 상품 판매 페이지 열기. 링크가 없는 행은 null. */
+  shop?: RowAction | null
   row: ErpRow
   /** ERP가 만든 메뉴. 준비하지 못했으면 null. */
   entries: ErpMenuEntry[] | null
@@ -136,6 +138,7 @@ export function rowMenuShortcut(e: Pick<KeyboardEvent, "code" | "key" | "altKey"
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return
   if (e.code === "KeyQ" || e.key.toLowerCase() === "q") return "send"
   if (e.code === "KeyE" || e.key.toLowerCase() === "e") return "detail"
+  if (e.code === "KeyV" || e.key.toLowerCase() === "v") return "shop"
 }
 
 export function RowContextMenuContent({
@@ -152,15 +155,16 @@ export function RowContextMenuContent({
 }) {
   const detailRef = useRef<HTMLDivElement>(null)
   const sendRef = useRef<HTMLDivElement>(null)
+  const shopRef = useRef<HTMLDivElement>(null)
   const send = productSendAction(menu?.actions)
   const sendEl = send?.el
   const sendDisabled = !menu?.selected || send?.disabled
   const disabled = !menu?.detail || menu.detail.disabled
   useEffect(() => {
-    if (!menu?.detail && !sendEl) return
+    if (!menu?.detail && !menu?.shop && !sendEl) return
     function shortcut(e: KeyboardEvent) {
       const action = rowMenuShortcut(e)
-      const item = action === "send" ? sendRef.current : action === "detail" ? detailRef.current : null
+      const item = action && { send: sendRef, detail: detailRef, shop: shopRef }[action].current
       if (!item?.isConnected || e.composedPath().some(n => n instanceof HTMLElement &&
           (n.isContentEditable || n.matches("input,textarea,select")))) return
       e.preventDefault()
@@ -197,6 +201,11 @@ export function RowContextMenuContent({
         }}>
         상품전송
         <ContextMenuShortcut>Q</ContextMenuShortcut>
+      </ContextMenuItem>}
+      {menu.shop && <ContextMenuItem ref={shopRef} data-row-only className="text-table" disabled={menu.shop.disabled}
+        aria-keyshortcuts="V" onSelect={event => window.setTimeout(() => menu.shop?.click(event), 0)}>
+        {menu.shop.label}
+        <ContextMenuShortcut>V</ContextMenuShortcut>
       </ContextMenuItem>}
       {menu.add && <ContextMenuItem data-row-only className="text-table" disabled={menu.add.disabled || menu.selected > 1}
         onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}

@@ -66,6 +66,10 @@ export async function buildStates({root,css,globalCss}) {
     ["여러 개 고르기","표 전체 선택","table-all"],
     ["여러 개 고르기","체크박스","checkbox"],
     ["조작 중","키보드 포커스와 입력","focus"],
+    ["우클릭 메뉴","주문 행 · V로 상품 페이지","menu-order"],
+    ["우클릭 메뉴","여러 건 선택","menu-many"],
+    ["우클릭 메뉴","상품 행","menu-product"],
+    ["우클릭 메뉴","상품 페이지 링크 없음","menu-nolink"],
   ]})
   await buildGallery({root,css,globalCss,category:true,states:[
     ["폴더","전체 상품","all"],
@@ -238,12 +242,15 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     }}]:memo?[{name:"demo-data",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|erp-grid|memo-nav|team-memos|hold-memo|consultation|memo-log)$/},()=>({path:path("memo-bindings.js")}))
       b.onResolve({filter:/^\.\/(erp-shell|erp-grid|team-memos|template|useDeployment|SystemSettings)$/},()=>({path:path("memo-fixture.js")}))
+    }}]:selection?[{name:"demo-row-menu",setup(b){
+      // 우클릭 메뉴는 화면의 작업을 읽지 않고 예시 항목만 넘긴다.
+      b.onResolve({filter:/^@\/bridge\/erp-search$/},()=>({path:path("row-menu-fixture.js")}))
     }}]:[],
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
   const component=imageDrawer?"ui/ImageDrawer.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(productForm && /\/(product-form|product-content|memo-log)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(productForm && /\/(product-form|product-content|memo-log)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")

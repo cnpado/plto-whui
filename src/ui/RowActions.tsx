@@ -38,7 +38,10 @@ export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapsho
     },
   }
   const add = product && grid.templateButton(row, "widget", "추가")
-  return { detail, add: add ? { ...add, label: "상품 추가" } : null }
+  // 쇼핑몰의 상품 판매 페이지. ERP가 판매자 상품번호에 단 링크를 그대로 실행한다. 링크가 없는 행은 null.
+  const link = grid.findAction(row, /\.shopDetailView\(/)
+  const shop = link ? { label: "상품 페이지 열기", disabled: false, click: (event: Event) => grid.run(link, row, event) } : null
+  return { detail, add: add ? { ...add, label: "상품 추가" } : null, shop }
 }
 
 export function ProductMemo({ grid, row, open }: { grid: ErpGrid; row: ErpRow; open: () => void }) {

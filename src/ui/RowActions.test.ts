@@ -13,7 +13,7 @@ function setup(bundles: unknown[], isOrderList = true) {
     rows: rows.filter(r => r.visible !== false), ...countSelection(rows, false),
   }) as ErpSnapshot
   const grid = {
-    isOrderList, snapshot,
+    isOrderList, snapshot, findAction: () => null,
     templateButton: (row: ErpRow) => ({ disabled: false, click: () => opened.push(row) }),
   } as unknown as ErpGrid
   const detail = () => rowActions(grid, rows.at(-1)!, !isOrderList, snapshot()).detail!
