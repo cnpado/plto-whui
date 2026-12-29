@@ -178,6 +178,7 @@ export async function buildStates({root,css,globalCss}) {
     ["템플릿","함께 바뀌는 상품 확인","t-confirm"],
     ["템플릿","저장하는 중","t-saving"],
     ["템플릿","저장 실패","t-failed"],
+    ["템플릿","다른 곳에서 고친 템플릿","t-conflict"],
     ["템플릿","저장하지 않고 닫기","t-discard"],
     ["템플릿","새 템플릿","t-new"],
     ["템플릿","새 템플릿 · 빠진 항목","t-problem"],
@@ -185,6 +186,8 @@ export async function buildStates({root,css,globalCss}) {
     ["템플릿","삭제된 템플릿","t-deleted"],
     ["템플릿","불러오는 중","t-loading"],
     ["템플릿","불러오기 실패","t-error"],
+    ["템플릿","고른 템플릿 여는 중","t-reading"],
+    ["템플릿","고른 템플릿 열기 실패","t-unread"],
     ["템플릿","읽기 전용","t-readonly"],
     ["템플릿","마스터 상품 · 쓰지 않음","t-master"],
     ["넣기","추천","open"],
@@ -359,7 +362,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
   const component=icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-content|memo-log|editor-body|image-library)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")

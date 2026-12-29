@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
+import { LayerFrame } from "./LayerFrame"
 
 type Slot = "header" | "footer"
 const SLOTS = ["header", "footer"] as const
@@ -85,7 +86,9 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
   const [preview, setPreview] = useState<TemplateDraft | null>(null)
-  const read = useRef<() => TemplateDraft>(() => NEW)
+  /** 내용을 다 불러와 편집기를 연 차례 */
+  const [opened, setOpened] = useState(-1)
+  const read = useRef<Reader>(() => ({ draft: NEW, base: null }))
   const template = view.list.find((t) => t.no === picked)
   const rows = useMemo(() => findTemplates(view.list, query), [view.list, query])
   const busy = saving || uploading
@@ -101,31 +104,31 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     discard(() => { setPicked(next); setRound((n) => n + 1); setEdited(false); setAsk(null); setError("") })
   }
   const finish = (no: number | null) => { source.choose(no); onClose() }
-  const save = async (no: number | null, draft: TemplateDraft) => {
+  const save = async (no: number | null, draft: TemplateDraft, base: TemplateDraft | null) => {
     setAsk(null)
     setError("")
     setSaving(true)
-    try { finish(await source.save(no, draft)) } catch (err) {
+    try { finish(await source.save(no, draft, base)) } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 다시 시도해 주세요.")
       setSaving(false)
     }
   }
   const submit = (asNew: boolean) => {
-    const draft = read.current()
+    const { draft, base } = read.current()
     const problem = templateProblem(draft)
     setError(problem)
     if (problem) return
     const others = !asNew && template ? othersUsing(template, view.saved) : 0
-    const run = () => void save(asNew || !template ? null : template.no, draft)
+    const run = () => void (asNew || !template ? save(null, draft, null) : save(template.no, draft, base))
     if (!others) return run()
-    setAsk({ text: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다.`, action: "모두 바꾸고 적용", run })
+    setAsk({ text: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다. 판매중인 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다.`, action: "모두 바꾸고 적용", run })
   }
 
-  return <DialogFrame label="머리말·꼬리말 템플릿" className="w-[1440px]" onClose={busy ? undefined : () => discard(onClose)}>
+  return <LayerFrame label="머리말·꼬리말 템플릿" className="w-[1440px]" onClose={busy ? undefined : () => discard(onClose)}>
     <div className="flex h-[calc(100vh-64px)] flex-col">
       <header className="flex shrink-0 items-center gap-3 border-b border-table-line py-3 pr-3 pl-5">
         <h2 className="mr-auto text-title font-semibold">머리말·꼬리말 템플릿</h2>
-        {(picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" onClick={() => setPreview(read.current())}>본문과 이어서 보기</Button>}
+        {(picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>}
         <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={() => discard(onClose)}><X /></Button>
       </header>
       {view.status !== "ready" ? <Middle>{view.status === "loading"
@@ -144,8 +147,8 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
         </nav>
         {picked === null ? <Middle><p className="text-muted-foreground">{view.chosen === null ? "이 상품은 머리말·꼬리말을 쓰지 않습니다." : "적용하면 이 상품에서 머리말·꼬리말을 뺍니다. 템플릿은 지우지 않습니다."}</p></Middle>
           : picked !== "new" && !template ? <Middle><p role="alert">삭제된 템플릿입니다. 왼쪽에서 다시 골라 주세요.</p></Middle>
-          : <Editor key={round} template={template} mount={mount} send={send} library={library} context={place} disabled={saving} read={read}
-              onEdited={() => { setEdited(true); setAsk(null) }} onUploading={setUploading} onError={setError} onLibrary={(insert) => onLibrary(place, insert)} />}
+          : <Opened key={round} source={source} no={template?.no ?? null}>{(start) => <Editor start={start} mount={mount} send={send} library={library} context={place} disabled={saving} read={read}
+              onEdited={() => { setEdited(true); setAsk(null) }} onUploading={setUploading} onError={setError} onOpen={() => setOpened(round)} onLibrary={(insert) => onLibrary(place, insert)} />}</Opened>}
       </div>}
       {view.status === "ready" && <footer className="flex min-h-14 shrink-0 items-center gap-2 border-t border-table-line px-5 py-3">
         {ask ? <>
@@ -163,7 +166,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
       </footer>}
     </div>
     {preview && <DetailPreview template={preview} body={body.html()} onClose={() => setPreview(null)} />}
-  </DialogFrame>
+  </LayerFrame>
 }
 
 function Row({ template, name, note, current, picked, onClick }: { template?: DetailTemplate; name: string; note: string; current?: boolean; picked: boolean; onClick: () => void }) {
@@ -177,31 +180,50 @@ function Middle({ children }: { children: ReactNode }) {
   return <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 p-4 text-center">{children}</div>
 }
 
-function Editor({ template, mount, send, library, context, disabled, read, onEdited, onUploading, onError, onLibrary }: {
-  template?: DetailTemplate
+/** 다른 직원이 고쳤을 수 있으므로 편집을 시작할 때 내용을 새로 읽는다. */
+function Opened({ source, no, children }: { source: TemplateSource; no: number | null; children: (start: TemplateDraft | null) => ReactNode }) {
+  const [state, setState] = useState<{ start: TemplateDraft | null } | { error: string } | null>(no === null ? { start: null } : null)
+  const [round, setRound] = useState(0)
+  useEffect(() => {
+    if (no === null) return
+    let live = true
+    source.read(no).then((start) => { if (live) setState({ start }) },
+      (err) => { if (live) setState({ error: err instanceof Error ? err.message : "템플릿을 불러오지 못했습니다." }) })
+    return () => { live = false }
+  }, [source, no, round])
+  if (!state) return <Middle><p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />불러오는 중입니다.</p></Middle>
+  if ("error" in state) return <Middle><p role="alert">{state.error}</p><Button variant="outline" onClick={() => { setState(null); setRound((n) => n + 1) }}><RefreshCw />다시 불러오기</Button></Middle>
+  return children(state.start)
+}
+
+/** 편집기의 지금 내용과, 편집을 시작한 내용(새 템플릿이면 null) */
+type Reader = () => { draft: TemplateDraft; base: TemplateDraft | null }
+
+function Editor({ start: base, mount, send, library, context, disabled, read, onOpen, onEdited, onUploading, onError, onLibrary }: {
+  start: TemplateDraft | null
   mount: TemplateEditorMount
   send: ((file: File) => Promise<string>) | null
   library: LibrarySource
   context: LibraryContext
   disabled: boolean
-  read: { current: () => TemplateDraft }
+  read: { current: Reader }
+  onOpen: () => void
   onEdited: () => void
   onUploading: (busy: boolean) => void
   onError: (message: string) => void
   onLibrary: (insert: (images: LibraryImage[]) => void) => void
 }) {
-  // 편집하는 동안 목록이 새로 와도 처음 내용으로 시작한 편집을 이어 간다.
-  const [start] = useState<TemplateDraft>(template ?? NEW)
+  const start = base ?? NEW
   const [name, setName] = useState(start.name)
   const [type, setType] = useState(start.type)
   const [active, setActive] = useState<Slot>("header")
   const [editors, setEditors] = useState<Partial<Record<Slot, TemplateEditor>>>({})
   const hosts = useRef<Partial<Record<Slot, HTMLDivElement | null>>>({})
   const live = useRef<Partial<Record<Slot, TemplateEditor>>>({})
-  const call = useRef({ onEdited, onUploading, onError })
-  useEffect(() => { call.current = { onEdited, onUploading, onError } })
+  const call = useRef({ onOpen, onEdited, onUploading, onError })
+  useEffect(() => { call.current = { onOpen, onEdited, onUploading, onError } })
   useEffect(() => {
-    read.current = () => ({ name: name.trim(), type, header: live.current.header?.html() ?? start.header, footer: live.current.footer?.html() ?? start.footer })
+    read.current = () => ({ base, draft: { name: name.trim(), type, header: live.current.header?.html() ?? start.header, footer: live.current.footer?.html() ?? start.footer } })
   })
   const [uploads] = useState(() => send && Object.fromEntries(SLOTS.map((slot) => [slot, createImageUpload(send, (html) => live.current[slot]!.insertHtml(html))])) as Record<Slot, ImageUpload> | null)
 
@@ -220,6 +242,7 @@ function Editor({ template, mount, send, library, context, disabled, read, onEdi
     }
     const off = uploads ? SLOTS.map((slot) => uploads[slot].subscribe(watch)) : []
     setEditors({ ...live.current })
+    call.current.onOpen()
     return () => {
       for (const stop of off) stop()
       for (const slot of SLOTS) live.current[slot]?.dispose()
@@ -241,7 +264,7 @@ function Editor({ template, mount, send, library, context, disabled, read, onEdi
       <div className="flex min-h-0 flex-1 gap-3">{SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-w-0 flex-1 flex-col">
         <h3 className="flex shrink-0 items-center gap-2 pb-1 font-medium">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
         <div ref={(node) => { hosts.current[slot] = node }} onFocusCapture={() => setActive(slot)} onPointerDownCapture={() => setActive(slot)}
-          className={cn("min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
+          className={cn("relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
       </section>)}</div>
     </div>
     <div className="shrink-0 py-4 pr-4" inert={disabled}>

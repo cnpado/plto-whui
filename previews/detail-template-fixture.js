@@ -18,9 +18,15 @@ export function createTemplates(scenario,images) {
   return {
     subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},view:()=>view,
     reload(){set({status:"loading"});setTimeout(()=>set({status:"ready",list}),700)},
+    async read(no){
+      if(scenario==="t-reading") await new Promise(()=>{})
+      if(scenario==="t-unread") throw Error("플토에서 템플릿 내용을 불러오지 못했습니다.")
+      return list.find(t=>t.no===no)
+    },
     choose:chosen=>set({chosen}),
     async save(no,draft){
       await wait(scenario==="t-saving"?1e9:500)
+      if(scenario==="t-conflict") throw Error("편집하는 동안 다른 곳에서 이 템플릿을 고쳤습니다. 새 템플릿으로 저장하거나, 취소하고 다시 열어 주세요.")
       if(scenario==="t-failed") throw Error("플토가 템플릿을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
       const saved=no??Math.max(...view.list.map(t=>t.no))+1
       set({list:no===null?[...view.list,{...draft,no:saved,applied:0}]:view.list.map(t=>t.no===no?{...t,...draft}:t)})

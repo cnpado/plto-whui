@@ -6,6 +6,9 @@
  * 양식이 예상과 다르면 플토 창을 원래대로 연다. 머리말과 구역 목록은 ui/ProductForm이 그린다.
  */
 
+import type { TemplateSource } from "@/lib/detail-template"
+import { templateSource } from "./detail-template"
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
@@ -258,8 +261,11 @@ export function productFormSource(scope: Any): ProductFormSource {
 
 const installed = new WeakSet<object>()
 const sources = new WeakMap<Element, ProductFormSource>()
+const templates = new WeakMap<Element, TemplateSource>()
 /** 새 양식으로 연 창이면 그 창의 상태. */
 export const productForm = (modal: Element) => sources.get(modal)
+/** 새 양식으로 연 창이면 그 상품의 상세설명 머리말/꼬리말 템플릿 */
+export const productTemplate = (modal: Element) => templates.get(modal)
 
 export function installProductForm(services: Any, enabled: () => boolean, failed: (error: unknown) => void = () => {}) {
   const stack = services?.get("$uibModalStack")
@@ -274,7 +280,10 @@ export function installProductForm(services: Any, enabled: () => boolean, failed
     if (!content) return original.call(this, instance, options)
     const result = original.call(this, instance, { ...options, content })
     const modal: HTMLElement | undefined = stack.getTop()?.value.modalDomEl?.[0]
-    if (modal) sources.set(modal, productFormSource(options.scope))
+    if (modal) {
+      sources.set(modal, productFormSource(options.scope))
+      try { templates.set(modal, templateSource(options.scope, services)) } catch (e) { failed(e) }
+    }
     return result
   }
 }

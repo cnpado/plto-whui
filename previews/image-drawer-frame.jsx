@@ -6,6 +6,7 @@ import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {createImageUpload} from "@/lib/image-upload"
 import {imageTag} from "@/lib/detail-image"
+import {LAYER} from "@/lib/layers"
 import {DetailImageDesk} from "@/ui/DetailImageDesk"
 import {createEditor,mountEditor} from "./detail-editor-fixture.js"
 import {createTemplates} from "./detail-template-fixture.js"
@@ -72,9 +73,13 @@ const part=host=>{
 const bar=part(box.querySelector("[data-bar]")),drawer=part(box.querySelector("[data-drawer]"))
 drawer.container.style.height="100%"
 
-// 머리말·꼬리말은 아직 실제 창에 연결하지 않은 시안이다. 연결하면 플토의 템플릿 버튼은 드로어의 칸이 대신한다.
-section.querySelector("[data-whui-tools]")?.remove()
-const template=scenario==="t-master"?null:{source:createTemplates(scenario,all),editor:mountEditor,send}
+// 템플릿 창은 실제와 같이 상품 창 밖의 맨 위 층에 그린다. 드로어의 칸이 플토의 템플릿 버튼을 대신한다.
+if(scenario!=="t-master") section.querySelector("[data-whui-tools]")?.remove()
+const layerHost=document.createElement("div")
+layerHost.style.cssText=`position:fixed;top:0;left:0;width:0;height:0;z-index:${LAYER.editor}`
+document.body.append(layerHost)
+const layer=part(layerHost)
+const template=scenario==="t-master"?null:{source:createTemplates(scenario,all),editor:mountEditor,send,layer:layer.container}
 function App() {
   useSyncExternalStore(body.subscribe,body.view)
   return <DetailImageDesk upload={upload} shelve={shelve} source={source} body={body} context={context} template={template} drawer={drawer.container}/>
@@ -85,7 +90,7 @@ const press=async(text,within=drawer.shadow)=>{
   if(text===FIELD){const b=within.querySelector("section[aria-label^=머리말] button");b.click();return b}
   for(let k=0;k<40;k++){const b=[...within.querySelectorAll("button")].find(b=>b.title.startsWith(text)||b.getAttribute("aria-label")?.startsWith(text)||b.textContent.startsWith(text));if(b&&!b.disabled){b.click();return b}await wait(50)}throw Error("버튼을 찾지 못했습니다: "+text)}
 const FIELD="@field"
-const bars=()=>bar.shadow.querySelector("dialog")
+const bars=()=>layer.shadow.querySelector("[role=dialog]")
 /** 템플릿 창을 열고 순서대로 누른다. */
 const inDialog=async(...steps)=>{await press("본문");await wait(80);await press(FIELD);await wait(120);for(const step of steps){await press(step,bars());await wait(120)}}
 const type=text=>{const el=drawer.shadow.querySelector("input[type=search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,text);el.dispatchEvent(new Event("input",{bubbles:true}))}
@@ -97,7 +102,7 @@ void (async()=>{
   if(pick.includes(scenario)) await press("넣기")
   const steps={inserted:["넣기","원산지 대한민국"],set:["넣기","기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
     "t-chosen":["본문"],"t-none":["본문"],"t-master":["본문"],"t-readonly":["본문"],"t-deleted":["본문"],
-    "t-first":["본문",FIELD],"t-dialog":["본문",FIELD],"t-loading":["본문",FIELD],"t-error":["본문",FIELD],
+    "t-first":["본문",FIELD],"t-dialog":["본문",FIELD],"t-loading":["본문",FIELD],"t-reading":["본문",FIELD],"t-unread":["본문",FIELD],"t-error":["본문",FIELD],
     removed:["본문","이름 없는 이미지 빼기"],swap:["본문","배송 안내 바꾸기"]}[scenario]??[]
 
   for(const step of steps){await press(step);await wait(80)}
@@ -111,7 +116,7 @@ void (async()=>{
   if(scenario==="t-removed") await inDialog("머리말 1","예시브랜드 브랜드 소개 빼기")
   if(scenario==="t-library") await inDialog("전체 보기")
   if(scenario==="t-confirm") await inDialog("넣기","신정 휴무 안내\n누르면","저장하고 적용")
-  if(["t-saving","t-failed"].includes(scenario)) await inDialog("넣기","신정 휴무 안내\n누르면","저장하고 적용","모두 바꾸고 적용")
+  if(["t-saving","t-failed","t-conflict"].includes(scenario)) await inDialog("넣기","신정 휴무 안내\n누르면","저장하고 적용","모두 바꾸고 적용")
   if(scenario==="t-discard") await inDialog("넣기","신정 휴무 안내\n누르면","취소")
   if(scenario==="t-new") await inDialog("새 템플릿")
   if(scenario==="t-problem") await inDialog("새 템플릿","저장하고 적용")

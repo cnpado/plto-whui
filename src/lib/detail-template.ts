@@ -23,9 +23,11 @@ export type TemplateSource = {
   subscribe(listener: () => void): () => void
   view(): TemplateView
   reload(): void
+  /** 고치기 직전의 내용을 플토에서 새로 읽는다. */
+  read(no: number): Promise<TemplateDraft>
   choose(no: number | null): void
-  /** 템플릿을 저장하고 번호를 돌려준다. no가 null이면 새로 만든다. 쓰고 있는 상품에 모두 적용된다. */
-  save(no: number | null, draft: TemplateDraft): Promise<number>
+  /** 템플릿을 저장하고 번호를 돌려준다. no가 null이면 새로 만든다. 쓰고 있는 상품에 모두 적용된다. base와 지금 내용이 다르면 저장하지 않는다. */
+  save(no: number | null, draft: TemplateDraft, base: TemplateDraft | null): Promise<number>
 }
 /** 머리말이나 꼬리말 하나를 고치는 편집기 */
 export type TemplateEditor = DetailBody & {
@@ -63,9 +65,14 @@ export function templateParts(template: Pick<TemplateDraft, "header" | "footer">
   return [templatePart(template.header) && "머리말", templatePart(template.footer) && "꼬리말"].filter(Boolean).join("·")
 }
 
+/** 플토의 이름 칸은 60바이트까지다. 한글은 2바이트로 센다. */
+const NAME_BYTES = 60
+const bytes = (text: string) => [...text].reduce((sum, c) => sum + (c.charCodeAt(0) > 127 ? 2 : 1), 0)
+
 /** 플토가 저장을 받아 주는지 미리 확인한다. */
 export function templateProblem(draft: TemplateDraft) {
   if (!draft.name.trim()) return "템플릿 이름을 입력해 주세요."
+  if (bytes(draft.name.trim()) > NAME_BYTES) return "템플릿 이름은 한글 30자까지 쓸 수 있습니다."
   if (!draft.type) return "유형을 골라 주세요."
   if (!templateParts(draft)) return "머리말이나 꼬리말을 입력해 주세요."
   return ""

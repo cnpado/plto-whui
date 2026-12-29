@@ -2,14 +2,18 @@ import { createPortal } from "react-dom"
 import { imageRequest, imageServer, measureImage, uploadDetailImage, type ImageServer } from "@/bridge/detail-images"
 import { editorBody, type EditorBody } from "@/bridge/editor-body"
 import { serverLibrary, type ServerLibrary } from "@/bridge/image-library"
-import type { ProductFormSource } from "@/bridge/product-form"
+import { productTemplate, type ProductFormSource } from "@/bridge/product-form"
 import type { DetailBody } from "@/lib/detail-body"
-import { imageTag, onlyImages, soleImage } from "@/lib/detail-image"
+import { imageTag } from "@/lib/detail-image"
+import type { TemplateEditorMount, TemplateSource } from "@/lib/detail-template"
 import type { LibraryContext } from "@/lib/image-library"
 import { createImageUpload, type ImageUpload } from "@/lib/image-upload"
+import { LAYER } from "@/lib/layers"
 import { PortalContainerContext } from "@/lib/portal"
 import { DetailImageDesk } from "@/ui/DetailImageDesk"
+import { takeImages } from "./editor-paste"
 import { besideEditor } from "./editor-side"
+import { templateEditor } from "./template-editor"
 
 type Any = any
 type Shadow = { container: HTMLElement; portal: HTMLElement }
@@ -18,7 +22,9 @@ type Entry = { bar: HTMLElement; side: ReturnType<typeof besideEditor>; row: Sha
 export const EDITED = "whui:edited"
 // 플토는 편집기가 바뀐 뒤 0.1초 후에 저장할 값을 갱신한다. 그 전에 저장 버튼을 풀지 않는다.
 const MODEL_DELAY = 200
-const EXTERNAL = 3 // CKEDITOR.DATA_TRANSFER_EXTERNAL
+/** 이 표시가 있으면 플토의 템플릿 이름과 버튼을 숨긴다(product-form-css.ts). */
+const TEMPLATE = "data-whui-template"
+type Template = { source: TemplateSource; editor: TemplateEditorMount; send: (file: File) => Promise<string>; layer: HTMLElement }
 
 /** 상품 상세 창의 상세설명 편집기마다 이미지 줄과 드로어를 붙인다. 저장소와 보관함이 모두 없으면 아무것도 바꾸지 않는다. */
 export function detailImages(panel: HTMLElement, form: ProductFormSource | undefined, shadowParts: (host: HTMLElement) => Shadow, changed: () => void) {
@@ -28,6 +34,7 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
   let disposed = false
   let asked = false
   let seq = 0
+  let template: (Template & { host: HTMLElement }) | null = null
   let known: LibraryContext = { place: "detail" }
   /** 이 창의 상품. 달라지지 않으면 같은 값을 돌려줘 추천을 다시 세지 않는다. */
   function context() {
@@ -40,6 +47,30 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
     // 보관함에 기록하지 못해도 올린 이미지는 쓸 수 있다. 다음에 보관함을 열 때 저장소에서 찾는다.
     await library?.add(file.name, image).catch(() => {})
     return image
+  }
+
+  /** 상품의 템플릿. 마스터 상품과 원래 양식으로 연 창에서는 플토의 버튼을 그대로 쓴다. */
+  function templates(): Template | null {
+    const modal = panel.closest(".modal")
+    const source = modal && productTemplate(modal)
+    if (!source || !library || !form || form.view().master) return null
+    if (!template) {
+      const host = document.createElement("div")
+      host.setAttribute("data-whui-images", "")
+      host.style.cssText = `position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: ${LAYER.editor}`
+      document.body.append(host)
+      template = {
+        host,
+        layer: shadowParts(host).container,
+        source: { ...source, choose(no) { source.choose(no); panel.dispatchEvent(new CustomEvent(EDITED)) } },
+        editor: templateEditor(server!.width, () => ({ find: url => library!.view().images.find(i => i.url === url), used: urls => library!.used(urls) }), () => server!.ready),
+        send: async file => {
+          const { url, width } = await send(file)
+          return imageTag(url, width)
+        },
+      }
+    }
+    return template
   }
 
   function attach(editor: Any, box: HTMLElement): Entry {
@@ -67,24 +98,16 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
     const listeners = [
       editor.on("mode", changed),
       editor.on("readOnly", changed),
-      // 끌어 놓기도 paste로 온다. 편집기가 그림을 본문에 통째로 넣거나(base64) 꾸밈을 지우기 전에 받는다.
-      editor.on("paste", (event: Any) => {
-        const transfer = event.data.dataTransfer
-        if (editor.readOnly || !transfer) return
-        const html = transfer.getData("text/html") || ""
-        const files: File[] = Array.from({ length: transfer.getFilesCount?.() ?? 0 }, (_, i) => transfer.getFile(i)).filter(Boolean)
-        const url = transfer.getTransferType?.(editor) === EXTERNAL ? soleImage(html) : null
-        const image = url && library?.view().images.find(i => i.url === url)
-        if (image) {
-          event.cancel()
-          direct.touch()
-          body.insert([image])
-        } else if (server!.ready && onlyImages(files, html, transfer.getData("text/plain") || "")) {
-          event.cancel()
+      takeImages(editor, {
+        find: url => library?.view().images.find(i => i.url === url),
+        insert(image) { direct.touch(); body.insert([image]) },
+        files(files) {
+          if (!server!.ready) return false
           direct.touch()
           void upload.add(files)
-        }
-      }, null, null, 0),
+          return true
+        },
+      }),
     ]
     const unsubscribe = [upload.subscribe(changed), shelve.subscribe(changed)]
     return { bar, side, row, drawer, upload, shelve, editor: direct, body, key: String(++seq), off() {
@@ -118,10 +141,14 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
       }
       for (const editor of editors) if (!entries.has(editor)) entries.set(editor, attach(editor, editor.container.$))
       const now = context()
-      return Array.from(entries.values(), ({ side, row, drawer, upload, shelve, body, key }) => {
+      // 「기타 상세설명」 편집기가 더 있을 수 있다. 템플릿은 본 상세설명에만 붙는다.
+      const main = editors.find(editor => editor.element?.$.getAttribute("ng-model") === "data.detail_desc")
+      const chosen = main ? templates() : null
+      panel.toggleAttribute(TEMPLATE, !!chosen)
+      return Array.from(entries, ([editor, { side, row, drawer, upload, shelve, body, key }]) => {
         side.show(!!library)
         return createPortal(<PortalContainerContext.Provider value={row.portal}>
-          <DetailImageDesk upload={server!.ready ? upload : null} shelve={server!.ready ? shelve : null} source={library} body={body} context={now} drawer={drawer.container}/>
+          <DetailImageDesk upload={server!.ready ? upload : null} shelve={server!.ready ? shelve : null} source={library} body={body} context={now} template={editor === main ? chosen : null} drawer={drawer.container}/>
         </PortalContainerContext.Provider>, row.container, "images-" + key)
       })
     },
@@ -129,6 +156,8 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
       disposed = true
       for (const entry of entries.values()) entry.off()
       entries.clear()
+      template?.host.remove()
+      panel.removeAttribute(TEMPLATE)
     },
   }
 }

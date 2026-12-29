@@ -26,6 +26,8 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
     editor: TemplateEditorMount
     /** 이미지를 올리고 넣을 태그를 돌려준다. */
     send: (file: File) => Promise<string>
+    /** 템플릿 창을 그릴 자리. 상품 창 밖의 문서 맨 위 층이다. */
+    layer: HTMLElement
   } | null
   /** 편집기 오른쪽에 드로어를 그릴 자리 */
   drawer: HTMLElement
@@ -38,21 +40,23 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   const [error, setError] = useState("")
   const locked = body.view().mode === "readonly"
   useEffect(() => { source?.open?.() }, [library, source])
+  const shelf = source && library && <DialogFrame label="이미지 보관함" className="w-[1280px]" onClose={() => setLibrary(null)}>
+    <ImageLibrary source={source} upload={shelve} context={library.context} onClose={() => setLibrary(null)}
+      insertable={!locked} onInsert={images => {
+        // 창이 떠 있는 동안에는 뒤의 편집기에 커서를 둘 수 없다. 먼저 닫는다.
+        flushSync(() => { setError(""); setLibrary(null) })
+        try { library.insert(images) } catch (err) { setError(err instanceof Error ? err.message : "이미지를 넣지 못했습니다.") }
+      }} />
+  </DialogFrame>
   return <>
     {upload ? <DetailImageBar upload={upload} disabled={locked} pick={!source} />
       : <p className="pb-2 text-table text-muted-foreground">이미지 저장소가 연결되지 않아 새 이미지는 올릴 수 없습니다.</p>}
     {error && <p role="alert" className="pb-2 text-table text-destructive">{error}</p>}
     {source && createPortal(<ImageDrawer source={source} upload={upload} body={body} context={context} onLibrary={() => { setError(""); setLibrary(main) }}
       top={template && <TemplateField source={template.source} locked={locked} onOpen={() => setEditing(true)} />} />, drawer)}
-    {source && template && editing && <TemplateDialog source={template.source} mount={template.editor} send={upload && template.send} library={source} context={context} body={body}
-      onLibrary={(place, insert) => setLibrary({ context: place, insert })} onClose={() => setEditing(false)} />}
-    {source && library && <DialogFrame label="이미지 보관함" className="w-[1280px]" onClose={() => setLibrary(null)}>
-      <ImageLibrary source={source} upload={shelve} context={library.context} onClose={() => setLibrary(null)}
-        insertable={!locked} onInsert={images => {
-          // 창이 떠 있는 동안에는 뒤의 편집기에 커서를 둘 수 없다. 먼저 닫는다.
-          flushSync(() => { setError(""); setLibrary(null) })
-          try { library.insert(images) } catch (err) { setError(err instanceof Error ? err.message : "이미지를 넣지 못했습니다.") }
-        }} />
-    </DialogFrame>}
+    {source && template && editing && createPortal(<TemplateDialog source={template.source} mount={template.editor} send={upload && template.send} library={source} context={context} body={body}
+      onLibrary={(place, insert) => setLibrary({ context: place, insert })} onClose={() => setEditing(false)} />, template.layer)}
+    {/* 템플릿 창이 떠 있으면 뒤의 상품 창은 눌리지 않으므로 같은 층에 띄운다. */}
+    {shelf && (template && editing ? createPortal(shelf, template.layer) : shelf)}
   </>
 }

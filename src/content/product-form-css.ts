@@ -183,7 +183,8 @@ ${shop} :is(td, .col-xs-12) > .input-group > .form-control { flex: 1; width: aut
 ${shop} :is(td, .col-xs-12) > .input-group > :is(.input-group-addon, .input-group-btn) { flex: none; display: flex; align-items: center; width: auto; }
 ${shop} ol-template-search > .row > .col-xs-12 { float: none; padding-inline: 0 !important; }
 
-/* 상세설명 도구 줄 */
+/* 상세설명 도구 줄. 이미지 드로어에 템플릿 칸이 있으면 같은 일을 하는 플토의 템플릿 이름, 해제, 버튼을 숨긴다. */
+${p} [data-whui-template] [data-whui-tools] [ng-click*="addcontent"][ng-click*="상세설명"] { display: none !important; }
 ${section} > table[data-whui-tools] { display: block; margin: 0 0 12px !important; border: 0 !important; }
 ${section} > table[data-whui-tools] > tbody { display: block; }
 ${section} > table[data-whui-tools] > tbody > tr { display: block; }

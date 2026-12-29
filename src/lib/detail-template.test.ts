@@ -28,6 +28,8 @@ test("머리말과 꼬리말 중 있는 것만 적는다", () => {
 test("이름, 유형, 내용이 모두 있어야 저장할 수 있다", () => {
   assert.equal(templateProblem(template(1)), "")
   assert.equal(templateProblem(template(1, { name: " " })).includes("이름"), true)
+  assert.equal(templateProblem(template(1, { name: "가".repeat(30) })), "")
+  assert.equal(templateProblem(template(1, { name: "가".repeat(30) + "a" })).includes("30자"), true)
   assert.equal(templateProblem(template(1, { type: "" })).includes("유형"), true)
   assert.equal(templateProblem(template(1, { header: "<p><br></p>" })).includes("머리말"), true)
 })
