@@ -252,7 +252,7 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
 
 const COLUMNS = "grid grid-cols-[24px_120px_160px_minmax(0,1fr)_72px] items-center gap-x-2 px-3"
 
-function ShopList({ view, source, working }: { view: CategoryDialogView; source: CategoryDialogSource; working: boolean }) {
+export function ShopList({ view, source, working, onPin }: { view: CategoryDialogView; source: CategoryDialogSource; working: boolean; onPin?: (shop: number) => void }) {
   const { shops, open, opening, busy } = view
   const scroller = useRef<HTMLDivElement>(null)
   // 아래쪽 줄을 펼치면 상세가 보이도록 그 줄을 위로 올린다. 상세는 늦게 그려지므로 커지는 동안 따라가고, 사용자가 움직이면 멈춘다.
@@ -288,7 +288,7 @@ function ShopList({ view, source, working }: { view: CategoryDialogView; source:
           {shops.map((shop, i) => (
             <li key={shop.key} data-shop={i} className="border-b border-table-line">
               <ShopRow shop={shop} searched={view.searched} open={open === i} loading={opening === i} disabled={working}
-                onToggle={() => source.toggle(i)} onChoose={(c) => source.choose(i, c)} />
+                onToggle={() => source.toggle(i)} onChoose={(c) => source.choose(i, c)} onPin={onPin && (() => onPin(i))} />
               {open === i && <div className="mb-3 overflow-x-auto rounded-lg bg-muted"><slot name="detail" /></div>}
             </li>
           ))}
@@ -311,7 +311,7 @@ function emptyText(shop: CategoryShop, searched: string) {
   return shop.searchable ? "검색 결과가 없습니다. 펼쳐서 직접 고르세요." : "검색을 지원하지 않는 쇼핑몰입니다. 펼쳐서 직접 고르세요."
 }
 
-function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose }: {
+function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose, onPin }: {
   shop: CategoryShop
   searched: string
   open: boolean
@@ -319,6 +319,7 @@ function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose }
   disabled: boolean
   onToggle: () => void
   onChoose: (candidate: number | null) => void
+  onPin?: () => void
 }) {
   const status = STATUS[shop.status]
   return (
@@ -328,7 +329,12 @@ function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose }
       </Button>
       <span className="flex min-w-0 items-center gap-1">
         <span className="min-w-0 break-words">{shop.name}</span>
-        {shop.pinned && <Pin role="img" aria-label="고정됨" className="size-3 shrink-0 text-muted-foreground" />}
+        {onPin ? (
+          <Button variant="ghost" size="icon-xs" aria-pressed={shop.pinned} aria-label={`${shop.name} ${shop.account} 고정`} title={shop.pinned ? "고정 해제" : "고정하면 검색해도 바뀌지 않습니다"}
+            className={cn(!shop.pinned && "text-subtle-foreground")} onClick={(e) => { e.stopPropagation(); onPin() }}>
+            <Pin className={cn(shop.pinned && "fill-current")} />
+          </Button>
+        ) : shop.pinned && <Pin role="img" aria-label="고정됨" className="size-3 shrink-0 text-muted-foreground" />}
       </span>
       <span className="min-w-0 truncate text-muted-foreground" title={shop.account}>{shop.account}</span>
       {shop.candidates.length ? (

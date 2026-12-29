@@ -103,6 +103,12 @@ export async function buildStates({root,css,globalCss}) {
     ["메모·로그","로그","log"],
   ]})
   await buildGallery({root,css,globalCss,categoryTemplate:true,states:[
+    ["관리 화면 시안","고르기 전","screen-empty"],
+    ["관리 화면 시안","템플릿 선택","screen-selected"],
+    ["관리 화면 시안","검색 결과 · 저장할 것 있음","screen-search"],
+    ["관리 화면 시안","새 템플릿","screen-new"],
+    ["관리 화면 시안","불러오는 중","screen-loading"],
+    ["관리 화면 시안","저장한 템플릿 없음","screen-none"],
     ["템플릿","템플릿 고르기 전","empty"],
     ["템플릿","유의사항 펼침","notes"],
     ["템플릿","템플릿 선택 · 바로 설정 가능","selected"],

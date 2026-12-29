@@ -2,8 +2,11 @@ import {createRoot} from "react-dom/client"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {CategoryTemplateDialog} from "@/ui/CategoryTemplateDialog"
+import {CategoryTemplateScreen} from "@/ui/CategoryTemplateScreen"
 
-const scenario=location.hash.slice(1)
+const hash=location.hash.slice(1)
+const managing=hash.startsWith("screen-")
+const scenario=managing?{"screen-empty":"empty","screen-selected":"selected","screen-search":"search","screen-new":"new","screen-loading":"loading","screen-none":"notemplate"}[hash]:hash
 const host=document.querySelector("main")
 // 쇼핑몰 상세는 플토가 그리는 양식이라 자리만 보인다.
 host.innerHTML='<div slot="detail" style="padding:64px 16px;text-align:center">플토의 쇼핑몰 상세 양식이 보이는 자리</div>'
@@ -52,7 +55,22 @@ const source={
 }
 const root=createRoot(container)
 function show(text) {root.render(<p className="p-5 text-body">{text}</p>)}
-root.render(<PortalContainerContext.Provider value={portal}><CategoryTemplateDialog source={source}/></PortalContainerContext.Provider>)
+// 관리 화면 시안: 같은 예시 데이터에 분류 묶음과 즐겨찾기를 더한다.
+const groups=["사무용품","디지털","생활"]
+if(managing) {
+  container.style.height="720px"
+  const list=all.slice(0,12).map((t,i)=>({id:t.id,name:t.name.split(" : ")[1],group:t.name.split(" : ")[0],starred:i===1||i===2}))
+  set({list,groups,standardCode:"",listState:scenario==="loading"?"loading":"ready"})
+}
+const screen={...source,
+  select:t=>source.select(t),
+  star:id=>set({list:view.list.map(t=>t.id===id?{...t,starred:!t.starred}:t)}),
+  pin:i=>set({shops:view.shops.map((s,n)=>n===i?{...s,pinned:!s.pinned}:s)}),
+  rename:name=>set({list:view.list.map(t=>t.id===view.selected?{...t,name}:t)}),
+  move:group=>set({list:view.list.map(t=>t.id===view.selected?{...t,group}:t)}),
+  applyProducts:()=>{},history:()=>{},remove:()=>{},hidden:()=>{},
+}
+root.render(<PortalContainerContext.Provider value={portal}>{managing?<CategoryTemplateScreen source={screen}/>:<CategoryTemplateDialog source={source}/>}</PortalContainerContext.Provider>)
 parent.postMessage({type:"preview-size",height:800},"*")
 const target={candidates:'[aria-label="시험쇼핑 test_shop 카테고리 후보"]',notes:"[aria-controls=category-notes]"}[scenario]
 if(target) {
