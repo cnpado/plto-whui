@@ -22,7 +22,7 @@ import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
 import { ResultClock } from "./table-refresh"
-import { hasClass, htmlToText, labelOf, parseTemplate, tooltipOf, type TEl, type TNode } from "./template"
+import { hasClass, htmlToText, labelOf, parseTemplate, textOf, tooltipOf, type TEl, type TNode } from "./template"
 
 // AngularJS·ui-grid 객체는 타입이 없어 any로 다룬다. 이 파일 밖으로는 아래 타입만 내보낸다.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -711,25 +711,22 @@ export class ErpGrid {
     return { disabled: dis ? !!this.evaluate(dis, row) : false, click: (e) => this.run(btn.attrs["ng-click"], row, e) }
   }
 
-  /** 상세를 여는 도구 열 버튼. 화면에 따라 이름이 「상세」 또는 「주문상세」다. */
+  /** 상세를 여는 버튼. 화면에 따라 열 이름(widget·detail…)과 버튼 이름(상세·주문상세)이 다르다. */
   detailButton(row: ErpRow) {
-    return this.templateButton(row, "widget", "상세") ?? this.templateButton(row, "widget", "주문상세")
+    const keys = ["widget", ...Object.keys(row.entity._uiGridData?.uiGridColTemplates ?? {})]
+    for (const key of keys) {
+      const button = this.templateButton(row, key, "상세") ?? this.templateButton(row, key, "주문상세")
+      if (button) return button
+    }
+    return null
   }
 
-  /** 이 행의 셀에서 누를 수 있는 것이 상세 열기뿐인지. */
+  /** 이 칸에 상세를 여는 버튼 말고는 아무것도 없는지. */
   opensDetailOnly(row: ErpRow, key: string): boolean {
     const html = this.cellTemplate(row, key)
-    if (!html) return false
-    const labels: string[] = []
-    const collect = (nodes: TNode[]) => {
-      for (const n of nodes) {
-        if (n.t !== "el") continue
-        if (n.attrs["ng-click"]) labels.push(labelOf(n.children))
-        collect(n.children)
-      }
-    }
-    collect(parseTemplate(html))
-    return labels.length > 0 && labels.every((label) => label === "상세" || label === "주문상세")
+    if (!html?.includes("상세")) return false
+    const nodes = parseTemplate(html)
+    return /^(주문)?상세$/.test(textOf(nodes).replace(/\s/g, "")) && !!this.detailButton(row)
   }
 
   /** ERP 템플릿 버튼의 ng-click 식을 그대로 실행한다(상세 열기, 메모, 매칭 등). */
