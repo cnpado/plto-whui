@@ -390,13 +390,6 @@
   letter-spacing: -.025em;
   font-size: 11px;
 }
-@keyframes memo-mention-pulse {
-  0%, 55%, 100% { opacity: 1; }
-  78% { opacity: .48; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .memo-mention-count { animation: memo-mention-pulse 1.6s ease-in-out infinite; }
-}
 
 /*
  * 나타나는 효과. 규칙은 docs/design-tokens.md 「움직임」.

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { consultationReceipt, archived, memoHighlights, memoTab, logMemo, memoThread, memoTimeline, pinned, readVersion } from "./memo-log"
+import { consultationReceipt, archived, memoTab, logMemo, memoThread, memoTimeline, pinned, readVersion } from "./memo-log"
 import { pendingMentions } from "./mentions"
 import type { Note } from "./team-memos"
 
@@ -21,19 +21,11 @@ test("전화상담은 접수 대기 중에도 별도 탭에 남고 완료 후에
   assert.equal(consultationReceipt(linked)?.number,"001")
   assert.equal(memoTab({note:linked}),"주문")
   assert.equal(memoTimeline([linked],[receipt]).length,1)
-  assert.deepEqual(memoHighlights(memoTimeline([pending],[])),{generalCount:0,waiting:0})
 })
 
-test("일반과 연결 대기는 멘션 없이 강조하고 완료·연결 후 해제한다",()=>{
+test("태그가 없는 메모는 확인 요청으로 알리지 않는다",()=>{
   const free = {...note,id:"free",link:undefined,messages:[{seq:1,at:1,by:"A",text:"전화",to:[],seen:[]}]}
-  const waiting = {...free,id:"auto",compare:true,auto:true}
-  const notes = [free,waiting,note]
-  const product = logMemo({memo_no:5,memo_type:"prod"})
-  assert.deepEqual(memoHighlights(memoTimeline(notes,[product,receipt])),{generalCount:1,waiting:1})
-  assert.deepEqual(pendingMentions({me:"B",names:{},logins:{},staff:[],notes}),[])
-  const done = {...free,completed:{by:"B",at:2}}
-  assert.equal(memoHighlights(memoTimeline([done,{...waiting,pending:note.link}],[])).waiting,1)
-  assert.deepEqual(memoHighlights(memoTimeline([done,{...waiting,link:note.link}],[product])),{generalCount:0,waiting:0})
+  assert.deepEqual(pendingMentions({me:"B",names:{},logins:{},staff:[],notes:[free,note]}),[])
 })
 
 test("주문 접수 표식과 관리번호가 모두 맞을 때만 메모를 합치고 원래 대화를 유지한다",()=>{

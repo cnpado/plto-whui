@@ -11,24 +11,24 @@ const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "nume
 
 const DOT: Record<MemoLevel, string> = { pinned: "bg-danger", mention: "", open: "bg-memo-open", done: "bg-subtle-foreground" }
 const BADGE: Record<MemoLevel, string> = {
-  pinned: "bg-danger-fill text-danger-fg", mention: "bg-memo-open-fill text-memo-open-fg",
+  pinned: "bg-danger-fill text-danger-fg", mention: "bg-danger-fill text-danger-fg",
   open: "bg-memo-open-fill text-memo-open-fg", done: "bg-muted text-muted-foreground",
 }
 
 /**
  * 메모 알림 점. 메모 창과 상세의 탭, 업무 탭 줄의 메모 버튼처럼 「메모」라는 이름 옆에서만 쓴다.
  * 주문·상품 상태 점과 함께 놓이는 표와 메모 목록에는 MemoIcon을 쓴다.
- * 고정은 빨강, 진행 중은 주황, 태그는 속이 빈 주황 고리(점과 같은 크기), 완료·확인함은 회색이다.
+ * 고정은 빨강, 진행 중은 주황, 태그는 속이 빈 빨간 고리(점과 같은 크기), 완료·확인함은 회색이다.
  */
 export function MemoDot({ level, label, className }: { level: MemoLevel | "pinnedMention"; label?: string; className?: string }) {
   const text = label ?? (level === "pinnedMention" ? "고정 메모와 미확인 멘션 있음" : MEMO_LEVEL_LABEL[level])
   return <span role="img" aria-label={text} title={text}
     className={cn("size-2 shrink-0 rounded-full",
-      level === "pinnedMention" ? "border-2 border-danger" : level === "mention" ? "border-2 border-memo-open" : DOT[level], className)}/>
+      level === "pinnedMention" || level === "mention" ? "border-2 border-danger" : DOT[level], className)}/>
 }
 
 const ICON: Record<MemoLevel, [LucideIcon, string]> = {
-  pinned: [Pin, "text-danger"], mention: [AtSign, "text-memo-open"],
+  pinned: [Pin, "text-danger"], mention: [AtSign, "text-danger"],
   open: [StickyNote, "text-memo-open"], done: [StickyNote, "text-subtle-foreground"],
 }
 
@@ -39,9 +39,9 @@ export function MemoIcon({ level, label, className }: { level: MemoLevel; label?
   return <Icon role="img" aria-label={text} className={cn("size-4 shrink-0", tone, className)}><title>{text}</title></Icon>
 }
 
-/** 상태 글자 배지. 색은 점과 같은 단계를 따른다. */
+/** 상태 글자 배지. 색은 점과 같은 단계를 따른다. 본문의 @이름(tag)은 다른 직원에게 보낸 것도 있어 주황을 쓴다. */
 export function MemoBadge({ level, children, className, tag=false }: { level: MemoLevel; children: ReactNode; className?: string; tag?:boolean }) {
-  return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[level], className)}>
+  return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[tag && level === "mention" ? "open" : level], className)}>
     {(tag || level === "mention") && <AtSign className="size-3"/>}{children}
   </Badge>
 }

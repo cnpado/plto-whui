@@ -18,10 +18,13 @@ import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type FlagRecord, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { completeShippedHolds, findHoldMemo, watchOrderHold } from "@/bridge/hold-memo"
 import { EditableMessage } from "./MemoActions"
-import { consultationReceipt, archived, memoHighlights, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
+import { consultationReceipt, archived, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
-import { setMemoLauncher, useMemoLauncher } from "./memo-launcher"
+import { EMPTY_LAUNCHER, setMemoLauncher, useMemoLauncher } from "./memo-launcher"
+import { useMemoNews } from "./useMemoNews"
+import { FreshMark } from "./WorkCount"
+import { freshNote, memoWork } from "@/lib/memo-work"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
 import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
@@ -170,6 +173,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const mention = feed?.notes.find(n=>matches(n,feed.me))
   const mentionTab = memoTab({note:mention})
   const count = feed?.notes.filter(n => matches(n, feed.me)).length ?? 0
+  const news = useMemoNews(account, feed, open)
   useEffect(()=>{
     if (!feed || !count) return
     const ids = pendingMentions(feed).slice(0,512)
@@ -192,7 +196,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   },[account,busy,text,screen,mentionTab])
   useEffect(() => {
     setMemoLauncher({ available: true })
-    return () => setMemoLauncher({ available: false, open: false, count: 0, attention:false, pinned: false, alert: false })
+    return () => setMemoLauncher(EMPTY_LAUNCHER)
   }, [])
   // 미확인 멘션이 있으면 해당 탭, 그 외에는 일반 탭을 먼저 연다.
   const wasOpen = useRef(open)
@@ -222,10 +226,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     return () => { controller.abort(); clearTimeout(timer) }
   },[open,reading,account,numbers,logs])
   const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
-  const {generalCount,waiting} = memoHighlights(timeline)
-  const phoneEntries=timeline.filter(e=>memoTab(e)==="전화상담")
-  const attention = generalCount > 0 || waiting > 0 || phoneEntries.some(e=>!e.note?.completed)
-  useEffect(() => { setMemoLauncher({ count, attention, alert: !!(problem || offline || feed?.beeperAlert) }) }, [count, attention, problem, offline, feed?.beeperAlert])
+  const work = useMemo(() => memoWork(feed?.notes ?? [], feed?.flags ?? [], logs, feed?.me ?? ""), [feed, logs])
+  const {fresh,tagged,dismiss} = news
+  useEffect(() => { setMemoLauncher({ ...work, fresh, tagged, dismiss, alert: !!(problem || offline || feed?.beeperAlert) }) }, [work, fresh, tagged, dismiss, problem, offline, feed?.beeperAlert])
 
   const flagged = (memo:string) => !!feed?.flags?.some(f => f.memo === memo)
   const memoFlags = useMemoFlags()
@@ -283,7 +286,6 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const pins = timeline.filter(e => pinned(e,flagged))
   const tabPins = pins.filter(e => memoTab(e) === tab)
 
-  useEffect(() => { setMemoLauncher({ pinned: pins.length > 0 }) }, [pins.length])
   // 목록의 아이콘은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
   const levelOf = ({note:n,log}:TimelineEntry):MemoLevel => n ? noteLevel(n, feed?.me)
     : log && log.status !== "완료" && flagged(log.id.slice(4)) ? "pinned" : log?.status === "완료" ? "done" : "open"
@@ -521,6 +523,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               <ImportantMark mark={mark}/>
               {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               <strong className="max-w-[45%] shrink-0 truncate">{name}</strong>
+              {n && freshNote(n,news.marks) && <FreshMark urgent/>}
               {product && <span className="min-w-0 flex-1 truncate text-label text-muted-foreground" title={product}>{product}</span>}
               {n && matches(n,feed?.me ?? "") && <MemoBadge level="mention" className="ml-auto">확인 요청</MemoBadge>}
             </span>
@@ -564,6 +567,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <MemoIcon level={level}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
+                  {n && freshNote(n,news.marks) && <FreshMark urgent={level==="mention"}/>}
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
                   {!request && status && <span className="ml-auto shrink-0">{status}</span>}

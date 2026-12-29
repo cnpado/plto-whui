@@ -1,6 +1,6 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
-import {MessagesSquare,Phone,TriangleAlert} from "lucide-react"
+import {Phone,TriangleAlert} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Notice,NoticeProvider} from "@/components/ui/notice"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
@@ -8,6 +8,7 @@ import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {compareClaims,toClaim} from "@/lib/claims"
 import {ClaimMenu,ClaimNotice} from "@/ui/ClaimMenu"
 import {StopAlert,StopBadge,StopNotice} from "@/ui/ClaimStop"
+import {MemoTabButton} from "@/ui/MemoTabButton"
 import {StatusBadge} from "@/ui/StatusBadge"
 
 const state=location.hash.slice(1)
@@ -30,6 +31,8 @@ const many=Array.from({length:120},(_,i)=>claim(100+i,["반품요청","교환접
 const all=[cancel,late,fresh,...open,...recheck]
 const seen={known:[],fresh:compareClaims([fresh,cancel],{known:[],fresh:[]}).seen.fresh}
 
+// [처리할 수, 급함, 새로 들어옴, 말풍선 태그 수, 연결 문제]
+const memos={"memo-none":[0],"memo-some":[2],"memo-urgent":[2,true],"memo-new":[3,false,true],"memo-tag":[3,true,true,1],"memo-tags":[12,true,true,2],"memo-many":[120,false,true],"memo-offline":[2,false,false,0,true]}
 // [클레임, 새 건수, 열림, 조회 실패, 알림 켬]
 const menus={
   none:[[],0],some:[open,0],new:[[fresh,...open],1],urgent:[[cancel,late,...open],1],many:[many,0],"failed-button":[open,0,false,true],
@@ -52,12 +55,15 @@ function Timed(){
     <div className="grid h-60 place-items-center"><Button variant="outline" onClick={()=>show(true)}>알림 다시 보기</Button></div>
 }
 function Menu(){
-  const [claims,count,opened=false,failed=false,on=true]=menus[state]
+  const [claims,count,opened=false,failed=false,on=true]=menus[state]??menus.none
+  const [memoCount,urgent=false,isNew=false,tags=0,offline=false]=memos[state]??[2]
+  const [memoOpen,setMemoOpen]=useState(false),[memoNew,setMemoNew]=useState(isNew),[tagged,setTagged]=useState(tags)
   const [shown,show]=useState(opened),[left,setLeft]=useState(count),[alerts,setAlerts]=useState(on)
   return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-10 items-center justify-end bg-muted text-table text-muted-foreground">
     <ClaimMenu claims={claims} seen={seen} fresh={shown?0:left} failed={failed} open={shown} onOpenChange={v=>{show(v);setLeft(0)}}
       onPick={()=>show(false)} onScreen={()=>show(false)} alerts={alerts} onAlerts={setAlerts}/>
-    <Button variant="ghost" size="sm" className="h-full rounded-none px-4 text-inherit"><MessagesSquare/>메모</Button>
+    <span className="mr-3 h-full"><MemoTabButton open={memoOpen} count={memoCount} urgent={urgent} fresh={memoNew} tagged={tagged} alert={offline}
+      onToggle={()=>{setMemoOpen(!memoOpen);setMemoNew(false);setTagged(0)}} onDismiss={()=>setTagged(0)}/></span>
   </nav>
 }
 const marks={
@@ -65,7 +71,7 @@ const marks={
   "alert-self":<StopAlert mark="self"/>,
   "alert-mate":<StopAlert mark="mate"/>,
 }
-const content=marks[state]?<div className="p-4 text-table">{marks[state]}</div>:menus[state]?<Menu/>:state==="timed"?<Timed/>:state==="stack"?<>{notices.phone}{notices.cancel}</>:notices[state]
+const content=marks[state]?<div className="p-4 text-table">{marks[state]}</div>:menus[state]||memos[state]?<Menu/>:state==="timed"?<Timed/>:state==="stack"?<>{notices.phone}{notices.cancel}</>:notices[state]
 createRoot(root).render(<PortalContainerContext.Provider value={portal}><NoticeProvider>{content}</NoticeProvider></PortalContainerContext.Provider>)
 const heights={list:320,"list-all":560,"list-many":680,empty:240,"empty-recheck":360,loading:240,failed:400,"failed-first":280,off:320}
-parent.postMessage({type:"preview-size",height:marks[state]?128:menus[state]?.[2]?heights[state]:menus[state]?128:state==="stack"?400:240},"*")
+parent.postMessage({type:"preview-size",height:marks[state]||memos[state]?128:menus[state]?.[2]?heights[state]:menus[state]?128:state==="stack"?400:240},"*")

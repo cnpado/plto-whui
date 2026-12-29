@@ -3,7 +3,6 @@
  * 값만 받아 그린다. 조회와 이동은 shell/ClaimCenter가 맡는다.
  */
 import { PackageX, TriangleAlert } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { ListButton } from "@/components/ui/list-button"
@@ -13,7 +12,7 @@ import { Switch } from "@/components/ui/switch"
 import { claimCounts, daysLabel, groupClaims, isFresh, LATE_DAYS, type Claim, type SeenClaims } from "@/lib/claims"
 import { cn } from "@/lib/utils"
 import { StatusBadge } from "./StatusBadge"
-import { toneBadge } from "./tone"
+import { FreshMark, WorkCount, workLabel } from "./WorkCount"
 
 /** 새 클레임 알림이 떠 있는 시간 */
 export const NOTICE_MS = 8000
@@ -35,8 +34,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
 }) {
   const { urgent, open: rest, recheck } = groupClaims(claims ?? [])
   const count = urgent.length + rest.length
-  const label = ["클레임", count ? `처리할 ${count}건` : claims && "처리할 건 없음", urgent.length && `급한 ${urgent.length}건`,
-    fresh && `새 ${fresh}건`, failed && "조회 실패"].filter(Boolean).join(", ")
+  const work = { count, urgent: urgent.length > 0, fresh: fresh > 0 }
   const sections: [string, string | null, Claim[]][] = [
     ["먼저 확인", `출고 전 취소, 지연·보류, ${LATE_DAYS}일 이상`, urgent],
     ["처리할 클레임", null, rest],
@@ -44,12 +42,10 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
   ]
   return <Popover open={open} onOpenChange={onOpenChange}>
     <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" aria-label={label}
-        className={cn("h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4",
-          count > 0 && "text-foreground")}>
+      <Button variant="ghost" size="sm" aria-label={(claims ? workLabel("클레임", work) : "클레임") + (failed ? ", 조회 실패" : "")}
+        className="h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
         <PackageX className="size-4" />클레임
-        {count > 0 && <Badge className={cn("min-w-5 px-1 tabular-nums", toneBadge[urgent.length ? "danger" : "warning"])}>{count > 99 ? "99+" : count}</Badge>}
-        {fresh > 0 && <span className="text-label font-semibold text-warning-fg tabular-nums">새 {fresh}건</span>}
+        <WorkCount {...work} />
         {failed && <TriangleAlert className="size-4 text-warning-fg" />}
       </Button>
     </PopoverTrigger>
@@ -70,7 +66,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="truncate font-medium">{c.product}</span>
-                {isFresh(c, seen) && <Badge className={cn("h-4 px-1 text-caption", toneBadge.warning)}>새</Badge>}
+                {isFresh(c, seen) && <FreshMark urgent={c.urgent} />}
               </span>
               <span className="flex items-center gap-2 text-label text-muted-foreground">
                 <StatusBadge tone={c.urgent ? "danger" : c.kind === "재확인" ? null : "warning"}>{c.status}</StatusBadge>

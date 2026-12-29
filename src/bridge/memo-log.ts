@@ -120,17 +120,6 @@ export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
   return log?.kind === "주문" || note?.link || note?.pending || note?.auto ? "주문" : "일반"
 }
 
-export function memoHighlights(entries:TimelineEntry[]) {
-  let generalCount = 0
-  let waiting = 0
-  for (const entry of entries) {
-    const {note} = entry
-    if (memoTab(entry)==="일반" && !note?.completed) generalCount++
-    if (note && note.source!=="phone" && !note.link && (note.auto || note.pending)) waiting++
-  }
-  return {generalCount,waiting}
-}
-
 // 중요 표시된 메모는 완료하기 전까지 메모 창 상단에 고정한다.
 // 주문에 접수된 공동 메모는 플레이오토 주문 메모가 완료되면 함께 내려간다.
 export function pinned({note,log}:Pick<TimelineEntry,"note"|"log">, flagged:(memo:string)=>boolean = ()=>false) {
