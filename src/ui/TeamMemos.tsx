@@ -647,7 +647,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                       if (change.type === "delete" && l.id === selectedLog.id && thread.length === 1) go("list")
                     })}/>
                   {l.receipt && <p className="text-caption text-muted-foreground">공동 메모에서 접수한 대화</p>}
-                  {(markable || allow?.toggle) && <div className="flex justify-end gap-1">
+                  {(markable || allow?.toggle) && <div className="flex items-center justify-end gap-1">
                     {markable && <PinButton on={!!mark} disabled={busy}
                       onToggle={() => void run(() => setImportant(memoFlags, ref, goal.code, goal.value, !mark))}/>}
                     {allow?.toggle && <ConfirmComplete important={isPinned} busy={busy} onConfirm={() => void run(async () => {
