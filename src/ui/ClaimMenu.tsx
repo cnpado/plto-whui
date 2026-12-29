@@ -33,7 +33,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
   onScreen: () => void
   alerts: boolean
   onAlerts: (on: boolean) => void
-  /** 주문재확인 처리 흐름(시안). 넘기면 따로 세고 담당자를 보인다. 아직 실제 화면에서는 넘기지 않는다. */
+  /** 넘기면 주문재확인을 따로 세고 담당자를 보인다. 메모 서버가 이전 버전이면 넘기지 않는다. */
   rechecks?: Recheck[]
   onRecheck?: (item: Recheck) => void
 }) {

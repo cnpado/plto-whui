@@ -1,5 +1,6 @@
 /*
- * 클레임을 3분마다 확인해 업무 탭 줄의 버튼과 알림에 잇는다. 플토의 주문 조회만 쓰고 주문을 바꾸지 않는다.
+ * 클레임을 3분마다 확인해 업무 탭 줄의 버튼과 알림에 잇는다. 여기서는 플토의 주문 조회만 쓴다.
+ * 주문을 바꾸는 것은 직원이 확인하고 누르는 주문재확인 처리(RecheckFlow)뿐이다.
  * 본 클레임과 알림 설정은 계정별로 이 브라우저에 남긴다. 저장값에는 주문 식별자와 종류만 둔다.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -11,6 +12,7 @@ import { Notice } from "@/components/ui/notice"
 import { claimCounts, claimQuery, compareClaims, heldClaims, parseSeen, toClaim, type Claim, type SeenClaims } from "@/lib/claims"
 import { ClaimMenu, ClaimNotice } from "../ClaimMenu"
 import { setClaimStops, StopNotice } from "../ClaimStop"
+import { useRechecks } from "./RecheckFlow"
 
 const EVERY = 180_000
 const TICK = 15_000
@@ -27,6 +29,7 @@ function load(key: string) {
 export function ClaimCenter({ account, onOpen, onScreen }: { account: string; onOpen: () => void; onScreen: () => void }) {
   const base = account.replace("whui:tabs:", "whui:claims:")
   const [claims, setClaims] = useState<Claim[] | null>(null)
+  const [checkedAt, setCheckedAt] = useState(0)
   const [seen, setSeen] = useState<SeenClaims | null>(() => parseSeen(load(base)))
   const [marks, setMarks] = useState<SeenClaims | null>(null)
   const [failed, setFailed] = useState(false)
@@ -50,7 +53,7 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
   const check = useCallback(async (signal: AbortSignal) => {
     if (busy.current || transitioning() || workTabKey() !== account) return
     busy.current = true
-    checked.current = Date.now()
+    const started = checked.current = Date.now()
     // 보지 않는 탭은 다른 탭이 방금 확인했으면 쉰다(tick).
     store(base + ":at", String(checked.current))
     try {
@@ -62,6 +65,7 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
       failures.current = 0
       setFailed(false)
       setClaims(list)
+      setCheckedAt(started)
       if (live.current.open) {
         setMarks(old => old && { ...old, fresh: [...old.fresh, ...result.seen.fresh] })
         save({ ...result.seen, fresh: [] })
@@ -135,6 +139,9 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
       .catch(e => setProblem(e instanceof Error ? e.message : "클레임 화면을 열지 못했습니다."))
   }
 
+  const rechecks = useRechecks({ account, claims, checkedAt, onPick: () => setOpen(false),
+    refresh: () => { if (abort.current) void check(abort.current.signal) } })
+
   const held = alerts ? heldClaims(claims ?? [], seen) : []
   // 확인을 누르는 사이 다른 탭이 저장한 새 건을 지우지 않도록 화면에 보인 건만 뺀다.
   const confirm = () => {
@@ -145,7 +152,9 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
   return <>
     <ClaimMenu claims={claims} seen={marks} fresh={open ? 0 : seen?.fresh.length ?? 0} failed={failed} open={open} onOpenChange={show}
       onPick={pick} onScreen={() => { setOpen(false); onScreen() }}
-      alerts={alerts} onAlerts={on => { setAlerts(on); store(base + ":alerts", on ? "on" : "off") }} />
+      alerts={alerts} onAlerts={on => { setAlerts(on); store(base + ":alerts", on ? "on" : "off") }}
+      rechecks={rechecks.items} onRecheck={item => void rechecks.take(item)} />
+    {rechecks.view}
     <ClaimNotice key={added.map(c => c.id).join()} claims={added} onOpen={() => show(true)} onClose={() => setAdded([])} />
     <StopNotice claims={held} onOpen={() => { confirm(); show(true) }} onConfirm={confirm} />
     {problem && <Notice icon={TriangleAlert} tone="warning" title="클레임을 열지 못했습니다" onClose={() => setProblem("")}>{problem}</Notice>}

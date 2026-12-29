@@ -1,4 +1,5 @@
 import type { ErpGrid, ErpRow } from "./erp-grid"
+import type { RecheckRecord } from "@/lib/recheck"
 
 export type Order = ErpRow["entity"]
 export type Message = { by: string; editedAt?: number; author?: string; text: string; at: number; seq: number; to: string[]; seen: string[] }
@@ -16,7 +17,7 @@ export type Note = Settings & {
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string; reason?: "hold" }
-export type Feed = { prices?: { active: number; due: string[]; alert: number }; privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; notices?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { rechecks?: RecheckRecord[]; prices?: { active: number; due: string[]; alert: number }; privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; notices?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 

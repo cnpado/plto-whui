@@ -5,6 +5,7 @@ import {NoticeProvider} from "@/components/ui/notice"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {ClaimMenu} from "@/ui/ClaimMenu"
+import {ClaimCenter} from "@/ui/shell/ClaimCenter"
 import {RecheckDialog,RecheckMineNotice,RecheckNotice,RecheckTakenNotice} from "@/ui/Recheck"
 
 const state=location.hash.slice(1)
@@ -33,7 +34,8 @@ const dialogs={
   returned:[back],repeat:[back,{seen:true,status:"취소완료"}],long:[long,{seen:true}],
   confirm:[speaker,{seen:true,status:"반품완료",view:"confirm"}],applying:[speaker,{seen:true,status:"반품완료",view:"applying"}],
   done:[speaker,{seen:true,status:"반품완료",view:"done"}],failed:[speaker,{seen:true,status:"반품완료",error:FAILED}],
-  later:[speaker,{view:"later"}],hand:[speaker,{view:"hand"}],
+  effect:[{...speaker,stock:true},{seen:true,status:"취소완료",view:"confirm"}],"no-ship":[{...speaker,noShip:true},{seen:true}],
+  "save-failed":[speaker,{view:"later"}],later:[speaker,{view:"later"}],hand:[speaker,{view:"hand"}],
 }
 const notices={
   alone:<RecheckNotice items={[speaker]} onTake={()=>{}}/>,
@@ -41,38 +43,28 @@ const notices={
   taking:<RecheckNotice items={[speaker]} busy onTake={()=>{}}/>,
   taken:<RecheckTakenNotice item={{...speaker,owner:other}} duration={0} onClose={()=>{}}/>,
   mine:<RecheckMineNotice items={[{...speaker,owner:me}]} onOpen={()=>{}}/>,
-  released:<RecheckNotice items={[stand]} released onTake={()=>{}}/>,
+  handed:<RecheckMineNotice items={[{...speaker,owner:{...me,from:"김민지"}}]} onOpen={()=>{}}/>,
+  released:<RecheckNotice items={[{...stand,released:true}]} onTake={()=>{}}/>,
 }
 const menus={
   "menu-button":[[speaker,stand]],"menu-list":[[back,{...stand,owner:other},{...speaker,owner:me},waiting],true],
 }
 
 function Dialog({value,start,seller=true,onEnd}){
-  return <RecheckDialog item={value} start={start} staff={staff} seller={seller} onSeller={()=>{}}
+  return <RecheckDialog item={value} start={start} staff={staff} seller={seller} onSeller={()=>true}
     apply={async()=>{await wait(800);if(state==="failed")throw Error(FAILED)}}
-    onRepeat={()=>onEnd("반복 건으로 남겼습니다.")} onLater={r=>onEnd("나중에 처리: "+r)} onHand={n=>onEnd(n+" 님에게 넘겼습니다.")} onClose={()=>onEnd("창을 닫았습니다.")}/>
+    onRepeat={async()=>onEnd("반복 건으로 남겼습니다.")} onLater={async r=>{if(state==="save-failed")throw Error("서버에 연결하지 못했습니다.");onEnd("나중에 처리: "+r)}} onHand={async n=>onEnd(n+" 님에게 넘겼습니다.")} onClose={()=>onEnd("창을 닫았습니다.")}/>
 }
 function One(){
   const [value,start,more]=dialogs[state],[message,show]=useState("")
   return message?<div className="flex items-center gap-3 p-4 text-table"><span>{message}</span><Button variant="outline" onClick={()=>show("")}>다시 열기</Button></div>:
     <Dialog value={value} start={start} {...more} onEnd={show}/>
 }
-// 알림에서 맡고, 창을 닫고, 이어서 확인하는 전체 흐름
+// 실제 화면의 클레임 버튼과 알림, 처리 창을 그대로 쓴다. 플토와 메모 서버만 가상이다. 첫 조회까지 5초 걸린다.
 function Flow(){
-  const [items,set]=useState([speaker,back]),[open,setOpen]=useState(null),[message,show]=useState("알림에서 「처리하기」를 눌러 보세요.")
-  const finish=text=>{
-    if(text!=="창을 닫았습니다.") set(list=>list.filter(i=>i.id!==open.id))
-    if(text!=="창을 닫았습니다."||items.some(i=>i.id===open.id)) show(text)
-    setOpen(null)
-  }
-  const take=i=>{const next={...i,owner:me};set(list=>list.map(x=>x.id===i.id?next:x));setOpen(next)}
   return <>
-    <div className="flex items-center gap-3 p-4 text-table"><span>{items.length?message:"모두 처리했습니다."}</span>
-      <Button variant="outline" onClick={()=>{set([speaker,back]);show("처음부터 다시 시작했습니다.")}}>처음부터</Button></div>
-    <RecheckNotice items={items} onTake={take}/>
-    <RecheckMineNotice items={items} onOpen={setOpen}/>
-    {open&&<RecheckDialog item={open} staff={staff} seller onSeller={()=>{}} apply={async()=>{await wait(800);set(list=>list.filter(i=>i.id!==open.id));show("상태가 바뀐 것을 확인했습니다. 다음 주문을 맡아 보세요.")}}
-      onRepeat={()=>finish("반복 건으로 남겼습니다.")} onLater={r=>finish("나중에 처리: "+r)} onHand={n=>finish(n+" 님에게 넘겼습니다.")} onClose={()=>finish("창을 닫았습니다.")}/>}
+    <nav aria-label="업무 탭" className="flex h-10 items-center justify-end bg-muted text-table text-muted-foreground"><ClaimCenter account="whui:tabs:demo" onOpen={()=>{}} onScreen={()=>{}}/></nav>
+    <p className="p-4 text-table">5초 뒤 알림이 뜹니다. 「처리하기」를 눌러 보세요.</p>
   </>
 }
 function Menu(){

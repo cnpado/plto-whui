@@ -874,6 +874,67 @@ export function priceBook(db, now = Date.now) {
   return Object.assign(handle, { summary })
 }
 
+const RELEASE = 30 * 60000, REPEAT_DAYS = 7, KST = 9 * 3600000
+export const LATER = ["쇼핑몰 답변을 기다림", "구매자에게 확인 중", "플토에 맞는 상태가 없음"]
+/**
+ * 주문재확인의 담당자와 처리 기록. 주문 내용은 두지 않고 플토 주문 식별자(uniq)와 상태, 직원, 시각만 남긴다.
+ * 먼저 맡은 직원 한 명만 담당이 된다. 30분 동안 진행이 없으면 담당이 풀린다.
+ */
+export function recheckBook(db, now = Date.now) {
+  db.exec("CREATE TABLE IF NOT EXISTS rechecks (id TEXT PRIMARY KEY, updated INTEGER, body TEXT NOT NULL)")
+  const read = id => JSON.parse(db.prepare("SELECT body FROM rechecks WHERE id=?").get(id)?.body ?? '{"log":[]}')
+  const held = r => !!r.owner && r.owner.at + RELEASE > now()
+  const waiting = r => !!r.later && r.later.until > now()
+  // 직원 PC의 시계가 달라도 되도록 시각 대신 지난 시간을 보낸다.
+  const show = (id, r) => ({
+    id,
+    owner:held(r) ? { by:r.owner.by, from:r.owner.from, minutes:Math.floor((now() - r.owner.at) / 60000) } : undefined,
+    released:!!r.owner && !held(r) || undefined,
+    later:waiting(r) ? { by:r.later.by, reason:r.later.reason } : undefined,
+    done:r.done ? now() - r.done : undefined,
+    log:r.log.slice(-5),
+  })
+  const list = () => db.prepare("SELECT id, body FROM rechecks ORDER BY updated DESC LIMIT 100").all().map(r => show(r.id, JSON.parse(r.body)))
+  const midnight = days => (Math.floor((now() + KST) / DAY) + days) * DAY - KST
+  function handle(req, by, staff) {
+    const { op } = req, id = field(req.id, 20)
+    check(/^[1-9]\d*$/.test(id))
+    const r = read(id)
+    const note = (kind, more = {}) => { r.log.push({ at:now(), kind, by, ...more }); r.log = r.log.slice(-50) }
+    const status = value => { const s = field(value, 20); check(/^[가-힣]+$/.test(s)); return s }
+    if (op === "recheck.take") {
+      // 다른 직원이 담당 중이면 바꾸지 않고 누가 맡았는지 돌려준다.
+      if (held(r) && r.owner.by !== by) return { rechecks:list() }
+      r.owner = { ...(held(r) ? r.owner : {}), by, at:now() }
+      delete r.later
+      delete r.done
+    } else {
+      check(held(r) && r.owner.by === by, "담당이 풀렸거나 다른 직원이 맡았습니다. 클레임 목록에서 다시 확인해 주세요.")
+      delete r.owner
+      if (op === "recheck.later") {
+        check(LATER.includes(req.reason))
+        r.later = { by, reason:req.reason, until:midnight(1) }
+        note("later", { reason:req.reason })
+      } else if (op === "recheck.repeat") {
+        const to = status(req.to)
+        r.later = { by, reason:"되돌아오는 반복 건", until:midnight(REPEAT_DAYS) }
+        note("repeat", { to })
+      } else if (op === "recheck.hand") {
+        check(staff.includes(req.to) && req.to !== by, "담당을 넘길 직원을 확인해 주세요.")
+        r.owner = { by:req.to, from:by, at:now() }
+        note("hand", { to:req.to })
+      } else {
+        check(op === "recheck.done")
+        r.done = now()
+        note("done", { from:status(req.from), to:status(req.to) })
+      }
+    }
+    db.prepare("INSERT OR REPLACE INTO rechecks VALUES (?,?,?)").run(id, now(), JSON.stringify(r))
+    return { rechecks:list() }
+  }
+  return Object.assign(handle, { list })
+}
+
 export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor,images=imageGateway(join(dirname(path),"r2.json"))) {
   const staff = Object.values(users).map(u => u.id)
   check(new Set(staff).size === staff.length &&
@@ -898,6 +959,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   db.exec("CREATE TABLE IF NOT EXISTS flags (memo TEXT PRIMARY KEY, body TEXT)")
   const shelf = imageShelf(db, images)
   const prices = priceBook(db)
+  const rechecks = recheckBook(db)
   const flags = () => db.prepare("SELECT memo, body FROM flags").all().map(r => ({ memo:r.memo, ...JSON.parse(r.body) }))
   const role = db.prepare("SELECT login FROM admins WHERE account=?")
   function access(account) {
@@ -1128,7 +1190,8 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       const result = prices(req, by)
       return { ...result, ...(result.run ? { run:send(result.run) } : {}), ...(result.runs ? { runs:result.runs.map(send) } : {}) }
     }
-    if (op === "list") return { prices:prices.summary(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
+    if (typeof op === "string" && op.startsWith("recheck.")) return rechecks(req, by, staff)
+    if (op === "list") return { prices:prices.summary(), rechecks:rechecks.list(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
