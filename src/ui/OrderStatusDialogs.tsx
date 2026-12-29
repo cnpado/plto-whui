@@ -128,7 +128,7 @@ export function InstructDialog({ request, run, close }: {
         {request.all && <p className="text-warning-fg">일부만 처리하려면 취소한 뒤 주문을 선택하세요.</p>}
       </div>
       {request.canBundle && (
-        <div className="face-panel flex flex-col gap-2 rounded-lg bg-background p-3">
+        <div className="flex flex-col gap-2">
           <p id="instruct-bundle">출고관리에 묶음 기준이 같은 출고대기·출고보류 주문이 있으면</p>
           <div role="radiogroup" aria-labelledby="instruct-bundle">
             <RadioItem checked={!choice.bundle} onSelect={() => pick(false)}>묶지 않습니다</RadioItem>

@@ -171,15 +171,6 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
         {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="text-label text-muted-foreground">{daysLeft(run.due)}일 남음</span>}
       </div>
-      {stuck && <Alert variant="warning"><AlertTitle>{run.state === "applying" ? "가격을 저장하는 도중에 화면이 닫혔습니다." : "원복하는 도중에 화면이 닫혔습니다."}</AlertTitle>
-        <AlertDescription>원래 가격은 모두 남아 있습니다. ‘지금 원복’을 누르면 새 가격이 저장된 상품만 되돌립니다.</AlertDescription></Alert>}
-      {run.error && live && <Alert variant="destructive"><AlertTitle>쇼핑몰 상품 {open}개를 원복하지 못했습니다.</AlertTitle><AlertDescription>{run.error}</AlertDescription></Alert>}
-      {issues.length > 0 && !run.error && <Alert variant="destructive"><AlertTitle>확인할 상품이 있습니다.</AlertTitle><AlertDescription>{issues.map((text, i) => <p key={i}>{text}</p>)}</AlertDescription></Alert>}
-      {run.transfer && <Alert variant="warning"><AlertTitle>원복한 가격은 플토에만 저장됐습니다.</AlertTitle>
-        <AlertDescription>상품 목록에서 수정대기인 상품을 골라 상품전송하세요. 보낸 뒤 ‘상품전송 완료’를 누르면 확인 목록에서 빠집니다.</AlertDescription></Alert>}
-      {live && !stuck && !run.busy && movedCount > 0 && <Alert variant="warning"><AlertTitle>조정한 뒤 가격이 다시 바뀐 상품이 {movedCount}개 있습니다.</AlertTitle>
-        <AlertDescription>이 상품은 원복해도 지금 가격을 그대로 둡니다.</AlertDescription></Alert>}
-      {error && <p role="alert" className="text-danger-fg">{error}</p>}
     </section>
 
     <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
@@ -214,6 +205,18 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
     </ol>
     </section>
 
+    {/* 원복할지 정하기 전에 읽을 것이라 버튼 바로 위에 둔다. */}
+    <div className="shrink-0 space-y-2 empty:hidden">
+      {stuck && <Alert variant="warning"><AlertTitle>{run.state === "applying" ? "가격을 저장하는 도중에 화면이 닫혔습니다." : "원복하는 도중에 화면이 닫혔습니다."}</AlertTitle>
+        <AlertDescription>원래 가격은 모두 남아 있습니다. ‘지금 원복’을 누르면 새 가격이 저장된 상품만 되돌립니다.</AlertDescription></Alert>}
+      {run.error && live && <Alert variant="destructive"><AlertTitle>쇼핑몰 상품 {open}개를 원복하지 못했습니다.</AlertTitle><AlertDescription>{run.error}</AlertDescription></Alert>}
+      {issues.length > 0 && !run.error && <Alert variant="destructive"><AlertTitle>확인할 상품이 있습니다.</AlertTitle><AlertDescription>{issues.map((text, i) => <p key={i}>{text}</p>)}</AlertDescription></Alert>}
+      {run.transfer && <Alert variant="warning"><AlertTitle>원복한 가격은 플토에만 저장됐습니다.</AlertTitle>
+        <AlertDescription>상품 목록에서 수정대기인 상품을 골라 상품전송하세요. 보낸 뒤 ‘상품전송 완료’를 누르면 확인 목록에서 빠집니다.</AlertDescription></Alert>}
+      {live && !stuck && !run.busy && movedCount > 0 && <Alert variant="warning"><AlertTitle>조정한 뒤 가격이 다시 바뀐 상품이 {movedCount}개 있습니다.</AlertTitle>
+        <AlertDescription>이 상품은 원복해도 지금 가격을 그대로 둡니다.</AlertDescription></Alert>}
+      {error && <p role="alert" className="text-danger-fg">{error}</p>}
+    </div>
     {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
       <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{
         working === "restore" ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : `원복하는 중 ${sent} / ${open}`

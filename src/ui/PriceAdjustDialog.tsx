@@ -273,9 +273,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         </div>
       </> : <>
       <div className="flex min-h-0 flex-1 gap-4 px-5 max-md:flex-col">
-        {/* 조작하는 묶음은 회색 면 한 겹으로 두고, 상품 표는 흰 바탕에 바로 놓는다. 면을 겹쳐 싸지 않는다. */}
+        {/* 고른 상품에 함께 적용하는 조정과 원복은 한 패널, 대상을 거르는 쇼핑몰은 다른 패널이다. 상품 표는 흰 바탕에 바로 놓는다. */}
         <fieldset disabled={saving} aria-label="조정 조건" className="flex w-80 shrink-0 flex-col gap-2 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
-          <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
+          <div className="face-panel flex shrink-0 flex-col gap-6 rounded-lg bg-background p-3">
+          <section className="space-y-2">
             <h3 className="text-label font-semibold">조정</h3>
             <div className="flex items-center gap-2">
               <ToggleGroup type="single" aria-label="조정 방향" value={direction} disabled={saving} onValueChange={v => { if (v) { setConfirmed(false); setDirection(v as PriceDirection) } }}>
@@ -295,7 +296,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 ? "쿠폰이 적용되면 지금 판매가가 되도록 올립니다."
                 : "지금 판매가에서 할인율만큼 내립니다."}</p>
           </section>
-          <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
+          <section className="space-y-2">
             <h3 className="text-label font-semibold">원복</h3>
             {book ? <>
               <ToggleGroup type="single" aria-label="원복 방법" className="flex" value={until} disabled={saving} onValueChange={v => { if (v) setUntil(v as typeof until) }}>
@@ -308,6 +309,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </> : <Alert variant="warning"><AlertTitle>기록과 원복을 쓸 수 없습니다.</AlertTitle>
               <AlertDescription>메모 서버에 연결되지 않았거나 이전 버전입니다. 지금 저장하면 원래 가격이 남지 않습니다.</AlertDescription></Alert>}
           </section>
+          </div>
           <section className="face-panel flex min-h-0 flex-1 flex-col gap-2 rounded-lg bg-background p-3 max-md:flex-none">
             <h3 className="shrink-0 text-label font-semibold">쇼핑몰{shopList.length > 0 && <span className="font-normal text-muted-foreground"> {shopList.filter(s => s.on).length} / {shopList.length}</span>}</h3>
             {!shopList.length ? <p className="text-label text-muted-foreground">찾은 상품이 있는 쇼핑몰이 여기에 나옵니다.</p>

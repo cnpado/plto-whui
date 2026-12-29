@@ -313,6 +313,20 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     </>
   }
 
+  /** 접수하지 않고 창을 나가는 동작. 접수 버튼과 떨어뜨려 왼쪽 끝에 둔다. */
+  function leave() {
+    if (problem) return null
+    if (receipt!==undefined) return <>
+      <Button variant="outline" onClick={minimize}>최소화</Button>
+      {!waiting && <Button variant="ghost" onClick={finish}>작업 지우기</Button>}
+    </>
+    if (sent) return separate ? <Button variant="outline" disabled={busy} onClick={minimize}>나중에</Button> : null
+    return batch && <>
+      <Button variant="outline" disabled={busy} onClick={minimize}>나중에 등록</Button>
+      <Button variant="ghost" disabled={busy} onClick={finish}>작업 지우기</Button>
+    </>
+  }
+
   function actions() {
     if (problem) return <>
       <Button variant="ghost" disabled={busy} onClick={()=>setProblem(undefined)}>취소</Button>
@@ -320,21 +334,16 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
         onClick={e=>{if(e.nativeEvent.isTrusted) resolve(choice)}}>{choice.label}</Button>).reverse()}
     </>
     if (receipt!==undefined) return <>
-      {!waiting && <Button variant="ghost" onClick={finish}>작업 지우기</Button>}
-      <Button variant="outline" onClick={minimize}>최소화</Button>
       {receipt!=="waiting" && <Button {...(!waiting && confirmFocus)} disabled={waiting} onClick={()=>void checkReceipt()}>송장 반영 조회</Button>}
     </>
     if (sent) return <>
       {!!notes.length && !busy && <Button variant={separate ? "outline" : "default"} onClick={()=>void retryNotes()}>메모 다시 기록</Button>}
       {separate ? <>
-        <Button variant="outline" disabled={busy} onClick={minimize}>나중에</Button>
         <Button disabled={busy} onClick={e=>{if(e.nativeEvent.isTrusted) downloadRemaining()}}>CJ 추가 출력용 엑셀 받기</Button>
       </> : <Button {...(!busy && !notes.length && confirmFocus)} disabled={busy} variant="outline" onClick={finish}>닫기</Button>}
     </>
     if (!batch) return <Button disabled={busy} variant="outline" onClick={finish}>닫기</Button>
     return <>
-      <Button variant="ghost" disabled={busy} onClick={finish}>작업 지우기</Button>
-      <Button variant="outline" disabled={busy} onClick={minimize}>나중에 등록</Button>
       {reviewing && <Button {...(!busy && !undecided && packages.size > 0 && confirmFocus)} disabled={busy || !!undecided || !packages.size}
         onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>{busy ? "주문 상태 확인 중" : "송장 "+packages.size+"건 접수"}</Button>}
     </>
@@ -348,6 +357,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     {message && !problem && <p className="mx-5 mb-3 rounded-md bg-warning-bg px-3 py-2 text-warning-fg" role="alert">{message}</p>}
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
     <footer className="face-panel flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-b-lg bg-background px-5 py-3">
+      {leave()}
       <p className={`mr-auto min-w-0 text-table ${undecided ? "text-warning-fg" : "text-muted-foreground"}`} aria-live="polite">{summary}</p>
       {actions()}
     </footer>

@@ -162,14 +162,14 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
   const listSource = { ...source, toggle: (i: number) => source.toggle(at[i]), choose: (i: number, c: number | null) => source.choose(at[i], c), apply: () => {}, close: () => {} } as CategoryDialogSource
 
   if (selected === null) return (
-    <section aria-label="템플릿 상세" className="face-panel flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg bg-background">
+    <section aria-label="템플릿 상세" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4">
       <p className="text-body font-semibold">왼쪽에서 템플릿을 고르거나 새로 만드세요.</p>
       <ol className="list-decimal pl-6 text-muted-foreground">{GUIDE.map((g) => <li key={g} className="py-1">{g}</li>)}</ol>
     </section>
   )
 
   return (
-    <section aria-label="템플릿 상세" className="face-panel flex min-w-0 flex-1 flex-col rounded-lg bg-background">
+    <section aria-label="템플릿 상세" className="flex min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col gap-3 px-5 pt-3 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={template?.group ?? ""} onValueChange={source.move}>

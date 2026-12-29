@@ -169,7 +169,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
         <header className="px-5 py-4">
           <h2 className="text-title font-semibold">저장 결과</h2>
           <p className="mt-1 text-label text-muted-foreground">
-            저장 뒤 ERP 목록을 다시 불러와 주문마다 고친 칸을 확인했습니다. 확인된 주문만 수정 내역을 지웠습니다.
+            확인되지 않은 주문은 수정 내역이 남아 있습니다.
           </p>
           <p className="mt-2 flex flex-wrap gap-2">
             {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
@@ -248,8 +248,7 @@ function SaveDialog({
         <header className="px-5 py-4">
           <h2 className="text-title font-semibold">주문 정보 저장</h2>
           <p className="mt-1 text-label text-muted-foreground">
-            주문 {drafts.length}건 · {store.cellCount()}칸을 ERP 「주문 정보 저장」과 같은 방식으로 저장합니다. 저장 직전 목록을 다시 불러와 지금 ERP 값 위에 고친 칸만 얹어 보내고,
-            저장 뒤 다시 불러와 주문마다 반영됐는지 확인합니다.
+            고친 내용을 확인하고 저장하세요. 주문 {drafts.length}건 · {store.cellCount()}칸
           </p>
         </header>
         <ReviewList>

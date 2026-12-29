@@ -27,7 +27,7 @@ ${body} {
   display: grid; grid-template-columns: 184px minmax(0, 1fr); align-content: start; column-gap: 20px;
   flex: 1; height: auto !important; min-height: 0 !important; max-height: none !important; padding: 0 24px 0 12px !important;
   overflow-x: hidden !important; overflow-y: auto !important; scroll-padding-block: 16px;
-  background: linear-gradient(${C.border}, ${C.border}) 204px 0 / 1px 100% no-repeat; /* grid4-ok: 구분선 두께 */
+  background: linear-gradient(${C.panel}, ${C.panel}) 0 0 / 204px 100% no-repeat; /* 구역 목록은 돕는 묶음이라 회색 면에 둔다. */
 }
 ${body} > * { grid-column: 2; min-width: 0; }
 ${body} > [data-whui-product-nav] { grid-column: 1; grid-row: 1 / span 9; position: sticky; top: 0; align-self: start; max-height: calc(100vh - 176px); padding-block: 16px; overflow-y: auto; }

@@ -10,7 +10,7 @@ const same = (v?: string) => v?.toLowerCase().replace(/^#([\da-f])([\da-f])([\da
 
 test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
   const map = {
-    background: "background", fg: "foreground", muted: "muted-foreground", subtle: "subtle-foreground", text: "neutral-fg",
+    panel: "panel", background: "background", fg: "foreground", muted: "muted-foreground", subtle: "subtle-foreground", text: "neutral-fg",
     border: "border", tableLine: "table-line", input: "input", field: "field", fieldHover: "field-hover", accent: "accent", rowStripe: "row-stripe", rowSelected: "row-selected", overlay: "overlay",
     success: "success", danger: "danger", dangerFg: "danger-fg", dangerBg: "danger-bg", warning: "warning", elev2: "elev-2", elev3: "elev-3",
     ring: "ring-soft", primaryHover: "primary-hover",

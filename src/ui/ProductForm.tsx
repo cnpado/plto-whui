@@ -31,7 +31,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
 export type NavItem = { id: string; label: string; problem?: boolean; changed?: boolean; mark?: ReactNode; disabled?: boolean }
 
 export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][]; current: string; onSelect(id: string): void }) {
-  return <nav aria-label="상품 정보 구역" className="flex flex-col gap-1">
+  return <nav aria-label="상품 정보 구역" className="face-panel flex flex-col gap-1">
     {groups.map((items, i) => <div key={i} className={cn("flex flex-col gap-1", i > 0 && "mt-2 border-t pt-3")}>
       {items.map(({ id, label, problem, changed, mark, disabled }) =>
         <ListButton key={id} disabled={disabled} selected={id === current} picked={id === current}

@@ -28,7 +28,7 @@ import { productFormCss } from "./product-form-css"
 
 const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
 
-const C = {
+const C = { panel: "#f7f7f8",
   background: "#fff",
   fg: "#18181b",
   muted: "#71717a",
