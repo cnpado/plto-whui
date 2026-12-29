@@ -72,7 +72,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary }: {
             onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} />}
       {message && <div className="flex shrink-0 items-center gap-2 border-t border-table-line px-3 py-2">
         <p role={message.failed ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", message.failed ? "text-destructive" : "text-muted-foreground")}>{message.text}</p>
-        {undo && !message.failed && <Button variant="outline" size="xs" onClick={() => { body.undo(); setMessage({ text: "되돌렸습니다." }) }}><Undo2 />되돌리기</Button>}
+        {undo && !message.failed && <Button variant="outline" size="xs" onClick={() => run("되돌렸습니다.", body.undo)}><Undo2 />되돌리기</Button>}
       </div>}
       <footer className="flex shrink-0 gap-2 border-t border-table-line p-3">
         {upload && <Upload upload={upload} disabled={mode === "readonly"} />}
@@ -132,7 +132,7 @@ function Insert({ source, context, used, body, locked, swap, onInsert, onLibrary
           onDragStart={(e) => {
             // 편집기는 끌어 온 HTML을 놓은 자리에 그대로 넣는다.
             e.dataTransfer.effectAllowed = "copy"
-            e.dataTransfer.setData("text/html", imageTag(image.url, Math.min(image.width || body.width, body.width)))
+            e.dataTransfer.setData("text/html", imageTag(image.url, Math.min(image.width, body.width)))
           }}
           className="relative w-full flex-col items-stretch gap-1 p-1 whitespace-normal">
           <img src={image.url} alt="" loading="lazy" draggable={false} className="h-20 w-full rounded-sm bg-muted object-cover object-top" />

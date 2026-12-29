@@ -172,7 +172,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container }
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
-  const images = product && detailImages(panel, container, () => update())
+  const images = product && detailImages(panel, form ?? undefined, shadowParts, () => update())
   // 드롭다운 목록과 도움말은 본문 스크롤과 하단 버튼에 가리지 않도록 창 바로 아래에 띄운다.
   const popupHost = document.createElement("div")
   const popups = product && shadowParts(popupHost).portal

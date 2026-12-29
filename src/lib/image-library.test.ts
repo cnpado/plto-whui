@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { drawerImages, matchesQuery, movePick, togglePick, visibleImages, type LibraryContext, type LibraryImage } from "./image-library"
+import { drawerImages, fitness, matchesQuery, movePick, togglePick, visibleImages, type LibraryContext, type LibraryImage } from "./image-library"
 
 const image = (id: string, extra: Partial<LibraryImage> = {}): LibraryImage =>
   ({ id, url: "", name: id, purpose: "shipping", brand: "", product: "", width: 860, height: 400, added: 1, by: "", used: 0, ...extra })
@@ -52,4 +52,11 @@ test("드로어에는 방금 올린 것, 추천, 그 밖에 최근 쓴 것을 �
   ]
   const { fresh, suggested, recent } = drawerImages(images, ["올림1", "올림2"], context, 1)
   assert.deepEqual([ids(fresh), ids(suggested), ids(recent)], [["올림2", "올림1"], ["공용"], ["다른 브랜드"]])
+})
+
+test("쇼핑몰마다 상품 이름이 달라도 판매자관리코드가 같으면 이 상품의 이미지로 추천한다", () => {
+  const row = { id: "a", url: "", name: "상세", purpose: "detail" as const, brand: "", product: "다른 이름", code: "P-1", width: 1, height: 1, added: 1, by: "", used: 0 }
+  assert.equal(fitness(row, { place: "detail", product: "이 이름", code: "P-1" }), 3)
+  assert.equal(fitness({ ...row, code: "" }, { place: "detail", product: "이 이름", code: "" }), 0)
+  assert.equal(fitness({ ...row, product: "" }, { place: "detail", product: "", code: "P-2" }), 0)
 })

@@ -49,7 +49,7 @@ test("상품 정보와 확인할 탭이 바뀌면 알린다", () => {
   const source = productFormSource(scope)
   let calls = 0
   const stop = source.subscribe(() => { calls++ })
-  assert.deepEqual(source.view(), { master: false, name: "예시 상품", shop: "가상몰 - demo", code: "demo-01", shopNo: "123", status: "판매중", invalid: [], tab: 1 })
+  assert.deepEqual(source.view(), { master: false, name: "예시 상품", brand: "", shop: "가상몰 - demo", code: "demo-01", shopNo: "123", status: "판매중", invalid: [], tab: 1 })
   digest()
   assert.equal(calls, 0)
   scope.data.shop_sale_name = "새 이름"
@@ -57,6 +57,13 @@ test("상품 정보와 확인할 탭이 바뀌면 알린다", () => {
   digest()
   assert.equal(calls, 1)
   assert.equal(source.view().name, "새 이름")
+  scope.data.typing_model = { brand: "직접 입력" }
+  scope.data.search_model = { brand: "모델 검색" }
+  assert.equal(productFormSource(scope).view().brand, "직접 입력")
+  scope.data.search_model.flag = true
+  assert.equal(productFormSource(scope).view().brand, "모델 검색")
+  delete scope.data.typing_model
+  delete scope.data.search_model
   assert.deepEqual(source.view().invalid, [2])
   stop()
   invalid.clear()

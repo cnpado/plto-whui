@@ -20,6 +20,8 @@ export type LibraryImage = {
   brand: string
   /** 특정 상품에만 쓰는 이미지면 그 상품 이름 */
   product: string
+  /** 그 상품의 판매자관리코드. 쇼핑몰마다 상품 이름이 달라도 같은 상품으로 본다. */
+  code?: string
   width: number
   height: number
   added: number
@@ -35,7 +37,7 @@ export type ImageSet = { id: string; name: string; images: string[] }
 
 /** 보관함을 연 자리. 관리 화면에서 열면 넣기 없이 정리만 한다. */
 export type LibraryPlace = "detail" | "slot" | "template" | "manage"
-export type LibraryContext = { place: LibraryPlace; brand?: string; product?: string; /** 넣을 수 있는 장수 */ max?: number }
+export type LibraryContext = { place: LibraryPlace; brand?: string; product?: string; code?: string; /** 넣을 수 있는 장수 */ max?: number }
 
 const FITS: Record<LibraryPlace, Purpose[]> = {
   detail: ["shipping", "notice", "brand", "cert", "guide", "detail"],
@@ -52,9 +54,9 @@ export type LibraryFilter = "suggested" | "all" | "untagged" | "hidden" | Purpos
  * 추천 순위. 0이면 추천하지 않는다. 자리에 맞는 용도만 고르고, 다른 브랜드나 다른 상품의 이미지는 뺀다.
  * 이 상품 > 같은 브랜드 > 모든 브랜드 순이다.
  */
-export function fitness(image: LibraryImage, { place, brand, product }: LibraryContext) {
+export function fitness(image: LibraryImage, { place, brand, product, code }: LibraryContext) {
   if (image.hidden || !image.purpose || !FITS[place].includes(image.purpose)) return 0
-  if (image.product) return image.product === product ? 3 : 0
+  if (image.product || image.code) return (image.code && image.code === code) || (image.product && image.product === product) ? 3 : 0
   if (image.brand) return image.brand === brand ? 2 : 0
   // 상품 설명 본문은 대상이 없으면 어느 상품의 것인지 알 수 없다.
   return image.purpose === "detail" ? 0 : 1

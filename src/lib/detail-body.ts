@@ -27,7 +27,8 @@ export type DetailBody = {
 
 /** 이미지 하나만 감싼 링크는 이미지와 함께 옮기고 뺀다. */
 function unit(image: Element) {
-  let node = image
+  // 편집기가 이미지를 감싼 상자가 있으면 상자째 다룬다.
+  let node = image.closest("[data-cke-widget-wrapper]") ?? image
   for (let up = node.parentElement; up?.tagName === "A" && up.children.length === 1 && !up.textContent?.trim(); up = node.parentElement) node = up
   return node
 }

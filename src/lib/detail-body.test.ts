@@ -18,6 +18,7 @@ class Node {
     this.parentElement = null
   }
   remove() { const list = this.parentElement!.children; list.splice(list.indexOf(this), 1) }
+  closest() { return null }
   querySelector() { return this.children.find((c) => /^(IMG|TABLE)/.test(c.tagName)) ?? null }
   toString(): string { return this.tagName === "text" ? this.text : `${this.tagName}(${this.children.join(",")})` }
 }

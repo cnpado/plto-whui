@@ -52,7 +52,8 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
     if (!event.isTrusted) return
     remember()
     const target = event.target as Element
-    if (target.closest(".cke")) rememberEditors()
+    // 이미지 드로어는 누르는 즉시 편집기 내용을 바꾼다. 바뀌기 전 내용을 기억해 둔다.
+    if (target.closest(".cke, [data-whui-images]")) rememberEditors()
     const group = target.closest(GROUP)
     if (group && panel.contains(group)) touched.add(group)
   }

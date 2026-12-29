@@ -2,7 +2,7 @@
 export const injector=()=>null,memoIdentity=()=>null,currentState=()=>"online.product.list"
 export const request=async()=>({}),register=async()=>{},connectOrder=async()=>{},connectTeamServer=async()=>{throw Error("미리보기")}
 export const currentDetail=()=>undefined,modalTarget=()=>undefined
-export const detailImageWidth=()=>860,uploadDetailImage=async()=>{throw Error("미리보기에서는 이미지를 올리지 않습니다.")}
+export const imageServer=async()=>undefined,imageRequest=async()=>({}),measureImage=async()=>({width:0,height:0}),uploadDetailImage=async()=>{throw Error("미리보기에서는 이미지를 올리지 않습니다.")}
 export class SessionExpired extends Error {}
 export class ErpSearch {}
 export const COLUMN_EDITS={},EDIT_FIELDS={},editTargets=()=>[],validate=()=>null,editBlockReason=()=>null

@@ -1,18 +1,13 @@
 // 실제 상품 수정 창(product-form-frame.jsx)의 상세설명 구역에 드로어를 붙인다. 편집기만 간단한 편집 영역으로 대신한다.
 import "./product-form-frame.jsx"
 import {createRoot} from "react-dom/client"
-import {createPortal} from "react-dom"
 import {useState,useSyncExternalStore} from "react"
-import {PanelRight} from "lucide-react"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {createImageUpload} from "@/lib/image-upload"
 import {imageTag,onlyImages} from "@/lib/detail-image"
 import {moveBodyImage,removeBodyImage} from "@/lib/detail-body"
-import {Button} from "@/components/ui/button"
-import {DetailImageBar} from "@/ui/DetailImageBar"
-import {ImageDrawer} from "@/ui/ImageDrawer"
-import {ImageLibrary} from "@/ui/ImageLibrary"
+import {DetailImageDesk} from "@/ui/DetailImageDesk"
 import {createLibrary,draw,file,samples,wait} from "./image-library-fixture.js"
 
 const scenario=location.hash.slice(1)
@@ -77,8 +72,8 @@ const insertHtml=code=>change(()=>{
 })
 const body={
   width:860,subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},view:()=>view,
-  insert:list=>insertHtml(list.map(i=>imageTag(i.url,Math.min(i.width||860,860))).join("")),
-  replace:(id,i)=>change(()=>{const old=byId(id),at=document.createElement("div");at.innerHTML=imageTag(i.url,Math.min(i.width||860,860));const el=at.firstChild;ids.set(el,id);old.replaceWith(el);setTimeout(()=>reveal(el),50)}),
+  insert:list=>insertHtml(list.map(i=>imageTag(i.url,Math.min(i.width,860))).join("")),
+  replace:(id,i)=>change(()=>{const old=byId(id),at=document.createElement("div");at.innerHTML=imageTag(i.url,Math.min(i.width,860));const el=at.firstChild;ids.set(el,id);old.replaceWith(el);setTimeout(()=>reveal(el),50)}),
   move:(from,to)=>{const list=imgs();change(()=>moveBodyImage(list,from,to));setTimeout(()=>reveal(list[from]),50)},
   remove:id=>change(()=>removeBodyImage(byId(id))),
   show:id=>reveal(byId(id)),
@@ -99,8 +94,9 @@ read()
 const upload=scenario==="disconnected"?null:createImageUpload(async f=>{
   if(scenario==="uploading" && f.name!=="새 상세_01.jpg") await new Promise(()=>{})
   const image=await source.add(f)
-  return imageTag(image.url,Math.min(image.width||860,860))
+  return imageTag(image.url,Math.min(image.width,860))
 },insertHtml)
+const shelve=upload&&createImageUpload(async f=>{await source.add(f);return ""},()=>{})
 
 const part=host=>{
   const shadow=host.attachShadow({mode:"open"})
@@ -113,29 +109,12 @@ const part=host=>{
 }
 const bar=part(box.querySelector("[data-bar]")),drawer=part(box.querySelector("[data-drawer]"))
 drawer.container.style.height="100%"
-const overlay=document.createElement("div")
-document.body.append(overlay)
-const full=part(overlay)
 
 function App() {
-  const [open,setOpen]=useState(scenario!=="closed"),[library,setLibrary]=useState(false)
+  const [open,setOpen]=useState(scenario!=="closed")
   useSyncExternalStore(body.subscribe,body.view)
   box.toggleAttribute("data-open",open)
-  const toggle=<Button variant="outline" aria-expanded={open} onClick={()=>setOpen(!open)}><PanelRight/>이미지 드로어</Button>
-  return <>
-    {upload?<DetailImageBar upload={upload} disabled={locked} pick={!open} action={toggle}/>
-      :<div className="flex items-center gap-3 pb-2"><p className="text-table text-muted-foreground">이미지 저장소가 연결되지 않아 새 이미지는 올릴 수 없습니다.</p><div className="ml-auto">{toggle}</div></div>}
-    {open&&createPortal(<PortalContainerContext.Provider value={drawer.portal}>
-      <ImageDrawer source={source} upload={upload} body={body} context={context} onLibrary={()=>setLibrary(true)}/>
-    </PortalContainerContext.Provider>,drawer.container)}
-    {library&&createPortal(<PortalContainerContext.Provider value={full.portal}>
-      <div className="fixed inset-0 z-(--z-modal) grid items-center justify-items-center bg-overlay px-8" onKeyDown={e=>{if(e.key==="Escape")setLibrary(false)}}>
-        <div role="dialog" aria-modal="true" aria-label="이미지 보관함" className="w-full max-w-[1280px] rounded-lg shadow-elev-3">
-          <ImageLibrary source={source} upload={upload} context={context} onClose={()=>setLibrary(false)} onInsert={list=>{setLibrary(false);if(!locked)body.insert(list)}}/>
-        </div>
-      </div>
-    </PortalContainerContext.Provider>,full.container)}
-  </>
+  return <DetailImageDesk upload={upload} shelve={shelve} source={source} body={body} context={context} open={open} onOpen={setOpen} drawer={drawer.container}/>
 }
 createRoot(bar.container).render(<PortalContainerContext.Provider value={bar.portal}><App/></PortalContainerContext.Provider>)
 

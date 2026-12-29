@@ -31,11 +31,13 @@ const reason = (err: unknown) => err instanceof Error && err.message ? err.messa
 
 type Where = LibraryFilter | { set: string }
 
-export function ImageLibrary({ source, upload, context, onInsert, onClose }: {
+export function ImageLibrary({ source, upload, context, insertable = true, onInsert, onClose }: {
   source: LibrarySource
   /** 저장소가 연결되지 않으면 null. 저장된 이미지는 그대로 꺼내 쓸 수 있다. */
   upload: ImageUpload | null
   context: LibraryContext
+  /** 읽기 전용 자리에서 열면 고를 수는 있어도 넣지 못한다. */
+  insertable?: boolean
   onInsert: (images: LibraryImage[]) => void
   onClose: () => void
 }) {
@@ -134,7 +136,7 @@ export function ImageLibrary({ source, upload, context, onInsert, onClose }: {
         </div>
       )}
       {!manage && <Tray images={chosen} max={max} onMove={(from, to) => setPicked((now) => movePick(now, from, to))} onRemove={(id) => setPicked((now) => now.filter((p) => p !== id))}
-        saveSet={(name) => source.saveSet(name, picked)} onInsert={() => onInsert(chosen)} />}
+        saveSet={(name) => source.saveSet(name, picked)} insertable={insertable} onInsert={() => onInsert(chosen)} />}
     </div>
   )
 }
@@ -281,8 +283,8 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
     </div>
     {error && <p role="alert" className="text-destructive">{error}</p>}
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted-foreground">
-      <dt>크기</dt><dd className="text-right tabular-nums">{image.width} × {image.height}</dd>
-      <dt>올림</dt><dd className="text-right tabular-nums">{image.by} · {day(image.added)}</dd>
+      <dt>크기</dt><dd className="text-right tabular-nums">{image.width ? `${image.width} × ${image.height}` : "-"}</dd>
+      <dt>올림</dt><dd className="text-right tabular-nums">{[image.by, day(image.added)].filter(Boolean).join(" · ")}</dd>
       <dt>꺼내 쓴 횟수</dt><dd className="text-right tabular-nums">{formatCount(image.used)}회</dd>
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
@@ -375,7 +377,7 @@ function Bulk({ images, update, onClear }: { images: LibraryImage[]; update: (id
 }
 
 /** 고른 이미지를 넣을 순서대로 보인다. 끌거나 방향키로 순서를 바꾸고 누르면 뺀다. */
-function Tray({ images, max, onMove, onRemove, saveSet, onInsert }: { images: LibraryImage[]; max: number; onMove: (from: number, to: number) => void; onRemove: (id: string) => void; saveSet: (name: string) => Promise<void>; onInsert: () => void }) {
+function Tray({ images, max, insertable, onMove, onRemove, saveSet, onInsert }: { images: LibraryImage[]; max: number; insertable: boolean; onMove: (from: number, to: number) => void; onRemove: (id: string) => void; saveSet: (name: string) => Promise<void>; onInsert: () => void }) {
   const drag = useRef<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const limit = Number.isFinite(max) ? `최대 ${max}장까지 넣을 수 있습니다.` : ""
@@ -403,7 +405,7 @@ function Tray({ images, max, onMove, onRemove, saveSet, onInsert }: { images: Li
     </ul> : <p className="min-w-0 flex-1 text-muted-foreground">넣을 이미지를 누르세요. {limit || "누른 순서대로 들어갑니다."}</p>}
     {images.length > 0 && limit && <span className="text-muted-foreground tabular-nums">{images.length}/{max}</span>}
     {images.length > 1 && max !== 1 && <SaveSet save={saveSet} />}
-    <Button disabled={!images.length} onClick={onInsert}><Images />{images.length > 1 ? `${images.length}장 넣기` : "넣기"}</Button>
+    <Button disabled={!images.length || !insertable} title={insertable ? undefined : "읽기 전용이라 넣을 수 없습니다."} onClick={onInsert}><Images />{images.length > 1 ? `${images.length}장 넣기` : "넣기"}</Button>
   </footer>
 }
 

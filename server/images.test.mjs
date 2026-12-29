@@ -127,3 +127,77 @@ test("관리자만 저장소를 바꾸고 상태를 본다", async t => {
   assert.equal(result.images.bucket, "demo")
   assert.ok(!JSON.stringify(result).includes(config.secretAccessKey))
 })
+
+// 저장소 목록은 두 쪽으로 나눠 주고, 시험 이미지와 다른 이름의 파일도 섞는다.
+const oldId = "0123456789abcdef0123456789abcdef.jpg", gifId = "f".repeat(32) + ".gif"
+const probeId = createHash("sha256").update(Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64")).digest("hex").slice(0, 32) + ".gif"
+const item = id => "<Contents><Key>whui/" + id + "</Key><LastModified>2026-12-01T00:00:00.000Z</LastModified></Contents>"
+function library(t, transport) {
+  const file = join(mkdtempSync(join(tmpdir(), "whui-image-")), "r2.json")
+  writeFileSync(file, JSON.stringify(config))
+  const db = createStore(":memory:", {}, undefined, "1", undefined, undefined, undefined, imageGateway(file, Date.now, transport))
+  t.after(() => db.close())
+  const call = (op, data = {}, account = "1:1", login = "boss") => db.handle(account, "", { op, profile:{ login, name:login }, ...data })
+  call("list")
+  return { call, file }
+}
+const add = { sha256, type:"image/jpeg", name:"배송 안내", purpose:"detail", brand:"예시", product:"예시 상품", code:"P-1", width:860, height:500 }
+
+test("이전에 올린 이미지를 저장소에서 찾아 용도 없이 보관함에 넣는다", async t => {
+  const calls = []
+  const { call } = library(t, async (url, { headers }) => {
+    calls.push(String(url))
+    assert.match(headers.authorization, /SignedHeaders=host;x-amz-content-sha256;x-amz-date,/)
+    return new Response(calls.length === 1 ? item(oldId) + item(probeId) + "<Contents><Key>whui/etc.txt</Key></Contents><NextContinuationToken>a+b/c=</NextContinuationToken>" : item(gifId))
+  })
+  const { images } = await call("image.list")
+  assert.deepEqual(images.map(i => [i.id, i.purpose, i.by, i.added]), [[oldId, null, "", Date.UTC(2026, 11, 1)], [gifId, null, "", Date.UTC(2026, 11, 1)]])
+  assert.equal(images[0].url, "https://img.example.com/whui/" + oldId)
+  assert.ok(calls[0].endsWith("/demo?list-type=2&prefix=whui%2F"))
+  assert.ok(calls[1].endsWith("/demo?continuation-token=a%2Bb%2Fc%3D&list-type=2&prefix=whui%2F"))
+  // 한 시간 안에는 저장소를 다시 훑지 않고, 정리한 내용도 덮어쓰지 않는다.
+  call("image.update", { ids:[oldId], patch:{ name:"크기표", purpose:"guide" } })
+  assert.equal((await call("image.list")).images[0].name, "크기표")
+  assert.equal(calls.length, 2)
+  assert.deepEqual(call("image.size", { id:oldId, width:700, height:300 }).images[0].width, 700)
+  assert.deepEqual(call("image.size", { id:oldId, width:9, height:9 }).images[0].width, 700)
+})
+
+test("저장소 목록을 읽지 못해도 보관한 이미지는 보이고, 연결이 없어도 꺼내 쓴다", async t => {
+  const { call, file } = library(t, async () => new Response("", { status:403 }))
+  assert.deepEqual(await call("image.list"), { images:[], sets:[] })
+  assert.deepEqual(call("image.config"), { ready:true, width:860, library:true })
+  call("image.add", add)
+  assert.equal((await call("image.list")).images.length, 1)
+  writeFileSync(file, "{}")
+  assert.deepEqual(call("image.config"), { ready:false, width:undefined, library:true })
+  assert.throws(() => call("image.add", add), /이미지 저장소를 연결/)
+})
+
+test("올린 이미지에 이름과 대상을 남기고, 다시 올려도 정리한 내용을 지킨다", t => {
+  const { call } = library(t, async () => new Response(""))
+  const [image] = call("image.add", add).images
+  assert.deepEqual([image.id, image.url, image.by, image.used], [sha256.slice(0, 32) + ".jpg", "https://img.example.com/whui/" + sha256.slice(0, 32) + ".jpg", "boss", 0])
+  call("image.update", { ids:[image.id], patch:{ name:"교환 안내", purpose:"shipping", brand:"", product:"", hidden:true } })
+  const again = call("image.add", add).images[0]
+  assert.deepEqual([again.name, again.purpose, again.product, again.code, again.hidden], ["교환 안내", "shipping", "", "", false])
+  assert.deepEqual([call("image.use", { ids:[image.id] }).images[0].used, call("image.use", { ids:[image.id] }).images[0].used], [1, 2])
+  for (const patch of [{}, { url:"https://evil.example" }, { purpose:"etc" }, { name:" " }, { hidden:"yes" }, { used:9 }])
+    assert.throws(() => call("image.update", { ids:[image.id], patch }), { status:400 })
+  assert.throws(() => call("image.update", { ids:["없음"], patch:{ name:"a" } }), /찾을 수 없습니다/)
+  assert.throws(() => call("image.add", { ...add, sha256:"../a" }), { status:400 })
+  assert.throws(() => call("image.drop", {}), { status:400 })
+  assert.throws(() => call("image.list", {}, "1:9", "stranger"), { status:403 })
+})
+
+test("세트는 고른 순서를 지키고 이름이 겹치지 않는다", t => {
+  const { call } = library(t, async () => new Response(""))
+  const a = call("image.add", add).images[0].id
+  const b = call("image.add", { ...add, sha256:"b".repeat(64) }).images[0].id
+  const { sets } = call("image.set", { name:"기본 안내", images:[b, a] })
+  assert.deepEqual([sets[0].name, sets[0].images], ["기본 안내", [b, a]])
+  assert.throws(() => call("image.set", { name:"기본 안내", images:[a] }), /같은 이름/)
+  assert.throws(() => call("image.set", { name:"빈 세트", images:[] }), { status:400 })
+  assert.deepEqual(call("image.unset", { id:sets[0].id }), { sets:[] })
+  assert.throws(() => call("image.unset", { id:sets[0].id }), /이미 푼/)
+})

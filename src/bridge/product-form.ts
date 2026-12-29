@@ -190,6 +190,7 @@ export type ProductView = {
   /** 마스터상품인지, 쇼핑몰 상품인지 */
   master: boolean
   name: string
+  brand: string
   /** 쇼핑몰(계정) */
   shop: string
   code: string
@@ -223,6 +224,8 @@ export function productFormSource(scope: Any): ProductFormSource {
   const read = (): ProductView => ({
     master: scope.data.shop_cd === "Z000",
     name: str(scope.data.shop_sale_name) || str(scope.modal_title_sub),
+    // 모델을 검색해 고르면 플토가 직접 입력한 값과 다른 자리에 둔다.
+    brand: str((scope.data.search_model?.flag ? scope.data.search_model : scope.data.typing_model)?.brand),
     shop: scope.data.shop_cd === "Z000" ? "" : str(scope.modal_title),
     code: str(scope.data.c_sale_cd),
     shopNo: str(scope.data.shop_sale_no),
