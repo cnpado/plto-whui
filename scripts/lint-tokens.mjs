@@ -9,6 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const dirs = ["src/ui", "src/components", "src/styles", "src/content"]
 
 const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
+const nativeDialog = /\bwindow\.(?:confirm|alert|prompt)\(/
 const rules = [
   { re: new RegExp(`\\b(?:bg|text|border|ring|outline|fill|stroke|divide|from|via|to|shadow|decoration|caret|accent)-(?:${PALETTE})-\\d{2,3}\\b`, "g"), why: "팔레트 색 대신 역할 토큰" },
   { re: new RegExp(`--color-(?:${PALETTE})-\\d{2,3}\\b`, "g"), why: "팔레트 색 변수 대신 역할 토큰" },
@@ -21,6 +22,7 @@ const rules = [
   { re: /(?<![-\w])(?:bg|text|border|ring|outline|fill|stroke)-(?!current\/)[a-z][a-z-]*\/\d+/g, why: "투명도를 붙이는 대신 역할 토큰(-hover·-soft 등)" },
   { re: /(?<![-\w])z-\[\d+\]/g, why: "숫자 대신 겹침 순서 토큰 z-(--z-…)" },
   { re: /(?<![\w-])(?:(?:bg|text|border|ring|outline|fill|stroke)-brand\b|--(?:color-)?brand\b)[\w-]*/g, why: "brand는 없앴다. 선택은 face-selected·face-picked, 조작 중은 ring, 진행·알림은 info" },
+  { re: new RegExp(nativeDialog, "g"), why: "브라우저 기본 창 대신 lib/ask의 ask·notify(docs/design-tokens.md 「한 번 더 묻기」)" },
   { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
   { re: /(?<![-\w])border-b-2(?![-\w])/g, only: /(?:toggle-group|PanelHeader|branch-line)\.tsx$/, why: "밑줄 탭을 직접 만들지 않고 ToggleGroup variant=\"line\"이나 PanelTabs(docs/design-tokens.md 「탭과 고르기」)" },
 ]
@@ -88,6 +90,16 @@ function checkGrid(file, source) {
 }
 
 let count = 0
+// 플토 연결 코드는 플토의 색 이름을 읽으므로 토큰은 보지 않고 브라우저 기본 창만 막는다.
+for (const f of files(join(root, "src/bridge"))) {
+  if (/\.test\./.test(f)) continue
+  readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+    if (!/^\s*(\/\/|\*|\/\*)/.test(line) && nativeDialog.test(line)) {
+      count++
+      console.log(`${relative(root, f)}:${i + 1}  브라우저 기본 창 대신 lib/ask의 ask·notify`)
+    }
+  })
+}
 for (const f of [join(root, "src/styles/app.css")]) checkGrid(f, readFileSync(f, "utf8"))
 for (const d of dirs) {
   for (const f of files(join(root, d))) {

@@ -51,7 +51,7 @@ export function StopNotice({ claims, onOpen, onConfirm }: { claims: Claim[]; onO
   if (!first) return null
   return <Notice icon={OctagonAlert} tone="danger" onClose={onConfirm} closeLabel="확인하고 닫기"
     title={`출고 전 취소요청 ${claims.length}건`}
-    actions={<><Button onClick={onOpen}>목록 보기</Button><Button variant="outline" onClick={onConfirm}>확인</Button></>}>
+    actions={<><Button onClick={onOpen}>목록 보기</Button><Button variant="outline" onClick={onConfirm}>확인했습니다</Button></>}>
     <span className="line-clamp-2 text-foreground">{first.product}{claims.length > 1 && ` 외 ${claims.length - 1}건`}</span>
     출고하지 말고 먼저 확인해 주세요.
   </Notice>

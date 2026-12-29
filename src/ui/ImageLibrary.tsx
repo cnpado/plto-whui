@@ -3,6 +3,7 @@
  * 왼쪽은 용도, 가운데는 이미지, 오른쪽은 마지막에 누른 이미지의 정보, 아래는 넣을 순서다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { dayText } from "@/lib/date"
 import { ArrowRight, Check, EyeOff, ImagePlus, Images, Layers, Loader2, RefreshCw, Trash2, X } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -26,7 +27,7 @@ import { confirmFocus } from "./confirm-focus"
 const PLACE = { detail: "상세설명에 넣기", slot: "상품 이미지에 넣기", template: "머리말·꼬리말에 넣기", manage: "" }
 const PURPOSE_OPTIONS = [{ value: "", label: "용도 없음" }, ...PURPOSES.map((p) => ({ value: p.id as string, label: p.label }))]
 const target = (image: LibraryImage) => image.product || image.brand || "전체 공용"
-const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { year: "numeric", month: "numeric", day: "numeric" })
+const day = (at: number) => dayText(at)
 const reason = (err: unknown) => err instanceof Error && err.message ? err.message : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."
 
 type Where = LibraryFilter | { set: string }
@@ -168,9 +169,10 @@ function UploadStatus({ upload }: { upload: ImageUpload }) {
     <AlertTitle>{failed.length}장을 올리지 못했습니다</AlertTitle>
     <AlertDescription>
       <ul className="max-h-20 overflow-y-auto">{failed.map(({ file, message }, i) => <li key={i}>{file.name} · {message}</li>)}</ul>
-      <Button variant="outline" size="sm" className="mt-2" onClick={() => void upload.retry()}>다시 시도</Button>
     </AlertDescription>
-  </Alert></div>
+  </Alert>
+    <Button variant="outline" size="sm" className="mt-2" onClick={() => void upload.retry()}><RefreshCw />다시 시도</Button>
+  </div>
 }
 
 function Nav({ images, sets, context, query, where, onGo }: { images: LibraryImage[]; sets: ImageSet[]; context: LibraryContext; query: string; where: Where; onGo: (where: Where) => void }) {

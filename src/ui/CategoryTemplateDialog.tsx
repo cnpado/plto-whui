@@ -153,7 +153,7 @@ function Templates({ view, source, onCollapse }: { view: CategoryDialogView; sou
   const busy = !!view.busy || view.opening !== null
 
   return (
-    <aside aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col border-r border-border bg-background" onKeyDown={moveRow}>
+    <aside aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col bg-background" onKeyDown={moveRow}>
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-1">
           <h3 className="mr-auto pl-1 text-body font-semibold">템플릿</h3>

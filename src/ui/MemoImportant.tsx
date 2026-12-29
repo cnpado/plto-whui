@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react"
+import { timeText } from "@/lib/date"
 import { AtSign, Check, Megaphone, Pin, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
 
-const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+const date = timeText
 
 const DOT: Record<MemoLevel, string> = { notice: "bg-danger", pinned: "bg-danger", mention: "", open: "bg-memo-open", done: "bg-subtle-foreground" }
 const BADGE: Record<MemoLevel, string> = {

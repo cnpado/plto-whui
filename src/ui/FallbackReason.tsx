@@ -47,10 +47,10 @@ function ReasonDialog({ onDone }: { onDone: (reason: FallbackReason, note?: stri
     <dialog ref={dialog} aria-label="원래 화면으로 바꾸는 이유"
       onCancel={(e) => { e.preventDefault(); onDone("skip", note) }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="visible pointer-events-auto fixed inset-0 m-auto w-[400px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
+      className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
       <div className="space-y-4 p-5">
         <div className="space-y-1">
-          <strong className="block text-title">원래 화면으로 바꾸는 이유가 있나요?</strong>
+          <strong className="block text-title font-semibold">원래 화면으로 바꾸는 이유가 있나요?</strong>
           <p className="text-label text-muted-foreground">새 화면을 고치는 데 씁니다. 이 화면에서는 오늘 한 번만 묻습니다.</p>
         </div>
         <div className="grid grid-cols-2 gap-2">

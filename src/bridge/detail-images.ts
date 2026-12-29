@@ -17,7 +17,7 @@ export type UploadedImage = { url: string; width: number; height: number; sha256
 
 function session(): Session {
   const identity = memoIdentity()
-  if (!identity) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
+  if (!identity) throw Error("플토 로그인 정보를 다시 확인해 주세요.")
   return { account: identity.account, url: MEMO_SERVER, profile: identity }
 }
 export const imageRequest = async <T>(op: string, data = {}) => request<T>(session(), op, data)

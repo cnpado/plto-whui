@@ -237,7 +237,7 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
       {setLog ? <ActivityTabs {...{ log, setLog, label }}/> : <h3 className="panel-heading">{label}</h3>}
       <Button variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground" title="로그 새로고침" aria-label="로그 새로고침"
         disabled={logs === undefined} onClick={() => setNonce(n => n + 1)}>
-        <RefreshCw className={cn(logs === undefined && "animate-spin")} />
+        <RefreshCw className={cn(logs === undefined && "motion-safe:animate-spin")} />
       </Button>
       {close && <Button variant="ghost" size="icon-sm" aria-label="상품 로그 닫기" onClick={close}><X/></Button>}
     </div>
@@ -388,7 +388,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
             disabled={state.status === "loading" || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
-            <RefreshCw className={cn(state.status === "loading" && "animate-spin")} />
+            <RefreshCw className={cn(state.status === "loading" && "motion-safe:animate-spin")} />
           </Button>
           {close && <Button variant="ghost" size="icon-sm" aria-label="상품 메모 닫기" onClick={close}><X/></Button>}
           {memoTab && (
@@ -504,7 +504,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}
           <Button type="submit" size="sm" className="mb-1 w-7 px-0 has-[>svg]:px-0 @[320px]:w-auto @[320px]:has-[>svg]:px-2" aria-label="메모 등록" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
-            {posting ? <Loader2 className="animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
+            {posting ? <Loader2 className="motion-safe:animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
           </Button>
         </div>
         {postError && <p role="alert" className="mt-1 max-h-12 overflow-auto text-caption text-destructive">{postError}</p>}

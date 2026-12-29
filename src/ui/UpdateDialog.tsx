@@ -35,13 +35,13 @@ export function UpdateDialog() {
   const close = () => setNotice(null)
   return (
     <dialog ref={dialog} aria-labelledby="update-title" onCancel={close} onKeyDown={e => e.stopPropagation()}
-      className="visible pointer-events-auto fixed inset-0 m-auto w-[460px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
+      className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
       <div className="flex max-h-[88vh] flex-col">
-        <header className="flex items-center gap-2 px-5 py-4">
+        <header className="flex items-center gap-2 py-3 pr-3 pl-5">
           <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
           <h2 id="update-title" className="text-title font-semibold">PLTO 업데이트 완료</h2>
           <span className="text-label tabular-nums text-muted-foreground">v{notice.version}</span>
-          <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="닫기" onClick={close}><X /></Button>
+          <Button variant="ghost" size="icon" className="ml-auto" aria-label="닫기" onClick={close}><X /></Button>
         </header>
         <ul className="space-y-4 overflow-y-auto overscroll-contain break-keep px-5 pb-4">
           {unreadChanges(notice.seen).map(change => (
@@ -52,7 +52,7 @@ export function UpdateDialog() {
           ))}
         </ul>
         <footer className="face-panel flex shrink-0 justify-end rounded-b-lg bg-background px-5 py-3">
-          <Button className="min-w-20" onClick={close}>확인</Button>
+          <Button className="min-w-20" onClick={close}>닫기</Button>
         </footer>
       </div>
     </dialog>

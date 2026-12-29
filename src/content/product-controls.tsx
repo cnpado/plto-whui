@@ -120,7 +120,7 @@ function ProductButton({ el }: { el: HTMLElement }) {
       const current = describeButton(el)
       if (el.isConnected && !disabled(el) && current && !current.busy) el.click()
     }}>
-    {Icon && <Icon className={busy ? "animate-spin" : undefined}/>}{text}
+    {Icon && <Icon className={busy ? "motion-safe:animate-spin" : undefined}/>}{text}
   </Button>, off)
 }
 

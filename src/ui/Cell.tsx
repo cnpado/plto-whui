@@ -87,7 +87,7 @@ export function safeSrc(src: string): boolean {
 
 export function highlight(text: string, match?: RegExp) {
   if (!match || !match.test(text)) return text
-  return text.split(match).map((part, i) => i % 2 ? <strong key={i} className="font-bold">{part}</strong> : part)
+  return text.split(match).map((part, i) => i % 2 ? <strong key={i} className="font-semibold">{part}</strong> : part)
 }
 
 function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {

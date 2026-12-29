@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Loader2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { CopyButton } from "./CopyButton"
@@ -57,7 +58,7 @@ export function ImageStoreSettings({ store, busy, save }: {
   const keyHint = store.configured ? "교체할 때만 입력" : undefined
   return <form className="space-y-4" onSubmit={submit}>
     <div>
-      <strong className="block">Cloudflare R2 · {store.configured ? `연결됨 (키 끝자리 ${store.key})` : "연결 안 됨"}</strong>
+      <strong className="block font-semibold">Cloudflare R2 · {store.configured ? `연결됨 (키 끝자리 ${store.key})` : "연결 안 됨"}</strong>
       <p className="text-muted-foreground">상품 상세설명에 넣은 이미지를 이 버킷에 올립니다. 연결하면 상세설명 편집기 위에 ‘이미지 넣기’가 보입니다.</p>
     </div>
     <fieldset disabled={off} className="grid grid-cols-2 gap-x-3 gap-y-4 max-[520px]:grid-cols-1">
@@ -74,17 +75,17 @@ export function ImageStoreSettings({ store, busy, save }: {
     </fieldset>
     <section className="space-y-2">
       <div className="flex items-center gap-1">
-        <strong>버킷 CORS 정책</strong>
+        <strong className="font-semibold">버킷 CORS 정책</strong>
         <CopyButton text={CORS}/>
       </div>
       <p className="text-label text-muted-foreground">Cloudflare의 버킷 설정에 한 번 추가하세요. 이미 정책이 있으면 배열에 덧붙입니다.</p>
-      <pre className="max-h-40 overflow-auto rounded-md bg-panel p-3 text-label">{CORS}</pre>
+      <pre className="max-h-40 overflow-auto face-panel rounded-md bg-background p-3 text-label">{CORS}</pre>
     </section>
     {error && <Alert variant="destructive"><AlertTitle>{store.configured ? "저장하지 않고 기존 설정을 유지했습니다" : "저장하지 않았습니다"}</AlertTitle>
       <AlertDescription>{error}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription>시험 이미지를 올려 확인하고 저장했습니다. 상품 상세 창을 다시 열면 적용됩니다.</AlertDescription></Alert>}
     <div className="flex items-center gap-3">
-      <Button type="submit" disabled={off} aria-busy={checking || undefined}>{checking ? "확인하는 중" : store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
+      <Button type="submit" disabled={off} aria-busy={checking || undefined}>{checking && <Loader2 className="motion-safe:animate-spin" />}{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
       <span className="text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
     </div>
   </form>

@@ -1,4 +1,5 @@
 import { createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { ask } from "@/lib/ask"
 import { Button } from "@/components/ui/button"
 import { RefreshCw } from "@/components/icons"
 import { actionsFor, targets, type DispatchAction } from "@/lib/dispatch-job"
@@ -42,7 +43,8 @@ export function DispatchFlow({ account, grid, update }: {
       if (action) {
         if (!action.includes("보류") && selected.some(r=>r.dispatch_mixed))
           throw Error("분류가 다른 묶음은 분할 여부를 먼저 확인하세요.")
-        if (selected.some(r=>r.dispatch_overlap) && !window.confirm("다른 탭과 겹치는 주문이 있습니다. 선택한 주문을 처리할까요?")) return
+        if (selected.some(r=>r.dispatch_overlap) && !await ask({title:"다른 탭과 겹치는 주문을 처리할까요?",
+          body:"선택한 주문 중 다른 출고 탭에도 들어 있는 주문이 있습니다. 이미 처리하고 있는지 확인하세요.",action:action+" 계속",signal:ctrl.signal})) return
         const result = await runAction(account,grid,selected,action,ctrl.signal,ids=>{
           const next = new Set([...submitted,...ids])
           sessionStorage.setItem(storage,JSON.stringify([...next]))
@@ -68,7 +70,7 @@ export function DispatchFlow({ account, grid, update }: {
         if (e.nativeEvent.isTrusted) void run(action)
       }}>{action}</Button>)}
     {!!selected.length && <Button variant="ghost" size="sm" disabled={busy} onClick={()=>void run()}>
-      <RefreshCw className={busy ? "animate-spin" : ""}/>선택 상태 갱신
+      <RefreshCw className={busy ? "motion-safe:animate-spin" : ""}/>선택 상태 갱신
     </Button>}
     {pending && <span className="text-warning-fg">전송 요청한 주문입니다. 작업 관리에서 결과를 확인하세요.</span>}
     {message && <span role="status" className="text-muted-foreground">{message}</span>}

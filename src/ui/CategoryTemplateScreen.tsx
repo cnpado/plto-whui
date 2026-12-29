@@ -89,7 +89,7 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {view.listState === "loading" ? (
           <div role="status" aria-label="템플릿을 불러오는 중" className="flex flex-col gap-3 px-2 py-2">
-            {[120, 176, 144, 160, 104].map((w) => <span key={w} className="block h-4 animate-pulse rounded bg-muted" style={{ width: w }} />)}
+            {[120, 176, 144, 160, 104].map((w) => <span key={w} className="block h-4 motion-safe:animate-pulse rounded bg-muted" style={{ width: w }} />)}
           </div>
         ) : (
           <ul>

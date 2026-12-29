@@ -1,6 +1,7 @@
 /*
  * 가격 조정 기록의 모양과 화면 문구. 기록은 사내 메모 서버(server/memos.mjs의 priceBook)에 있다.
  */
+import { dayText } from "./date"
 import type { PriceDirection } from "./price-adjust"
 
 export type PriceItemState = "waiting" | "changed" | "failed" | "restored" | "kept" | "gone"
@@ -54,12 +55,6 @@ export interface PriceRun {
 const DAY = 86400000
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0)
 export const tomorrow = (now = Date.now()) => { const d = new Date(midnight(now)); d.setDate(d.getDate() + 1); return d }
-/** 1월 5일(화). 반년 넘게 떨어진 날에만 해를 붙인다. */
-export function dayText(at: number, now = Date.now()) {
-  const d = new Date(at)
-  return (Math.abs(at - now) > 183 * DAY ? d.getFullYear() + "년 " : "") + `${d.getMonth() + 1}월 ${d.getDate()}일(${"일월화수목금토"[d.getDay()]})`
-}
-export const timeText = (at: number) => dayText(at) + " " + new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(at)
 export const daysLeft = (due: number, now = Date.now()) => Math.round((midnight(due) - midnight(now)) / DAY)
 
 export const totalOf = (counts: PriceRun["counts"]) => Object.values(counts).reduce((sum, n) => sum + n, 0)

@@ -16,7 +16,7 @@ const TIMEOUT = 30000
 
 export const priceRequest: PriceRequest = async (op, data = {}) => {
   const identity = memoIdentity()
-  if (!identity) throw new Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
+  if (!identity) throw new Error("플토 로그인 정보를 다시 확인해 주세요.")
   return request({ account: identity.account, url: MEMO_SERVER, profile: identity }, op, data)
 }
 
@@ -59,7 +59,7 @@ export const priceIO: PriceIO = {
         injector().get("onlineProductModel").editBatch(payload, (status: string, response: Any) => {
           window.clearTimeout(timer)
           if (status === "success" && response?.data?.results === "success") resolve()
-          else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
+          else reject(new Error("플토에서 저장 성공을 확인하지 못했습니다."))
         })
       } catch (error) {
         window.clearTimeout(timer)

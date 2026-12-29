@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from "react"
+import { timeText } from "@/lib/date"
+import { ask } from "@/lib/ask"
 import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "@/components/icons"
 import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
@@ -16,7 +18,7 @@ import {cn} from "@/lib/utils"
 import {MemoComposer} from "./MemoComposer"
 
 const number=(phone:string)=>phone?.replace(/^(02|0\d{2,3}?)(\d{3,4})(\d{4})$/,"$1-$2-$3") || "발신번호 미표시"
-const stamp=(at:number)=>new Date(at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})
+const stamp=timeText
 const value=(v:unknown)=>String(v??"").trim()
 const errorText=(e:unknown)=>e instanceof Error?e.message:"연결 상태를 확인하세요."
 type Props={session:Session;feed:Feed;history:boolean;setHistory:(show:boolean)=>void;hideMemo:()=>void;refresh:()=>void}
@@ -190,8 +192,9 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       warn(created?"공동 메모는 저장됐습니다. 메모 목록에서 주문 접수 여부를 확인하세요.":errorText(e))
     } finally {lock.current=false;wait(false)}
   }
-  function dismiss() {
-    if(!lock.current && (stored || !text.trim() || window.confirm("작성 중인 상담 내용을 지우고 닫을까요?"))) close()
+  async function dismiss() {
+    if(lock.current) return
+    if(stored || !text.trim() || await ask({title:"작성 중인 상담 내용을 지울까요?",body:"아직 저장하지 않았습니다. 지금 닫으면 내용이 사라집니다.",action:"지우고 닫기",cancel:"계속 작성",destructive:true})) close()
   }
   const disabled=busy||stored
   return <>
@@ -228,7 +231,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
         <Input aria-label="쇼핑몰 주문번호" placeholder="쇼핑몰 주문번호" value={query} onChange={e=>change(e.target.value)}/>
         <Button type="submit" size="sm" disabled={disabled || !query.trim()}>조회</Button>
       </form>}
-      {!result?<p>주문 조회 중…</p>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
+      {!result?<p>주문을 불러오는 중…</p>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
         <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>}
       {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", selected===o ? "face-picked bg-row-selected" : "bg-background")}>
         <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", selected===o ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>

@@ -70,7 +70,7 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
       </label>
       <Button variant="ghost" size="xs" className="-mr-2 text-muted-foreground" onClick={() => { save(model.base); setQuery("") }}>열 초기화</Button>
     </div>
-    {!active ? <p className="mt-2 text-caption text-muted-foreground">플레이오토의 기존 노출 설정을 사용합니다.</p> : <>
+    {!active ? <p className="mt-2 text-caption text-muted-foreground">플토의 기존 노출 설정을 사용합니다.</p> : <>
       <p className="my-2 text-label text-muted-foreground break-keep">열을 끌어 순서를 바꾸고 핀으로 왼쪽에 고정하세요.</p>
       <Input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="열 이름 검색" aria-label="열 이름 검색" className="mb-2 h-8" />
       <div className="max-h-[clamp(120px,calc(var(--radix-popover-content-available-height)-176px),360px)] overflow-y-auto overscroll-contain [scroll-padding-top:24px]">

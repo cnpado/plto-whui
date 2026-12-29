@@ -105,7 +105,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
     requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus())
   }
 
-  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} className="w-[720px]">
+  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} className="w-[840px]">
     <form ref={form} noValidate className="flex max-h-[calc(100vh-64px)] flex-col" onSubmit={e => { e.preventDefault(); submit() }}>
       <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
         <h2 className="text-title font-semibold">{t ? "출고 탭 수정" : "출고 탭 추가"}</h2>
@@ -114,7 +114,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
         <label className="flex flex-col gap-1">
           <span className="text-label text-muted-foreground">탭 이름</span>
-          <Input autoFocus maxLength={48} value={name} placeholder="예) CJ KH" onChange={e => setName(e.target.value)}
+          <Input autoFocus maxLength={48} value={name} placeholder="예: CJ KH" onChange={e => setName(e.target.value)}
             aria-invalid={!!nameError && (tried || !!draft.name)}/>
           {nameError && (tried || !!draft.name) && <span role="alert" className="text-label text-danger-fg">{nameError}</span>}
         </label>
@@ -135,7 +135,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
               <div className="min-w-60 flex-1">
                 {!noInput(e.op) && <ValueField label={`조건 ${i+1} ${fields[e.field]} 값`} values={e.values} known={known.get(e.field) ?? []}
                   invalid={wrong} onChange={values => patch(e.key,{values})}
-                  placeholder={e.field === "product" ? "예) 로지텍, 펄사" : "값 입력"}/>}
+                  placeholder={e.field === "product" ? "예: 로지텍, 펄사" : "값 입력"}/>}
                 {wrong && <p role="alert" className="mt-1 text-label text-danger-fg">값을 고르거나 입력하세요.</p>}
               </div>
               <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label={`조건 ${i+1} 삭제`} title="조건 삭제"
@@ -157,7 +157,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
             {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
           </div>
           {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
-          <div className="h-44 overflow-y-auto rounded-lg bg-panel p-2 text-table">
+          <div className="h-44 overflow-y-auto face-panel rounded-lg bg-background p-2 text-table">
             {pending || incomplete || !matched.length ? <p className="flex h-full items-center justify-center text-muted-foreground">
               {pending ? "주문을 불러온 뒤 확인할 수 있습니다." : incomplete ? "조건을 채우면 해당하는 주문이 보입니다." : "조건에 맞는 주문이 없습니다."}
             </p> : <ul>

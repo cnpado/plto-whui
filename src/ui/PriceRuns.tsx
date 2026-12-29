@@ -10,7 +10,8 @@ import { EmptyMessage } from "@/components/ui/empty-message"
 import { ListButton } from "@/components/ui/list-button"
 import type { PriceProduct } from "@/bridge/price-products"
 import type { PriceHooks, RestoreReport } from "@/bridge/price-runs"
-import { dayText, daysLeft, logText, openOf, runStatus, runTitle, timeText, totalOf, type PriceItemState, type PriceRun, type PriceRunItem } from "@/lib/price-run"
+import { daysLeft, logText, openOf, runStatus, runTitle, totalOf, type PriceItemState, type PriceRun, type PriceRunItem } from "@/lib/price-run"
+import { dayText, timeText } from "@/lib/date"
 import { saleStatus } from "@/bridge/sale-status"
 import { cn } from "@/lib/utils"
 import { GroupTable } from "./GroupTable"
@@ -58,7 +59,7 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
     <p role="alert" className="text-danger-fg">{failed}</p>
     <Button variant="outline" size="sm" onClick={() => void onRuns()}><RotateCcw />다시 불러오기</Button>
   </div>
-  if (!runs) return <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />기록을 불러오는 중…</p>
+  if (!runs) return <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />기록을 불러오는 중…</p>
   if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
     <EmptyMessage>{done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
   </div>
@@ -68,7 +69,7 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
         const status = runStatus(r), on = r.id === run.id
         return <li key={r.id}><ListButton picked={on} aria-pressed={on} disabled={busy && !on} className="w-full flex-col items-stretch gap-1 px-3" onClick={() => setPicked(r.id)}>
           <span className="flex items-center justify-between gap-2">
-            <b className="font-semibold">{runTitle(r)} · {totalOf(r.counts)}개</b>
+            <b className="font-semibold">{runTitle(r)} · {won(totalOf(r.counts))}개</b>
             <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
           </span>
           <span className="truncate text-muted-foreground" title={r.title}>{r.title}</span>
@@ -167,18 +168,18 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
   return <div role="group" aria-label="고른 가격 조정" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
     <section className="shrink-0 space-y-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-body font-semibold">{runTitle(run)} · 쇼핑몰 상품 {totalOf(run.counts)}개</h3>
+        <h3 className="text-body font-semibold">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
         {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="text-label text-muted-foreground">{daysLeft(run.due)}일 남음</span>}
       </div>
     </section>
 
     <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
-      {!items ? <p role="status" className="flex h-full items-center justify-center gap-2 p-4 text-muted-foreground">{error ? <Button variant="outline" size="sm" onClick={() => void read()}><RotateCcw />다시 불러오기</Button> : <><Loader2 className="size-4 animate-spin" />상품을 불러오는 중…</>}</p>
+      {!items ? <p role="status" className="flex h-full items-center justify-center gap-2 p-4 text-muted-foreground">{error ? <Button variant="outline" size="sm" onClick={() => void read()}><RotateCcw />다시 불러오기</Button> : <><Loader2 className="size-4 motion-safe:animate-spin" />상품을 불러오는 중…</>}</p>
       : <GroupTable label="조정한 상품"
-          columns={[{ key: "name", title: `상품 ${products}개` }, { key: "before", title: "조정 전", className: "w-20", align: "right" }, { key: "after", title: "조정가", className: "w-20", align: "right" },
+          columns={[{ key: "name", title: `상품 ${won(products ?? 0)}개` }, { key: "before", title: "조정 전", className: "w-20", align: "right" }, { key: "after", title: "조정가", className: "w-20", align: "right" },
             { key: "now", className: "w-28", align: "right", title: <span className="inline-flex items-center gap-1">지금 가격
-              <Button variant="ghost" size="icon-xs" aria-label="지금 가격 다시 확인" title="지금 가격 다시 확인" disabled={checking || !!working} onClick={() => { setError(""); void check(items) }}><RefreshCw className={cn(checking && "animate-spin")} /></Button></span> },
+              <Button variant="ghost" size="icon-xs" aria-label="지금 가격 다시 확인" title="지금 가격 다시 확인" disabled={checking || !!working} onClick={() => { setError(""); void check(items) }}><RefreshCw className={cn(checking && "motion-safe:animate-spin")} /></Button></span> },
             { key: "status", title: "판매 상태", className: "w-24" }, { key: "state", title: "처리", className: "w-28" }]}
           groups={[...groups].map(([product, list]) => ({
             key: String(product), title: list[0].title, code: list[0].masterCode,
@@ -209,11 +210,11 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
     <div className="shrink-0 space-y-2 empty:hidden">
       {stuck && <Alert variant="warning"><AlertTitle>{run.state === "applying" ? "가격을 저장하는 도중에 화면이 닫혔습니다." : "원복하는 도중에 화면이 닫혔습니다."}</AlertTitle>
         <AlertDescription>원래 가격은 모두 남아 있습니다. ‘지금 원복’을 누르면 새 가격이 저장된 상품만 되돌립니다.</AlertDescription></Alert>}
-      {run.error && live && <Alert variant="destructive"><AlertTitle>쇼핑몰 상품 {open}개를 원복하지 못했습니다.</AlertTitle><AlertDescription>{run.error}</AlertDescription></Alert>}
+      {run.error && live && <Alert variant="destructive"><AlertTitle>쇼핑몰 상품 {won(open)}개를 원복하지 못했습니다.</AlertTitle><AlertDescription>{run.error}</AlertDescription></Alert>}
       {issues.length > 0 && !run.error && <Alert variant="destructive"><AlertTitle>확인할 상품이 있습니다.</AlertTitle><AlertDescription>{issues.map((text, i) => <p key={i}>{text}</p>)}</AlertDescription></Alert>}
       {run.transfer && <Alert variant="warning"><AlertTitle>원복한 가격은 플토에만 저장됐습니다.</AlertTitle>
         <AlertDescription>상품 목록에서 수정대기인 상품을 골라 상품전송하세요. 보낸 뒤 ‘상품전송 완료’를 누르면 확인 목록에서 빠집니다.</AlertDescription></Alert>}
-      {live && !stuck && !run.busy && movedCount > 0 && <Alert variant="warning"><AlertTitle>조정한 뒤 가격이 다시 바뀐 상품이 {movedCount}개 있습니다.</AlertTitle>
+      {live && !stuck && !run.busy && movedCount > 0 && <Alert variant="warning"><AlertTitle>조정한 뒤 가격이 다시 바뀐 상품이 {won(movedCount)}개 있습니다.</AlertTitle>
         <AlertDescription>이 상품은 원복해도 지금 가격을 그대로 둡니다.</AlertDescription></Alert>}
       {error && <p role="alert" className="text-danger-fg">{error}</p>}
     </div>
@@ -221,14 +222,14 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
       <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{
         working === "restore" ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : `원복하는 중 ${sent} / ${open}`
         : run.busy ? "다른 화면에서 처리하고 있습니다. 끝나면 결과가 보입니다."
-        : ask === "restore" ? `조정한 가격 그대로인 상품을 조정 전 가격으로 플토에 저장합니다. 대상 ${open}개.`
+        : ask === "restore" ? `조정한 가격 그대로인 상품을 조정 전 가격으로 플토에 저장합니다. 대상 ${won(open)}개.`
         : ask === "close" ? "지금 가격을 그대로 두고 기록을 끝냅니다. 자동 원복도 취소됩니다."
-        : unsent > 0 ? `수정대기 ${unsent}개는 상품전송해야 쇼핑몰에 반영됩니다.` : ""}</p>
+        : unsent > 0 ? `수정대기 ${won(unsent)}개는 상품전송해야 쇼핑몰에 반영됩니다.` : ""}</p>
       {working === "restore" ? <Button variant="outline" size="sm" disabled={stopping} onClick={() => { stop.current?.abort(); setStopping(true) }}>멈추기</Button>
       : ask ? <>
         <Button variant="outline" size="sm" onClick={() => setAsk(null)}>취소</Button>
         {/* 확인 버튼이 「지금 원복」과 같은 자리에 나온다. 두 번 누른 것으로 바로 실행되지 않게 한다. */}
-        {ask === "restore" ? <Button size="sm" onClick={e => { if (e.detail < 2) void restore() }}>{open}개 원복</Button>
+        {ask === "restore" ? <Button size="sm" onClick={e => { if (e.detail < 2) void restore() }}>{won(open)}개 원복</Button>
           : <Button size="sm" onClick={e => { if (e.detail < 2) void change("save", () => book.close(run)) }}>원복하지 않고 끝내기</Button>}
       </> : run.transfer ? <Button size="sm" disabled={!!working} onClick={() => change("save", () => book.sent(run))}>상품전송 완료</Button>
       : live && !run.busy && <>

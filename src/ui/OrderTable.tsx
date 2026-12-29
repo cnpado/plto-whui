@@ -6,6 +6,7 @@ import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, memo, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { notify } from "@/lib/ask"
 import { bodyColumns, columnOrigin, contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
@@ -1285,7 +1286,7 @@ export function OrderTable({
         entries:[
           {kind:"item",text:"주문 메모",enabled:true,run:()=>show("memo")},
           {kind:"item",text:"관리번호 복사",enabled:!!ids.length,run:()=>{
-            void navigator.clipboard.writeText(ids.join("\n")).catch(()=>window.alert("클립보드 권한을 확인하세요."))
+            void navigator.clipboard.writeText(ids.join("\n")).catch(()=>notify("관리번호를 복사하지 못했습니다","브라우저의 클립보드 권한을 확인하세요."))
           }},
           ...(entries?.filter(e=>e.kind!=="item" || !/^(주문)?상세(보기)?$/.test(e.text.replace(/\s/g,""))) ?? []),
         ]}

@@ -232,7 +232,7 @@ export function RowContextMenuContent({
         )
       ) : (
         <>
-          <ContextMenuLabel className="text-label font-normal text-muted-foreground">ERP 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
+          <ContextMenuLabel className="text-label font-normal text-muted-foreground">플토 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
           {onShowOriginal && <ContextMenuItem className="text-table" onSelect={onShowOriginal}>
             원래 표 보기
           </ContextMenuItem>}

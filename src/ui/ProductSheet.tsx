@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { ask } from "@/lib/ask"
+import { formatCount } from "@/lib/utils"
 import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
 import { Button } from "@/components/ui/button"
@@ -146,11 +148,11 @@ export function ProductSheet(props: Props) {
       다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인해 주세요.
     </p>}
     {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-warning-bg px-3 py-2 text-warning-fg">
-      <span>수정 {drafts.size}칸 · 상품 {groups.length}개</span>
-      <Button variant="ghost" size="sm" disabled={saving} onClick={() => {
-        if (window.confirm("현재 탭의 상품 수정 초안을 모두 되돌릴까요?")) { setDrafts(new Map()); setMessages([]) }
+      <span>수정 {formatCount(drafts.size)}칸 · 상품 {formatCount(groups.length)}개</span>
+      <Button variant="ghost" size="sm" disabled={saving} onClick={async () => {
+        if (await ask({ title: `수정한 ${formatCount(drafts.size)}칸을 모두 되돌릴까요?`, body: "지금 탭에서 저장하지 않은 상품 수정이 지워집니다.", action: "모두 되돌리기", destructive: true })) { setDrafts(new Map()); setMessages([]) }
       }}>모두 되돌리기</Button>
-      <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
+      <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장 <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
     </div>}
     {adjust && <PriceAdjustDialog selection={adjust.picked} book={adjust.book} categories={categories?.categories ?? []} category={categories?.picked ?? null}
       load={picked => loadPriceProducts(priceIO, picked)}

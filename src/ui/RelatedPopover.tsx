@@ -1,5 +1,6 @@
 import { CellIconButton, CellLink } from "@/components/ui/cell-button"
 import { useEffect, useState, type ReactNode } from "react"
+import { notify } from "@/lib/ask"
 import { ArrowUpRight, ExternalLink, Loader2, Package, X } from "@/components/icons"
 import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { saleStatus } from "@/bridge/sale-status"
@@ -100,14 +101,14 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
         <SumRow label={order ? "주문번호" : "상품번호"} value={number} copy={number} />
       </dl>
       {error ? <p role="alert" className="py-3 text-danger-fg">{error}</p> :
-        !result ? <p role="status" className="flex items-center gap-2 py-4 text-muted-foreground"><Loader2 className="size-4 animate-spin" />조회 중</p> :
+        !result ? <p role="status" className="flex items-center gap-2 py-4 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />{order ? "주문을" : "상품을"} 불러오는 중…</p> :
         !result.rows.length ? <p className="py-3 text-muted-foreground">해당 계정과 번호가 일치하는 {order ? "주문을" : "상품을"} 찾지 못했습니다.</p> :
         <div className="divide-y divide-table-line">{result.rows.map((item, index) => order ? <OrderInfo key={index} item={item} /> :
           <ProductInfo key={index} item={item} row={row} grid={grid} />)}</div>}
       {result?.partial && <p className="text-label text-muted-foreground">검색 결과 중 처음 100건에서 확인했습니다.</p>}
     </div>
     <PopoverFooter className="flex-wrap px-3">
-      {error && <Button size="sm" variant="ghost" onClick={() => retry(n => n + 1)}>다시 시도</Button>}
+      {error && <Button size="sm" variant="ghost" onClick={() => retry(n => n + 1)}>다시 불러오기</Button>}
       {order && !extended && result && !result.rows.length &&
         <Button size="sm" variant="ghost" onClick={() => extend(true)}>최근 1년 조회</Button>}
       {external && <Button size="sm" variant="ghost" onClick={e => grid.run(external, row, e.nativeEvent)}>쇼핑몰 상품 보기<ExternalLink /></Button>}
@@ -127,7 +128,7 @@ export function RelatedPopover({ grid, row, kind, children }: Props & { children
       grid.openRelated(row, kind)
       setOpen(false)
     } catch {
-      window.alert("연결할 화면의 권한과 현재 계정을 확인해 주세요.")
+      notify("화면을 열지 못했습니다", "연결할 화면의 권한과 현재 계정을 확인하세요.")
     }
   }
   return <Popover open={open} onOpenChange={setOpen}>

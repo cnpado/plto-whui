@@ -217,7 +217,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
         {/* 누르기 전에 읽어야 하는 안내는 본문과 함께 밀려나지 않게 버튼 바로 위에 둔다. */}
         {!busy && <footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
           {view === "check" && repeat && <Alert variant="warning"><TriangleAlert /><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
-            <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기고 플레이오토에 문의해 주세요.</AlertDescription></Alert>}
+            <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기고 플토에 문의해 주세요.</AlertDescription></Alert>}
           {view === "confirm" && effect && <Alert variant="warning"><TriangleAlert /><AlertTitle>{effect}</AlertTitle></Alert>}
           {failure && <Alert variant="destructive"><TriangleAlert /><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>{failure}</AlertDescription></Alert>}
           {view === "check" && error && <Alert variant="destructive"><TriangleAlert /><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}

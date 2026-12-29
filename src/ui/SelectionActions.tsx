@@ -67,7 +67,7 @@ function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
   return (
     <DropdownMenuItem disabled={offOf(i, count)} title={hintOf(i, count)} onSelect={() => i.el && runAction(i.el)}>
       {i.label}
-      {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{i.badge}</span>}
+      {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning-fill px-2 text-caption font-medium text-warning-fg tabular-nums">{i.badge}</span>}
     </DropdownMenuItem>
   )
 }

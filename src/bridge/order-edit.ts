@@ -262,7 +262,7 @@ export class EditStore {
               uniq: d.uniq,
               title: d.title,
               key: k,
-              message: `고친 뒤 ERP에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고쳐 주세요.`,
+              message: `고친 뒤 플토에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고쳐 주세요.`,
             })
         }
       }
@@ -282,7 +282,7 @@ export class EditStore {
     const heldBundles = new Set<string>()
     const onPage = drafts.filter((d) => {
       if (current.has(d.uniq)) return true
-      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 ERP 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장해 주세요." })
+      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장해 주세요." })
       if (d.bundle_no && hasBundleChange(d)) heldBundles.add(d.bundle_no)
       return false
     })

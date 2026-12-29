@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { timeText } from "@/lib/date"
 import { RefreshCw } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { refreshAge, manualRefresh } from "@/bridge/table-refresh"
@@ -25,13 +26,13 @@ export function RefreshButton({ at, search, loading }: { at: number; search: Erp
 
   const age = refreshAge(at, now)
   if (!age && !loading) return null
-  const title = at ? "마지막 갱신 " + new Date(at).toLocaleString("ko-KR") : "갱신 중"
+  const title = at ? "마지막 갱신 " + timeText(+new Date(at)) : "갱신 중"
   return <Button
     variant={age?.urgent ? "default" : "secondary"} size="sm"
     className="rounded-full px-3 text-label" title={title} aria-keyshortcuts="F5"
     aria-label={loading ? "갱신 중" : age?.text + " · 새로고침 (F5)"}
     disabled={loading} onClick={() => manualRefresh(search.view, () => search.reload())}>
-    <RefreshCw className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
+    <RefreshCw className={loading ? "motion-safe:animate-spin" : undefined} />
     {loading ? "갱신 중" : <>
       <span className="hidden @[470px]:inline">{age?.text}</span>
       <span className="hidden @[630px]:inline">새로고침</span>

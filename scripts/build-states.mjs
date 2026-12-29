@@ -13,6 +13,14 @@ export async function buildStates({root,css,globalCss}) {
     ["저장","판매가 변경 확인 필요","price"],
     ["삭제·폐기","상세 창 수정 폐기","leave"],
     ["삭제·폐기","출고 탭 삭제","delete"],
+    ["삭제·폐기","수정 모두 되돌리기","ask-revert"],
+    ["삭제·폐기","작성 중인 상담 지우기","ask-phone"],
+    ["실행","보류 해제","ask-unhold"],
+    ["실행","출고완료로 변경","ask-finish"],
+    ["실행","운송장 전송","ask-send"],
+    ["실행","다른 탭과 겹치는 주문","ask-overlap"],
+    ["실행","메모 서버 업데이트","ask-server"],
+    ["알림","실행하지 못한 이유","notify"],
   ]})
   await buildGallery({root,css,globalCss,orderStatus:true,states:[
     ["보류","주문보류","hold-order"],

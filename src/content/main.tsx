@@ -39,6 +39,7 @@ import { AccessProvider } from "@/ui/SystemSettings"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
 import { cn } from "@/lib/utils"
+import { AskHost } from "@/ui/AskHost"
 import { NoticeProvider } from "@/components/ui/notice"
 import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext, bridgeShadowFocus } from "@/lib/portal"
@@ -581,6 +582,7 @@ function renderShell() {
       <PortalContainerContext.Provider value={shellMount.portal}>
         <UpdateDialog />
         <NoticeProvider>
+        <AskHost />
         {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /><PriceRestorer /></AccessProvider> :
           <ShellOffButton onTurnOn={() => { logReturn("shell"); setShell(true) }} />}
         </NoticeProvider>

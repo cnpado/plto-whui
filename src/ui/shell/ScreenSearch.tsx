@@ -20,7 +20,7 @@ export function ScreenSearch({ sections, onPick, onClose, initialQuery = "" }: {
   const active = Math.min(index, rows.length - 1)
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }) }, [active, query])
   return (
-    <DialogFrame label="화면 찾기" onClose={onClose} outside className="w-[448px]">
+    <DialogFrame label="화면 찾기" onClose={onClose} outside className="w-[480px]">
       <div className="flex flex-col gap-2 p-3">
         <Input autoFocus value={query} placeholder="화면 이름" aria-label="화면 이름" role="combobox" aria-expanded="true" aria-controls="whui-screens"
           onChange={e => { search(e.target.value); setIndex(0) }}

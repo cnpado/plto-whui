@@ -5,7 +5,7 @@
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
 import { useEffect, useRef, useState } from "react"
-import { Loader2, RotateCcw, Search } from "@/components/icons"
+import { Loader2, RotateCcw, Search, X } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,9 @@ import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
 import { priceWarning } from "@/bridge/product-fields"
 import { saleStatus } from "@/bridge/sale-status"
 import { adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
-import { dayText, type PriceRun } from "@/lib/price-run"
+import { type PriceRun } from "@/lib/price-run"
+import { DialogTitle } from "./DialogTitle"
+import { dayText } from "@/lib/date"
 import { categoryIds, categoryPath, type ProductCategory } from "@/lib/product-category"
 import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
@@ -260,9 +262,12 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
 
   return <DialogFrame label="가격 일괄 조정" onClose={saving || running ? undefined : onClose} className="w-[1200px]">
     <div className="flex h-[760px] max-h-[calc(100vh-32px)] flex-col">
-      <header className="shrink-0 px-5 pt-4 pb-3">
-        <h2 className="text-title font-semibold">가격 일괄 조정</h2>
-        <p className="mt-1 text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
+      <header className="shrink-0 pt-3 pr-3 pb-3 pl-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-title font-semibold">가격 일괄 조정</h2>
+          <Button variant="ghost" size="icon" aria-label="닫기" disabled={saving || running} onClick={onClose}><X /></Button>
+        </div>
+        <p className="mr-2 text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
         {book && <ToggleGroup type="single" variant="line" aria-label="가격 조정" className="-mx-3 mt-2 w-auto" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
           <ToggleGroupItem value="new">새 조정</ToggleGroupItem>
           <ToggleGroupItem value="active">진행 중{runs && <span className="font-medium text-subtle-foreground tabular-nums">{runs.filter(going).length}</span>}</ToggleGroupItem>
@@ -354,7 +359,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </> : chosen.size > 0 && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => pick([...chosen.values()], false)}>모두 빼기</Button>}
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
-            {loading ? <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />상품을 불러오는 중…</p>
+            {loading ? <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />상품을 불러오는 중…</p>
             : failure && !(finding && groups.length) ? <div className="m-auto flex flex-col items-center gap-3 p-4">
                 <p role="alert" className="text-danger-fg">{failure}</p>
                 {finding ? <Button variant="outline" size="sm" onClick={() => setAttempt(n => n + 1)}><RotateCcw />다시 불러오기</Button>
@@ -387,28 +392,28 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 {finding && found.next != null && <div className="flex flex-col items-center gap-2 p-3">
                   {failed && <p role="alert" className="text-danger-fg">{failed}</p>}
                   <Button variant="outline" size="sm" disabled={searching != null || saving} onClick={() => search(found.next!)}>
-                    {searching === "more" && <Loader2 className="animate-spin" />}더 보기 ({won(found.next)} / {won(found.total)})
+                    {searching === "more" && <Loader2 className="motion-safe:animate-spin" />}더 보기 ({won(found.next)} / {won(found.total)})
                   </Button>
                 </div>}
               </div>}
           </div>
-          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {hidden}개는 숨겼습니다.</p>}
+          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {won(hidden)}개는 숨겼습니다.</p>}
         </div>
       </div>
       <footer className="shrink-0 space-y-3 px-5 py-4">
         {warnings > 0 && <label className="flex items-center gap-2 text-danger-fg">
           <Checkbox checked={confirmed} disabled={saving} onCheckedChange={v => setConfirmed(v === true)} />
-          판매가가 50% 이상 바뀌는 쇼핑몰 상품 {warnings}개를 확인했습니다.
+          판매가가 50% 이상 바뀌는 쇼핑몰 상품 {won(warnings)}개를 확인했습니다.
         </label>}
         <div className="flex items-center gap-2">
           <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{saving
-            ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : sent === items.length ? "저장된 가격을 확인하는 중…" : `저장하는 중 ${sent} / ${items.length}`
-            : [targets.length > 0 && `상품 ${targetProducts}개 · 쇼핑몰 상품 ${targets.length}개를 골랐습니다.`,
-                live > 0 && `판매중·종료대기 ${live}개는 저장하면 수정대기로 바뀔 수 있습니다.`].filter(Boolean).join(" ")}</p>
+            ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : sent === items.length ? "저장된 가격을 확인하는 중…" : `저장하는 중 ${won(sent)} / ${won(items.length)}`
+            : [targets.length > 0 && `상품 ${won(targetProducts)}개 · 쇼핑몰 상품 ${won(targets.length)}개를 골랐습니다.`,
+                live > 0 && `판매중·종료대기 ${won(live)}개는 저장하면 수정대기로 바뀔 수 있습니다.`].filter(Boolean).join(" ")}</p>
           {saving
-            ? <Button variant="outline" size="sm" disabled={stopping || sent === items.length} onClick={() => { stop.current?.abort(); setStopping(true) }}>멈추기</Button>
-            : <Button variant="outline" size="sm" onClick={onClose}>취소</Button>}
-          <Button size="sm" disabled={!canSave} onClick={run}>{saving && <Loader2 className="animate-spin" />}쇼핑몰 상품 {items.length}개 가격 저장</Button>
+            ? <Button variant="outline" disabled={stopping || sent === items.length} onClick={() => { stop.current?.abort(); setStopping(true) }}>멈추기</Button>
+            : <Button variant="outline" onClick={onClose}>취소</Button>}
+          <Button disabled={!canSave} onClick={run}>{saving && <Loader2 className="motion-safe:animate-spin" />}쇼핑몰 상품 {won(items.length)}개 가격 저장</Button>
         </div>
       </footer>
       </>}
@@ -418,20 +423,20 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
 
 function PriceResult({ result, plan, onRuns, onClose }: { result: PriceReport & { total: number }; plan: string | null; onRuns?: () => void; onClose: () => void }) {
   const done = result.verified.size, left = result.total - done
-  return <DialogFrame label="가격 저장 결과" onClose={onClose} className="w-[560px]">
-    <div className="flex max-h-[80vh] flex-col gap-4 p-5">
-      <h2 className="text-title font-semibold">가격 저장 결과</h2>
+  return <DialogFrame label="가격 저장 결과" onClose={onClose} className="w-[600px]">
+    <DialogTitle title="가격 저장 결과" onClose={onClose}/>
+    <div className="flex max-h-[80vh] flex-col gap-4 px-5 pt-1 pb-5">
       {done > 0 && <Alert variant="success">
-        <AlertTitle>쇼핑몰 상품 {done}개의 새 가격이 플토에 저장된 것을 확인했습니다.</AlertTitle>
+        <AlertTitle>쇼핑몰 상품 {won(done)}개의 새 가격이 플토에 저장된 것을 확인했습니다.</AlertTitle>
         <AlertDescription>쇼핑몰에는 아직 반영되지 않았습니다. 상품 목록에서 상태가 수정대기인 상품을 골라 상품전송하세요.{plan && " " + plan}</AlertDescription>
       </Alert>}
       {left > 0 && <Alert variant="destructive" className="min-h-0 overflow-y-auto">
-        <AlertTitle>쇼핑몰 상품 {left}개는 저장을 확인하지 못했거나 보내지 않았습니다.</AlertTitle>
+        <AlertTitle>쇼핑몰 상품 {won(left)}개는 저장을 확인하지 못했거나 보내지 않았습니다.</AlertTitle>
         <AlertDescription>{result.issues.map((text, i) => <p key={i}>{text}</p>)}</AlertDescription>
       </Alert>}
       <div className="flex justify-end gap-2">
-        {onRuns && <Button variant="outline" size="sm" onClick={onRuns}>기록 보기</Button>}
-        <Button {...confirmFocus} size="sm" onClick={onClose}>닫기</Button>
+        {onRuns && <Button variant="outline" onClick={onRuns}>기록 보기</Button>}
+        <Button {...confirmFocus} onClick={onClose}>닫기</Button>
       </div>
     </div>
   </DialogFrame>

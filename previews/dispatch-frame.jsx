@@ -5,6 +5,8 @@ import {Checkbox} from "@/components/ui/checkbox"
 import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from "@/components/ui/table"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
+import {AskHost} from "@/ui/AskHost"
+import {NoticeProvider} from "@/components/ui/notice"
 import {Dispatch} from "@/ui/Dispatch"
 import {DispatchToolbarActions} from "@/ui/DispatchFlow"
 import {OrderStatus} from "@/ui/StatusBadge"
@@ -38,7 +40,7 @@ function Orders({grid}) {
       </Table>}
   </div>
 }
-createRoot(container).render(<PortalContainerContext.Provider value={portal}>
+createRoot(container).render(<PortalContainerContext.Provider value={portal}><NoticeProvider><AskHost/></NoticeProvider>
   <div className="overflow-auto bg-background text-foreground" style={{height:640}}>
     <Dispatch account="demo" source={source} search={search}>
       {(grid,tabs)=><div className="mx-4 mb-2 flex flex-col">{tabs}<Orders grid={grid}/></div>}

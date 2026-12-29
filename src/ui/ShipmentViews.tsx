@@ -41,7 +41,7 @@ export function ShipmentDrop({ carrier, busy, load, inputRef }: {
       onClick={e => (e.currentTarget.previousElementSibling as HTMLInputElement).click()}
       onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); load(e.dataTransfer.files, e.nativeEvent.isTrusted) }}>
-      {busy ? <Loader2 className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" /> : <FileSpreadsheet className="size-5 text-muted-foreground" />}
+      {busy ? <Loader2 className="size-5 motion-safe:animate-spin text-muted-foreground" /> : <FileSpreadsheet className="size-5 text-muted-foreground" />}
       <span className="font-semibold">{busy ? "엑셀을 읽고 있습니다" : carrier ? carriers[carrier].resultName : "CJ·로젠 양식으로 내려받은 주문 엑셀"}</span>
       {!busy && <span className="text-table font-normal text-muted-foreground">끌어 놓거나 눌러서 선택</span>}
     </Button>
@@ -77,7 +77,7 @@ export function ShipmentRounds({ rounds, busy, choose }: {
 }
 
 const icons = { warning: TriangleAlert, success: CircleCheck, loading: Loader2 }
-const iconTone = { warning: "text-warning-fg", success: "text-success-fg", loading: "animate-spin text-muted-foreground motion-reduce:animate-none" }
+const iconTone = { warning: "text-warning-fg", success: "text-success-fg", loading: "motion-safe:animate-spin text-muted-foreground" }
 
 /** 접수 대기, 결과, 문제 확인이 같은 자리와 모양을 쓴다. 동작 버튼은 늘 창 아래에 둔다. */
 export function ShipmentNotice({ tone, title, message, children }: {

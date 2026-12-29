@@ -6,6 +6,7 @@ import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { timeText } from "@/lib/date"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -32,7 +33,7 @@ import { ConfirmComplete, PinnedMark, PinButton, PinControl, type PinKind, MemoB
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
-const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+const date = timeText
 const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messages[0].by
 const initial = (name: string) => [...name.trim()][0] ?? "?"
 function Author({ name, at, edited }: { name: string; at?: number; edited?: boolean }) {
@@ -75,7 +76,7 @@ function ConnectionStatus() {
     async function check(slow:boolean) {
       const permission = await localNetworkPermission()
       if (!live) return
-      if (permission === "denied") setMessage("플레이오토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
+      if (permission === "denied") setMessage("플토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
       else if (permission === "prompt" && !slow) setMessage("브라우저에 로컬 네트워크 접근 요청이 뜨면 허용해 주세요.")
       else if (slow) setMessage("사내 메모 서버 응답을 기다리고 있습니다. 사내망 연결과 서버 실행 상태를 확인해 주세요.")
     }
@@ -128,8 +129,8 @@ function ConsultationReceipt({note,open}:{note:Note;open:()=>void}) {
   return <ListButton className="w-full gap-2 whitespace-normal bg-panel p-3 hover:bg-field-hover" onClick={open}>
     <Link2 className="size-4 shrink-0 text-muted-foreground"/>
     <span className="min-w-0 flex-1">
-      <strong className="block truncate">{note.name || note.phone} · 주문 메모로 접수됨</strong>
-      <span className="block truncate text-label text-muted-foreground">{link.number || link.uniq} · {new Date(link.at).toLocaleString("ko-KR")}</span>
+      <strong className="block truncate font-semibold">{note.name || note.phone} · 주문 메모로 접수됨</strong>
+      <span className="block truncate text-label text-muted-foreground">{link.number || link.uniq} · {date(link.at)}</span>
       <span className="block truncate text-table">{note.messages.at(-1)?.text}</span>
     </span>
     <ChevronRight className="size-4 shrink-0"/>
@@ -721,7 +722,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </div>}
           </section>
           {target && !note.completed && <section className="face-panel space-y-2 rounded-lg bg-background p-3">
-            <strong>{note.link ? "주문 메모 접수 완료" : "접수 결과 확인 필요"}</strong>
+            <strong className="font-semibold">{note.link ? "주문 메모 접수 완료" : "접수 결과 확인 필요"}</strong>
             {note.link && <p>접수된 메모는 주문 상세에서 관리하세요.</p>}
             <p>{target.number} · 관리번호 {target.uniq}</p><small>{feed.names[target.by] ?? target.by} · {date(target.at)}</small>
             {note.link && <Button className="w-full" variant="outline" size="sm" disabled={busy}
@@ -756,7 +757,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)
             .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} picked={chosen === o} className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", chosen !== o && "bg-panel")} onClick={() => choose(chosen ? undefined : o)}>
-              <strong>{String(o.shop_ord_no)} · {String(o.shop_id)}</strong>
+              <strong className="font-semibold">{String(o.shop_ord_no)} · {String(o.shop_id)}</strong>
               <p>{[o.shop_sale_name,o.shop_opt_name,o.sale_cnt+"개"].join(" ")}</p>
               <p>{String(o.order_name)} → {String(o.to_name)}</p>
               <small>{String(o.wdate)} · 관리번호 {String(o.uniq)}</small>

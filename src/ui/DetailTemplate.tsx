@@ -179,10 +179,10 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
         <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={() => discard(onClose)}><X /></Button>
       </header>
       {view.status !== "ready" ? <Middle>{view.status === "loading"
-        ? <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />불러오는 중입니다.</p>
+        ? <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />템플릿을 불러오는 중…</p>
         : <><p role="alert">{view.message || "템플릿을 불러오지 못했습니다."}</p><Button variant="outline" onClick={source.reload}><RefreshCw />다시 불러오기</Button></>}</Middle>
       : <div className="flex min-h-0 flex-1">
-        <nav aria-label="템플릿 고르기" className="flex w-60 shrink-0 flex-col border-r border-table-line">
+        <nav aria-label="템플릿 고르기" className="face-panel flex w-60 shrink-0 flex-col bg-background">
           <div className="p-3 pb-2"><Input type="search" className="w-full" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {!query.trim() && <li><Row name="없음" note="머리말·꼬리말을 쓰지 않음" current={use ? use.total > use.applied && `${use.total - use.applied}개` : view.chosen === null && "사용 중"} picked={picked === null} onClick={() => pick(null)} /></li>}

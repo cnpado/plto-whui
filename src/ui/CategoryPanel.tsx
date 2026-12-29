@@ -120,7 +120,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
       </header>
       {status === "loading" ? (
         <div className="flex flex-col gap-3 px-4 py-2" role="status" aria-label="분류를 불러오는 중">
-          {[120, 88, 144, 104, 128, 96].map((w) => <span key={w} className="block h-4 animate-pulse rounded bg-muted" style={{ width: w }} />)}
+          {[120, 88, 144, 104, 128, 96].map((w) => <span key={w} className="block h-4 motion-safe:animate-pulse rounded bg-muted" style={{ width: w }} />)}
         </div>
       ) : status === "failed" ? (
         <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-muted-foreground" role="alert">
@@ -201,7 +201,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                       </>
                     ) : <span className="w-1 shrink-0" />}
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                    {saving === row.key ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" role="status" aria-label="분류에 넣는 중" />
+                    {saving === row.key ? <Loader2 className="size-4 shrink-0 motion-safe:animate-spin text-muted-foreground" role="status" aria-label="분류에 넣는 중" />
                       : <span className={cn("font-normal tabular-nums", row.count ? "text-muted-foreground" : "text-subtle-foreground")}>{row.count?.toLocaleString()}</span>}
                   </div>
                 )

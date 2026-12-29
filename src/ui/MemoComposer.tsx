@@ -133,7 +133,7 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
         onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}
         onEscapeKeyDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()}>
         {!options.length && <EmptyMessage className="text-label leading-relaxed break-keep">
-          {staff.length ? "일치하는 직원이 없습니다." : "멘션할 직원이 없습니다. 다른 직원이 확장 프로그램으로 플레이오토에 접속하면 여기에 표시됩니다."}
+          {staff.length ? "일치하는 직원이 없습니다." : "멘션할 직원이 없습니다. 다른 직원이 확장 프로그램으로 플토에 접속하면 여기에 표시됩니다."}
         </EmptyMessage>}
         {options.map((id,i)=><ListButton key={id} ref={i===selected ? active : undefined}
           tabIndex={-1} role="option" aria-selected={i===selected} id={listId+"-"+i}

@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { timeText } from "@/lib/date"
+import { ask } from "@/lib/ask"
 import { Deployments, type Deployment } from "./Deployments"
 import { ImageStoreSettings, type ImageStore, type ImageStoreInput } from "./ImageStoreSettings"
 import { PhoneSettings } from "./PhoneSettings"
@@ -38,8 +40,9 @@ function matches(session:Session) {
   return current?.account === session.account && current.login === session.profile?.login
 }
 
+const CONFIRM: Record<string,string> = { grant:"관리자 지정", revoke:"권한 해제", disable:"접근 중지", enable:"접근 허용" }
 const labels = ["서버 상태","직원 및 권한","백업 및 복구","배포 현황","원래 화면 전환","전화 연동","이미지 저장소"]
-const time = (n:number) => new Date(n).toLocaleString("ko-KR")
+const time = timeText
 export function SystemSettings({session,close}:{session:Session;close:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [page, select] = useState(0)
@@ -48,7 +51,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   const [message, tell] = useState("")
   const [target, account] = useState("")
   const [id, name] = useState("")
-  const [confirm, ask] = useState<{op:string;target:string;text:string}>()
+  const [confirm, setConfirm] = useState<{op:string;target:string;text:string}>()
   const beeperKey=useRef<HTMLInputElement>(null)
   const locked = useRef(false)
   async function run(op="status", employee="", version?:string) {
@@ -56,7 +59,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     locked.current = true
     wait(true)
     tell("")
-    ask(undefined)
+    setConfirm(undefined)
     try {
       const login = data?.staff.find(u=>u.account===employee)?.login
       const savingKey=op==="beeperSave"
@@ -119,32 +122,32 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     onKeyDown={e=>e.stopPropagation()}
     className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
-    <div className="flex items-center gap-2 px-5 py-3">
+    <div className="flex items-center gap-2 py-3 pr-3 pl-5">
       <strong className="flex-1 text-title font-semibold">시스템 관리</strong>
-      {data && <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
-      <Button variant="ghost" size="icon-sm" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
+      {data && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
+      <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
     </div>
     {data && !data.rolesOnly && <ToggleGroup type="single" variant="line" aria-label="시스템 관리 화면" className="px-2" disabled={busy}
-      value={String(page)} onValueChange={v=>{if(v){select(Number(v));ask(undefined);tell("")}}}>
+      value={String(page)} onValueChange={v=>{if(v){select(Number(v));setConfirm(undefined);tell("")}}}>
       {labels.map((label,i)=><ToggleGroupItem key={label} value={String(i)}>{label}</ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="max-h-[65vh] min-h-56 space-y-4 overflow-auto p-5">
       {message && <p role="status" className="rounded-md bg-muted p-3">{message}</p>}
-      {!data ? busy ? <p role="status">관리 권한을 확인하고 있습니다…</p> :
+      {!data ? busy ? <p role="status">관리 권한을 확인하는 중…</p> :
         <Button onClick={()=>run()}>다시 연결</Button> : page===0 ? <>
-        <strong>공동 메모 서버 · {new URL(session.url).host}</strong>
+        <strong className="font-semibold">공동 메모 서버 · {new URL(session.url).host}</strong>
         {data.deployment?.beeper?.alert && <Button variant="outline" className="text-danger-fg" onClick={()=>select(3)}>문자 발송 장애 · 배포 현황 열기</Button>}
         {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>select(5)}>
           전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
         </Button>}
-        <dl className="grid grid-cols-2 gap-3 rounded-lg bg-panel p-4 tabular-nums [&_dt]:text-muted-foreground">
+        <dl className="grid grid-cols-2 gap-3 face-panel rounded-lg bg-background p-4 tabular-nums [&_dt]:text-muted-foreground">
           <dt>실행 버전</dt><dd>{data.version}</dd>
           <dt>가동 시간</dt><dd>{Math.floor(data.uptime/3600)}시간 {Math.floor(data.uptime/60)%60}분</dd>
           <dt>사용 가능 계정</dt><dd>{data.staff.filter(u=>!u.disabled).length}명</dd>
           <dt>주문 접수 확인 필요</dt><dd>{data.pending}건</dd>
         </dl>
       </> : page===1 ? <>
-        {data.rolesOnly && <strong>직원 및 권한</strong>}
+        {data.rolesOnly && <strong className="font-semibold">직원 및 권한</strong>}
         <p className="text-muted-foreground">{data.local
           ? "서버 PC에서 관리자를 지정하면 해당 계정은 사내 어느 PC에서든 시스템을 관리할 수 있습니다."
           : "관리자 지정과 해제는 메모 서버 PC에서 할 수 있습니다."}</p>
@@ -156,26 +159,26 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         <div className="divide-y divide-table-line">{data.staff.map(u=><div className="space-y-2 py-3" key={u.account}>
           <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-44 flex-1">
-            <strong className="block break-all">@{u.id} · {u.login ?? u.account}{u.account===session.account && " (나)"}</strong>
+            <strong className="block font-semibold break-all">@{u.id} · {u.login ?? u.account}{u.account===session.account && " (나)"}</strong>
             <span className="text-label text-muted-foreground">{u.name} · 최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
           </div>
-          {u.admin && <strong className="text-primary">관리자</strong>}
+          {u.admin && <strong className="font-semibold text-primary">관리자</strong>}
           {u.legacy && <span>기존 키 사용</span>}
           {data.local && <>
             {!u.admin && <Button size="sm" variant="outline" disabled={busy || u.disabled || !u.login}
-              onClick={()=>{account("");ask({op:"grant",target:u.account,text:(u.login+" 계정에 직원 관리, 백업, 서버 업데이트 권한을 줄까요?"+(u.legacy?" 기존 키는 만료됩니다.":""))})}}>관리자 지정</Button>}
+              onClick={()=>{account("");setConfirm({op:"grant",target:u.account,text:(u.login+" 계정에 직원 관리, 백업, 서버 업데이트 권한을 줄까요?"+(u.legacy?" 기존 키는 만료됩니다.":""))})}}>관리자 지정</Button>}
             {(u.admin || u.legacy) && <Button size="sm" variant="outline" disabled={busy}
-              onClick={()=>{account("");ask({op:"revoke",target:u.account,text:(u.login || u.account)+" 계정의 관리자 권한을 해제할까요?"})}}>권한 해제</Button>}
+              onClick={()=>{account("");setConfirm({op:"revoke",target:u.account,text:(u.login || u.account)+" 계정의 관리자 권한을 해제할까요?"})}}>권한 해제</Button>}
           </>}
           {!data.rolesOnly && !u.admin && !u.protected && <>
-            <Button size="sm" variant="outline" disabled={busy || !u.login} onClick={()=>{account(u.account);name(u.id);ask(undefined)}}>표시 이름</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={()=>ask({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
+            <Button size="sm" variant="outline" disabled={busy || !u.login} onClick={()=>{account(u.account);name(u.id);setConfirm(undefined)}}>표시 이름</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={()=>setConfirm({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
           </>}
           </div>
           {confirm?.target===u.account && <div className="face-panel flex items-center gap-2 rounded-lg bg-background p-3">
             <span className="flex-1">{confirm.text}</span>
-            <Button variant="outline" onClick={()=>ask(undefined)}>취소</Button>
-            <Button key={confirm.op} {...confirmFocus} disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>확인</Button>
+            <Button variant="outline" onClick={()=>setConfirm(undefined)}>취소</Button>
+            <Button key={confirm.op} {...confirmFocus} disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>{CONFIRM[confirm.op]}</Button>
           </div>}
         </div>)}</div>
       </> : page===2 ? <>
@@ -199,8 +202,9 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
         {data.update && <div className="flex gap-2">
           <Button variant="outline" disabled={busy} onClick={()=>run("check")}>새 버전 확인</Button>
-          {data.update.available && <Button disabled={busy} onClick={()=>{
-            if(window.confirm("메모 서버를 백업하고 재시작합니다. 업데이트를 적용할까요?")) void run("apply","",data.update!.available!)
+          {data.update.available && <Button disabled={busy} onClick={async()=>{
+            const version=data.update!.available!
+            if(await ask({title:`메모 서버에 ${version} 버전을 적용할까요?`,body:"백업한 뒤 서버를 재시작합니다. 재시작하는 동안 모든 직원이 메모를 쓸 수 없습니다.",action:"백업하고 적용"})) void run("apply","",version)
           }}>{data.update.available} 적용</Button>}
         </div>}
       </>}
@@ -209,7 +213,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
 }
 
 const REASON_LABEL: Record<string,string> = { missing:"기능 없음", hard:"찾기 어려움", error:"오류", habit:"원래 화면이 편함", skip:"건너뜀" }
-const KIND_LABEL: Record<string,string> = { shell:"전체 화면", table:"표", edit:"ERP 수정 모드" }
+const KIND_LABEL: Record<string,string> = { shell:"전체 화면", table:"표", edit:"플토 수정 모드" }
 const seconds = (ms?:number) => ms === undefined ? "" : ms < 60000 ? Math.round(ms/1000)+"초" : Math.round(ms/60000)+"분"
 
 /** 최근 30일 원래 화면 전환: 화면별 횟수와 이유, 그리고 최근 기록(직전 동작 포함). */
@@ -226,14 +230,14 @@ function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}
     row.reasons[reason] = (row.reasons[reason] ?? 0) + 1
     byScreen.set(key,row)
   }
-  const label = (r:string) => r === "edit" ? "ERP 수정 모드" : REASON_LABEL[r] ?? r
+  const label = (r:string) => r === "edit" ? "플토 수정 모드" : REASON_LABEL[r] ?? r
   return <>
     <p className="text-muted-foreground">최근 30일 · 이유는 같은 화면에서 하루 한 번만 묻습니다. 직원은 별칭으로만 구분합니다.</p>
     <div className="divide-y divide-table-line">{[...byScreen.values()].sort((a,b)=>b.count-a.count).map(r=><div key={r.title} className="py-2">
-      <strong className="block">{r.title} · {r.count}회 · {r.people.size}명</strong>
+      <strong className="block font-semibold">{r.title} · {r.count}회 · {r.people.size}명</strong>
       <span className="text-label text-muted-foreground">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
     </div>)}</div>
-    <strong className="block pt-2">최근 기록</strong>
+    <strong className="block pt-2 font-semibold">최근 기록</strong>
     <div className="divide-y divide-table-line">{events.slice(0,30).map((e,i)=><div key={e.at+":"+i} className="py-2">
       <span className="block">{time(e.at)} · {e.title || e.screen} · {e.kind === "return"
         ? (KIND_LABEL[e.from ?? ""] ?? "")+" 새 화면으로 돌아옴 · 원래 화면에서 "+seconds(e.backMs)

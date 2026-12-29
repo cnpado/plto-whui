@@ -37,7 +37,7 @@ export async function saveDrafts(store: EditStore, deps: SaveDeps): Promise<Save
   try {
     await deps.reload()
   } catch (e) {
-    throw new Error(`저장 전에 ERP 목록을 다시 불러오지 못해 저장하지 않았습니다. (${msg(e)})`)
+    throw new Error(`저장 전에 플토 목록을 다시 불러오지 못해 저장하지 않았습니다. (${msg(e)})`)
   }
   const before = deps.current()
   const errors = store.errors(before)
@@ -66,7 +66,7 @@ export async function saveDrafts(store: EditStore, deps: SaveDeps): Promise<Save
         uniq: d.uniq,
         title: d.title,
         status: "unverified",
-        reason: `ERP는 저장했다고 했지만 다시 불러오지 못해 반영 여부를 확인하지 못했습니다. (${why}) 목록에서 확인한 뒤 되돌리거나 다시 저장해 주세요.`,
+        reason: `플토는 저장했다고 했지만 다시 불러오지 못해 반영 여부를 확인하지 못했습니다. (${why}) 목록에서 확인한 뒤 되돌리거나 다시 저장해 주세요.`,
       }))
   store.settle(sent, outcomes, fresh ?? new Map())
   return { kind: "done", outcomes: [...outcomes, ...held] }

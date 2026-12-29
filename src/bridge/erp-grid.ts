@@ -1028,7 +1028,7 @@ export class ErpGrid {
           const done = (status: string, response: Any) => {
             window.clearTimeout(timer)
             if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
-            else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
+            else reject(new Error("플토에서 저장 성공을 확인하지 못했습니다."))
           }
           if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
           else this.service("onlineProductModel").editBatch(payload, done)
@@ -1135,11 +1135,11 @@ export class ErpGrid {
     if (!info?.user?.sol_no || !info.user.user_m_no || info.permission?.order?.use_yn !== true ||
         info.permission.order.roles?.editColumn !== true) return "주문 정보 수정 권한을 확인해 주세요."
     const fn = this.service("shipmentModel")?.updateOrder
-    if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
+    if (typeof fn !== "function") return "플토 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
     const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "ship_msg", "to_name", "to_htel", "to_tel", "to_zipcd", "to_addr1", "to_addr2"]
     const miss = need.filter((k) => !src.includes(k))
-    if (miss.length) return `ERP 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
+    if (miss.length) return `플토 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
     return null
   }
 
@@ -1154,7 +1154,7 @@ export class ErpGrid {
   saveOrderEdits(editedList: Record<string, unknown>[]): Promise<void> {
     const why = this.orderEditUnsupported()
     if (why) return Promise.reject(new Error(why))
-    if (this.isEditMode()) return Promise.reject(new Error("ERP 「주문 정보 수정」 중에는 저장하지 않습니다."))
+    if (this.isEditMode()) return Promise.reject(new Error("플토 「주문 정보 수정」 중에는 저장하지 않습니다."))
     const solution = this.service("userInfo")?.user?.sol_no
     const rows = this.editRows()
     if (!this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") || this.grid.appScope.gridDataLoading ||
@@ -1192,7 +1192,7 @@ export class ErpGrid {
    */
   reloadAndWait(timeoutMs = 20000): Promise<void> {
     const methods = this.grid.appScope.$parent?.grid?.methods
-    if (typeof methods?.reloadData !== "function") return Promise.reject(new Error("ERP 목록 다시 불러오기 함수를 찾지 못했습니다."))
+    if (typeof methods?.reloadData !== "function") return Promise.reject(new Error("플토 목록 다시 불러오기 함수를 찾지 못했습니다."))
     const before = this.grid.options.data
     const loading = () => !!this.grid.appScope.gridDataLoading
     return new Promise((resolve, reject) => {
@@ -1247,7 +1247,7 @@ export class ErpGrid {
   async addMemo(uniq: unknown, text: string, code: MemoCode = "uniq"): Promise<void> {
     const target = memoTarget(uniq, code)
     const model = this.service("memoModel")
-    if (typeof model?.add !== "function") throw new Error("ERP 메모 함수(memoModel.add)를 찾지 못했습니다.")
+    if (typeof model?.add !== "function") throw new Error("플토 메모 함수(memoModel.add)를 찾지 못했습니다.")
     const content = memoContent(text)
     let res: Any
     try {

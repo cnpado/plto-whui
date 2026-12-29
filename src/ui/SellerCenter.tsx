@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { notify } from "@/lib/ask"
 import { ChevronDown, ExternalLink, Star, Store } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -105,6 +106,6 @@ export function SellerLink({ item }: { item: Seller }) {
     onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onClick={e => {
       e.stopPropagation()
-      if (!openSeller(item)) window.alert("계정을 확인할 수 없습니다. 상단 판매자센터에서 계정을 선택해 주세요.")
+      if (!openSeller(item)) notify("판매자센터 계정을 찾지 못했습니다", "위쪽 ‘판매자센터’에서 계정을 고르세요.")
     }}><ExternalLink /></Button>
 }

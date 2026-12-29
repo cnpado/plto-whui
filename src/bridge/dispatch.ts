@@ -3,6 +3,7 @@ import { dispatchOrders } from "./shipment-orders"
 export { dispatchOrders }
 import { ErpGrid, type ErpRow, type ErpSnapshot, type ErpMenuEntry } from "./erp-grid"
 import { bundleMates } from "./bundle-products"
+import { notify } from "@/lib/ask"
 import { isDispatchOrder, stages } from "@/lib/dispatch-job"
 
 // 원본 표의 열·정렬·검색·서식을 그대로 쓰고 템플릿 결과의 페이지와 선택은 별도로 관리한다.
@@ -186,7 +187,7 @@ export class DispatchGrid extends ErpGrid {
         selectNative()
         if (matches()) return action(event)
       }
-      window.alert("주문 선택이 달라졌습니다. 다시 선택하세요.")
+      notify("주문 선택이 달라졌습니다","다시 선택하세요.")
     }
     function guard(entry:ErpMenuEntry):ErpMenuEntry {
       if (entry.kind==="sub") return {...entry,children:entry.children.map(guard)}

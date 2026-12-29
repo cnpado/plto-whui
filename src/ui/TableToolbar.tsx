@@ -146,7 +146,7 @@ export function TableToolbar({
             합포장 <span><b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-foreground" : "text-muted-foreground")}>{formatCount(tb.bundle.selected)}</b>건</span>
           </span>
         )}
-        {snap.loading && <Loader2 className="ml-1 size-4 animate-spin" aria-label="불러오는 중" />}
+        {snap.loading && <Loader2 className="ml-1 size-4 motion-safe:animate-spin" aria-label="불러오는 중" />}
       </p>
       {filters}
       {dispatch && <DispatchToolbarActions.Consumer>{actions => actions}</DispatchToolbarActions.Consumer>}
@@ -158,7 +158,7 @@ export function TableToolbar({
         {stageTools.map((t) => (
           <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
             {t.label}
-            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
+            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning-fill px-2 text-caption font-medium text-warning-fg tabular-nums">{t.badge}</span>}
           </Button>
         ))}
         {model.file.some(item => item.label === "통합 엑셀 다운") &&
@@ -168,7 +168,7 @@ export function TableToolbar({
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
         {!dispatch && model.noun === "상품" && <ProductSendButton model={model} count={count} />}
         {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} />}
-        {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
+        {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="플토 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}
         <TableSettingsButton layoutSettings={layoutSettings} columnSetting={model.columnSetting} sortTools={model.view} />

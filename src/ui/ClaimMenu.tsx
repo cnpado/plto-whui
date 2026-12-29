@@ -61,7 +61,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
         {claims ? "최근 상태를 확인하지 못해 이전 목록을 보여 줍니다." : "클레임을 조회하지 못했습니다. 잠시 뒤 다시 확인합니다."}
       </p>}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3">
-        {!claims && !failed && <EmptyMessage>클레임을 확인하는 중입니다.</EmptyMessage>}
+        {!claims && !failed && <EmptyMessage>클레임을 불러오는 중…</EmptyMessage>}
         {claims && !count && !rechecks?.length && <EmptyMessage>처리할 클레임이 없습니다.</EmptyMessage>}
         {!!rechecks?.length && <section aria-label="주문재확인 처리">
           <p className="flex items-baseline gap-2 px-2 py-1 text-label font-medium">주문재확인 <span className="text-muted-foreground tabular-nums">{rechecks.length}</span>

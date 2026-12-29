@@ -153,7 +153,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
       ))}
     </div>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
-    {filter.note && <p className="bg-panel px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
+    {filter.note && <p className="face-panel bg-background px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
     </div>
   )
 }

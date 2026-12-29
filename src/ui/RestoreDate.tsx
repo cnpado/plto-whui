@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { FieldTrigger } from "@/components/ui/field-trigger"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { dayText, tomorrow } from "@/lib/price-run"
+import { tomorrow } from "@/lib/price-run"
+import { dayText } from "@/lib/date"
 
 export function RestoreDate({ due, label, field, clear, disabled, onChange }: {
   due: number | null
