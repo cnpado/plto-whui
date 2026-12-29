@@ -16,6 +16,8 @@ export type DetailBody = {
   width: number
   subscribe(listener: () => void): () => void
   view(): BodyView
+  /** 저장될 본문 HTML */
+  html(): string
   /** 커서 자리에 순서대로 넣는다. */
   insert(images: Source[]): void
   replace(id: string, image: Source): void

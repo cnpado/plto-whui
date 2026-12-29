@@ -12,34 +12,42 @@ import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { fileName, type BodyImage, type DetailBody } from "@/lib/detail-body"
 import { IMAGE_TYPES, imageTag } from "@/lib/detail-image"
+import type { DetailTemplate, TemplateSource } from "@/lib/detail-template"
 import { drawerImages, visibleImages, type LibraryContext, type LibraryImage, type LibrarySource } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
+import { TemplatePanel, TemplateSlot } from "./DetailTemplate"
 import { PanelTabs } from "./PanelHeader"
 
-type Tab = "insert" | "body"
+type Tab = "insert" | "body" | "template"
+const noChange = () => () => {}
 
-export function ImageDrawer({ source, upload, body, context, onLibrary }: {
+export function ImageDrawer({ source, upload, body, context, template = null, onLibrary, onPreview }: {
   source: LibrarySource
   /** 편집기 위의 줄과 같은 올리기. 저장소가 연결되지 않으면 null */
   upload: ImageUpload | null
   body: DetailBody
   context: LibraryContext
+  /** 상품의 머리말·꼬리말 템플릿. 마스터 상품처럼 쓰지 않는 자리에서는 null */
+  template?: TemplateSource | null
   /** 이미지 보관함 전체를 연다. */
   onLibrary: () => void
+  /** 머리말·본문·꼬리말을 이어서 크게 본다. */
+  onPreview?: (template: DetailTemplate) => void
 }) {
   const library = useSyncExternalStore(source.subscribe, source.view)
   const { mode, images, undo } = useSyncExternalStore(body.subscribe, body.view)
+  const templates = useSyncExternalStore(template?.subscribe ?? noChange, () => template?.view() ?? null)
   const [tab, setTab] = useState<Tab>("insert")
   /** 바꿀 본문 이미지. 있으면 다음에 누른 이미지가 이 자리에 들어간다. */
   const [swap, setSwap] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null)
+  const [message, setMessage] = useState<{ text: string; failed?: boolean; undo?: () => void } | null>(null)
   const names = useMemo(() => new Map(library.images.map((i) => [i.url, i.name])), [library.images])
   const nameOf = (image: BodyImage) => names.get(image.url) ?? fileName(image.url)
   const target = images.find((i) => i.id === swap)
 
-  const run = (text: string, act: () => void) => {
-    try { act(); setMessage({ text }) } catch (err) {
+  const run = (text: string, act: () => void, back?: () => void) => {
+    try { act(); setMessage({ text, undo: back }) } catch (err) {
       setMessage({ text: err instanceof Error && err.message ? err.message : "본문을 바꾸지 못했습니다. 다시 시도해 주세요.", failed: true })
     }
   }
@@ -51,28 +59,41 @@ export function ImageDrawer({ source, upload, body, context, onLibrary }: {
       setTab("body")
     } else run(picked.length > 1 ? `${name} · ${picked.length}장 넣음` : `${name} · 넣음`, () => body.insert(picked))
   }
+  const choose = (next: DetailTemplate | null) => {
+    const { chosen, saved } = templates!
+    // 플토는 저장된 템플릿을 해제한 상품만 상태를 바꾼다.
+    const text = next ? `${next.name} · 상품을 저장하면 적용됩니다.`
+      : saved !== null ? "해제했습니다. 저장하면 판매중 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다." : "해제했습니다."
+    run(text, () => template!.choose(next?.no ?? null), () => run("되돌렸습니다.", () => template!.choose(chosen)))
+  }
+  const back = message?.undo ?? (undo ? () => run("되돌렸습니다.", body.undo) : null)
   const go = (next: Tab) => { setTab(next); setSwap(null) }
 
   return (
     <aside aria-label="상세설명 이미지" className="face-panel flex h-full w-64 flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
         <PanelTabs title="상세설명 이미지" variant="underline" value={tab} onChange={go}
-          tabs={[{ id: "insert", label: "넣기" }, { id: "body", label: mode === "source" ? "본문" : `본문 ${images.length}` }]} />
+          tabs={[{ id: "insert", label: "넣기" }, { id: "body", label: mode === "source" ? "본문" : `본문 ${images.length}` }, ...templates ? [{ id: "template" as const, label: "템플릿" }] : []]} />
       </div>
-      {tab === "insert"
-        ? <Insert source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
+      {tab === "template" && templates ? <TemplatePanel source={template!} view={templates} locked={mode === "readonly"} onChoose={choose}
+          onPreview={(t) => onPreview?.(t)} onEdit={template!.edit} />
+        : tab === "insert" ? <Insert source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
             swap={target && <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
               <img src={target.url} alt="" className="size-10 shrink-0 rounded-sm object-cover object-top" />
               <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block text-label text-muted-foreground">바꿀 이미지를 누르세요.</span></p>
               <Button variant="outline" size="xs" onClick={() => go("body")}>취소</Button>
             </div>} />
-        : <Body images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
+        : <>
+          {templates && <TemplateSlot slot="header" view={templates} onOpen={() => go("template")} />}
+          <Body images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
             onMove={(from, to) => run(`${nameOf(images[from])} · ${to + 1}번째로 옮김`, () => body.move(from, to))}
             onSwap={(id) => { setMessage(null); setSwap(id); setTab("insert") }}
-            onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} />}
+            onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} />
+          {templates && <TemplateSlot slot="footer" view={templates} onOpen={() => go("template")} />}
+        </>}
       {message && <div className="flex shrink-0 items-center gap-2 border-t border-table-line px-3 py-2">
         <p role={message.failed ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", message.failed ? "text-destructive" : "text-muted-foreground")}>{message.text}</p>
-        {undo && !message.failed && <Button variant="outline" size="xs" onClick={() => run("되돌렸습니다.", body.undo)}><Undo2 />되돌리기</Button>}
+        {back && !message.failed && <Button variant="outline" size="xs" onClick={back}><Undo2 />되돌리기</Button>}
       </div>}
       <footer className="flex shrink-0 gap-2 border-t border-table-line p-3">
         {upload && <Upload upload={upload} disabled={mode === "readonly"} />}

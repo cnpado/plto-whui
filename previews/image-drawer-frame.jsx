@@ -8,6 +8,7 @@ import {createImageUpload} from "@/lib/image-upload"
 import {imageTag,onlyImages} from "@/lib/detail-image"
 import {moveBodyImage,removeBodyImage} from "@/lib/detail-body"
 import {DetailImageDesk} from "@/ui/DetailImageDesk"
+import {createTemplates} from "./detail-template-fixture.js"
 import {createLibrary,draw,file,samples,wait} from "./image-library-fixture.js"
 
 const scenario=location.hash.slice(1)
@@ -32,7 +33,7 @@ document.head.append(style)
 const box=document.createElement("div")
 box.className="demo-detail"
 box.innerHTML='<div data-bar></div><div class="demo-editor"><div class="demo-tools">플토 편집기 도구 줄 · 시안에서는 동작하지 않습니다</div></div><div data-drawer></div>'
-const locked=scenario==="readonly",html=scenario==="source"
+const locked=["readonly","templatereadonly"].includes(scenario),html=scenario==="source"
 const tag=name=>{const i=all.find(i=>i.name===name);return imageTag(i.url,i.width)}
 const start=scenario==="blank"?"<p>조용한 사무실에서도 편하게 쓰는 무선 마우스입니다.</p>":[
   `<p>${tag("예시브랜드 브랜드 소개")}</p>`,"<p>조용한 사무실에서도 편하게 쓰는 무선 마우스입니다. 딸깍 소리를 줄이고 손에 맞는 곡선으로 만들었습니다.</p>",
@@ -71,7 +72,7 @@ const insertHtml=code=>change(()=>{
   setTimeout(()=>reveal(first),50)
 })
 const body={
-  width:860,subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},view:()=>view,
+  width:860,subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},view:()=>view,html:()=>html?root.value:root.innerHTML,
   insert:list=>insertHtml(list.map(i=>imageTag(i.url,Math.min(i.width,860))).join("")),
   replace:(id,i)=>change(()=>{const old=byId(id),at=document.createElement("div");at.innerHTML=imageTag(i.url,Math.min(i.width,860));const el=at.firstChild;ids.set(el,id);old.replaceWith(el);setTimeout(()=>reveal(el),50)}),
   move:(from,to)=>{const list=imgs();change(()=>moveBodyImage(list,from,to));setTimeout(()=>reveal(list[from]),50)},
@@ -110,11 +111,19 @@ const part=host=>{
 const bar=part(box.querySelector("[data-bar]")),drawer=part(box.querySelector("[data-drawer]"))
 drawer.container.style.height="100%"
 
+// 머리말·꼬리말은 아직 실제 창에 연결하지 않은 시안이다.
+const template=scenario==="master"?null:createTemplates(scenario,all,()=>{
+  const cover=document.createElement("div")
+  cover.style.cssText="position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:rgba(24,24,27,.4)"
+  cover.innerHTML='<div style="padding:20px;border-radius:12px;background:#fff;font-size:14px;line-height:24px">여기에서 플토의 템플릿 편집 창이 열립니다.<br>누르면 닫힙니다.</div>'
+  cover.onclick=()=>cover.remove()
+  modal.append(cover)
+})
 function App() {
   const [open,setOpen]=useState(scenario!=="closed")
   useSyncExternalStore(body.subscribe,body.view)
   box.toggleAttribute("data-open",open)
-  return <DetailImageDesk upload={upload} shelve={shelve} source={source} body={body} context={context} open={open} onOpen={setOpen} drawer={drawer.container}/>
+  return <DetailImageDesk upload={upload} shelve={shelve} source={source} body={body} context={context} template={template} open={open} onOpen={setOpen} drawer={drawer.container}/>
 }
 createRoot(bar.container).render(<PortalContainerContext.Provider value={bar.portal}><App/></PortalContainerContext.Provider>)
 
@@ -125,10 +134,13 @@ void (async()=>{
   await press("상세설명",modal.querySelector("[data-whui-product-nav]").shadowRoot)
   await wait(100)
   const steps={inserted:["원산지 대한민국"],set:["기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
+    headeronly:["본문"],notemplate:["본문"],deleted:["템플릿"],template:["템플릿"],templatelist:["템플릿"],templateloading:["템플릿"],templateerror:["템플릿"],templatesearch:["템플릿"],templatereadonly:["템플릿"],
+    templatepick:["템플릿","신정 휴무 안내"],templatechanged:["템플릿","신정 휴무 안내","바꾸기","본문"],templatereleased:["템플릿","해제"],preview:["템플릿","본문과 이어서 보기"],master:["본문"],
     removed:["본문","이름 없는 이미지 빼기"],swap:["본문","배송 안내 바꾸기"]}[scenario]??[]
 
   for(const step of steps){await press(step);await wait(80)}
   if(scenario==="moved"){await press("본문");await wait(80);const b=[...drawer.shadow.querySelectorAll("li button")].find(b=>b.getAttribute("aria-label")?.startsWith("6번째"));b.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}))}
+  if(scenario==="templatesearch") type("배송")
   if(scenario==="search") type("예시브랜드 인증")
   if(scenario==="uploading") void upload.add(["새 상세_01.jpg","새 상세_02.jpg","새 상세_03.jpg"].map(file))
   if(scenario==="uploaded") void upload.add(["새 상세_01.jpg","너무 큰 이미지.jpg"].map(file))

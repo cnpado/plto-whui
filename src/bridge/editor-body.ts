@@ -121,6 +121,7 @@ export function editorBody(editor: Any, width: number, edited: () => void): Edit
     width,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
     view: () => view,
+    html: () => editor.getData(),
     insertHtml,
     touch() { touched = true },
     insert: images => insertHtml(images.map(tag).join("")),
