@@ -248,6 +248,9 @@ export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: Reg
       if(text && /^[+() 0-9-]+$/.test(text)) return <PhoneLink value={text}>{highlight(text,match)}</PhoneLink>
     }
   }
+  // 입/출고 내역은 대부분이 0이라, 움직인 수량이 눈에 띄게 0을 흐리게 둔다.
+  if (/^(in|out|notsale_type)_cnt$/.test(col.key) && String(row.entity[col.key]) === "0")
+    return <span className="text-subtle-foreground">0</span>
   if (col.key === "ord_status" && !tpl && row.entity.ord_status)
     return <OrderStatus status={String(row.entity.ord_status)}/>
   if (!grid.isOrderList && /^(state_name|stock_status|set_status)$/.test(col.key)) {

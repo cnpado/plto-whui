@@ -590,7 +590,9 @@ export class ErpGrid {
         const def = c.colDef ?? {}
         const cls = typeof def.cellClass === "string" ? def.cellClass : ""
         // 사용자가 폭을 바꾼 열은 width가 숫자다. '*' 같은 비율 폭이면 ui-grid가 계산한 drawnWidth를 쓴다.
-        const width = (typeof c.width === "number" ? c.width : Number(c.drawnWidth)) || Number(def.width) || 120
+        let width = (typeof c.width === "number" ? c.width : Number(c.drawnWidth)) || Number(def.width) || 120
+        // 입/출고 내역의 등록일은 플토 기본 폭(135)에서 시각이 잘린다. 사용자가 바꾼 폭은 그대로 둔다.
+        if (def.name === "wdate" && width === 135) width = 152
         const pinned = c.renderContainer === "left"
         return {
           nativeHidden: c.visible === false,

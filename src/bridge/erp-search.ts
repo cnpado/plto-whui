@@ -153,6 +153,9 @@ const narrowedLists = new WeakSet<object>()
 const initializedPeriods = new WeakSet<object>()
 
 /** 원장(상품·재고·템플릿) 목록은 언제 등록했든 다 보여야 하므로 전체 기간으로 연다. 내역 목록은 1주. */
+/** 상태 버튼에 「전체」가 없는 화면. 값은 플토의 countSearch에 주면 조건이 풀리는 이름. */
+const RESET_STATE: Record<string, string> = { "main.stock_inventory_list": "all", "main.prod_set_list": "total" }
+
 const ALL_PERIOD_STATES = new Set([
   "main.online_product_list",
   "main.prod_product_list",
@@ -802,8 +805,25 @@ export class ErpSearch {
       })
   }
 
+  private allState?: HTMLButtonElement
+
+  /** 플토에 없는 「전체」를 상태 줄 맨 앞에 만든다. */
+  private withReset(states: StateTab[]): StateTab[] {
+    const reset = RESET_STATE[this.view.getAttribute("ui-view") ?? ""]
+    if (!reset || !states.length || states.some((s) => s.label.startsWith("전체"))) return states
+    if (!this.allState) {
+      this.allState = document.createElement("button")
+      this.allState.onclick = () => {
+        const grid = this.view.querySelector("[ui-grid]")
+        const scope = grid && (window as Any).angular?.element(grid).controller("uiGrid")?.grid?.appScope
+        if (typeof scope?.countSearch === "function") this.apply(() => scope.countSearch(reset))
+      }
+    }
+    return [{ label: "전체", count: "", active: !states.some((s) => s.active), el: this.allState }, ...states]
+  }
+
   private readStates(): StateTab[] {
-    return Array.from(this.view.querySelectorAll<HTMLElement>(STATE_SEL))
+    return this.withReset(Array.from(this.view.querySelectorAll<HTMLElement>(STATE_SEL))
       .filter((el) => shown(el) && !el.closest("left-content, .ui-grid, .modal"))
       .map((el) => {
         // .pui-order-desc: 이름 .mb-5 · 수 .pui-order-data / 전체 주문 조회: 이름 span · 수 나머지 글자 / 클레임: 이름 span · 수 p
@@ -812,7 +832,7 @@ export class ErpSearch {
         // 이름 칸에 수까지 들어 있는 화면(「전체 50」)은 끝의 수를 떼어 건수로 둔다.
         const m = !count ? label.match(/^(.*?)\s+([\d,]+)$/) : null
         return { label: m ? m[1] : label, count: m ? m[2] : count, active: el.classList.contains("active"), el }
-      })
+      }))
   }
 
   private readTabs(): StateTab[] {
