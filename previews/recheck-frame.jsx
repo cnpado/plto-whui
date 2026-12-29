@@ -59,7 +59,7 @@ function One(){
 }
 // 알림에서 맡고, 창을 닫고, 이어서 확인하는 전체 흐름
 function Flow(){
-  const [items,set]=useState([speaker,back]),[open,setOpen]=useState(null),[message,show]=useState("알림에서 「내가 확인하기」를 눌러 보세요.")
+  const [items,set]=useState([speaker,back]),[open,setOpen]=useState(null),[message,show]=useState("알림에서 「처리하기」를 눌러 보세요.")
   const finish=text=>{
     if(text!=="창을 닫았습니다.") set(list=>list.filter(i=>i.id!==open.id))
     if(text!=="창을 닫았습니다."||items.some(i=>i.id===open.id)) show(text)

@@ -12,7 +12,7 @@ import { Notice } from "@/components/ui/notice"
 import { RadioItem } from "@/components/ui/radio-item"
 import { SimpleSelect } from "@/components/ui/select"
 import { daysLabel } from "@/lib/claims"
-import { isRepeat, LATER_REASONS, mine, RELEASE_MINUTES, returned, SHOP_STATUS, unowned, type Recheck } from "@/lib/recheck"
+import { isRepeat, LATER_REASONS, mine, returned, SHOP_STATUS, unowned, type Recheck } from "@/lib/recheck"
 import { confirmFocus } from "./confirm-focus"
 import { CopyButton } from "./CopyButton"
 import { DialogFrame } from "./DialogFrame"
@@ -31,10 +31,9 @@ export function RecheckNotice({ items, released, busy, onTake }: {
   const [first, ...rest] = unowned(items)
   if (!first) return null
   return <Notice icon={TriangleAlert} tone="warning" title={released ? "담당이 풀린 주문재확인" : `주문재확인 ${rest.length + 1}건`}
-    actions={<Button disabled={busy} onClick={() => onTake(first)}>{busy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}내가 확인하기</Button>}>
+    actions={<Button disabled={busy} onClick={() => onTake(first)}>{busy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}처리하기</Button>}>
     <Product item={first} />
-    {rest.length > 0 && <span className="block">이 주문부터 하나씩 맡습니다. 남은 {rest.length}건은 계속 알립니다.</span>}
-    {released && <span className="block">{RELEASE_MINUTES}분 동안 진행되지 않아 다시 알립니다.</span>}
+    <span className="mt-2 block text-foreground">쇼핑몰에서 직접 주문 상태를 확인해 주세요.</span>
   </Notice>
 }
 
