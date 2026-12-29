@@ -210,7 +210,7 @@ export function Memos({ log, setLog, grid, row, code = "uniq", close }: MemoProp
 
 function ActivityTabs({ log, setLog, label, count }: Pick<MemoProps, "log" | "setLog"> & { label: string; count?: number }) {
   return <div className="flex h-full w-28 shrink-0">
-    <PanelTabs<"memo" | "log"> title={label} variant="underline"
+    <PanelTabs<"memo" | "log"> title={label}
       tabs={[{ id: "memo", label: count == null ? "메모" : "메모 " + count }, { id: "log", label: "로그" }]}
       value={log ? "log" : "memo"} onChange={tab => setLog?.(tab === "log")} />
   </div>

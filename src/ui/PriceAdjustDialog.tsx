@@ -13,6 +13,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { SimpleSelect } from "@/components/ui/select"
+import { FilterChip } from "@/components/ui/filter-chip"
+import { RadioItem } from "@/components/ui/radio-item"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection } from "@/bridge/price-products"
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
@@ -254,16 +256,16 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   const loading = finding ? searching === "new" : presetState === "loading"
   const empty = !anyShop && shopList.length ? "가격을 고칠 쇼핑몰을 고르세요."
     : hidden ? "고른 쇼핑몰에 있는 상품이 없습니다. 왼쪽에서 다른 쇼핑몰을 켜 보세요."
-    : finding ? "조건에 맞는 쇼핑몰 상품이 없습니다." : "아직 고른 상품이 없습니다. ‘상품 찾기’에서 고르세요."
+    : finding ? "조건에 맞는 쇼핑몰 상품이 없습니다." : "아직 고른 상품이 없습니다. ‘전체 상품’에서 고르세요."
 
   return <DialogFrame label="가격 일괄 조정" onClose={saving || running ? undefined : onClose} className="w-[1200px]">
     <div className="flex h-[760px] max-h-[calc(100vh-32px)] flex-col">
       <header className="shrink-0 px-5 pt-4 pb-3">
         <h2 className="text-title font-semibold">가격 일괄 조정</h2>
         <p className="mt-1 text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
-        {book && <ToggleGroup type="single" aria-label="가격 조정" className="mt-3" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
+        {book && <ToggleGroup type="single" variant="line" aria-label="가격 조정" className="-mx-3 mt-2 w-auto" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
           <ToggleGroupItem value="new">새 조정</ToggleGroupItem>
-          <ToggleGroupItem value="active">진행 중{runs && " " + runs.filter(going).length}</ToggleGroupItem>
+          <ToggleGroupItem value="active">진행 중{runs && <span className="font-medium text-subtle-foreground tabular-nums">{runs.filter(going).length}</span>}</ToggleGroupItem>
           <ToggleGroupItem value="done">지난 기록</ToggleGroupItem>
         </ToggleGroup>}
       </header>
@@ -279,7 +281,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           <section className="space-y-2">
             <h3 className="text-label font-semibold">조정</h3>
             <div className="flex items-center gap-2">
-              <ToggleGroup type="single" aria-label="조정 방향" value={direction} disabled={saving} onValueChange={v => { if (v) { setConfirmed(false); setDirection(v as PriceDirection) } }}>
+              <ToggleGroup type="single" variant="segmented" aria-label="조정 방향" value={direction} disabled={saving} onValueChange={v => { if (v) { setConfirmed(false); setDirection(v as PriceDirection) } }}>
                 <ToggleGroupItem value="raise">인상</ToggleGroupItem>
                 <ToggleGroupItem value="lower">인하</ToggleGroupItem>
               </ToggleGroup>
@@ -299,10 +301,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           <section className="space-y-2">
             <h3 className="text-label font-semibold">원복</h3>
             {book ? <>
-              <ToggleGroup type="single" aria-label="원복 방법" className="flex" value={until} disabled={saving} onValueChange={v => { if (v) setUntil(v as typeof until) }}>
-                <ToggleGroupItem value="hand" className="flex-1">직접 원복</ToggleGroupItem>
-                <ToggleGroupItem value="date" className="flex-1">날짜에 자동 원복</ToggleGroupItem>
-              </ToggleGroup>
+              <div role="radiogroup" aria-label="원복 방법" className="-mx-2 grid grid-cols-2">
+                <RadioItem checked={until === "hand"} onSelect={() => setUntil("hand")}>직접 원복</RadioItem>
+                <RadioItem checked={until === "date"} onSelect={() => setUntil("date")}>날짜에 자동 원복</RadioItem>
+              </div>
               {until === "date" && <RestoreDate field due={due} label="원복일을 고르세요" disabled={saving} onChange={setDue} />}
               <p className="text-label text-muted-foreground">{until === "hand" ? "‘진행 중’에서 원복을 누를 때까지 바꾼 가격을 유지합니다."
                 : "이날 0시 이후 플토가 열려 있는 화면에서 원복합니다."}</p>
@@ -334,10 +336,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         </fieldset>
         <div role="group" aria-label="상품" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <ToggleGroup type="single" aria-label="상품 목록" value={view} disabled={saving} onValueChange={v => { if (v) setView(v as typeof view) }}>
-              <ToggleGroupItem value="find">상품 찾기</ToggleGroupItem>
-              <ToggleGroupItem value="chosen">고른 상품 {targetProducts}</ToggleGroupItem>
-            </ToggleGroup>
+            <div role="group" aria-label="상품 목록" className="flex gap-1">
+              <FilterChip pressed={finding} disabled={saving} onPressedChange={() => setView("find")}>전체 상품</FilterChip>
+              <FilterChip pressed={!finding} disabled={saving} onPressedChange={() => setView("chosen")}>고른 상품 <span className="font-normal tabular-nums">{targetProducts}</span></FilterChip>
+            </div>
             {finding ? <>
               {categories.length > 0 && <SimpleSelect aria-label="상품 분류" className="w-52" value={cate == null ? "" : String(cate)}
                 options={[{ value: "", label: "전체 분류" },

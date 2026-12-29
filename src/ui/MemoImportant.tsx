@@ -70,7 +70,7 @@ export function PinControl({ kind, disabled, noNotice, onChange }: {
 }) {
   return <div className="flex items-center gap-1">
     <PinButton on={!!kind} disabled={disabled} onToggle={() => onChange(kind ? "" : "progress")}/>
-    {kind && <ToggleGroup type="single" aria-label="고정 종류" value={kind} disabled={disabled} title={noNotice}
+    {kind && <ToggleGroup type="single" variant="segmented" aria-label="고정 종류" value={kind} disabled={disabled} title={noNotice}
       onValueChange={next => { if (next) onChange(next as PinKind) }}>
       <ToggleGroupItem value="progress" title="완료할 때까지 모든 직원에게 강조합니다">진행 중</ToggleGroupItem>
       <ToggleGroupItem value="notice" disabled={disabled || !!noNotice} title="직원마다 확인했습니다를 누를 때까지 강조합니다">공지</ToggleGroupItem>

@@ -521,7 +521,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       {feed?.beeperAlert && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">문자 발송 장애 · {feed.beeperAlert}</p>}
       {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
       {screen === "list" && <div className="flex h-9 shrink-0 overflow-x-auto px-4">
-        <PanelTabs<MemoTab> title="메모" variant="underline" value={tab}
+        <PanelTabs<MemoTab> title="메모" value={tab}
           tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
       </div>}

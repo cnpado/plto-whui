@@ -5,23 +5,19 @@ import { tabFocus } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 
 type TabProps<T extends string> = {
-  variant?: "filled" | "underline"
   title: string
   tabs: readonly { id: T; label: string; indicator?: ReactNode }[]
   value: T
   onChange: (id: T) => void
 }
 
-export function PanelTabs<T extends string>({ title, tabs, value, onChange, variant }: TabProps<T>) {
+export function PanelTabs<T extends string>({ title, tabs, value, onChange }: TabProps<T>) {
   return (
-    <div role="group" aria-label={title + " 보기 선택"} className={cn("flex min-w-0 flex-1", variant === "underline" ? "h-full" : "gap-1")}>
+    <div role="group" aria-label={title + " 보기 선택"} className="flex h-full min-w-0 flex-1">
       {tabs.map(({ id, label, indicator }) => (
         <button key={id} type="button" aria-label={label} aria-pressed={value === id} onClick={() => onChange(id)}
-          className={cn(tabFocus, "flex flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2",
-            value === id ? "panel-heading text-foreground" : "text-body font-medium text-muted-foreground",
-            variant === "underline"
-              ? "border-b-2 border-transparent hover:text-foreground aria-pressed:border-foreground"
-              : "h-8 rounded-md hover:bg-field-hover aria-pressed:bg-muted")}>
+          className={cn(tabFocus, "flex flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2 border-b-2 border-transparent hover:text-foreground aria-pressed:border-foreground",
+            value === id ? "panel-heading text-foreground" : "text-body font-medium text-muted-foreground")}>
           {label}{indicator}
         </button>
       ))}

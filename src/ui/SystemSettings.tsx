@@ -4,6 +4,7 @@ import { ImageStoreSettings, type ImageStore, type ImageStoreInput } from "./Ima
 import { PhoneSettings } from "./PhoneSettings"
 import { RefreshCw, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { confirmFocus } from "./confirm-focus"
 import { Input } from "@/components/ui/input"
 import { memoIdentity } from "@/bridge/erp-shell"
@@ -123,11 +124,10 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       {data && <Button variant="ghost" size="icon-sm" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
       <Button variant="ghost" size="icon-sm" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
     </div>
-    {data && !data.rolesOnly && <div className="flex gap-1 overflow-x-auto px-5">
-      {labels.map((label,i)=><Button key={label} disabled={busy} variant="ghost"
-        className="h-9 rounded-none border-b-2 border-transparent px-2 text-muted-foreground hover:bg-transparent hover:text-foreground aria-current:border-foreground aria-current:font-semibold aria-current:text-foreground"
-        aria-current={page===i ? "page":undefined} onClick={()=>{select(i);ask(undefined);tell("")}}>{label}</Button>)}
-    </div>}
+    {data && !data.rolesOnly && <ToggleGroup type="single" variant="line" aria-label="시스템 관리 화면" className="px-2" disabled={busy}
+      value={String(page)} onValueChange={v=>{if(v){select(Number(v));ask(undefined);tell("")}}}>
+      {labels.map((label,i)=><ToggleGroupItem key={label} value={String(i)}>{label}</ToggleGroupItem>)}
+    </ToggleGroup>}
     <div className="max-h-[65vh] min-h-56 space-y-4 overflow-auto p-5">
       {message && <p role="status" className="rounded-md bg-muted p-3">{message}</p>}
       {!data ? busy ? <p role="status">관리 권한을 확인하고 있습니다…</p> :

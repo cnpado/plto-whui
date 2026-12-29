@@ -100,7 +100,7 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
   useReplacement(panel, shared)
   if (!supported) return null
   return <>
-    <ToggleGroup type="single" aria-label="상세 보기" className="h-auto w-full flex-wrap justify-start"
+    <ToggleGroup type="single" variant="line" aria-label="상세 보기"
       value={shared ? activity : tabs.find(t => t.selected)?.label}
       onValueChange={label => {
         const tab = tabs.find(t => t.label === label)
@@ -116,7 +116,7 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
           if (!tab.selected) tab.a.click()
         }
       }}>
-      {tabs.map(({ label, blocked }) => <ToggleGroupItem key={label} value={label} disabled={blocked} className="h-8">
+      {tabs.map(({ label, blocked }) => <ToggleGroupItem key={label} value={label} disabled={blocked}>
         {label}
         {label === "메모" && level && <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]}/>}
       </ToggleGroupItem>)}

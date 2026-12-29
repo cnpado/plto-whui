@@ -312,6 +312,8 @@ export async function buildStates({root,css,globalCss}) {
     ["정보를 보며 처리","저장 실패 · 이유는 버튼 바로 위","failed"],
     ["조건을 정하고 고르기","왼쪽 조건 + 오른쪽 표","table"],
     ["나누지 않는 창","입력이 하나뿐인 작은 창","small"],
+    ["탭과 고르기","규칙 적용 전 · 모두 같은 모양","choices-before"],
+    ["탭과 고르기","규칙 적용 후 · 직접 조작해 보기","choices"],
   ]})
   await buildGallery({root,css,globalCss,recheck:true,states:[
     ["전체 흐름","알림부터 완료까지 직접 해 보기","flow"],

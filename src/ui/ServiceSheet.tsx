@@ -67,7 +67,7 @@ export function ServiceSheet({ grid, store, search, onShowOriginal }: {
       <ResizablePanel panelRef={panel} groupResizeBehavior="preserve-pixel-size" collapsible defaultSize={410} minSize={320} maxSize={720}
         onResize={size => setCollapsed(size.inPixels < 1)}>
         <aside className="face-panel flex h-full min-h-0 flex-col rounded-lg bg-background" aria-label={title}>
-          <PanelHeader<Section> variant="underline" title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
+          <PanelHeader<Section> title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
             onChange={setSection} onCollapse={() => panel.current?.collapse()} />
           {row ? <div className="face-card mx-2 mb-2 min-h-0 flex-1 overflow-auto rounded-lg bg-background">
             <NativePane view={view} section={current} />

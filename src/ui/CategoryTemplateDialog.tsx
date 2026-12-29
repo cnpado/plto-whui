@@ -14,7 +14,7 @@ import { FieldTrigger } from "@/components/ui/field-trigger"
 import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { FilterChip } from "@/components/ui/filter-chip"
 import { cn } from "@/lib/utils"
 
 const NOTES = [
@@ -174,9 +174,9 @@ function Templates({ view, source, onCollapse }: { view: CategoryDialogView; sou
               setQuery("")
             }
           }} />
-        <ToggleGroup type="single" aria-label="템플릿 범위" className="w-full" value={tab} onValueChange={(v) => { if (v) setTab(v as TemplateTab) }}>
-          {TABS.map(({ key, label }) => <ToggleGroupItem key={key} value={key} className="flex-1 px-2">{label}</ToggleGroupItem>)}
-        </ToggleGroup>
+        <div role="group" aria-label="템플릿 범위" className="flex flex-wrap gap-1">
+          {TABS.map(({ key, label }) => <FilterChip key={key} pressed={tab === key} onPressedChange={() => setTab(key)}>{label}</FilterChip>)}
+        </div>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         <ul aria-label="템플릿 목록">

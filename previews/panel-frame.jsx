@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client"
 import {CircleCheck,Loader2,TriangleAlert,X} from "@/components/icons"
 import {Alert,AlertDescription,AlertTitle} from "@/components/ui/alert"
 import {Button} from "@/components/ui/button"
+import {FilterChip} from "@/components/ui/filter-chip"
 import {Checkbox} from "@/components/ui/checkbox"
 import {Input} from "@/components/ui/input"
 import {RadioItem} from "@/components/ui/radio-item"
@@ -33,6 +34,10 @@ const RULES={
   step:"순서가 있으면 번호를 붙이고, 아직 못 하는 단계에는 무엇을 하면 열리는지 한 줄로 보입니다.",
   foot:"버튼 줄은 아래에 고정합니다. 오른쪽 끝에 주 버튼 하나, 왼쪽 끝에 지금 끝내지 않는 동작을 둡니다.",
   warn:"누르기 전에 읽을 경고와 실패 이유는 스크롤되는 본문이 아니라 버튼 바로 위에 둡니다.",
+  tab:"아래 내용이 다른 것으로 바뀌면 밑줄 탭입니다. 한 구역에 한 줄만 둡니다.",
+  chip:"같은 목록에서 볼 것만 남기면 칩입니다. 맨 앞에 「전체」를 둡니다.",
+  value:"짧은 낱말 2~3개로 값을 정하면 고르기 묶음입니다. 한 구역에 하나만 둡니다.",
+  radio:"선택지가 문장이거나 고르면 입력이 달라지면 라디오입니다.",
   copy:"문구는 할 일만 한 줄, 버튼은 할 일을 이름으로 씁니다.",
 }
 const Mark=({n,on})=>on&&n>0?<span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-label font-semibold text-primary-foreground tabular-nums">{n}</span>:null
@@ -132,7 +137,7 @@ function Stock(){
       {done?<div className="flex-1 px-5 pb-5"><Done text={done} onReset={()=>setDone("")}/></div>:<div className="flex min-h-0 flex-1 gap-4 px-5 pb-4 max-sm:flex-col">
         <div aria-label="고른 상품에 적용할 조건" role="group" className="face-panel flex shrink-0 flex-col gap-6 rounded-lg bg-background p-4 sm:w-80 sm:overflow-y-auto">
           <section className="flex flex-col gap-2"><h3 className="flex items-center gap-2 text-label font-semibold">조정 {mark("side")}</h3>
-            <div className="flex items-center gap-2"><ToggleGroup type="single" aria-label="조정 방향" value={way} onValueChange={v=>v&&setWay(v)}><ToggleGroupItem value="add">늘리기</ToggleGroupItem><ToggleGroupItem value="cut">줄이기</ToggleGroupItem></ToggleGroup>
+            <div className="flex items-center gap-2"><ToggleGroup type="single" variant="segmented" aria-label="조정 방향" value={way} onValueChange={v=>v&&setWay(v)}><ToggleGroupItem value="add">늘리기</ToggleGroupItem><ToggleGroupItem value="cut">줄이기</ToggleGroupItem></ToggleGroup>
               <Input aria-label="조정 수량" className="w-20 text-right" value={count} onChange={e=>setCount(e.target.value)}/>개</div>
             {n==null&&<p className="text-label text-danger-fg">0부터 9999까지 입력하세요.</p>}</section>
           <section className="flex flex-col gap-2"><h3 className="text-label font-semibold">사유</h3>
@@ -161,6 +166,35 @@ function Small(){
     <p className="w-full max-w-[400px]">입력이 한두 개뿐이면 패널로 나누지 않습니다.</p></>}</Page>
 }
 
-const content={before:<Before/>,after:<Inspect/>,failed:<Inspect fail/>,table:<Stock/>,small:<Small/>}[state]
+// 「탭과 고르기」. 같은 창을 한 모양으로만 만든 것과 뜻에 따라 나눈 것을 비교한다.
+const COUPONS=[["봄맞이 할인","5%",true],["첫 구매 감사","10%",false],["주말 특가","7%",true]]
+function Choices({before}){
+  const [tab,setTab]=useState("new"),[way,setWay]=useState("rate"),[end,setEnd]=useState("hand"),[only,setOnly]=useState("all")
+  const group=(label,value,set,items)=><ToggleGroup type="single" variant="segmented" aria-label={label} value={value} onValueChange={v=>v&&set(v)}>{items.map(([k,t])=><ToggleGroupItem key={k} value={k}>{t}</ToggleGroupItem>)}</ToggleGroup>
+  const TABS=[["new","쿠폰 만들기"],["log","발급 기록"]],ENDS=[["hand","직접 끝내기"],["date","정한 날에 끝내기"]],LIST=[["all","전체"],["star","즐겨찾기"]]
+  const list=COUPONS.filter(c=>only==="all"||c[2])
+  return <Page rules={before?[]:["tab","chip","value","radio"]}>{mark=><><Window label="쿠폰 관리">
+    <Title>쿠폰 관리</Title>
+    {before?<div className="px-5">{group("쿠폰 화면",tab,setTab,TABS)}</div>
+      :<div className="flex items-center gap-2 px-2"><ToggleGroup type="single" variant="line" aria-label="쿠폰 화면" className="w-auto" value={tab} onValueChange={v=>v&&setTab(v)}>{TABS.map(([k,t])=><ToggleGroupItem key={k} value={k}>{t}</ToggleGroupItem>)}</ToggleGroup>{mark("tab")}</div>}
+    {tab==="log"?<p className="px-5 py-8 text-muted-foreground">아직 발급한 쿠폰이 없습니다.</p>:<div className="flex gap-4 px-5 pt-3 pb-5 max-sm:flex-col">
+      <div role="group" aria-label="쿠폰 조건" className="face-panel flex shrink-0 flex-col gap-6 rounded-lg bg-background p-4 sm:w-80">
+        <section className="flex flex-col gap-2"><h3 className="flex items-center gap-2 text-label font-semibold">할인 {mark("value")}</h3>
+          <div className="flex items-center gap-2">{group("할인 방식",way,setWay,[["rate","비율"],["won","금액"]])}<Input aria-label="할인 값" className="w-24 text-right" defaultValue="5"/>{way==="rate"?"%":"원"}</div></section>
+        <section className="flex flex-col gap-2"><h3 className="flex items-center gap-2 text-label font-semibold">종료 {mark("radio")}</h3>
+          {before?group("종료 방법",end,setEnd,ENDS):<div role="radiogroup" aria-label="종료 방법" className="-mx-2">{ENDS.map(([k,t])=><RadioItem key={k} checked={end===k} onSelect={()=>setEnd(k)}>{t}</RadioItem>)}</div>}
+          {end==="date"&&<Input aria-label="끝낼 날" defaultValue="2027-01-31"/>}</section>
+      </div>
+      <div role="group" aria-label="지난 쿠폰" className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-center gap-2">{before?group("쿠폰 목록",only,setOnly,LIST):<><div role="group" aria-label="쿠폰 목록" className="flex gap-1">{LIST.map(([k,t])=><FilterChip key={k} pressed={only===k} onPressedChange={()=>setOnly(k)}>{t}</FilterChip>)}</div>{mark("chip")}</>}</div>
+        <Table className="text-table"><TableHeader><TableRow><TableHead>쿠폰</TableHead><TableHead className="text-right">할인</TableHead></TableRow></TableHeader>
+          <TableBody>{list.map(([name,rate])=><TableRow key={name}><TableCell>{name}</TableCell><TableCell className="text-right tabular-nums">{rate}</TableCell></TableRow>)}</TableBody></Table>
+      </div>
+    </div>}
+  </Window>
+  {before&&<p className="w-full max-w-[840px]">화면 바꾸기, 값 정하기, 목록 거르기 네 곳이 모두 같은 모양이라 누르기 전에는 무엇이 바뀌는지 알 수 없습니다.</p>}</>}</Page>
+}
+
+const content={choices:<Choices/>,"choices-before":<Choices before/>,before:<Before/>,after:<Inspect/>,failed:<Inspect fail/>,table:<Stock/>,small:<Small/>}[state]
 createRoot(root).render(<PortalContainerContext.Provider value={portal}>{content}</PortalContainerContext.Provider>)
-parent.postMessage({type:"preview-size",height:{small:320,before:680}[state]??760},"*")
+parent.postMessage({type:"preview-size",height:{small:320,before:680,choices:520,"choices-before":440}[state]??760},"*")

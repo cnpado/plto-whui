@@ -22,6 +22,7 @@ const rules = [
   { re: /(?<![-\w])z-\[\d+\]/g, why: "숫자 대신 겹침 순서 토큰 z-(--z-…)" },
   { re: /(?<![\w-])(?:(?:bg|text|border|ring|outline|fill|stroke)-brand\b|--(?:color-)?brand\b)[\w-]*/g, why: "brand는 없앴다. 선택은 face-selected·face-picked, 조작 중은 ring, 진행·알림은 info" },
   { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
+  { re: /(?<![-\w])border-b-2(?![-\w])/g, only: /(?:toggle-group|PanelHeader|branch-line)\.tsx$/, why: "밑줄 탭을 직접 만들지 않고 ToggleGroup variant=\"line\"이나 PanelTabs(docs/design-tokens.md 「탭과 고르기」)" },
 ]
 
 function* files(dir) {
@@ -110,7 +111,8 @@ for (const d of dirs) {
           count++
           console.log(`${relative(root, f)}:${i + 1}  직접 지정한 색 대신 역할 토큰`)
         }
-        for (const { re, why } of rules) {
+        for (const { re, why, only } of rules) {
+          if (only?.test(f)) continue
           for (const m of line.matchAll(re)) {
             count++
             console.log(`${relative(root, f)}:${i + 1}  ${m[0]}  → ${why}`)

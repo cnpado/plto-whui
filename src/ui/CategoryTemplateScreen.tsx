@@ -14,7 +14,6 @@ import { FilterChip } from "@/components/ui/filter-chip"
 import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ShopList } from "@/ui/CategoryTemplateDialog"
 import { cn } from "@/lib/utils"
 
@@ -82,10 +81,10 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
     <aside aria-label="템플릿 목록" className="face-panel flex w-72 shrink-0 flex-col rounded-lg bg-background">
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} />
-        <ToggleGroup type="single" aria-label="템플릿 범위" className="w-full" value={scope} onValueChange={(v) => { if (v) setScope(v as Scope) }}>
-          <ToggleGroupItem value="all" className="flex-1">전체</ToggleGroupItem>
-          <ToggleGroupItem value="starred" className="flex-1">즐겨찾기</ToggleGroupItem>
-        </ToggleGroup>
+        <div role="group" aria-label="템플릿 범위" className="flex flex-wrap gap-1">
+          <FilterChip pressed={scope === "all"} onPressedChange={() => setScope("all")}>전체</FilterChip>
+          <FilterChip pressed={scope === "starred"} onPressedChange={() => setScope("starred")}>즐겨찾기</FilterChip>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {view.listState === "loading" ? (

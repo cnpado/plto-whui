@@ -177,6 +177,7 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
             </div>
             <ToggleGroup
               type="single"
+              variant="segmented"
               aria-label="기간"
               className="max-w-full overflow-x-auto [scrollbar-width:none]"
               value={s.form.selectDate}

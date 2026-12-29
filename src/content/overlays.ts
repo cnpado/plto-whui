@@ -143,10 +143,11 @@ ${scope} :is(${required})::after {
 }
 ${scope} input[type=radio] { accent-color: ${C.fg}; }
 ${scope} input[type=checkbox] { accent-color: ${C.fg}; }
-${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
+${tabs}:has(> a) { background: transparent !important; border: 0 !important; padding: 0 !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
-  border-radius: 6px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
-${tabs}.active > a { color: ${C.fg} !important; background: ${C.background} !important; font-weight: 600 !important; box-shadow: none !important; }
+  border-radius: 0 !important; font: 600 14px/20px ${FONT} !important; padding: 8px 12px !important; }
+${tabs} > a:hover { color: ${C.fg} !important; }
+${tabs}.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
 ${tabs} > a span { color: ${C.muted} !important; }
 `
 }
@@ -415,20 +416,17 @@ ${detail} { border: 0 !important; box-shadow: none !important; }
 ${detail} > .modal-header .modal-title { padding: 0 !important; overflow-wrap: anywhere; }
 ${detail} > .modal-footer { margin: 0 !important; }
 ${tabs} {
-  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px !important; margin: 0 !important;
-  border: 0 !important; border-radius: ${R.control}; background: ${C.field} !important;
+  display: flex; padding: 0 !important; margin: 0 !important; overflow-x: auto; scrollbar-width: none;
+  border: 0 !important; background: transparent !important;
 }
 ${tabs}::before, ${tabs}::after { display: none !important; }
 ${tabs} > li { margin: 0 !important; border: 0 !important; background: transparent !important; }
 ${tabs} > li > a {
-  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: ${R.control} !important;
-  background: transparent !important; color: ${C.text} !important; font: 500 14px/20px ${FONT} !important;
+  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: 0 !important; white-space: nowrap;
+  background: transparent !important; color: ${C.muted} !important; font: 600 14px/20px ${FONT} !important;
 }
-${tabs} > li:not(.disabled) > a:hover { background: ${C.accent} !important; }
-${tabs} > li.active > a {
-  background: ${C.background} !important; color: ${C.fg} !important; font-weight: 600 !important;
-  box-shadow: 0 0 0 1px ${C.border} !important;
-}
+${tabs} > li:not(.disabled) > a:hover { color: ${C.fg} !important; }
+${tabs} > li.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
 ${tabs} > li > a:focus-visible { outline: 2px solid ${C.info} !important; outline-offset: 0; }
 ${panel} { margin: 16px 0 0 !important; border: 0 !important; box-shadow: none !important; }
 ${panel} > .detail-mode-edit { padding: 0 !important; color: ${C.fg}; }

@@ -60,7 +60,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
   return (
     <aside aria-label="상세설명 이미지" className="face-panel flex h-full w-64 flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
-        <PanelTabs title="상세설명 이미지" variant="underline" value={tab} onChange={go}
+        <PanelTabs title="상세설명 이미지" value={tab} onChange={go}
           tabs={[{ id: "body", label: mode === "source" ? name : `${name} ${images.length}` }, { id: "insert", label: "넣기" }]} />
       </div>
       {tab === "insert"

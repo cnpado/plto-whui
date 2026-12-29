@@ -2,6 +2,7 @@ import { Fragment, useState } from "react"
 import { ChevronDown, ChevronUp, Search } from "@/components/icons"
 import { BranchLine } from "@/components/ui/branch-line"
 import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { PhoneLink } from "./ContactActions"
@@ -176,14 +177,12 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
       <Button variant="outline" size="sm" disabled={busy} onClick={reset}>{round ? "차수 변경" : "결과 파일 변경"}</Button>
     </div>
     <div className="mt-2 mb-2 flex flex-wrap items-center gap-3">
-      <div role="group" aria-label="연결 상태" className="flex gap-2">
-        {tabs.map(([key,title,n])=><Button key={key} variant="ghost" aria-pressed={view===key}
-          className={cn("h-9 rounded-none border-b-2 border-transparent px-2 hover:bg-transparent aria-pressed:bg-transparent",
-            view===key ? "border-foreground font-semibold" : "text-muted-foreground")}
-          onClick={()=>switchView(key)}>
-          {title}<span className={cn("tabular-nums",key==="review" && n ? "text-warning-fg" : "text-muted-foreground")}>{n}</span>
-        </Button>)}
-      </div>
+      <ToggleGroup type="single" variant="line" aria-label="연결 상태" className="-ml-3 w-auto min-w-0 shrink"
+        value={view} onValueChange={v=>{if(v)switchView(v as typeof view)}}>
+        {tabs.map(([key,title,n])=><ToggleGroupItem key={key} value={key}>
+          {title}<span className={cn("font-medium tabular-nums",key==="review" && n ? "text-warning-fg" : "text-subtle-foreground")}>{n}</span>
+        </ToggleGroupItem>)}
+      </ToggleGroup>
       {rows.length + pending.length > 5 && <div className="relative ml-auto w-64 max-w-full">
         <Search className="absolute top-2 left-2 size-4 text-muted-foreground" />
         <Input className="pl-8" aria-label="현재 목록 검색" placeholder={orders ? "묶음번호, 수령자, 상품" : "송장번호, 수령자, 상품"} value={query} onChange={e=>setQuery(e.target.value)} />
