@@ -9,7 +9,7 @@ export type Note = Settings & {
   source?: "phone"
   id: string; version: number; created: number; updated: number; messages: Message[]
   completed?: {by:string; at:number; author?:string}
-  /** 할 일로 고정: 완료할 때까지 모두에게 강조 */
+  /** 진행 중으로 고정: 완료할 때까지 모두에게 강조 */
   important?: {by:string; at:number; author?:string}
   /** 공지로 고정: 확인한 직원(seen)에게는 강조를 푼다 */
   notice?: {by:string; at:number; author?:string; seen:string[]}

@@ -319,7 +319,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
     setPending(true)
     setFailure("")
     try { await setImportant(latestFlags.current, memo, code, uniq, important) }
-    catch (err) { setFailure(err instanceof Error ? err.message : "할 일 고정을 바꾸지 못했습니다.") }
+    catch (err) { setFailure(err instanceof Error ? err.message : "고정을 바꾸지 못했습니다.") }
     finally { writing.current = false; setPending(false) }
   }
   const { text: draft = "", posting = false, error: postError, important = false } = entry ?? {}
@@ -370,7 +370,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           if (!added) throw Error()
           await setImportant(latestFlags.current, added, code, uniq, true)
           update({ text: "" })
-        } catch { update({ text: "", error: "메모는 등록했지만 할 일로 고정하지 못했습니다. 메모에서 핀을 눌러 주세요." }) }
+        } catch { update({ text: "", error: "메모는 등록했지만 고정하지 못했습니다. 메모에서 핀을 눌러 주세요." }) }
       }
     } catch (e) {
       update({ text: draft, important, error: e instanceof Error ? e.message : String(e) })
@@ -437,11 +437,11 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
                     <div className="ml-auto flex shrink-0 items-center gap-1">
                       {markable && <Button variant="ghost" size="icon-xs" disabled={disabled}
-                        title={mark ? "할 일 해제" : "할 일로 고정 · 완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정"}
-                        aria-label={mark ? "할 일 해제" : "할 일로 고정"} aria-pressed={!!mark} onClick={()=>void flag(m,!mark)}>
+                        title={mark ? "고정 해제" : "진행 중으로 고정 · 완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정"}
+                        aria-label={mark ? "고정 해제" : "진행 중으로 고정"} aria-pressed={!!mark} onClick={()=>void flag(m,!mark)}>
                         {mark ? <PinOff className="text-danger-fg"/> : <Pin className="text-muted-foreground"/>}
                       </Button>}
-                      <MemoBadge level={done ? "done" : pinned ? "pinned" : "open"}>{pinned ? "할 일" : m.status || "미완료"}</MemoBadge>
+                      <MemoBadge level={done ? "done" : pinned ? "pinned" : "open"}>{pinned ? "진행 중" : m.status || "미완료"}</MemoBadge>
                       {!disabled && <MemoActions allow={allow}
                         onEdit={()=>{setFailure("");setAction({memo:m,change:{type:"edit",text:htmlToText(m.content)}})}}
                         onDelete={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}/>}
@@ -499,7 +499,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             className="mr-1 max-h-20 min-h-9 min-w-0 flex-1 field-sizing-content text-table @max-[224px]:mr-0 @max-[224px]:flex-none"
           />
           {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting}
-            title={important ? "할 일로 등록 · 누르면 해제" : "할 일로 등록 · 완료할 때까지 고정"} aria-label="할 일로 등록" aria-pressed={important}
+            title={important ? "진행 중으로 고정해 등록 · 누르면 해제" : "진행 중으로 고정해 등록 · 완료할 때까지 유지"} aria-label="진행 중으로 고정해 등록" aria-pressed={important}
             onClick={() => update({ text: draft, important: !important })}>
             <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}

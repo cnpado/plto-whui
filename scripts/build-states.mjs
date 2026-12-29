@@ -281,7 +281,7 @@ export async function buildStates({root,css,globalCss}) {
   await buildGallery({root,css,globalCss,claims:true,states:[
     ["메모 버튼","확인할 메모 없음 · 일반 메모는 세지 않음","memo-none"],
     ["메모 버튼","확인할 메모","memo-some"],
-    ["메모 버튼","새 공지나 할 일","memo-new"],
+    ["메모 버튼","새 공지나 진행 중 메모","memo-new"],
     ["메모 버튼","나를 태그함","memo-tag"],
     ["메모 버튼","태그 여러 건","memo-tags"],
     ["메모 버튼","100건 이상","memo-many"],

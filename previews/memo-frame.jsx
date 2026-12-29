@@ -70,13 +70,15 @@ async function open() {
     if(mode!=="history")await click("010-0000-0000")
     return
   }
-  if(["new","mention","auto","private","tagged","legacy"].includes(mode)){
+  if(["new","mention","auto","private","tagged","legacy","pin","pin-notice"].includes(mode)){
     await click("새 메모")
     if(mode==="mention")await input("textarea","@")
     if(mode==="tagged")await input("textarea","@이유진 배송 일정을 확인해 주세요.")
+    if(mode.startsWith("pin")||mode==="legacy")await click("고정")
+    if(mode==="pin-notice")await click("공지")
     if(mode==="private"){
       await click("비공개")
-      await click("할 일")
+      await click("고정")
       await input("textarea","내일 오전에 입고 일정 다시 확인하기")
     }
     if(mode==="auto"){

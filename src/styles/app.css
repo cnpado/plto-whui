@@ -129,7 +129,7 @@
   --warning-bg-hover: #fef3c7;
   --warning-fill: #fef3c7;
   --warning-line: #fde68a;
-  /* 메모 표시: 고정(중요)은 danger, 진행 중·태그는 주황, 완료·확인은 회색(subtle-foreground) */
+  /* 메모 표시: 고정·태그는 danger, 미완료는 주황, 완료·확인은 회색(subtle-foreground) */
   --memo-open: #f97316; /* orange-500: 점 */
   --memo-open-fg: #c2410c; /* orange-700: 글자 */
   --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
@@ -327,6 +327,7 @@
 @layer components {
   /* 메모 위의 보조 버튼은 바탕을 비추고 호버 시 카드 색을 한 단계 진하게 한다. */
   .memo-pinned [data-slot="button"] { --field: transparent; --field-hover: var(--danger-bg-hover); --accent: var(--danger-bg-hover); }
+  .memo-pinned [data-slot="toggle-group"] { --field: var(--danger-bg-hover); }
   .face-panel { --background: var(--panel); --muted: var(--panel-field); --accent: var(--panel-field); --field: var(--panel-field); --field-hover: var(--panel-field-hover); }
   .face-card { --background: var(--card); --muted: var(--secondary); --accent: var(--secondary); --field: var(--secondary); --field-hover: var(--border); }
   /* 선택한 면. 면이 바뀌면 그 위의 글자·아이콘·버튼 호버도 함께 바뀌어야 탁해지지 않는다. 회색 면(face-panel) 안에서도 이기도록 뒤에 둔다. */

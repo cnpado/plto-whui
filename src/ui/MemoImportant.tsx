@@ -1,9 +1,10 @@
 import { useState, type ReactElement, type ReactNode } from "react"
-import { AtSign, Check, Megaphone, Pin, PinOff, StickyNote, type Icon } from "@/components/icons"
+import { AtSign, Check, Megaphone, Pin, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
 
@@ -18,7 +19,7 @@ const BADGE: Record<MemoLevel, string> = {
 /**
  * 메모 알림 점. 메모 창과 상세의 탭, 업무 탭 줄의 메모 버튼처럼 「메모」라는 이름 옆에서만 쓴다.
  * 주문·상품 상태 점과 함께 놓이는 표와 메모 목록에는 MemoIcon을 쓴다.
- * 고정은 빨강, 진행 중은 주황, 태그는 속이 빈 빨간 고리(점과 같은 크기), 완료·확인함은 회색이다.
+ * 고정은 빨강, 미완료는 주황, 태그는 속이 빈 빨간 고리(점과 같은 크기), 완료·확인함은 회색이다.
  */
 export function MemoDot({ level, label, className }: { level: MemoLevel | "pinnedMention"; label?: string; className?: string }) {
   const text = label ?? (level === "pinnedMention" ? "고정 메모와 미확인 멘션 있음" : MEMO_LEVEL_LABEL[level])
@@ -46,26 +47,38 @@ export function MemoBadge({ level, children, className, tag=false }: { level: Me
   </Badge>
 }
 
-/** 고정한 메모의 아이콘(공지는 확성기, 할 일은 핀). 누가 언제 고정했는지 알려 준다. */
+/** 고정한 메모의 아이콘(공지는 확성기, 진행 중은 핀). 누가 언제 고정했는지 알려 준다. */
 export function PinnedMark({ mark, notice, className }: { mark?: Mark; notice?: boolean; className?: string }) {
-  const label = (notice ? "공지" : "할 일") + (mark ? " · " + (mark.author || mark.by) + " · " + date(mark.at) : "") + (notice ? " · 확인할 때까지 강조" : " · 완료 전까지 고정")
+  const label = (notice ? "공지" : "진행 중") + (mark ? " · " + (mark.author || mark.by) + " · " + date(mark.at) : "") + (notice ? " · 확인할 때까지 강조" : " · 완료 전까지 고정")
   return <MemoIcon level={notice ? "notice" : "pinned"} label={label} className={className}/>
 }
 
-export function ImportantToggle({ important, disabled, onToggle }: { important: boolean; disabled?: boolean; onToggle: () => void }) {
-  return <Button variant="outline" size="xs" disabled={disabled} onClick={onToggle}
-    title={important ? "상단 고정을 해제합니다." : "완료 처리 전까지 모든 직원의 메모 목록 맨 위에 고정합니다."}>
-    {important ? <PinOff/> : <Pin/>}{important ? "할 일 해제" : "할 일로 고정"}
+/** 고정 종류. 빈 값은 고정하지 않음 */
+export type PinKind = "" | "progress" | "notice"
+
+/** 고정을 켜고 끄는 핀 단추. 플레이오토 주문·상품 메모는 진행 중으로만 고정하므로 이것만 쓴다. */
+export function PinButton({ on, disabled, onToggle }: { on: boolean; disabled?: boolean; onToggle: () => void }) {
+  return <Button variant="ghost" size="sm" className="aria-pressed:bg-field-hover" aria-pressed={on} disabled={disabled}
+    title={on ? "누르면 모든 직원의 고정에서 내립니다" : "모든 직원의 메모 창 위에 고정합니다"} onClick={onToggle}>
+    <Pin className={on ? "fill-current" : undefined}/>고정
   </Button>
 }
 
-/** 공지로 올린다. 내릴 때는 「공지 종료」를 쓴다. */
-export function NoticeButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
-  return <Button variant="outline" size="xs" disabled={disabled} onClick={onClick}
-    title="모든 직원에게 공지합니다. 직원마다 확인했습니다를 누를 때까지 강조합니다."><Megaphone/>공지로 올리기</Button>
+/** 고정을 켜면 「진행 중」과 「공지」 중 하나를 고른다. 둘은 함께 쓸 수 없고, 켤 때는 진행 중으로 시작한다. */
+export function PinControl({ kind, disabled, noNotice, onChange }: {
+  kind: PinKind; disabled?: boolean; /** 공지를 고를 수 없는 이유 */ noNotice?: string; onChange: (kind: PinKind) => void
+}) {
+  return <div className="flex items-center gap-1">
+    <PinButton on={!!kind} disabled={disabled} onToggle={() => onChange(kind ? "" : "progress")}/>
+    {kind && <ToggleGroup type="single" aria-label="고정 종류" value={kind} disabled={disabled} title={noNotice}
+      onValueChange={next => { if (next) onChange(next as PinKind) }}>
+      <ToggleGroupItem value="progress" title="완료할 때까지 모든 직원에게 강조합니다">진행 중</ToggleGroupItem>
+      <ToggleGroupItem value="notice" disabled={disabled || !!noNotice} title="직원마다 확인했습니다를 누를 때까지 강조합니다">공지</ToggleGroupItem>
+    </ToggleGroup>}
+  </div>
 }
 
-/** 할 일을 완료할 때만 모든 직원에게 반영된다는 확인을 거친다. */
+/** 고정한 메모를 완료할 때만 모든 직원에게 반영된다는 확인을 거친다. */
 export function ConfirmComplete({ important, notice, busy, onConfirm, children }: {
   important: boolean; /** 공지를 내릴 때 */ notice?: boolean; busy?: boolean; onConfirm: () => void; children: ReactElement<{ onClick?: () => void }>
 }) {
@@ -76,7 +89,7 @@ export function ConfirmComplete({ important, notice, busy, onConfirm, children }
     <PopoverContent align="end" className="w-72 space-y-3 text-body" onOpenAutoFocus={e => e.preventDefault()}
       onKeyDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
       <div className="space-y-1">
-        <strong className="block">{notice ? "공지를 종료할까요?" : "할 일을 완료할까요?"}</strong>
+        <strong className="block">{notice ? "공지를 종료할까요?" : "진행 중인 메모를 완료할까요?"}</strong>
         <p className="text-muted-foreground">{notice ? "모든 직원의 공지에서 내려가고 완료된 메모로 옮겨집니다." : "작업을 모두 마친 경우에만 누르세요. 완료하면 모든 직원에게 완료로 표시되고 상단 고정이 해제됩니다."}</p>
       </div>
       <div className="flex justify-end gap-2">

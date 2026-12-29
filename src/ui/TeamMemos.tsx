@@ -6,7 +6,7 @@ import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, Megaphone, Pin, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { OrderStatus } from "./StatusBadge"
@@ -26,7 +26,7 @@ import { useMemoNews } from "./useMemoNews"
 import { FreshMark } from "./WorkCount"
 import { freshNote, memoWork } from "@/lib/memo-work"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
-import { ConfirmComplete, PinnedMark, ImportantToggle, NoticeButton, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
+import { ConfirmComplete, PinnedMark, PinButton, PinControl, type PinKind, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
@@ -155,7 +155,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const [form, edit] = useState<Settings>(blank)
   const [personal, setPersonal] = useState(false)
   // 새 메모를 고정하는 방식
-  const [kind, setKind] = useState<""|"todo"|"notice">("")
+  const [kind, setKind] = useState<PinKind>("")
   const [text, type] = useState("")
   const [problem, error] = useState("")
   const [offline, warn] = useState("")
@@ -288,7 +288,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     const timer = window.setInterval(check, 300000)
     return () => { controller.abort(); clearTimeout(first); clearInterval(timer) }
   }, [holdKey, account])
-  // 확인하지 않은 공지와 끝나지 않은 할 일은 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
+  // 확인하지 않은 공지와 고정한 진행 중 메모는 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
   const onTop = (e:TimelineEntry) => pinned(e,flagged) || !!e.note && noticePending(e.note,feed?.me ?? "")
   const pins = timeline.filter(onTop)
   const tabPins = pins.filter(e => memoTab(e) === tab)
@@ -428,7 +428,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       const settings = {...form, compare:!isPrivate && !!form.phone.trim(), auto:!isPrivate && form.auto}
       if ((op === "create" || op === "settings") && settings.auto && !settings.compare)
         throw Error("자동 접수를 사용하려면 연락처를 입력해 주세요.")
-      const data = op === "create" ? {...settings, important:kind==="todo", notice:!isPrivate && kind==="notice"} : op === "notice" ? {notice:true} : op === "settings" ? settings : op === "important" ? {important:!note?.important} : {}
+      const data = op === "create" ? {...settings, important:kind==="progress", notice:!isPrivate && kind==="notice"} : op === "notice" ? {notice:!note?.notice} : op === "settings" ? settings : op === "important" ? {important:!note?.important} : {}
       const payload = { ...data, text, id, version: note?.version, through: note?.messages.at(-1)?.seq }
       const saved = op === "create" || op === "reply"
         ? await saveMessage(session, feed.me, op === "create" && personal ? "createPrivate" : op, payload, current)
@@ -464,6 +464,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const closed = visible.filter(e=>archived(e,feed?.me ?? ""))
   const activeEntries = visible.slice(0,visible.length-closed.length)
   const privateMemo = screen === "new" ? personal : !!note?.privateOwner
+  const noNotice = !feed?.notices ? "공지는 서버 업데이트 후 사용할 수 있습니다"
+    : privateMemo ? "비공개 메모는 공지로 올릴 수 없습니다"
+    : screen !== "new" && note && (note.link || note.pending || note.auto || note.source==="phone") ? "주문·전화상담 메모는 공지로 올릴 수 없습니다" : undefined
   const autoSetting = <div className="space-y-1">
     <label className="flex items-center justify-between gap-2 font-medium">
       주문에 메모 자동 접수
@@ -481,14 +484,11 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     <MemoSubmit text={text} personal={personal} busy={busy} save={()=>save("create")}>
       <Button variant="ghost" size="icon" aria-label="비공개" aria-pressed={personal} disabled={busy || !feed.privateNotes}
         title={!feed.privateNotes ? "비공개 메모는 서버 업데이트 후 사용할 수 있습니다" : personal ? "나만 보기 · 누르면 전 직원 공개" : "전 직원 공개 · 누르면 나만 보기"}
-        onClick={()=>{setPersonal(!personal);edit({...form,auto:false});if(kind==="notice") setKind("")}}>
+        onClick={()=>{setPersonal(!personal);edit({...form,auto:false});if(kind==="notice") setKind("progress")}}>
         {personal ? <LockKeyhole/> : <LockKeyholeOpen/>}
       </Button>
-      <Button variant="ghost" size="sm" className="aria-pressed:bg-field-hover" aria-pressed={kind==="todo"} disabled={busy || !feed.importantActions}
-        title="완료할 때까지 모든 직원에게 고정합니다" onClick={()=>setKind(kind==="todo" ? "" : "todo")}><Pin/>할 일</Button>
-      <Button variant="ghost" size="sm" className="aria-pressed:bg-field-hover" aria-pressed={kind==="notice"} disabled={busy || personal || !feed.notices}
-        title={!feed.notices ? "공지는 서버 업데이트 후 사용할 수 있습니다" : "직원마다 확인했습니다를 누를 때까지 강조합니다"}
-        onClick={()=>{setKind(kind==="notice" ? "" : "notice");edit({...form,auto:false})}}><Megaphone/>공지</Button>
+      <PinControl kind={kind} disabled={busy || !feed.importantActions} noNotice={noNotice}
+        onChange={next=>{setKind(next);if(next==="notice") edit({...form,auto:false})}}/>
     </MemoSubmit>
   </MemoFooter>
   const [history,setHistory]=useState(false)
@@ -519,7 +519,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
       </div>}
-      {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 공지와 할 일 ${tabPins.length}건`}
+      {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 고정 메모 ${tabPins.length}건`}
         className="mx-2 mt-2 max-h-[min(144px,24vh)] shrink-0 overflow-y-auto overscroll-contain rounded-lg bg-danger-bg p-1">
         {tabPins.map(entry => {
           const {note:n,log} = entry
@@ -531,7 +531,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             title={notice ? "확인했습니다를 누를 때까지 고정됩니다." : "완료 처리 전까지 고정됩니다."} onClick={() => openEntry(entry)}>
             <span className="flex h-5 items-center gap-2">
               <PinnedMark mark={mark} notice={notice}/>
-              <span className="shrink-0 text-label font-semibold text-danger-fg">{notice ? "공지" : "할 일"}</span>
+              <span className="shrink-0 text-label font-semibold text-danger-fg">{notice ? "공지" : "진행 중"}</span>
               {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               <strong className="max-w-[45%] shrink-0 truncate">{name}</strong>
               {n && freshNote(n,news.marks) && <FreshMark urgent/>}
@@ -612,7 +612,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               <div className="flex min-h-6 flex-wrap items-center gap-2">
                 {selectedLog.kind === "주문" ? <OrderStatus status={statusFor(selectedLog.uniq)}/>
                   : <strong className="text-label">상품 정보</strong>}
-                {hasPin && <MemoBadge level="pinned">할 일</MemoBadge>}
+                {hasPin && <MemoBadge level="pinned">진행 중</MemoBadge>}
                 {destination && <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground after:absolute after:inset-0 after:rounded-lg hover:text-foreground"
                   title={destinationLabel(destination)} disabled={busy} onClick={() => navigate(destination)}>
                   {selectedLog.kind} 보기<ChevronRight/>
@@ -622,7 +622,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </section>
             <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">
               {selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span>
-              {open > 0 && <span className="ml-auto text-caption font-normal">진행 중 {open}건</span>}
+              {open > 0 && <span className="ml-auto text-caption font-normal">미완료 {open}건</span>}
             </h3>
             <div ref={threadRef} className="space-y-1">
               {thread.map(l => {
@@ -638,7 +638,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
                     heading={<>
                       <Author name={l.by || "작성자 미상"} at={l.time}/>
-                      <MemoBadge level={done ? "done" : isPinned ? "pinned" : "open"}>{done ? "완료됨" : isPinned ? "할 일" : "진행 중"}</MemoBadge>
+                      <MemoBadge level={done ? "done" : isPinned ? "pinned" : "open"}>{done ? "완료됨" : isPinned ? "진행 중" : "미완료"}</MemoBadge>
                     </>}
                     save={change=>run(async()=>{
                       await changeLog(l,change,current)
@@ -648,7 +648,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                     })}/>
                   {l.receipt && <p className="text-caption text-muted-foreground">공동 메모에서 접수한 대화</p>}
                   {(markable || allow?.toggle) && <div className="flex justify-end gap-1">
-                    {markable && <ImportantToggle important={!!mark} disabled={busy}
+                    {markable && <PinButton on={!!mark} disabled={busy}
                       onToggle={() => void run(() => setImportant(memoFlags, ref, goal.code, goal.value, !mark))}/>}
                     {allow?.toggle && <ConfirmComplete important={isPinned} busy={busy} onConfirm={() => void run(async () => {
                       await changeLog(l,{type:"toggle"},current)
@@ -679,13 +679,13 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned || noteNotice ? "memo-pinned bg-danger-bg" : "bg-background")}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               {note.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
-              {notePinned && <MemoBadge level="pinned">할 일</MemoBadge>}
+              {notePinned && <MemoBadge level="pinned">진행 중</MemoBadge>}
               {note.notice && <MemoBadge level={noteNotice ? "notice" : "done"}>공지</MemoBadge>}
               {note.completed ? <MemoBadge level="done">완료됨</MemoBadge>
                 : note.link ? <OrderStatus status={statusFor(note.link.uniq)}/>
                 : note.pending ? <MemoBadge level="open">접수 확인 필요</MemoBadge>
                 : note.auto ? <MemoBadge level="open">자동 접수 대기</MemoBadge>
-                : !notePinned && !note.notice && <MemoBadge level="open">진행 중</MemoBadge>}
+                : !notePinned && !note.notice && <MemoBadge level="open">미완료</MemoBadge>}
               <div className="ml-auto flex items-center gap-1">
                 {!target && !note.auto && feed.completionActions &&
                 <ConfirmComplete important={notePinned} notice={!!note.notice && !note.completed} busy={busy} onConfirm={() => save(note.completed ? "reopen" : "complete")}>
@@ -701,14 +701,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               ["작성",(note.messages[0] ? feed.names[note.messages[0].by] ?? note.messages[0].by : "") + " · " + date(note.created)],
               ["공지",note.notice && (note.notice.author || feed.names[note.notice.by] || note.notice.by) + " · " + date(note.notice.at)],
               ["확인",note.notice && readers(note.notice,feed)],
-              ["할 일",note.important && (note.important.author || feed.names[note.important.by] || note.important.by) + " · " + date(note.important.at)],
+              ["고정",note.important && (note.important.author || feed.names[note.important.by] || note.important.by) + " · " + date(note.important.at)],
               ["완료",note.completed && (note.completed.author || feed.names[note.completed.by] || note.completed.by) + " · " + date(note.completed.at)],
             ]}/>
             {matches(note,feed.me) && <Button className="w-full" disabled={busy} onClick={() => save("seen")}><Check/>확인했습니다</Button>}
-            {!note.completed && (!target || feed.importantActions) && <div className="flex flex-wrap gap-2">
-              {feed.importantActions && <ImportantToggle important={!!note.important} disabled={busy || !!text} onToggle={() => save("important")}/>}
-              {feed.notices && !note.notice && !target && !note.auto && !note.privateOwner && note.source!=="phone" &&
-                <NoticeButton disabled={busy || !!text} onClick={() => save("notice")}/>}
+            {!note.completed && (!target || feed.importantActions) && <div className="flex flex-wrap items-center gap-2">
+              {/* 서버는 종류를 바꾸면 다른 쪽을 함께 푼다. */}
+              {feed.importantActions && <PinControl kind={note.notice ? "notice" : note.important ? "progress" : ""} disabled={busy || !!text} noNotice={noNotice}
+                onChange={next => save(next === "notice" || !next && note.notice ? "notice" : "important")}/>}
               {!target && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("settings",note)}><Settings2/>접수 설정</Button>}
               {!target && !note.privateOwner && !note.notice && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("link")}><Link2/>
                 주문 연결{note.compare && orders.some(o => samePhone(o,note.phone)) && " · 연락처 일치"}</Button>}

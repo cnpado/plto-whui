@@ -1006,7 +1006,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
         } else delete note.completed
       } else if (op === "important") {
         // 중요 표시는 완료 전까지 모든 직원의 메모 창 상단에 고정된다.
-        check(!note.completed, "진행 중인 메모만 중요 표시를 바꿀 수 있습니다.")
+        check(!note.completed, "완료되지 않은 메모만 고정을 바꿀 수 있습니다.")
         check(typeof req.important === "boolean" && Boolean(note.important) !== req.important, "메모 상태를 다시 확인해 주세요.")
         if (req.important) {
           note.important = {by,at:now,author:names[by]}
@@ -1014,7 +1014,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
         } else delete note.important
       } else if (op === "notice") {
         // 공지는 내릴 때까지 메모 창 위에 남고, 직원마다 확인하면 그 직원에게만 강조를 푼다.
-        check(!note.completed, "진행 중인 메모만 공지로 올릴 수 있습니다.")
+        check(!note.completed, "완료되지 않은 메모만 공지로 올릴 수 있습니다.")
         check(typeof req.notice === "boolean" && Boolean(note.notice) !== req.notice, "메모 상태를 다시 확인해 주세요.")
         if (req.notice) post()
         else delete note.notice

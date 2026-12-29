@@ -36,7 +36,7 @@ test("표에서는 모두 완료된 주문·상품을 강조하지 않는다",()
   assert.equal(targetImportant(s,"ol_shop_no","5",false),false)
 })
 
-test("메모 표시 단계: 고정 > 태그 > 진행 중 > 완료·확인함, 열어 봐도 그대로", () => {
+test("메모 표시 단계: 고정 > 태그 > 미완료 > 완료·확인함, 열어 봐도 그대로", () => {
   const note = (extra: Partial<Note>): Note => ({ id: "n", version: 1, phone: "", messages: [], createdAt: 0, ...extra } as unknown as Note)
   const msg = (to: string[], seen: string[]) => ({ by: "B", text: "t", at: 1, seq: 1, to, seen })
   assert.equal(noteLevel(note({ important: { by: "A", at: 1 } }), "me"), "pinned")

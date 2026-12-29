@@ -3,7 +3,7 @@ import { awaiting, noticePending, pinned, type LogMemo } from "@/bridge/memo-log
 import type { FlagRecord, Note } from "@/bridge/team-memos"
 
 /**
- * 꼭 봐야 하는 메모만 센다: 확인하지 않은 태그와 공지, 끝나지 않은 할 일(2026-12-29 사용자 요청).
+ * 꼭 봐야 하는 메모만 센다: 확인하지 않은 태그와 공지, 고정한 진행 중 메모(2026-12-29 사용자 요청).
  * 끝나지 않은 일반 메모까지 세면 숫자가 늘 떠 있어 무시하게 된다. 일반 메모는 메모 창에서만 보인다.
  * 주문보류 때 자동으로 고정된 메모도 뺀다. 보류 주문은 보류 화면에서 따로 본다.
  */

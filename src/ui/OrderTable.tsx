@@ -234,7 +234,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       {isMemo ? (
         <Button variant="ghost" size="icon-xs" aria-pressed={ctx.memoSort}
           aria-label={(ctx.grid.isOrderList ? "주문 메모" : "상품 메모") + (ctx.memoSort ? " 정렬 해제" : " 정렬")}
-          title={ctx.memoSort ? "메모 정렬 중 · 할 일 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨간 핀 할 일(고정), 빨간 @ 나에게 확인 요청, 주황 메모지 진행 중, 회색 메모지 완료\n눌러서 중요 > 메모 있음 > 없음 순으로 정렬"}
+          title={ctx.memoSort ? "메모 정렬 중 · 고정 > 메모 있음 > 없음\n다시 누르면 원래 순서" : "메모 · 빨간 핀 진행 중(고정), 빨간 @ 나에게 확인 요청, 주황 메모지 미완료, 회색 메모지 완료\n눌러서 고정 > 메모 있음 > 없음 순으로 정렬"}
           className={cn("mx-auto flex rounded text-inherit hover:bg-field-hover hover:text-foreground", ctx.memoSort && "bg-accent text-foreground")}
           onKeyDown={e => e.stopPropagation()} onClick={() => ctx.setMemoSort(!ctx.memoSort)}>
           <StickyNote className="size-4" />
