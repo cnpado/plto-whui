@@ -34,7 +34,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
 }) {
   const library = useSyncExternalStore(source.subscribe, source.view)
   const { mode, images, undo } = useSyncExternalStore(body.subscribe, body.view)
-  const [tab, setTab] = useState<Tab>("insert")
+  const [tab, setTab] = useState<Tab>("body")
   /** 바꿀 본문 이미지. 있으면 다음에 누른 이미지가 이 자리에 들어간다. */
   const [swap, setSwap] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null)
@@ -61,7 +61,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
     <aside aria-label="상세설명 이미지" className="face-panel flex h-full w-64 flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
         <PanelTabs title="상세설명 이미지" variant="underline" value={tab} onChange={go}
-          tabs={[{ id: "insert", label: "넣기" }, { id: "body", label: mode === "source" ? name : `${name} ${images.length}` }]} />
+          tabs={[{ id: "body", label: mode === "source" ? name : `${name} ${images.length}` }, { id: "insert", label: "넣기" }]} />
       </div>
       {tab === "insert"
         ? <Insert name={name} source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}

@@ -18,7 +18,6 @@ type Entry = { bar: HTMLElement; side: ReturnType<typeof besideEditor>; row: Sha
 export const EDITED = "whui:edited"
 // 플토는 편집기가 바뀐 뒤 0.1초 후에 저장할 값을 갱신한다. 그 전에 저장 버튼을 풀지 않는다.
 const MODEL_DELAY = 200
-const OPEN_KEY = "whui:image-drawer"
 const EXTERNAL = 3 // CKEDITOR.DATA_TRANSFER_EXTERNAL
 
 /** 상품 상세 창의 상세설명 편집기마다 이미지 줄과 드로어를 붙인다. 저장소와 보관함이 모두 없으면 아무것도 바꾸지 않는다. */
@@ -29,19 +28,12 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
   let disposed = false
   let asked = false
   let seq = 0
-  let open = false
-  try { open = localStorage.getItem(OPEN_KEY) === "1" } catch { /* 닫힌 채로 시작 */ }
   let known: LibraryContext = { place: "detail" }
   /** 이 창의 상품. 달라지지 않으면 같은 값을 돌려줘 추천을 다시 세지 않는다. */
   function context() {
     const { brand = "", name = "", code = "" } = form?.view() ?? {}
     if (known.brand !== brand || known.product !== name || known.code !== code) known = { place: "detail", brand, product: name, code }
     return known
-  }
-  function setOpen(next: boolean) {
-    open = next
-    try { localStorage.setItem(OPEN_KEY, next ? "1" : "0") } catch { /* 이번 창에만 적용 */ }
-    changed()
   }
   async function send(file: File) {
     const image = await uploadDetailImage(file, server!.width)
@@ -127,10 +119,9 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
       for (const editor of editors) if (!entries.has(editor)) entries.set(editor, attach(editor, editor.container.$))
       const now = context()
       return Array.from(entries.values(), ({ side, row, drawer, upload, shelve, body, key }) => {
-        side.show(!!library && open)
+        side.show(!!library)
         return createPortal(<PortalContainerContext.Provider value={row.portal}>
-          <DetailImageDesk upload={server!.ready ? upload : null} shelve={server!.ready ? shelve : null} source={library} body={body} context={now}
-            open={open} onOpen={setOpen} drawer={drawer.container}/>
+          <DetailImageDesk upload={server!.ready ? upload : null} shelve={server!.ready ? shelve : null} source={library} body={body} context={now} drawer={drawer.container}/>
         </PortalContainerContext.Provider>, row.container, "images-" + key)
       })
     },

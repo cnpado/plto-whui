@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore, type ReactNode } from "react"
+import { useRef, useSyncExternalStore } from "react"
 import { ImagePlus, Loader2 } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -6,13 +6,11 @@ import { IMAGE_TYPES } from "@/lib/detail-image"
 import type { ImageUpload } from "@/lib/image-upload"
 
 /** 상세설명 편집기 위의 이미지 넣기 줄. 끌어 놓기와 붙여넣기는 편집기가 같은 upload로 넘긴다. */
-export function DetailImageBar({ upload, disabled = false, pick = true, action }: {
+export function DetailImageBar({ upload, disabled = false, pick = true }: {
   upload: ImageUpload
   disabled?: boolean
-  /** 이미지 드로어가 열리면 올리기 버튼은 드로어에만 둔다. */
+  /** 이미지 드로어가 있으면 올리기 버튼은 드로어에만 둔다. */
   pick?: boolean
-  /** 줄 오른쪽 끝의 버튼 */
-  action?: ReactNode
 }) {
   const { busy, done, total, added, failed } = useSyncExternalStore(upload.subscribe, upload.view)
   const input = useRef<HTMLInputElement>(null)
@@ -32,7 +30,6 @@ export function DetailImageBar({ upload, disabled = false, pick = true, action }
           added ? `${added}장을 넣었습니다. 상품을 저장해야 반영됩니다.` :
           disabled ? "읽기 전용이라 이미지를 넣을 수 없습니다." : "편집기에 끌어 놓거나 붙여넣어도 됩니다."}
       </span>
-      {action && <div className="ml-auto">{action}</div>}
     </div>
     {!busy && failed.length > 0 && <Alert variant="destructive">
       <AlertTitle>{failed.length}장을 넣지 못했습니다</AlertTitle>

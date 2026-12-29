@@ -1,7 +1,7 @@
 // 실제 상품 수정 창(product-form-frame.jsx)의 상세설명 구역에 드로어를 붙인다. 편집기만 간단한 편집 영역으로 대신한다.
 import "./product-form-frame.jsx"
 import {createRoot} from "react-dom/client"
-import {useState,useSyncExternalStore} from "react"
+import {useSyncExternalStore} from "react"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {createImageUpload} from "@/lib/image-upload"
@@ -22,9 +22,9 @@ const source=createLibrary({context,images,status:["loading","error"].includes(s
   sets:["empty","nomatch"].includes(scenario)?[]:[{id:"s1",name:"기본 배송·교환 안내",images:["i1","i2","i3"]},{id:"s2",name:"예시브랜드 상단 묶음",images:["i4","i7","i10"]}]})
 
 const style=document.createElement("style")
-// 드로어를 열면 구역 전체가 창 본문에 들어오는 높이까지 편집기를 키운다.
-style.textContent=`.demo-detail{display:grid;grid-template-columns:minmax(0,1fr);column-gap:16px}.demo-detail>[data-bar]{grid-column:1/-1}.demo-detail[data-open]{grid-template-columns:minmax(0,1fr) 256px}
-.demo-detail:not([data-open])>[data-drawer]{display:none}.demo-editor,.demo-detail>[data-drawer]{height:400px;min-width:0}.demo-detail[data-open]>:is(.demo-editor,[data-drawer]){height:max(400px,calc(100vh - 336px))}
+// 구역 전체가 창 본문에 들어오는 높이까지 편집기를 키운다.
+style.textContent=`.demo-detail{display:grid;grid-template-columns:minmax(0,1fr) 256px;column-gap:16px}.demo-detail>[data-bar]{grid-column:1/-1}
+.demo-detail>:is(.demo-editor,[data-drawer]){min-width:0;height:max(400px,calc(100vh - 336px))}
 .demo-editor{display:flex;flex-direction:column;overflow:hidden;border:1px solid #d4d4d8;border-radius:8px;background:#fff}.demo-tools{flex:none;padding:8px 12px;border-bottom:1px solid #e4e4e7;background:#f7f7f8;color:#71717a;font-size:13px;line-height:20px}
 .demo-body{flex:1;overflow:auto;padding:16px 20px;outline:none;color:#18181b;font-size:14px;line-height:24px}.demo-body p{margin:0 0 12px}.demo-body td{padding:8px;border:1px solid #d4d4d8}.demo-body img{max-width:100%}
 textarea.demo-body{border:0;resize:none;font-family:monospace;font-size:13px;line-height:20px}`
@@ -72,13 +72,12 @@ const part=host=>{
 const bar=part(box.querySelector("[data-bar]")),drawer=part(box.querySelector("[data-drawer]"))
 drawer.container.style.height="100%"
 
-// 머리말·꼬리말은 아직 실제 창에 연결하지 않은 시안이다.
+// 머리말·꼬리말은 아직 실제 창에 연결하지 않은 시안이다. 연결하면 플토의 템플릿 버튼은 드로어의 칸이 대신한다.
+section.querySelector("[data-whui-tools]")?.remove()
 const template=scenario==="t-master"?null:{source:createTemplates(scenario,all),editor:mountEditor,send}
 function App() {
-  const [open,setOpen]=useState(scenario!=="closed")
   useSyncExternalStore(body.subscribe,body.view)
-  box.toggleAttribute("data-open",open)
-  return <DetailImageDesk upload={upload} shelve={shelve} source={source} body={body} context={context} template={template} open={open} onOpen={setOpen} drawer={drawer.container}/>
+  return <DetailImageDesk upload={upload} shelve={shelve} source={source} body={body} context={context} template={template} drawer={drawer.container}/>
 }
 createRoot(bar.container).render(<PortalContainerContext.Provider value={bar.portal}><App/></PortalContainerContext.Provider>)
 
@@ -94,7 +93,9 @@ void (async()=>{
   await wait(500)
   await press("상세설명",modal.querySelector("[data-whui-product-nav]").shadowRoot)
   await wait(100)
-  const steps={inserted:["원산지 대한민국"],set:["기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
+  const pick=["open","search","uploading","uploaded","loading","error","empty","nomatch","disconnected","readonly"]
+  if(pick.includes(scenario)) await press("넣기")
+  const steps={inserted:["넣기","원산지 대한민국"],set:["넣기","기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
     "t-chosen":["본문"],"t-none":["본문"],"t-master":["본문"],"t-readonly":["본문"],"t-deleted":["본문"],
     "t-first":["본문",FIELD],"t-dialog":["본문",FIELD],"t-loading":["본문",FIELD],"t-error":["본문",FIELD],
     removed:["본문","이름 없는 이미지 빼기"],swap:["본문","배송 안내 바꾸기"]}[scenario]??[]
@@ -105,13 +106,13 @@ void (async()=>{
   if(scenario==="t-changed") await inDialog("신정 휴무 안내","이 상품에 적용")
   if(scenario==="t-release") await inDialog("없음")
   if(scenario==="t-released") await inDialog("없음","이 상품에서 빼기")
-  if(scenario==="t-inserted") await inDialog("신정 휴무 안내\n누르면")
+  if(scenario==="t-inserted") await inDialog("넣기","신정 휴무 안내\n누르면")
   if(scenario==="t-images") await inDialog("머리말 1")
   if(scenario==="t-removed") await inDialog("머리말 1","예시브랜드 브랜드 소개 빼기")
   if(scenario==="t-library") await inDialog("전체 보기")
-  if(scenario==="t-confirm") await inDialog("신정 휴무 안내\n누르면","저장하고 적용")
-  if(["t-saving","t-failed"].includes(scenario)) await inDialog("신정 휴무 안내\n누르면","저장하고 적용","모두 바꾸고 적용")
-  if(scenario==="t-discard") await inDialog("신정 휴무 안내\n누르면","취소")
+  if(scenario==="t-confirm") await inDialog("넣기","신정 휴무 안내\n누르면","저장하고 적용")
+  if(["t-saving","t-failed"].includes(scenario)) await inDialog("넣기","신정 휴무 안내\n누르면","저장하고 적용","모두 바꾸고 적용")
+  if(scenario==="t-discard") await inDialog("넣기","신정 휴무 안내\n누르면","취소")
   if(scenario==="t-new") await inDialog("새 템플릿")
   if(scenario==="t-problem") await inDialog("새 템플릿","저장하고 적용")
   if(scenario==="t-preview") await inDialog("본문과 이어서 보기")
