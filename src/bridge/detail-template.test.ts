@@ -241,3 +241,14 @@ test("연결된 상품을 모두 찾지 못하면 없다고 알리지 않고 실
   await settle()
   assert.equal(f.source.view().status, "error")
 })
+
+test("관리코드를 고치는 중이어도 저장된 코드로 연결된 상품을 찾는다", async () => {
+  const f = await masterOpened([product(1, null)])
+  let asked = ""
+  const list = f.model.onlineProductList
+  Object.assign(f.model, { onlineProductList: (data: any) => { asked = data.multi_search_word; return list(data) } })
+  f.scope.data.c_sale_cd = "고치는 중"
+  await f.source.apply!(2)
+  assert.equal(asked, "M-1")
+  assert.equal(f.source.view().chosen, 2)
+})

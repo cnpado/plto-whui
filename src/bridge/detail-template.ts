@@ -35,6 +35,7 @@ export function templateSource(scope: Any, services: Any): TemplateSource {
   const model = () => services.get("onlineProductModel")
   const listeners = new Set<() => void>()
   const master = scope.data?.shop_cd === "Z000"
+  const firstCode = scope.data?.c_sale_cd
   let products: Linked[] = []
   const chosen = () => id(scope.data?.addcontent_no)
   /** 수정 창에서 연 상품의 저장된 값. 새 상품이면 앞서 연 상품의 값이 남아 있을 수 있어 번호를 맞춰 본다. */
@@ -91,7 +92,8 @@ export function templateSource(scope: Any, services: Any): TemplateSource {
     if (!Array.isArray(links)) throw Error("연결된 상품 형식이 다릅니다.")
     const wanted = new Map<string, Any>(links.filter((p: Any) => p.shop_cd !== "Z000" && p.ol_shop_no).map((p: Any) => [str(p.ol_shop_no), p]))
     if (!wanted.size) return []
-    const codes = [...new Set([scope.data.c_sale_cd, ...[...wanted.values()].map((p) => p.c_sale_cd)].map(str).filter(Boolean))]
+    // 창에서 관리코드를 고치는 중이어도 저장된 코드로 찾는다.
+    const codes = [...new Set([original()?.c_sale_cd ?? firstCode, ...[...wanted.values()].map((p) => p.c_sale_cd)].map(str).filter(Boolean))]
     if (!codes.length) throw Error("판매자관리코드가 없습니다.")
     const found = new Map<string, Any>()
     for (let page = 0; page < PAGES && found.size < wanted.size; page++) {
