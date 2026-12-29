@@ -7,7 +7,7 @@
  * 값과 동작은 모두 ERP 공통 검색바(erp-search)를 거친다. 컨트롤은 모두 32px.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react"
-import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, RotateCcw, Search, SlidersHorizontal, X, type LucideProps } from "lucide-react"
+import { Calendar as CalendarIcon, ChevronDown, Import, Menu, Plus, RefreshCcw, RotateCcw, Search, SlidersHorizontal, X, type IconProps } from "@/components/icons"
 import type { DateRange } from "react-day-picker"
 
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
@@ -31,7 +31,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { DATE_PRESETS, type ErpSearch, type MirrorButton, type Option } from "@/bridge/erp-search"
 import { openDrawer } from "./Shell"
 
-const ACTION_ICONS: Record<string, ComponentType<LucideProps>> = { 주문수집: Import, 직접입력: Plus, 동기화: RefreshCcw }
+const ACTION_ICONS: Record<string, ComponentType<IconProps>> = { 주문수집: Import, 직접입력: Plus, 동기화: RefreshCcw }
 const ACTION_LABELS: Record<string, string> = { 동기화: "주문 동기화" }
 const MATCH_TYPES: Option[] = [
   { label: "부분일치", value: "partial" },

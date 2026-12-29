@@ -7,7 +7,7 @@
  * - SelectionContextItems: 행 우클릭 메뉴의 같은 목록.
  */
 import type { ComponentType } from "react"
-import { ChevronDown, type LucideProps } from "lucide-react"
+import { ChevronDown, type IconProps } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -142,7 +142,7 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
 /** 도구 줄 오른쪽의 결별 메뉴(엑셀·관리·연락). */
 export function ActionMenuButton({ label, icon: I, items, count, align = "end" }: {
   label: string
-  icon?: ComponentType<LucideProps>
+  icon?: ComponentType<IconProps>
   items: ActionItem[]
   count: number
   align?: "start" | "end"
@@ -165,7 +165,7 @@ export function ActionMenuButton({ label, icon: I, items, count, align = "end" }
 }
 
 /** 접힌 도구 줄 ⋯ 안에서 결별 메뉴를 하위 메뉴로. */
-export function ActionSubMenu({ label, icon: I, items, count }: { label: string; icon?: ComponentType<LucideProps>; items: ActionItem[]; count: number }) {
+export function ActionSubMenu({ label, icon: I, items, count }: { label: string; icon?: ComponentType<IconProps>; items: ActionItem[]; count: number }) {
   if (!items.length) return null
   return (
     <DropdownMenuSub>

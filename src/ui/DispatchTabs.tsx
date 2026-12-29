@@ -2,7 +2,7 @@
  * 출고 탭: 통합 출고 관리의 표 카드 안 맨 윗줄. 상품 관리의 유형 탭과 같은 라인 탭을 쓴다.
  * 저장한 조건마다 탭 하나이며 추가·수정·삭제만 한다. 수정과 삭제는 지금 보는 탭에 적용한다.
  */
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn, formatCount } from "@/lib/utils"

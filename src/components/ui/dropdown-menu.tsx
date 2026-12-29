@@ -1,6 +1,6 @@
 import * as React from "react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRight } from "@/components/icons"
 
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
@@ -86,7 +86,7 @@ function DropdownMenuSubTrigger({ className, children, ...props }: React.Compone
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto size-4 text-muted-foreground" />
+      <ChevronRight className="ml-auto size-4 text-muted-foreground" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }

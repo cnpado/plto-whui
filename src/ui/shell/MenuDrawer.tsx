@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Menu, Search } from "lucide-react"
+import { Menu, Search } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ListButton } from "@/components/ui/list-button"
 import { cn } from "@/lib/utils"

@@ -10,7 +10,7 @@ import { ListButton } from "@/components/ui/list-button"
  *   건수는 쇼핑몰 조건을 제외한 전체 검색 결과 기준이다.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Funnel, Plus, Search, X } from "lucide-react"
+import { Funnel, Plus, Search, X } from "@/components/icons"
 
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"

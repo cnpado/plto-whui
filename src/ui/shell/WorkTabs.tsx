@@ -1,6 +1,6 @@
 import { ListButton } from "@/components/ui/list-button"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, Import, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, Import, Plus } from "@/components/icons"
 import { MemoTabButton } from "../MemoTabButton"
 import { SellerCenter } from "../SellerCenter"
 import { ClaimCenter } from "./ClaimCenter"

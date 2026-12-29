@@ -2,7 +2,7 @@
  * 업무 탭 줄의 「클레임」 버튼과 목록, 새 클레임 알림. 어느 화면에서 일하든 같은 자리에 있다.
  * 값만 받아 그린다. 조회와 이동은 shell/ClaimCenter가 맡는다.
  */
-import { PackageX, TriangleAlert } from "lucide-react"
+import { PackageX, TriangleAlert } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { ListButton } from "@/components/ui/list-button"

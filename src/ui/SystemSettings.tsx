@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Deployments, type Deployment } from "./Deployments"
 import { ImageStoreSettings, type ImageStore, type ImageStoreInput } from "./ImageStoreSettings"
 import { PhoneSettings } from "./PhoneSettings"
-import { RefreshCw, X } from "lucide-react"
+import { RefreshCw, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
 import { Input } from "@/components/ui/input"

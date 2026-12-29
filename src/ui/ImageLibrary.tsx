@@ -3,7 +3,7 @@
  * 왼쪽은 용도, 가운데는 이미지, 오른쪽은 마지막에 누른 이미지의 정보, 아래는 넣을 순서다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ArrowRight, Check, EyeOff, ImagePlus, Images, Layers, Loader2, RefreshCw, Trash2, X } from "lucide-react"
+import { ArrowRight, Check, EyeOff, ImagePlus, Images, Layers, Loader2, RefreshCw, Trash2, X } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"

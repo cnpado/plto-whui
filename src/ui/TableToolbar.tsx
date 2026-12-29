@@ -18,15 +18,15 @@ import {
   Gift,
   Loader2,
   MessageSquareText,
-  MoreHorizontal,
+  Ellipsis,
   PanelRightOpen,
   Puzzle,
   Settings2,
   Undo2,
   Warehouse,
   Zap,
-  type LucideProps,
-} from "lucide-react"
+  type IconProps,
+} from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -50,7 +50,7 @@ import { ActionMenuButton, ActionSubMenu, ProductSendButton, SelectionActionsBut
 import { buildActionModel, gridNoun, hasSelectionActions, type ActionItem } from "@/ui/action-model"
 import { readToolbar, toolbarRow, watchToolbar, type ToolEntry, type ToolGroup, type ToolbarSnapshot } from "@/bridge/erp-toolbar"
 
-const ICONS: [RegExp, ComponentType<LucideProps>][] = [
+const ICONS: [RegExp, ComponentType<IconProps>][] = [
   [/^작업/, Zap],
   [/엑셀/, FileSpreadsheet],
   [/추가 ?기능/, Puzzle],
@@ -65,7 +65,7 @@ const iconOf = (label: string) => ICONS.find(([re]) => re.test(label))?.[1]
 
 interface KindMenu {
   label: string
-  icon: ComponentType<LucideProps>
+  icon: ComponentType<IconProps>
   items: ActionItem[]
 }
 
@@ -252,7 +252,7 @@ function MoreTools({ menus, count }: { menus: KindMenu[]; count: number }) {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="icon-sm" aria-label="표 도구 더 보기" title={menus.map((m) => m.label).join(" · ")}>
-          <MoreHorizontal />
+          <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
-import { X } from "lucide-react"
+import { X } from "@/components/icons"
 import { topDialog, watchOutside } from "./dialog-dismiss"
 import { trackEdits } from "./dialog-edits"
 import { detailImages, EDITED } from "./detail-images"

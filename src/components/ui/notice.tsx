@@ -4,7 +4,7 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { X, type LucideIcon } from "lucide-react"
+import { X, type Icon } from "@/components/icons"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
 
@@ -28,7 +28,7 @@ const TONE = {
 }
 
 export function Notice({ icon: Icon, tone = "neutral", title, children, actions, duration, onClose, closeLabel = "알림 닫기" }: {
-  icon: LucideIcon
+  icon: Icon
   tone?: keyof typeof TONE
   title: ReactNode
   children?: ReactNode

@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react"
-import { AtSign, Check, Megaphone, Pin, PinOff, StickyNote, type LucideIcon } from "lucide-react"
+import { AtSign, Check, Megaphone, Pin, PinOff, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -27,7 +27,7 @@ export function MemoDot({ level, label, className }: { level: MemoLevel | "pinne
       level === "pinnedMention" || level === "mention" ? "border-2 border-danger" : DOT[level], className)}/>
 }
 
-const ICON: Record<MemoLevel, [LucideIcon, string]> = {
+const ICON: Record<MemoLevel, [Icon, string]> = {
   notice: [Megaphone, "text-danger"], pinned: [Pin, "text-danger"], mention: [AtSign, "text-danger"],
   open: [StickyNote, "text-memo-open"], done: [StickyNote, "text-subtle-foreground"],
 }

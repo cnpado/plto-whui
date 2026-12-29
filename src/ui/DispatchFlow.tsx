@@ -1,6 +1,6 @@
 import { createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import { RefreshCw } from "lucide-react"
+import { RefreshCw } from "@/components/icons"
 import { actionsFor, targets, type DispatchAction } from "@/lib/dispatch-job"
 import { readJob, runAction } from "@/bridge/dispatch-job"
 import type { DispatchGrid } from "@/bridge/dispatch"

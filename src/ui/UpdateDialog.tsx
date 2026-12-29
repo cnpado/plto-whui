@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { CircleCheck, X } from "lucide-react"
+import { CircleCheck, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { unreadChanges } from "@/lib/changelog"
 

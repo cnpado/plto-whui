@@ -1,13 +1,13 @@
 import type { ComponentType } from "react"
 import {
   ChartPie, CircleEllipsis, CreditCard, Database, Logs, MessageCircleQuestionMark, Package2,
-  Settings, ShoppingBasket, Wallet, Warehouse, type LucideProps,
-} from "lucide-react"
+  Settings, ShoppingBasket, Wallet, Warehouse, type IconProps,
+} from "@/components/icons"
 import type { MenuSection } from "@/bridge/erp-shell"
 import { cn } from "@/lib/utils"
 
 /** ERP 메뉴 test-id → 아이콘. */
-const ICONS: Record<string, ComponentType<LucideProps>> = {
+const ICONS: Record<string, ComponentType<IconProps>> = {
   "navi-order": ShoppingBasket,
   "navi-customer_inquiry": MessageCircleQuestionMark,
   "navi-stock": Warehouse,

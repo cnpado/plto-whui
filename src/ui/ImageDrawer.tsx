@@ -4,7 +4,7 @@
  * 이름, 용도, 세트를 고치는 일은 이미지 보관함(ImageLibrary)에서 한다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, RefreshCw, Replace, Trash2, Undo2 } from "lucide-react"
+import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, RefreshCw, Replace, Trash2, Undo2 } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"

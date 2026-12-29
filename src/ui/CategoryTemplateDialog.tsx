@@ -4,7 +4,7 @@
  * 펼친 쇼핑몰의 상세 양식은 플토 것이라 <slot name="detail">로 그 줄 아래에 보인다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react"
-import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search, X } from "lucide-react"
+import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search, X } from "@/components/icons"
 
 import type { CategoryDialogSource, CategoryDialogView, CategoryShop, CategoryTemplate, ShopStatus, TemplateTab } from "@/bridge/category-dialog"
 import { Badge } from "@/components/ui/badge"

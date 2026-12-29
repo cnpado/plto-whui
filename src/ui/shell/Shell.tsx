@@ -20,8 +20,8 @@ import {
   LogOut,
   Megaphone,
   Undo2,
-  type LucideProps,
-} from "lucide-react"
+  type IconProps,
+} from "@/components/icons"
 
 import { WorkTabs, useTabs } from "./WorkTabs"
 import { RailButton, RailItem } from "./Rail"
@@ -38,7 +38,7 @@ import { activeSection, currentState, workTabKey, readMenu, type MenuItem, type 
 import { readHelp, type HelpItem, type HelpKind } from "@/bridge/erp-help"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-type Icon = ComponentType<LucideProps>
+type Icon = ComponentType<IconProps>
 
 /** 아래 묶음(작업·설정)은 레일 아래쪽에 둔다. */
 const BOTTOM = ["navi-work", "navi-log", "navi-settings", "navi-pay_list"]  // 로그·결제는 대응표에 없는 화면이 생기면 남는다.

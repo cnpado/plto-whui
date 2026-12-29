@@ -3,7 +3,7 @@
  * 값은 조회한 주문에 있는 것을 눌러 고르거나 직접 적는다. 저장할 수 없으면 이유를 그 자리에 보인다.
  */
 import { useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { Plus, X } from "lucide-react"
+import { Plus, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { FilterChip } from "@/components/ui/filter-chip"

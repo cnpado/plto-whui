@@ -1,6 +1,6 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
-import {Phone,TriangleAlert} from "lucide-react"
+import {Phone,TriangleAlert} from "../src/components/icons"
 import {Button} from "@/components/ui/button"
 import {Notice,NoticeProvider} from "@/components/ui/notice"
 import {installScrollbars} from "@/lib/overlay-scrollbars"

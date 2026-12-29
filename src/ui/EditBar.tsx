@@ -6,7 +6,7 @@
  * 결과는 주문별로 「저장 확인 / 반영 안 됨 / 확인 못 함 / 이번에 빠짐」으로 보인다.
  */
 import { useRef, useState, useSyncExternalStore } from "react"
-import { AlertTriangle, CheckCircle2, CircleHelp, Loader2, MinusCircle, Undo2, XCircle } from "lucide-react"
+import { TriangleAlert, CircleCheck, CircleHelp, Loader2, CircleMinus, Undo2, CircleX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { FloatingBar } from "@/components/ui/floating-bar"
@@ -67,7 +67,7 @@ export function EditBar({
     if (result?.kind === "report")
       return (
         <FloatingBar bottom={bottom} onSpace={onSpace} className="border-success-line bg-success-bg text-success-fg">
-          <CheckCircle2 className="size-4" /> 주문 {result.outcomes.length}건이 ERP에 반영된 것을 확인했습니다.
+          <CircleCheck className="size-4" /> 주문 {result.outcomes.length}건이 ERP에 반영된 것을 확인했습니다.
           <Button variant="ghost" size="sm" onClick={() => setResult(null)}>
             닫기
           </Button>
@@ -151,11 +151,11 @@ export function EditBar({
   )
 }
 
-const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof CheckCircle2; className: string }> = {
-  saved: { label: "저장 확인", icon: CheckCircle2, className: "bg-success-fill text-success-fg" },
-  mismatch: { label: "반영 안 됨", icon: XCircle, className: "bg-danger-fill text-danger-fg" },
+const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof CircleCheck; className: string }> = {
+  saved: { label: "저장 확인", icon: CircleCheck, className: "bg-success-fill text-success-fg" },
+  mismatch: { label: "반영 안 됨", icon: CircleX, className: "bg-danger-fill text-danger-fg" },
   unverified: { label: "확인 못 함", icon: CircleHelp, className: "bg-warning-fill text-warning-fg" },
-  held: { label: "이번에 빠짐", icon: MinusCircle, className: "bg-neutral-fill text-muted-foreground" },
+  held: { label: "이번에 빠짐", icon: CircleMinus, className: "bg-neutral-fill text-muted-foreground" },
 }
 const OUTCOME_ORDER: SaveOutcome["status"][] = ["mismatch", "unverified", "held", "saved"]
 
@@ -281,13 +281,13 @@ function SaveDialog({
         <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
           {errors.length > 0 ? (
             <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <AlertTriangle className="size-4" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
+              <TriangleAlert className="size-4" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
             </span>
           ) : phase ? (
             <span className="inline-flex items-center gap-1 text-label text-muted-foreground">{PHASE_TEXT[phase]}</span>
           ) : error ? (
             <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <AlertTriangle className="size-4" /> {error}
+              <TriangleAlert className="size-4" /> {error}
             </span>
           ) : offPage ? (
             <span className="text-label text-muted-foreground">이 페이지에 없는 주문 {offPage}건은 지금 ERP 값을 확인할 수 없어 저장하지 않습니다.</span>

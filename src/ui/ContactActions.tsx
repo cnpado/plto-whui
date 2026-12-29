@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from "react"
 import {Popover,PopoverContent,PopoverTrigger} from "@/components/ui/popover"
-import {CircleAlert,CircleCheck,Info,Loader2,X} from "lucide-react"
+import {CircleAlert,CircleCheck,Info,Loader2,X} from "@/components/icons"
 import {Alert,AlertDescription,AlertTitle} from "@/components/ui/alert"
 import {Select,SelectTrigger,SelectValue,SelectItem,SelectContent} from "@/components/ui/select"
 import {CellLink} from "@/components/ui/cell-button"

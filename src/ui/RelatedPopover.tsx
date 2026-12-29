@@ -1,6 +1,6 @@
 import { CellIconButton, CellLink } from "@/components/ui/cell-button"
 import { useEffect, useState, type ReactNode } from "react"
-import { ArrowUpRight, ExternalLink, Loader2, Package, X } from "lucide-react"
+import { ArrowUpRight, ExternalLink, Loader2, Package, X } from "@/components/icons"
 import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { saleStatus } from "@/bridge/sale-status"
 import { Button } from "@/components/ui/button"

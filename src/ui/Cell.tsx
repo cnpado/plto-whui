@@ -4,7 +4,7 @@ import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellLink } from "@/components/ui/cell-button"
 import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
-import { ExternalLink } from "lucide-react"
+import { ExternalLink } from "@/components/icons"
 
 import { OrderStatus, StatusBadge } from "./StatusBadge"
 import { orderTone } from "@/bridge/order-status"

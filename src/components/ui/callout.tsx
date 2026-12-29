@@ -3,7 +3,7 @@
  * shadcn의 Tooltip은 마우스를 올려야 뜨고, Popover는 떠 있는 동안 Esc와 바깥 클릭을 먼저 가져가므로
  * 일하는 중에 스스로 떠서 기다리는 안내에는 쓰지 않는다. 화면 전체의 새 소식은 Notice를 쓴다.
  */
-import { X } from "lucide-react"
+import { X } from "@/components/icons"
 import { Button } from "./button"
 
 export function Callout({ children, onClick, onClose }: { children: string; onClick: () => void; onClose: () => void }) {

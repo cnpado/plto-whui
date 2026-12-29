@@ -1,5 +1,5 @@
 /** 상품 수정 창의 머리말, 구역 목록, 바뀐 항목 안내. 입력칸은 플토 양식이 그린다(bridge/product-form.ts). */
-import { CircleAlert } from "lucide-react"
+import { CircleAlert } from "@/components/icons"
 import { type ReactNode } from "react"
 import { saleStatus } from "@/bridge/sale-status"
 import type { ProductView } from "@/bridge/product-form"

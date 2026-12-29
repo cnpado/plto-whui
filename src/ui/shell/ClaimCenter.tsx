@@ -3,7 +3,7 @@
  * 본 클레임과 알림 설정은 계정별로 이 브라우저에 남긴다. 저장값에는 주문 식별자와 종류만 둔다.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import { TriangleAlert } from "lucide-react"
+import { TriangleAlert } from "@/components/icons"
 import { dispatchOrders } from "@/bridge/shipment-orders"
 import { transitioning, workTabKey } from "@/bridge/erp-shell"
 import { openDestination } from "@/bridge/memo-nav"

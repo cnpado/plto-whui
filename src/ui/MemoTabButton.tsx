@@ -1,4 +1,4 @@
-import { MessagesSquare, WifiOff } from "lucide-react"
+import { MessagesSquare, WifiOff } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Callout } from "@/components/ui/callout"
 import { WorkCount } from "./WorkCount"

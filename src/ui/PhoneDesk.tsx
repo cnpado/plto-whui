@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react"
-import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "lucide-react"
+import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "@/components/icons"
 import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"

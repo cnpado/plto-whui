@@ -1,5 +1,5 @@
 import { useRef, useEffect, type ReactNode } from "react"
-import { CircleHelp } from "lucide-react"
+import { CircleHelp } from "@/components/icons"
 
 import {
   ContextMenuContent,

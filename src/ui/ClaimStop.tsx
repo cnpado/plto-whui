@@ -3,7 +3,7 @@
  * 목록은 shell/ClaimCenter가 3분마다 넣고, 주문 표와 주문 상세는 읽기만 한다.
  */
 import { useSyncExternalStore } from "react"
-import { OctagonAlert } from "lucide-react"
+import { OctagonAlert } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

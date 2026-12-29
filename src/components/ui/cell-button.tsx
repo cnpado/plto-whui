@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react"
-import { ChevronDown, StickyNote } from "lucide-react"
+import { ChevronDown, StickyNote } from "@/components/icons"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
 

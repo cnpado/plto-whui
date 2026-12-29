@@ -14,6 +14,14 @@
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
  */
 
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon"
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon"
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon"
+import CancelCircleIcon from "@hugeicons/core-free-icons/CancelCircleIcon"
+import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon"
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon"
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon"
+import type { IconShapes } from "@/components/icons"
 import { categoryDialogCss } from "./category-dialog-css"
 import { nativeTableCss } from "./native-tables"
 import { productFormCss } from "./product-form-css"
@@ -58,21 +66,26 @@ export { C as nativeColors }
 /** 모서리: 창·상자, 입력칸·버튼, 태그 (app.css --radius-lg·md·sm) */
 const R = { surface: "12px", control: "8px", tag: "4px" }
 
-/** lucide 아이콘을 CSS mask로 쓴다(색은 background-color). */
-function icon(body: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
+/** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
+function icon(shapes: IconShapes, color = "black"): string {
+  const body = shapes.map(([tag, { key: _, ...attrs }]) => {
+    const text = Object.entries<string | number>({ ...attrs, strokeWidth: 2 })
+      .map(([name, value]) => `${name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}="${value === "currentColor" ? color : value}"`)
+    return `<${tag} ${text.join(" ")}/>`
+  }).join("")
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">${body}</svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
 const ICON = {
-  success: icon(`<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>`),
-  error: icon(`<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>`),
+  success: icon(CheckmarkCircle02Icon),
+  error: icon(CancelCircleIcon),
   /** 체크 표시와 라디오 점은 면 위에 바로 그리므로 색을 넣는다. */
-  check: icon(`<path d="M20 6 9 17l-5-5"/>`).replace("black", "white"),
-  chevron: icon(`<path d="m9 18 6-6-6-6"/>`),
-  notice: icon(`<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`),
-  info: icon(`<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`),
-  x: icon(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`),
+  check: icon(Tick02Icon, "white"),
+  chevron: icon(ArrowRight01Icon),
+  notice: icon(Alert02Icon),
+  info: icon(InformationCircleIcon),
+  x: icon(Cancel01Icon),
 }
 
 const mask = (url: string) => `-webkit-mask: ${url} center / contain no-repeat; mask: ${url} center / contain no-repeat;`

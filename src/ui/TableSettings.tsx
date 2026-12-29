@@ -4,7 +4,7 @@ import { ListButton } from "@/components/ui/list-button"
  * 강조·배지 값은 바로 적용·저장한다(lib/table-settings). 주문은 공통 열 설정을 사용하고 나머지는 ERP 설정 창을 연다.
  */
 import { useState, type ReactNode } from "react"
-import { ArrowUpDown, ChevronRight, Columns3, Plus, Settings2, X, type LucideIcon } from "lucide-react"
+import { ArrowUpDown, ChevronRight, Columns3, Plus, Settings2, X, type Icon } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -38,7 +38,7 @@ const flatItems = (items: ToolEntry[]): Extract<ToolEntry, { kind: "item" }>[] =
  * ERP 설정 버튼(노출항목설정·데이터 정렬. 펼침 목록이면 그 항목들)을 창 안에서 누르게 한다.
  * 누르면 표 설정 창을 닫고 ERP 원래 요소를 누른다. ERP가 버튼을 보이지 않으면 이 줄도 없다.
  */
-function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: LucideIcon; groups: ToolGroup[]; onDone: () => void }) {
+function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: Icon; groups: ToolGroup[]; onDone: () => void }) {
   const rows = groups.flatMap((group) =>
     group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
   return (

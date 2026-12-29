@@ -4,7 +4,7 @@
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts.
  */
 import { Fragment, useEffect, useRef, useState } from "react"
-import { Loader2, RotateCcw, Search } from "lucide-react"
+import { Loader2, RotateCcw, Search } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"

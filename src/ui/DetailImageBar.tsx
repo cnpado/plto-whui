@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore, type ReactNode } from "react"
-import { ImagePlus, Loader2 } from "lucide-react"
+import { ImagePlus, Loader2 } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { IMAGE_TYPES } from "@/lib/detail-image"

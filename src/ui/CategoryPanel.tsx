@@ -4,7 +4,7 @@
  * 접으면 유형 탭 줄 맨 앞에 버튼만 남고, 걸린 분류의 이름과 해제 버튼을 보인다.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { ChevronRight, LoaderCircle, Folder, FolderOpen, FolderTree, PanelLeftClose, Settings2, X } from "lucide-react"
+import { ChevronRight, Loader2, Folder, FolderOpen, FolderTree, PanelLeftClose, Settings2, X } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -201,7 +201,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                       </>
                     ) : <span className="w-1 shrink-0" />}
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                    {saving === row.key ? <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" role="status" aria-label="분류에 넣는 중" />
+                    {saving === row.key ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" role="status" aria-label="분류에 넣는 중" />
                       : <span className={cn("font-normal tabular-nums", row.count ? "text-muted-foreground" : "text-subtle-foreground")}>{row.count?.toLocaleString()}</span>}
                   </div>
                 )

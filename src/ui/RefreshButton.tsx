@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { RefreshCw } from "lucide-react"
+import { RefreshCw } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { refreshAge, manualRefresh } from "@/bridge/table-refresh"
 import type { ErpSearch } from "@/bridge/erp-search"

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronDown, ExternalLink, Star, Store } from "lucide-react"
+import { ChevronDown, ExternalLink, Star, Store } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"

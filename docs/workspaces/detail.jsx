@@ -1,5 +1,5 @@
 import {useState} from "react"
-import {ChevronUp,ChevronDown,PanelRightClose,Check,CircleAlert,ArrowRight,MessageSquareText,Clock3} from "lucide-react"
+import {ChevronUp,ChevronDown,PanelRightClose,Check,CircleAlert,ArrowRight,MessageSquareText,Clock3} from "../../src/components/icons"
 import {goods,money} from "./catalog"
 
 export function Badge({children}) {

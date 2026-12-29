@@ -9,7 +9,7 @@ import { Fragment, memo, useLayoutEffect, useEffect, useMemo, useRef, useState, 
 import { bodyColumns, columnOrigin, contentWidth, previewOffsets, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
-import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "lucide-react"
+import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "@/components/icons"
 
 import { beforeRefresh } from "@/bridge/table-refresh"
 import { trackDrag } from "@/lib/drag-label"

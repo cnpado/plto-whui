@@ -1,7 +1,7 @@
 /* 상세설명 편집기 위의 이미지 줄과 거기서 여는 드로어, 이미지 보관함. */
 import { useEffect, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
-import { PanelRight } from "lucide-react"
+import { PanelRight } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import type { DetailBody } from "@/lib/detail-body"
 import type { LibraryContext, LibrarySource } from "@/lib/image-library"

@@ -1,7 +1,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { CheckIcon, MinusIcon } from "lucide-react"
+import { Check, Minus } from "@/components/icons"
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 
 function Checkbox({
@@ -22,8 +22,8 @@ function Checkbox({
         className="grid place-content-center text-current transition-none"
       >
         {/* 일부만 고른 상태(indeterminate)는 ✓ 대신 −로 보인다. */}
-        <CheckIcon className="size-3 group-data-[state=indeterminate]/cb:hidden" />
-        <MinusIcon className="hidden size-3 group-data-[state=indeterminate]/cb:block" />
+        <Check className="size-3 group-data-[state=indeterminate]/cb:hidden" />
+        <Minus className="hidden size-3 group-data-[state=indeterminate]/cb:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )
