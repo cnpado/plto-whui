@@ -17,7 +17,7 @@ import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
-import { priceSelection, type PriceIO } from "./price-products"
+import { priceSelection } from "./price-products"
 import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
@@ -1043,33 +1043,6 @@ export class ErpGrid {
   /** 가격 일괄 조정 대상으로 고른 행. 접히거나 숨은 행도 선택돼 있으면 포함한다. */
   priceSelection() {
     return priceSelection(this.businessRows().filter(r => r.isSelected).map(r => r.entity))
-  }
-
-  /** 표의 탭·검색과 관계없이 쇼핑몰 상품을 조회하고 판매가를 저장하는 통로. */
-  priceIO(): PriceIO {
-    const context = () => this.stillAttached() ? this.productContext() : null
-    return {
-      context,
-      wait: () => new Promise(resolve => window.setTimeout(resolve, 430)),
-      list: async query => {
-        const model = this.service("onlineProductModel")
-        if (!context() || !String(model?.onlineProductList).includes("/app/product/online/list")) throw new Error("상품 조회를 지원하지 않는 화면입니다.")
-        let timer: number | undefined
-        try {
-          const response = await Promise.race([model.onlineProductList(query), new Promise((_, reject) => {
-            timer = window.setTimeout(() => reject(new Error()), 30000)
-          })]).catch(() => { throw new Error("상품 조회에 실패했습니다. 다시 시도해 주세요.") })
-          return response?.data
-        } finally {
-          window.clearTimeout(timer)
-        }
-      },
-      send: payload => this.sendProduct(payload, () => {
-        const ctx = context()
-        if (!ctx) throw new Error("현재 계정과 가격 수정 권한을 확인할 수 없습니다.")
-        return ctx
-      }),
-    }
   }
 
   // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------

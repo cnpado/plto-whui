@@ -3,7 +3,12 @@ import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
 import { Button } from "@/components/ui/button"
 import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
+import { priceIO, priceRequest } from "@/bridge/price-io"
 import { findPriceProducts, loadPriceProducts, savePriceProducts, type PriceSelection } from "@/bridge/price-products"
+import { applyPriceRun, restorePriceRun } from "@/bridge/price-runs"
+import type { PriceRun, PriceRunItem } from "@/lib/price-run"
+import type { PriceBook } from "./PriceRuns"
+import { usePriceFeed } from "./price-feed"
 import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
 import { Memos } from "./DetailPanel"
@@ -11,6 +16,18 @@ import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
 
 type Props = ComponentProps<typeof OrderTable>
+
+const oneRun = async (op: string, run: PriceRun, data = {}) => (await priceRequest<{ run: PriceRun }>(op, { id: run.id, version: run.version, ...data })).run
+const priceBook = (reload: () => void): PriceBook => ({
+  list: async () => (await priceRequest<{ runs: PriceRun[] }>("price.list")).runs,
+  items: id => priceRequest<{ run: PriceRun; items: PriceRunItem[] }>("price.items", { id }),
+  held: async () => (await priceRequest<{ held: { id: string; due: number | null }[] }>("price.held")).held,
+  current: items => loadPriceProducts(priceIO, { masters: [], items: items.map(i => ({ product: i.product, id: i.id })) }),
+  restore: async (id, hooks) => { try { return await restorePriceRun(priceRequest, priceIO, id, false, hooks) } finally { reload() } },
+  setDue: (run, due) => oneRun("price.due", run, { due }),
+  close: run => oneRun("price.close", run),
+  sent: run => oneRun("price.sent", run),
+})
 
 function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (value: boolean) => void; grid: ErpGrid; row: ErpRow; close: () => void}) {
   useSyncExternalStore(grid.subscribe, grid.getVersion)
@@ -51,7 +68,9 @@ export function ProductSheet(props: Props) {
   const sheet = useRef<HTMLDivElement>(null)
   const review = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
-  const [adjust, setAdjust] = useState<PriceSelection | null>(null)
+  const prices = usePriceFeed()
+  // 창을 연 때 서버를 쓸 수 있었는지로 정한다. 쓰는 도중에 기록 방식이 바뀌지 않게 한다.
+  const [adjust, setAdjust] = useState<{ picked: PriceSelection; book: PriceBook | null } | null>(null)
   const groups = productGroups(drafts)
   useSheetSave(sheet, review, !!ctx, open || saving)
 
@@ -105,7 +124,8 @@ export function ProductSheet(props: Props) {
   const editing = byScope.size > 0 || saving
   const priceTools = ctx && !ctx.sku && ctx.prices && <Button variant="outline" size="sm" disabled={editing}
     title={editing ? "표에서 고친 내용을 먼저 저장하거나 되돌리세요." : "상품을 찾아 고르고 판매가를 할인율로 역산해 고칩니다."}
-    onClick={() => setAdjust(grid.priceSelection())}>가격 일괄 조정</Button>
+    onClick={() => setAdjust({ picked: grid.priceSelection(), book: prices.ready ? priceBook(() => grid.reloadData()) : null })}>가격 일괄 조정
+    {prices.alert > 0 ? <span className="text-danger-fg tabular-nums">확인 {prices.alert}</span> : prices.active > 0 && <span className="text-muted-foreground tabular-nums">{prices.active}</span>}</Button>
   const categories = adjust ? search?.categories() : null
 
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
@@ -132,11 +152,11 @@ export function ProductSheet(props: Props) {
       }}>모두 되돌리기</Button>
       <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
     </div>}
-    {adjust && <PriceAdjustDialog selection={adjust} categories={categories?.categories ?? []} category={categories?.picked ?? null}
-      load={picked => loadPriceProducts(grid.priceIO(), picked)}
-      find={query => findPriceProducts(grid.priceIO(), query)}
-      save={async (items, hooks) => {
-        try { return await savePriceProducts(grid.priceIO(), items, hooks) } finally { grid.reloadData() }
+    {adjust && <PriceAdjustDialog selection={adjust.picked} book={adjust.book} categories={categories?.categories ?? []} category={categories?.picked ?? null}
+      load={picked => loadPriceProducts(priceIO, picked)}
+      find={query => findPriceProducts(priceIO, query)}
+      save={async (items, plan, hooks) => {
+        try { return await (adjust.book ? applyPriceRun(priceRequest, priceIO, items, plan, hooks) : savePriceProducts(priceIO, items, hooks)) } finally { grid.reloadData() }
       }}
       onClose={() => setAdjust(null)}/>}
     {open && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}

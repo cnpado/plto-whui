@@ -25,6 +25,7 @@ import { EMPTY_LAUNCHER, setMemoLauncher, useMemoLauncher } from "./memo-launche
 import { useMemoNews } from "./useMemoNews"
 import { FreshMark } from "./WorkCount"
 import { freshNote, memoWork } from "@/lib/memo-work"
+import { setPriceFeed } from "./price-feed"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
 import { ConfirmComplete, PinnedMark, PinButton, PinControl, type PinKind, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
@@ -252,6 +253,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     })
   }, [feed, session])
   useEffect(() => () => setMemoFlags({ready:false, flags:[], notes:[], flag:undefined, note:undefined}), [])
+  useEffect(() => { setPriceFeed(feed?.prices) }, [feed])
+  useEffect(() => () => setPriceFeed(), [])
   // 보류 사유 메모는 저장되는 즉시 고정하고, 주문이 발송되면 완료한다.
   const holdFeed = useRef(feed)
   useEffect(() => { holdFeed.current = feed }, [feed])

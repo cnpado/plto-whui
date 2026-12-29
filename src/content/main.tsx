@@ -34,6 +34,7 @@ import { ServiceSheet } from "@/ui/ServiceSheet"
 import { panelCss } from "@/styles/service-panel"
 import { DetailPanel } from "@/ui/DetailPanel"
 import { TeamMemos } from "@/ui/TeamMemos"
+import { PriceRestorer } from "@/ui/PriceRestorer"
 import { AccessProvider } from "@/ui/SystemSettings"
 import { Button } from "@/components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
@@ -580,7 +581,7 @@ function renderShell() {
       <PortalContainerContext.Provider value={shellMount.portal}>
         <UpdateDialog />
         <NoticeProvider>
-        {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /></AccessProvider> :
+        {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /><PriceRestorer /></AccessProvider> :
           <ShellOffButton onTurnOn={() => { logReturn("shell"); setShell(true) }} />}
         </NoticeProvider>
       </PortalContainerContext.Provider>
