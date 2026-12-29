@@ -85,6 +85,7 @@ function useErpToolbar(grid: ErpGrid, enabled: boolean): ToolbarSnapshot {
 
 export function TableToolbar({
   layoutSettings,
+  tools,
   grid,
   snap,
   onShowOriginal,
@@ -92,6 +93,8 @@ export function TableToolbar({
   filters,
 }: {
   layoutSettings?: ReactNode
+  /** 이 화면만의 버튼. 접히지 않게 처리 버튼과 함께 둔다. */
+  tools?: ReactNode
   grid: ErpGrid
   snap: ErpSnapshot
   onShowOriginal?: () => void
@@ -150,6 +153,7 @@ export function TableToolbar({
       {model.leftover.map((g) => <ToolButton key={g.label} group={g} />)}
       <div ref={endRef} className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {dispatch && <DispatchTools grid={grid} count={count} />}
+        {tools}
         {/* 처리 버튼은 접히지 않게 결별 메뉴(메시지…) 왼쪽에 둔다. */}
         {stageTools.map((t) => (
           <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>

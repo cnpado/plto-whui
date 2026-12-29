@@ -17,6 +17,7 @@ import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
+import { priceSelection, type PriceIO } from "./price-products"
 import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
@@ -994,25 +995,61 @@ export class ErpGrid {
         await this.reloadAndWait()
         if (before === current().rows) throw new Error("새 상품 목록을 확인할 수 없습니다.")
       },
-      send: payload => new Promise<void>((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error("저장 응답이 없습니다. 반영 여부를 확인하세요.")), 30000)
-        this.apply(() => {
-          try {
-            const { ctx } = current()
-            const done = (status: string, response: Any) => {
-              window.clearTimeout(timer)
-              if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
-              else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
-            }
-            if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
-            else this.service("onlineProductModel").editBatch(payload, done)
-          } catch (error) {
-            window.clearTimeout(timer)
-            reject(error)
-          }
-        })
-      }),
+      send: payload => this.sendProduct(payload, () => current().ctx),
     })
+  }
+
+  private sendProduct(payload: Record<string, unknown>, context: () => ProductContext) {
+    return new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("저장 응답이 없습니다. 반영 여부를 확인하세요.")), 30000)
+      this.apply(() => {
+        try {
+          const ctx = context()
+          const done = (status: string, response: Any) => {
+            window.clearTimeout(timer)
+            if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
+            else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
+          }
+          if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
+          else this.service("onlineProductModel").editBatch(payload, done)
+        } catch (error) {
+          window.clearTimeout(timer)
+          reject(error)
+        }
+      })
+    })
+  }
+
+  /** 가격 일괄 조정 대상으로 고른 행. 접히거나 숨은 행도 선택돼 있으면 포함한다. */
+  priceSelection() {
+    return priceSelection(this.businessRows().filter(r => r.isSelected).map(r => r.entity))
+  }
+
+  /** 표의 탭·검색과 관계없이 쇼핑몰 상품을 조회하고 판매가를 저장하는 통로. */
+  priceIO(): PriceIO {
+    const context = () => this.stillAttached() ? this.productContext() : null
+    return {
+      context,
+      wait: () => new Promise(resolve => window.setTimeout(resolve, 430)),
+      list: async query => {
+        const model = this.service("onlineProductModel")
+        if (!context() || !String(model?.onlineProductList).includes("/app/product/online/list")) throw new Error("상품 조회를 지원하지 않는 화면입니다.")
+        let timer: number | undefined
+        try {
+          const response = await Promise.race([model.onlineProductList(query), new Promise((_, reject) => {
+            timer = window.setTimeout(() => reject(new Error()), 30000)
+          })]).catch(() => { throw new Error("상품 조회에 실패했습니다. 다시 시도해 주세요.") })
+          return response?.data
+        } finally {
+          window.clearTimeout(timer)
+        }
+      },
+      send: payload => this.sendProduct(payload, () => {
+        const ctx = context()
+        if (!ctx) throw new Error("현재 계정과 가격 수정 권한을 확인할 수 없습니다.")
+        return ctx
+      }),
+    }
   }
 
   // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------

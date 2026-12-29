@@ -775,8 +775,11 @@ export function OrderTable({
   detailCollapsed = false,
   onOpenDetail,
   search = null,
+  tools,
 }: {
   grid: ErpGrid
+  /** 표 도구 줄 오른쪽에 더할 이 화면만의 버튼 */
+  tools?: ReactNode
   /** 이 화면의 ERP 검색바. 있으면 열 머리 필터를 단다. */
   search?: ErpSearch | null
   onShowOriginal?: () => void
@@ -1602,6 +1605,7 @@ export function OrderTable({
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
+        tools={tools}
         grid={grid}
         snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
         onShowOriginal={onShowOriginal}
