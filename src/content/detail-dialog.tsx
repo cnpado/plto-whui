@@ -44,16 +44,20 @@ function runOriginal(button: HTMLButtonElement) {
 }
 
 /** 이미지를 올리는 동안 저장하면 그 이미지가 빠지므로 끝날 때까지 버튼을 막는다. */
-function Actions({ footer, uploading }: Pick<Parts, "footer"> & { uploading: boolean }) {
+const PRIMARY = ".btn-primary,.btn-info,.btn-success"
+
+function Actions({ footer, uploading, primaryLast }: Pick<Parts, "footer"> & { uploading: boolean; primaryLast: boolean }) {
   const buttons = [...footer.querySelectorAll<HTMLButtonElement>(":scope > button.btn")].filter(available)
   const simple = buttons.length > 0 && [...footer.children].every(el =>
     el.matches("button.btn,.ng-hide,.hide,[hidden],[data-whui-actions]")) &&
     buttons.every(b => b.textContent?.trim() && !b.querySelector("input,select,.dropdown-menu"))
+  // 상품 수정 창은 다른 작업 창처럼 주 버튼을 오른쪽 끝에 둔다. 플토는 「수정」 다음에 「취소」를 놓는다.
+  if (primaryLast) buttons.sort((a, b) => Number(a.matches(PRIMARY)) - Number(b.matches(PRIMARY)))
   useReplacement(footer, simple)
   if (!simple) return null
   return <div className="flex flex-wrap justify-end gap-2">
     {buttons.map((button, i) => <Button key={i} disabled={uploading || disabled(button)} title={uploading ? "이미지를 모두 올린 뒤 누를 수 있습니다." : button.title || undefined}
-      variant={button.matches(".btn-danger") ? "destructive" : button.matches(".btn-primary,.btn-info,.btn-success") ? "default" : "outline"}
+      variant={button.matches(".btn-danger") ? "destructive" : button.matches(PRIMARY) ? "default" : "outline"}
       onClick={event => {
         event.stopPropagation()
         runOriginal(button)
@@ -211,7 +215,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
       {frame ? <ProductDialog {...frame} modal={modal} nav={nav} panel={panel} target={target} changes={changes}/>
         : <DetailTabs nav={nav} panel={panel} target={target}/>}
       {asking && <LeaveDialog onStay={() => ask(false)} onLeave={leave}/>}
-      {createPortal(<Actions footer={footer} uploading={!!images?.busy()}/>, actions.container)}
+      {createPortal(<Actions footer={footer} uploading={!!images?.busy()} primaryLast={!!form}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
     </PortalContainerContext.Provider>)
   }
