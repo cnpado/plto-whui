@@ -228,7 +228,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const statusFor = (uniq?:string) => statuses ? statuses.get(uniq || "") || "상태 확인 불가" : "상태 조회 중"
   const work = useMemo(() => memoWork(feed?.notes ?? [], feed?.flags ?? [], logs, feed?.me ?? ""), [feed, logs])
   const {fresh,tagged,dismiss} = news
-  useEffect(() => { setMemoLauncher({ ...work, fresh, tagged, dismiss, alert: !!(problem || offline || feed?.beeperAlert) }) }, [work, fresh, tagged, dismiss, problem, offline, feed?.beeperAlert])
+  useEffect(() => { setMemoLauncher({ count: work, fresh, tagged, dismiss, alert: !!(problem || offline || feed?.beeperAlert) }) }, [work, fresh, tagged, dismiss, problem, offline, feed?.beeperAlert])
 
   const flagged = (memo:string) => !!feed?.flags?.some(f => f.memo === memo)
   const memoFlags = useMemoFlags()
@@ -567,7 +567,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <MemoIcon level={level}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
-                  {n && freshNote(n,news.marks) && <FreshMark urgent={level==="mention"}/>}
+                  {n && freshNote(n,news.marks) && <FreshMark urgent={level==="mention" || level==="pinned"}/>}
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
                   {!request && status && <span className="ml-auto shrink-0">{status}</span>}

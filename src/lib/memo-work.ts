@@ -1,23 +1,17 @@
-/** 업무 탭 줄의 메모 숫자: 무엇을 세고, 무엇이 급하고, 무엇이 새로 들어왔는지. 클레임(lib/claims.ts)과 같은 뜻으로 보인다. */
+/** 업무 탭 줄의 메모 숫자: 무엇을 세고, 무엇이 새로 들어왔는지. */
 import { pinned, requested, type LogMemo } from "@/bridge/memo-log"
 import type { FlagRecord, Note } from "@/bridge/team-memos"
 
 /**
- * 끝나지 않은 공동 메모(주문 연결 대기·전화상담 포함), 아직 확인하지 않은 태그, 중요 표시한 메모.
- * 플레이오토 메모는 메모 창을 열어야 읽으므로 중요 표시한 것만 센다. 창을 여닫을 때 숫자가 바뀌지 않아야 한다.
+ * 꼭 봐야 하는 메모만 센다: 확인하지 않은 태그와 중요 표시한 메모(2026-12-29 사용자 요청).
+ * 끝나지 않은 일반 메모까지 세면 숫자가 늘 떠 있어 무시하게 된다. 일반 메모는 메모 창에서만 보인다.
+ * 주문보류 때 자동으로 고정된 메모도 뺀다. 보류 주문은 보류 화면에서 따로 본다.
  */
 export function memoWork(notes: Note[], flags: FlagRecord[], logs: LogMemo[], me: string) {
   const receipts = new Map(logs.flatMap(l => l.receipt ? [[l.receipt, l] as const] : []))
   const done = new Set(logs.filter(l => l.status === "완료").map(l => l.id.slice(4)))
-  let count = 0
-  let urgent = false
-  for (const note of notes) {
-    const hot = requested(note, me) || pinned({ note, log: receipts.get(note.id) })
-    if (hot || (!note.completed && !note.link)) count++
-    urgent ||= hot
-  }
-  const erp = flags.filter(f => !done.has(f.memo)).length
-  return { count: count + erp, urgent: urgent || erp > 0 }
+  return notes.filter(note => requested(note, me) || pinned({ note, log: receipts.get(note.id) })).length +
+    flags.filter(f => f.reason !== "hold" && !done.has(f.memo)).length
 }
 
 /** call: 말풍선으로 알릴 태그. 메모를 열거나 말풍선을 닫을 때까지 남는다 */
@@ -52,3 +46,7 @@ export function compareMemos(notes: Note[], me: string, seen: SeenMemos | null):
 }
 
 export const freshNote = (note: Note, marks: string[]) => marks.some(k => k.slice(2).split(":")[0] === note.id)
+
+/** 숫자를 채운 원으로 바꿀 새 소식. 일반 메모가 새로 와도 목록에만 「새」를 붙인다. */
+export const loudNews = (notes: Note[], me: string, seen: SeenMemos | null) =>
+  !!seen && notes.some(n => (requested(n, me) || pinned({ note: n })) && freshNote(n, seen.fresh))

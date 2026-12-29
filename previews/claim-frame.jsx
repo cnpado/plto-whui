@@ -31,8 +31,8 @@ const many=Array.from({length:120},(_,i)=>claim(100+i,["반품요청","교환접
 const all=[cancel,late,fresh,...open,...recheck]
 const seen={known:[],fresh:compareClaims([fresh,cancel],{known:[],fresh:[]}).seen.fresh}
 
-// [처리할 수, 급함, 새로 들어옴, 말풍선 태그 수, 연결 문제]
-const memos={"memo-none":[0],"memo-some":[2],"memo-urgent":[2,true],"memo-new":[3,false,true],"memo-tag":[3,true,true,1],"memo-tags":[12,true,true,2],"memo-many":[120,false,true],"memo-offline":[2,false,false,0,true]}
+// [확인할 수, 새로 들어옴, 말풍선 태그 수, 연결 문제]
+const memos={"memo-none":[0],"memo-some":[2],"memo-new":[3,true],"memo-tag":[1,true,1],"memo-tags":[12,true,2],"memo-many":[120,true],"memo-offline":[2,false,0,true]}
 // [클레임, 새 건수, 열림, 조회 실패, 알림 켬]
 const menus={
   none:[[],0],some:[open,0],new:[[fresh,...open],1],urgent:[[cancel,late,...open],1],many:[many,0],"failed-button":[open,0,false,true],
@@ -56,13 +56,13 @@ function Timed(){
 }
 function Menu(){
   const [claims,count,opened=false,failed=false,on=true]=menus[state]??menus.none
-  const [memoCount,urgent=false,isNew=false,tags=0,offline=false]=memos[state]??[2]
+  const [memoCount,isNew=false,tags=0,offline=false]=memos[state]??[2]
   const [memoOpen,setMemoOpen]=useState(false),[memoNew,setMemoNew]=useState(isNew),[tagged,setTagged]=useState(tags)
   const [shown,show]=useState(opened),[left,setLeft]=useState(count),[alerts,setAlerts]=useState(on)
   return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-10 items-center justify-end bg-muted text-table text-muted-foreground">
     <ClaimMenu claims={claims} seen={seen} fresh={shown?0:left} failed={failed} open={shown} onOpenChange={v=>{show(v);setLeft(0)}}
       onPick={()=>show(false)} onScreen={()=>show(false)} alerts={alerts} onAlerts={setAlerts}/>
-    <span className="mr-3 h-full"><MemoTabButton open={memoOpen} count={memoCount} urgent={urgent} fresh={memoNew} tagged={tagged} alert={offline}
+    <span className="mr-3 h-full"><MemoTabButton open={memoOpen} count={memoCount} fresh={memoNew} tagged={tagged} alert={offline}
       onToggle={()=>{setMemoOpen(!memoOpen);setMemoNew(false);setTagged(0)}} onDismiss={()=>setTagged(0)}/></span>
   </nav>
 }

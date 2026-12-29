@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { Feed } from "@/bridge/team-memos"
-import { compareMemos, parseSeenMemos, type SeenMemos } from "@/lib/memo-work"
+import { compareMemos, loudNews, parseSeenMemos, type SeenMemos } from "@/lib/memo-work"
 
 /** 새 메모를 계정별로 이 브라우저에 기억한다. 저장값에는 메모 번호만 둔다. 메모를 열면 지우고 목록의 「새」 표시만 남긴다. */
 export function useMemoNews(account: string, feed: Feed | undefined, open: boolean) {
@@ -38,5 +38,5 @@ export function useMemoNews(account: string, feed: Feed | undefined, open: boole
     const now = load() ?? memory.current
     if (now) save({ ...now, call: [] })
   }, [load, save])
-  return { fresh: !!seen?.fresh.length, tagged: seen?.call.length ?? 0, marks, dismiss }
+  return { fresh: !!feed && loudNews(feed.notes, feed.me, seen), tagged: seen?.call.length ?? 0, marks, dismiss }
 }
