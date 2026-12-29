@@ -5,9 +5,9 @@ import {useState,useSyncExternalStore} from "react"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {createImageUpload} from "@/lib/image-upload"
-import {imageTag,onlyImages} from "@/lib/detail-image"
-import {moveBodyImage,removeBodyImage} from "@/lib/detail-body"
+import {imageTag} from "@/lib/detail-image"
 import {DetailImageDesk} from "@/ui/DetailImageDesk"
+import {createEditor,mountEditor} from "./detail-editor-fixture.js"
 import {createTemplates} from "./detail-template-fixture.js"
 import {createLibrary,draw,file,samples,wait} from "./image-library-fixture.js"
 
@@ -33,7 +33,7 @@ document.head.append(style)
 const box=document.createElement("div")
 box.className="demo-detail"
 box.innerHTML='<div data-bar></div><div class="demo-editor"><div class="demo-tools">플토 편집기 도구 줄 · 시안에서는 동작하지 않습니다</div></div><div data-drawer></div>'
-const locked=["readonly","templatereadonly"].includes(scenario),html=scenario==="source"
+const locked=["readonly","t-readonly"].includes(scenario),html=scenario==="source"
 const tag=name=>{const i=all.find(i=>i.name===name);return imageTag(i.url,i.width)}
 const start=scenario==="blank"?"<p>조용한 사무실에서도 편하게 쓰는 무선 마우스입니다.</p>":[
   `<p>${tag("예시브랜드 브랜드 소개")}</p>`,"<p>조용한 사무실에서도 편하게 쓰는 무선 마우스입니다. 딸깍 소리를 줄이고 손에 맞는 곡선으로 만들었습니다.</p>",
@@ -49,54 +49,15 @@ else {root.innerHTML=start;root.contentEditable=String(!locked)}
 box.querySelector(".demo-editor").append(root)
 section.querySelector("textarea:not(.demo-body)").replaceWith(box)
 
-// 플토 편집기 대신 쓰는 연결. 실제 연결은 같은 모양(lib/detail-body.ts)으로 CKEditor를 다룬다.
-const ids=new WeakMap(),listeners=new Set()
-let seq=0,caret=null,before=null,view
-const imgs=()=>html?[]:[...root.querySelectorAll("img")]
-const idOf=el=>{if(!ids.has(el))ids.set(el,"b"+ ++seq);return ids.get(el)}
-const read=()=>{view={mode:locked?"readonly":html?"source":"ready",undo:before!==null,images:imgs().map(el=>({id:idOf(el),url:el.src,width:el.naturalWidth,height:el.naturalHeight}))};listeners.forEach(l=>l())}
-const byId=id=>imgs().find(el=>idOf(el)===id)
-const reveal=el=>{
-  root.scrollTo?.({top:root.scrollTop+el.getBoundingClientRect().top-root.getBoundingClientRect().top-16,behavior:"smooth"})
-  el.animate?.([{outline:"4px solid #3b82f6",outlineOffset:"-4px"},{outline:"4px solid transparent",outlineOffset:"-4px"}],{duration:1400,easing:"ease-in"})
-}
-const change=run=>{const old=html?root.value:root.innerHTML;run();before=old;read();section.dispatchEvent(new CustomEvent("whui:edited",{bubbles:true}))}
-const insertHtml=code=>change(()=>{
-  if(html){root.setRangeText(code,root.selectionStart,root.selectionEnd,"end");return}
-  const range=caret??document.createRange()
-  if(!caret){range.selectNodeContents(root);range.collapse(false)}
-  range.deleteContents()
-  const part=range.createContextualFragment(code),first=part.firstElementChild,last=part.lastElementChild
-  range.insertNode(part)
-  range.setStartAfter(last);range.collapse(true);caret=range
-  setTimeout(()=>reveal(first),50)
-})
-const body={
-  width:860,subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},view:()=>view,html:()=>html?root.value:root.innerHTML,
-  insert:list=>insertHtml(list.map(i=>imageTag(i.url,Math.min(i.width,860))).join("")),
-  replace:(id,i)=>change(()=>{const old=byId(id),at=document.createElement("div");at.innerHTML=imageTag(i.url,Math.min(i.width,860));const el=at.firstChild;ids.set(el,id);old.replaceWith(el);setTimeout(()=>reveal(el),50)}),
-  move:(from,to)=>{const list=imgs();change(()=>moveBodyImage(list,from,to));setTimeout(()=>reveal(list[from]),50)},
-  remove:id=>change(()=>removeBodyImage(byId(id))),
-  show:id=>reveal(byId(id)),
-  undo(){if(before===null)return;if(html)root.value=before;else root.innerHTML=before;before=null;caret=null;read()},
-}
-document.addEventListener("selectionchange",()=>{const s=getSelection();if(s.rangeCount&&root.contains(s.getRangeAt(0).startContainer))caret=s.getRangeAt(0).cloneRange()})
-root.addEventListener("input",()=>{before=null;read()})
-root.addEventListener("load",read,true)
-for(const type of ["drop","paste"]) root.addEventListener(type,e=>{
-  const data=e.dataTransfer??e.clipboardData,files=[...data.files]
-  if(!onlyImages(files,data.getData("text/html"),data.getData("text/plain")))return
-  e.preventDefault()
-  if(upload) void upload.add(files)
-})
-read()
+const body=createEditor(root,{locked,files:files=>void upload?.add(files),changed:()=>section.dispatchEvent(new CustomEvent("whui:edited",{bubbles:true}))})
 
 // 고른 파일은 이 화면에서만 읽고 어디로도 보내지 않는다.
-const upload=scenario==="disconnected"?null:createImageUpload(async f=>{
+const send=async f=>{
   if(scenario==="uploading" && f.name!=="새 상세_01.jpg") await new Promise(()=>{})
   const image=await source.add(f)
   return imageTag(image.url,Math.min(image.width,860))
-},insertHtml)
+}
+const upload=scenario==="disconnected"?null:createImageUpload(send,body.insertHtml)
 const shelve=upload&&createImageUpload(async f=>{await source.add(f);return ""},()=>{})
 
 const part=host=>{
@@ -112,13 +73,7 @@ const bar=part(box.querySelector("[data-bar]")),drawer=part(box.querySelector("[
 drawer.container.style.height="100%"
 
 // 머리말·꼬리말은 아직 실제 창에 연결하지 않은 시안이다.
-const template=scenario==="master"?null:createTemplates(scenario,all,()=>{
-  const cover=document.createElement("div")
-  cover.style.cssText="position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:rgba(24,24,27,.4)"
-  cover.innerHTML='<div style="padding:20px;border-radius:12px;background:#fff;font-size:14px;line-height:24px">여기에서 플토의 템플릿 편집 창이 열립니다.<br>누르면 닫힙니다.</div>'
-  cover.onclick=()=>cover.remove()
-  modal.append(cover)
-})
+const template=scenario==="t-master"?null:{source:createTemplates(scenario,all),editor:mountEditor,send}
 function App() {
   const [open,setOpen]=useState(scenario!=="closed")
   useSyncExternalStore(body.subscribe,body.view)
@@ -127,20 +82,39 @@ function App() {
 }
 createRoot(bar.container).render(<PortalContainerContext.Provider value={bar.portal}><App/></PortalContainerContext.Provider>)
 
-const press=async(text,within=drawer.shadow)=>{for(let k=0;k<40;k++){const b=[...within.querySelectorAll("button")].find(b=>b.title.startsWith(text)||b.getAttribute("aria-label")?.startsWith(text)||b.textContent.startsWith(text));if(b&&!b.disabled){b.click();return b}await wait(50)}throw Error("버튼을 찾지 못했습니다: "+text)}
+const press=async(text,within=drawer.shadow)=>{
+  if(text===FIELD){const b=within.querySelector("section[aria-label^=머리말] button");b.click();return b}
+  for(let k=0;k<40;k++){const b=[...within.querySelectorAll("button")].find(b=>b.title.startsWith(text)||b.getAttribute("aria-label")?.startsWith(text)||b.textContent.startsWith(text));if(b&&!b.disabled){b.click();return b}await wait(50)}throw Error("버튼을 찾지 못했습니다: "+text)}
+const FIELD="@field"
+const bars=()=>bar.shadow.querySelector("dialog")
+/** 템플릿 창을 열고 순서대로 누른다. */
+const inDialog=async(...steps)=>{await press("본문");await wait(80);await press(FIELD);await wait(120);for(const step of steps){await press(step,bars());await wait(120)}}
 const type=text=>{const el=drawer.shadow.querySelector("input[type=search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,text);el.dispatchEvent(new Event("input",{bubbles:true}))}
 void (async()=>{
   await wait(500)
   await press("상세설명",modal.querySelector("[data-whui-product-nav]").shadowRoot)
   await wait(100)
   const steps={inserted:["원산지 대한민국"],set:["기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
-    headeronly:["본문"],notemplate:["본문"],deleted:["템플릿"],template:["템플릿"],templatelist:["템플릿"],templateloading:["템플릿"],templateerror:["템플릿"],templatesearch:["템플릿"],templatereadonly:["템플릿"],
-    templatepick:["템플릿","신정 휴무 안내"],templatechanged:["템플릿","신정 휴무 안내","바꾸기","본문"],templatereleased:["템플릿","해제"],preview:["템플릿","본문과 이어서 보기"],master:["본문"],
+    "t-chosen":["본문"],"t-none":["본문"],"t-master":["본문"],"t-readonly":["본문"],"t-deleted":["본문"],
+    "t-first":["본문",FIELD],"t-dialog":["본문",FIELD],"t-loading":["본문",FIELD],"t-error":["본문",FIELD],
     removed:["본문","이름 없는 이미지 빼기"],swap:["본문","배송 안내 바꾸기"]}[scenario]??[]
 
   for(const step of steps){await press(step);await wait(80)}
   if(scenario==="moved"){await press("본문");await wait(80);const b=[...drawer.shadow.querySelectorAll("li button")].find(b=>b.getAttribute("aria-label")?.startsWith("6번째"));b.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}))}
-  if(scenario==="templatesearch") type("배송")
+  if(scenario==="t-pick") await inDialog("신정 휴무 안내")
+  if(scenario==="t-changed") await inDialog("신정 휴무 안내","이 상품에 적용")
+  if(scenario==="t-release") await inDialog("없음")
+  if(scenario==="t-released") await inDialog("없음","이 상품에서 빼기")
+  if(scenario==="t-inserted") await inDialog("신정 휴무 안내\n누르면")
+  if(scenario==="t-images") await inDialog("머리말 1")
+  if(scenario==="t-removed") await inDialog("머리말 1","예시브랜드 브랜드 소개 빼기")
+  if(scenario==="t-library") await inDialog("전체 보기")
+  if(scenario==="t-confirm") await inDialog("신정 휴무 안내\n누르면","저장하고 적용")
+  if(["t-saving","t-failed"].includes(scenario)) await inDialog("신정 휴무 안내\n누르면","저장하고 적용","모두 바꾸고 적용")
+  if(scenario==="t-discard") await inDialog("신정 휴무 안내\n누르면","취소")
+  if(scenario==="t-new") await inDialog("새 템플릿")
+  if(scenario==="t-problem") await inDialog("새 템플릿","저장하고 적용")
+  if(scenario==="t-preview") await inDialog("본문과 이어서 보기")
   if(scenario==="search") type("예시브랜드 인증")
   if(scenario==="uploading") void upload.add(["새 상세_01.jpg","새 상세_02.jpg","새 상세_03.jpg"].map(file))
   if(scenario==="uploaded") void upload.add(["새 상세_01.jpg","너무 큰 이미지.jpg"].map(file))

@@ -12,43 +12,39 @@ import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { fileName, type BodyImage, type DetailBody } from "@/lib/detail-body"
 import { IMAGE_TYPES, imageTag } from "@/lib/detail-image"
-import type { DetailTemplate, TemplateSource } from "@/lib/detail-template"
 import { drawerImages, visibleImages, type LibraryContext, type LibraryImage, type LibrarySource } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
-import { TemplatePanel, TemplateSlot } from "./DetailTemplate"
 import { PanelTabs } from "./PanelHeader"
 
-type Tab = "insert" | "body" | "template"
-const noChange = () => () => {}
+type Tab = "insert" | "body"
 
-export function ImageDrawer({ source, upload, body, context, template = null, onLibrary, onPreview }: {
+export function ImageDrawer({ source, upload, body, context, onLibrary, name = "본문", top }: {
   source: LibrarySource
   /** 편집기 위의 줄과 같은 올리기. 저장소가 연결되지 않으면 null */
   upload: ImageUpload | null
   body: DetailBody
   context: LibraryContext
-  /** 상품의 머리말·꼬리말 템플릿. 마스터 상품처럼 쓰지 않는 자리에서는 null */
-  template?: TemplateSource | null
   /** 이미지 보관함 전체를 연다. */
   onLibrary: () => void
-  /** 머리말·본문·꼬리말을 이어서 크게 본다. */
-  onPreview?: (template: DetailTemplate) => void
+  /** 이미지를 넣는 글의 이름. 템플릿 창에서는 머리말이나 꼬리말 */
+  name?: string
+  /** 본문 목록 위에 둘 것. 상품에 쓰는 머리말·꼬리말 템플릿 */
+  top?: ReactNode
 }) {
   const library = useSyncExternalStore(source.subscribe, source.view)
   const { mode, images, undo } = useSyncExternalStore(body.subscribe, body.view)
-  const templates = useSyncExternalStore(template?.subscribe ?? noChange, () => template?.view() ?? null)
   const [tab, setTab] = useState<Tab>("insert")
   /** 바꿀 본문 이미지. 있으면 다음에 누른 이미지가 이 자리에 들어간다. */
   const [swap, setSwap] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ text: string; failed?: boolean; undo?: () => void } | null>(null)
+  const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null)
   const names = useMemo(() => new Map(library.images.map((i) => [i.url, i.name])), [library.images])
   const nameOf = (image: BodyImage) => names.get(image.url) ?? fileName(image.url)
   const target = images.find((i) => i.id === swap)
 
-  const run = (text: string, act: () => void, back?: () => void) => {
-    try { act(); setMessage({ text, undo: back }) } catch (err) {
-      setMessage({ text: err instanceof Error && err.message ? err.message : "본문을 바꾸지 못했습니다. 다시 시도해 주세요.", failed: true })
+  const run = (text: string, act: () => void) => {
+    try { act(); setMessage({ text }) } catch (err) {
+      setMessage({ text: err instanceof Error && err.message ? err.message : `${name}을 바꾸지 못했습니다. 다시 시도해 주세요.`, failed: true })
     }
   }
   const insert = (picked: LibraryImage[], name: string) => {
@@ -59,41 +55,28 @@ export function ImageDrawer({ source, upload, body, context, template = null, on
       setTab("body")
     } else run(picked.length > 1 ? `${name} · ${picked.length}장 넣음` : `${name} · 넣음`, () => body.insert(picked))
   }
-  const choose = (next: DetailTemplate | null) => {
-    const { chosen, saved } = templates!
-    // 플토는 저장된 템플릿을 해제한 상품만 상태를 바꾼다.
-    const text = next ? `${next.name} · 상품을 저장하면 적용됩니다.`
-      : saved !== null ? "해제했습니다. 저장하면 판매중 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다." : "해제했습니다."
-    run(text, () => template!.choose(next?.no ?? null), () => run("되돌렸습니다.", () => template!.choose(chosen)))
-  }
-  const back = message?.undo ?? (undo ? () => run("되돌렸습니다.", body.undo) : null)
   const go = (next: Tab) => { setTab(next); setSwap(null) }
 
   return (
     <aside aria-label="상세설명 이미지" className="face-panel flex h-full w-64 flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
         <PanelTabs title="상세설명 이미지" variant="underline" value={tab} onChange={go}
-          tabs={[{ id: "insert", label: "넣기" }, { id: "body", label: mode === "source" ? "본문" : `본문 ${images.length}` }, ...templates ? [{ id: "template" as const, label: "템플릿" }] : []]} />
+          tabs={[{ id: "insert", label: "넣기" }, { id: "body", label: mode === "source" ? name : `${name} ${images.length}` }]} />
       </div>
-      {tab === "template" && templates ? <TemplatePanel source={template!} view={templates} locked={mode === "readonly"} onChoose={choose}
-          onPreview={(t) => onPreview?.(t)} onEdit={template!.edit} />
-        : tab === "insert" ? <Insert source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
+      {tab === "insert"
+        ? <Insert name={name} source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
             swap={target && <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
               <img src={target.url} alt="" className="size-10 shrink-0 rounded-sm object-cover object-top" />
               <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block text-label text-muted-foreground">바꿀 이미지를 누르세요.</span></p>
               <Button variant="outline" size="xs" onClick={() => go("body")}>취소</Button>
             </div>} />
-        : <>
-          {templates && <TemplateSlot slot="header" view={templates} onOpen={() => go("template")} />}
-          <Body images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
+        : <>{top}<Body name={name} images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
             onMove={(from, to) => run(`${nameOf(images[from])} · ${to + 1}번째로 옮김`, () => body.move(from, to))}
             onSwap={(id) => { setMessage(null); setSwap(id); setTab("insert") }}
-            onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} />
-          {templates && <TemplateSlot slot="footer" view={templates} onOpen={() => go("template")} />}
-        </>}
+            onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} /></>}
       {message && <div className="flex shrink-0 items-center gap-2 border-t border-table-line px-3 py-2">
         <p role={message.failed ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", message.failed ? "text-destructive" : "text-muted-foreground")}>{message.text}</p>
-        {back && !message.failed && <Button variant="outline" size="xs" onClick={back}><Undo2 />되돌리기</Button>}
+        {undo && !message.failed && <Button variant="outline" size="xs" onClick={() => run("되돌렸습니다.", body.undo)}><Undo2 />되돌리기</Button>}
       </div>}
       <footer className="flex shrink-0 gap-2 border-t border-table-line p-3">
         {upload && <Upload upload={upload} disabled={mode === "readonly"} />}
@@ -118,7 +101,8 @@ function Upload({ upload, disabled }: { upload: ImageUpload; disabled: boolean }
   </>
 }
 
-function Insert({ source, context, used, body, locked, swap, onInsert, onLibrary }: {
+function Insert({ name, source, context, used, body, locked, swap, onInsert, onLibrary }: {
+  name: string
   source: LibrarySource
   context: LibraryContext
   /** 본문에 이미 있는 이미지 주소 */
@@ -157,7 +141,7 @@ function Insert({ source, context, used, body, locked, swap, onInsert, onLibrary
           }}
           className="relative w-full flex-col items-stretch gap-1 p-1 whitespace-normal">
           <img src={image.url} alt="" loading="lazy" draggable={false} className="h-20 w-full rounded-sm bg-muted object-cover object-top" />
-          {used.has(image.url) && <span title="본문에 있음" className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /><span className="sr-only">본문에 있음</span></span>}
+          {used.has(image.url) && <span title={`${name}에 있음`} className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /><span className="sr-only">{name}에 있음</span></span>}
           <span className="truncate text-label">{image.name}</span>
         </ListButton>
       </li>)}
@@ -199,7 +183,8 @@ function Center({ children }: { children: ReactNode }) {
 }
 
 /** 본문에 나오는 순서 그대로 보인다. 끌거나 방향키로 옮기면 이미지 자리끼리만 바뀐다. */
-function Body({ images, mode, nameOf, onShow, onMove, onSwap, onRemove, onInsert }: {
+function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRemove, onInsert }: {
+  name: string
   images: BodyImage[]
   mode: "ready" | "source" | "readonly"
   nameOf: (image: BodyImage) => string
@@ -226,15 +211,15 @@ function Body({ images, mode, nameOf, onShow, onMove, onSwap, onRemove, onInsert
   }
   const end = () => { drag.current = null; setOver(null) }
 
-  if (mode === "source") return <Center><p className="break-keep text-muted-foreground">HTML 소스를 고치는 중에는 본문 이미지를 정리할 수 없습니다. 편집기에서 소스 보기를 끄세요.</p></Center>
+  if (mode === "source") return <Center><p className="break-keep text-muted-foreground">HTML 소스를 고치는 중에는 이미지를 정리할 수 없습니다. 편집기에서 소스 보기를 끄세요.</p></Center>
   if (!images.length) return <Center>
-    <EmptyMessage>상세설명에 이미지가 없습니다.</EmptyMessage>
+    <EmptyMessage>{`${place}에 이미지가 없습니다.`}</EmptyMessage>
     {mode === "ready" && <Button variant="outline" size="sm" onClick={onInsert}>이미지 넣기</Button>}
   </Center>
   const locked = mode === "readonly"
   return <div className="min-h-0 flex-1 overflow-y-auto p-2">
     <p className="px-1 pb-2 text-label break-keep text-muted-foreground">{locked ? "누르면 그 자리로 갑니다." : "누르면 그 자리로 가고, 끌면 이미지 순서만 바뀝니다."}</p>
-    <ul ref={list} aria-label="본문 이미지 순서">
+    <ul ref={list} aria-label={`${place} 이미지 순서`}>
       {images.map((image, i) => {
         const name = nameOf(image)
         return <li key={image.id} className={cn("flex items-center rounded-md", over === i && "ring-2 ring-ring ring-inset")}
@@ -259,7 +244,7 @@ function Body({ images, mode, nameOf, onShow, onMove, onSwap, onRemove, onInsert
           </ListButton>
           {!locked && <>
             <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={`${name} 바꾸기`} title="다른 이미지로 바꾸기" onClick={() => onSwap(image.id)}><Replace /></Button>
-            <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={`${name} 빼기`} title="본문에서 빼기" onClick={() => onRemove(image)}><Trash2 /></Button>
+            <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={`${name} 빼기`} title={`${place}에서 빼기`} onClick={() => onRemove(image)}><Trash2 /></Button>
           </>}
         </li>
       })}

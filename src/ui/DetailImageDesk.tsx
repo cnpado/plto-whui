@@ -4,16 +4,16 @@ import { createPortal, flushSync } from "react-dom"
 import { PanelRight } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import type { DetailBody } from "@/lib/detail-body"
-import type { DetailTemplate, TemplateSource } from "@/lib/detail-template"
-import type { LibraryContext, LibrarySource } from "@/lib/image-library"
+import type { TemplateEditorMount, TemplateSource } from "@/lib/detail-template"
+import type { LibraryContext, LibraryImage, LibrarySource } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { DetailImageBar } from "./DetailImageBar"
-import { DetailPreview } from "./DetailTemplate"
+import { TemplateDialog, TemplateField } from "./DetailTemplate"
 import { DialogFrame } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { ImageLibrary } from "./ImageLibrary"
 
-export function DetailImageDesk({ upload, shelve, source, body, context, template, open, onOpen, drawer, initialLibrary = false }: {
+export function DetailImageDesk({ upload, shelve, source, body, context, template = null, open, onOpen, drawer, initialLibrary = false }: {
   /** 올려서 본문에 바로 넣는다. 저장소가 연결되지 않으면 null */
   upload: ImageUpload | null
   /** 올려서 보관함에만 둔다. 보관함 창에서 쓴다. */
@@ -22,16 +22,23 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   source: (LibrarySource & { open?(): void }) | null
   body: DetailBody
   context: LibraryContext
-  /** 머리말·꼬리말 템플릿. 없으면 드로어에 이미지 탭만 보인다. */
-  template?: TemplateSource | null
+  /** 상품의 머리말·꼬리말 템플릿. 마스터 상품처럼 쓰지 않는 자리에서는 null */
+  template?: {
+    source: TemplateSource
+    editor: TemplateEditorMount
+    /** 이미지를 올리고 넣을 태그를 돌려준다. */
+    send: (file: File) => Promise<string>
+  } | null
   open: boolean
   onOpen: (open: boolean) => void
   /** 편집기 오른쪽에 드로어를 그릴 자리 */
   drawer: HTMLElement
   initialLibrary?: boolean
 }) {
-  const [library, setLibrary] = useState(initialLibrary)
-  const [preview, setPreview] = useState<DetailTemplate | null>(null)
+  const main = { context, insert: body.insert }
+  /** 보관함에서 고른 이미지가 들어갈 자리. 템플릿 창에서 열면 그 창의 머리말이나 꼬리말이다. */
+  const [library, setLibrary] = useState<{ context: LibraryContext; insert: (images: LibraryImage[]) => void } | null>(initialLibrary ? main : null)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
   const locked = body.view().mode === "readonly"
   const shown = !!source && open
@@ -44,14 +51,16 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
         <div className="ml-auto">{toggle}</div>
       </div>}
     {error && <p role="alert" className="pb-2 text-table text-destructive">{error}</p>}
-    {source && shown && createPortal(<ImageDrawer source={source} upload={upload} body={body} context={context} template={template} onPreview={setPreview} onLibrary={() => { setError(""); setLibrary(true) }} />, drawer)}
-    {preview && <DetailPreview template={preview} body={body.html()} onClose={() => setPreview(null)} />}
-    {source && library && <DialogFrame label="이미지 보관함" className="w-[1280px]" onClose={() => setLibrary(false)}>
-      <ImageLibrary source={source} upload={shelve} context={context} onClose={() => setLibrary(false)}
+    {source && shown && createPortal(<ImageDrawer source={source} upload={upload} body={body} context={context} onLibrary={() => { setError(""); setLibrary(main) }}
+      top={template && <TemplateField source={template.source} locked={locked} onOpen={() => setEditing(true)} />} />, drawer)}
+    {source && template && editing && <TemplateDialog source={template.source} mount={template.editor} send={upload && template.send} library={source} context={context} body={body}
+      onLibrary={(place, insert) => setLibrary({ context: place, insert })} onClose={() => setEditing(false)} />}
+    {source && library && <DialogFrame label="이미지 보관함" className="w-[1280px]" onClose={() => setLibrary(null)}>
+      <ImageLibrary source={source} upload={shelve} context={library.context} onClose={() => setLibrary(null)}
         insertable={!locked} onInsert={images => {
           // 창이 떠 있는 동안에는 뒤의 편집기에 커서를 둘 수 없다. 먼저 닫는다.
-          flushSync(() => { setError(""); setLibrary(false) })
-          try { body.insert(images) } catch (err) { setError(err instanceof Error ? err.message : "이미지를 넣지 못했습니다.") }
+          flushSync(() => { setError(""); setLibrary(null) })
+          try { library.insert(images) } catch (err) { setError(err instanceof Error ? err.message : "이미지를 넣지 못했습니다.") }
         }} />
     </DialogFrame>}
   </>
