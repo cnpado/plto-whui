@@ -36,7 +36,8 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
   actions?: ReactNode
   /** 스스로 사라질 때까지의 ms. 없으면 닫을 때까지 남는다. 읽는 중(마우스·포커스)과 화면을 보지 않는 동안에는 멈춘다. */
   duration?: number
-  onClose: () => void
+  /** 없으면 닫기 버튼을 두지 않는다. 누군가 맡아야 끝나는 알림에만 쓴다. */
+  onClose?: () => void
   closeLabel?: string
 }) {
   const stack = useContext(NoticeStackContext)
@@ -54,7 +55,7 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
   useEffect(() => {
     if (!duration || held || away) return
     const started = Date.now()
-    const timer = window.setTimeout(() => close.current(), left.current)
+    const timer = window.setTimeout(() => close.current?.(), left.current)
     return () => {
       window.clearTimeout(timer)
       // 다시 셀 때 바로 사라지지 않게 2초는 남긴다.
@@ -73,7 +74,7 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
           <strong className="block font-semibold break-keep">{title}</strong>
           {children && <div className="mt-1 text-table break-keep text-muted-foreground">{children}</div>}
         </div>
-        <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-1 text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X /></Button>
+        {onClose && <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-1 text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X /></Button>}
       </div>
       {/* 두 버튼은 글자 길이와 상관없이 1:1, 하나면 전체 폭으로 둔다(2026-12-29 사용자 요청). */}
       {actions && <div className="mt-4 grid auto-cols-fr grid-flow-col gap-2 *:h-8 *:min-w-0">{actions}</div>}

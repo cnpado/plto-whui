@@ -10,14 +10,16 @@ import { Notice } from "@/components/ui/notice"
 import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { claimCounts, daysLabel, groupClaims, isFresh, LATE_DAYS, type Claim, type SeenClaims } from "@/lib/claims"
+import type { Recheck } from "@/lib/recheck"
 import { cn } from "@/lib/utils"
+import { RecheckRow } from "./Recheck"
 import { StatusBadge } from "./StatusBadge"
 import { FreshMark, WorkCount, workLabel } from "./WorkCount"
 
 /** 새 클레임 알림이 떠 있는 시간 */
 export const NOTICE_MS = 8000
 
-export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onPick, onScreen, alerts, onAlerts }: {
+export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onPick, onScreen, alerts, onAlerts, rechecks, onRecheck }: {
   /** 첫 조회 전이면 null */
   claims: Claim[] | null
   /** 목록을 여는 순간의 「새」 표시. 열려 있는 동안 남겨 둔다 */
@@ -31,6 +33,9 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
   onScreen: () => void
   alerts: boolean
   onAlerts: (on: boolean) => void
+  /** 주문재확인 처리 흐름(시안). 넘기면 따로 세고 담당자를 보인다. 아직 실제 화면에서는 넘기지 않는다. */
+  rechecks?: Recheck[]
+  onRecheck?: (item: Recheck) => void
 }) {
   const { urgent, open: rest, recheck } = groupClaims(claims ?? [])
   const count = urgent.length + rest.length
@@ -38,14 +43,15 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
   const sections: [string, string | null, Claim[]][] = [
     ["먼저 확인", `출고 전 취소, 지연·보류, ${LATE_DAYS}일 이상`, urgent],
     ["처리할 클레임", null, rest],
-    ["주문재확인", "건수에 넣지 않음", recheck],
+    ["주문재확인", "건수에 넣지 않음", rechecks ? [] : recheck],
   ]
   return <Popover open={open} onOpenChange={onOpenChange}>
     <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" aria-label={(claims ? workLabel("클레임", work) : "클레임") + (failed ? ", 조회 실패" : "")}
+      <Button variant="ghost" size="sm" aria-label={(claims ? workLabel("클레임", work) : "클레임") + (rechecks?.length ? `, 주문재확인 ${rechecks.length}건` : "") + (failed ? ", 조회 실패" : "")}
         className="h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
         <PackageX className="size-4" />클레임
         <WorkCount {...work} />
+        {!!rechecks?.length && <span aria-hidden className="text-label">재확인 <b className="font-semibold text-foreground tabular-nums">{rechecks.length}</b></span>}
         {failed && <TriangleAlert className="size-4 text-warning-fg" />}
       </Button>
     </PopoverTrigger>
@@ -56,7 +62,12 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
       </p>}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3">
         {!claims && !failed && <EmptyMessage>클레임을 확인하는 중입니다.</EmptyMessage>}
-        {claims && !count && <EmptyMessage>처리할 클레임이 없습니다.</EmptyMessage>}
+        {claims && !count && !rechecks?.length && <EmptyMessage>처리할 클레임이 없습니다.</EmptyMessage>}
+        {!!rechecks?.length && <section aria-label="주문재확인 처리">
+          <p className="flex items-baseline gap-2 px-2 py-1 text-label font-medium">주문재확인 <span className="text-muted-foreground tabular-nums">{rechecks.length}</span>
+            <span className="ml-auto text-caption font-normal text-muted-foreground">쇼핑몰 상태 확인 필요</span></p>
+          {rechecks.map(r => <RecheckRow key={r.id} item={r} onPick={() => onRecheck?.(r)} />)}
+        </section>}
         {sections.map(([name, note, list]) => list.length > 0 && <section key={name} aria-label={name}>
           <p className="flex items-baseline gap-2 px-2 py-1 text-label font-medium">
             {name} <span className="text-muted-foreground tabular-nums">{list.length}</span>

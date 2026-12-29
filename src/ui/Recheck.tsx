@@ -1,0 +1,210 @@
+/*
+ * 주문재확인 처리: 먼저 맡은 사람이 쇼핑몰에서 상태를 확인하고 플토를 같은 상태로 맞춘다.
+ * 시안이며 아직 실제 화면에 연결하지 않았다. 값과 동작만 받아 그린다.
+ * 완료 버튼은 없다. 플토를 다시 조회해 상태가 바뀐 것을 확인해야 끝난다.
+ */
+import { useState, type ReactNode } from "react"
+import { CircleCheck, Clock3, ExternalLink, Loader2, TriangleAlert, UserRound, X } from "@/components/icons"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { ListButton } from "@/components/ui/list-button"
+import { Notice } from "@/components/ui/notice"
+import { RadioItem } from "@/components/ui/radio-item"
+import { SimpleSelect } from "@/components/ui/select"
+import { daysLabel } from "@/lib/claims"
+import { isRepeat, LATER_REASONS, mine, RELEASE_MINUTES, returned, SHOP_STATUS, unowned, type Recheck } from "@/lib/recheck"
+import { confirmFocus } from "./confirm-focus"
+import { CopyButton } from "./CopyButton"
+import { DialogFrame } from "./DialogFrame"
+import { OrderStatus, StatusBadge } from "./StatusBadge"
+
+const Product = ({ item }: { item: Recheck }) => <><span className="line-clamp-2 text-foreground">{item.product}</span>{item.shop} · {daysLabel(item.days)}</>
+
+/** 아무도 맡지 않은 건. 맡을 때까지 닫을 수 없고, 여러 건이면 오래된 것부터 하나씩 맡는다. */
+export function RecheckNotice({ items, released, busy, onTake }: {
+  items: Recheck[]
+  /** 담당자가 진행하지 않아 다시 풀린 건 */
+  released?: boolean
+  busy?: boolean
+  onTake: (item: Recheck) => void
+}) {
+  const [first, ...rest] = unowned(items)
+  if (!first) return null
+  return <Notice icon={TriangleAlert} tone="warning" title={released ? "담당이 풀린 주문재확인" : `주문재확인 ${rest.length + 1}건`}
+    actions={<Button disabled={busy} onClick={() => onTake(first)}>{busy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}내가 확인하기</Button>}>
+    <Product item={first} />
+    {rest.length > 0 && <span className="block">이 주문부터 하나씩 맡습니다. 남은 {rest.length}건은 계속 알립니다.</span>}
+    {released && <span className="block">{RELEASE_MINUTES}분 동안 진행되지 않아 다시 알립니다.</span>}
+  </Notice>
+}
+
+/** 다른 직원이 먼저 맡았을 때 잠깐 보인다. */
+export function RecheckTakenNotice({ item, duration = 8000, onClose }: { item: Recheck; duration?: number; onClose: () => void }) {
+  if (!item.owner) return null
+  return <Notice icon={UserRound} title={`${item.owner.name} 님이 확인 중`} duration={duration} onClose={onClose}><Product item={item} /></Notice>
+}
+
+/** 처리 창을 닫아도 내가 맡은 건은 끝날 때까지 남는다. */
+export function RecheckMineNotice({ items, onOpen }: { items: Recheck[]; onOpen: (item: Recheck) => void }) {
+  const [first, ...rest] = mine(items)
+  if (!first) return null
+  return <Notice icon={Clock3} title={`내가 확인 중 ${rest.length + 1}건`} actions={<Button variant="outline" onClick={() => onOpen(first)}>이어서 확인</Button>}>
+    <Product item={first} />
+  </Notice>
+}
+
+/** 클레임 목록 안의 한 줄. 누가 맡았는지, 왜 남았는지 보인다. */
+export function RecheckRow({ item, onPick }: { item: Recheck; onPick: () => void }) {
+  const state = item.later ?? (item.owner ? item.owner.mine ? "내가 확인 중" : `${item.owner.name} 님이 확인 중` : "담당 없음")
+  return <ListButton className="w-full" onClick={onPick}>
+    <span className="min-w-0 flex-1">
+      <span className="flex items-center gap-2">
+        <span className="truncate font-medium">{item.product}</span>
+        {returned(item) && <span className="shrink-0 text-label font-semibold text-warning-fg">다시 돌아옴</span>}
+      </span>
+      <span className="flex items-center gap-2 text-label text-muted-foreground">
+        <StatusBadge tone={item.owner || item.later ? null : "warning"}>{state}</StatusBadge>
+        <span className="truncate">{item.shop}</span>
+      </span>
+    </span>
+    <span className="shrink-0 text-label text-muted-foreground tabular-nums">{daysLabel(item.days)}</span>
+  </ListButton>
+}
+
+function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return <section aria-label={title} className="flex flex-col gap-2">
+    <h3 className="text-body font-semibold"><span className="mr-2 text-muted-foreground tabular-nums">{number}</span>{title}</h3>
+    {children}
+  </section>
+}
+
+export type RecheckView = "check" | "confirm" | "applying" | "done" | "later" | "hand"
+
+export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, onLater, onHand, onClose, start }: {
+  item: Recheck
+  /** 담당을 넘길 수 있는 직원 */
+  staff: string[]
+  /** 판매자센터 계정을 찾았는지 */
+  seller: boolean
+  /** 플토 상태를 바꾸고 다시 조회한다. 바뀐 것을 확인하지 못하면 보일 글을 담은 Error를 던진다. */
+  apply: (status: string) => Promise<void>
+  onSeller: () => void
+  onRepeat: (status: string) => void
+  onLater: (reason: string) => void
+  onHand: (name: string) => void
+  onClose: () => void
+  /** 미리보기에서 처음 보일 단계 */
+  start?: { view?: RecheckView; seen?: boolean; status?: string; error?: string }
+}) {
+  const [view, setView] = useState<RecheckView>(start?.view ?? "check")
+  const [seen, setSeen] = useState(start?.seen ?? false)
+  const [status, setStatus] = useState(start?.status ?? "")
+  const [error, setError] = useState(start?.error ?? "")
+  const [reason, setReason] = useState("")
+  const [name, setName] = useState("")
+  const last = returned(item)
+  const repeat = isRepeat(item, status)
+  const busy = view === "applying"
+
+  async function submit() {
+    setError("")
+    setView("applying")
+    try {
+      await apply(status)
+      setView("done")
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "플토 상태를 확인하지 못했습니다. 다시 시도해 주세요.")
+      setView("check")
+    }
+  }
+
+  const back = <Button variant="outline" onClick={() => setView("check")}>돌아가기</Button>
+  return <DialogFrame label="주문재확인 처리" onClose={busy ? undefined : onClose} className="w-[640px]">
+    <header className="flex items-center justify-between py-3 pr-3 pl-5">
+      <h2 className="text-title font-semibold">주문재확인 처리</h2>
+      <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={onClose}><X /></Button>
+    </header>
+    <div aria-busy={busy} className="flex max-h-[calc(100vh-160px)] flex-col gap-5 overflow-y-auto px-5 pb-5">
+      <div className="face-panel flex flex-col gap-1 rounded-lg p-3">
+        <strong className="text-body font-semibold">{item.product}</strong>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+          <span>{item.shop} · {item.account}</span>
+          <span className="inline-flex items-center gap-1 tabular-nums">{item.number}<CopyButton text={item.number} /></span>
+          <OrderStatus status={view === "done" ? status : "주문재확인"} />
+          <span>{daysLabel(item.days)}</span>
+        </span>
+      </div>
+
+      {view === "check" && <>
+        {last && <Alert variant="warning"><TriangleAlert /><AlertTitle>상태를 바꿨지만 다시 주문재확인이 된 주문입니다</AlertTitle>
+          <AlertDescription>{last.day} {last.by} 님이 {last.from} 상태를 {last.to} 상태로 바꿨습니다.</AlertDescription></Alert>}
+        <Step number={1} title="쇼핑몰에서 실제 상태를 확인하세요">
+          {seller
+            ? <div className="flex flex-wrap gap-2">
+              <Button variant={seen ? "outline" : "default"} onClick={() => { onSeller(); setSeen(true) }}>판매자센터 열기<ExternalLink /></Button>
+              {!seen && <Button variant="ghost" onClick={() => setSeen(true)}>이미 확인했습니다</Button>}
+            </div>
+            : <Alert><AlertTitle>연결된 판매자센터 계정을 찾지 못했습니다</AlertTitle>
+              <AlertDescription className="flex flex-col items-start gap-2">상단 판매자센터에서 계정을 골라 확인해 주세요.
+                {!seen && <Button variant="outline" onClick={() => setSeen(true)}>쇼핑몰에서 확인했습니다</Button>}</AlertDescription></Alert>}
+        </Step>
+        <Step number={2} title="쇼핑몰에서 본 상태를 고르세요">
+          {seen
+            ? <div role="radiogroup" aria-label="쇼핑몰에서 본 상태" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {SHOP_STATUS.map(([group, list]) => <div key={group}>
+                <p className="px-2 py-1 text-label text-muted-foreground">{group}</p>
+                {list.map(s => <RadioItem key={s} checked={status === s} onSelect={() => { setStatus(s); setError("") }}>{s}</RadioItem>)}
+              </div>)}
+            </div>
+            : <p className="text-muted-foreground">쇼핑몰을 확인하면 고를 수 있습니다.</p>}
+          {seen && <p className="text-label text-muted-foreground">부분취소처럼 맞는 상태가 없으면 고르지 말고 「나중에」를 눌러 사유를 남기세요.</p>}
+        </Step>
+        {repeat && <Alert><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
+          <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기면 플레이오토 문의 자료로 모읍니다.</AlertDescription></Alert>}
+        {error && <Alert variant="destructive"><TriangleAlert /><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+      </>}
+
+      {view === "confirm" && <div className="flex flex-col gap-2">
+        <p className="text-body">이 주문을 <b className="font-semibold">{status}</b> 상태로 바꿀까요?</p>
+        <p className="flex items-center gap-3"><OrderStatus status="주문재확인" /><span aria-hidden className="text-muted-foreground">→</span><OrderStatus status={status} /></p>
+        <p className="text-muted-foreground">쇼핑몰에서 본 상태와 같은지 한 번 더 확인하세요. 바꾼 사람과 시간이 기록됩니다.</p>
+      </div>}
+
+      {busy && <p role="status" className="flex items-center gap-2 text-body"><Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />{status} 상태로 바꾸고 플토에서 다시 확인하는 중입니다.</p>}
+
+      {view === "done" && <Alert variant="success"><CircleCheck /><AlertTitle>플토에서 {status} 상태를 확인했습니다</AlertTitle>
+        <AlertDescription>동기화 뒤 다시 주문재확인이 되면 이전 기록과 함께 알립니다.</AlertDescription></Alert>}
+
+      {view === "later" && <div className="flex flex-col gap-1">
+        <p id="recheck-later" className="text-body font-semibold">지금 처리할 수 없는 이유</p>
+        <div role="radiogroup" aria-labelledby="recheck-later">
+          {LATER_REASONS.map(r => <RadioItem key={r} checked={reason === r} onSelect={() => setReason(r)}>{r}</RadioItem>)}
+        </div>
+        <p className="text-label text-muted-foreground">클레임 목록에 사유와 함께 남고, 내일 다시 알립니다.</p>
+      </div>}
+
+      {view === "hand" && <div className="flex flex-col gap-2">
+        <p className="text-body font-semibold">담당을 넘길 직원</p>
+        <SimpleSelect aria-label="담당을 넘길 직원" className="w-60" value={name} onChange={setName}
+          options={[{ label: "직원 선택", value: "" }, ...staff.map(s => ({ label: s, value: s }))]} />
+        <p className="text-label text-muted-foreground">받는 직원에게 알리고, 넘긴 기록을 남깁니다.</p>
+      </div>}
+    </div>
+
+    {!busy && <footer className="flex flex-wrap items-center justify-end gap-2 px-5 pb-5">
+      {view === "check" && <>
+        <div className="mr-auto flex gap-2">
+          <Button variant="outline" onClick={() => setView("later")}>나중에</Button>
+          <Button variant="outline" onClick={() => setView("hand")}>담당 넘기기</Button>
+        </div>
+        {repeat && <Button variant="outline" onClick={() => setView("confirm")}>그래도 바꾸기</Button>}
+        {repeat ? <Button onClick={() => onRepeat(status)}>반복 건으로 남기기</Button>
+          : <Button disabled={!seen || !status} onClick={() => setView("confirm")}>플토에 반영</Button>}
+      </>}
+      {view === "confirm" && <>{back}<Button {...confirmFocus} onClick={() => void submit()}>{status} 상태로 변경</Button></>}
+      {view === "later" && <>{back}<Button disabled={!reason} onClick={() => onLater(reason)}>나중에 처리</Button></>}
+      {view === "hand" && <>{back}<Button disabled={!name} onClick={() => onHand(name)}>담당 넘기기</Button></>}
+      {view === "done" && <Button {...confirmFocus} onClick={onClose}>닫기</Button>}
+    </footer>}
+  </DialogFrame>
+}
