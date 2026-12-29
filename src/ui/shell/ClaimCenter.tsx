@@ -8,8 +8,9 @@ import { dispatchOrders } from "@/bridge/shipment-orders"
 import { transitioning, workTabKey } from "@/bridge/erp-shell"
 import { openDestination } from "@/bridge/memo-nav"
 import { Notice } from "@/components/ui/notice"
-import { claimCounts, claimQuery, compareClaims, parseSeen, toClaim, type Claim, type SeenClaims } from "@/lib/claims"
+import { claimCounts, claimQuery, compareClaims, heldClaims, parseSeen, toClaim, type Claim, type SeenClaims } from "@/lib/claims"
 import { ClaimMenu, ClaimNotice } from "../ClaimMenu"
+import { setClaimStops, StopNotice } from "../ClaimStop"
 
 const EVERY = 180_000
 const TICK = 15_000
@@ -68,8 +69,10 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
       }
       save(result.seen)
       if (!result.added.length || !live.current.alerts) return
-      if (document.hidden) window.dispatchEvent(new CustomEvent("whui:claims", { detail: JSON.stringify({ account, counts: claimCounts(result.added) }) }))
-      else setAdded(old => [...old, ...result.added])
+      if (document.hidden) window.dispatchEvent(new CustomEvent("whui:claims", { detail: JSON.stringify({
+        account, counts: claimCounts(result.added), stop: result.added.filter(c => c.stop).length,
+      }) }))
+      else setAdded(old => [...old, ...result.added.filter(c => !c.stop)])
     } catch {
       if (signal.aborted) return
       failures.current++
@@ -104,6 +107,10 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
     }
   }, [base, check])
 
+  useEffect(() => { setClaimStops(claims?.filter(c => c.stop) ?? []) }, [claims])
+  // 계정이 바뀌면 이전 계정의 표시를 남기지 않는다.
+  useEffect(() => () => setClaimStops([]), [])
+
   const show = useCallback((next: boolean) => {
     setOpen(next)
     if (!next) return
@@ -128,11 +135,19 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
       .catch(e => setProblem(e instanceof Error ? e.message : "클레임 화면을 열지 못했습니다."))
   }
 
+  const held = alerts ? heldClaims(claims ?? [], seen) : []
+  // 확인을 누르는 사이 다른 탭이 저장한 새 건을 지우지 않도록 화면에 보인 건만 뺀다.
+  const confirm = () => {
+    const now = parseSeen(load(base)) ?? memory.current
+    if (now) save({ ...now, hold: now.hold.filter(k => !seen?.hold.includes(k)) })
+  }
+
   return <>
     <ClaimMenu claims={claims} seen={marks} fresh={open ? 0 : seen?.fresh.length ?? 0} failed={failed} open={open} onOpenChange={show}
       onPick={pick} onScreen={() => { setOpen(false); onScreen() }}
       alerts={alerts} onAlerts={on => { setAlerts(on); store(base + ":alerts", on ? "on" : "off") }} />
     <ClaimNotice key={added.map(c => c.id).join()} claims={added} onOpen={() => show(true)} onClose={() => setAdded([])} />
+    <StopNotice claims={held} onOpen={() => { confirm(); show(true) }} onConfirm={confirm} />
     {problem && <Notice icon={TriangleAlert} tone="warning" title="클레임을 열지 못했습니다" onClose={() => setProblem("")}>{problem}</Notice>}
   </>
 }

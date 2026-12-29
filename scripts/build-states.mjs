@@ -256,12 +256,16 @@ export async function buildStates({root,css,globalCss}) {
     ["목록","알림 끔","off"],
     ["알림","새 클레임 1건","one"],
     ["알림","여러 건을 묶음","group"],
-    ["알림","출고 전 취소요청","cancel"],
+    ["알림","출고 전 취소요청 · 확인할 때까지 남음","cancel"],
+    ["알림","출고 전 취소요청 여러 건","cancels"],
     ["알림","긴 상품명","long"],
     ["알림","8초 뒤 사라짐","timed"],
     ["알림","전화 · 버튼 두 개","phone"],
     ["알림","두 알림이 쌓임","stack"],
     ["알림","화면 열기 실패","warning"],
+    ["주문 표시","주문 표 상태 칸","badge"],
+    ["주문 표시","주문 상세 · 취소된 주문","alert-self"],
+    ["주문 표시","주문 상세 · 같은 묶음","alert-mate"],
   ]})
   for(const memo of [false,true]) await buildGallery({root,css,globalCss,memo,states:memo?memoStates:states})
   await buildGallery({root,css,globalCss,tabs:true,states:[

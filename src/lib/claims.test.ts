@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { claimCounts, claimQuery, compareClaims, groupClaims, isFresh, OPEN_CLAIMS, parseSeen, toClaim } from "./claims"
+import { claimCounts, claimQuery, compareClaims, groupClaims, heldClaims, isFresh, OPEN_CLAIMS, parseSeen, stopMark, toClaim } from "./claims"
 
 const now = Date.parse("2026-12-29T10:00:00+09:00")
 const row = (uniq: string, ord_status: string, claim_time = "2026-12-28 23:50:00", more = {}) =>
@@ -45,7 +45,7 @@ test("처음에는 쌓여 있던 클레임을 새 소식으로 알리지 않는�
   assert.deepEqual(again.added, [])
   assert.equal(isFresh(claims(row("2", "교환요청"))[0], again.seen), true)
   // 처리되면 표시도 빠진다.
-  assert.deepEqual(compareClaims([], again.seen).seen, { known: [], fresh: [] })
+  assert.deepEqual(compareClaims([], again.seen).seen, { known: [], fresh: [], hold: [] })
 })
 
 test("같은 주문이라도 반품에서 교환으로 바뀌면 새로 알린다", () => {
@@ -55,6 +55,31 @@ test("같은 주문이라도 반품에서 교환으로 바뀌면 새로 알린�
 
 test("손상된 저장값은 처음 쓰는 것으로 본다", () => {
   for (const raw of [null, "", "{", "{}", '{"known":[1],"fresh":[]}']) assert.equal(parseSeen(raw), null)
-  assert.deepEqual(parseSeen('{"known":["1:반품"],"fresh":[]}'), { known: ["1:반품"], fresh: [] })
+  assert.deepEqual(parseSeen('{"known":["1:반품"],"fresh":[]}'), { known: ["1:반품"], fresh: [], hold: [] })
   assert.deepEqual(claimCounts(claims(row("1", "반품요청"), row("2", "반품요청"), row("3", "취소요청"))), [{ kind: "취소", count: 1 }, { kind: "반품", count: 2 }])
+})
+
+test("출고 전 취소요청은 확인할 때까지 남고, 출고되거나 처리되면 빠진다", () => {
+  const seen = { known: [], fresh: [], hold: [] }
+  const list = claims(row("1", "취소요청"), row("2", "취소요청", undefined, { out_time: "2026-12-27 10:00:00" }), row("3", "반품요청"))
+  const first = compareClaims(list, seen)
+  assert.deepEqual(heldClaims(list, first.seen).map(c => c.id), ["1"])
+  // 다시 조회하거나 목록을 열어도 남는다.
+  assert.deepEqual(compareClaims(list, { ...first.seen, fresh: [] }).seen.hold, first.seen.hold)
+  // 확인한 뒤에는 다시 뜨지 않는다.
+  assert.deepEqual(compareClaims(list, { ...first.seen, hold: [] }).seen.hold, [])
+  assert.deepEqual(compareClaims([], first.seen).seen.hold, [])
+})
+
+test("취소된 주문과 같은 묶음의 주문만 멈춘다", () => {
+  const stops = claims(row("1", "취소요청", undefined, { bundle_no: "1000000000000001" }), row("9", "취소요청", undefined, { bundle_no: "0" }))
+  const order = (uniq: string, bundle_no: string, ord_status = "출고대기", out_time = "") => ({ uniq, bundle_no, ord_status, out_time })
+  assert.equal(stopMark(order("1", "1000000000000001"), stops), "self")
+  assert.equal(stopMark(order("2", "1000000000000001"), stops), "mate")
+  assert.equal(stopMark(order("3", "1000000000000003"), stops), undefined)
+  // 묶음이 없는 주문끼리 같은 묶음으로 보지 않는다.
+  for (const none of ["", "0"]) assert.equal(stopMark(order("3", none), stops), undefined)
+  assert.equal(stopMark(order("1", "1000000000000001", "취소요청"), stops), undefined)
+  assert.equal(stopMark(order("2", "1000000000000001", "배송중", "2026-12-28 10:00:00"), stops), undefined)
+  assert.equal(stopMark(order("2", "1000000000000001", "취소완료"), stops), undefined)
 })

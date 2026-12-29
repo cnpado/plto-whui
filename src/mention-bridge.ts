@@ -41,8 +41,8 @@ window.addEventListener("whui:claims", event => {
   const data = (event as CustomEvent).detail
   if (typeof data !== "string" || data.length > 1000) return
   try {
-    const {account, counts} = JSON.parse(data)
-    void chrome.runtime.sendMessage({type:"whui-claims", account, counts}).catch(()=>{})
+    const {account, counts, stop} = JSON.parse(data)
+    void chrome.runtime.sendMessage({type:"whui-claims", account, counts, stop}).catch(()=>{})
   } catch { /* 잘못된 이벤트 무시 */ }
 })
 

@@ -117,14 +117,15 @@ const CLAIMS = "whui-claims:"
 chrome.runtime.onMessage.addListener((msg,sender)=>{
   if (msg?.type !== "whui-claims" || sender.frameId !== 0 || !sender.url?.startsWith("https://app.playauto.io/")) return
   const {account,counts} = msg
+  const stop = Number.isSafeInteger(msg.stop) && msg.stop > 0
   if (sender.tab?.id == null || typeof account !== "string" || !/^whui:tabs:1:\d{1,20}:\d{1,20}$/.test(account) ||
       !Array.isArray(counts) || !counts.length || counts.length > 3 ||
       !counts.every(c=>["취소","반품","교환"].includes(c?.kind) && Number.isSafeInteger(c.count) && c.count > 0)) return
   const key = CLAIMS + account
   void chrome.storage.session.set({[key]:sender.tab.id}).then(()=>chrome.notifications.create(key, {
-    type:"basic", iconUrl:"icon-128.png", title:"PLTO · 새 클레임",
+    type:"basic", iconUrl:"icon-128.png", title:stop ? `PLTO · 출고 전 취소요청 ${msg.stop}건` : "PLTO · 새 클레임",
     message:counts.map(c=>`${c.kind} ${c.count}건`).join(", ") + "이 들어왔습니다. 눌러서 확인하세요.",
-    priority:1,
+    priority:stop ? 2 : 1, requireInteraction:stop,
   })).catch(()=>{})
 })
 

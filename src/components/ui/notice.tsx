@@ -32,7 +32,7 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
   tone?: keyof typeof TONE
   title: ReactNode
   children?: ReactNode
-  /** 버튼은 두 개까지. 첫 번째를 주 버튼으로 둔다. */
+  /** 버튼은 두 개까지. 첫 번째를 주 버튼으로 둔다. 폭은 똑같이 나눈다. */
   actions?: ReactNode
   /** 스스로 사라질 때까지의 ms. 없으면 닫을 때까지 남는다. 읽는 중(마우스·포커스)과 화면을 보지 않는 동안에는 멈춘다. */
   duration?: number
@@ -66,13 +66,16 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
     <section data-slot="notice" role={tone === "danger" ? "alert" : undefined}
       onPointerEnter={() => hold(true)} onPointerLeave={() => hold(false)}
       onFocus={() => hold(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hold(false) }}
-      className="enter-up pointer-events-auto flex gap-3 rounded-lg bg-popover p-4 shadow-elev-3">
-      <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full", TONE[tone])}><Icon className="size-4" /></span>
-      <div className="min-w-0 flex-1 pt-1">
-        <strong className="block font-semibold break-keep">{title}</strong>
-        {children && <div className="mt-1 text-table break-keep text-muted-foreground">{children}</div>}
-        {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
+      className="enter-up pointer-events-auto rounded-lg bg-popover p-4 shadow-elev-3">
+      <div className="flex gap-3">
+        <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full", TONE[tone])}><Icon className="size-4" /></span>
+        <div className="min-w-0 flex-1 pt-1">
+          <strong className="block font-semibold break-keep">{title}</strong>
+          {children && <div className="mt-1 text-table break-keep text-muted-foreground">{children}</div>}
+        </div>
+        <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-1 text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X /></Button>
       </div>
-      <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-1 text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X /></Button>
+      {/* 두 버튼은 글자 길이와 상관없이 1:1, 하나면 전체 폭으로 둔다(2026-12-29 사용자 요청). */}
+      {actions && <div className="mt-4 grid auto-cols-fr grid-flow-col gap-2 *:h-8 *:min-w-0">{actions}</div>}
     </section>, stack)
 }

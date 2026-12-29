@@ -36,6 +36,8 @@ import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { rowActions, ProductMemo } from "./RowActions"
+import { StopBadge, useClaimStops } from "./ClaimStop"
+import { stopMark, type StopMark } from "@/lib/claims"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
@@ -487,6 +489,8 @@ interface OrderRowProps {
   current: boolean
   active: boolean
   target: boolean
+  /** 조회한 뒤 취소요청이 들어온 주문(self)이나 같은 묶음의 주문(mate) */
+  stop: StopMark | undefined
   focusCol: string | null
   editing: boolean
   product: boolean
@@ -504,7 +508,7 @@ interface OrderRowProps {
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
   api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
-  branch, closed, selected, current, active, target, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
+  branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
   return (
@@ -525,6 +529,8 @@ const OrderRow = memo(function OrderRow({
             : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]")
           : current
           ? cn("[--row-bg:var(--color-row-current)] [--cell-hover:var(--color-neutral)] [--input:var(--color-subtle-foreground)]", ON_CURRENT)
+          : stop
+          ? "[--row-bg:var(--color-danger-bg)] [--cell-hover:var(--color-danger-bg-hover)] data-hover:[--row-bg:var(--color-danger-bg-hover)]"
           : cn("[--cell-hover:var(--color-field-hover)] data-hover:[--row-bg:var(--color-row-group-hover)]", ON_HOVER,
               striped ? "[--row-bg:var(--color-row-stripe)]" : "[--row-bg:var(--color-background)]"),
       )}
@@ -635,7 +641,9 @@ const OrderRow = memo(function OrderRow({
                 onCommit={(value, mv) => api.current.commitEdit(erpRow, erp.key, value, mv)}
                 onCancel={() => api.current.cancelEdit()}
               >
-                {inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
+                {stop && erp.key === "ord_status" ? (
+                  <StopBadge mark={stop} status={String(erpRow.entity.ord_status ?? "")} />
+                ) : inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
                   <RelatedPopover grid={grid} row={erpRow} kind="order">
                     {highlight(relatedNumber(erpRow.entity, "order"), match)}
                   </RelatedPopover>
@@ -845,6 +853,7 @@ export function OrderTable({
     [snap.rows, productQuery, word, field, exact])
   const hasTree = !!products?.ids.length
   const [memoSort, setMemoSort] = useState(false)
+  const stops = useClaimStops()
   // 메모 서버는 15초마다 같은 내용도 새 객체로 준다. 정렬을 켰을 때만 줄 순서를 다시 계산한다.
   const allFlags = useMemoFlags()
   const memoFlags = memoSort ? allFlags : null
@@ -1709,7 +1718,7 @@ export function OrderTable({
                   branch={branch} closed={!!branch && collapsedGroups.has(branch.id)}
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
-                  target={erpRow.uid === revealOrder?.uid} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
+                  target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
                   editing={inlineEditing && focus?.uid === erpRow.uid}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
                   product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}

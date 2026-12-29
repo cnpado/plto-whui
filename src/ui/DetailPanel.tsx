@@ -15,6 +15,8 @@ import { MemoActions } from "./MemoActions"
 import { CopyButton } from "./CopyButton"
 
 import { StatusBadge } from "./StatusBadge"
+import { StopAlert, useClaimStops } from "./ClaimStop"
+import { stopMark } from "@/lib/claims"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
@@ -569,6 +571,8 @@ export function DetailPanel({
   const stale = !!row && !fresh
   const flags = useMemoFlags()
   const memoLevel = row && targetLevel(flags, "uniq", row.entity.uniq, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
+  const stops = useClaimStops()
+  const stop = row && stopMark(row.entity, stops)
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
   const bundleNo = row ? txt(row.entity.bundle_no) : ""
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
@@ -601,6 +605,7 @@ export function DetailPanel({
           )}>
           <ResizablePanel id="info" defaultSize={mode === "compact" ? "50" : "60"} minSize={mode === "compact" ? 100 : 120}>
             <div className="h-full overflow-y-auto overscroll-contain">
+              {stop && <div className="px-4 pb-3"><StopAlert mark={stop} /></div>}
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 empty:hidden">
                 {BADGES.map((k) =>

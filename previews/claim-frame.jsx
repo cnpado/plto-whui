@@ -7,6 +7,8 @@ import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {compareClaims,toClaim} from "@/lib/claims"
 import {ClaimMenu,ClaimNotice} from "@/ui/ClaimMenu"
+import {StopAlert,StopBadge,StopNotice} from "@/ui/ClaimStop"
+import {StatusBadge} from "@/ui/StatusBadge"
 
 const state=location.hash.slice(1)
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -37,7 +39,8 @@ const menus={
 const notices={
   one:<ClaimNotice claims={[fresh]} duration={0}/>,
   group:<ClaimNotice claims={[fresh,...open]} duration={0}/>,
-  cancel:<ClaimNotice claims={[cancel]} duration={0}/>,
+  cancel:<StopNotice claims={[cancel]} onOpen={()=>{}} onConfirm={()=>{}}/>,
+  cancels:<StopNotice claims={[cancel,{...cancel,id:"8"},{...cancel,id:"9"}]} onOpen={()=>{}} onConfirm={()=>{}}/>,
   long:<ClaimNotice claims={[{...many[0],days:0}]} duration={0}/>,
   phone:<Notice icon={Phone} title="통화 중인가요?" actions={<><Button size="sm">제가 통화 중</Button><Button size="sm" variant="outline">다른 직원이 통화 중</Button></>}>010-0000-0000 · 상담 A</Notice>,
   warning:<Notice icon={TriangleAlert} tone="warning" title="클레임을 열지 못했습니다">화면을 열지 못했습니다. 메뉴에서 직접 열어 주세요.</Notice>,
@@ -57,7 +60,12 @@ function Menu(){
     <Button variant="ghost" size="sm" className="h-full rounded-none px-4 text-inherit"><MessagesSquare/>메모</Button>
   </nav>
 }
-const content=menus[state]?<Menu/>:state==="timed"?<Timed/>:state==="stack"?<>{notices.phone}{notices.cancel}</>:notices[state]
+const marks={
+  badge:<div className="flex gap-6"><StopBadge mark="self" status="출고대기"/><StopBadge mark="mate" status="출고대기"/><StatusBadge tone="info">출고대기</StatusBadge></div>,
+  "alert-self":<StopAlert mark="self"/>,
+  "alert-mate":<StopAlert mark="mate"/>,
+}
+const content=marks[state]?<div className="p-4 text-table">{marks[state]}</div>:menus[state]?<Menu/>:state==="timed"?<Timed/>:state==="stack"?<>{notices.phone}{notices.cancel}</>:notices[state]
 createRoot(root).render(<PortalContainerContext.Provider value={portal}><NoticeProvider>{content}</NoticeProvider></PortalContainerContext.Provider>)
 const heights={list:320,"list-all":560,"list-many":680,empty:240,"empty-recheck":360,loading:240,failed:400,"failed-first":280,off:320}
-parent.postMessage({type:"preview-size",height:menus[state]?.[2]?heights[state]:menus[state]?128:state==="stack"?400:240},"*")
+parent.postMessage({type:"preview-size",height:marks[state]?128:menus[state]?.[2]?heights[state]:menus[state]?128:state==="stack"?400:240},"*")
