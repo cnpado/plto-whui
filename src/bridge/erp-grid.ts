@@ -711,6 +711,27 @@ export class ErpGrid {
     return { disabled: dis ? !!this.evaluate(dis, row) : false, click: (e) => this.run(btn.attrs["ng-click"], row, e) }
   }
 
+  /** 상세를 여는 도구 열 버튼. 화면에 따라 이름이 「상세」 또는 「주문상세」다. */
+  detailButton(row: ErpRow) {
+    return this.templateButton(row, "widget", "상세") ?? this.templateButton(row, "widget", "주문상세")
+  }
+
+  /** 이 행의 셀에서 누를 수 있는 것이 상세 열기뿐인지. */
+  opensDetailOnly(row: ErpRow, key: string): boolean {
+    const html = this.cellTemplate(row, key)
+    if (!html) return false
+    const labels: string[] = []
+    const collect = (nodes: TNode[]) => {
+      for (const n of nodes) {
+        if (n.t !== "el") continue
+        if (n.attrs["ng-click"]) labels.push(labelOf(n.children))
+        collect(n.children)
+      }
+    }
+    collect(parseTemplate(html))
+    return labels.length > 0 && labels.every((label) => label === "상세" || label === "주문상세")
+  }
+
   /** ERP 템플릿 버튼의 ng-click 식을 그대로 실행한다(상세 열기, 메모, 매칭 등). */
   run(expr: string, row: ErpRow, event: Event) {
     this.apply(() => {

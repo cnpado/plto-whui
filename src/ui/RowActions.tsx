@@ -22,7 +22,7 @@ function detailRow(isOrderList: boolean, row: ErpRow, product: boolean, snapshot
 
 export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapshot: ErpSnapshot) {
   const target = detailRow(grid.isOrderList, row, product, snapshot)
-  const button = grid.templateButton(target ?? row, "widget", "상세")
+  const button = grid.detailButton(target ?? row)
   const label = grid.isOrderList ? "주문 상세" : !product ? "상세" : target && snapshot.selectedCount > 1 ? "마스터상품 상세" : "상품 상세"
   const detail = button && {
     label,
@@ -30,7 +30,7 @@ export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapsho
     click(event: Event) {
       // 메뉴를 연 뒤 선택이 바뀌어 대상이 달라졌으면 열지 않는다.
       if (!target || detailRow(grid.isOrderList, row, product, grid.snapshot()) !== target) return
-      const current = grid.templateButton(target, "widget", "상세")
+      const current = grid.detailButton(target)
       if (current && !current.disabled) {
         watchDetailOpen(grid, target, product)
         current.click(event)

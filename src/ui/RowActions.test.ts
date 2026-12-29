@@ -14,7 +14,8 @@ function setup(bundles: unknown[], isOrderList = true) {
   }) as ErpSnapshot
   const grid = {
     isOrderList, snapshot, findAction: () => null,
-    templateButton: (row: ErpRow) => ({ disabled: false, click: () => opened.push(row) }),
+    detailButton: (row: ErpRow) => ({ disabled: false, click: () => opened.push(row) }),
+    templateButton: () => null,
   } as unknown as ErpGrid
   const detail = () => rowActions(grid, rows.at(-1)!, !isOrderList, snapshot()).detail!
   return { rows, opened, detail, grid, snapshot }

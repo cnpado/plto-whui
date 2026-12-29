@@ -909,8 +909,14 @@ export function OrderTable({
   const someSelected = !contextOnly && !allSelected && (dispatch ? !!snap.selectedCount : snap.rows.some((r) => r.isSelected))
 
   const product = PRODUCT_STATES.has(grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? "")
-  const sourceColumns = useMemo(() => grid.isOrderList ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns,
-    [grid.isOrderList, snap.columns])
+  // 버튼이 상세뿐인 도구 열은 숨긴다(두 번 누르기·Enter·우클릭으로 연다). 결과가 비면 앞의 판단을 지킨다.
+  const detailOnly = useRef(false)
+  const hideTools = useMemo(() => {
+    if (snap.rows.length) detailOnly.current = snap.rows.every((r) => grid.opensDetailOnly(r, "widget"))
+    return grid.isOrderList || detailOnly.current
+  }, [grid, snap.rows])
+  const sourceColumns = useMemo(() => hideTools ? snap.columns.filter(c => !HIDDEN_COLUMNS.has(c.key)) : snap.columns,
+    [hideTools, snap.columns])
   const layout = useOrderLayout(grid.isOrderList || product, sourceColumns, grid.skuProduct ? "sku" : product ? "products" : null, snap.rows)
   const shownColumns = layout.columns
   const colSig = shownColumns
@@ -1433,7 +1439,7 @@ export function OrderTable({
         return
       }
       if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
-        const action = grid.templateButton(row, "widget", "수정") ?? grid.templateButton(row, "widget", "상세")
+        const action = grid.templateButton(row, "widget", "수정") ?? grid.detailButton(row)
         if (action && !action.disabled) {
           if (product) watchDetailOpen(grid, row, true)
           return action.click(new MouseEvent("click"))
