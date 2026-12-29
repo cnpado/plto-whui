@@ -62,8 +62,8 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
   if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
     <EmptyMessage>{done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
   </div>
-  return <div className="flex min-h-0 flex-1 gap-2 max-md:flex-col">
-    <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="face-panel w-88 shrink-0 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
+  return <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col">
+    <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="face-panel w-80 shrink-0 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
       {runs.map(r => {
         const status = runStatus(r), on = r.id === run.id
         return <li key={r.id}><ListButton picked={on} aria-pressed={on} disabled={busy && !on} className="w-full flex-col items-stretch gap-1 px-3" onClick={() => setPicked(r.id)}>
@@ -164,8 +164,8 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
   const unsent = !live && !run.transfer ? 0 : (items ?? []).filter(i => i.state !== "failed" && now?.get(i.id)?.status === "수정대기").length
   const stuck = live && !run.busy && run.state !== "active"
 
-  return <div role="group" aria-label="고른 가격 조정" className="face-panel flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg bg-background p-2">
-    <section className="face-card shrink-0 space-y-2 rounded-lg bg-background px-3 py-2">
+  return <div role="group" aria-label="고른 가격 조정" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+    <section className="shrink-0 space-y-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-body font-semibold">{runTitle(run)} · 쇼핑몰 상품 {totalOf(run.counts)}개</h3>
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
@@ -182,7 +182,7 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
       {error && <p role="alert" className="text-danger-fg">{error}</p>}
     </section>
 
-    <div className="face-card flex min-h-0 flex-1 flex-col rounded-lg bg-background p-2"><div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+    <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
       {!items ? <p role="status" className="flex h-full items-center justify-center gap-2 p-4 text-muted-foreground">{error ? <Button variant="outline" size="sm" onClick={() => void read()}><RotateCcw />다시 불러오기</Button> : <><Loader2 className="size-4 animate-spin" />상품을 불러오는 중…</>}</p>
       : <GroupTable label="조정한 상품"
           columns={[{ key: "name", title: `상품 ${products}개` }, { key: "before", title: "조정 전", className: "w-20", align: "right" }, { key: "after", title: "조정가", className: "w-20", align: "right" },
@@ -202,9 +202,9 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
               ] }
             }),
           }))} />}
-    </div></div>
+    </div>
 
-    <section className="face-card shrink-0 space-y-2 rounded-lg bg-background p-3">
+    <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
     <h4 className="text-label font-semibold">처리 이력</h4>
     <ol aria-label="처리 이력" className="max-h-20 space-y-1 [@media(max-height:720px)]:max-h-9 overflow-y-auto text-label">
       {[...run.log].reverse().map((entry, i) => <li key={i} className="flex gap-3">
@@ -214,7 +214,7 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
     </ol>
     </section>
 
-    {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2 pl-1">
+    {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
       <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{
         working === "restore" ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : `원복하는 중 ${sent} / ${open}`
         : run.busy ? "다른 화면에서 처리하고 있습니다. 끝나면 결과가 보입니다."

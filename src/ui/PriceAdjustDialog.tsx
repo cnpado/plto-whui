@@ -272,10 +272,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           <PriceRuns key={tab} book={book} runs={shownRuns} failed={runsFailed} done={tab === "done"} onRuns={readRuns} onBusy={setRunning} />
         </div>
       </> : <>
-      <div className="flex min-h-0 flex-1 gap-2 px-5 max-md:flex-col">
-        {/* 회색 패널이 영역(조건 / 상품), 그 안의 흰 카드가 묶음 하나다. */}
-        <fieldset disabled={saving} aria-label="조정 조건" className="face-panel flex w-88 shrink-0 flex-col gap-2 rounded-lg bg-background p-2 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
-          <section className="face-card rounded-lg bg-background p-3 shrink-0 space-y-2">
+      <div className="flex min-h-0 flex-1 gap-4 px-5 max-md:flex-col">
+        {/* 조작하는 묶음은 회색 면 한 겹으로 두고, 상품 표는 흰 바탕에 바로 놓는다. 면을 겹쳐 싸지 않는다. */}
+        <fieldset disabled={saving} aria-label="조정 조건" className="flex w-80 shrink-0 flex-col gap-2 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
+          <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
             <h3 className="text-label font-semibold">조정</h3>
             <div className="flex items-center gap-2">
               <ToggleGroup type="single" aria-label="조정 방향" value={direction} disabled={saving} onValueChange={v => { if (v) { setConfirmed(false); setDirection(v as PriceDirection) } }}>
@@ -295,7 +295,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 ? "쿠폰이 적용되면 지금 판매가가 되도록 올립니다."
                 : "지금 판매가에서 할인율만큼 내립니다."}</p>
           </section>
-          <section className="face-card rounded-lg bg-background p-3 shrink-0 space-y-2">
+          <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
             <h3 className="text-label font-semibold">원복</h3>
             {book ? <>
               <ToggleGroup type="single" aria-label="원복 방법" className="flex" value={until} disabled={saving} onValueChange={v => { if (v) setUntil(v as typeof until) }}>
@@ -308,7 +308,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </> : <Alert variant="warning"><AlertTitle>기록과 원복을 쓸 수 없습니다.</AlertTitle>
               <AlertDescription>메모 서버에 연결되지 않았거나 이전 버전입니다. 지금 저장하면 원래 가격이 남지 않습니다.</AlertDescription></Alert>}
           </section>
-          <section className="face-card flex min-h-0 flex-1 flex-col gap-2 rounded-lg bg-background p-3 max-md:flex-none">
+          <section className="face-panel flex min-h-0 flex-1 flex-col gap-2 rounded-lg bg-background p-3 max-md:flex-none">
             <h3 className="shrink-0 text-label font-semibold">쇼핑몰{shopList.length > 0 && <span className="font-normal text-muted-foreground"> {shopList.filter(s => s.on).length} / {shopList.length}</span>}</h3>
             {!shopList.length ? <p className="text-label text-muted-foreground">찾은 상품이 있는 쇼핑몰이 여기에 나옵니다.</p>
             : <ul aria-label="쇼핑몰" className="-mr-2 -ml-1 min-h-0 flex-1 space-y-1 overflow-y-auto pr-2 pl-1 max-md:flex-none">
@@ -330,7 +330,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </ul>}
           </section>
         </fieldset>
-        <div role="group" aria-label="상품" className="face-panel flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg bg-background p-2">
+        <div role="group" aria-label="상품" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <ToggleGroup type="single" aria-label="상품 목록" value={view} disabled={saving} onValueChange={v => { if (v) setView(v as typeof view) }}>
               <ToggleGroupItem value="find">상품 찾기</ToggleGroupItem>
@@ -349,14 +349,14 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
               </div>
             </> : chosen.size > 0 && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => pick([...chosen.values()], false)}>모두 빼기</Button>}
           </div>
-          <div className="face-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-background p-2">
+          <div className="flex min-h-0 flex-1 flex-col">
             {loading ? <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />상품을 불러오는 중…</p>
             : failure && !(finding && groups.length) ? <div className="m-auto flex flex-col items-center gap-3 p-4">
                 <p role="alert" className="text-danger-fg">{failure}</p>
                 {finding ? <Button variant="outline" size="sm" onClick={() => setAttempt(n => n + 1)}><RotateCcw />다시 불러오기</Button>
                   : <Button variant="outline" size="sm" onClick={() => { setPresetState("ready"); setView("find") }}>창에서 직접 고르기</Button>}
               </div>
-            : <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+            : <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
                 {!groups.length ? <EmptyMessage className="py-12">{empty}</EmptyMessage> : <GroupTable label="가격을 바꿀 상품"
                   check={{ label: "보이는 상품 모두 선택", checked: stateOf(groups), disabled: saving || groups.every(g => g.shown.every(p => held.has(p.id))), onChange: on => pickGroups(groups, on) }}
                   columns={[{ key: "name", title: "상품" }, { key: "status", title: "상태", className: "w-24" }, { key: "price", title: "현재가", className: "w-24", align: "right" },
@@ -388,7 +388,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 </div>}
               </div>}
           </div>
-          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 px-1 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {hidden}개는 숨겼습니다.</p>}
+          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {hidden}개는 숨겼습니다.</p>}
         </div>
       </div>
       <footer className="shrink-0 space-y-3 px-5 py-4">
