@@ -1,0 +1,138 @@
+/*
+ * 클레임을 3분마다 확인해 업무 탭 줄의 버튼과 알림에 잇는다. 플토의 주문 조회만 쓰고 주문을 바꾸지 않는다.
+ * 본 클레임과 알림 설정은 계정별로 이 브라우저에 남긴다. 저장값에는 주문 식별자와 종류만 둔다.
+ */
+import { useCallback, useEffect, useRef, useState } from "react"
+import { TriangleAlert } from "lucide-react"
+import { dispatchOrders } from "@/bridge/shipment-orders"
+import { transitioning, workTabKey } from "@/bridge/erp-shell"
+import { openDestination } from "@/bridge/memo-nav"
+import { Notice } from "@/components/ui/notice"
+import { claimCounts, claimQuery, compareClaims, parseSeen, toClaim, type Claim, type SeenClaims } from "@/lib/claims"
+import { ClaimMenu, ClaimNotice } from "../ClaimMenu"
+
+const EVERY = 180_000
+const TICK = 15_000
+/** 두 번 넘게 연달아 실패하면 간격을 늘린다(최대 30분). */
+const wait = (failures: number) => Math.min(EVERY * 2 ** Math.max(0, failures - 1), 1_800_000)
+
+function store(key: string, value: string) {
+  try { localStorage.setItem(key, value) } catch { /* 저장하지 못해도 이 화면에서는 이어진다 */ }
+}
+function load(key: string) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+export function ClaimCenter({ account, onOpen, onScreen }: { account: string; onOpen: () => void; onScreen: () => void }) {
+  const base = account.replace("whui:tabs:", "whui:claims:")
+  const [claims, setClaims] = useState<Claim[] | null>(null)
+  const [seen, setSeen] = useState<SeenClaims | null>(() => parseSeen(load(base)))
+  const [marks, setMarks] = useState<SeenClaims | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [added, setAdded] = useState<Claim[]>([])
+  const [problem, setProblem] = useState("")
+  const [alerts, setAlerts] = useState(() => load(base + ":alerts") !== "off")
+  const memory = useRef(seen)
+  const live = useRef({ open, alerts })
+  useEffect(() => { live.current = { open, alerts } })
+  const checked = useRef(0)
+  const failures = useRef(0)
+  const busy = useRef(false)
+
+  const save = useCallback((next: SeenClaims) => {
+    memory.current = next
+    setSeen(next)
+    store(base, JSON.stringify(next))
+  }, [base])
+
+  const check = useCallback(async (signal: AbortSignal) => {
+    if (busy.current || transitioning() || workTabKey() !== account) return
+    busy.current = true
+    checked.current = Date.now()
+    // 보지 않는 탭은 다른 탭이 방금 확인했으면 쉰다(tick).
+    store(base + ":at", String(checked.current))
+    try {
+      const rows = await dispatchOrders(account, claimQuery(), signal)
+      if (signal.aborted) return
+      const list = rows.flatMap(r => toClaim(r.entity) ?? [])
+      // 다른 탭이 먼저 알린 건은 저장값에 이미 있다.
+      const result = compareClaims(list, parseSeen(load(base)) ?? memory.current)
+      failures.current = 0
+      setFailed(false)
+      setClaims(list)
+      if (live.current.open) {
+        setMarks(old => old && { ...old, fresh: [...old.fresh, ...result.seen.fresh] })
+        save({ ...result.seen, fresh: [] })
+        return
+      }
+      save(result.seen)
+      if (!result.added.length || !live.current.alerts) return
+      if (document.hidden) window.dispatchEvent(new CustomEvent("whui:claims", { detail: JSON.stringify({ account, counts: claimCounts(result.added) }) }))
+      else setAdded(old => [...old, ...result.added])
+    } catch {
+      if (signal.aborted) return
+      failures.current++
+      // 한 번 놓친 것은 다음 확인 때 풀리므로 알리지 않는다. 목록을 보고 있으면 바로 알린다.
+      setFailed(failures.current > 1 || live.current.open)
+    } finally { busy.current = false }
+  }, [account, base, save])
+
+  const abort = useRef<AbortController>(undefined)
+  useEffect(() => {
+    const controller = abort.current = new AbortController()
+    function tick() {
+      const now = Date.now()
+      const last = document.hidden ? Math.max(checked.current, Number(load(base + ":at")) || 0) : checked.current
+      if (now - last >= wait(failures.current)) void check(controller.signal)
+    }
+    // 화면을 여는 첫 조회와 겹치지 않게 조금 늦춘다.
+    const first = window.setTimeout(tick, 5000)
+    const timer = window.setInterval(tick, TICK)
+    const sync = (e: StorageEvent) => {
+      if (e.key === base) { memory.current = parseSeen(e.newValue); setSeen(memory.current) }
+      if (e.key === base + ":alerts") setAlerts(e.newValue !== "off")
+    }
+    document.addEventListener("visibilitychange", tick)
+    window.addEventListener("storage", sync)
+    return () => {
+      controller.abort()
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", tick)
+      window.removeEventListener("storage", sync)
+    }
+  }, [base, check])
+
+  const show = useCallback((next: boolean) => {
+    setOpen(next)
+    if (!next) return
+    onOpen()
+    setAdded([])
+    setMarks(memory.current)
+    if (memory.current?.fresh.length) save({ ...memory.current, fresh: [] })
+    // 처리한 건이 남아 보이지 않게 열 때 다시 확인한다.
+    if (Date.now() - checked.current > 10_000 && abort.current) void check(abort.current.signal)
+  }, [check, onOpen, save])
+  useEffect(() => {
+    // Windows 알림을 누르면 이 탭으로 돌아와 목록을 연다.
+    const on = (e: Event) => { if ((e as CustomEvent).detail === account) show(true) }
+    window.addEventListener("whui:open-claims", on)
+    return () => window.removeEventListener("whui:open-claims", on)
+  }, [account, show])
+
+  function pick(claim: Claim) {
+    setOpen(false)
+    setProblem("")
+    openDestination({ kind: "claim", number: claim.number, ordered: claim.ordered })
+      .catch(e => setProblem(e instanceof Error ? e.message : "클레임 화면을 열지 못했습니다."))
+  }
+
+  return <>
+    <ClaimMenu claims={claims} seen={marks} fresh={open ? 0 : seen?.fresh.length ?? 0} failed={failed} open={open} onOpenChange={show}
+      onPick={pick} onScreen={() => { setOpen(false); onScreen() }}
+      alerts={alerts} onAlerts={on => { setAlerts(on); store(base + ":alerts", on ? "on" : "off") }} />
+    <ClaimNotice key={added.map(c => c.id).join()} claims={added} onOpen={() => show(true)} onClose={() => setAdded([])} />
+    {problem && <Notice icon={TriangleAlert} tone="warning" title="클레임을 열지 못했습니다" onClose={() => setProblem("")}>{problem}</Notice>}
+  </>
+}

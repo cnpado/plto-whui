@@ -6,6 +6,7 @@ test("주문 메모는 전체 주문 조회에서 앞 주문번호와 수집일�
   assert.deepEqual(destinationQuery({kind:"order",number:"13105004119820 766149817843728",ordered:"2026-12-21"}),
     {state:"main.order_shipment_integrated_list",search_key:"shop_ord_no",search_word:"13105004119820",date_type:"wdate",sdate:"2026-12-21"})
   assert.equal(destinationQuery({kind:"order",number:"A-1"})?.sdate,"2001-01-01")
+  assert.equal(destinationQuery({kind:"claim",number:"A-1"})?.state,"main.order_shipment_claim_list")
   assert.equal(destinationQuery({kind:"order",number:" "}),null)
 })
 

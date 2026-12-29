@@ -1,0 +1,111 @@
+/*
+ * 업무 탭 줄의 「클레임」 버튼과 목록, 새 클레임 알림. 어느 화면에서 일하든 같은 자리에 있다.
+ * 값만 받아 그린다. 조회와 이동은 shell/ClaimCenter가 맡는다.
+ */
+import { PackageX, TriangleAlert } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { EmptyMessage } from "@/components/ui/empty-message"
+import { ListButton } from "@/components/ui/list-button"
+import { Notice } from "@/components/ui/notice"
+import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
+import { Switch } from "@/components/ui/switch"
+import { claimCounts, daysLabel, groupClaims, isFresh, LATE_DAYS, type Claim, type SeenClaims } from "@/lib/claims"
+import { cn } from "@/lib/utils"
+import { StatusBadge } from "./StatusBadge"
+import { toneBadge } from "./tone"
+
+/** 새 클레임 알림이 떠 있는 시간 */
+export const NOTICE_MS = 8000
+
+export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onPick, onScreen, alerts, onAlerts }: {
+  /** 첫 조회 전이면 null */
+  claims: Claim[] | null
+  /** 목록을 여는 순간의 「새」 표시. 열려 있는 동안 남겨 둔다 */
+  seen: SeenClaims | null
+  /** 아직 열어 보지 않은 새 클레임 수 */
+  fresh: number
+  failed: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onPick: (claim: Claim) => void
+  onScreen: () => void
+  alerts: boolean
+  onAlerts: (on: boolean) => void
+}) {
+  const { urgent, open: rest, recheck } = groupClaims(claims ?? [])
+  const count = urgent.length + rest.length
+  const label = ["클레임", count ? `처리할 ${count}건` : claims && "처리할 건 없음", urgent.length && `급한 ${urgent.length}건`,
+    fresh && `새 ${fresh}건`, failed && "조회 실패"].filter(Boolean).join(", ")
+  const sections: [string, string | null, Claim[]][] = [
+    ["먼저 확인", `출고 전 취소, 지연·보류, ${LATE_DAYS}일 이상`, urgent],
+    ["처리할 클레임", null, rest],
+    ["주문재확인", "건수에 넣지 않음", recheck],
+  ]
+  return <Popover open={open} onOpenChange={onOpenChange}>
+    <PopoverTrigger asChild>
+      <Button variant="ghost" size="sm" aria-label={label}
+        className={cn("h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4",
+          count > 0 && "text-foreground")}>
+        <PackageX className="size-4" />클레임
+        {count > 0 && <Badge className={cn("min-w-5 px-1 tabular-nums", toneBadge[urgent.length ? "danger" : "warning"])}>{count > 99 ? "99+" : count}</Badge>}
+        {fresh > 0 && <span className="text-label font-semibold text-warning-fg tabular-nums">새 {fresh}건</span>}
+        {failed && <TriangleAlert className="size-4 text-warning-fg" />}
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="end" sideOffset={0} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-56px))] w-[360px] flex-col p-0 text-table">
+      <p className="panel-heading shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims ? count : ""}</span></p>
+      {failed && <p role="status" className="mx-4 mb-2 shrink-0 rounded-md bg-warning-bg px-3 py-2 break-keep text-warning-fg">
+        {claims ? "최근 상태를 확인하지 못해 이전 목록을 보여 줍니다." : "클레임을 조회하지 못했습니다. 잠시 뒤 다시 확인합니다."}
+      </p>}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3">
+        {!claims && !failed && <EmptyMessage>클레임을 확인하는 중입니다.</EmptyMessage>}
+        {claims && !count && <EmptyMessage>처리할 클레임이 없습니다.</EmptyMessage>}
+        {sections.map(([name, note, list]) => list.length > 0 && <section key={name} aria-label={name}>
+          <p className="flex items-baseline gap-2 px-2 py-1 text-label font-medium">
+            {name} <span className="text-muted-foreground tabular-nums">{list.length}</span>
+            {note && <span className="ml-auto text-caption font-normal text-muted-foreground">{note}</span>}
+          </p>
+          {list.map(c => <ListButton key={c.id} className="w-full" onClick={() => onPick(c)}>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2">
+                <span className="truncate font-medium">{c.product}</span>
+                {isFresh(c, seen) && <Badge className={cn("h-4 px-1 text-caption", toneBadge.warning)}>새</Badge>}
+              </span>
+              <span className="flex items-center gap-2 text-label text-muted-foreground">
+                <StatusBadge tone={c.urgent ? "danger" : c.kind === "재확인" ? null : "warning"}>{c.status}</StatusBadge>
+                <span className="truncate">{c.shop}</span>
+              </span>
+            </span>
+            <span className={cn("shrink-0 text-label tabular-nums", c.urgent && c.days >= LATE_DAYS ? "font-semibold text-danger-fg" : "text-muted-foreground")}>{daysLabel(c.days)}</span>
+          </ListButton>)}
+        </section>)}
+      </div>
+      <PopoverFooter className="justify-between pl-4">
+        <label className="flex cursor-pointer items-center gap-2 text-label">
+          <Switch checked={alerts} onCheckedChange={onAlerts} aria-label="새 클레임이 들어오면 알림" />새 클레임 알림
+        </label>
+        <Button variant="outline" size="sm" onClick={onScreen}>클레임주문 관리</Button>
+      </PopoverFooter>
+    </PopoverContent>
+  </Popover>
+}
+
+/** 새 클레임은 한 번만, 여러 건이면 하나로 묶어 알린다. */
+export function ClaimNotice({ claims, onOpen, onClose, duration = NOTICE_MS }: {
+  claims: Claim[]
+  onOpen: () => void
+  onClose: () => void
+  /** 미리보기에서만 0으로 두어 계속 보인다 */
+  duration?: number
+}) {
+  const [first] = claims
+  if (!first) return null
+  const one = claims.length === 1
+  return <Notice icon={PackageX} tone={claims.some(c => c.urgent) ? "danger" : "warning"} duration={duration} onClose={onClose} closeLabel="클레임 알림 닫기"
+    title={one ? `새 ${first.status} 1건` : `새 클레임 ${claims.length}건`}
+    actions={<Button size="sm" onClick={onOpen}>목록 보기</Button>}>
+    {one ? <><span className="line-clamp-2 text-foreground">{first.product}</span>{first.shop}</>
+      : claimCounts(claims).map(c => `${c.kind} ${c.count}건`).join(" · ")}
+  </Notice>
+}

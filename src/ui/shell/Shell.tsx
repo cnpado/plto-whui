@@ -164,7 +164,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
   return (
     <>
       {reasonPrompt}
-      <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
+      <WorkTabs tabs={tabs} menu={menu} state={state} title={title} account={account} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <TabNotice text={tabs.notice} />}
       {search && <ScreenSearch sections={menu} onClose={() => setSearch(false)} onPick={item => { setSearch(false); tabs.visit(item) }} />}

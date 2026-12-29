@@ -4,6 +4,7 @@ import { PhoneLink,usePhoneSession } from "./ContactActions"
 import { useDeployment } from "./useDeployment"
 import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
+import { Notice } from "@/components/ui/notice"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, Pin, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -98,21 +99,17 @@ function PhoneAlerts({session,write}:{session:Session;write:()=>void}) {
   },[session])
   const visible=calls.filter(c=>hidden[c.slot]!==c.id && (c.kind!=="end" || !calls.some(other=>other.kind!=="end")))
   if(!visible.length) return null
-  return <div className="fixed bottom-4 right-4 z-(--z-toast) grid gap-2 text-body text-foreground" aria-live="polite">
+  return <>
     {visible.map(c=>{
       const close=()=>hide(prev=>({...prev,[c.slot]:c.id}))
-      return <section key={c.id} className="enter-up w-80 rounded-lg bg-background p-4 shadow-elev-3">
-        <div className="flex items-center justify-between gap-2">
-          <strong className="truncate">{c.name} · {{ring:"전화 수신 중",call:"통화 중인가요?",end:"수신 종료"}[c.kind]}</strong>
-          <Button variant="ghost" size="icon-sm" aria-label="전화 알림 닫기" onClick={close}><X/></Button>
-        </div>
-        {c.kind==="call" && <div className="mt-2 flex gap-2">
+      return <Notice key={c.id} icon={Phone} onClose={close} closeLabel="전화 알림 닫기"
+        title={{ring:"전화 수신 중",call:"통화 중인가요?",end:"수신 종료"}[c.kind]}
+        actions={c.kind==="call" && <>
           <Button size="sm" onClick={()=>{close();write()}}>제가 통화 중</Button>
           <Button size="sm" variant="outline" onClick={close}>다른 직원이 통화 중</Button>
-        </div>}
-      </section>
+        </>}>{c.name}</Notice>
     })}
-  </div>
+  </>
 }
 
 function ConsultationReceipt({note,open}:{note:Note;open:()=>void}) {

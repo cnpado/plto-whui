@@ -1,8 +1,9 @@
 import { ListButton } from "@/components/ui/list-button"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff, Import, Plus } from "lucide-react"
 import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
+import { ClaimCenter } from "./ClaimCenter"
 import { PinButton } from "./PinButton"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
@@ -138,8 +139,11 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
   )
 }
 
-export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string }) {
+const CLAIM_LIST = "main.order_shipment_claim_list"
+
+export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string; account: string | null }) {
   const [panel, show] = useState<"add" | "list" | null>(null)
+  const closePanel = useCallback(() => show(null), [])
   const [query, search] = useState("")
   const [drag, start] = useState("")
   const [target, over] = useState("")
@@ -367,7 +371,11 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         <QuickActions onRun={() => show(null)} />
         <SellerCenter className={shortcutItem} onOpen={() => show(null)} />
       </div>
-      <MemoLauncherButton onOpen={() => show(null)} />
+      <div className="flex h-full">
+        {/* 클레임 화면을 볼 권한이 없으면 플토 메뉴에도 없으므로 조회하지 않는다. */}
+        {account && items.has(CLAIM_LIST) && <ClaimCenter account={account} onOpen={closePanel} onScreen={() => visit(items.get(CLAIM_LIST)!)} />}
+        <MemoLauncherButton onOpen={() => show(null)} />
+      </div>
     </div>
   </nav>
 }

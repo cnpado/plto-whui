@@ -6,17 +6,18 @@ import { ErpSearch } from "./erp-search"
 import { menuLinkFor, openErpTab } from "./erp-shell"
 
 export type MemoDestination =
-  | { kind: "order"; number: string; ordered?: string }
+  | { kind: "order" | "claim"; number: string; ordered?: string }
   | { kind: "product"; code: "ol_shop_no" | "prod_no"; saleNo?: string; saleCode?: string }
 
 type Query = { state: string; search_key: string; search_word: string; date_type: string; sdate: string }
 
 export function destinationQuery(d: MemoDestination): Query | null {
-  if (d.kind === "order") {
+  if (d.kind !== "product") {
     // 일부 쇼핑몰은 원주문번호와 상품주문번호를 공백으로 이어 붙인다. 앞 번호로 찾는다.
     const word = d.number.trim().split(/\s+/)[0] ?? ""
     const ordered = /^\d{4}-\d\d-\d\d$/.test(d.ordered ?? "") ? d.ordered! : "2001-01-01"
-    return word ? { state: "main.order_shipment_integrated_list", search_key: "shop_ord_no", search_word: word, date_type: "wdate", sdate: ordered } : null
+    const state = d.kind === "claim" ? "main.order_shipment_claim_list" : "main.order_shipment_integrated_list"
+    return word ? { state, search_key: "shop_ord_no", search_word: word, date_type: "wdate", sdate: ordered } : null
   }
   const state = d.code === "prod_no" ? "main.prod_product_list" : "main.online_product_list"
   const [search_key, word] = d.code === "ol_shop_no" && d.saleNo ? ["shop_sale_no", d.saleNo]
@@ -26,7 +27,8 @@ export function destinationQuery(d: MemoDestination): Query | null {
 }
 
 export function destinationLabel(d: MemoDestination) {
-  return d.kind === "order" ? "전체 주문 조회에서 보기" : d.code === "prod_no" ? "SKU상품 관리에서 보기" : "쇼핑몰 상품 관리에서 보기"
+  if (d.kind !== "product") return d.kind === "claim" ? "클레임주문 관리에서 보기" : "전체 주문 조회에서 보기"
+  return d.code === "prod_no" ? "SKU상품 관리에서 보기" : "쇼핑몰 상품 관리에서 보기"
 }
 
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)

@@ -35,7 +35,21 @@ window.addEventListener("whui:mentions", event => {
   } catch { /* 잘못된 이벤트 무시 */ }
 })
 
+// 새 클레임은 종류별 건수만 넘긴다. 상품과 주문번호는 확장 밖으로 나가지 않는다.
+window.addEventListener("whui:claims", event => {
+  if (!chrome.runtime.id) return
+  const data = (event as CustomEvent).detail
+  if (typeof data !== "string" || data.length > 1000) return
+  try {
+    const {account, counts} = JSON.parse(data)
+    void chrome.runtime.sendMessage({type:"whui-claims", account, counts}).catch(()=>{})
+  } catch { /* 잘못된 이벤트 무시 */ }
+})
+
 chrome.runtime.onMessage.addListener(msg=>{
+  if (msg?.type === "whui-open-claims") {
+    window.dispatchEvent(new CustomEvent("whui:open-claims",{detail:msg.account}))
+  }
   if (msg?.type === "whui-open-mentions") {
     window.dispatchEvent(new CustomEvent("whui:open-mentions",{detail:msg.account}))
   }

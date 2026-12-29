@@ -113,20 +113,37 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
   return true
 })
 
-async function openMentions(key:string) {
+const CLAIMS = "whui-claims:"
+chrome.runtime.onMessage.addListener((msg,sender)=>{
+  if (msg?.type !== "whui-claims" || sender.frameId !== 0 || !sender.url?.startsWith("https://app.playauto.io/")) return
+  const {account,counts} = msg
+  if (sender.tab?.id == null || typeof account !== "string" || !/^whui:tabs:1:\d{1,20}:\d{1,20}$/.test(account) ||
+      !Array.isArray(counts) || !counts.length || counts.length > 3 ||
+      !counts.every(c=>["취소","반품","교환"].includes(c?.kind) && Number.isSafeInteger(c.count) && c.count > 0)) return
+  const key = CLAIMS + account
+  void chrome.storage.session.set({[key]:sender.tab.id}).then(()=>chrome.notifications.create(key, {
+    type:"basic", iconUrl:"icon-128.png", title:"PLTO · 새 클레임",
+    message:counts.map(c=>`${c.kind} ${c.count}건`).join(", ") + "이 들어왔습니다. 눌러서 확인하세요.",
+    priority:1,
+  })).catch(()=>{})
+})
+
+/** 알림을 보낸 플토 탭으로 돌아가 해당 목록을 연다. */
+async function openFromNotification(key:string, prefix:string, type:string) {
   const tabId = (await chrome.storage.session.get(key))[key]
   const tabs = await chrome.tabs.query({url:ERP_TABS})
   const tab = tabs.find(t=>t.id === tabId) ?? tabs.find(t=>t.active) ?? tabs[0]
   if (tab?.id == null) return
   await chrome.windows.update(tab.windowId,{focused:true})
   await chrome.tabs.update(tab.id,{active:true})
-  await chrome.tabs.sendMessage(tab.id,{type:"whui-open-mentions",account:key.slice("whui-mentions:".length)})
+  await chrome.tabs.sendMessage(tab.id,{type,account:key.slice(prefix.length)})
   await chrome.notifications.clear(key)
 }
 
 chrome.notifications.onClicked.addListener((id) => {
   if (id === NOTIFY_ID) void apply()
-  if (id.startsWith("whui-mentions:")) void openMentions(id).catch(()=>{})
+  if (id.startsWith("whui-mentions:")) void openFromNotification(id,"whui-mentions:","whui-open-mentions").catch(()=>{})
+  if (id.startsWith(CLAIMS)) void openFromNotification(id,CLAIMS,"whui-open-claims").catch(()=>{})
 })
 chrome.notifications.onButtonClicked.addListener((id) => {
   if (id === NOTIFY_ID) void apply()
