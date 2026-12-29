@@ -200,6 +200,23 @@ export async function buildStates({root,css,globalCss}) {
     ["오류","주소 미입력","empty"],
     ["오류","글자 수 초과","long"],
   ]})
+  await buildGallery({root,css,globalCss,menu:true,states:[
+    ["지금","주문 메뉴","before-order"],
+    ["지금","재고 메뉴","before-stock"],
+    ["제안","메뉴 닫힘 · 레일","closed"],
+    ["제안","주문","order"],
+    ["제안","상품","product"],
+    ["제안","재고","stock"],
+    ["제안","정산·통계","calculate"],
+    ["제안","작업과 기록","work"],
+    ["제안","설정 · 관리자","settings"],
+    ["권한","일부 화면만 쓰는 계정","limited"],
+    ["권한","대응표에 없는 새 화면","added"],
+    ["화면 찾기","열기","search"],
+    ["화면 찾기","검색 결과","search-word"],
+    ["화면 찾기","묶음 이름으로 찾기","search-group"],
+    ["화면 찾기","결과 없음","search-none"],
+  ]})
   for(const memo of [false,true]) await buildGallery({root,css,globalCss,memo,states:memo?memoStates:states})
   await buildGallery({root,css,globalCss,tabs:true,states:[
     ["안내","현재 탭 다시 선택","current"],
@@ -226,11 +243,11 @@ export async function buildStates({root,css,globalCss}) {
   ]})
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,imageDrawer=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,imageDrawer=false,menu=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=imageDrawer?"image-drawer.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=menu?"menu.html":imageDrawer?"image-drawer.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(imageDrawer?"image-drawer-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     plugins:productForm?[{name:"demo-product",setup(b){
@@ -249,12 +266,12 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=imageDrawer?"ui/ImageDrawer.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/order-edit.ts")) && !(productForm && /\/(product-form|product-content|memo-log)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer,menu}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
@@ -307,6 +324,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(address) html=html.replace("문자 작성 · PLTO","주소 수정 · PLTO").replace("문자 작성과 전송 결과","주소 수정과 주소 검색")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","주소 검색은 가상 주소로 동작합니다. 실제 주소를 조회하거나 주문을 바꾸지 않습니다.")
     .replace("문자 작성 상태","주소 수정 상태").replace("min(348px","min(384px")
+  if(menu) html=html.replace("문자 작성 · PLTO","사이드바 개편 시안 · PLTO").replace("문자 작성과 전송 결과","사이드바 개편 시안")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","레일을 눌러 메뉴를 열고, 화면 찾기는 「화면 찾기」 버튼이나 Ctrl+K로 엽니다. 아직 실제 화면에는 넣지 않은 시안이고 건수는 예시입니다.")
+    .replace("문자 작성 상태","사이드바 상태").replace("min(348px","min(480px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   writeFileSync(path(file),html)
   console.log(path(file)+" · "+states.length+"개 상태")
 }

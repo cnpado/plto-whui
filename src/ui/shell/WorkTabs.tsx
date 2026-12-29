@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff, Import, Plus } from "lucide-react"
 import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
+import { PinButton } from "./PinButton"
 import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { orderNavigation } from "@/bridge/order-navigation"
@@ -78,15 +79,6 @@ export function useTabs(key: string | null, state: string, close: () => void) {
 }
 
 type Tabs = ReturnType<typeof useTabs>
-export function PinButton({ tabs, id, label }: { tabs: Tabs; id: string; label: string }) {
-  const on = tabs.pins.includes(id)
-  return <Button variant="ghost" size="icon-sm" title={label + (on ? " 고정 해제" : " 업무 탭에 고정")} aria-pressed={on}
-    className="text-inherit hover:bg-current/10 aria-pressed:bg-transparent aria-pressed:hover:bg-current/10"
-    onClick={() => tabs.toggle(id)}>
-    <Pin className={cn("size-4", on && "fill-current")} />
-  </Button>
-}
-
 function WorkTab({ item, current, list, index, visit, move, hitTest, start, over }: {
   item: MenuItem
   current: boolean

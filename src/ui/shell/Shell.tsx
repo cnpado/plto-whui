@@ -9,33 +9,23 @@ import { useCallback, useEffect, useState, type ComponentType } from "react"
 import {
   ArrowUpCircle,
   Bot,
-  ChartPie,
   CircleHelp,
   CirclePlay,
   ClipboardList,
   MessagesSquare,
   Phone,
   Store,
-  CircleEllipsis,
-  CreditCard,
-  Database,
   Home,
   Lock,
   LogOut,
-  Logs,
   Megaphone,
-  Menu,
-  MessageCircleQuestionMark,
-  Package2,
-  Settings,
-  ShoppingBasket,
   Undo2,
-  Wallet,
-  Warehouse,
   type LucideProps,
 } from "lucide-react"
 
-import { WorkTabs, PinButton, useTabs } from "./WorkTabs"
+import { WorkTabs, useTabs } from "./WorkTabs"
+import { RailButton, RailItem } from "./Rail"
+import { MenuDrawer } from "./MenuDrawer"
 import { TabNotice } from "./TabNotice"
 import { SystemSettings, useAdmin } from "../SystemSettings"
 import { dispatchId, dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "../dispatch-mode"
@@ -47,19 +37,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 
 type Icon = ComponentType<LucideProps>
 
-/** ERP 메뉴 test-id → 아이콘. 아래 묶음(작업·로그·설정·결제)은 레일 아래쪽에 둔다. */
-const ICONS: Record<string, Icon> = {
-  "navi-order": ShoppingBasket,
-  "navi-customer_inquiry": MessageCircleQuestionMark,
-  "navi-stock": Warehouse,
-  "navi-product": Package2,
-  "navi-summary": ChartPie,
-  "navi-calculate": Wallet,
-  "navi-work": Database,
-  "navi-log": Logs,
-  "navi-settings": Settings,
-  "navi-pay_list": CreditCard,
-}
+/** 아래 묶음(작업·로그·설정·결제)은 레일 아래쪽에 둔다. */
 const BOTTOM = ["navi-work", "navi-log", "navi-settings", "navi-pay_list"]
 
 /** ERP 위쪽 헤더(숨김)의 계정 메뉴 중 꼭 필요한 것. 원래 버튼을 누른다. */
@@ -201,48 +179,16 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       {shown && (
         <>
           <div className="fixed inset-0 left-16 z-(--z-drawer-scrim)" onPointerDown={() => setDrawer(null)} />
-          <aside
-            aria-label={shown.title}
-            className="enter-left fixed top-0 bottom-0 left-16 z-(--z-rail) flex w-[232px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
-          >
-            <Button variant="ghost" size="icon-xs"
-              aria-label="메뉴 닫기"
-              className="text-sidebar-foreground-hover hover:bg-sidebar-panel-active hover:text-sidebar-active-foreground"
-              onClick={() => setDrawer(null)}
-            >
-              <Menu className="size-5" />
-            </Button>
-            <div className="flex min-h-0 flex-1 flex-col gap-6">
-              <p className="panel-heading text-sidebar-active-foreground">{shown.title}</p>
-              <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1">
-                {admin && shown.key === "navi-settings" && <li>
-                  <ListButton sidebar className="w-full rounded-lg px-3 text-body font-semibold has-[>svg]:px-3"
-                    onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</ListButton>
-                </li>}
-                {(shown.direct ? [shown.direct] : shown.items).map((it) => {
-                  const on = it.state === state
-                  return (
-                    <li key={it.label + it.state} className="flex items-center text-sidebar-foreground">
-                      <ListButton sidebar
-                        aria-current={on ? "page" : undefined}
-                        onClick={() => {
-                          tabs.visit(it)
-                          setDrawer(null)
-                        }}
-                        selected={on} className="flex-1 rounded-lg px-3 text-body font-semibold"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                        {it.badge && it.badge !== "0" && (
-                          <span className="rounded-full bg-info px-2 text-caption text-primary-foreground tabular-nums">{it.badge}</span>
-                        )}
-                      </ListButton>
-                    {it.state && <PinButton tabs={tabs} id={it.state} label={it.label} />}
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-            <div className="flex flex-col gap-1 border-t border-sidebar-border pt-3">
+          <MenuDrawer
+            title={shown.title}
+            groups={[{ heading: null, items: shown.direct ? [shown.direct] : shown.items }]}
+            state={state}
+            pins={tabs}
+            onClose={() => setDrawer(null)}
+            onPick={it => { tabs.visit(it); setDrawer(null) }}
+            lead={admin && shown.key === "navi-settings" && <ListButton sidebar className="-mb-2 w-full shrink-0 rounded-lg px-3 text-body font-semibold has-[>svg]:px-3"
+              onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</ListButton>}
+            footer={<>
               {ACCOUNT.map(({ testId, label, icon: I }) => {
                 const el = document.querySelector<HTMLElement>(`[test-id="${testId}"]`)
                 if (!el) return null
@@ -269,38 +215,11 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
               >
                 <Undo2 className="size-4" /> 원래 ERP 화면으로 보기
               </ListButton>
-            </div>
-          </aside>
+            </>}
+          />
         </>
       )}
     </>
-  )
-}
-
-function RailButton({ active, round, className, ...props }: React.ComponentProps<"button"> & { active: boolean; round?: boolean }) {
-  return <button type="button" {...props} className={cn(
-    "relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 p-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-    round ? "rounded-xl" : "rounded-lg",
-    active ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
-    className,
-  )} />
-}
-
-function RailItem({ section: s, active, open, onClick, round }: { section: MenuSection; active: boolean; open: boolean; onClick: () => void; round?: boolean }) {
-  const I = ICONS[s.key] ?? CircleEllipsis
-  return (
-    <li>
-      <RailButton
-        onClick={onClick}
-        aria-expanded={s.direct ? undefined : open}
-        aria-current={active ? "page" : undefined}
-        title={s.title}
-        round={round} active={active || open}
-      >
-        <I className="size-5 shrink-0" strokeWidth={1.75} />
-        <span className="text-label font-semibold whitespace-nowrap">{s.label}</span>
-      </RailButton>
-    </li>
   )
 }
 
