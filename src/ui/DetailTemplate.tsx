@@ -238,11 +238,11 @@ function Editor({ template, mount, send, library, context, disabled, read, onEdi
           <SelectContent>{TEMPLATE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      {SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 gap-3">{SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-w-0 flex-1 flex-col">
         <h3 className="flex shrink-0 items-center gap-2 pb-1 font-medium">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
         <div ref={(node) => { hosts.current[slot] = node }} onFocusCapture={() => setActive(slot)} onPointerDownCapture={() => setActive(slot)}
           className={cn("min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
-      </section>)}
+      </section>)}</div>
     </div>
     <div className="shrink-0 py-4 pr-4" inert={disabled}>
       {body && <ImageDrawer key={active} name={SLOT[active]} source={library} upload={uploads?.[active] ?? null} body={body} context={context}
