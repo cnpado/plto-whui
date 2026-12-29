@@ -55,3 +55,16 @@ test("확인하거나 완료하면 새 표시가 사라지고, 완료를 취소�
 test("손상된 저장값은 처음 쓰는 것으로 본다", () => {
   for (const raw of [null, "{", "{}", '{"known":[1],"fresh":[],"call":[]}']) assert.equal(parseSeenMemos(raw), null)
 })
+
+test("공지는 내가 확인할 때까지만 세고 말풍선으로 알린다", () => {
+  const notice = (seen: string[], more = {}) => note("1", undefined, { notice: { by: "a", at: 5, seen }, ...more })
+  assert.equal(memoWork([notice(["a"])], [], [], "me"), 1)
+  assert.equal(memoWork([notice(["a", "me"])], [], [], "me"), 0)
+  assert.equal(memoWork([notice(["a"], done)], [], [], "me"), 0)
+  // 이미 있던 메모를 공지로 올려도 새 소식이다.
+  const before = compareMemos([note("1")], "me", { known: ["n:1"], fresh: [], call: [] })
+  const posted = compareMemos([notice(["a"])], "me", before)
+  assert.deepEqual(posted.call, ["p:1:5"])
+  assert.equal(loudNews([notice(["a"])], "me", posted), true)
+  assert.deepEqual(compareMemos([notice(["a", "me"])], "me", posted).call, [])
+})

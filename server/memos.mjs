@@ -959,7 +959,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       const result = shelf(req, by)
       return result instanceof Promise ? result.then(send) : send(result)
     }
-    if (op === "list") return { privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
+    if (op === "list") return { privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -980,23 +980,44 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     if (note.privateOwner) {
       check(op !== "claim" && !req.auto && req.source !== "phone", "비공개 메모는 주문이나 전화상담에 연결할 수 없습니다.")
     }
-    if (op === "seen") {
-      for (const m of note.messages) if (m.to.includes(by) && req.through >= m.seq && !m.seen.includes(by)) m.seen.push(by)
-    } else {
+    // 확인: 버튼을 누르거나, 답글을 쓰거나, 완료했을 때. 열어 본 것만으로는 확인하지 않는다.
+    const confirm = through => {
+      for (const m of note.messages) if (m.to.includes(by) && through >= m.seq && !m.seen.includes(by)) m.seen.push(by)
+      if (note.notice && !note.notice.seen.includes(by)) note.notice.seen.push(by)
+    }
+    // 공지는 모두가 읽는 일반 메모다. 주문이나 전화상담에 접수되는 메모에는 붙이지 않는다.
+    const post = () => {
+      check(!note.privateOwner && !note.auto && !note.link && !note.pending && note.source !== "phone" && req.source !== "phone",
+        "비공개 메모와 주문·전화상담 메모는 공지로 올릴 수 없습니다.")
+      note.notice = {by,at:now,author:names[by],seen:[by]}
+      delete note.important
+    }
+    if (op === "seen") confirm(req.through)
+    else {
       check(op === "create" || note.version === req.version, "다른 직원이 먼저 변경했습니다. 새로고침 후 확인해 주세요.")
       if (op === "complete" || op === "reopen") {
         check(!note.link && !note.pending && !note.auto, "일반 메모만 완료할 수 있습니다.")
         check(Boolean(note.completed) === (op === "reopen"), "메모 상태를 다시 확인해 주세요.")
         if (op === "complete") {
+          confirm(Infinity)
           note.completed = {by,at:now,author:names[by]}
           delete note.important
+          delete note.notice
         } else delete note.completed
       } else if (op === "important") {
         // 중요 표시는 완료 전까지 모든 직원의 메모 창 상단에 고정된다.
         check(!note.completed, "진행 중인 메모만 중요 표시를 바꿀 수 있습니다.")
         check(typeof req.important === "boolean" && Boolean(note.important) !== req.important, "메모 상태를 다시 확인해 주세요.")
-        if (req.important) note.important = {by,at:now,author:names[by]}
-        else delete note.important
+        if (req.important) {
+          note.important = {by,at:now,author:names[by]}
+          delete note.notice
+        } else delete note.important
+      } else if (op === "notice") {
+        // 공지는 내릴 때까지 메모 창 위에 남고, 직원마다 확인하면 그 직원에게만 강조를 푼다.
+        check(!note.completed, "진행 중인 메모만 공지로 올릴 수 있습니다.")
+        check(typeof req.notice === "boolean" && Boolean(note.notice) !== req.notice, "메모 상태를 다시 확인해 주세요.")
+        if (req.notice) post()
+        else delete note.notice
       } else if (op === "release") {
         check(note.pending?.by === by && req.uniq === note.pending.uniq)
         delete note.pending
@@ -1013,9 +1034,12 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
           note.phone = field(req.phone, 24).replace(/[\s()-]/g, "")
           note.compare = !note.privateOwner && req.compare === true
           note.auto = note.compare && req.auto === true
+          check(!note.auto || !note.notice, "공지는 주문에 자동 접수할 수 없습니다. 공지를 먼저 해제해 주세요.")
           check((!note.phone && !note.compare) || /^0\d{8,10}$/.test(note.phone), "연락처를 확인해 주세요.")
         }
         if (op === "create" && req.important === true) note.important = {by,at:now,author:names[by]}
+        if (op === "create" && req.notice === true) post()
+        if (op === "reply") confirm(Infinity)
         const changing = op === "editMessage" || op === "deleteMessage"
         const message = changing && note.messages.find(m => m.seq === req.seq)
         if (changing) check(message && message.by === by, "본인이 작성한 메시지만 변경할 수 있습니다.")
@@ -1046,6 +1070,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
           check(/^[1-9]\d*$/.test(uniq))
           if (req.auto) check(note.auto && all().filter(n => n.compare && !n.completed && !n.link && n.phone === note.phone).length === 1,
             "같은 번호의 메모가 여러 건입니다. 직접 연결해 주세요.")
+          check(!note.notice, "공지는 주문에 연결할 수 없습니다. 공지를 먼저 해제해 주세요.")
           note.pending = { uniq, number: field(req.number, 128), by, at: now }
         } else check(op === "settings")
       }

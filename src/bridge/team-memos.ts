@@ -9,11 +9,14 @@ export type Note = Settings & {
   source?: "phone"
   id: string; version: number; created: number; updated: number; messages: Message[]
   completed?: {by:string; at:number; author?:string}
+  /** 할 일로 고정: 완료할 때까지 모두에게 강조 */
   important?: {by:string; at:number; author?:string}
+  /** 공지로 고정: 확인한 직원(seen)에게는 강조를 푼다 */
+  notice?: {by:string; at:number; author?:string; seen:string[]}
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string; reason?: "hold" }
-export type Feed = { privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; notices?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 

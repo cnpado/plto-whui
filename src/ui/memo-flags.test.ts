@@ -41,6 +41,8 @@ test("메모 표시 단계: 고정 > 태그 > 진행 중 > 완료·확인함, �
   const msg = (to: string[], seen: string[]) => ({ by: "B", text: "t", at: 1, seq: 1, to, seen })
   assert.equal(noteLevel(note({ important: { by: "A", at: 1 } }), "me"), "pinned")
   assert.equal(noteLevel(note({ important: { by: "A", at: 1 }, completed: { by: "A", at: 2 } } as Partial<Note>), "me"), "done")
+  assert.equal(noteLevel(note({ notice: { by: "A", at: 1, seen: ["A"] } }), "me"), "notice")
+  assert.equal(noteLevel(note({ notice: { by: "A", at: 1, seen: ["A", "me"] } }), "me"), "done")
   assert.equal(noteLevel(note({ messages: [msg(["me"], [])] }), "me"), "mention")
   assert.equal(noteLevel(note({ messages: [msg(["me"], ["me"])] }), "me"), "done")
   assert.equal(noteLevel(note({ messages: [msg(["other"], [])] }), "me"), "open")

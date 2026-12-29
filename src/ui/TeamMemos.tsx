@@ -6,7 +6,7 @@ import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, Pin, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, Megaphone, Pin, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { OrderStatus } from "./StatusBadge"
@@ -18,7 +18,7 @@ import type { ErpGrid } from "@/bridge/erp-grid"
 import { automaticOrder, connectTeamServer, localNetworkPermission, register, request, samePhone, saveMessage, SessionExpired, type Feed, type FlagRecord, type Note, type Order, type Session, type Settings } from "@/bridge/team-memos"
 import { completeShippedHolds, findHoldMemo, watchOrderHold } from "@/bridge/hold-memo"
 import { EditableMessage } from "./MemoActions"
-import { consultationReceipt, archived, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, orderStatuses, pinned, requested as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
+import { consultationReceipt, archived, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, noticePending, orderStatuses, pinned, awaiting as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
 import { PanelTabs } from "./PanelHeader"
 import { EMPTY_LAUNCHER, setMemoLauncher, useMemoLauncher } from "./memo-launcher"
@@ -26,7 +26,7 @@ import { useMemoNews } from "./useMemoNews"
 import { FreshMark } from "./WorkCount"
 import { freshNote, memoWork } from "@/lib/memo-work"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
-import { ConfirmComplete, ImportantMark, ImportantToggle, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
+import { ConfirmComplete, PinnedMark, ImportantToggle, NoticeButton, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
@@ -46,6 +46,11 @@ function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
       <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-all">{value}</dd>
     </div>)}
   </dl>
+}
+/** 공지를 확인한 직원 수와 아직 확인하지 않은 이름 */
+function readers(notice: NonNullable<Note["notice"]>, feed: Feed) {
+  const left = feed.staff.filter(id => !notice.seen.includes(id)).map(id => feed.names[id] ?? id)
+  return left.length ? `${feed.staff.length - left.length}/${feed.staff.length}명 · 아직 ${left.join(", ")}` : "모두 확인"
 }
 const includes = (text: string, word: string) => text.toLowerCase().replace(/[\s-]/g,"").includes(word.toLowerCase().replace(/[\s-]/g,""))
 
@@ -149,7 +154,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const [chosen, choose] = useState<Order>()
   const [form, edit] = useState<Settings>(blank)
   const [personal, setPersonal] = useState(false)
-  const [important, markImportant] = useState(false)
+  // 새 메모를 고정하는 방식
+  const [kind, setKind] = useState<""|"todo"|"notice">("")
   const [text, type] = useState("")
   const [problem, error] = useState("")
   const [offline, warn] = useState("")
@@ -282,8 +288,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     const timer = window.setInterval(check, 300000)
     return () => { controller.abort(); clearTimeout(first); clearInterval(timer) }
   }, [holdKey, account])
-  // 중요 메모는 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
-  const pins = timeline.filter(e => pinned(e,flagged))
+  // 확인하지 않은 공지와 끝나지 않은 할 일은 검색과 관계없이 각 탭 아래 고정 영역에만 보여 준다.
+  const onTop = (e:TimelineEntry) => pinned(e,flagged) || !!e.note && noticePending(e.note,feed?.me ?? "")
+  const pins = timeline.filter(onTop)
   const tabPins = pins.filter(e => memoTab(e) === tab)
 
   // 목록의 아이콘은 메모 상태로만 정한다. 열어 본 것만으로는 바뀌지 않는다.
@@ -300,7 +307,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   }
   const visible = !open ? [] : timeline.filter(entry => {
     const {note:n,log} = entry
-    if (!(tab==="전화상담" && consultationReceipt(n)) && (pinned(entry,flagged) || memoTab(entry) !== tab)) return false
+    if (!(tab==="전화상담" && consultationReceipt(n)) && (onTop(entry) || memoTab(entry) !== tab)) return false
     return includes([log?.title,log?.product,log?.number,log?.shop,log?.uniq,log?.by,log?.text,
       n && title(n),n?.phone,n?.link?.number,...(n?.messages.map(m=>m.text) ?? [])].join(" "),query)
   })
@@ -406,7 +413,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     choose(undefined)
     selectLog(undefined)
     if (next !== "detail" && screen !== "detail") search("")
-    if (next === "new") { edit(blank); markImportant(false); setPersonal(false) }
+    if (next === "new") { edit(blank); setKind(""); setPersonal(false) }
     if (n) {
       select(n.id)
       if (next === "settings") edit({ name: n.name, phone: n.phone, compare: n.compare, auto: n.auto })
@@ -421,7 +428,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       const settings = {...form, compare:!isPrivate && !!form.phone.trim(), auto:!isPrivate && form.auto}
       if ((op === "create" || op === "settings") && settings.auto && !settings.compare)
         throw Error("자동 접수를 사용하려면 연락처를 입력해 주세요.")
-      const data = op === "create" ? {...settings, important} : op === "settings" ? settings : op === "important" ? {important:!note?.important} : {}
+      const data = op === "create" ? {...settings, important:kind==="todo", notice:!isPrivate && kind==="notice"} : op === "notice" ? {notice:true} : op === "settings" ? settings : op === "important" ? {important:!note?.important} : {}
       const payload = { ...data, text, id, version: note?.version, through: note?.messages.at(-1)?.seq }
       const saved = op === "create" || op === "reply"
         ? await saveMessage(session, feed.me, op === "create" && personal ? "createPrivate" : op, payload, current)
@@ -452,6 +459,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   useEffect(() => {
     if (screen === "detail" && selectedLog) threadRef.current?.querySelector(`[data-memo="${CSS.escape(selectedLog.id)}"]`)?.scrollIntoView({block:"nearest"})
   }, [screen, selectedLog])
+  const noteNotice = !!note && noticePending(note, feed?.me ?? "")
   const notePinned = note ? pinned({note, log:timeline.find(e=>e.id===note.id)?.log}) : false
   const closed = visible.filter(e=>archived(e,feed?.me ?? ""))
   const activeEntries = visible.slice(0,visible.length-closed.length)
@@ -459,7 +467,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const autoSetting = <div className="space-y-1">
     <label className="flex items-center justify-between gap-2 font-medium">
       주문에 메모 자동 접수
-      <Switch aria-label="주문에 메모 자동 접수" disabled={busy || privateMemo} checked={!privateMemo && form.auto}
+      <Switch aria-label="주문에 메모 자동 접수" disabled={busy || privateMemo || (screen==="new" ? kind==="notice" : !!note?.notice)} checked={!privateMemo && form.auto}
         onCheckedChange={auto=>edit({...form,auto})}/>
     </label>
     <p className="text-label break-keep text-muted-foreground">{privateMemo
@@ -473,13 +481,14 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     <MemoSubmit text={text} personal={personal} busy={busy} save={()=>save("create")}>
       <Button variant="ghost" size="icon" aria-label="비공개" aria-pressed={personal} disabled={busy || !feed.privateNotes}
         title={!feed.privateNotes ? "비공개 메모는 서버 업데이트 후 사용할 수 있습니다" : personal ? "나만 보기 · 누르면 전 직원 공개" : "전 직원 공개 · 누르면 나만 보기"}
-        onClick={()=>{setPersonal(!personal);edit({...form,auto:false})}}>
+        onClick={()=>{setPersonal(!personal);edit({...form,auto:false});if(kind==="notice") setKind("")}}>
         {personal ? <LockKeyhole/> : <LockKeyholeOpen/>}
       </Button>
-      <Button variant="ghost" size="icon" aria-label="상단 고정" aria-pressed={important} disabled={busy || !feed.importantActions}
-        title={important ? "상단 고정 해제" : "완료할 때까지 상단 고정"} onClick={()=>markImportant(!important)}>
-        <Pin className={important ? "fill-current" : undefined}/>
-      </Button>
+      <Button variant="ghost" size="sm" className="aria-pressed:bg-field-hover" aria-pressed={kind==="todo"} disabled={busy || !feed.importantActions}
+        title="완료할 때까지 모든 직원에게 고정합니다" onClick={()=>setKind(kind==="todo" ? "" : "todo")}><Pin/>할 일</Button>
+      <Button variant="ghost" size="sm" className="aria-pressed:bg-field-hover" aria-pressed={kind==="notice"} disabled={busy || personal || !feed.notices}
+        title={!feed.notices ? "공지는 서버 업데이트 후 사용할 수 있습니다" : "직원마다 확인했습니다를 누를 때까지 강조합니다"}
+        onClick={()=>{setKind(kind==="notice" ? "" : "notice");edit({...form,auto:false})}}><Megaphone/>공지</Button>
     </MemoSubmit>
   </MemoFooter>
   const [history,setHistory]=useState(false)
@@ -510,24 +519,26 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
           onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
       </div>}
-      {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 중요 메모 ${tabPins.length}건`}
+      {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 공지와 할 일 ${tabPins.length}건`}
         className="mx-2 mt-2 max-h-[min(144px,24vh)] shrink-0 overflow-y-auto overscroll-contain rounded-lg bg-danger-bg p-1">
         {tabPins.map(entry => {
           const {note:n,log} = entry
-          const mark = n ? n.important : feed?.flags?.find(f => "erp-" + f.memo === log?.id)
+          const notice = !!n && noticePending(n,feed?.me ?? "")
+          const mark = n ? n.notice ?? n.important : feed?.flags?.find(f => "erp-" + f.memo === log?.id)
           const name = log?.title || (n ? title(n) : "메모")
           const product = log?.product && log.product !== name ? log.product : n && !log ? n.phone : undefined
           return <ListButton key={entry.id} className="block w-full space-y-1 px-2 py-2 whitespace-normal hover:bg-danger-bg-hover focus-visible:bg-danger-bg-hover"
-            title="완료 처리 전까지 고정됩니다." onClick={() => openEntry(entry)}>
+            title={notice ? "확인했습니다를 누를 때까지 고정됩니다." : "완료 처리 전까지 고정됩니다."} onClick={() => openEntry(entry)}>
             <span className="flex h-5 items-center gap-2">
-              <ImportantMark mark={mark}/>
+              <PinnedMark mark={mark} notice={notice}/>
+              <span className="shrink-0 text-label font-semibold text-danger-fg">{notice ? "공지" : "할 일"}</span>
               {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               <strong className="max-w-[45%] shrink-0 truncate">{name}</strong>
               {n && freshNote(n,news.marks) && <FreshMark urgent/>}
               {product && <span className="min-w-0 flex-1 truncate text-label text-muted-foreground" title={product}>{product}</span>}
-              {n && matches(n,feed?.me ?? "") && <MemoBadge level="mention" className="ml-auto">확인 요청</MemoBadge>}
+              {n && !notice && matches(n,feed?.me ?? "") && <MemoBadge level="mention" className="ml-auto">확인 요청</MemoBadge>}
             </span>
-            <span className="block truncate pl-4 text-table text-muted-foreground">{log?.text ?? n?.messages.at(-1)?.text}</span>
+            <span className="block truncate pl-6 text-table text-muted-foreground">{log?.text ?? n?.messages.at(-1)?.text}</span>
           </ListButton>
         })}
       </section>}
@@ -555,7 +566,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   : <OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/>
                 : kind==="전화상담" && n && (n.pending || n.auto)
                   ? <MemoBadge level="open">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>
-                  : n?.completed && <MemoBadge level="done">완료됨</MemoBadge>
+                  : n?.completed ? <MemoBadge level="done">완료됨</MemoBadge> : n?.notice && <MemoBadge level="done">공지</MemoBadge>
               const orderNumber = log?.number || n?.link?.number
               const author = log?.by || n?.messages.at(-1)?.author || n?.messages.at(-1)?.by || "작성자 미상"
               const heading = log?.title || (n && title(n))
@@ -601,7 +612,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               <div className="flex min-h-6 flex-wrap items-center gap-2">
                 {selectedLog.kind === "주문" ? <OrderStatus status={statusFor(selectedLog.uniq)}/>
                   : <strong className="text-label">상품 정보</strong>}
-                {hasPin && <MemoBadge level="pinned">중요</MemoBadge>}
+                {hasPin && <MemoBadge level="pinned">할 일</MemoBadge>}
                 {destination && <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground after:absolute after:inset-0 after:rounded-lg hover:text-foreground"
                   title={destinationLabel(destination)} disabled={busy} onClick={() => navigate(destination)}>
                   {selectedLog.kind} 보기<ChevronRight/>
@@ -627,7 +638,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <EditableMessage key={l.id + ":" + l.modified} body={l.text} busy={busy} allow={allow}
                     heading={<>
                       <Author name={l.by || "작성자 미상"} at={l.time}/>
-                      <MemoBadge level={done ? "done" : isPinned ? "pinned" : "open"}>{done ? "완료됨" : isPinned ? "중요" : "진행 중"}</MemoBadge>
+                      <MemoBadge level={done ? "done" : isPinned ? "pinned" : "open"}>{done ? "완료됨" : isPinned ? "할 일" : "진행 중"}</MemoBadge>
                     </>}
                     save={change=>run(async()=>{
                       await changeLog(l,change,current)
@@ -665,22 +676,21 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {screen === "new" ? composer : <>{autoSetting}<Button disabled={busy} onClick={() => save("settings")}>저장</Button></>}
         </> : note && screen === "detail" ? <>
           {consultationReceipt(note) && <p role="status" className="flex items-center gap-2 rounded-md bg-muted p-3 text-table"><Link2 className="size-4"/>전화상담이 주문 메모로 접수되었습니다.</p>}
-          <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned ? "memo-pinned bg-danger-bg" : "bg-background")}>
+          <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned || noteNotice ? "memo-pinned bg-danger-bg" : "bg-background")}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               {note.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
-              {notePinned && <MemoBadge level="pinned">중요</MemoBadge>}
+              {notePinned && <MemoBadge level="pinned">할 일</MemoBadge>}
+              {note.notice && <MemoBadge level={noteNotice ? "notice" : "done"}>공지</MemoBadge>}
               {note.completed ? <MemoBadge level="done">완료됨</MemoBadge>
                 : note.link ? <OrderStatus status={statusFor(note.link.uniq)}/>
                 : note.pending ? <MemoBadge level="open">접수 확인 필요</MemoBadge>
                 : note.auto ? <MemoBadge level="open">자동 접수 대기</MemoBadge>
-                : !notePinned && <MemoBadge level="open">진행 중</MemoBadge>}
+                : !notePinned && !note.notice && <MemoBadge level="open">진행 중</MemoBadge>}
               <div className="ml-auto flex items-center gap-1">
-                {matches(note,feed.me) && <Button variant="ghost" className="font-normal text-muted-foreground hover:text-foreground"
-                  disabled={busy} size="xs" onClick={() => save("seen")}>확인 처리</Button>}
                 {!target && !note.auto && feed.completionActions &&
-                <ConfirmComplete important={notePinned} busy={busy} onConfirm={() => save(note.completed ? "reopen" : "complete")}>
-                  <Button size="xs" variant={note.completed ? "outline" : "default"} disabled={busy || !!text}>
-                    {!note.completed && <Check/>}{note.completed ? "완료 취소" : "완료 처리"}
+                <ConfirmComplete important={notePinned} notice={!!note.notice && !note.completed} busy={busy} onConfirm={() => save(note.completed ? "reopen" : "complete")}>
+                  <Button size="xs" variant={note.completed || matches(note,feed.me) || note.notice ? "outline" : "default"} disabled={busy || !!text}>
+                    {!note.completed && <Check/>}{note.completed ? "완료 취소" : note.notice ? "공지 종료" : "완료 처리"}
                   </Button>
                 </ConfirmComplete>}
               </div>
@@ -689,13 +699,18 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               ["연락처",note.phone?<PhoneLink value={note.phone}/>:"없음"],
               ["접수",note.compare ? "연락처 대조" + (note.auto ? " · 자동 접수" : "") : undefined],
               ["작성",(note.messages[0] ? feed.names[note.messages[0].by] ?? note.messages[0].by : "") + " · " + date(note.created)],
-              ["중요 표시",note.important && (note.important.author || feed.names[note.important.by] || note.important.by) + " · " + date(note.important.at)],
+              ["공지",note.notice && (note.notice.author || feed.names[note.notice.by] || note.notice.by) + " · " + date(note.notice.at)],
+              ["확인",note.notice && readers(note.notice,feed)],
+              ["할 일",note.important && (note.important.author || feed.names[note.important.by] || note.important.by) + " · " + date(note.important.at)],
               ["완료",note.completed && (note.completed.author || feed.names[note.completed.by] || note.completed.by) + " · " + date(note.completed.at)],
             ]}/>
+            {matches(note,feed.me) && <Button className="w-full" disabled={busy} onClick={() => save("seen")}><Check/>확인했습니다</Button>}
             {!note.completed && (!target || feed.importantActions) && <div className="flex flex-wrap gap-2">
               {feed.importantActions && <ImportantToggle important={!!note.important} disabled={busy || !!text} onToggle={() => save("important")}/>}
+              {feed.notices && !note.notice && !target && !note.auto && !note.privateOwner && note.source!=="phone" &&
+                <NoticeButton disabled={busy || !!text} onClick={() => save("notice")}/>}
               {!target && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("settings",note)}><Settings2/>접수 설정</Button>}
-              {!target && !note.privateOwner && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("link")}><Link2/>
+              {!target && !note.privateOwner && !note.notice && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("link")}><Link2/>
                 주문 연결{note.compare && orders.some(o => samePhone(o,note.phone)) && " · 연락처 일치"}</Button>}
             </div>}
           </section>

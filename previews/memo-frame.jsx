@@ -61,7 +61,7 @@ async function input(selector,value) {
   el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 async function open() {
-  if(["table","general","signals","empty","loading","offline"].includes(mode))return
+  if(["table","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")
@@ -76,7 +76,7 @@ async function open() {
     if(mode==="tagged")await input("textarea","@이유진 배송 일정을 확인해 주세요.")
     if(mode==="private"){
       await click("비공개")
-      await click("상단 고정")
+      await click("할 일")
       await input("textarea","내일 오전에 입고 일정 다시 확인하기")
     }
     if(mode==="auto"){
@@ -92,7 +92,7 @@ async function open() {
     return
   }
   if(mode==="completed")await click("완료됨 1")
-  await click(mode==="completed"?"김가람":["pinned","complete-confirm"].includes(mode)?"출고 마감 안내":"출고 전에 재고")
+  await click(mode==="completed"?"김가람":["pinned","complete-confirm"].includes(mode)?"출고 마감 안내":["notice","notice-read"].includes(mode)?"연말 배송 안내":"출고 전에 재고")
   if(mode==="complete-confirm")await click("완료 처리")
   if(mode==="settings")await click("접수 설정")
   if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")

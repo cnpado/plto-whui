@@ -272,7 +272,7 @@ test("작성자만 원글과 답글을 변경하며 삭제 후 메시지 번호�
   assert.throws(()=>a({...remove,id:other.id,version:3}))
 })
 
-test("동료가 일반 메모를 완료하고 다시 열어도 작성자 권한과 멘션은 유지된다",t=>{
+test("동료가 일반 메모를 완료하고 다시 열어도 작성자 권한은 유지되고 완료한 직원의 멘션은 확인된다",t=>{
   const store=createStore(":memory:",users)
   t.after(()=>store.close())
   const a=req=>store.handle("1:1","alice",req)
@@ -281,7 +281,7 @@ test("동료가 일반 메모를 완료하고 다시 열어도 작성자 권한�
   const done=b({op:"complete",id,version:1})
   assert.equal(done.completed.by,"bob")
   assert.ok(done.completed.at)
-  assert.deepEqual(done.messages[0].seen,[])
+  assert.deepEqual(done.messages[0].seen,["bob"])
   assert.throws(()=>b({op:"deleteMessage",id,version:2,seq:1}))
   assert.throws(()=>a({op:"reopen",id,version:1}))
   assert.throws(()=>a({op:"claim",id,version:2,uniq:"1",number:"1"}))
@@ -309,6 +309,49 @@ test("중요 메모는 작성하거나 나중에 표시하고 완료 전까지�
   assert.equal(done.important,undefined)
   assert.throws(()=>a({op:"important",id:marked.id,version:2,important:true}))
   assert.equal(a({op:"reopen",id:marked.id,version:2}).important,undefined)
+})
+
+test("공지는 직원마다 확인하고 할 일과 함께 쓰지 않는다",t=>{
+  const store=createStore(":memory:",users)
+  t.after(()=>store.close())
+  const a=req=>store.handle("1:1","alice",req)
+  const b=req=>store.handle("1:2","bob",req)
+  assert.equal(a({op:"list"}).notices,true)
+  const plain={...draft,auto:false}
+  const n=a({...plain,notice:true,important:true})
+  // 올린 사람은 확인한 것으로 본다.
+  assert.deepEqual([n.notice.by,n.notice.seen,n.important],["alice",["alice"],undefined])
+  assert.deepEqual(b({op:"seen",id:n.id,through:1}).notice.seen,["alice","bob"])
+  assert.equal(b({op:"seen",id:n.id,through:1}).notice.seen.length,2)
+  assert.throws(()=>b({op:"notice",id:n.id,version:1,notice:true}))
+  assert.throws(()=>b({op:"notice",id:n.id,version:1,notice:"yes"}))
+  assert.throws(()=>b({op:"claim",id:n.id,version:1,uniq:"123",number:"1"}),/공지/)
+  assert.throws(()=>b({...plain,op:"settings",auto:true,id:n.id,version:1}),/공지/)
+  const todo=b({op:"important",id:n.id,version:1,important:true})
+  assert.deepEqual([todo.important.by,todo.notice],["bob",undefined])
+  // 다시 올리면 모두 새로 확인한다.
+  const again=b({op:"notice",id:n.id,version:2,notice:true})
+  assert.deepEqual([again.notice.seen,again.important],[["bob"],undefined])
+  assert.equal(a({op:"notice",id:n.id,version:3,notice:false}).notice,undefined)
+  const closed=a({...plain,notice:true})
+  assert.equal(b({op:"complete",id:closed.id,version:1}).notice,undefined)
+  assert.throws(()=>a({op:"notice",id:closed.id,version:2,notice:true}))
+  for(const bad of [{op:"createPrivate"},{auto:true},{source:"phone"}]) assert.throws(()=>a({...plain,notice:true,...bad}),/공지/)
+})
+
+test("답글과 완료는 내 태그를 확인한 것으로 처리하고 다른 직원의 태그는 남긴다",t=>{
+  const store=createStore(":memory:",users)
+  t.after(()=>store.close())
+  const a=req=>store.handle("1:1","alice",req)
+  const b=req=>store.handle("1:2","bob",req)
+  const plain={...draft,auto:false}
+  const n=a({...plain,text:"@bob 확인"})
+  assert.deepEqual(b({op:"list"}).notes[0].messages[0].seen,[])
+  const reply=b({op:"reply",id:n.id,version:1,text:"@alice 했습니다"})
+  assert.deepEqual(reply.messages.map(m=>m.seen),[["bob"],[]])
+  assert.deepEqual(b({op:"complete",id:n.id,version:2}).messages[1].seen,[])
+  const m=a({...plain,text:"@bob 처리"})
+  assert.deepEqual(b({op:"complete",id:m.id,version:1}).messages[0].seen,["bob"])
 })
 
 test("플레이오토 메모 중요 표시는 메모 번호로 공유하고 중복 요청을 거절한다",t=>{

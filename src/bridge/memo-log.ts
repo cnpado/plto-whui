@@ -95,6 +95,11 @@ export async function changeLog(log:LogMemo,change:MemoChange,current:()=>boolea
 export type TimelineEntry = {id:string; time:number; note?:Note; log?:LogMemo}
 export const requested = (n: Note, me: string) => n.messages.some(m => m.to.includes(me) && !m.seen.includes(me))
 
+/** 내가 아직 확인하지 않은 공지 */
+export const noticePending = (n: Note, me: string) => !!n.notice && !n.completed && !n.notice.seen.includes(me)
+/** 「확인했습니다」를 기다리는 메모: 나를 태그했거나 공지인데 아직 확인하지 않음 */
+export const awaiting = (n: Note, me: string) => requested(n, me) || noticePending(n, me)
+
 export function readVersion({note,log}:TimelineEntry) {
   const last = note?.messages.at(-1)
   return last ? last.seq + ":" + last.at + (note?.messages.map(m=>m.editedAt ? ":"+m.seq+"-"+m.editedAt : "").join("") ?? "") : log?.modified || log?.id || ""
@@ -141,7 +146,7 @@ export function memoTimeline(notes: Note[], logs: LogMemo[], me = "") {
       item.time = log.time || item.time
     } else items.set(log.id, { id:log.id, time:log.time, log })
   }
-  const priority = ({note}:TimelineEntry) => note && requested(note,me) ? 2 : note?.completed ? -1 : !note?.link && (note?.pending || note?.auto) ? 1 : 0
+  const priority = ({note}:TimelineEntry) => note?.notice && !note.completed ? 3 : note && requested(note,me) ? 2 : note?.completed ? -1 : !note?.link && (note?.pending || note?.auto) ? 1 : 0
   return [...items.values()].sort((a,b)=>priority(b)-priority(a) || b.time-a.time)
 }
 
