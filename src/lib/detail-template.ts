@@ -9,6 +9,8 @@ export type DetailTemplate = TemplateDraft & {
 }
 /** 플토에서 상세설명 템플릿에 고를 수 있는 유형 */
 export const TEMPLATE_TYPES = ["공지사항", "배송지연", "이벤트", "기타"]
+/** 마스터 상품에 연결된 쇼핑몰 상품 하나와 거기에 적용된 템플릿 번호 */
+export type LinkedProduct = { id: string; template: number | null; name: string }
 export type TemplateView = {
   status: "loading" | "ready" | "error"
   message?: string
@@ -17,6 +19,8 @@ export type TemplateView = {
   chosen: number | null
   /** 상품에 저장되어 있는 템플릿 번호 */
   saved: number | null
+  /** 마스터 상품에서만 있다. 템플릿은 마스터가 아니라 연결된 쇼핑몰 상품마다 저장된다. */
+  linked?: LinkedProduct[]
 }
 /** 상품의 템플릿. 저장과 적용은 플토가 한다. */
 export type TemplateSource = {
@@ -26,6 +30,8 @@ export type TemplateSource = {
   /** 고치기 직전의 내용을 플토에서 새로 읽는다. */
   read(no: number): Promise<TemplateDraft>
   choose(no: number | null): void
+  /** 마스터 상품에 연결된 쇼핑몰 상품 모두에 바로 적용하거나(null이면) 뺀다. 상품 저장과 별개이고 쇼핑몰에는 전송하지 않는다. */
+  apply?(no: number | null): Promise<void>
   /** 템플릿을 저장하고 번호를 돌려준다. no가 null이면 새로 만든다. 쓰고 있는 상품에 모두 적용된다. base와 지금 내용이 다르면 저장하지 않는다. */
   save(no: number | null, draft: TemplateDraft, base: TemplateDraft | null): Promise<number>
 }
@@ -76,6 +82,13 @@ export function templateProblem(draft: TemplateDraft) {
   if (!draft.type) return "유형을 골라 주세요."
   if (!templateParts(draft)) return "머리말이나 꼬리말을 입력해 주세요."
   return ""
+}
+
+/** 연결된 쇼핑몰 상품에 템플릿이 어떻게 적용되어 있는지 */
+export function linkedUse(linked: readonly LinkedProduct[]) {
+  const counts = new Map<number, number>()
+  for (const { template } of linked) if (template !== null) counts.set(template, (counts.get(template) ?? 0) + 1)
+  return { total: linked.length, applied: [...counts.values()].reduce((sum, n) => sum + n, 0), counts }
 }
 
 /** 고친 내용을 저장하면 이 상품 말고 함께 바뀌는 상품 수 */

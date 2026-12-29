@@ -1,6 +1,7 @@
 /*
  * 상품에 쓰는 머리말·꼬리말 템플릿.
  * 드로어의 「본문」 위에는 고른 템플릿을 보이는 칸 하나만 두고, 고르기와 고치기는 이 칸에서 여는 창에서 한다.
+ * 마스터 상품에서는 연결된 쇼핑몰 상품에 한꺼번에 적용한다. 상품 저장과 별개로 바로 바뀌므로 적용하기 전에 확인한다.
  * 템플릿은 여러 상품이 함께 쓰므로 저장하기 전에 함께 바뀌는 상품 수를 확인한다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
@@ -12,8 +13,8 @@ import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { DetailBody } from "@/lib/detail-body"
-import { findTemplates, othersUsing, TEMPLATE_TYPES, templatePart, templateParts, templateProblem,
-  type DetailTemplate, type TemplateDraft, type TemplateEditor, type TemplateEditorMount, type TemplateSource } from "@/lib/detail-template"
+import { findTemplates, linkedUse, othersUsing, TEMPLATE_TYPES, templatePart, templateParts, templateProblem,
+  type DetailTemplate, type LinkedProduct, type TemplateDraft, type TemplateEditor, type TemplateEditorMount, type TemplateSource } from "@/lib/detail-template"
 import type { LibraryContext, LibraryImage, LibrarySource } from "@/lib/image-library"
 import { createImageUpload, type ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
@@ -34,21 +35,37 @@ function Thumb({ template }: { template?: DetailTemplate }) {
   return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted text-label text-muted-foreground">{part ? "글" : "–"}</span>
 }
 
+const NONE = "적용된 템플릿 없음"
+/** 마스터 상품의 칸에 보일 이름과 설명 */
+function linkedSummary(linked: readonly LinkedProduct[], list: readonly DetailTemplate[]) {
+  const { total, applied, counts } = linkedUse(linked)
+  if (!total) return { name: "연결된 쇼핑몰 상품 없음", note: "템플릿은 쇼핑몰 상품에 적용합니다", template: undefined }
+  if (!applied) return { name: NONE, note: `쇼핑몰 상품 ${total}개 · 눌러서 고르기`, template: undefined }
+  const [first] = counts.keys()
+  const template = counts.size === 1 ? list.find((t) => t.no === first) : undefined
+  return {
+    name: counts.size > 1 ? `템플릿 ${counts.size}개를 나눠 씀` : template?.name || linked.find((p) => p.template === first)!.name || "삭제된 템플릿",
+    note: applied === total ? `쇼핑몰 상품 ${total}개에 적용됨` : `쇼핑몰 상품 ${total}개 중 ${applied}개에 적용됨`, template,
+  }
+}
+
 /** 드로어 「본문」 맨 위의 칸. 없음 또는 고른 템플릿을 보이고, 누르면 템플릿 창을 연다. */
 export function TemplateField({ source, locked, onOpen }: { source: TemplateSource; locked: boolean; onOpen: () => void }) {
-  const { status, list, chosen, saved } = useSyncExternalStore(source.subscribe, source.view)
-  const template = list.find((t) => t.no === chosen)
-  const missing = chosen !== null && !template
-  const [name, note] = chosen === null ? ["없음", "눌러서 고르기"]
+  const { status, list, chosen, saved, linked } = useSyncExternalStore(source.subscribe, source.view)
+  const shops = linked && status === "ready" ? linkedSummary(linked, list) : null
+  const template = shops ? shops.template : list.find((t) => t.no === chosen)
+  const missing = !linked && chosen !== null && !template
+  const [name, note] = shops ? [shops.name, shops.note]
+    : !linked && chosen === null ? [NONE, "눌러서 고르기"]
     : template ? [template.name, summary(template)]
     : status === "loading" ? ["불러오는 중", ""] : status === "error" ? ["불러오지 못함", "눌러서 다시 불러오기"] : ["삭제된 템플릿", "눌러서 다시 고르기"]
   return <section aria-label="머리말·꼬리말 템플릿" className="shrink-0 border-b border-table-line p-2">
     <h3 className="px-1 pb-1 text-label font-medium text-muted-foreground">머리말·꼬리말 템플릿</h3>
-    <ListButton className="w-full gap-2 px-1 py-1" disabled={locked} aria-haspopup="dialog" title={locked ? name : `${name}\n누르면 템플릿을 고르거나 고칩니다.`} onClick={onOpen}>
+    <ListButton className="w-full gap-2 px-1 py-1" disabled={locked || !!shops && !linked!.length} aria-haspopup="dialog" title={locked || shops && !linked!.length ? name : `${name}\n누르면 템플릿을 고르거나 고칩니다.`} onClick={onOpen}>
       <Thumb template={template} />
       <span className="grid min-w-0 flex-1">
         <span className={cn("truncate font-medium", missing && status === "ready" && "text-destructive")}>{name}</span>
-        {(note && !(locked && chosen === null)) && <span className="truncate text-label text-muted-foreground tabular-nums">{note}</span>}
+        {(note && !(locked && !linked && chosen === null)) && <span className="truncate text-label text-muted-foreground tabular-nums">{note}</span>}
       </span>
       {!locked && <ChevronRight className="text-muted-foreground" />}
     </ListButton>
@@ -103,23 +120,53 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     if (next === picked && next !== "new") return
     discard(() => { setPicked(next); setRound((n) => n + 1); setEdited(false); setAsk(null); setError("") })
   }
-  const finish = (no: number | null) => { source.choose(no); onClose() }
+  const { linked } = view
+  const use = linked && linkedUse(linked)
+  /** 마스터 상품에서 이 템플릿으로 바뀌는 쇼핑몰 상품 수 */
+  const changing = linked?.filter((p) => p.template !== picked).length ?? 0
+  const finish = async (no: number | null) => {
+    if (!source.apply) { source.choose(no); return onClose() }
+    setAsk(null)
+    setError("")
+    setSaving(true)
+    try { await source.apply(no); onClose() } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "템플릿을 적용하지 못했습니다. 다시 시도해 주세요.")
+      setSaving(false)
+    }
+  }
+  const AFTER = "판매중인 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다."
+  const applyLinked = () => {
+    const replaced = linked!.filter((p) => p.template !== null && p.template !== picked).length
+    setError("")
+    setAsk(picked === null
+      ? { text: `쇼핑몰 상품 ${changing}개에서 템플릿을 바로 뺍니다. ${AFTER}`, action: `${changing}개에서 빼기`, run: () => void finish(null) }
+      : { text: `쇼핑몰 상품 ${changing}개에 바로 적용합니다. ${replaced ? `그중 ${replaced}개는 쓰던 템플릿이 바뀝니다. ` : ""}${AFTER}`, action: `${changing}개에 적용`, run: () => void finish(picked as number) })
+  }
   const save = async (no: number | null, draft: TemplateDraft, base: TemplateDraft | null) => {
     setAsk(null)
     setError("")
     setSaving(true)
-    try { finish(await source.save(no, draft, base)) } catch (err) {
+    let saved: number
+    try { saved = await source.save(no, draft, base) } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 다시 시도해 주세요.")
       setSaving(false)
+      return
     }
+    // 적용하지 못해도 저장한 템플릿을 고른 채로 두어, 다시 저장하지 않고 적용만 다시 할 수 있게 한다.
+    if (linked) { setPicked(saved); setEdited(false); setRound((n) => n + 1) }
+    await finish(saved)
   }
   const submit = (asNew: boolean) => {
     const { draft, base } = read.current()
     const problem = templateProblem(draft)
     setError(problem)
     if (problem) return
-    const others = !asNew && template ? othersUsing(template, view.saved) : 0
+    const others = !asNew && template ? othersUsing(template, linked ? null : view.saved) : 0
     const run = () => void (asNew || !template ? save(null, draft, null) : save(template.no, draft, base))
+    if (linked) return setAsk({
+      text: `${others ? `이 템플릿을 쓰는 상품 ${others.toLocaleString()}개가 함께 바뀌고, 연결된 ` : "템플릿을 저장하고 연결된 "}쇼핑몰 상품 ${linked.length}개에 바로 적용합니다. ${AFTER}`,
+      action: `저장하고 ${linked.length}개에 적용`, run,
+    })
     if (!others) return run()
     setAsk({ text: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다. 판매중인 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다.`, action: "모두 바꾸고 적용", run })
   }
@@ -138,14 +185,17 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
         <nav aria-label="템플릿 고르기" className="flex w-60 shrink-0 flex-col border-r border-table-line">
           <div className="p-3 pb-2"><Input type="search" className="w-full" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-            {!query.trim() && <li><Row name="없음" note="머리말·꼬리말을 쓰지 않음" current={view.chosen === null} picked={picked === null} onClick={() => pick(null)} /></li>}
+            {!query.trim() && <li><Row name="없음" note="머리말·꼬리말을 쓰지 않음" current={use ? use.total > use.applied && `${use.total - use.applied}개` : view.chosen === null && "사용 중"} picked={picked === null} onClick={() => pick(null)} /></li>}
             {picked === "new" && <li><Row name="새 템플릿" note="저장하기 전" picked onClick={() => {}} /></li>}
-            {rows.map((t) => <li key={t.no}><Row template={t} name={t.name} note={summary(t)} current={t.no === view.chosen} picked={t.no === picked} onClick={() => pick(t.no)} /></li>)}
+            {rows.map((t) => <li key={t.no}><Row template={t} name={t.name} note={summary(t)} current={use ? count(use.counts.get(t.no) ?? 0) : t.no === view.chosen && "사용 중"} picked={t.no === picked} onClick={() => pick(t.no)} /></li>)}
             {!rows.length && <EmptyMessage>{query.trim() ? "맞는 템플릿이 없습니다." : "아직 만든 템플릿이 없습니다."}</EmptyMessage>}
           </ul>
           <div className="p-3 pt-2"><Button variant="outline" size="sm" className="w-full" disabled={busy} onClick={() => pick("new")}><Plus />새 템플릿</Button></div>
         </nav>
-        {picked === null ? <Middle><p className="text-muted-foreground">{view.chosen === null ? "이 상품은 머리말·꼬리말을 쓰지 않습니다." : "적용하면 이 상품에서 머리말·꼬리말을 뺍니다. 템플릿은 지우지 않습니다."}</p></Middle>
+        {picked === null ? <Middle>{!(use ? use.applied : view.chosen !== null) ? <>
+            <p className="font-medium">{NONE}</p>
+            <p className="break-keep text-muted-foreground">{use ? `연결된 쇼핑몰 상품 ${use.total}개 모두 머리말·꼬리말을 쓰지 않습니다.` : "이 상품은 머리말·꼬리말을 쓰지 않습니다."}<br />{rows.length ? "왼쪽에서 템플릿을 고르세요." : "‘새 템플릿’을 눌러 만드세요."}</p>
+          </> : <p className="break-keep text-muted-foreground">{use ? `쇼핑몰 상품 ${use.total}개 중 ${use.applied}개가 템플릿을 씁니다. 왼쪽에서 고르면 모두 같은 템플릿으로 바꿀 수 있습니다.` : "적용하면 이 상품에서 머리말·꼬리말을 뺍니다. 템플릿은 지우지 않습니다."}</p>}</Middle>
           : picked !== "new" && !template ? <Middle><p role="alert">삭제된 템플릿입니다. 왼쪽에서 다시 골라 주세요.</p></Middle>
           : <Opened key={round} source={source} no={template?.no ?? null}>{(start) => <Editor start={start} mount={mount} send={send} library={library} context={place} disabled={saving} read={read}
               onEdited={() => { setEdited(true); setAsk(null) }} onUploading={setUploading} onError={setError} onOpen={() => setOpened(round)} onLibrary={(insert) => onLibrary(place, insert)} />}</Opened>}
@@ -157,11 +207,13 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
           <Button {...confirmFocus} onClick={ask.run}>{ask.action}</Button>
         </> : <>
           <p role={error ? "alert" : "status"} className={cn("mr-auto min-w-0 break-keep", error ? "text-destructive" : "text-muted-foreground")}>
-            {error || (saving ? "템플릿을 저장하는 중입니다." : uploading ? "이미지를 올리는 중입니다." : edited ? "고친 내용은 저장해야 남습니다." : "고른 템플릿은 상품을 저장해야 반영됩니다.")}</p>
+            {error || (saving ? linked ? "템플릿을 적용하는 중입니다. 창을 닫지 마세요." : "템플릿을 저장하는 중입니다." : uploading ? "이미지를 올리는 중입니다." : edited ? "고친 내용은 저장해야 남습니다." : linked ? "적용하면 상품을 저장하지 않아도 연결된 쇼핑몰 상품이 바로 바뀝니다." : "고른 템플릿은 상품을 저장해야 반영됩니다.")}</p>
           <Button variant="outline" disabled={busy} onClick={() => discard(onClose)}>취소</Button>
           {edited && template && <Button variant="outline" disabled={busy} title="지금 템플릿과 다른 상품은 그대로 두고, 고친 내용으로 새 템플릿을 만듭니다." onClick={() => submit(true)}>새 템플릿으로 저장</Button>}
           {picked === "new" || edited ? <Button disabled={busy} aria-busy={saving || undefined} onClick={() => submit(false)}>{saving && <Loader2 className="motion-safe:animate-spin" />}저장하고 적용</Button>
-            : (picked !== null || view.chosen !== null) && <Button disabled={busy || picked === view.chosen || (picked !== null && !template)} onClick={() => finish(picked)}>{picked === null ? "이 상품에서 빼기" : "이 상품에 적용"}</Button>}
+            : linked ? (picked !== null || !!use!.applied) && <Button disabled={busy || !changing || (picked !== null && !template)} aria-busy={saving || undefined} onClick={applyLinked}>
+              {saving && <Loader2 className="motion-safe:animate-spin" />}{picked === null ? "모두 빼기" : changing ? `쇼핑몰 상품 ${changing}개에 적용` : "모두 적용됨"}</Button>
+            : (picked !== null || view.chosen !== null) && <Button disabled={busy || picked === view.chosen || (picked !== null && !template)} onClick={() => void finish(picked)}>{picked === null ? "이 상품에서 빼기" : "이 상품에 적용"}</Button>}
         </>}
       </footer>}
     </div>
@@ -169,11 +221,13 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
   </LayerFrame>
 }
 
-function Row({ template, name, note, current, picked, onClick }: { template?: DetailTemplate; name: string; note: string; current?: boolean; picked: boolean; onClick: () => void }) {
+const count = (n: number) => n > 0 && `${n}개 적용`
+
+function Row({ template, name, note, current, picked, onClick }: { template?: DetailTemplate; name: string; note: string; /** 지금 쓰고 있다는 표시 */ current?: string | false; picked: boolean; onClick: () => void }) {
   return <ListButton picked={picked} aria-current={picked || undefined} className="w-full gap-2 px-1 py-1" title={name} onClick={onClick}>
     <Thumb template={template} />
     <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{name}</span><span className="truncate text-label text-muted-foreground tabular-nums">{note}</span></span>
-    {current && <span className="shrink-0 pr-1 text-label font-medium">사용 중</span>}
+    {current && <span className="shrink-0 pr-1 text-label font-medium tabular-nums">{current}</span>}
   </ListButton>
 }
 function Middle({ children }: { children: ReactNode }) {

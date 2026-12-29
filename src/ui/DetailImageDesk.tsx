@@ -20,7 +20,7 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   source: (LibrarySource & { open?(): void }) | null
   body: DetailBody
   context: LibraryContext
-  /** 상품의 머리말·꼬리말 템플릿. 마스터 상품처럼 쓰지 않는 자리에서는 null */
+  /** 상품의 머리말·꼬리말 템플릿. 「기타 상세설명」처럼 쓰지 않는 자리에서는 null */
   template?: {
     source: TemplateSource
     editor: TemplateEditorMount
