@@ -156,9 +156,11 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
                   <Button variant={seen ? "outline" : "default"} onClick={() => { onSeller(); setSeen(true) }}>판매자센터 열기<ExternalLink /></Button>
                   {!seen && <Button variant="ghost" onClick={() => setSeen(true)}>이미 확인했습니다</Button>}
                 </div>
-                : <Alert><AlertTitle>연결된 판매자센터 계정을 찾지 못했습니다</AlertTitle>
-                  <AlertDescription className="flex flex-col items-start gap-2">상단 판매자센터에서 계정을 골라 확인해 주세요.
-                    {!seen && <Button variant="outline" onClick={() => setSeen(true)}>쇼핑몰에서 확인했습니다</Button>}</AlertDescription></Alert>}
+                : <div className="flex flex-col items-start gap-3">
+                  <Alert><AlertTitle>연결된 판매자센터 계정을 찾지 못했습니다</AlertTitle>
+                    <AlertDescription>상단 판매자센터에서 계정을 골라 확인해 주세요.</AlertDescription></Alert>
+                  {!seen && <Button onClick={() => setSeen(true)}>쇼핑몰에서 확인했습니다</Button>}
+                </div>}
             </Step>
             <Step number={2} title="쇼핑몰에서 본 상태를 고르세요">
               {seen
