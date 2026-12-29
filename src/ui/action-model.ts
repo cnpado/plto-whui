@@ -64,10 +64,23 @@ function tidy(entries: ToolEntry[]): ToolEntry[] {
 
 const PRODUCT_VIEWS = new Set(["main.online_product_list", "main.prod_product_list"])
 
+/** 주문·상품·문의가 아닌 목록의 대상 이름. 「매입처 편집」처럼 메뉴 이름에 붙는다. */
+const VIEW_NOUNS: Record<string, string> = {
+  "main.prod_set_list": "세트",
+  "main.stock_inventory_list": "재고",
+  "main.stock_inventory_inout": "내역",
+  "main.stock_warehouse_list": "배송처",
+  "main.settings_supplier_list": "매입처",
+  "main.setForm_template_list": "템플릿",
+  "main.work": "작업",
+  "main.log_map_history": "매칭",
+}
+
 /** 표의 대상 이름(주문·상품·문의)과 셀 단위(건·개). */
 export function gridNoun(grid: ErpGrid): { noun: string; unit: string } {
   const view = grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? ""
   if (PRODUCT_VIEWS.has(view)) return { noun: "상품", unit: "개" }
+  if (VIEW_NOUNS[view]) return { noun: VIEW_NOUNS[view], unit: "건" }
   if (grid.serviceKind === "inquiry") return { noun: "문의", unit: "건" }
   return { noun: "주문", unit: "건" }
 }
@@ -75,7 +88,7 @@ export function gridNoun(grid: ErpGrid): { noun: string; unit: string } {
 export function buildActionModel(headerTools: MirrorButton[], tb: ToolbarSnapshot, noun = "주문"): ActionModel {
   const model: ActionModel = {
     noun,
-    selection: { create: [], advance: [], purchase: [], send: [], print: [], edit: [], contact: [] },
+    selection: { create: [], stock: [], advance: [], purchase: [], send: [], print: [], edit: [], contact: [] },
     file: [],
     manage: [],
     view: [],

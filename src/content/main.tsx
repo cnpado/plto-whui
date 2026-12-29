@@ -155,6 +155,15 @@ ${sh} .fixedBtn .helpWrap { display: none !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
 ${view} [data-whui-mirrored] { display: none !important; }
+/* 조건과 표 사이의 ERP 회색 선과, 머리말에 이미 있는 「현재 리스트는 … 입니다」 문장은 뺀다. */
+${view} :is(.a-content-nav-tabs-line, .a-content-nav-tabs-box > div[style*="border-bottom"], .a-content-search) { display: none !important; }
+/* ERP의 파란 안내 띠는 색조 면, 정산 요약 상자는 옅은 면으로 둔다. */
+${view} .a-content-hint > .label {
+  display: block !important; margin: 0 0 8px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 8px !important;
+  background: ${nativeColors.infoBg} !important; color: ${nativeColors.infoFg} !important;
+  font: 400 12px/16px "Asta Sans Variable", sans-serif !important; text-align: left !important; white-space: normal !important;
+}
+${view} .a-content-hint > .p-10 { margin: 0 0 8px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 8px !important; background: ${nativeColors.field} !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }
 ${view}[data-whui-detail="open"] left-content {
   display: block !important; position: fixed !important; z-index: ${LAYER.detailSearch} !important;
