@@ -1,19 +1,19 @@
 /*
  * 가격 일괄 조정 창의 「진행 중」과 「지난 기록」. 왼쪽에서 조정을 고르고 오른쪽에서 상품별 가격과 이력을 보고 원복한다.
  */
-import { Fragment, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Loader2, RefreshCw, RotateCcw } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { ListButton } from "@/components/ui/list-button"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { PriceProduct } from "@/bridge/price-products"
 import type { PriceHooks, RestoreReport } from "@/bridge/price-runs"
 import { dayText, daysLeft, logText, openOf, runStatus, runTitle, timeText, totalOf, type PriceItemState, type PriceRun, type PriceRunItem } from "@/lib/price-run"
 import { saleStatus } from "@/bridge/sale-status"
 import { cn } from "@/lib/utils"
+import { GroupTable } from "./GroupTable"
 import { RestoreDate } from "./RestoreDate"
 import { StatusBadge } from "./StatusBadge"
 
@@ -62,8 +62,8 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
   if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
     <EmptyMessage>{done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
   </div>
-  return <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col">
-    <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="w-80 shrink-0 space-y-1 overflow-y-auto p-px max-lg:w-64 max-md:max-h-48 max-md:w-full">
+  return <div className="flex min-h-0 flex-1 gap-2 max-md:flex-col">
+    <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="face-panel w-88 shrink-0 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
       {runs.map(r => {
         const status = runStatus(r), on = r.id === run.id
         return <li key={r.id}><ListButton picked={on} aria-pressed={on} disabled={busy && !on} className="w-full flex-col items-stretch gap-1 px-3" onClick={() => setPicked(r.id)}>
@@ -164,8 +164,8 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
   const unsent = !live && !run.transfer ? 0 : (items ?? []).filter(i => i.state !== "failed" && now?.get(i.id)?.status === "수정대기").length
   const stuck = live && !run.busy && run.state !== "active"
 
-  return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-    <section className="shrink-0 space-y-2">
+  return <div role="group" aria-label="고른 가격 조정" className="face-panel flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg bg-background p-2">
+    <section className="face-card shrink-0 space-y-2 rounded-lg bg-background px-3 py-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-body font-semibold">{runTitle(run)} · 쇼핑몰 상품 {totalOf(run.counts)}개</h3>
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
@@ -182,47 +182,39 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
       {error && <p role="alert" className="text-danger-fg">{error}</p>}
     </section>
 
-    <div className="face-panel min-h-0 flex-1 overflow-y-auto rounded-lg bg-background">
+    <div className="face-card flex min-h-0 flex-1 flex-col rounded-lg bg-background p-2"><div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
       {!items ? <p role="status" className="flex h-full items-center justify-center gap-2 p-4 text-muted-foreground">{error ? <Button variant="outline" size="sm" onClick={() => void read()}><RotateCcw />다시 불러오기</Button> : <><Loader2 className="size-4 animate-spin" />상품을 불러오는 중…</>}</p>
-      : <table className="w-full table-fixed text-table">
-        <TableHeader className="sticky top-0 z-10 bg-background">
-          <TableRow>
-            <TableHead className="pl-3">상품 {products}개</TableHead>
-            <TableHead className="w-20 text-right">조정 전</TableHead>
-            <TableHead className="w-20 text-right">조정가</TableHead>
-            <TableHead className="w-28 text-right"><span className="inline-flex items-center gap-1">지금 가격
-              <Button variant="ghost" size="icon-xs" aria-label="지금 가격 다시 확인" title="지금 가격 다시 확인" disabled={checking || !!working} onClick={() => { setError(""); void check(items) }}><RefreshCw className={cn(checking && "animate-spin")} /></Button></span></TableHead>
-            <TableHead className="w-24">판매 상태</TableHead>
-            <TableHead className="w-28 pr-3">처리</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {[...groups].map(([product, list]) => <Fragment key={product}>
-            <TableRow className="bg-muted"><TableCell colSpan={6} className="px-3"><p className="truncate" title={list[0].title}><b className="font-semibold">{list[0].title}</b> <span className="text-label text-muted-foreground">{list[0].masterCode}</span></p></TableCell></TableRow>
-            {list.map(i => {
+      : <GroupTable label="조정한 상품"
+          columns={[{ key: "name", title: `상품 ${products}개` }, { key: "before", title: "조정 전", className: "w-20", align: "right" }, { key: "after", title: "조정가", className: "w-20", align: "right" },
+            { key: "now", className: "w-28", align: "right", title: <span className="inline-flex items-center gap-1">지금 가격
+              <Button variant="ghost" size="icon-xs" aria-label="지금 가격 다시 확인" title="지금 가격 다시 확인" disabled={checking || !!working} onClick={() => { setError(""); void check(items) }}><RefreshCw className={cn(checking && "animate-spin")} /></Button></span> },
+            { key: "status", title: "판매 상태", className: "w-24" }, { key: "state", title: "처리", className: "w-28" }]}
+          groups={[...groups].map(([product, list]) => ({
+            key: String(product), title: list[0].title, code: list[0].masterCode,
+            rows: list.map(i => {
               const p = now?.get(i.id), [label, bad] = stateText(i)
-              return <TableRow key={i.id}>
-                <TableCell className="pl-3"><p className="truncate" title={[i.shop, i.account, i.code].join(" · ")}>{i.shop} <span className="text-muted-foreground">{i.account} · {i.code}</span></p></TableCell>
-                <TableCell className="text-right tabular-nums">{won(i.before)}</TableCell>
-                <TableCell className="text-right tabular-nums">{won(i.after)}</TableCell>
-                <TableCell className={cn("text-right font-semibold tabular-nums", moved(i) && "text-warning-fg")}>{p ? won(p.price) : now ? "없음" : "-"}</TableCell>
-                <TableCell>{p ? <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge> : "-"}</TableCell>
-                <TableCell className={cn("pr-3", bad ? "text-danger-fg" : "text-muted-foreground")}>{label}</TableCell>
-              </TableRow>
-            })}
-          </Fragment>)}
-        </TableBody>
-      </table>}
-    </div>
+              return { key: i.id, cells: [
+                <p className="truncate" title={[i.shop, i.account, i.code].join(" · ")}>{i.shop} <span className="text-muted-foreground">{i.account} · {i.code}</span></p>,
+                won(i.before), won(i.after),
+                <span className={cn("font-semibold", moved(i) && "text-warning-fg")}>{p ? won(p.price) : now ? "없음" : "-"}</span>,
+                p ? <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge> : "-",
+                <span className={bad ? "text-danger-fg" : "text-muted-foreground"}>{label}</span>,
+              ] }
+            }),
+          }))} />}
+    </div></div>
 
-    <ol aria-label="처리 이력" className="max-h-24 shrink-0 space-y-1 overflow-y-auto text-label">
+    <section className="face-card shrink-0 space-y-2 rounded-lg bg-background p-3">
+    <h4 className="text-label font-semibold">처리 이력</h4>
+    <ol aria-label="처리 이력" className="max-h-20 space-y-1 [@media(max-height:720px)]:max-h-9 overflow-y-auto text-label">
       {[...run.log].reverse().map((entry, i) => <li key={i} className="flex gap-3">
         <time className="w-36 shrink-0 text-muted-foreground tabular-nums">{timeText(entry.at)}</time>
         <span className="min-w-0 break-words">{logText(entry)}{entry.by && <span className="text-muted-foreground"> · {entry.by}</span>}{entry.error && <span className="text-danger-fg"> · {entry.error}</span>}</span>
       </li>)}
     </ol>
+    </section>
 
-    {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
+    {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2 pl-1">
       <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{
         working === "restore" ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : `원복하는 중 ${sent} / ${open}`
         : run.busy ? "다른 화면에서 처리하고 있습니다. 끝나면 결과가 보입니다."

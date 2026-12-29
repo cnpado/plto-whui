@@ -104,7 +104,7 @@ const type=(field,text)=>{
 }
 if(word) later(()=>shadow.querySelector("input[type=search]"),field=>type(field,word))
 if(state==="none") later(()=>button("고른 상품"),tab=>tab.click())
-if(rate) later(()=>shadow.querySelector("tbody tr"),()=>{
+if(rate) later(()=>shadow.querySelector("tbody [role=checkbox]"),()=>{
   if(state==="lower") button("인하").click()
   type(shadow.querySelector("input[inputmode=decimal]"),rate)
   if(!preset) shadow.querySelector(state==="picked"?"tbody [role=checkbox]":"thead [role=checkbox]").click()

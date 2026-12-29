@@ -308,7 +308,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 
 - **토큰:** `app.css`의 `--table-*`(머리칸 색, 선, 머리·본문 높이 36px, 칸 여백, 양식 표 여백). 문서 쪽 CSS는 `lib/table-tokens.ts`의 같은 값을 씁니다. 다르면 `npm test`가 실패합니다.
 - **칸 종류:** `ui/DataTable.tsx`의 `TableValue` — `text` `number` `money` `date` `status` `link` `actions` `image` `check` `input` `select` `node`(플토 셀 템플릿) `group`(이미지와 이름처럼 나란히 놓는 내용). 새 모양이 필요하면 여기에 종류를 더합니다.
-- **줄 구분:** 업무 표(`OrderTable`)는 가로선 없이 묶음 사이 4px 간격과 번갈아 넣은 옅은 면(`row-stripe`)으로, 창 안의 작은 표는 줄마다 `table-line` 가로선으로 나눕니다. 한 표에 둘을 같이 쓰지 않습니다. (2026-12-23 사용자 요청)
+- **줄 구분:** 업무 표(`OrderTable`)는 가로선 없이 묶음 사이 4px 간격과 번갈아 넣은 옅은 면(`row-stripe`)으로, 창 안의 작은 표는 줄마다 `table-line` 가로선으로 나눕니다. 창 안이라도 마스터상품과 쇼핑몰 상품처럼 묶음이 있으면 `ui/GroupTable.tsx`를 써서 업무 표와 같은 줄로 보입니다(2026-12-29 사용자 요청). 한 표에 둘을 같이 쓰지 않습니다. (2026-12-23 사용자 요청)
 
 플토 표는 두 방식으로 맞춥니다.
 

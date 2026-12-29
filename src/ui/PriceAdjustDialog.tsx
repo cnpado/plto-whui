@@ -4,7 +4,7 @@
  * 저장하기 전에 원래 가격을 사내 메모 서버에 남기고, 「진행 중」에서 원복하거나 정한 날에 자동으로 원복한다.
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
-import { Fragment, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Loader2, RotateCcw, Search } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -13,7 +13,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { SimpleSelect } from "@/components/ui/select"
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection } from "@/bridge/price-products"
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
@@ -24,6 +23,7 @@ import { dayText, type PriceRun } from "@/lib/price-run"
 import { categoryIds, categoryPath, type ProductCategory } from "@/lib/product-category"
 import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
+import { GroupTable } from "./GroupTable"
 import { PriceRuns, type PriceBook } from "./PriceRuns"
 import { RestoreDate } from "./RestoreDate"
 import { StatusBadge } from "./StatusBadge"
@@ -260,7 +260,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
     <div className="flex h-[760px] max-h-[calc(100vh-32px)] flex-col">
       <header className="shrink-0 px-5 pt-4 pb-3">
         <h2 className="text-title font-semibold">가격 일괄 조정</h2>
-        <p className="mt-1 text-label text-muted-foreground">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
+        <p className="mt-1 text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
         {book && <ToggleGroup type="single" aria-label="가격 조정" className="mt-3" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
           <ToggleGroupItem value="new">새 조정</ToggleGroupItem>
           <ToggleGroupItem value="active">진행 중{runs && " " + runs.filter(going).length}</ToggleGroupItem>
@@ -272,9 +272,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           <PriceRuns key={tab} book={book} runs={shownRuns} failed={runsFailed} done={tab === "done"} onRuns={readRuns} onBusy={setRunning} />
         </div>
       </> : <>
-      <div className="flex min-h-0 flex-1 gap-4 px-5 max-md:flex-col">
-        <fieldset disabled={saving} className="flex w-80 shrink-0 flex-col gap-4 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
-          <section className="shrink-0 space-y-2">
+      <div className="flex min-h-0 flex-1 gap-2 px-5 max-md:flex-col">
+        {/* 회색 패널이 영역(조건 / 상품), 그 안의 흰 카드가 묶음 하나다. */}
+        <fieldset disabled={saving} aria-label="조정 조건" className="face-panel flex w-88 shrink-0 flex-col gap-2 rounded-lg bg-background p-2 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
+          <section className="face-card rounded-lg bg-background p-3 shrink-0 space-y-2">
             <h3 className="text-label font-semibold">조정</h3>
             <div className="flex items-center gap-2">
               <ToggleGroup type="single" aria-label="조정 방향" value={direction} disabled={saving} onValueChange={v => { if (v) { setConfirmed(false); setDirection(v as PriceDirection) } }}>
@@ -291,10 +292,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             <p className="text-label text-muted-foreground">{rateText.trim() && rate == null
               ? <span className="text-danger-fg">0보다 크고 100보다 작은 값을 소수 둘째 자리까지 입력하세요.</span>
               : direction === "raise"
-                ? "쿠폰이 적용된 뒤 지금 판매가가 되도록 올립니다. 판매가 ÷ (1 - 할인율), 10원 단위."
-                : "지금 판매가에서 할인율만큼 내립니다. 판매가 × (1 - 할인율), 10원 단위."}</p>
+                ? "쿠폰이 적용되면 지금 판매가가 되도록 올립니다."
+                : "지금 판매가에서 할인율만큼 내립니다."}</p>
           </section>
-          <section className="shrink-0 space-y-2">
+          <section className="face-card rounded-lg bg-background p-3 shrink-0 space-y-2">
             <h3 className="text-label font-semibold">원복</h3>
             {book ? <>
               <ToggleGroup type="single" aria-label="원복 방법" className="flex" value={until} disabled={saving} onValueChange={v => { if (v) setUntil(v as typeof until) }}>
@@ -303,15 +304,15 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
               </ToggleGroup>
               {until === "date" && <RestoreDate field due={due} label="원복일을 고르세요" disabled={saving} onChange={setDue} />}
               <p className="text-label text-muted-foreground">{until === "hand" ? "‘진행 중’에서 원복을 누를 때까지 바꾼 가격을 유지합니다."
-                : "이날 0시가 지나면 플토를 열어 둔 직원의 화면에서 원래 가격을 저장합니다. 열린 화면이 없으면 다음에 플토를 열 때 원복합니다."}</p>
+                : "이날 0시 이후 플토가 열려 있는 화면에서 원복합니다."}</p>
             </> : <Alert variant="warning"><AlertTitle>기록과 원복을 쓸 수 없습니다.</AlertTitle>
               <AlertDescription>메모 서버에 연결되지 않았거나 이전 버전입니다. 지금 저장하면 원래 가격이 남지 않습니다.</AlertDescription></Alert>}
           </section>
-          <section className="flex min-h-0 flex-1 flex-col gap-2 max-md:flex-none">
+          <section className="face-card flex min-h-0 flex-1 flex-col gap-2 rounded-lg bg-background p-3 max-md:flex-none">
             <h3 className="shrink-0 text-label font-semibold">쇼핑몰{shopList.length > 0 && <span className="font-normal text-muted-foreground"> {shopList.filter(s => s.on).length} / {shopList.length}</span>}</h3>
             {!shopList.length ? <p className="text-label text-muted-foreground">찾은 상품이 있는 쇼핑몰이 여기에 나옵니다.</p>
-            : <ul aria-label="쇼핑몰" className="face-panel min-h-0 flex-1 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-md:flex-none">
-              {shopList.map((s, i) => <li key={s.key} className="flex min-h-8 items-center gap-2 pl-1">
+            : <ul aria-label="쇼핑몰" className="-mr-2 -ml-1 min-h-0 flex-1 space-y-1 overflow-y-auto pr-2 pl-1 max-md:flex-none">
+              {shopList.map((s, i) => <li key={s.key} className="flex min-h-8 items-center gap-2">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                   <Checkbox checked={s.on} disabled={saving} onCheckedChange={on => {
                     setConfirmed(false)
@@ -329,7 +330,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </ul>}
           </section>
         </fieldset>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        <div role="group" aria-label="상품" className="face-panel flex min-h-0 min-w-0 flex-1 flex-col gap-2 rounded-lg bg-background p-2">
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <ToggleGroup type="single" aria-label="상품 목록" value={view} disabled={saving} onValueChange={v => { if (v) setView(v as typeof view) }}>
               <ToggleGroupItem value="find">상품 찾기</ToggleGroupItem>
@@ -348,46 +349,37 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
               </div>
             </> : chosen.size > 0 && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => pick([...chosen.values()], false)}>모두 빼기</Button>}
           </div>
-          <div className="face-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-background">
+          <div className="face-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-background p-2">
             {loading ? <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />상품을 불러오는 중…</p>
             : failure && !(finding && groups.length) ? <div className="m-auto flex flex-col items-center gap-3 p-4">
                 <p role="alert" className="text-danger-fg">{failure}</p>
                 {finding ? <Button variant="outline" size="sm" onClick={() => setAttempt(n => n + 1)}><RotateCcw />다시 불러오기</Button>
                   : <Button variant="outline" size="sm" onClick={() => { setPresetState("ready"); setView("find") }}>창에서 직접 고르기</Button>}
               </div>
-            : <div className="min-h-0 flex-1 overflow-y-auto">
-                {!groups.length ? <EmptyMessage className="py-12">{empty}</EmptyMessage> : <table className="w-full table-fixed text-table">
-                  <TableHeader className="sticky top-0 z-10 bg-background">
-                    <TableRow>
-                      <TableHead className="w-10 pl-3"><Checkbox aria-label="보이는 상품 모두 선택" disabled={saving || groups.every(g => g.shown.every(p => held.has(p.id)))}
-                        checked={stateOf(groups)} onCheckedChange={on => pickGroups(groups, on === true)} /></TableHead>
-                      <TableHead>상품</TableHead>
-                      <TableHead className="w-24">상태</TableHead>
-                      <TableHead className="w-24 text-right">현재가</TableHead>
-                      <TableHead className="w-28 pr-3 text-right">새 가격</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {groups.map(g => <Fragment key={g.product}>
-                      <TableRow className="bg-muted">
-                        <TableCell className="pl-3"><Checkbox aria-label={g.title + " 선택"} checked={stateOf([g])} disabled={saving || g.shown.every(p => held.has(p.id))} onCheckedChange={on => pickGroups([g], on === true)} /></TableCell>
-                        <TableCell colSpan={4} className="pr-3"><p className="truncate" title={g.title}><b className="font-semibold">{g.title}</b> <span className="text-label text-muted-foreground">{g.code}</span></p></TableCell>
-                      </TableRow>
-                      {g.shown.map(p => {
-                        const taken = held.has(p.id), until = held.get(p.id), on = chosen.has(p.id) && !taken, price = priceOf(p)
-                        return <TableRow key={p.id}>
-                          <TableCell className="pl-3"><Checkbox aria-label={[p.shop, p.account, p.name].join(" ")} checked={on} disabled={saving || taken} onCheckedChange={v => pick([p], v === true)} /></TableCell>
-                          <TableCell><p className="truncate" title={p.name}>{p.shop} <span className="text-muted-foreground">{p.account} · {p.code}</span></p></TableCell>
-                          <TableCell><StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge></TableCell>
-                          <TableCell className="text-right tabular-nums">{won(p.price)}</TableCell>
-                          <TableCell className="pr-3 text-right tabular-nums">{taken ? <span className="text-label text-muted-foreground" title="진행 중인 조정에 들어 있습니다. 먼저 원복하거나 끝내면 다시 고를 수 있습니다.">{until == null ? "조정 중" : `${new Date(until).getMonth() + 1}/${new Date(until).getDate()} 원복 예정`}</span>
-                            : !on || price == null ? "-" : !price ? "0원 · 제외" : price === p.price ? "변동 없음"
-                            : <span className={warns(p) ? "font-semibold text-danger-fg" : "font-semibold"} title={(price > p.price ? "+" : "-") + won(Math.abs(price - p.price))}>{won(price)}</span>}</TableCell>
-                        </TableRow>
-                      })}
-                    </Fragment>)}
-                  </TableBody>
-                </table>}
+            : <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
+                {!groups.length ? <EmptyMessage className="py-12">{empty}</EmptyMessage> : <GroupTable label="가격을 바꿀 상품"
+                  check={{ label: "보이는 상품 모두 선택", checked: stateOf(groups), disabled: saving || groups.every(g => g.shown.every(p => held.has(p.id))), onChange: on => pickGroups(groups, on) }}
+                  columns={[{ key: "name", title: "상품" }, { key: "status", title: "상태", className: "w-24" }, { key: "price", title: "현재가", className: "w-24", align: "right" },
+                    { key: "next", title: "새 가격", className: "w-28", align: "right" }]}
+                  groups={groups.map(g => ({
+                    key: String(g.product), title: g.title, code: g.code,
+                    check: { label: g.title + " 선택", checked: stateOf([g]), disabled: saving || g.shown.every(p => held.has(p.id)), onChange: on => pickGroups([g], on) },
+                    rows: g.shown.map(p => {
+                      const taken = held.has(p.id), until = held.get(p.id), on = chosen.has(p.id) && !taken, price = priceOf(p)
+                      return {
+                        key: p.id,
+                        check: { label: [p.shop, p.account, p.name].join(" "), checked: on, disabled: saving || taken, onChange: v => pick([p], v) },
+                        cells: [
+                          <p className="truncate" title={p.name}>{p.shop} <span className="text-muted-foreground">{p.account} · {p.code}</span></p>,
+                          <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge>,
+                          won(p.price),
+                          taken ? <span className="text-label text-muted-foreground" title="진행 중인 조정에 들어 있습니다. 먼저 원복하거나 끝내면 다시 고를 수 있습니다.">{until == null ? "조정 중" : `${new Date(until).getMonth() + 1}/${new Date(until).getDate()} 원복 예정`}</span>
+                            : !on || price == null ? <span className="text-subtle-foreground">-</span> : !price ? "0원 · 제외" : price === p.price ? "변동 없음"
+                            : <span className={warns(p) ? "font-semibold text-danger-fg" : "font-semibold"} title={(price > p.price ? "+" : "-") + won(Math.abs(price - p.price))}>{won(price)}</span>,
+                        ],
+                      }
+                    }),
+                  }))} />}
                 {finding && found.next != null && <div className="flex flex-col items-center gap-2 p-3">
                   {failed && <p role="alert" className="text-danger-fg">{failed}</p>}
                   <Button variant="outline" size="sm" disabled={searching != null || saving} onClick={() => search(found.next!)}>
@@ -396,7 +388,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 </div>}
               </div>}
           </div>
-          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {hidden}개는 숨겼습니다.</p>}
+          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 px-1 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {hidden}개는 숨겼습니다.</p>}
         </div>
       </div>
       <footer className="shrink-0 space-y-3 px-5 py-4">
