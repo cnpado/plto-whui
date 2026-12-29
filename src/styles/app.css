@@ -43,7 +43,7 @@
 /*
  * 디자인 토큰. 규칙은 docs/design-tokens.md.
  *
- * - 색은 Figma 변수(Tailwind zinc·blue… hex)를 바탕으로 역할 이름을 붙인다. 화면 코드는 역할 이름만 쓴다
+ * - 색은 Figma 변수(Tailwind zinc·emerald… hex)를 바탕으로 역할 이름을 붙인다. 화면 코드는 역할 이름만 쓴다
  *   (bg-primary, text-muted-foreground, bg-warning-bg …). zinc-500 같은 팔레트 이름은 쓰지 않는다(npm run lint:tokens).
  * - Shadow DOM 안에서 쓰므로 변수는 :host에 둔다.
  */
@@ -102,8 +102,8 @@
   --primary-foreground: #ffffff;
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
-  --ring: #3b82f6; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
-  --ring-soft: rgb(59 130 246 / 0.3); /* 포커스 바깥 테두리. 버튼·입력칸·체크박스가 같이 쓴다 */
+  --ring: #52525b; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
+  --ring-soft: rgb(24 24 27 / 0.2); /* 포커스 바깥 테두리. 버튼·입력칸·체크박스가 같이 쓴다 */
   --destructive: #dc2626; /* red-600 */
   --destructive-hover: rgb(220 38 38 / 0.9);
   --destructive-soft: rgb(220 38 38 / 0.2); /* 오류 칸의 포커스 바깥 테두리 */
@@ -133,11 +133,11 @@
   --memo-open: #f97316; /* orange-500: 점 */
   --memo-open-fg: #c2410c; /* orange-700: 글자 */
   --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
-  --info: #3b82f6;
-  --info-fg: #1d4ed8;
-  --info-bg: #eff6ff;
-  --info-fill: #dbeafe;
-  --info-line: #bfdbfe;
+  --info: #3f3f46;
+  --info-fg: #27272a;
+  --info-bg: #f4f4f5;
+  --info-fill: #d4d4d8;
+  --info-line: #d4d4d8;
   --violet: #8b5cf6;
   --violet-fg: #6d28d9;
   --violet-bg: #f5f3ff;
@@ -149,8 +149,8 @@
   --neutral-fill: #e4e4e7;
 
   /* 법인 색(쇼핑몰 계정 별칭 #법인). 상태·의미 색조(success·danger·warning·info·violet·neutral)에 쓰지 않는 색만 쓴다. */
-  --corp-1-fill: #cffafe; /* cyan */
-  --corp-1-fg: #0e7490;
+  --corp-1-fill: #ccfbf1; /* teal */
+  --corp-1-fg: #0f766e;
   --corp-2-fill: #fce7f3; /* pink */
   --corp-2-fg: #be185d;
   --corp-3-fill: #ecfccb; /* lime */
@@ -363,6 +363,14 @@
     color: var(--foreground) !important;
     -webkit-font-smoothing: antialiased !important;
   }
+}
+
+/* 어두운 레일·☰ 메뉴에서는 포커스 테두리를 밝게 둔다. */
+.on-dark {
+  --ring: #f4f4f5;
+  --ring-soft: rgb(255 255 255 / 0.3);
+  --color-ring: var(--ring);
+  --color-ring-soft: var(--ring-soft);
 }
 
 /* 마우스로 확인창을 열어도 Enter로 실행할 대상을 표시한다. */

@@ -152,7 +152,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       <WorkTabs tabs={tabs} menu={menu} state={state} title={title} />
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <TabNotice text={tabs.notice} />}
-      <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
+      <nav aria-label="ERP 메뉴" className="on-dark fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"
             title="홈으로"
@@ -249,7 +249,7 @@ function UpdateRailItem() {
         }}>
         <ArrowUpCircle className="size-5 shrink-0" strokeWidth={1.75} />
         <span className="text-label font-semibold whitespace-nowrap">{applying ? "적용 중" : "업데이트"}</span>
-        <span className="absolute top-2 right-2 size-2 rounded-full bg-info" aria-label="새 버전 있음" />
+        <span className="absolute top-2 right-2 size-2 rounded-full bg-sidebar-active-foreground" aria-label="새 버전 있음" />
       </RailButton>
     </li>
   )
@@ -303,7 +303,7 @@ function HelpMenu() {
           <RailButton title="도움말" round active={open}>
             <CircleHelp className="size-5 shrink-0" strokeWidth={1.75} />
             <span className="text-label font-semibold whitespace-nowrap">도움말</span>
-            {unread && <span className="absolute top-2 right-2 size-2 rounded-full bg-info" aria-label="읽지 않은 채팅" />}
+            {unread && <span className="absolute top-2 right-2 size-2 rounded-full bg-sidebar-active-foreground" aria-label="읽지 않은 채팅" />}
           </RailButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end" sideOffset={8} className="min-w-52">

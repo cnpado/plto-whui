@@ -36,7 +36,7 @@ const C = {
   rowStripe: "#fafafa",
   rowSelected: "#dcdce0",
   /** 포커스 바깥 테두리(app.css --ring-soft) */
-  ring: "rgb(59 130 246 / 0.3)",
+  ring: "rgb(24 24 27 / 0.2)",
   /** app.css --primary-hover */
   primaryHover: "rgb(24 24 27 / 0.9)",
   overlay: "rgb(0 0 0 / 0.3)",
@@ -48,10 +48,10 @@ const C = {
   dangerFg: "#b91c1c",
   dangerBg: "#fef2f2",
   warning: "#f59e0b",
-  info: "#3b82f6",
-  infoFg: "#1d4ed8",
-  infoBg: "#eff6ff",
-  infoLine: "#bfdbfe",
+  info: "#3f3f46",
+  infoFg: "#27272a",
+  infoBg: "#f4f4f5",
+  infoLine: "#d4d4d8",
 }
 export { C as nativeColors }
 

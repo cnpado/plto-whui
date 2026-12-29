@@ -72,7 +72,7 @@ function App(){
     onClick={()=>s.direct?pick(s.direct):setOpen(open===s.key?null:s.key)}/>
   const all=before?arrangeMenu(native):sections
   return <div onKeyDown={e=>{if(e.ctrlKey&&e.key.toLowerCase()==="k"){e.preventDefault();setOpen(null);setSearch("")}}}>
-    <nav aria-label="ERP 메뉴" className="fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
+    <nav aria-label="ERP 메뉴" className="on-dark fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
       <ul className="flex min-h-0 w-full flex-col gap-4 overflow-y-auto [scrollbar-width:none]">{sections.filter(s=>!BOTTOM.includes(s.key)).map(s=>rail(s))}</ul>
       <ul className="flex w-full flex-col gap-4 pt-4">{sections.filter(s=>BOTTOM.includes(s.key)).map(s=>rail(s,true))}</ul>
     </nav>

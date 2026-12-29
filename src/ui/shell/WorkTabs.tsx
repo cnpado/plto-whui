@@ -1,6 +1,6 @@
 import { ListButton } from "@/components/ui/list-button"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, Ellipsis, X, Pin, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff, Import, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, MessagesSquare, AtSign, WifiOff, Import, Plus } from "lucide-react"
 import { MemoDot } from "../MemoImportant"
 import { SellerCenter } from "../SellerCenter"
 import { PinButton } from "./PinButton"
@@ -291,7 +291,7 @@ export function WorkTabs({ tabs, menu, state, title }: { tabs: Tabs; menu: MenuS
         {/* 고정은 우클릭으로. 마우스를 올릴 때마다 핀이 튀어나오던 것은 거슬려서 뺐다. */}
         <ContextMenuContent className="w-44">
           <ContextMenuItem className="text-table" onSelect={() => tabs.toggle(id)}>
-            <Pin className={cn("size-4", pinned && "fill-current")} />
+            <Star className={cn("size-4", pinned && "fill-current")} />
             {pinned ? "고정 해제" : "탭 고정"}
           </ContextMenuItem>
           {!fixed && <ContextMenuItem className="text-table" onSelect={() => dismiss([id])}>

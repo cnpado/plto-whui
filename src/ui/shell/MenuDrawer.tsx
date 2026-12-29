@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { Menu, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ListButton } from "@/components/ui/list-button"
+import { cn } from "@/lib/utils"
 import type { MenuItem } from "@/bridge/erp-shell"
 import type { MenuGroup } from "./menu-layout"
 import { PinButton } from "./PinButton"
@@ -23,7 +24,7 @@ export function MenuDrawer({ title, groups, state, pins, onPick, onClose, onSear
   return (
     <aside
       aria-label={title}
-      className="enter-left fixed top-0 bottom-0 left-16 z-(--z-rail) flex w-[232px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
+      className="on-dark enter-left fixed top-0 bottom-0 left-16 z-(--z-rail) flex w-[232px] flex-col gap-6 bg-sidebar-panel px-5 py-3 shadow-elev-3"
     >
       <div className="flex items-center justify-between gap-2">
         <Button variant="ghost" size="icon-xs"
@@ -48,15 +49,18 @@ export function MenuDrawer({ title, groups, state, pins, onPick, onClose, onSear
                 {group.items.map(it => {
                   const on = it.state === state
                   return (
-                    <li key={it.label + it.state} className="flex items-center text-sidebar-foreground">
+                    // 면은 행 전체에 두어 별표까지 한 줄로 보인다.
+                    <li key={it.label + it.state} className={cn("flex items-center rounded-lg pr-1", on
+                      ? "bg-sidebar-panel-active text-sidebar-active-foreground"
+                      : "text-sidebar-foreground hover:bg-sidebar-panel-hover hover:text-sidebar-foreground-hover")}>
                       <ListButton sidebar
                         aria-current={on ? "page" : undefined}
                         onClick={() => onPick(it)}
-                        selected={on} className="flex-1 rounded-lg px-3 text-body font-semibold"
+                        className="flex-1 rounded-lg bg-transparent px-3 text-body font-semibold text-inherit hover:bg-transparent hover:text-inherit"
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
                         {it.badge && it.badge !== "0" && (
-                          <span className="rounded-full bg-info px-2 text-caption text-primary-foreground tabular-nums">{it.badge}</span>
+                          <span className="rounded-full bg-sidebar-active-foreground px-2 text-caption text-sidebar tabular-nums">{it.badge}</span>
                         )}
                       </ListButton>
                       {it.state && <PinButton tabs={pins} id={it.state} label={it.label} />}
