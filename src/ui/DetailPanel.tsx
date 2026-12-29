@@ -33,6 +33,8 @@ import { SumRow, type EditCtx } from "./EditRow"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings } from "@/lib/table-settings"
 import { nickOf, parseNick } from "@/lib/corp"
+import { fallbackPhone } from "@/lib/orderer-phone"
+import { FallbackPhone } from "./FallbackPhone"
 import { CorpChip } from "@/ui/CorpChip"
 
 // 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
@@ -122,6 +124,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
 /** ERP 요약 탭의 주문 한 번 값: 주문자·수령자·금액·주소·배송. */
 function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: EditCtx }) {
   const e = row.entity
+  const ordererMobile = fallbackPhone(e.order_tel, e.order_htel)
   const krw = (txt(e.ord_curr_cd) || "KRW") === "KRW"
   const sales = Number(e.sales)
   const price = Number.isFinite(sales)
@@ -148,7 +151,9 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
     <dl>
       <SumRow label="주문자명" value={txt(e.order_name)} />
       <SumRow label="주문자 휴대폰" value={txt(e.order_htel)} />
-      {txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
+      {ordererMobile
+        ? <SumRow label="주문자 전화" value={<FallbackPhone value={ordererMobile} />} />
+        : txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
       <SumRow label="수령자명" value={txt(e.to_name)} edit={{ ctx, row, colKey: "to_name" }} />
       <SumRow label="수령자 휴대폰" value={txt(e.to_htel)} edit={{ ctx, row, colKey: "to_htel" }} />
       {txt(e.to_tel) && txt(e.to_tel)!==txt(e.to_htel) && <SumRow label="수령자 전화" value={txt(e.to_tel)} edit={{ctx,row,colKey:"to_tel"}}/>}

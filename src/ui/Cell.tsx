@@ -1,4 +1,6 @@
 import {PhoneLink} from "./ContactActions"
+import { FallbackPhone } from "./FallbackPhone"
+import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellLink } from "@/components/ui/cell-button"
 import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
@@ -234,6 +236,10 @@ function ContentHint({grid,item}:{grid:ErpGrid;item:ReturnType<typeof appliedCon
 
 export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: RegExp; grid: ErpGrid; row: ErpRow; col: ErpColumn; badgeImgOn: boolean }) {
   const tpl = grid.cellTemplate(row, col.key)
+  if (col.key === "order_tel") {
+    const mobile = fallbackPhone(row.entity.order_tel, row.entity.order_htel)
+    if (mobile) return <FallbackPhone value={mobile}>{highlight(mobile,match)}</FallbackPhone>
+  }
   if (/^(order|to)_(htel|tel)$/.test(col.key)) {
     const value=cleanText(grid.plainValue(row,col)).trim()
     if(value && !tpl) return <PhoneLink value={value}>{highlight(value,match)}</PhoneLink>

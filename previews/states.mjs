@@ -13,5 +13,7 @@ export const states=[
   ["오류","전송 요청 거부","rejected"],
   ["오류","발신 계정 없음","offline"],
   ["오류","이전 발신 기록 없음","empty"],
-  ["작성","유선번호 · 문자 비활성","disabled"]
+  ["작성","유선번호 · 문자 비활성","disabled"],
+  ["주문자 전화","휴대폰 번호로 대체 · 기울임꼴","orderer-replaced"],
+  ["주문자 전화","원래 값 그대로","orderer-kept"]
 ]

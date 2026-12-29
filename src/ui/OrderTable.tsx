@@ -43,6 +43,7 @@ import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
+import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
@@ -1458,7 +1459,8 @@ export function OrderTable({
     if (!r || !col) return
     const keys = grid.isOrderList && COLUMN_EDITS[col.key]
     const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
-    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : cleanText(grid.plainValue(r, col)).trim())
+    const mobile = col.key === "order_tel" ? fallbackPhone(r.entity.order_tel, r.entity.order_htel) : null
+    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : mobile ?? cleanText(grid.plainValue(r, col)).trim())
     void navigator.clipboard?.writeText(text)
   }
 
