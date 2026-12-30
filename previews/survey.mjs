@@ -16,7 +16,7 @@ export const survey=[
   {title:"마스터상품 수정 · 옵션",when:"「옵션 없음」을 조합형으로 바꿀 때",status:"개선",
     found:["조합형으로 바꾸는 순간 연결된 SKU상품과 판매수량이 비워져 다시 찾아 넣어야 했습니다.","옵션값 칸이 좁아 긴 이름이 잘렸습니다."],
     changed:["옵션을 하나만 만들면 원래 SKU상품과 판매수량을 자동으로 다시 채웁니다.","옵션이 한 종류면 옵션값 칸을 넓게 보입니다."],
-    views:[["조합형 옵션","product-form.html","options"],["마스터상품","product-form.html","master"],["수정한 항목 있음","product-form.html","changed"]]},
+    views:[["조합형 · 옵션 하나","product-form.html","master-option"],["조합형 · 옵션 여러 개","product-form.html","options"],["마스터상품","product-form.html","master"],["수정한 항목 있음","product-form.html","changed"]]},
   {title:"쇼핑몰 상품 관리 · 선택",when:"마스터 아래의 쇼핑몰 상품만 골라 고칠 때",status:"개선",
     found:["마스터를 고르면 쇼핑몰 상품까지 함께 선택되어, 쇼핑몰 상품만 고르려면 하나씩 눌러야 했습니다."],
     changed:["선택 건수를 마스터와 쇼핑몰로 나누어 보입니다.","「마스터 제외」를 누르면 쇼핑몰 상품만 남습니다."],

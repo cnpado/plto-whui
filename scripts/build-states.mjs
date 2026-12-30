@@ -108,6 +108,7 @@ export async function buildStates({root,css,globalCss}) {
     ["상품","쇼핑몰 상품","shop"],
     ["상품","마스터상품","master"],
     ["상품","조합형 옵션","options"],
+    ["상품","마스터상품 · 옵션이 하나인 조합형","master-option"],
     ["상품","마스터와 SKU상품이 다름","sku-diff"],
     ["상품","마스터와 SKU상품이 다름 · 옵션 여러 개","sku-diff-many"],
     ["상품","이름과 이미지 없음 · 판매중지","bare"],
@@ -506,7 +507,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
@@ -583,8 +584,13 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(menu) html=html.replace("문자 작성 · PLTO","사이드바 · PLTO").replace("문자 작성과 전송 결과","사이드바와 화면 찾기")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","레일을 눌러 메뉴를 열고, 화면 찾기는 「화면 찾기」 버튼이나 Ctrl+K로 엽니다. 실제 화면과 같은 컴포넌트이고 건수는 예시입니다.")
     .replace("문자 작성 상태","사이드바 상태").replace("min(348px","min(480px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
+  // 플토 양식의 ng-* 조건을 그대로 계산하는 미리보기만 허용한다. 틀 안에서만 돌고 외부 연결은 여전히 막힌다.
+  if(productAdd||productTools) html=html.replace("script-src 'unsafe-inline'","script-src 'unsafe-inline' 'unsafe-eval'")
   writeFileSync(path(file),html)
   const pick=re=>html.match(re)?.[1]??""
-  built.push({file,title:pick(/<h1>([^<]*)<\/h1>/),about:pick(/<h1>[^<]*<\/h1>\s*<p>([^<]*)<\/p>/),count:states.length,ids:states.map(s=>s[2])})
+  built.push({file,
+    // 창이 실제 폭으로 놓이는 데 필요한 폭. 창 양옆과 카드의 여백 84px을 더한다.
+    width:productTools?1284:productForm||imageDrawer||imageLibrary?1524:0,
+    title:pick(/<h1>([^<]*)<\/h1>/),about:pick(/<h1>[^<]*<\/h1>\s*<p>([^<]*)<\/p>/),count:states.length,ids:states.map(s=>s[2])})
   console.log(path(file)+" · "+states.length+"개 상태")
 }

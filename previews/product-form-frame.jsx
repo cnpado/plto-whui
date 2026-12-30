@@ -4,15 +4,20 @@ import {overlayCss} from "@/content/overlays"
 import {after,button,field,help,money,nativeBase,radios,row,select,shadowParts} from "./product-form-kit"
 
 const scenario=location.hash.slice(1)
-const master=scenario==="master",bare=scenario==="bare",many=scenario==="options"||scenario==="sku-diff-many",skuDiff=scenario.startsWith("sku-diff")
+const wide=scenario==="master-option"
+const master=wide||scenario==="master",bare=scenario==="bare",many=scenario==="options"||scenario==="sku-diff-many",skuDiff=scenario.startsWith("sku-diff")
 const image="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#dfe7ee"/><rect x="20" y="16" width="40" height="48" rx="4" fill="#5b7f9c"/></svg>')
 const upload="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><path d="M40 20v40M20 40h40" stroke="#777" stroke-width="8"/></svg>')
 
 // 플토 양식에서 줄마다 쓰는 구조와 클래스를 그대로 따른 가상 양식. 구역 나누기와 배치는 실제 코드(bridge/product-form.ts)가 한다.
 const skus=many?[["DEMO-SKU-01","검정"],["DEMO-SKU-02","흰색"],["DEMO-SKU-03","파랑"]]:[["DEMO-SKU-01","예시 무선 마우스"]]
-const optionTable=`<div class="radio-list mb-5">${radios("opt",["옵션 없음","조합형","독립형"],many?1:0)}<div class="fl-r">${button("옵션 불러오기")}</div></div>
-  <table class="table table-gmp"><tbody><tr><th width="240">SKU코드</th><th>${many?"색상":"상품명"}</th><th width="120">판매가능재고</th><th width="100">출고수량</th><th width="100">상태</th></tr>
-  ${skus.map(([code,name])=>`<tr><td><div class="input-group full-width">${field(code)}</div></td><td>${name}</td><td>120</td><td>${field("1")}</td><td>${select("정상","품절")}</td></tr>`).join("")}</tbody></table>
+// 옵션을 만들면 플토가 그리는 표. 열 폭과 표시는 실제 표를 따르고, 배치는 실제 규칙(content/overlays.ts)이 한다.
+const wideTable=`<div style="overflow-x: auto"><table id="testRows" class="table table-gmp"><colgroup><col width="40px"><col ng-if="attr1" width="230px"><col width="110px"><col ng-if="sol_stock_auth" width="200px"><col width="240px"><col width="110px"></colgroup>
+  <tbody><tr><th><input type="checkbox"></th><th ng-if="attr1">모델명/품번</th><th>상태</th><th ng-if="sol_stock_auth">SKU코드</th><th>SKU상품명</th><th>출고수량</th></tr>
+  <tr><td><input type="checkbox"></td><td ng-if="attr1">${field("(예약출고) 예시 무선 마우스 저소음 블루투스 그레이")}</td><td>${select("정상","품절")}</td><td ng-if="sol_stock_auth">${field("DEMO-SKU-01")}</td><td>예시 무선 마우스</td><td>${field("1")}</td></tr></tbody></table></div>`
+const optionTable=`<div class="radio-list mb-5">${radios("opt",["옵션 없음","조합형","독립형"],many||wide?1:0)}<div class="fl-r">${button("옵션 불러오기")}</div></div>
+  ${wide?wideTable:`<table class="table table-gmp"><tbody><tr><th width="240">SKU코드</th><th>${many?"색상":"상품명"}</th><th width="120">판매가능재고</th><th width="100">출고수량</th><th width="100">상태</th></tr>
+  ${skus.map(([code,name])=>`<tr><td><div class="input-group full-width">${field(code)}</div></td><td>${name}</td><td>120</td><td>${field("1")}</td><td>${select("정상","품절")}</td></tr>`).join("")}</tbody></table>`}
   <div class="row border-on p-10" style="margin-top:20px"><div class="col-xs-2">대표 SKU상품 선택</div><div class="col-xs-10">${select(...skus.map(s=>"예시 무선 마우스 "+s[1]))}</div></div>`
 const basic=[
   row("판매자관리코드"+help("상품을 구분하는 코드입니다."),`<div class="no-padding" style="width:400px"><div class="input-group full-width"><span class="input-group-addon"><label class="checkbox-inline"><input type="checkbox">수정</label></span>${field("demo-mouse-01","disabled")}</div></div>`,true),
@@ -127,7 +132,7 @@ const save=()=>{
 modal.querySelector(".modal-footer .btn-primary").addEventListener("click",save)
 setTimeout(()=>{
   if(scenario==="notice") modal.querySelector(".whui-note").open=true
-  if(scenario==="options"||skuDiff) inNav("옵션")
+  if(scenario==="options"||skuDiff||wide) inNav("옵션")
   if(scenario==="memo"||scenario==="log") inNav(scenario==="memo"?"메모":"로그")
   if(scenario==="changed"||scenario==="leave") {
     const price=modal.querySelector('[data-whui-section="price"] input')

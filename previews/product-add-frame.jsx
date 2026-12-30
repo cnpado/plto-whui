@@ -125,7 +125,9 @@ const onlineProductModel={
 }
 const common={openModal:()=>({result:Promise.resolve({message:"cancel"})})}
 const account={sol_no:"demo",user_m_no:scenario}
-localStorage.removeItem(`whui:product-reference:demo:${scenario}`)
+// 틀을 막아 두어 브라우저 저장소를 쓸 수 없다. 이 화면 안에서만 남는 저장소로 대신한다.
+const kept=new Map()
+Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:k=>kept.get(k)??null,setItem:(k,v)=>void kept.set(k,String(v)),removeItem:k=>void kept.delete(k)}})
 localStorage.setItem("whui:product-reference-open",state==="folded"?"0":"1")
 
 const watchers=[]

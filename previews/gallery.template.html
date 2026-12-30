@@ -25,6 +25,7 @@ h2{font-size:14px;line-height:20px;font-weight:600}
 h2 span{color:#737e90;font-size:12px;margin-right:12px;font-variant-numeric:tabular-nums}
 article button{font-size:12px;padding:4px 8px}
 iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
+.failed{margin:0;padding:12px 16px;background:#fdecec;color:#a11919}
 .only>header,.only>nav{display:none}
 .only section{display:block}
 @media(max-width:520px){main{padding:12px}}
@@ -36,7 +37,7 @@ iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
 <section aria-label="문자 작성 상태"></section>
 </main>
 <script>
-const {states,css,globalCss,frame,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}=/*PREVIEW_DATA*/
+const {states,css,globalCss,frame,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}=/*PREVIEW_DATA*/
 const fonts=document.createElement("style")
 fonts.textContent=globalCss
 document.head.append(fonts)
@@ -45,10 +46,21 @@ const nav=document.querySelector("nav"), grid=document.querySelector("section")
 const documentUrl=URL.createObjectURL(new Blob([
   '<!doctype html><html lang="ko"><meta charset="utf-8"><style>',globalCss,
   'body{margin:0;background:#fafbfc}main{max-width:320px;margin:12px auto}</style>',
-  '<style type="text/plain" id="production">',css,'</style><body><main></main><script>',
+  '<style type="text/plain" id="production">',css,'</style><body><main></main>',
+  // 그리다 멈춘 화면을 완성된 화면으로 착각하지 않게 카드에 알린다.
+  '<script>for(const type of ["error","unhandledrejection"])addEventListener(type,e=>parent.postMessage({type:"preview-error",message:String(e.message||e.reason?.message||e.reason||type)},"*"))<\/script><script>',
   frame.replaceAll("</script","<\\/script"),"<\/script></body></html>"
 ],{type:"text/html;charset=utf-8"}))
 window.addEventListener("message",event=>{
+  if(event.data?.type==="preview-error") {
+    const card=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)?.closest("article")
+    // 크기가 바뀌는 도중에 브라우저가 내는 알림은 화면과 상관없다.
+    if(!card || event.data.message.includes("ResizeObserver")) return
+    const note=card.querySelector(".failed")??card.querySelector("header").insertAdjacentElement("afterend",document.createElement("p"))
+    note.className="failed"
+    note.textContent="미리보기를 끝까지 그리지 못했습니다. "+event.data.message
+    return
+  }
   if(!confirmations && event.data?.type!=="preview-size") return
   const view=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)
   if(!view)return
@@ -58,6 +70,7 @@ window.addEventListener("message",event=>{
 // #only-상태이름으로 열면 그 상태 하나만 보인다. 모아 보는 화면(index.html)에서 쓴다.
 const only=location.hash.startsWith("#only-")?location.hash.slice(6):""
 document.querySelector("main").classList.toggle("only",!!only)
+if(only) new ResizeObserver(([entry])=>parent.postMessage({type:"preview-page",height:Math.ceil(entry.target.offsetHeight)},"*")).observe(document.querySelector("main"))
 const hides=(category,group,id)=>only?id!==only:category!=="전체" && category!==group
 function render(category) {
   grid.querySelectorAll("article").forEach(card=>{
@@ -81,11 +94,12 @@ function render(category) {
     reset.onclick=()=>{
       if(confirmations) card.querySelector("output").textContent=""
       card.querySelector("iframe")?.remove()
+      card.querySelector(".failed")?.remove()
       const view=document.createElement("iframe")
       view.title=title
       view.style.height=priceAdjust?"824px":productForm||imageLibrary?"824px":memo?"704px":(group==="오류"?520:416)+"px"
-      // 드로어는 머리말·꼬리말을 그린 안쪽 틀의 높이를 읽는다. 안쪽 틀은 스크립트를 막아 둔다.
-      view.setAttribute("sandbox","allow-scripts allow-forms"+(imageDrawer?" allow-same-origin":""))
+      // 드로어와 참고 상품은 상세설명을 그린 안쪽 틀의 높이를 읽는다. 안쪽 틀은 스크립트를 막아 둔다.
+      view.setAttribute("sandbox","allow-scripts allow-forms"+(imageDrawer||productAdd?" allow-same-origin":""))
       view.src=documentUrl+"#"+id
       view.loading="lazy"
       card.append(view)

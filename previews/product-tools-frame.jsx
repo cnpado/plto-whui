@@ -53,7 +53,7 @@ const sku=`<div class="modal-content modal-style"><div class="modal-header"><but
 
 function openNative(content,width) {
   const base=document.createElement("style")
-  base.textContent=nativeBase+".modal .modal-table td{padding:8px}.nav{list-style:none}"+overlayCss("html")
+  base.textContent=nativeBase+".modal .modal-table td{padding:8px}.nav{list-style:none;margin:0;padding:0}.nav-tabs{display:flow-root}.nav-tabs>li{float:left}.nav-tabs>li.fl-r{float:right}.nav-tabs>li>a{display:block;padding:10px 16px}.close{padding:0;border:0;background:none;font-size:20px}.modal-footer{justify-content:flex-end}.input-group>.input-group-addon{display:table-cell;width:1%;padding:7px 12px}.modal-table .row .row{display:flow-root}.modal-table .row .row>[class*=col-]{float:left;padding-right:8px}"+overlayCss("html")
   document.head.append(base)
   const modal=document.createElement("div")
   const stack={open(_instance,{content:nodes}) {
@@ -86,6 +86,8 @@ function openNative(content,width) {
   modal.addEventListener("change",e=>{if(e.target.matches("[type=checkbox][ng-model]")){data[keyOf(e.target)]=e.target.checked;render()}})
   modal.addEventListener("submit",e=>e.preventDefault())
   render()
+  const fit=()=>parent.postMessage({type:"preview-size",height:modal.querySelector(".modal-dialog").offsetHeight+48},"*")
+  new ResizeObserver(fit).observe(modal.querySelector(".modal-dialog"))
   if(state==="picked") for(const key of ["shop_sale_name_yn","sale_price_yn"]) modal.querySelector(`[ng-model="data.${key}"]`).click()
 }
 
