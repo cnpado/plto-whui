@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 import { GroupTable } from "./GroupTable"
 import { RestoreDate } from "./RestoreDate"
 import { StatusBadge } from "./StatusBadge"
-import { LoadFailed } from "@/components/ui/load-failed"
+import { LoadFailed, ReloadWarning } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 
 export interface PriceBook {
@@ -41,11 +41,12 @@ const STATE: Record<PriceItemState, string> = {
   waiting: "저장 확인 못 함", changed: "조정됨", failed: "저장 안 됨", restored: "원복됨", kept: "그대로 둠", gone: "찾을 수 없음",
 }
 
-export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
+export function PriceRuns({ book, runs, failed, reading, done, onRuns, onBusy }: {
   book: PriceBook
   /** 보이는 기록. 아직 받지 못했으면 null */
   runs: PriceRun[] | null
   failed: string
+  reading: boolean
   /** 지난 기록인지 */
   done: boolean
   /** 목록을 다시 받는다. */
@@ -58,11 +59,13 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
   const lock = (on: boolean) => { setBusy(on); onBusy(on) }
 
   if (failed && !runs) return <div className="face-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-background">
-    <LoadFailed reload={() => void onRuns()}>{failed}</LoadFailed>
+    <LoadFailed reading={reading} reload={() => void onRuns()}>{failed}</LoadFailed>
   </div>
   if (!runs) return <Loading className="m-auto">기록을 불러오는 중…</Loading>
   if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
-    <EmptyMessage>{done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
+    <EmptyMessage>{failed
+      ? done ? "마지막 조회 때 끝난 가격 조정은 없었습니다." : "마지막 조회 때 진행 중인 가격 조정은 없었습니다."
+      : done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
   </div>
   return <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col">
     <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="face-panel w-80 shrink-0 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
@@ -78,14 +81,17 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
         </ListButton></li>
       })}
     </ul>
-    <RunDetail key={run.id} book={book} run={run} onRuns={onRuns} onBusy={lock} />
+    <RunDetail key={run.id} stale={!!failed} book={book} run={run} onRuns={onRuns} onBusy={lock} />
   </div>
 }
 
-function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceRun; onRuns: () => Promise<void>; onBusy: (busy: boolean) => void }) {
+function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book: PriceBook; run: PriceRun; onRuns: () => Promise<void>; onBusy: (busy: boolean) => void }) {
   const [items, setItems] = useState<PriceRunItem[] | null>(null)
   const [now, setNow] = useState<ReadonlyMap<string, PriceProduct> | null>(null)
   const [checking, setChecking] = useState(false)
+  const [reading, setReading] = useState(true)
+  const [loadError, setLoadError] = useState("")
+  const latest = useRef(0)
   const [error, setError] = useState("")
   const [ask, setAsk] = useState<"restore" | "close" | null>(null)
   const [working, setWorking] = useState<"restore" | "save" | null>(null)
@@ -96,28 +102,43 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
-  const check = async (list: PriceRunItem[]) => {
+  const check = async (list: PriceRunItem[], ticket = ++latest.current) => {
     setChecking(true)
     try {
       const found = await book.current(list)
-      if (alive.current) setNow(new Map(found.map(p => [p.id, p])))
-    } catch (e) { if (alive.current) setError(message(e)) }
-    if (alive.current) setChecking(false)
+      if (alive.current && ticket === latest.current) {
+        setNow(new Map(found.map(p => [p.id, p])))
+        setLoadError("")
+      }
+    } catch (e) {
+      if (alive.current && ticket === latest.current) setLoadError(message(e))
+    } finally {
+      if (alive.current && ticket === latest.current) setChecking(false)
+    }
   }
   const read = async () => {
-    setError("")
+    const ticket = ++latest.current
+    setReading(true)
+    setChecking(false)
     try {
       const { items: list } = await book.items(run.id)
-      if (!alive.current) return
+      if (!alive.current || ticket !== latest.current) return
       setItems(list)
-      if (list.length <= AUTO_CHECK) await check(list)
-    } catch (e) { if (alive.current) setError(message(e)) }
+      setLoadError("")
+      if (list.length <= AUTO_CHECK) await check(list, ticket)
+      else setNow(null)
+    } catch (e) {
+      if (alive.current && ticket === latest.current) setLoadError(message(e))
+    } finally {
+      if (alive.current && ticket === latest.current) setReading(false)
+    }
   }
-  // 다른 탭이나 직원이 바꾸면 상품 목록도 다시 받는다.
+  // 다른 직원이 같은 상태에서 원복일이나 상품을 바꿔도 이전 확인을 이어서 쓸 수 없다.
   useEffect(() => {
+    setAsk(null)
     if (!stop.current) void read()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run.id, run.state, run.busy])
+  }, [run.id, run.version, run.state, run.busy])
 
   useEffect(() => {
     if (!working) return
@@ -126,16 +147,17 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
     return () => window.removeEventListener("beforeunload", warn)
   }, [working])
 
+  const blocked = stale || reading || checking || !!loadError || !items || !!working || run.busy
   const change = async (kind: "restore" | "save", work: () => Promise<unknown>) => {
-    if (working) return
+    if (blocked) return
     setWorking(kind)
     setAsk(null)
     setError("")
     onBusy(true)
     try { await work() } catch (e) { if (alive.current) setError(message(e)) }
     stop.current = null
-    onBusy(false)
     await onRuns()
+    onBusy(false)
     if (!alive.current) return
     setWorking(null)
     if (kind === "restore") await read()
@@ -176,11 +198,11 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
     </section>
 
     <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
-      {!items ? error ? <LoadFailed className="h-full justify-center p-4" reload={() => void read()}>{error}</LoadFailed> : <Loading className="h-full p-4">상품을 불러오는 중…</Loading>
+      {!items ? loadError ? <LoadFailed className="h-full justify-center p-4" reading={reading} reload={() => void read()}>{loadError}</LoadFailed> : <Loading className="h-full p-4">상품을 불러오는 중…</Loading>
       : <GroupTable label="조정한 상품"
           columns={[{ key: "name", title: `상품 ${won(products ?? 0)}개` }, { key: "before", title: "조정 전", className: "w-20", align: "right" }, { key: "after", title: "조정가", className: "w-20", align: "right" },
             { key: "now", className: "w-28", align: "right", title: <span className="inline-flex items-center gap-1">지금 가격
-              <Button variant="ghost" size="icon-xs" aria-label="지금 가격 다시 확인" title="지금 가격 다시 확인" disabled={checking || !!working} onClick={() => { setError(""); void check(items) }}><RefreshCw className={cn(checking && "motion-safe:animate-spin")} /></Button></span> },
+              <Button variant="ghost" size="icon-xs" aria-label="지금 가격 다시 확인" title="지금 가격 다시 확인" disabled={checking || reading || !!working || !!loadError} onClick={() => void check(items)}><RefreshCw className={cn(checking && "motion-safe:animate-spin")} /></Button></span> },
             { key: "status", title: "판매 상태", className: "w-24" }, { key: "state", title: "처리", className: "w-28" }]}
           groups={[...groups].map(([product, list]) => ({
             key: String(product), title: list[0].title, code: list[0].masterCode,
@@ -217,6 +239,9 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
         <AlertDescription>상품 목록에서 수정대기인 상품을 골라 상품전송하세요. 보낸 뒤 ‘상품전송 완료’를 누르면 확인 목록에서 빠집니다.</AlertDescription></Alert>}
       {live && !stuck && !run.busy && movedCount > 0 && <Alert variant="warning"><AlertTitle>조정한 뒤 가격이 다시 바뀐 상품이 {won(movedCount)}개 있습니다.</AlertTitle>
         <AlertDescription>이 상품은 원복해도 지금 가격을 그대로 둡니다.</AlertDescription></Alert>}
+      {loadError && items && <ReloadWarning reload={() => void read()} reading={reading}>
+        상품이나 가격을 갱신하지 못했습니다. 다시 불러온 뒤 변경할 수 있습니다.
+      </ReloadWarning>}
       {error && items && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     </div>
     {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
@@ -230,14 +255,14 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
       : ask ? <>
         <Button variant="outline" size="sm" onClick={() => setAsk(null)}>취소</Button>
         {/* 확인 버튼이 「지금 원복」과 같은 자리에 나온다. 두 번 누른 것으로 바로 실행되지 않게 한다. */}
-        {ask === "restore" ? <Button size="sm" onClick={e => { if (e.detail < 2) void restore() }}>{won(open)}개 원복</Button>
-          : <Button size="sm" onClick={e => { if (e.detail < 2) void change("save", () => book.close(run)) }}>원복하지 않고 끝내기</Button>}
-      </> : run.transfer ? <Button size="sm" disabled={!!working} onClick={() => change("save", () => book.sent(run))}>상품전송 완료</Button>
+        {ask === "restore" ? <Button size="sm" disabled={blocked} onClick={e => { if (e.detail < 2) void restore() }}>{won(open)}개 원복</Button>
+          : <Button size="sm" disabled={blocked} onClick={e => { if (e.detail < 2) void change("save", () => book.close(run)) }}>원복하지 않고 끝내기</Button>}
+      </> : run.transfer ? <Button size="sm" disabled={blocked} onClick={() => change("save", () => book.sent(run))}>상품전송 완료</Button>
       : live && !run.busy && <>
-        <Button variant="ghost" size="sm" disabled={!!working} onClick={() => setAsk("close")}>원복하지 않고 끝내기</Button>
-        <RestoreDate due={run.due} disabled={!!working} label={run.due == null ? "원복일 정하기" : "원복일 바꾸기"} clear={run.due != null}
+        <Button variant="ghost" size="sm" disabled={blocked} onClick={() => setAsk("close")}>원복하지 않고 끝내기</Button>
+        <RestoreDate due={run.due} disabled={blocked} label={run.due == null ? "원복일 정하기" : "원복일 바꾸기"} clear={run.due != null}
           onChange={due => change("save", () => book.setDue(run, due))} />
-        <Button size="sm" disabled={!!working} onClick={() => setAsk("restore")}>지금 원복</Button>
+        <Button size="sm" disabled={blocked} onClick={() => setAsk("restore")}>지금 원복</Button>
       </>}
     </footer>}
   </div>

@@ -57,8 +57,8 @@ const log=(...kinds)=>kinds.map(([kind,ago,more])=>({kind,at:now-ago*DAY,by:"김
 const made=(id,items,more)=>({id,version:1,at:now-3*DAY,by:"김민지",direction:"raise",rate:700,due:null,state:"active",busy:false,title:items[0].title,shops:["옥션","지마켓"],
   log:log(["create",3,{due:more?.due??null}],["apply",3,{counts:{changed:items.length}}]),...more,items})
 const book=(()=>{
-  let runs=[]
-  if(["runs","ask","restoring","moved","held","transfer"].includes(state)) runs=[
+  let runs=[],reads=0,checks=0
+  if(["runs","ask","restoring","moved","held","transfer","runsstale","pricefailed"].includes(state)) runs=[
     made("r1",itemsOf([1,2],"changed"),{due:midnight(6)}),made("r2",itemsOf([3],"changed"),{direction:"raise",rate:1250,by:"박서준",at:now-DAY}),
   ]
   if(state==="transfer") runs.unshift(made("r0",itemsOf([4],"restored"),{state:"done",transfer:true,ended:now,due:midnight(0),log:log(["create",3,{due:midnight(0)}],["apply",3,{counts:{changed:4}}],["restore",0,{auto:true,by:"이도윤",counts:{restored:4}}])}))
@@ -72,10 +72,14 @@ const book=(()=>{
   const get=id=>runs.find(r=>r.id===id)
   const put=(id,change,kind,more)=>{const old=get(id);runs=runs.map(r=>r.id===id?{...r,...change,version:r.version+1,log:[...r.log,{at:Date.now(),by:"나",kind,...more}]}:r);return shape(get(old.id))}
   return {
-    list:async()=>{if(state==="runsfailed") throw Error("서버에 연결하지 못했습니다. 사내망 연결과 메모 서버의 실행 상태를 확인해 주세요.");return runs.map(shape)},
+    list:async()=>{
+      reads++
+      if(state==="runsfailed" || (["runsstale","runsstaleempty"].includes(state) && reads>1)) throw Error("가격 조정 기록을 불러오지 못했습니다. 연결 상태를 확인하세요.")
+      return runs.map(shape)
+    },
     items:async id=>({run:shape(get(id)),items:get(id).items}),
-    held:async()=>runs.filter(r=>r.state!=="done").flatMap(r=>r.items.filter(i=>i.state==="changed"||i.state==="waiting").map(i=>({id:i.id,due:r.due}))),
-    current:async items=>items.map((i,n)=>({...i,status:i.state==="kept"?"판매중":n%3?"판매중":"수정대기",price:state==="stuck"?(n<3?i.after:i.before):i.state==="kept"?i.last:i.state==="restored"?i.before:state==="moved"&&n<2?i.after+500:i.after})),
+    held:async()=>state==="heldfailed"?Promise.reject(Error("조정 중인 상품 확인 실패")):runs.filter(r=>r.state!=="done").flatMap(r=>r.items.filter(i=>i.state==="changed"||i.state==="waiting").map(i=>({id:i.id,due:r.due}))),
+    current:async items=>state==="pricefailed" && !checks++?Promise.reject(Error("현재 가격 확인 실패")):items.map((i,n)=>({...i,status:i.state==="kept"?"판매중":n%3?"판매중":"수정대기",price:state==="stuck"?(n<3?i.after:i.before):i.state==="kept"?i.last:i.state==="restored"?i.before:state==="moved"&&n<2?i.after+500:i.after})),
     restore:async(id,{onProgress})=>{if(state==="restoring"){onProgress(3);return never()}
       const items=get(id).items.map(i=>({...i,state:i.state==="changed"||i.state==="waiting"?"restored":i.state}))
       for(let i=1;i<=items.length;i++){await new Promise(r=>setTimeout(r,120));onProgress(i)}
@@ -87,14 +91,14 @@ const book=(()=>{
       runs=[made("n"+runs.length,list,{...plan,at:Date.now(),by:"나",shops:[...new Set(list.map(i=>i.shop))],log:[{kind:"create",at:Date.now(),by:"나",due:plan.due},{kind:"apply",at:Date.now(),by:"나",counts:{changed:list.length}}]}),...runs]},
   }
 })()
-const startTab=["runs","ask","restoring","transfer","runerror","stuck","moved","noruns"].includes(state)?"active":["history","runsfailed"].includes(state)?"done":"new"
+const startTab=["runs","ask","restoring","transfer","runerror","stuck","moved","noruns","runsstale","runsstaleempty","pricefailed"].includes(state)?"active":["history","runsfailed"].includes(state)?"done":"new"
 createRoot(container).render(<PortalContainerContext.Provider value={portal}>
   {state.startsWith("notice")?<NoticeProvider><RestoreNotice restored={state==="notice"?12:9} left={state==="notice"?0:3} onClose={()=>{}}/></NoticeProvider>:<PriceAdjustDialog selection={preset?{masters:[1,2],items:[]}:{masters:[],items:[]}} categories={categories}
     category={state==="category"?1:null} load={load} find={find} save={save} book={state==="noserver"?null:book} start={startTab} onClose={()=>{}}/>}
 </PortalContainerContext.Provider>)
 
 // 고르기, 검색, 할인율 입력과 저장은 실제 입력칸과 버튼으로 만든다.
-const rate={picked:"7",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7"}[state]
+const rate={picked:"7",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7",leave:"7",heldfailed:"7"}[state]
 const word={search:"키보드",empty:"없는 상품"}[state]
 const later=(find,act)=>{const el=find();if(el) act(el);else requestAnimationFrame(()=>later(find,act))}
 const button=text=>[...shadow.querySelectorAll("button")].find(b=>!b.disabled&&b.textContent.includes(text))
@@ -103,8 +107,10 @@ const type=(field,text)=>{
   field.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 if(word) later(()=>shadow.querySelector("input[type=search]"),field=>type(field,word))
+if(["runsstale","runsstaleempty"].includes(state)) later(()=>button("기록 새로고침"),b=>b.click())
 if(state==="none") later(()=>button("고른 상품"),tab=>tab.click())
 if(rate) later(()=>shadow.querySelector("tbody [role=checkbox]"),()=>{
+  if(state==="leave") requestAnimationFrame(()=>button("취소").click())
   if(state==="lower") button("인하").click()
   type(shadow.querySelector("input[inputmode=decimal]"),rate)
   if(!preset) shadow.querySelector(state==="picked"?"tbody [role=checkbox]":"thead [role=checkbox]").click()

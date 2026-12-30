@@ -25,3 +25,11 @@ export function adjustPrice(price: number, rate: number, direction: PriceDirecti
   const value = Math.round(raw * 1e6) / 1e6
   return ((rounding === "up") === (direction === "raise") ? Math.ceil(value / 10) : Math.floor(value / 10)) * 10
 }
+
+/** 처음부터 표에서 가져온 선택과 검색어는 새로 입력한 조정 조건에 포함하지 않는다. */
+export function priceDraftChanged(before: ReadonlySet<string>, chosen: ReadonlyMap<string, unknown>, rate: string,
+  direction: PriceDirection, dated: boolean, roundings: Record<string, PriceRounding>) {
+  return !!rate.trim() || direction !== "raise" || dated
+    || Object.entries(roundings).some(([code, value]) => value !== defaultRounding(code))
+    || before.size !== chosen.size || [...before].some(id => !chosen.has(id))
+}

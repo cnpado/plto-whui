@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { adjustPrice, defaultRounding, parseRate } from "./price-adjust"
+import { priceDraftChanged, adjustPrice, defaultRounding, parseRate } from "./price-adjust"
 
 test("옥션은 10원 올림, 지마켓은 10원 내림으로 할인율을 역산한다", () => {
   assert.equal(adjustPrice(10000, 700, "raise", defaultRounding("A001")), 10760)
@@ -23,4 +23,15 @@ test("할인율은 0보다 크고 100보다 작은 소수 둘째 자리까지만
   assert.equal(parseRate(" 7 "), 700)
   assert.equal(parseRate("12.35"), 1235)
   for (const text of ["", "0", "0.00", "100", "-5", "7.123", "7%", "1e1"]) assert.equal(parseRate(text), null)
+})
+
+test("조정 조건이나 선택을 바꾼 경우에만 닫기 전에 묻는다", () => {
+  const before = new Set(["a", "b"])
+  const draft = (ids: string[], text = "") => priceDraftChanged(before, new Map(ids.map(id => [id, {}])), text, "raise", false, { A006: "down" })
+  assert.equal(draft(["b", "a"]), false)
+  assert.equal(draft(["b", "a"], "7."), true)
+  assert.equal(draft(["c", "a"]), true)
+  assert.equal(draft([]), true)
+  assert.equal(priceDraftChanged(new Set(), new Map(), "", "raise", true, {}), true)
+  assert.equal(priceDraftChanged(new Set(), new Map(), "", "raise", false, { A006: "up" }), true)
 })

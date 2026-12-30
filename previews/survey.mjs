@@ -124,4 +124,8 @@ export const survey=[
     found:["처리 중에 아이콘을 끼워 넣거나 이름을 바꿔서 옆 버튼과 글자가 움직였습니다."],
     changed:["주요 저장 버튼은 회전 아이콘 자리를 미리 확보합니다. 처리 중에도 이름과 폭이 유지되고 중복 실행을 막습니다."],
     views:[["버튼 세 상태","selection.html","saving"],["보류 전","order-status.html","hold-order"],["보류 중","order-status.html","hold-busy"],["템플릿 저장 중","shop-template.html","saving"]]},
+  {title:"가격 조정 기록과 입력 보호",when:"가격을 입력하다 닫거나, 진행 중인 기록을 갱신할 때",status:"개선",at:"12-30 16:23",check:"미리보기에서 0건과 갱신 실패를 비교하세요. 이전 목록으로는 원복할 수 없습니다. 할인율을 적고 취소를 누르면 계속 수정할 수 있습니다.",
+    found:["기록이 없을 때 갱신에 실패해도 조정 중인 상품이 없다고 표시했습니다. 다른 조정에 포함됐는지 모르는 상태로 저장 버튼이 켜졌습니다.","가격을 적은 뒤 창을 닫으면 선택과 할인율이 바로 사라졌습니다."],
+    changed:["첫 조회 실패와 마지막 조회의 0건을 구분합니다. 가격과 진행 상태를 확인할 때까지 변경을 막고 다시 조회할 수 있습니다.","검색창에만 입력하면 바로 닫힙니다. 조정 조건이나 상품 선택이 바뀌었다면 닫기 전에 묻습니다."],
+    views:[["최초 실패","price-adjust.html","runsfailed"],["0건","price-adjust.html","noruns"],["0건 후 실패","price-adjust.html","runsstaleempty"],["이전 기록","price-adjust.html","runsstale"],["저장 전 확인 실패","price-adjust.html","heldfailed"],["닫기","price-adjust.html","leave"]]},
 ]

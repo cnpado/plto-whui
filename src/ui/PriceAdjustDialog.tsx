@@ -4,8 +4,8 @@
  * 저장하기 전에 원래 가격을 사내 메모 서버에 남기고, 「진행 중」에서 원복하거나 정한 날에 자동으로 원복한다.
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
-import { useEffect, useRef, useState } from "react"
-import { Search } from "@/components/icons"
+import { useEffect, useId, useRef, useState } from "react"
+import { RefreshCw, Search } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -20,7 +20,8 @@ import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
 import { priceWarning } from "@/bridge/product-fields"
 import { saleStatus } from "@/bridge/sale-status"
-import { adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
+import { priceDraftChanged, adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
+import { refreshList, type Snapshot } from "@/lib/refresh"
 import { type PriceRun } from "@/lib/price-run"
 import { DialogTitle } from "./DialogTitle"
 import { dayText } from "@/lib/date"
@@ -31,7 +32,8 @@ import { GroupTable } from "./GroupTable"
 import { PriceRuns, type PriceBook } from "./PriceRuns"
 import { RestoreDate } from "./RestoreDate"
 import { StatusBadge } from "./StatusBadge"
-import { LoadFailed } from "@/components/ui/load-failed"
+import { LeaveDialog } from "./LeaveDialog"
+import { LoadFailed, ReloadWarning } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { FieldError } from "@/components/ui/field-error"
 import { DialogFooter } from "./DialogFooter"
@@ -45,7 +47,9 @@ const won = (n: number) => n.toLocaleString("ko-KR")
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback
 
 type Tab = "new" | "active" | "done"
-type Shop = { key: string; code: string; name: string; account: string; on: boolean }
+type Records = { list: PriceRun[]; held: Map<string, number | null> }
+const EMPTY_HELD = new Map<string, number | null>()
+type Shop = { initial: boolean; key: string; code: string; name: string; account: string; on: boolean }
 type Group = { product: number; title: string; code: string; all: PriceProduct[]; shown: PriceProduct[] }
 
 export function PriceAdjustDialog({ selection, categories, category, load, find, save, book, start = "new", onClose }: {
@@ -64,9 +68,14 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
 }) {
   const preset = selection.masters.length + selection.items.length > 0
   const [tab, setTab] = useState<Tab>(book ? start : "new")
-  const [runs, setRuns] = useState<PriceRun[] | null>(null)
-  const [runsFailed, setRunsFailed] = useState("")
-  const [held, setHeld] = useState<ReadonlyMap<string, number | null>>(new Map())
+  const [records, setRecords] = useState<Snapshot<Records>>({ data: null, error: "", reading: false })
+  const [reader] = useState(() => refreshList<Records>(setRecords))
+  const runs = records.data?.list ?? null
+  const held = records.data?.held ?? EMPTY_HELD
+  const blocked = !!book && (!runs || !!records.error)
+  const [leaving, setLeaving] = useState(false)
+  const [initial, setInitial] = useState<ReadonlySet<string>>(new Set())
+  const rateHint = useId()
   const [running, setRunning] = useState(false)
   const [until, setUntil] = useState<"hand" | "date">("hand")
   const [due, setDue] = useState<number | null>(null)
@@ -84,7 +93,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   const [roundings, setRoundings] = useState<Record<string, PriceRounding>>({})
   const [direction, setDirection] = useState<PriceDirection>("raise")
   const [rateText, setRateText] = useState("")
-  const [confirmed, setConfirmed] = useState(false)
+  const [approval, setApproval] = useState("")
   const [sent, setSent] = useState<number | null>(null)
   const [stopping, setStopping] = useState(false)
   const [result, setResult] = useState<(PriceReport & { total: number }) | null>(null)
@@ -92,29 +101,38 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   const latest = useRef(0)
   const saving = sent !== null
 
-  const readRuns = async () => {
+  const readRuns = async (background = false) => {
     if (!book) return
-    try {
+    await reader.read(async () => {
       const [list, busy] = await Promise.all([book.list(), book.held()])
-      setRuns(list)
-      setHeld(new Map(busy.map(h => [h.id, h.due])))
-      setRunsFailed("")
-    } catch (error) { setRunsFailed(message(error, "가격 조정 기록을 불러오지 못했습니다.")) }
+      return { list, held: new Map(busy.map(h => [h.id, h.due])) }
+    }, "가격 조정 기록을 불러오지 못했습니다.", background)
+  }
+  const lockRun = (busy: boolean) => {
+    if (busy) reader.cancel()
+    setRunning(busy)
   }
   useEffect(() => {
+    if (!book) return
     void readRuns()
-    // 다른 직원이 저장하거나 자동으로 원복한 것을 창을 닫지 않고도 본다.
-    const timer = window.setInterval(() => { if (!document.hidden && !stop.current) void readRuns() }, 15000)
-    return () => window.clearInterval(timer)
+    return () => reader.cancel()
+    // 창을 연 시점의 기록과 대상만 쓴다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  useEffect(() => {
+    if (!book || running || saving) return
+    const timer = window.setInterval(() => { if (!document.hidden && !stop.current) void readRuns(true) }, 15000)
+    return () => window.clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, saving, book])
 
   /** 새로 나온 쇼핑몰을 목록에 더한다. 이미 켜거나 끈 쇼핑몰은 그대로 둔다. */
   const addShops = (products: PriceProduct[], force = false) => setShops(prev => {
     const next = new Map(prev)
     for (const p of products) {
       const key = shopKey(p), known = next.get(key)
-      if (!known || (force && !known.on)) next.set(key, { key, code: p.shopCode, name: p.shop, account: p.account, on: force || FIRST_SHOPS.has(p.shopCode) })
+      const initial = force || FIRST_SHOPS.has(p.shopCode)
+      if (!known || force) next.set(key, { key, code: p.shopCode, name: p.shop, account: p.account, initial, on: initial })
     }
     return next
   })
@@ -129,7 +147,9 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
       // 쇼핑몰 상품을 직접 골랐으면 그 쇼핑몰을 켠다. 마스터상품으로 고른 것은 옥션과 지마켓부터 본다.
       addShops(products.filter(p => ids.has(p.id)), true)
       addShops(products)
-      setChosen(prev => new Map([...products.filter(p => ids.has(p.id) || LIVE.has(p.status)).map(p => [p.id, p] as const), ...prev]))
+      const selected = products.filter(p => ids.has(p.id) || LIVE.has(p.status))
+      setInitial(new Set(selected.map(p => p.id)))
+      setChosen(prev => new Map([...selected.map(p => [p.id, p] as const), ...prev]))
       setPresetState("ready")
     }, error => { if (live) setPresetState({ failed: message(error, "상품 조회에 실패했습니다.") }) })
     return () => { live = false }
@@ -204,7 +224,11 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   })
   const warnings = targets.filter(warns).length
   const live = items.filter(i => i.product.status === "판매중" || i.product.status === "종료대기").length
-  const canSave = items.length > 0 && (!warnings || confirmed) && !saving && presetState !== "loading" && (!book || until === "hand" || due != null)
+  // 자동 갱신으로 대상이 바뀌면 다른 상품에 앞서 한 확인을 적용하지 않는다.
+  const review = warnings ? JSON.stringify(items.map(i => [i.product.id, i.price])) : ""
+  const confirmed = !!review && approval === review
+  const setConfirmed = (yes: boolean) => setApproval(yes ? review : "")
+  const canSave = !blocked && items.length > 0 && (!warnings || confirmed) && !saving && presetState !== "loading" && (!book || until === "hand" || due != null)
 
   /** 이 상품을 통째로 고를 때의 대상. 꺼 둔 쇼핑몰도 함께 골라, 나중에 켜면 바로 들어간다. */
   const wholeOf = (g: Group) => {
@@ -229,6 +253,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
 
   const run = async () => {
     if (!canSave || stop.current) return
+    reader.cancel()
     const control = stop.current = new AbortController()
     setSent(0)
     setStopping(false)
@@ -248,6 +273,12 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
     onRuns={book ? () => {
       setResult(null)
       setChosen(new Map())
+      setInitial(new Set())
+      setShops(prev => new Map([...prev].map(([key, s]) => [key, { ...s, initial: s.on }])))
+      setDirection("raise")
+      setUntil("hand")
+      setDue(null)
+      setRoundings({})
       setRateText("")
       setConfirmed(false)
       setAttempt(n => n + 1)
@@ -264,9 +295,18 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
     : hidden ? "고른 쇼핑몰에 있는 상품이 없습니다. 왼쪽에서 다른 쇼핑몰을 켜 보세요."
     : finding ? "조건에 맞는 쇼핑몰 상품이 없습니다." : "아직 고른 상품이 없습니다. ‘전체 상품’에서 고르세요."
 
-  return <DialogFrame label="가격 일괄 조정" onClose={saving || running ? undefined : onClose} className="w-[1200px]">
+  const leave = () => {
+    if (saving || running) return
+    if (shopList.some(s => s.on !== s.initial) || priceDraftChanged(initial, chosen, rateText, direction, until === "date", roundings)) setLeaving(true)
+    else onClose()
+  }
+  const reload = () => void readRuns()
+  return <DialogFrame label="가격 일괄 조정" onClose={saving || running ? undefined : leave} className="w-[1200px]">
     <div className="flex h-[760px] max-h-[calc(100vh-32px)] flex-col">
-      <DialogTitle title="가격 일괄 조정" onClose={onClose} disabled={saving || running}>
+      <DialogTitle title="가격 일괄 조정" onClose={leave} disabled={saving || running}
+        tools={book && tab !== "new" && !!runs && !records.error && <Button variant="ghost" size="sm" disabled={records.reading || running} onClick={reload}>
+          <RefreshCw className={records.reading ? "motion-safe:animate-spin" : undefined} />기록 새로고침
+        </Button>}>
         <p className="text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
         {book && <ToggleGroup type="single" variant="line" aria-label="가격 조정" className="-mx-3 mt-2 w-auto" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
           <ToggleGroupItem value="new">새 조정</ToggleGroupItem>
@@ -276,7 +316,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
       </DialogTitle>
       {book && tab !== "new" ? <>
         <div className="flex min-h-0 flex-1 flex-col px-5 pb-4">
-          <PriceRuns key={tab} book={book} runs={shownRuns} failed={runsFailed} done={tab === "done"} onRuns={readRuns} onBusy={setRunning} />
+          {runs && records.error && <div className="mb-3"><ReloadWarning reload={reload} reading={records.reading}>
+            기록을 갱신하지 못해 이전 목록을 표시합니다. 다시 불러온 뒤 변경할 수 있습니다.
+          </ReloadWarning></div>}
+          <PriceRuns key={tab} book={book} runs={shownRuns} failed={records.error} reading={records.reading} done={tab === "done"} onRuns={readRuns} onBusy={lockRun} />
         </div>
       </> : <>
       <div className="flex min-h-0 flex-1 gap-4 px-5 max-md:flex-col">
@@ -292,14 +335,14 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
               </ToggleGroup>
               <label className="flex flex-1 items-center gap-2">
                 <span className="shrink-0 text-muted-foreground">할인율</span>
-                <Input inputMode="decimal" autoComplete="off" className="text-right tabular-nums" value={rateText} aria-invalid={!!rateText.trim() && rate == null}
+                <Input inputMode="decimal" aria-describedby={rateHint} autoComplete="off" className="text-right tabular-nums" value={rateText} aria-invalid={!!rateText.trim() && rate == null}
                   onChange={e => { setConfirmed(false); setRateText(e.target.value) }} />
                 <span>%</span>
               </label>
             </div>
             {rateText.trim() && rate == null
-              ? <FieldError>0보다 크고 100보다 작은 값을 소수 둘째 자리까지 입력하세요.</FieldError>
-              : <p className="text-label text-muted-foreground">{direction === "raise"
+              ? <FieldError id={rateHint}>0보다 크고 100보다 작은 값을 소수 둘째 자리까지 입력하세요.</FieldError>
+              : <p id={rateHint} className="text-label text-muted-foreground">{direction === "raise"
                 ? "쿠폰이 적용되면 지금 판매가가 되도록 올립니다."
                 : "지금 판매가에서 할인율만큼 내립니다."}</p>}
           </section>
@@ -397,21 +440,29 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {won(hidden)}개는 숨겼습니다.</p>}
         </div>
       </div>
-      <DialogFooter panels notice={warnings > 0 && <label className="flex items-center gap-2 text-danger-fg">
+      <DialogFooter panels notice={(blocked || warnings > 0) && <>
+        {blocked && (records.error
+          ? <ReloadWarning reading={records.reading} reload={reload}>
+              {runs ? "조정 중인 상품을 갱신하지 못해 이전 목록을 표시합니다." : "이미 조정 중인 상품을 확인하지 못했습니다."} 다시 불러온 뒤 저장할 수 있습니다.
+            </ReloadWarning>
+          : <Loading>이미 조정 중인 상품을 확인하는 중…</Loading>)}
+        {warnings > 0 && <label className="flex items-center gap-2 text-danger-fg">
           <Checkbox checked={confirmed} disabled={saving} onCheckedChange={v => setConfirmed(v === true)} />
           판매가가 50% 이상 바뀌는 쇼핑몰 상품 {won(warnings)}개를 확인했습니다.
-        </label>}>
+        </label>}
+      </>}>
           <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{saving
             ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : sent === items.length ? "저장된 가격을 확인하는 중…" : `저장하는 중 ${won(sent)} / ${won(items.length)}`
             : [targets.length > 0 && `상품 ${won(targetProducts)}개 · 쇼핑몰 상품 ${won(targets.length)}개를 골랐습니다.`,
                 live > 0 && `판매중·종료대기 ${won(live)}개는 저장하면 수정대기로 바뀔 수 있습니다.`].filter(Boolean).join(" ")}</p>
           {saving
             ? <Button variant="outline" disabled={stopping || sent === items.length} onClick={() => { stop.current?.abort(); setStopping(true) }}>멈추기</Button>
-            : <Button variant="outline" onClick={onClose}>취소</Button>}
+            : <Button variant="outline" onClick={leave}>취소</Button>}
           <Button loading={saving} disabled={!canSave} onClick={run}>쇼핑몰 상품 {won(items.length)}개 가격 저장</Button>
       </DialogFooter>
       </>}
     </div>
+    {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={onClose} />}
   </DialogFrame>
 }
 
