@@ -207,6 +207,8 @@ export async function buildStates({root,css,globalCss}) {
     ["안내","정보 저장 실패","unsaved"],
   ]})
   await buildGallery({root,css,globalCss,productForm:true,productTools:true,states:[
+    ["쇼핑몰 표시","쇼핑몰(계정) 칸","mall-list"],
+    ["쇼핑몰 표시","쇼핑몰(계정) 칸 · 플토 글자에 별칭이 있음","mall-nick"],
     ["마스터상품 저장","마스터상품만","master-only"],
     ["마스터상품 저장","수정한 항목을 쇼핑몰 상품에도","master-changed"],
     ["마스터상품 저장","상품명과 카테고리를 수정함","master-name"],
@@ -539,7 +541,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(imageDrawer) html=html.replace("문자 작성 · PLTO","상세설명 이미지 드로어 · PLTO").replace("문자 작성과 전송 결과","상세설명 이미지 드로어")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","상품 수정 창의 상세설명에서 이미지를 넣고, 순서를 바꾸고, 빼 볼 수 있습니다. 이미지와 상품은 모두 예시이고 고른 파일은 어디로도 보내지 않습니다. 편집기는 플토의 것이라 간단한 편집 영역으로 대신합니다.")
     .replace("문자 작성 상태","상세설명 이미지 드로어 상태").replace("min(348px","min(1080px").replace("max-width:320px;margin:12px auto","max-width:1440px;margin:0 auto")
-  else if(productTools) html=html.replace("문자 작성 · PLTO","상품 저장과 일괄 수정 · PLTO").replace("문자 작성과 전송 결과","마스터상품 저장, 일괄 수정, SKU상품 매칭")
+  else if(productTools) html=html.replace("문자 작성 · PLTO","상품 저장과 일괄 수정 · PLTO").replace("문자 작성과 전송 결과","쇼핑몰 표시, 마스터상품 저장, 일괄 수정, SKU상품 매칭")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","항목과 쇼핑몰을 골라 볼 수 있습니다. 상품과 쇼핑몰은 모두 예시이고, 일괄 수정과 SKU상품 매칭은 플토 양식을 줄여 만든 것이라 실제 항목은 더 많습니다. 저장은 어디로도 보내지 않습니다.")
     .replace("문자 작성 상태","상품 작업 창 상태").replace("min(348px","min(840px").replace("max-width:320px;margin:12px auto","max-width:1200px;margin:0 auto")
   else if(productAdd) html=html.replace("문자 작성 · PLTO","상품 등록 · PLTO").replace("문자 작성과 전송 결과","상품 등록과 추가 화면")

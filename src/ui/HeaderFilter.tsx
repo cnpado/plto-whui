@@ -159,22 +159,17 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
   )
 }
 
-/** 고를 값 글자: 「쇼핑몰 법인 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
+/** 고를 값 글자: 「법인 쇼핑몰 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
 export function optionText(o: FilterOption): string {
-  return [o.label, o.corp, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
+  return [o.corp, o.label, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
 }
 
 /** 고를 값 한 줄. 법인으로 묶어 보일 때는 법인 칩을 묶음 줄에만 둔다(showCorp=false). */
 function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOption; muted?: boolean; showCorp?: boolean }) {
   return (
     <span className="min-w-0 flex-1 truncate" title={optionText(o)}>
+      {showCorp && o.corp && <CorpChip corp={o.corp} className={cn("mr-2", muted && "opacity-50")} />}
       {o.label}
-      {showCorp && o.corp && (
-        <>
-          {" "}
-          <CorpChip corp={o.corp} className={cn("mr-1", muted && "opacity-50")} />
-        </>
-      )}
       {o.alias && <span className={muted ? undefined : "font-medium text-foreground"}> {o.alias}</span>}
       {o.sub && <span className={muted ? undefined : "text-muted-foreground"}> ({o.sub})</span>}
     </span>

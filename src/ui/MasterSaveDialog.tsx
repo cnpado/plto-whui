@@ -122,8 +122,8 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
                   const { corp, alias } = parseNick(s.nick)
                   return <label key={s.id} className="flex h-8 min-w-0 cursor-pointer items-center gap-2">
                     <Checkbox checked={picked.has(s.id)} onCheckedChange={() => setPicked((prev) => toggled(prev, s.id))} />
-                    <span className="shrink-0">{s.shop}{s.type && ` ${s.type}`}</span>
                     {corp && <CorpChip corp={corp} />}
+                    <span className="shrink-0">{s.shop}{s.type && ` ${s.type}`}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground" title={alias}>{alias}</span>
                     {s.fixedOption && items.has("opt") && <span className="shrink-0 text-label text-muted-foreground">옵션 제외</span>}
                   </label>

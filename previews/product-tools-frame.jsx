@@ -4,6 +4,8 @@ import {installProductTools} from "@/bridge/product-tools"
 import {masterChanges,masterShops} from "@/bridge/master-save"
 import {overlayCss} from "@/content/overlays"
 import {Button} from "@/components/ui/button"
+import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from "@/components/ui/table"
+import {CellContent} from "@/ui/Cell"
 import {MasterSaveDialog} from "@/ui/MasterSaveDialog"
 import {after,button,field,nativeBase,select,shadowParts} from "./product-form-kit"
 
@@ -25,6 +27,17 @@ function Master() {
     changes={masterChanges(edited[state]??(state==="unsure"?[]:edited.changed),state==="unsure")}
     load={async()=>state==="loading"?new Promise(()=>{}):state==="failed"?Promise.reject(Error("미리보기")):masterShops(state==="empty"?[]:results,r=>r.seller_nick)}
     finish={choice=>show(choice?`마스터상품과 쇼핑몰 상품 ${choice.shops.length}개를 저장했습니다.`:"마스터상품만 저장했습니다.")}/>
+}
+
+// ---- 쇼핑몰(계정) 칸: 실제 표의 칸 컴포넌트에 플토 칸 틀 두 가지(별칭이 글자에 있음, 없음)를 넣는다.
+function Malls() {
+  const inText=state==="nick"
+  const grid={isOrderList:true,cellTemplate:()=>inText?"<span>{{shop}} {{nick}}</span>":null,plainValue:row=>row.entity.shop_name,
+    interpolate:(text,row)=>text.replace("{{shop}}",row.entity.shop_name).replace("{{nick}}",row.entity.seller_nick)}
+  const names=["예시스토어-B","예시온","예시배송(로켓)","예시옥션","예시홈쇼핑 통합","예시몰"]
+  const rows=[...names.map((shop_name,i)=>({shop_name,seller_nick:["#KH 온라인스토어","#IP 메인"][i%2]})),{shop_name:"예시마켓",seller_nick:"#가상상사 메인"},{shop_name:"자사몰",seller_nick:"메인"}]
+  return <div className="mx-auto w-160 rounded-lg bg-background p-4 text-table"><Table><TableHeader><TableRow><TableHead>쇼핑몰(계정)</TableHead><TableHead>상품명</TableHead></TableRow></TableHeader>
+    <TableBody>{rows.map((entity,i)=><TableRow key={i}><TableCell><CellContent grid={grid} row={{entity}} col={{key:"shop_name"}} badgeImgOn/></TableCell><TableCell>예시 무선 마우스</TableCell></TableRow>)}</TableBody></Table></div>
 }
 
 // ---- 플토 창: 줄마다 쓰는 구조와 클래스를 따른 가상 양식. 표시와 배치는 실제 코드(bridge/product-tools.ts)가 한다.
@@ -91,7 +104,8 @@ function openNative(content,width) {
   if(state==="picked") for(const key of ["shop_sale_name_yn","sale_price_yn"]) modal.querySelector(`[ng-model="data.${key}"]`).click()
 }
 
-if(kind==="master") {
+if(kind==="mall") createRoot(shadowParts(document.querySelector("main")).container).render(<Malls/>)
+else if(kind==="master") {
   const {container}=shadowParts(document.querySelector("main"))
   createRoot(container).render(<Master/>)
   const press=()=>{

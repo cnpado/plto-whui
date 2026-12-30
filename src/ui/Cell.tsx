@@ -36,7 +36,7 @@ interface Ctx {
   col: string
   match?: RegExp
   badgeImgOn: boolean
-  /** 쇼핑몰 칸: 글자 속 「#법인」을 법인 칩으로 바꾼다. */
+  /** 쇼핑몰 칸: 법인 칩을 맨 앞에 따로 두므로 글자 속 「#법인」은 뺀다. */
   corp?: string
 }
 
@@ -102,7 +102,6 @@ function renderNodes(nodes: TNode[], ctx: Ctx, prefix: string): ReactNode[] {
       return (
         <Fragment key={key}>
           {t.slice(0, at)}
-          <CorpChip corp={ctx.corp!} className="mr-1" />
           {t.slice(at + tag.length).trimStart()}
         </Fragment>
       )
@@ -284,16 +283,16 @@ export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: Reg
     return <>{highlight(cleanText(grid.plainValue(row, col)).trim() || "-", match)}</>
   }
   if (col.key === "shop_name" || (col.key === "shop_cd" && grid.productQuery && row.entity.shop_cd !== "Z000")) {
-    // 쇼핑몰 칸: 계정 별칭이 「#법인 …」이면 법인 칩을 보인다. ERP 글자에 별칭이 들어 있으면 그 자리에서 바꾸고, 없으면 뒤에 칩과 별칭을 붙인다.
+    // 쇼핑몰 칸: 계정 별칭이 「#법인 …」이면 「[법인] 쇼핑몰 별칭」으로 보인다. ERP 글자에 별칭이 없으면 뒤에 붙인다.
     const { corp, alias } = parseNick(nickOf(row.entity))
     if (corp) {
       const nodes = tpl === null ? null : parseTemplate(tpl)
       const text = nodes ? grid.interpolate(textOf(nodes), row) : grid.plainValue(row, col)
-      if (nodes && text.includes(`#${corp}`)) return <>{renderNodes(nodes, { grid, row, col: col.key, match, badgeImgOn, corp }, "")}</>
+      if (nodes && text.includes(`#${corp}`)) return <><CorpChip corp={corp} className="mr-2" />{renderNodes(nodes, { grid, row, col: col.key, match, badgeImgOn, corp }, "")}</>
       return (
         <>
-          {nodes ? renderNodes(nodes, { grid, row, col: col.key, match, badgeImgOn }, "") : highlight(cleanText(text), match)} <CorpChip corp={corp} className="mr-1" />
-          {alias}
+          <CorpChip corp={corp} className="mr-2" />
+          {nodes ? renderNodes(nodes, { grid, row, col: col.key, match, badgeImgOn }, "") : highlight(cleanText(text), match)} {alias}
         </>
       )
     }

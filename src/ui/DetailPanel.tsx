@@ -650,20 +650,15 @@ export function DetailPanel({
   )
 }
 
-/** 쇼핑몰(계정): 「쇼핑몰 [법인] 별칭 (ID)」 — 별칭과 법인은 계정 별칭(#법인 …)에서 읽는다. */
+/** 쇼핑몰(계정): 「[법인] 쇼핑몰 별칭 (ID)」 — 별칭과 법인은 계정 별칭(#법인 …)에서 읽는다. */
 export function ShopAccount({ e }: { e: Record<string, unknown> }) {
   const { corp, alias } = parseNick(nickOf(e))
   const name = e.shop_name == null ? "" : String(e.shop_name)
   const id = e.shop_id == null ? "" : String(e.shop_id)
   return (
     <>
+      {corp && <CorpChip corp={corp} className="mr-2" />}
       {name}
-      {corp && (
-        <>
-          {" "}
-          <CorpChip corp={corp} className="mr-1" />
-        </>
-      )}
       {alias && <span className="font-medium"> {alias}</span>}
       {id && <span className="text-muted-foreground"> ({id})</span>}
     </>
