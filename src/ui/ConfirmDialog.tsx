@@ -17,6 +17,8 @@ export function ConfirmDialog({ title, body, action, cancel = "취소", alternat
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
+  // 실행 방식이 둘이거나 되돌릴 수 없으면 우선 입력을 지키는 쪽에서 시작한다.
+  const focusCancel = alternative || destructive
   useLayoutEffect(() => {
     const node = dialog.current!
     node.showModal()
@@ -38,9 +40,9 @@ export function ConfirmDialog({ title, body, action, cancel = "취소", alternat
     {error && <Alert variant="destructive" className="mt-4"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="mt-5 flex flex-wrap justify-end gap-2">
       <Button type="button" variant={alternative ? "ghost" : "outline"} className={alternative ? "mr-auto" : undefined}
-        {...(alternative ? confirmFocus : {})} disabled={busy} onClick={() => onAnswer(false)}>{cancel}</Button>
+        {...(focusCancel ? confirmFocus : {})} disabled={busy} onClick={() => onAnswer(false)}>{cancel}</Button>
       {alternative && <Button type="button" variant="outline" disabled={busy} onClick={alternative.run}>{alternative.label}</Button>}
-      <Button type="button" {...(alternative ? {} : confirmFocus)} variant={destructive ? "destructive" : "default"} loading={busy} onClick={() => onAnswer(true)}>{action}</Button>
+      <Button type="button" {...(focusCancel ? {} : confirmFocus)} variant={destructive ? "destructive" : "default"} loading={busy} onClick={() => onAnswer(true)}>{action}</Button>
     </div>
   </dialog>
 }

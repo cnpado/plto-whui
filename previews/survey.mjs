@@ -128,4 +128,8 @@ export const survey=[
     found:["기록이 없을 때 갱신에 실패해도 조정 중인 상품이 없다고 표시했습니다. 다른 조정에 포함됐는지 모르는 상태로 저장 버튼이 켜졌습니다.","가격을 적은 뒤 창을 닫으면 선택과 할인율이 바로 사라졌습니다."],
     changed:["첫 조회 실패와 마지막 조회의 0건을 구분합니다. 가격과 진행 상태를 확인할 때까지 변경을 막고 다시 조회할 수 있습니다.","검색창에만 입력하면 바로 닫힙니다. 조정 조건이나 상품 선택이 바뀌었다면 닫기 전에 묻습니다."],
     views:[["최초 실패","price-adjust.html","runsfailed"],["0건","price-adjust.html","noruns"],["0건 후 실패","price-adjust.html","runsstaleempty"],["이전 기록","price-adjust.html","runsstale"],["저장 전 확인 실패","price-adjust.html","heldfailed"],["닫기","price-adjust.html","leave"]]},
+  {title:"입력을 버리기 전 첫 초점",when:"수정하던 내용을 저장하지 않고 닫거나 여러 값을 되돌릴 때",status:"개선",at:"12-30 16:25",check:"미리보기에서 ‘계속 수정’에 초점이 오는지, Enter를 한 번 눌러도 수정한 내용이 지워지지 않는지 확인하세요.",
+    found:["창을 닫으려다 Enter를 한 번 더 누르면 수정한 값이 바로 지워졌습니다."],
+    changed:["삭제와 폐기를 확인하는 창은 취소 또는 계속 수정에서 시작합니다. 다른 일반 확인 창의 첫 초점은 그대로 유지합니다."],
+    views:[["닫기","confirmations.html","leave"],["되돌리기","confirmations.html","ask-revert"],["상담 지우기","confirmations.html","ask-phone"]]},
 ]
