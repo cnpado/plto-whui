@@ -28,7 +28,7 @@
 
 ## 승인된 직접 button 사용
 
-9곳의 사용처가 아래 7개 컴포넌트를 공유한다. RailButton은 두 사용처에서 같은 구현을 쓰고 FilterChip은 동작이 두 개라 실제 JSX button 태그는 총 8개다.
+2026-12-30에 패널 탭도 `ToggleGroup`의 밑줄 탭으로 옮겼다. 지금은 아래 6개 컴포넌트만 직접 버튼을 그린다. FilterChip은 동작이 두 개라 JSX button 태그는 총 7개다.
 
 | 파일 | 컴포넌트 | 허용 수 | 사유 |
 |---|---|---:|---|
@@ -37,7 +37,6 @@
 | src/ui/DataTable.tsx | SortableHeader | 1 | 열 이동 키와 정렬 방향, 숫자 열 정렬 및 말줄임 |
 | src/components/ui/radio-item.tsx | RadioItem | 1 | 라디오의 단일 선택 역할과 선택 표시. 방향키와 Tab은 RadioGroup이 맡음 |
 | src/ui/HeaderFilter.tsx | FilterChip | 2 | 한 칩 안에서 조건 변경과 해제를 독립적으로 조작 |
-| src/ui/PanelHeader.tsx | PanelTabs | 1 | 주문·문의 패널과 메모 시트의 밑줄 탭, 공통 포커스 |
 | src/components/ui/field-trigger.tsx | FieldTrigger | 1 | 기간 선택에 입력 필드의 배경과 포커스 규칙 적용 |
 
 ## 검사 방법

@@ -27,7 +27,7 @@ const rules = [
   { re: new RegExp(nativeDialog, "g"), why: "브라우저 기본 창 대신 lib/ask의 ask·notify(docs/design-tokens.md 「한 번 더 묻기」)" },
   { re: /focus-visible:ring-ring-soft\b/g, only: /[\\/]input\.tsx$/, why: "옅은 링만으로는 포커스가 보이지 않는다. focus-visible:ring-2 focus-visible:ring-ring(docs/design-tokens.md 「대비」)" },
   { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
-  { re: /(?<![-\w])border-b-2(?![-\w])/g, only: /(?:toggle-group|PanelHeader|branch-line)\.tsx$/, why: "밑줄 탭을 직접 만들지 않고 ToggleGroup variant=\"line\"이나 PanelTabs(docs/design-tokens.md 「탭과 고르기」)" },
+  { re: /(?<![-\w])border-b-2(?![-\w])/g, only: /(?:toggle-group|branch-line)\.tsx$/, why: "밑줄 탭을 직접 만들지 않고 ToggleGroup variant=\"line\"이나 PanelTabs(docs/design-tokens.md 「탭과 고르기」)" },
   // 안내와 창은 공용 컴포넌트로만 그린다(docs/design-tokens.md 「상태를 알리는 자리」, 「창」). only는 검사하지 않을 파일이다.
   { re: /(?<!<Alert\b[^>]*)\brole="alert"/g, only: /[\\/]components[\\/]/, why: "직접 만들지 않고 LoadFailed(불러오지 못함), Alert(저장 실패와 경고), FieldError(입력칸 오류)" },
   { re: /\btext-destructive\b(?!-)/g, only: /[\\/]components[\\/]/, why: "글자는 text-danger-fg. 문장이면 LoadFailed·Alert·FieldError" },
@@ -51,7 +51,6 @@ const nativeButtons = new Map([
   ["src/components/ui/radio-item.tsx#RadioItem", 1],
   ["src/ui/HeaderFilter.tsx#FilterChip", 2],
   ["src/ui/DataTable.tsx#SortableHeader", 1],
-  ["src/ui/PanelHeader.tsx#PanelTabs", 1],
   ["src/ui/shell/Rail.tsx#RailButton", 1],
   ["src/ui/shell/WorkTabs.tsx#WorkTab", 1],
 ])

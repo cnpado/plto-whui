@@ -153,9 +153,12 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   useDeployment(session,!!feed?.deployment)
   useAdminSession(feed?.admin || feed?.assignRoles ? session : undefined)
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
-  const [query, search] = useState("")
   const [tab, setTab] = useState<MemoTab>("일반")
-  const [expanded,setExpanded] = useState(false)
+  const [queries, setQueries] = useState<Partial<Record<MemoTab, string>>>({})
+  const [linkQuery, searchLink] = useState("")
+  const query = screen === "link" ? linkQuery : queries[tab] ?? ""
+  const [expandedTabs, setExpandedTabs] = useState<Partial<Record<MemoTab, boolean>>>({})
+  const expanded = !!expandedTabs[tab]
   const [id, select] = useState("")
   const [chosen, choose] = useState<Order>()
   const [form, edit] = useState<Settings>(blank)
@@ -197,7 +200,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       setMemoLauncher({open:true})
       if (busy || text || screen === "settings" || screen === "link" || screen === "new") return
       setTab(mentionTab)
-      search("")
+      setQueries({})
+      setExpandedTabs({})
       view("list")
       select("")
       selectLog(undefined)
@@ -213,7 +217,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   // 미확인 멘션이 있으면 해당 탭, 그 외에는 일반 탭을 먼저 연다.
   const wasOpen = useRef(open)
   useEffect(() => {
-    if (open && !wasOpen.current && screen === "list") { setTab(mentionTab); setExpanded(false); search("") }
+    if (open && !wasOpen.current && screen === "list") { setTab(mentionTab); setExpandedTabs({}); setQueries({}) }
     wasOpen.current = open
   }, [open,screen,mentionTab])
   const target = note?.link ?? note?.pending
@@ -422,7 +426,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     error("")
     choose(undefined)
     selectLog(undefined)
-    if (next !== "detail" && screen !== "detail") search("")
+    if (next === "link" || screen === "link") searchLink("")
     if (next === "new") { edit(blank); setKind(""); setPersonal(false) }
     if (n) {
       select(n.id)
@@ -530,7 +534,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       {screen === "list" && <div className="flex h-9 shrink-0 overflow-x-auto px-4">
         <PanelTabs<MemoTab> title="메모" value={tab}
           tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
-          onChange={next=>{setTab(next);setExpanded(false);search("")}}/>
+          onChange={setTab}/>
       </div>}
       {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 고정 메모 ${tabPins.length}건`}
         className="mx-2 mt-2 max-h-[min(144px,24vh)] shrink-0 overflow-y-auto overscroll-contain rounded-lg bg-danger-bg p-1">
@@ -560,17 +564,17 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!feed && !offline && <ConnectionStatus/>}
           {!feed && offline && <LoadFailed className="py-3" reload={()=>{warn("");refresh(v=>v+1)}}>{offline}</LoadFailed>}
           {logError && <Alert variant="warning"><AlertDescription>메모관리 기록을 갱신하지 못했습니다. 위의 새로고침을 누르세요.</AlertDescription></Alert>}
-          <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
+          <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => setQueries({...queries,[tab]:e.target.value})}/>
           <div className="space-y-3 empty:hidden">
             {[activeEntries,closed].map((group,index)=>group.length>0 && <div key={index} className="space-y-1">
               {index===1 && <Button variant="ghost" className="w-full justify-start text-table text-muted-foreground tabular-nums aria-expanded:bg-transparent aria-expanded:hover:bg-accent"
-                aria-expanded={expanded || !!query.trim()} disabled={!!query.trim()} onClick={()=>setExpanded(!expanded)}>
+                aria-expanded={expanded || !!query.trim()} disabled={!!query.trim()} onClick={()=>setExpandedTabs(prev=>({...prev,[tab]:!expanded}))}>
                 완료됨 {closed.length}<span className="ml-auto">{expanded || query.trim() ? <ChevronUp/> : <ChevronDown/>}</span>
               </Button>}
               {(index===0 || expanded || !!query.trim()) && group.map(entry => {
               const {id:entryId,note:n,log,time} = entry
               if(tab==="전화상담" && n && consultationReceipt(n)) return <ConsultationReceipt key={entryId} note={n}
-                open={()=>{setTab("주문");search("");openEntry(entry)}}/>
+                open={()=>{setTab("주문");openEntry(entry)}}/>
               const level = levelOf(entry)
               const request = n && feed && matches(n,feed.me)
               const kind = memoTab(entry)
@@ -758,7 +762,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </div>
         </> : note && <>
           <p className="text-muted-foreground">{title(note)} · <PhoneLink value={note.phone}/></p>
-          {!chosen && <Input placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={query} onChange={e => search(e.target.value)}/>}
+          {!chosen && <Input placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={linkQuery} onChange={e => searchLink(e.target.value)}/>}
           {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결하세요.</p>}
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)

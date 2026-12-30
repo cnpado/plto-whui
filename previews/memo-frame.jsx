@@ -63,6 +63,12 @@ async function input(selector,value) {
 async function open() {
   if(["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
+  if(mode==="tab-search") {
+    await input('input[aria-label="메모 검색"]',"출고")
+    await click("상품")
+    await click("일반")
+    return
+  }
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")
   if(["history","consult","no-order"].includes(mode)) {

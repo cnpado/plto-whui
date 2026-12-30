@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
 import { PanelRightClose } from "@/components/icons"
 import { Button } from "@/components/ui/button"
-import { tabFocus } from "@/components/ui/toggle-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { nextTab } from "@/lib/radio-keys"
 import { cn } from "@/lib/utils"
 
 type TabProps<T extends string> = {
@@ -12,16 +13,30 @@ type TabProps<T extends string> = {
 }
 
 export function PanelTabs<T extends string>({ title, tabs, value, onChange }: TabProps<T>) {
+  const current = tabs.find(t => t.id === value)?.id ?? tabs[0]?.id
   return (
-    <div role="group" aria-label={title + " 보기 선택"} className="flex h-full min-w-0 flex-1">
+    <ToggleGroup type="single" variant="line" role="tablist" aria-label={title + " 보기 선택"}
+      value={current} rovingFocus={false} className="h-full min-w-0 flex-1"
+      onValueChange={next => { if (next) onChange(next as T) }}
+      onKeyDown={event => {
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+        const index = buttons.indexOf(event.target as HTMLButtonElement)
+        const to = nextTab(event.key, index, buttons.length)
+        if (to === null) return
+        event.preventDefault()
+        event.stopPropagation()
+        buttons[to].focus()
+        if (current !== tabs[to].id) onChange(tabs[to].id)
+      }}>
       {tabs.map(({ id, label, indicator }) => (
-        <button key={id} type="button" aria-label={label} aria-pressed={value === id} onClick={() => onChange(id)}
-          className={cn(tabFocus, "flex flex-1 whitespace-nowrap cursor-pointer items-center justify-center gap-2 border-b-2 border-transparent hover:text-foreground aria-pressed:border-foreground",
-            value === id ? "panel-heading text-foreground" : "text-body font-medium text-muted-foreground")}>
+        <ToggleGroupItem key={id} value={id} role="tab" aria-checked={undefined} aria-selected={current === id}
+          tabIndex={current === id ? 0 : -1} aria-label={label}
+          className={cn("min-w-max flex-1 px-1", current === id ? "panel-heading text-foreground" : "font-medium text-muted-foreground")}>
           {label}{indicator}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }
 

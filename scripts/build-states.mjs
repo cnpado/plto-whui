@@ -254,6 +254,7 @@ export async function buildStates({root,css,globalCss}) {
   ]})
   await buildGallery({root,css,globalCss,productForm:true,imageDrawer:true,states:[
     ["본문","처음 상태 · 이미지 순서","body"],
+    ["넣기","본문에서 돌아온 뒤 이미지 검색어 복원","search-return"],
     ["본문","순서를 바꿈 · 되돌리기","moved"],
     ["본문","한 장을 뺌 · 되돌리기","removed"],
     ["본문","다른 이미지로 바꾸는 중","swap"],

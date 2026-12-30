@@ -7,7 +7,7 @@
  *   그다음 주문 한 번 값(주문자·수령자·주소·금액·택배). 주문금액은 ERP와 같은 권한 조건으로만 보인다. 상태 배지는 표 셀 렌더러로 그린다.
  * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
 import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
@@ -204,13 +204,24 @@ export function Memos({ log, setLog, grid, row, code = "uniq", close }: MemoProp
       return next
     })
   }
-  const props = { grid, row, code, close, log, setLog }
-  return <>
+  // 로그는 읽을 때만 새로 그린다. 탭 자체를 조작했다면 교체된 머리말로 초점도 이어 준다.
+  const area = useRef<HTMLDivElement>(null)
+  const switching = useRef(false)
+  useLayoutEffect(() => {
+    if (!switching.current) return
+    switching.current = false
+    area.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]:not(.hidden *)')?.focus()
+  }, [log])
+  const props = { grid, row, code, close, log, setLog: setLog && ((next: boolean) => {
+    switching.current = next !== log
+    setLog(next)
+  }) }
+  return <div ref={area} className="contents">
     <div className={log ? "hidden" : "h-full"}>
       <RowMemos key={id} {...props} entry={drafts.get(id)} update={update} />
     </div>
     {log && <RowLogs key={id + ":" + row.entity.sol_no} {...props}/>}
-  </>
+  </div>
 }
 
 function ActivityTabs({ log, setLog, label, count }: Pick<MemoProps, "log" | "setLog"> & { label: string; count?: number }) {

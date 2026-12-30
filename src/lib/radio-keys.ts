@@ -7,3 +7,9 @@ export function nextRadio(key: string, from: number, count: number): number | nu
   if (key === "End") return count - 1
   return null
 }
+
+/** 가로 탭에서 위·아래 방향키는 목록 스크롤에 맡긴다. */
+export function nextTab(key: string, from: number, count: number) {
+  if (from < 0 || from >= count || key === "ArrowDown" || key === "ArrowUp") return null
+  return nextRadio(key, from, count)
+}

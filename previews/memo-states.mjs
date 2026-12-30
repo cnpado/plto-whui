@@ -2,6 +2,7 @@ export const memoStates=[
   ["표","주문 표 · 메모 아이콘과 상태 점","table"],
   ["표","선택한 현재 행의 메모 아이콘","table-current"],
   ["목록","일반 · 진행 중 및 확인 요청","general"],
+  ["목록","탭 이동 뒤 검색어 복원","tab-search"],
   ["목록","확인할 공지와 진행 중","notices"],
   ["목록","공지를 확인한 뒤","notices-read"],
   ["목록","전화상담 · 접수 전후","calls"],

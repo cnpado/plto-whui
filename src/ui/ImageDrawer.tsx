@@ -38,6 +38,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
   const library = useSyncExternalStore(source.subscribe, source.view)
   const { mode, images, undo } = useSyncExternalStore(body.subscribe, body.view)
   const [tab, setTab] = useState<Tab>("body")
+  const [query, setQuery] = useState("")
   /** 바꿀 본문 이미지. 있으면 다음에 누른 이미지가 이 자리에 들어간다. */
   const [swap, setSwap] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null)
@@ -67,7 +68,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
           tabs={[{ id: "body", label: mode === "source" ? name : `${name} ${images.length}` }, { id: "insert", label: "넣기" }]} />
       </div>
       {tab === "insert"
-        ? <Insert name={name} source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
+        ? <Insert query={query} setQuery={setQuery} name={name} source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
             swap={target && <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
               <img src={target.url} alt="" className="size-10 shrink-0 rounded-sm object-cover object-top" />
               <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block text-label text-muted-foreground">바꿀 이미지를 누르세요.</span></p>
@@ -105,7 +106,9 @@ function Upload({ upload, disabled }: { upload: ImageUpload; disabled: boolean }
   </>
 }
 
-function Insert({ name, source, context, used, body, locked, swap, onInsert, onLibrary }: {
+function Insert({ name, query, setQuery, source, context, used, body, locked, swap, onInsert, onLibrary }: {
+  query: string
+  setQuery: (query: string) => void
   name: string
   source: LibrarySource
   context: LibraryContext
@@ -118,7 +121,6 @@ function Insert({ name, source, context, used, body, locked, swap, onInsert, onL
   onLibrary: () => void
 }) {
   const view = useSyncExternalStore(source.subscribe, source.view)
-  const [query, setQuery] = useState("")
   const lists = useMemo(() => drawerImages(view.images, view.fresh, context), [view, context])
   const found = useMemo(() => query.trim() ? visibleImages(view.images, "all", query, context) : null, [view, query, context])
   const sets = useMemo(() => {

@@ -100,7 +100,7 @@ void (async()=>{
   await wait(500)
   await press("상세설명",modal.querySelector("[data-whui-product-nav]").shadowRoot)
   await wait(100)
-  const pick=["open","search","uploading","uploaded","loading","error","empty","nomatch","disconnected","readonly","old-server"]
+  const pick=["open","search","search-return","uploading","uploaded","loading","error","empty","nomatch","disconnected","readonly","old-server"]
   if(pick.includes(scenario)) await press("넣기")
   const steps={inserted:["넣기","원산지 대한민국"],set:["넣기","기본 배송·교환 안내"],body:["본문"],blank:["본문"],source:["본문"],library:["전체 보기"],
     "t-chosen":["본문"],"t-old-server":["본문"],"t-none":["본문"],"t-master":["본문"],"t-master-all":["본문"],"t-master-some":["본문"],"t-master-mixed":["본문"],"t-master-noshop":["본문"],"t-master-dialog":["본문",FIELD],"t-readonly":["본문"],"t-deleted":["본문"],
@@ -127,7 +127,8 @@ void (async()=>{
   if(scenario==="t-new") await inDialog("새 템플릿")
   if(scenario==="t-problem") await inDialog("새 템플릿","저장하고 적용")
   if(scenario==="t-preview") await inDialog("본문과 이어서 보기")
-  if(scenario==="search") type("예시브랜드 인증")
+  if(scenario==="search"||scenario==="search-return") type("예시브랜드 인증")
+  if(scenario==="search-return"){await wait(80);await press("본문");await wait(80);await press("넣기")}
   if(scenario==="uploading") void upload.add(["새 상세_01.jpg","새 상세_02.jpg","새 상세_03.jpg"].map(file))
   if(scenario==="uploaded") void upload.add(["새 상세_01.jpg","너무 큰 이미지.jpg"].map(file))
 })()
