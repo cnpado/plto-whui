@@ -1,6 +1,7 @@
 import {useContext,useSyncExternalStore} from "react"
 import {createRoot} from "react-dom/client"
 import {mode,search,source} from "./dispatch-fixture"
+import {LoadFailed} from "@/components/ui/load-failed"
 import {Checkbox} from "@/components/ui/checkbox"
 import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from "@/components/ui/table"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
@@ -29,6 +30,7 @@ function Orders({grid}) {
       <span className="ml-auto flex flex-wrap items-center gap-2">{actions}</span>
     </div>
     {grid.loading?<p className="py-12 text-center text-muted-foreground">주문을 불러오는 중입니다.</p>
+      :grid.failure?<LoadFailed className="py-12" reload={grid.failure.reload}>{grid.failure.message}</LoadFailed>
       :!grid.rows.length?<p className="py-12 text-center text-muted-foreground">조건에 맞는 주문이 없습니다.</p>
       :<Table className="text-table">
         <TableHeader><TableRow><TableHead className="w-8"/><TableHead>출고 탭</TableHead><TableHead>주문상태</TableHead><TableHead>법인</TableHead><TableHead>상품명</TableHead></TableRow></TableHeader>

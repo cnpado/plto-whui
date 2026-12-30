@@ -35,6 +35,7 @@ export function Dispatch({ account, source, search, children }: {
   },[])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [round, setRound] = useState(0)
   const version = useSyncExternalStore(source.subscribe, source.getVersion)
   const busy = useMemo(() => source.snapshot().loading, [source,version])
   const result = source.resultData
@@ -55,7 +56,7 @@ export function Dispatch({ account, source, search, children }: {
     setError("")
     if (busy) return
     if (!query) {
-      setError("주문 검색 조건을 확인하지 못했습니다. 다시 검색하세요.")
+      setError("주문 검색 조건을 확인하지 못했습니다. 위에서 다시 검색해 주세요.")
       setLoading(false)
       return
     }
@@ -65,7 +66,7 @@ export function Dispatch({ account, source, search, children }: {
       if (!ctrl.signal.aborted) setError(e.message || "주문을 조회할 수 없습니다.")
     }).finally(() => { if (!ctrl.signal.aborted) setLoading(false) }), 150)
     return () => { clearTimeout(timer); ctrl.abort() }
-  }, [query, result, busy, account])
+  }, [query, result, busy, account, round])
   // 묶음의 상품이 서로 다른 상태여도 분류가 갈리지 않게 전체에서 나눈 뒤 상태로 거른다.
   const classified = useMemo(() => classify(all, templates).items, [all, templates])
   const items = useMemo(() => status ? classified.filter(i => i.row.entity.ord_status === status) : classified, [classified, status])
@@ -84,8 +85,9 @@ export function Dispatch({ account, source, search, children }: {
     return new DispatchGrid(source, subset.map(({row,matches,mixed}) => ({
       dispatch_mixed:mixed, dispatch_overlap:matches.length > 1,
       ...row.entity, dispatch_templates: matches.map(m => m.name).join(" · ") || (templates.length ? "미분류" : "—"),
-    })), loading || busy,selection,{account,publish:(fresh,ids)=>{setRows(fresh);setSelection(ids)}})
-  }, [items, tab, source, loading, busy, templates,selection,account])
+    })), loading || busy,selection,{account,publish:(fresh,ids)=>{setRows(fresh);setSelection(ids)}},
+      error ? {message:error,reload:query ? ()=>setRound(n=>n+1) : undefined} : undefined)
+  }, [items, tab, source, loading, busy, templates,selection,account,error,query])
   useEffect(() => {
     grid.attach()
     return () => grid.detach()
@@ -94,7 +96,7 @@ export function Dispatch({ account, source, search, children }: {
   const current = templates.find(t => t.id === tab)
   const pending = loading || !!error
   return <>
-    <PageHeader search={search} title={dispatchTitle + " β"} total={grid.snapshot().totalItems}
+    <PageHeader search={search} title={dispatchTitle + " β"} total={error ? null : grid.snapshot().totalItems}
       statuses={["",...stages].map(value=>({
         label:value || "전체", active:status === value,
         tone:orderStatus(value)?.tone, hint:orderStatus(value)?.meaning,
@@ -106,7 +108,6 @@ export function Dispatch({ account, source, search, children }: {
       {children(grid, <div className="shrink-0">
         <DispatchTabs tabs={tabs} value={tab} pending={pending} select={open} add={()=>setEdit({})}
           edit={current && (()=>setEdit({template:current}))} remove={current && (()=>setEdit({template:current,removing:true}))}/>
-        {error && <p role="alert" className="px-3 py-2 text-warning-fg">{error}</p>}
         {warning && <p role="alert" className="px-3 py-2 text-warning-fg">{warning}</p>}
         {!!(overlap || mixed) && <div role="status" className="mt-2 flex flex-wrap items-center gap-3 rounded-md bg-warning-bg px-3 py-2 text-table text-warning-fg">
           <TriangleAlert className="size-4"/>

@@ -257,6 +257,8 @@ export class ErpGrid {
    * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 공동 메모 자동 접수가 신규주문 화면인지 가릴 때 쓴다.
    */
   isOrderList = false
+  /** 표에 보일 목록을 불러오지 못했을 때의 안내. 있으면 빈 목록 대신 보인다. */
+  failure?: { message: string; reload?: () => void }
   get serviceKind() {
     const state = this.wrapper.closest("[ui-view]")?.getAttribute("ui-view")
     return state === "main.work" ? "work" : state === "main.order_customer_inquiry_list" ? "inquiry" : null

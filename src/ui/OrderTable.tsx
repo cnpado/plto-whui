@@ -32,6 +32,7 @@ import { CellContent, highlight } from "./Cell"
 import { RelatedPopover } from "./RelatedPopover"
 import { relatedNumber } from "@/bridge/related"
 import { EmptyState } from "./EmptyState"
+import { LoadFailed } from "@/components/ui/load-failed"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
@@ -1750,8 +1751,8 @@ export function OrderTable({
             </div>
           ) : (
             <div className="absolute inset-x-0 top-24 flex justify-center text-center">
-              <EmptyState search={search} loading={false}
-                subject={grid.serviceKind === "work" ? "작업이" : grid.serviceKind === "inquiry" ? "문의가" : product ? "상품이" : grid.isOrderList ? "주문이" : "항목이"} />
+              {grid.failure ? <LoadFailed reload={grid.failure.reload}>{grid.failure.message}</LoadFailed> : <EmptyState search={search} loading={false}
+                subject={grid.serviceKind === "work" ? "작업이" : grid.serviceKind === "inquiry" ? "문의가" : product ? "상품이" : grid.isOrderList ? "주문이" : "항목이"} />}
             </div>
           ))}
       </div>

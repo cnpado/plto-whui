@@ -16,7 +16,8 @@ export class DispatchGrid extends ErpGrid {
   private verified?: Awaited<ReturnType<typeof dispatchOrders>>
   private lifetime = new AbortController()
   constructor(source: ErpGrid, rows: ErpRow["entity"][], private loading: boolean, selected:string[] = [],
-    private edits?: { account:string; publish:(rows:Awaited<ReturnType<typeof dispatchOrders>>, selected:string[])=>void }) {
+    private edits?: { account:string; publish:(rows:Awaited<ReturnType<typeof dispatchOrders>>, selected:string[])=>void },
+    failure?: ErpGrid["failure"]) {
     super(...DispatchGrid.bindings(source))
     const scope = DispatchGrid.bindings(source)[2].appScope
     const columns = scope[source.wrapper.getAttribute?.("parent") || "domestic"]?.options?.columns ?? []
@@ -25,6 +26,7 @@ export class DispatchGrid extends ErpGrid {
         this.templates.set(c.key, c.template.bind(c))
     }
     this.isOrderList = true
+    this.failure = failure
     this.size = source.snapshot().pageSize || 100
     const ids = new Set(selected)
     this.records = rows.map(entity => ({ uid:String(entity.uniq), entity, isSelected:ids.has(String(entity.uniq)) }))

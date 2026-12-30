@@ -199,7 +199,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
                         <dt className="text-label text-muted-foreground">{EDIT_FIELDS[f.key].label}</dt>
                         <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
                           보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 플토 값{" "}
-                          <b className="font-medium text-destructive">{f.actual || "(비어 있음)"}</b>
+                          <b className="font-medium text-danger-fg">{f.actual || "(비어 있음)"}</b>
                         </dd>
                       </div>
                     ))}
@@ -264,7 +264,7 @@ function SaveDialog({
                     <Undo2 /> 이 주문 되돌리기
                   </Button>
                 </div>
-                {blocked && <p className="text-label text-destructive">{blocked.message}</p>}
+                {blocked && <p className="text-label text-danger-fg">{blocked.message}</p>}
                 <dl>
                   {(Object.entries(d.changes) as [EditKey, string][]).map(([k, v]) => {
                     const err = errs.find((e) => e.key === k)

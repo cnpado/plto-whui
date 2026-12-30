@@ -37,13 +37,13 @@ export async function dispatchOrders(_account,_query,signal) {
   if(mode==="loading") return new Promise(()=>{})
   await new Promise(done=>setTimeout(done,100))
   signal.throwIfAborted()
-  if(mode==="failed") throw Error("주문을 조회할 수 없습니다. 다시 검색하세요.")
+  if(mode==="failed") throw Error("주문을 조회할 수 없습니다.")
   return mode==="zero"?[]:orders
 }
 export class DispatchGrid {
   listeners=new Set(); version=0
-  constructor(_source,rows,loading,selected=[]) {
-    this.rows=rows; this.loading=loading; this.selected=new Set(selected)
+  constructor(_source,rows,loading,selected=[],_edits,failure) {
+    this.failure=failure; this.rows=rows; this.loading=loading; this.selected=new Set(selected)
   }
   subscribe=fn=>{this.listeners.add(fn);return()=>this.listeners.delete(fn)}
   getVersion=()=>this.version

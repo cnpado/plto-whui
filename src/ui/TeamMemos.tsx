@@ -606,7 +606,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </div>)}
           </div>
           {reading && <p role="status" className="text-muted-foreground">메모를 불러오는 중…</p>}
-          {!reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
+          {feed && !reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
         </> : selectedLog && !note ? (() => {
           const thread = memoThread(logs, selectedLog)
           const pinnedIn = (l:LogMemo) => l.status !== "완료" && !!markOf(memoFlags, logRef(l))

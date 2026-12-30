@@ -5,8 +5,9 @@
  * 템플릿은 여러 상품이 함께 쓰므로 저장하기 전에 함께 바뀌는 상품 수를 확인한다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ChevronRight, Loader2, Plus, RefreshCw, Undo2, X } from "@/components/icons"
+import { ChevronRight, Loader2, Plus, RefreshCw, TriangleAlert, Undo2, X } from "@/components/icons"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
@@ -77,7 +78,7 @@ export function TemplateField({ source, locked, onOpen }: { source: TemplateSour
   </section>
 }
 
-type Ask = { text: string; action: string; run: () => void }
+type Ask = { title: string; text: string; action: string; run: () => void }
 
 /** 템플릿을 고르고, 머리말과 꼬리말에 이미지를 넣고 빼며 고치는 창. */
 export function TemplateDialog({ source, mount, send, library, context, body, onLibrary, onClose }: {
@@ -114,7 +115,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
   const discard = (run: () => void) => {
     if (busy) return
     if (!edited) return run()
-    setAsk({ text: "저장하지 않은 내용이 있습니다. 버리고 넘어갈까요?", action: "버리기", run })
+    setAsk({ title: "저장하지 않은 내용이 있습니다", text: "버리고 넘어가면 고친 내용이 사라집니다.", action: "버리기", run })
   }
   const pick = (next: number | "new" | null) => {
     if (next === picked && next !== "new") return
@@ -139,8 +140,8 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     const replaced = linked!.filter((p) => p.template !== null && p.template !== picked).length
     setError("")
     setAsk(picked === null
-      ? { text: `쇼핑몰 상품 ${changing}개에서 템플릿을 바로 뺍니다. ${AFTER}`, action: `${changing}개에서 빼기`, run: () => void finish(null) }
-      : { text: `쇼핑몰 상품 ${changing}개에 바로 적용합니다. ${replaced ? `그중 ${replaced}개는 쓰던 템플릿이 바뀝니다. ` : ""}${AFTER}`, action: `${changing}개에 적용`, run: () => void finish(picked as number) })
+      ? { title: `쇼핑몰 상품 ${changing}개에서 템플릿을 바로 뺍니다`, text: AFTER, action: `${changing}개에서 빼기`, run: () => void finish(null) }
+      : { title: `쇼핑몰 상품 ${changing}개에 바로 적용합니다`, text: `${replaced ? `그중 ${replaced}개는 쓰던 템플릿이 바뀝니다. ` : ""}${AFTER}`, action: `${changing}개에 적용`, run: () => void finish(picked as number) })
   }
   const save = async (no: number | null, draft: TemplateDraft, base: TemplateDraft | null) => {
     setAsk(null)
@@ -164,11 +165,12 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     const others = !asNew && template ? othersUsing(template, linked ? null : view.saved) : 0
     const run = () => void (asNew || !template ? save(null, draft, null) : save(template.no, draft, base))
     if (linked) return setAsk({
-      text: `${others ? `이 템플릿을 쓰는 상품 ${others.toLocaleString()}개가 함께 바뀌고, 연결된 ` : "템플릿을 저장하고 연결된 "}쇼핑몰 상품 ${linked.length}개에 바로 적용합니다. ${AFTER}`,
+      title: others ? `이 템플릿을 쓰는 상품 ${others.toLocaleString()}개가 함께 바뀝니다` : `연결된 쇼핑몰 상품 ${linked.length}개에 바로 적용합니다`,
+      text: `${others ? `연결된 쇼핑몰 상품 ${linked.length}개에도 바로 적용합니다. ` : ""}${AFTER}`,
       action: `저장하고 ${linked.length}개에 적용`, run,
     })
     if (!others) return run()
-    setAsk({ text: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다. 판매중인 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다.`, action: "모두 바꾸고 적용", run })
+    setAsk({ title: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다`, text: AFTER, action: "모두 바꾸고 적용", run })
   }
 
   return <LayerFrame label="머리말·꼬리말 템플릿" className="w-[1440px]" onClose={busy ? undefined : () => discard(onClose)}>
@@ -200,13 +202,13 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
           : <Opened key={round} source={source} no={template?.no ?? null}>{(start) => <Editor start={start} mount={mount} send={send} library={library} context={place} disabled={saving} read={read}
               onEdited={() => { setEdited(true); setAsk(null) }} onUploading={setUploading} onError={setError} onOpen={() => setOpened(round)} onLibrary={(insert) => onLibrary(place, insert)} />}</Opened>}
       </div>}
-      {view.status === "ready" && <footer className="flex min-h-14 shrink-0 items-center gap-2 border-t border-table-line px-5 py-3">
+      {view.status === "ready" && <footer className="flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-table-line px-5 py-3">
         {ask ? <>
-          <p role="alert" className="mr-auto font-medium">{ask.text}</p>
+          <Alert variant="warning" role="alert"><TriangleAlert aria-hidden /><AlertTitle>{ask.title}</AlertTitle><AlertDescription>{ask.text}</AlertDescription></Alert>
           <Button variant="outline" onClick={() => setAsk(null)}>돌아가기</Button>
           <Button {...confirmFocus} onClick={ask.run}>{ask.action}</Button>
         </> : <>
-          <p role={error ? "alert" : "status"} className={cn("mr-auto min-w-0 break-keep", error ? "text-destructive" : "text-muted-foreground")}>
+          <p role={error ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", error ? "text-destructive" : "text-muted-foreground")}>
             {error || (saving ? linked ? "템플릿을 적용하는 중입니다. 창을 닫지 마세요." : "템플릿을 저장하는 중입니다." : uploading ? "이미지를 올리는 중입니다." : edited ? "고친 내용은 저장해야 남습니다." : linked ? "적용하면 상품을 저장하지 않아도 연결된 쇼핑몰 상품이 바로 바뀝니다." : "고른 템플릿은 상품을 저장해야 반영됩니다.")}</p>
           <Button variant="outline" disabled={busy} onClick={() => discard(onClose)}>취소</Button>
           {edited && template && <Button variant="outline" disabled={busy} title="지금 템플릿과 다른 상품은 그대로 두고, 고친 내용으로 새 템플릿을 만듭니다." onClick={() => submit(true)}>새 템플릿으로 저장</Button>}

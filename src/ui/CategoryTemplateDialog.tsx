@@ -92,7 +92,10 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
 }
 
 /** 지금 「설정」을 누를 수 없는 이유, 또는 누르면 일어날 일 */
-function nextStep({ selected, ready, shops, saveCount, products }: CategoryDialogView) {
+function nextStep({ selected, ready, shops, saveCount, products, busy, opening }: CategoryDialogView) {
+  // 불러오는 동안에는 이전 템플릿의 값이 남아 있으므로 준비됐다고 알리지 않는다.
+  if (busy === "template" || opening !== null) return "쇼핑몰 카테고리를 불러오는 중입니다."
+  if (busy === "search") return "카테고리를 찾는 중입니다."
   if (selected === null) return "카테고리 템플릿을 선택해 주세요."
   const empty = shops.filter((s) => s.status === "none").length
   const check = shops.filter((s) => s.status === "check").length

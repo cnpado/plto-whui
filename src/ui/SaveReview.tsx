@@ -23,7 +23,7 @@ export function ChangeRow({ label, before, after, warning, error }: {
         <ArrowRight aria-hidden className="mt-[2px] size-4 text-subtle-foreground" />
         <span className={cn("min-w-0 font-semibold", (warning || error) && "text-danger-fg")}><span className="sr-only">변경 후 </span>{after}</span>
       </div>
-      {error && <p className="mt-1 text-label text-destructive">{error}</p>}
+      {error && <p className="mt-1 text-label text-danger-fg">{error}</p>}
     </dd>
   </div>
 }

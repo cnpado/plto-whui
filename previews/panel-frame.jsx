@@ -6,6 +6,7 @@ import {Button} from "@/components/ui/button"
 import {FilterChip} from "@/components/ui/filter-chip"
 import {Checkbox} from "@/components/ui/checkbox"
 import {Input} from "@/components/ui/input"
+import {LoadFailed as RealLoadFailed} from "@/components/ui/load-failed"
 import {RadioItem} from "@/components/ui/radio-item"
 import {Switch} from "@/components/ui/switch"
 import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from "@/components/ui/table"
@@ -199,7 +200,7 @@ function Choices({before}){
 const Sample=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="text-label text-muted-foreground">{from}</span><div className="flex min-h-24 flex-1 flex-col justify-center rounded-md border border-table-line p-3">{children}</div></li>
 const Group=({title,note,children})=><section className="flex flex-col gap-3"><div><h3 className="text-body font-semibold">{title}</h3><p className="text-muted-foreground">{note}</p></div><ul className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</ul></section>
 const Retry=({variant="outline",size="sm",icon,children="다시 불러오기"})=><Button variant={variant} size={size}>{icon&&<RefreshCw/>}{children}</Button>
-const LoadFailed=({children})=><div role="alert" className="flex flex-col items-center gap-3 text-center"><p className="flex items-center gap-2"><CircleAlert aria-hidden className="size-4 shrink-0 text-danger-fg"/>{children}</p><Retry icon/></div>
+const LoadFailed=({children})=><RealLoadFailed reload={()=>{}}>{children}</RealLoadFailed>
 function Messages({before}){
   return <div className="min-h-screen bg-muted p-4 text-table text-foreground"><div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 rounded-lg bg-background p-5">{before?<>
     <Group title="불러오지 못함" note="같은 상황인데 글자색, 면, 버튼이 모두 다릅니다.">

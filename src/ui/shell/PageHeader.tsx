@@ -39,7 +39,7 @@ const MATCH_TYPES: Option[] = [
 ]
 
 export function PageHeader({ search, title, total, statuses, onReset, typeTabs = true }: {
-  search: ErpSearch; title: string; total?: number
+  search: ErpSearch; title: string; /** null이면 건수를 보이지 않는다. */ total?: number | null
   statuses?: StatusOption[]; onReset?: () => void
   /** 고정 틀은 유형 탭을 표 카드 안에 그리므로 false로 준다. */
   typeTabs?: boolean
@@ -148,7 +148,7 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
           </Button>
           <h1 className="flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-title font-semibold">{title}</span>
-            {(total ?? s.total) != null && <span className="text-title font-semibold text-muted-foreground tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
+            {(total === undefined ? s.total : total) != null && <span className="text-title font-semibold text-muted-foreground tabular-nums">{(total === undefined ? s.total : total)?.toLocaleString()}</span>}
           </h1>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
