@@ -78,8 +78,7 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
       <DialogFooter panels>
         <p role="status" className="mr-auto min-w-0 text-muted-foreground">{nextStep(view)}</p>
         <Button data-focus="last" variant="outline" onClick={source.close}>닫기</Button>
-        <Button disabled={!view.ready || view.selected === "new" || !!view.busy || view.opening !== null} onClick={source.apply}>
-          {view.busy === "apply" && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
+        <Button disabled={!view.ready || view.selected === "new" || !!view.busy || view.opening !== null} onClick={source.apply} loading={view.busy === "apply"}>
           설정
         </Button>
       </DialogFooter>
@@ -102,7 +101,7 @@ function nextStep({ selected, ready, shops, saveCount, products, busy, opening }
   }
   if (selected === "new") return "템플릿을 저장하면 상품에 설정할 수 있습니다."
   if (saveCount) return `저장 예정인 쇼핑몰이 ${saveCount}곳 있습니다. ‘설정’을 누르면 템플릿에도 저장할지 묻습니다.`
-  return `마스터상품 ${products.toLocaleString("ko-KR")}건에 적용할 준비가 됐습니다.`
+  return `마스터상품 ${products.toLocaleString("ko-KR")}개에 적용할 준비가 됐습니다.`
 }
 
 function Notes({ products }: { products: number }) {
@@ -115,7 +114,7 @@ function Notes({ products }: { products: number }) {
     <section className="shrink-0 px-5 pb-3">
       <div className="flex flex-wrap items-center gap-x-2">
         <p className="text-body">
-          선택한 마스터상품 <b className="font-semibold tabular-nums">{products.toLocaleString("ko-KR")}건</b>과 연결된 쇼핑몰 상품 전체의 카테고리를 바꿉니다.
+          선택한 마스터상품 <b className="font-semibold tabular-nums">{products.toLocaleString("ko-KR")}개</b>과 연결된 쇼핑몰 상품 전체의 카테고리를 바꿉니다.
         </p>
         <Button variant="ghost" size="sm" className="text-muted-foreground" aria-expanded={open} aria-controls="category-notes" onClick={toggle}>
           유의사항 {NOTES.length}개
@@ -228,8 +227,7 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
                 {group && <p className="truncate text-label text-muted-foreground">{group}</p>}
                 <h3 className="panel-heading break-words">{title}</h3>
               </div>
-              <Button variant={selected === "new" ? "default" : "outline"} disabled={!view.saveCount || working} onClick={source.save}>
-                {busy === "save" && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
+              <Button variant={selected === "new" ? "default" : "outline"} disabled={!view.saveCount || working} onClick={source.save} loading={busy === "save"}>
                 템플릿 저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}
               </Button>
             </div>

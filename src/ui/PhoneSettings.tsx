@@ -103,8 +103,8 @@ export function PhoneSettings({session,staff}:{session:Session;staff:Staff[]}) {
         <p className="text-label text-muted-foreground">로그인 정보는 서버 PC에 암호화해 저장합니다. 교체하면 이 회선만 다시 연결합니다.</p>
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={()=>{setDraft(undefined);setError("")}}>취소</Button>
-          <Button disabled={busy || !draft.name.trim() || (!data.ready && (replace || draft.enabled))}
-            onClick={()=>void save()}>{busy ? "저장 중…" : "저장"}</Button>
+          <Button loading={busy} disabled={!draft.name.trim() || (!data.ready && (replace || draft.enabled))}
+            onClick={()=>void save()}>저장</Button>
         </div>
       </div> : data.lines.map(line=><div key={line.slot} className="space-y-2 rounded-lg border p-3">
         <div className="flex items-center gap-2">

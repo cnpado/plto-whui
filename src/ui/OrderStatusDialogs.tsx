@@ -3,7 +3,6 @@
  * ERP 창 대신 뜬다(bridge/modal-takeover). 처리 중에는 닫거나 다시 누를 수 없고, 실패하면 적은 내용을 두고 이유를 보인다.
  */
 import { useState, type ReactNode } from "react"
-import { Loader2 } from "@/components/icons"
 
 import type { InstructChoice, InstructRequest } from "@/bridge/modal-takeover"
 import { Button } from "@/components/ui/button"
@@ -63,8 +62,7 @@ function StatusDialog({ title, action, busy, error, submit, close, footer, focus
         <DialogFooter notice={error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
           {footer && <div className="mr-auto">{footer}</div>}
           <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
-          <Button type="submit" disabled={busy} {...(focusAction ? confirmFocus : {})}>
-            {busy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
+          <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
             {action}
           </Button>
         </DialogFooter>

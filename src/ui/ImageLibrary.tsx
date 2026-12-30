@@ -355,8 +355,8 @@ function Bulk({ images, update, onClear }: { images: LibraryImage[]; update: (id
     </div>
     <Row label="브랜드"><Input value={brand} placeholder="바꾸지 않음" autoComplete="off" onChange={(e) => setBrand(e.target.value)} /></Row>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    <Button disabled={busy || (!purpose && !brand.trim())} onClick={() => void save({ ...purpose && { purpose: purpose as Purpose }, ...brand.trim() && { brand: brand.trim() } })}>
-      {busy && <Loader2 className="motion-safe:animate-spin" />}{images.length}장에 적용
+    <Button loading={busy} disabled={(!purpose && !brand.trim())} onClick={() => void save({ ...purpose && { purpose: purpose as Purpose }, ...brand.trim() && { brand: brand.trim() } })}>
+      {images.length}장에 적용
     </Button>
     <Button variant="ghost" size="sm" className="justify-self-start text-muted-foreground" disabled={busy} onClick={() => void save({ hidden: !hidden })}><EyeOff />{hidden ? "다시 보이기" : "목록에서 숨기기"}</Button>
   </div>
@@ -412,7 +412,7 @@ function SaveSet({ save }: { save: (name: string) => Promise<void> }) {
       }}>
         <Row label="세트 이름"><Input value={name} placeholder="예: 기본 배송·교환 안내" autoComplete="off" onChange={(e) => setName(e.target.value)} /></Row>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Button type="submit" disabled={busy || !name.trim()}>저장</Button>
+        <Button type="submit" loading={busy} disabled={!name.trim()}>저장</Button>
       </form>
     </PopoverContent>
   </Popover>

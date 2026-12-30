@@ -79,6 +79,7 @@ export async function buildStates({root,css,globalCss}) {
     ["여러 개 고르기","표 전체 선택","table-all"],
     ["여러 개 고르기","체크박스","checkbox"],
     ["조작 중","키보드 포커스와 입력","focus"],
+    ["조작 중","저장 전 · 처리 중 · 비활성","saving"],
     ["조작 중","검은 면 위의 포커스","focus-dark"],
     ["조작 중","라디오 · 방향키로 고르기","radio"],
     ["조작 중","라디오 · 옮긴 뒤 Enter로 고르기","radio-manual"],

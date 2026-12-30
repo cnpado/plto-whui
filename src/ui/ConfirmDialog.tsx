@@ -1,5 +1,4 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react"
-import { Loader2 } from "@/components/icons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import type { Question } from "@/lib/ask"
@@ -41,7 +40,7 @@ export function ConfirmDialog({ title, body, action, cancel = "취소", alternat
       <Button type="button" variant={alternative ? "ghost" : "outline"} className={alternative ? "mr-auto" : undefined}
         {...(alternative ? confirmFocus : {})} disabled={busy} onClick={() => onAnswer(false)}>{cancel}</Button>
       {alternative && <Button type="button" variant="outline" disabled={busy} onClick={alternative.run}>{alternative.label}</Button>}
-      <Button type="button" {...(alternative ? {} : confirmFocus)} variant={destructive ? "destructive" : "default"} disabled={busy} aria-busy={busy || undefined} onClick={() => onAnswer(true)}>{busy && <Loader2 className="motion-safe:animate-spin" />}{action}</Button>
+      <Button type="button" {...(alternative ? {} : confirmFocus)} variant={destructive ? "destructive" : "default"} loading={busy} onClick={() => onAnswer(true)}>{action}</Button>
     </div>
   </dialog>
 }

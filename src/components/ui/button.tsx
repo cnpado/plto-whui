@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
@@ -44,12 +45,16 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  loading,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /** 글자 버튼에 대기 전부터 boolean을 넘기면 처리 중에도 이름과 너비가 같다. */
+    loading?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  const progress = !asChild && loading !== undefined
 
   return (
     <Comp
@@ -57,9 +62,12 @@ function Button({
       data-variant={variant}
       data-size={size}
       type={asChild ? undefined : (props.type ?? "button")}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size }), progress && "relative px-6", className)}
       {...props}
-    />
+      {...(progress && loading ? { disabled: true, "aria-busy": true } : {})}
+    >
+      {progress && loading ? <><Loader2 aria-hidden className="absolute left-1 size-4 motion-safe:animate-spin" />{props.children}</> : props.children}
+    </Comp>
   )
 }
 

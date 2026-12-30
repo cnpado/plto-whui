@@ -4,7 +4,7 @@
  * 조회와 저장은 bridge/shop-template. 상태는 previews/shop-template.html에서 본다.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { ArrowRight, ChevronDown, Copy, Loader2 } from "@/components/icons"
+import { ArrowRight, ChevronDown, Copy } from "@/components/icons"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -116,8 +116,8 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
             : !picked ? "바꿀 템플릿을 고르세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
             : "플토에만 저장합니다. 쇼핑몰에는 상품전송을 해야 반영됩니다."}</p>
           <Button variant="outline" disabled={saving} onClick={leave}>취소</Button>
-          <Button disabled={!sum.changed || saving} aria-busy={saving || undefined} onClick={save}>
-            {saving && <Loader2 className="motion-safe:animate-spin" />}{error ? "다시 시도" : sum.changed ? `상품 ${formatCount(sum.changed)}개 저장` : "저장"}
+          <Button disabled={!sum.changed || saving} loading={saving} onClick={save}>
+            {error ? "다시 시도" : sum.changed ? `상품 ${formatCount(sum.changed)}개 저장` : "저장"}
           </Button>
       </DialogFooter>
     </div>

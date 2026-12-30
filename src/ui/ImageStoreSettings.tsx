@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Loader2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { CopyButton } from "./CopyButton"
@@ -85,7 +84,7 @@ export function ImageStoreSettings({ store, busy, save }: {
       <AlertDescription>{error}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription>시험 이미지를 올려 확인하고 저장했습니다. 상품 상세 창을 다시 열면 적용됩니다.</AlertDescription></Alert>}
     <div className="flex items-center gap-3">
-      <Button type="submit" disabled={off} aria-busy={checking || undefined}>{checking && <Loader2 className="motion-safe:animate-spin" />}{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
+      <Button type="submit" disabled={off} loading={checking}>{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
       <span className="text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
     </div>
   </form>

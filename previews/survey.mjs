@@ -119,4 +119,8 @@ export const survey=[
     found:["기존에는 Esc와 ‘템플릿만 저장’이 같은 응답을 보냈고, 미리보기에서는 둘 다 취소로 표시됐습니다."],
     changed:["취소는 왼쪽에, 두 저장 방식은 오른쪽에 둡니다. 첫 초점은 취소입니다.","취소하거나 Esc를 누르면 어느 쪽도 저장하지 않습니다. 대기 중 양식이 바뀌면 이전 답도 실행하지 않습니다."],
     views:[["상품 수 확인","confirmations.html","ask-template"],["상품 수 미확인","confirmations.html","ask-template-unknown"],["일반 확인","confirmations.html","ask-phone"]]},
+  {title:"저장 버튼의 진행 표시",when:"보류, 템플릿, 가격, 전화, 이미지 설정에서 저장을 누를 때",status:"개선",at:"12-30 16:17",check:"보류 창과 이미지 저장소 미리보기에서 처리 전과 처리 중의 버튼을 비교하세요. 이름과 폭이 같고 처리 중에는 한 번 더 누를 수 없습니다.",
+    found:["처리 중에 아이콘을 끼워 넣거나 이름을 바꿔서 옆 버튼과 글자가 움직였습니다."],
+    changed:["주요 저장 버튼은 회전 아이콘 자리를 미리 확보합니다. 처리 중에도 이름과 폭이 유지되고 중복 실행을 막습니다."],
+    views:[["버튼 세 상태","selection.html","saving"],["보류 전","order-status.html","hold-order"],["보류 중","order-status.html","hold-busy"],["템플릿 저장 중","shop-template.html","saving"]]},
 ]

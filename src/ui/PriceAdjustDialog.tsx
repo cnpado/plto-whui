@@ -5,7 +5,7 @@
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
 import { useEffect, useRef, useState } from "react"
-import { Loader2, Search } from "@/components/icons"
+import { Search } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -388,8 +388,8 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                   }))} />}
                 {finding && found.next != null && <div className="flex flex-col items-center gap-2 p-3">
                   {failed && <Alert variant="destructive"><AlertDescription>{failed}</AlertDescription></Alert>}
-                  <Button variant="outline" size="sm" disabled={searching != null || saving} onClick={() => search(found.next!)}>
-                    {searching === "more" && <Loader2 className="motion-safe:animate-spin" />}더 보기 ({won(found.next)} / {won(found.total)})
+                  <Button variant="outline" size="sm" disabled={searching != null || saving} loading={searching === "more"} onClick={() => search(found.next!)}>
+                    더 보기 ({won(found.next)} / {won(found.total)})
                   </Button>
                 </div>}
               </div>}
@@ -408,7 +408,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           {saving
             ? <Button variant="outline" disabled={stopping || sent === items.length} onClick={() => { stop.current?.abort(); setStopping(true) }}>멈추기</Button>
             : <Button variant="outline" onClick={onClose}>취소</Button>}
-          <Button disabled={!canSave} onClick={run}>{saving && <Loader2 className="motion-safe:animate-spin" />}쇼핑몰 상품 {won(items.length)}개 가격 저장</Button>
+          <Button loading={saving} disabled={!canSave} onClick={run}>쇼핑몰 상품 {won(items.length)}개 가격 저장</Button>
       </DialogFooter>
       </>}
     </div>
