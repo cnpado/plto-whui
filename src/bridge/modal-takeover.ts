@@ -7,6 +7,7 @@
  * 어떤 창을 맡을 수 있는지는 docs/native-dialogs.md.
  */
 
+import { RequestError } from "@/lib/submission"
 import type { ShopTemplateSource } from "@/lib/shop-template"
 import { shopTemplateSource, templateRows } from "./shop-template"
 
@@ -146,25 +147,24 @@ export function installTakeover(services: Any, enabled: () => boolean, open: (ta
   }
 }
 
-/** 실패 이유. null이면 ERP가 따로 안내하는 중(로그인 갱신)이라 창을 닫는다. */
-export class RequestError extends Error {
-  constructor(readonly notice: string | null) {
-    super(notice ?? "")
-  }
-}
+export { RequestError }
 
-const UNKNOWN = "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인한 뒤 다시 시도하세요."
+const UNKNOWN = "처리 결과를 확인하지 못했습니다. 목록을 새로고침하고 반영 여부를 확인하세요."
 
 /** 플토 요청 하나를 보낸다. 실패하면 RequestError. */
 export function send(services: Any, call: () => Any): Promise<Any> {
   return new Promise((resolve, reject) => {
     const root = services.get("$rootScope")
     const run = () => {
-      Promise.resolve(call()).then(resolve, (e: Any) => {
+      let result
+      try { result = call() } catch { return reject(new RequestError(UNKNOWN)) }
+      Promise.resolve(result).then(resolve, (e: Any) => {
         if (e == null) return reject(new RequestError(null))
         const messages = e.data?.messages
         const text = Array.isArray(messages) ? messages.filter((m) => typeof m === "string").join(" ") : messages
-        reject(new RequestError(typeof text === "string" && text ? text : UNKNOWN))
+        // 명시적인 업무 거절만 다시 시도한다. 응답 없음·시간 초과·서버 장애에는 재전송하지 않는다.
+        const refused = typeof text === "string" && text.trim() && (e.status == null || (e.status > 0 && e.status < 500 && e.status !== 408))
+        reject(refused ? new RequestError(text, "rejected") : new RequestError(UNKNOWN))
       })
     }
     try {
@@ -184,7 +184,8 @@ export async function holdOrders(services: Any, request: HoldRequest, reason: st
     holdReason: reason.trim() || undefined,
     status: request.status,
   }))
-  if (res?.data !== "success") throw new RequestError(`${request.status}에 실패했습니다. 목록에서 상태를 확인하세요.`)
+  if (res?.data === "fail") throw new RequestError(`${request.status}에 실패했습니다. 주문 상태를 확인하세요.`, "rejected")
+  if (res?.data !== "success") throw new RequestError(UNKNOWN)
   services.get("commonSVC").showToaster("success", "성공", `${request.status}에 성공하였습니다.`)
 }
 
@@ -195,6 +196,8 @@ export async function instructOrders(services: Any, request: InstructRequest, ch
   } catch {
     /* 기억하지 못해도 출고지시는 진행한다 */
   }
-  await send(services, () => services.get("shipmentModel").deliveryInstruction({ ...request.data, auto_bundle: choice.bundle }))
+  const res = await send(services, () => services.get("shipmentModel").deliveryInstruction({ ...request.data, auto_bundle: choice.bundle }))
+  if (res?.data === "fail") throw new RequestError("출고지시에 실패했습니다. 주문 상태를 확인하세요.", "rejected")
+  if (res?.data == null) throw new RequestError(UNKNOWN)
   services.get("commonSVC").showToaster("success", "성공", "주문이 출고대기로 변경됩니다. 출고관리 메뉴에서 출고처리하시기 바랍니다.")
 }

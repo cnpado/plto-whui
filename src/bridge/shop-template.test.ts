@@ -1,6 +1,7 @@
 /* 쇼핑몰, 템플릿, 상품은 모두 지어낸 것이다. */
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { RequestError } from "@/lib/submission"
 import { shopTemplateSource, templateRows } from "./shop-template"
 
 const row = (id: number, sale: number, shop: string, template: number | null, more = {}) =>
@@ -33,7 +34,7 @@ function fixture({ fail = false, stale = false } = {}) {
       commonSVC: { showToaster: (...a: unknown[]) => toasts.push(a) },
     } as any)[name],
   }
-  const source = shopTemplateSource(services, selected, async (call) => call().catch(() => { throw new Error("거절") }))
+  const source = shopTemplateSource(services, selected, async (call) => call().catch(() => { throw new RequestError("거절", "rejected") }))
   return { source, selected, sent, queries, toasts }
 }
 
@@ -79,5 +80,9 @@ test("거절과 확인하지 못한 저장을 구분하고 성공으로 알리�
   await rejected.source.load(); await stale.source.load()
   await assert.rejects(rejected.source.save({ "A|demo": 6 }), /거절/)
   await assert.rejects(stale.source.save({ "A|demo": 6 }), /확인하지 못했습니다/)
+  await assert.rejects(stale.source.save({ "A|demo": 6 }), /확인하지 못했습니다/)
+  await assert.rejects(rejected.source.save({ "A|demo": 6 }), /거절/)
+  assert.equal(stale.sent.length, 1)
+  assert.equal(rejected.sent.length, 2)
   assert.equal(rejected.toasts.length + stale.toasts.length, 0)
 })

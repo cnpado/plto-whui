@@ -3,13 +3,14 @@
  * 저장은 플토 창과 같은 요청이지만 템플릿이 실제로 바뀌는 상품만 보낸다. 쇼핑몰마다 모두 고르지 않아도 된다.
  * 저장한 뒤 상품을 다시 조회해 바뀌었는지 확인한다.
  */
+import { RequestError } from "@/lib/submission"
 import { nickOf } from "@/lib/corp"
 import { templateChanges, type ShopTemplateSource, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
-const UNSURE = "저장되었는지 확인하지 못했습니다. 창을 닫고 상품 목록의 ‘적용 템플릿’을 확인하세요."
+const UNSURE = "저장되었는지 확인하지 못했습니다. 상품 목록에서 ‘적용 템플릿’을 확인하세요."
 const PAGE = 100
 const REFERENCES = 50
 const AT_ONCE = 6
@@ -69,6 +70,7 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
     return known
   }
   let attempted = false
+  let pending = false
 
   return {
     attempted: () => attempted,
@@ -118,14 +120,23 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
       return [...products.values()].filter((r) => Object.keys(r.templates).length).sort((a, b) => usable(b) - usable(a))
     },
     async save(picks) {
+      if (pending) throw new RequestError(UNSURE)
       const changes = templateChanges(shops, picks)
       if (!changes.length) return
-      attempted = true
-      await send(() => new Promise<void>((resolve, reject) => services.get("templateModel").set({
-        ol_shop_no_list: changes.map((c) => rows.find((r) => String(r.ol_shop_no) === c.id).ol_shop_no),
-        template_no_list: changes.map((c) => c.to),
-        log_msg_list: changes.map((c) => `적용템플릿:${c.from ?? "없음"} -> ${c.to}`),
-      }, (status: string, res: Any) => { if (status === "success") resolve(); else reject(res ?? {}) })))
+      attempted = pending = true
+      try {
+        await send(() => new Promise<void>((resolve, reject) => services.get("templateModel").set({
+          ol_shop_no_list: changes.map((c) => rows.find((r) => String(r.ol_shop_no) === c.id).ol_shop_no),
+          template_no_list: changes.map((c) => c.to),
+          log_msg_list: changes.map((c) => `적용템플릿:${c.from ?? "없음"} -> ${c.to}`),
+        }, (status: string, res: Any) => { if (status === "success") resolve(); else reject(res ?? {}) })))
+      } catch (error) {
+        if (error instanceof RequestError && error.result === "rejected") {
+          pending = false
+          throw error
+        }
+        throw new RequestError(UNSURE)
+      }
       const want = new Map(changes.map((c) => [c.id, c.to]))
       const products = [...new Set(rows.filter((r) => want.has(String(r.ol_shop_no))).map((r) => Number(r.sale_no)))]
       try {
@@ -133,9 +144,12 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
           if (want.get(String(row.ol_shop_no)) === Number(row.template_no)) want.delete(String(row.ol_shop_no))
         }
       } catch {
-        throw new Error(UNSURE)
+        throw new RequestError(UNSURE)
       }
-      if (want.size) throw new Error(UNSURE)
+      if (want.size) {
+        const checked = changes.length - want.size
+        throw new RequestError(checked ? `상품 ${checked.toLocaleString("ko-KR")}개의 저장을 확인했습니다. 나머지 ${want.size.toLocaleString("ko-KR")}개는 상품 목록에서 ‘적용 템플릿’을 확인하세요.` : UNSURE)
+      }
       services.get("commonSVC").showToaster("success", "성공", `상품 ${changes.length}개의 템플릿을 저장했습니다.`)
     },
   }

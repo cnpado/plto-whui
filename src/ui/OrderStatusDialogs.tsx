@@ -14,32 +14,19 @@ import { DialogFrame } from "./DialogFrame"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { DialogTitle } from "./DialogTitle"
 import { DialogFooter } from "./DialogFooter"
+import { LeaveDialog } from "./LeaveDialog"
+import { useSubmission } from "./use-submission"
 
-/** 실행 함수는 실패하면 보일 글을 담은 notice를 던진다. notice가 null이면 창을 닫는다. */
-function useSubmit(run: () => Promise<void>, close: () => void) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const submit = async () => {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await run()
-    } catch (e) {
-      const notice = (e as { notice?: string | null }).notice
-      if (notice === null) return close()
-      setError(notice ?? "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인하세요.")
-      setBusy(false)
-    }
-  }
-  return { busy, error, submit }
-}
+const UNKNOWN = "처리 결과를 확인하지 못했습니다. 주문 목록을 새로고침하고 반영 여부를 확인하세요."
 
-function StatusDialog({ title, action, busy, error, submit, close, footer, focusAction, children }: {
+function StatusDialog({ title, action, busy, error, uncertain, retry, submit, close, footer, warning, focusAction, children }: {
   title: string
   action: string
   busy: boolean
-  error: string | null
+  error?: string
+  uncertain: boolean
+  retry: boolean
+  warning?: ReactNode
   submit: () => void
   close: () => void
   footer?: ReactNode
@@ -48,23 +35,25 @@ function StatusDialog({ title, action, busy, error, submit, close, footer, focus
 }) {
   return (
     <DialogFrame label={title} onClose={busy ? undefined : close} className="w-[480px]">
-      <form
+      <form className="flex max-h-[calc(100vh-32px)] flex-col"
         aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault()
-          submit()
+          if (!uncertain) submit()
         }}
       >
         <DialogTitle title={title} onClose={close} disabled={busy} />
-        <div className="flex flex-col gap-4 px-5 pb-5">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
           {children}
         </div>
-        <DialogFooter notice={error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
-          {footer && <div className="mr-auto">{footer}</div>}
-          <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
-          <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
-            {action}
-          </Button>
+        <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert> : warning}>
+          {uncertain ? <Button onClick={close} {...confirmFocus}>목록으로 돌아가기</Button> : <>
+            {footer && <div className="mr-auto">{footer}</div>}
+            <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
+            <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
+              {retry ? "다시 시도" : action}
+            </Button>
+          </>}
         </DialogFooter>
       </form>
     </DialogFrame>
@@ -80,18 +69,21 @@ export function HoldDialog({ status, total, run, close }: {
   close: () => void
 }) {
   const [reason, setReason] = useState("")
-  const state = useSubmit(() => run(reason), close)
-  return (
-    <StatusDialog title={status} action={status} {...state} close={close}>
+  const [leaving, setLeaving] = useState(false)
+  const state = useSubmission(() => run(reason), close, UNKNOWN)
+  const leave = () => { if (reason.trim() && !state.uncertain) setLeaving(true); else close() }
+  return <>
+    <StatusDialog title={status} action={`주문 ${count(total)}건 보류`} {...state} close={leave}>
       <p className="text-body">선택한 주문 <b className="font-semibold tabular-nums">{count(total)}건</b>을 {status} 상태로 바꿉니다.</p>
       <label className="flex flex-col gap-1">
         <span className="text-label text-muted-foreground">보류 사유</span>
-        <Textarea autoFocus rows={4} value={reason} disabled={state.busy} onChange={(e) => setReason(e.target.value)} />
+        <Textarea autoFocus rows={4} value={reason} readOnly={state.locked} onChange={(e) => { setReason(e.target.value); state.clearError() }} />
         <span className="text-label text-muted-foreground">적은 사유는 주문 메모로 저장됩니다.</span>
       </label>
       <p className="text-label text-muted-foreground">묶음 주문을 나눠 보내려면 묶음을 먼저 분리하세요.</p>
     </StatusDialog>
-  )
+    {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}
+  </>
 }
 
 export function InstructDialog({ request, run, close }: {
@@ -100,18 +92,23 @@ export function InstructDialog({ request, run, close }: {
   close: () => void
 }) {
   const [choice, setChoice] = useState(request.saved)
-  const state = useSubmit(() => run(choice), close)
-  const pick = (bundle: boolean) => { if (!state.busy) setChoice((c) => ({ ...c, bundle })) }
+  const state = useSubmission(() => run(choice), close, UNKNOWN)
+  const pick = (bundle: boolean) => {
+    if (state.locked) return
+    setChoice((c) => ({ ...c, bundle }))
+    state.clearError()
+  }
   return (
     <StatusDialog
       title="출고지시"
-      action="출고지시"
+      action={`주문 ${count(request.count)}건 출고지시`}
+      warning={request.canBundle && choice.bundle && <Alert variant="warning"><AlertDescription>출고지시하는 주문의 묶음번호가 바뀝니다.</AlertDescription></Alert>}
       focusAction
       {...state}
       close={close}
       footer={request.canBundle && (
         <label className="inline-flex items-center gap-2 text-table">
-          <Checkbox checked={choice.remember} disabled={state.busy} onCheckedChange={(v) => setChoice((c) => ({ ...c, remember: v === true }))} />
+          <Checkbox checked={choice.remember} disabled={state.locked} onCheckedChange={(v) => setChoice((c) => ({ ...c, remember: v === true }))} />
           선택 기억
         </label>
       )}
@@ -126,10 +123,9 @@ export function InstructDialog({ request, run, close }: {
         <div className="flex flex-col gap-2">
           <p id="instruct-bundle">출고관리에 묶음 기준이 같은 출고대기·출고보류 주문이 있으면</p>
           <RadioGroup aria-labelledby="instruct-bundle">
-            <RadioItem checked={!choice.bundle} onSelect={() => pick(false)}>묶지 않습니다</RadioItem>
-            <RadioItem checked={choice.bundle} onSelect={() => pick(true)}>한 묶음으로 합칩니다</RadioItem>
+            <RadioItem disabled={state.locked} checked={!choice.bundle} onSelect={() => pick(false)}>묶지 않습니다</RadioItem>
+            <RadioItem disabled={state.locked} checked={choice.bundle} onSelect={() => pick(true)}>한 묶음으로 합칩니다</RadioItem>
           </RadioGroup>
-          {choice.bundle && <Alert variant="warning"><AlertDescription>출고지시하는 주문의 묶음번호가 바뀝니다.</AlertDescription></Alert>}
         </div>
       )}
       {request.stock && <p className="text-label text-muted-foreground">SKU상품을 매칭하지 않은 주문은 재고가 관리되지 않습니다. 출고 후에도 매칭할 수 있습니다.</p>}

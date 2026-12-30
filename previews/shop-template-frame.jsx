@@ -2,6 +2,7 @@ import {createRoot} from "react-dom/client"
 import {useState} from "react"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
+import {RequestError} from "@/lib/submission"
 import {Button} from "@/components/ui/button"
 import {ShopTemplateDialog} from "@/ui/ShopTemplateDialog"
 
@@ -40,8 +41,9 @@ const source={
   references:async word=>state==="reference-failed"?Promise.reject(Error("미리보기")):references.filter(r=>(r.name+r.code).toLowerCase().includes(word.toLowerCase())),
   save:async()=>{
     if(state==="saving") return wait()
-    if(state==="save-failed") throw Error("플토가 템플릿을 저장하지 못했습니다. 바뀐 상품은 없습니다. 잠시 후 다시 시도해 주세요.")
-    if(state==="save-unsure") throw Error("저장되었는지 확인하지 못했습니다. 창을 닫고 상품 목록의 ‘적용 템플릿’을 확인해 주세요.")
+    if(state==="save-failed") throw new RequestError("템플릿을 저장하지 못했습니다. 바뀐 상품은 없습니다. 잠시 후 다시 시도하세요.","rejected")
+    if(state==="save-unsure") throw new RequestError("저장되었는지 확인하지 못했습니다. 상품 목록에서 ‘적용 템플릿’을 확인하세요.")
+    if(state==="save-partial") throw new RequestError("상품 16개의 저장을 확인했습니다. 나머지 4개는 상품 목록에서 ‘적용 템플릿’을 확인하세요.")
   },
 }
 function Demo() {
@@ -60,7 +62,7 @@ const steps={
   picker:[open(0)],"picker-other":[open(0)],"picker-order":[open(0),["[data-row]",has("오늘출발")],open(0)],"picker-none":[open(0),["input",()=>true,"없는 이름"]],
   one:[open(0),["[data-row]",has("예약판매")]],
   reference:[bring[0]],"reference-failed":[bring[0]],
-  filled:bring,replace:bring,same:bring,many:bring,saving:[...bring,save],"save-failed":[...bring,save],"save-unsure":[...bring,save],
+  filled:bring,replace:bring,same:bring,many:bring,saving:[...bring,save],"save-failed":[...bring,save],"save-unsure":[...bring,save],"save-partial":[...bring,save],
   leave:[...bring,["footer button",has("취소")]],
 }[state]??[]
 let at=0

@@ -21,6 +21,8 @@ import { cn, formatCount } from "@/lib/utils"
 import { CorpChip } from "./CorpChip"
 import { DialogFrame } from "./DialogFrame"
 import { DialogTitle } from "./DialogTitle"
+import { confirmFocus } from "./confirm-focus"
+import { useSubmission } from "./use-submission"
 import { LeaveDialog } from "./LeaveDialog"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
@@ -34,8 +36,6 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
   const [picks, setPicks] = useState<TemplatePicks>({})
   const [last, setLast] = useState("")
   const [note, setNote] = useState("")
-  const [error, setError] = useState("")
-  const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState(false)
   useEffect(() => {
     let live = true
@@ -49,12 +49,16 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
   const sum = summarize(list, picks)
   const same = last ? sameName(list, picks, last) : {}
   const sameCount = Object.keys(same).length
-  const leave = () => { if (picked) setLeaving(true); else close() }
+  const { busy: saving, locked, uncertain, retry, error, submit: save, clearError } = useSubmission(async () => {
+    await source.save(picks)
+    saved(sum.changed)
+  }, close, "저장되었는지 확인하지 못했습니다. 상품 목록에서 ‘적용 템플릿’을 확인하세요.")
+  const leave = () => { if (sum.changed && !uncertain) setLeaving(true); else close() }
 
   const change = (next: TemplatePicks, message = "") => {
     setPicks(next)
     setNote(message)
-    setError("")
+    clearError()
   }
   const pick = (shop: TemplateShop, no: number | null) => {
     const { [shop.key]: _, ...rest } = picks
@@ -65,17 +69,6 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
     const { picks: next, filled } = fromReference(list, picks, reference)
     setLast("")
     change(next, filled ? `‘${reference.name}’의 템플릿을 쇼핑몰 ${filled}곳에 넣었습니다.` : `‘${reference.name}’에서 가져올 수 있는 템플릿이 없습니다.`)
-  }
-  const save = async () => {
-    setSaving(true)
-    setError("")
-    try {
-      await source.save(picks)
-      saved(sum.changed)
-    } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 잠시 후 다시 시도하세요.")
-      setSaving(false)
-    }
   }
 
   return <DialogFrame label="템플릿 설정" onClose={saving ? undefined : leave} className="w-[840px]">
@@ -88,12 +81,12 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
       {Array.isArray(shops) && !list.length && <EmptyMessage className="py-12">쇼핑몰 상품을 선택한 뒤 다시 여세요.</EmptyMessage>}
       {list.length > 0 && <>
         <div className="flex shrink-0 items-center gap-2 px-5 pb-3">
-          <References source={source} shops={list} disabled={saving} onPick={bring} />
-          {sameCount > 0 && <Button variant="outline" size="sm" disabled={saving} onClick={() => change({ ...picks, ...same }, `같은 이름의 템플릿을 쇼핑몰 ${sameCount}곳에 넣었습니다.`)}>
+          <References source={source} shops={list} disabled={locked} onPick={bring} />
+          {sameCount > 0 && <Button variant="outline" size="sm" disabled={locked} onClick={() => change({ ...picks, ...same }, `같은 이름의 템플릿을 쇼핑몰 ${sameCount}곳에 넣었습니다.`)}>
             다른 쇼핑몰 {sameCount}곳에도 같은 이름으로 넣기
           </Button>}
           <p role="status" className="min-w-0 flex-1 truncate text-label text-muted-foreground" title={note}>{note}</p>
-          {picked > 0 && <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setLast(""); change({}) }}>모두 되돌리기</Button>}
+          {picked > 0 && <Button variant="ghost" size="sm" disabled={locked} onClick={() => { setLast(""); change({}) }}>모두 되돌리기</Button>}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
           {/* 스크롤한 줄이 머리칸의 둥근 귀퉁이 뒤로 비치지 않게 바탕을 깐다. */}
@@ -103,22 +96,24 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
             </div>
           </div>
           <ul aria-label="쇼핑몰별 템플릿">
-            {list.map((s) => <ShopRow key={s.key} shop={s} picked={picks[s.key]} disabled={saving} others={list.flatMap((o) => o.key === s.key ? [] : o.templates.find((t) => t.no === picks[o.key])?.name ?? [])} onPick={(no) => pick(s, no)} />)}
+            {list.map((s) => <ShopRow key={s.key} shop={s} picked={picks[s.key]} disabled={locked} others={list.flatMap((o) => o.key === s.key ? [] : o.templates.find((t) => t.no === picks[o.key])?.name ?? [])} onPick={(no) => pick(s, no)} />)}
           </ul>
         </div>
       </>}
-      <DialogFooter notice={error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
+      <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert>
           : (sum.replaced > 0 || sum.selling > 0) && <Alert variant="warning"><AlertDescription>
             {sum.replaced > 0 && `이미 지정한 템플릿 ${formatCount(sum.replaced)}개가 새 템플릿으로 바뀝니다. `}
             {sum.selling > 0 && `판매중인 상품 ${formatCount(sum.selling)}개는 수정대기로 바뀝니다.`}
           </AlertDescription></Alert>}>
-          <p className="mr-auto min-w-0 text-label text-muted-foreground">{!list.length ? "" : saving ? "저장하고 결과를 확인하는 중…"
+          {uncertain ? <Button onClick={close} {...confirmFocus}>상품 목록으로 돌아가기</Button> : <>
+            <p className="mr-auto min-w-0 text-label text-muted-foreground">{!list.length ? "" : saving ? "저장하고 결과를 확인하는 중…"
             : !picked ? "바꿀 템플릿을 고르세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
             : "플토에만 저장합니다. 쇼핑몰에는 상품전송을 해야 반영됩니다."}</p>
-          <Button variant="outline" disabled={saving} onClick={leave}>취소</Button>
-          <Button disabled={!sum.changed || saving} loading={saving} onClick={save}>
-            {error ? "다시 시도" : sum.changed ? `상품 ${formatCount(sum.changed)}개 저장` : "저장"}
-          </Button>
+            <Button variant="outline" disabled={locked} onClick={leave}>취소</Button>
+            <Button disabled={!sum.changed || locked} loading={saving} onClick={save}>
+              {sum.changed ? `상품 ${formatCount(sum.changed)}개 ${retry ? "다시 시도" : "저장"}` : "저장"}
+            </Button>
+          </>}
       </DialogFooter>
     </div>
     {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}
