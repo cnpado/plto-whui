@@ -296,7 +296,8 @@ test("수령자명은 묶음 전체에, 배송메세지는 그 주문에만 저�
 
 test("수령자명과 배송메세지의 입력 규칙은 플토와 같다", () => {
   assert.equal(validate("to_name", "홍길동 (주)A-1"), null)
-  assert.equal(validate("to_name", ""), "수령자명은(는) 꼭 입력해야 합니다.")
+  assert.equal(validate("to_name", ""), "수령자명을 입력하세요.")
+  assert.equal(validate("to_addr1", " "), "주소를 입력하세요.")
   assert.equal(validate("to_name", "이름|"), "이름에 쓸 수 없는 글자가 있습니다.")
   assert.equal(validate("to_name", "가".repeat(30)), null)
   assert.equal(validate("to_name", "가".repeat(31)), "60바이트까지 쓸 수 있습니다. (지금 62)")

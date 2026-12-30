@@ -67,6 +67,7 @@ export async function buildStates({root,css,globalCss}) {
     ["주문 편집","초안과 되돌리기","order-draft"],
     ["주문 편집","묶음번호 0 · 한 건만 수정","order-single"],
     ["주문 편집","합포장 · 두 건 함께 수정","order-bundle"],
+    ["주문 편집","상세에서 합포장 주소 고치기","order-address"],
     ["주문 편집","저장 전 확인","order-review"],
     ["주문 편집","응답 누락 · 저장 결과 확인","order-unknown"],
     ["주문 편집","수정 불가 주문","order-blocked"],
@@ -459,6 +460,8 @@ export async function buildStates({root,css,globalCss}) {
   await buildGallery({root,css,globalCss,address:true,states:[
     ["입력","기본","default"],
     ["입력","우편번호 없음","nozip"],
+    ["입력","합포장 적용 범위","bundle"],
+    ["입력","변경 후 취소","leave"],
     ["검색","주소 검색 창","open"],
     ["검색","검색한 주소 선택","picked"],
     ["검색","선택하지 않고 닫음","closed"],

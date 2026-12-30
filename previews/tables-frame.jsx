@@ -43,6 +43,7 @@ const scenarios={
   "order-scroll":[...order.slice(0,3),[table,el=>{el.scrollTop=el.scrollHeight}]],
   "order-invalid":[...order.slice(0,2),[field,el=>type(el,"화이트🙂")]],
   "order-draft":order,
+  "order-address":[[cell(1002,"to_name")],["주소 고치기"]],
   "order-single":edit(1001,"to_name","예시 수령자"),
   "order-bundle":edit(1002,"to_name","예시 수령자"),
   "order-review":[...order,review],

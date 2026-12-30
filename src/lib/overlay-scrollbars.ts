@@ -4,9 +4,10 @@ import { OverlayScrollbars } from "overlayscrollbars"
 const selector = ":is(.overflow-auto,.overflow-x-auto,.overflow-y-auto):not([data-slot=table-container])"
 
 // OverlayScrollbars는 자식을 다시 붙인 뒤 document.activeElement로 복구한다.
-// Shadow DOM에서는 호스트만 보이므로, 이 과정에서 사라진 확인 버튼의 포커스만 돌려준다.
-export function restoreConfirmFocus(root: ShadowRoot, viewport: HTMLElement, previous: Element | null) {
-  if (!previous || root.activeElement || !viewport.contains(previous) || !previous.matches("[data-confirm-focus]:enabled")) return
+// Shadow DOM에서는 호스트만 보이므로, 같은 영역에서 사라진 확인 버튼과 입력칸의 초점만 돌려준다.
+export function restoreScrollFocus(root: ShadowRoot, viewport: HTMLElement, previous: Element | null) {
+  if (!previous || root.activeElement || !viewport.contains(previous)) return
+  if (!previous.matches("[data-confirm-focus]:enabled") && !previous.matches("input:enabled, textarea:enabled, select:enabled")) return
   const doc = root.ownerDocument
   if (doc.activeElement && doc.activeElement !== doc.body && doc.activeElement !== root.host) return
   ;(previous as HTMLElement).focus({ preventScroll: true })
@@ -34,7 +35,7 @@ export function installScrollbars(root: ShadowRoot) {
         },
       )
       active.set(el, instance)
-      restoreConfirmFocus(root, el, focused)
+      restoreScrollFocus(root, el, focused)
       if (table) {
         const size = new ResizeObserver(() => instance.update(true))
         size.observe(table)

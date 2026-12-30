@@ -109,7 +109,7 @@ export function bytesOf(s: string): number {
 
 export function validate(key: EditKey, value: string): string | null {
   const f = EDIT_FIELDS[key]
-  if (f.required && value.trim() === "") return `${f.label}은(는) 꼭 입력해야 합니다.`
+  if (f.required && value.trim() === "") return `${f.label}${key === "to_addr1" ? "를" : "을"} 입력하세요.`
   if (f.allow && !f.allow.re.test(value)) return f.allow.message
   if (EMOJI.test(value) && key !== "shop_sale_name") return "이모지는 쓸 수 없습니다."
   const b = bytesOf(value)
