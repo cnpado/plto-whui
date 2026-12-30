@@ -69,7 +69,7 @@
   --row-group-hover: #f4f4f5; /* zinc-100 */
   --row-current: #e4e4e7; /* zinc-200 */
   --row-selected: #dcdce0; /* zinc-200과 300 사이: 고른 행·카드. 지금 보는 줄(row-current)보다 짙다. .face-picked와 함께 쓴다 */
-  --row-selected-hover: #d0d0d6; /* 고른 행에 마우스를 올렸을 때, 고른 행이면서 지금 보고 있는 줄 */
+  --row-selected-hover: #d0d0d6; /* 고른 긴 카드에 마우스를 올렸을 때, 고른 행이면서 지금 보고 있는 줄 */
   --row-selected-strong: #c2c2ca; /* 고른 행 위 버튼·칸에 마우스를 올렸을 때 */
   --selected-foreground-muted: #d4d4d8; /* zinc-300: 검은 선택 면 위의 보조 글자·아이콘 */
   --selected-hover: #3f3f46; /* zinc-700: 검은 선택 면 위 버튼에 마우스를 올렸을 때 */
@@ -84,7 +84,7 @@
   --table-cell-y: 4px;
   --table-form-x: 16px; /* 양식 표(이름과 값이 나란한 표) */
   --table-form-y: 12px;
-  --muted-foreground: #696972; /* zinc-500보다 조금 짙게: 보조 글자. 입력칸 면(field·panel-field) 위에서도 4.5:1을 넘는다 */
+  --muted-foreground: #61616a; /* 패널 입력칸에 마우스를 올려도 4.5:1 이상 */
   --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·비활성·0건. 읽어야 하는 글자에는 쓰지 않는다 */
   --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
   --accent-foreground: #18181b;
@@ -108,7 +108,7 @@
   --ring: #52525b; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
   --ring-soft: rgb(24 24 27 / 0.2); /* 입력칸의 ring 선 바깥에 더하는 옅은 테두리, 끌어 놓을 자리의 면. 이것만으로 포커스를 알리지 않는다 */
   --destructive: #dc2626; /* red-600 */
-  --destructive-hover: rgb(220 38 38 / 0.9);
+  --destructive-hover: #b91c1c;
   --destructive-soft: rgb(220 38 38 / 0.2); /* 오류 칸의 포커스 바깥 테두리 */
   --destructive-foreground: #ffffff;
 
@@ -127,14 +127,14 @@
   --danger-fill: #fee2e2;
   --danger-line: #fecaca;
   --warning: #f59e0b;
-  --warning-fg: #b45309;
+  --warning-fg: #a14405;
   --warning-bg: #fffbeb;
   --warning-bg-hover: #fef3c7;
   --warning-fill: #fef3c7;
   --warning-line: #fde68a;
   /* 메모 표시: 고정·태그는 danger, 미완료는 주황, 완료·확인은 회색(subtle-foreground) */
   --memo-open: #f97316; /* orange-500: 점 */
-  --memo-open-fg: #c2410c; /* orange-700: 글자 */
+  --memo-open-fg: #b93d0b; /* 미완료 메모의 단독 아이콘과 글자 */
   --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
   --info: #3f3f46;
   --info-fg: #27272a;
@@ -148,7 +148,7 @@
   --violet-fill: #ede9fe;
   --violet-line: #ddd6fe;
   --neutral: #d4d4d8;
-  --neutral-fg: #52525b;
+  --neutral-fg: #4f4f58;
   --neutral-fill: #e4e4e7;
 
   /* 법인 색(쇼핑몰 계정 별칭 #법인). 상태·의미 색조(success·danger·warning·info·violet·neutral)에 쓰지 않는 색만 쓴다. */

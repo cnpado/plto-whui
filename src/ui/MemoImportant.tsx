@@ -30,8 +30,8 @@ export function MemoDot({ level, label, className }: { level: MemoLevel | "pinne
 }
 
 const ICON: Record<MemoLevel, [Icon, string]> = {
-  notice: [Megaphone, "text-danger"], pinned: [Pin, "text-danger"], mention: [AtSign, "text-danger"],
-  open: [StickyNote, "text-memo-open"], done: [StickyNote, "text-subtle-foreground"],
+  notice: [Megaphone, "text-danger-fg"], pinned: [Pin, "text-danger-fg"], mention: [AtSign, "text-danger-fg"],
+  open: [StickyNote, "text-memo-open-fg"], done: [StickyNote, "text-neutral-fg"],
 }
 
 /** 메모 상태 아이콘. 상태 점과 나란히 놓이는 표와 메모 목록에서 모양만으로 메모임을 알아보게 한다. */

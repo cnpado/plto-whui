@@ -22,9 +22,9 @@ function atLeast(limit: number, front: string, backs: string[]) {
 }
 
 test("보조 글자는 평소 놓이는 면에서 읽힌다", () => {
-  atLeast(4.5, "muted-foreground", ["background", "panel", "field", "panel-field", "row-stripe", "row-hover", "row-group-hover"])
+  atLeast(4.5, "muted-foreground", ["background", "panel", "field", "field-hover", "panel-field", "panel-field-hover", "row-stripe", "row-hover", "row-group-hover"])
   // 지금 보는 줄과 고른 줄은 보조 글자를 neutral-fg로 바꾼다.
-  atLeast(4.5, "neutral-fg", ["row-current", "row-selected", "row-selected-hover"])
+  atLeast(4.5, "neutral-fg", ["row-current", "row-selected", "row-selected-hover", "row-selected-strong"])
   atLeast(4.5, "selected-foreground-muted", ["primary", "selected-hover"])
   atLeast(4.5, "sidebar-muted-foreground", ["sidebar", "sidebar-panel", "sidebar-panel-hover"])
 })
@@ -32,7 +32,14 @@ test("보조 글자는 평소 놓이는 면에서 읽힌다", () => {
 test("색조 글자는 자기 면과 흰 바탕에서 읽힌다", () => {
   for (const tone of ["success", "danger", "warning", "info", "violet"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-bg`, `${tone}-fill`])
   for (const tone of ["neutral", "memo-open", "corp-1", "corp-2", "corp-3", "corp-4", "corp-5"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-fill`])
-  atLeast(4.5, "destructive-foreground", ["destructive"])
+  atLeast(4.5, "destructive-foreground", ["destructive", "destructive-hover"])
+  for (const tone of ["warning", "danger"]) atLeast(4.5, `${tone}-fg`, ["field", "field-hover", "panel-field", "panel-field-hover"])
+})
+
+test("단독 메모 아이콘은 선택한 현재 행과 그 위 버튼에서도 알아볼 수 있다", () => {
+  for (const icon of ["memo-open-fg", "danger-fg", "neutral-fg"]) {
+    atLeast(3, icon, ["background", "panel", "row-stripe", "row-current", "row-selected", "row-selected-hover", "row-selected-strong"])
+  }
 })
 
 test("포커스 선은 놓이는 면과 구분된다", () => {

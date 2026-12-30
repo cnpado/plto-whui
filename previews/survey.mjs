@@ -144,4 +144,8 @@ export const survey=[
     found:["같은 신규주문과 출고대기를 일반 주문에서만 강조했습니다. 통합 출고에서는 보류만 강조했습니다."],
     changed:["주문 상태의 의미, 색, 설명을 한 곳에서 정합니다. 처리할 일이 있는 상태에만 점과 굵은 건수를 보입니다."],
     views:[["일반 주문","status-colors.html","order-all"],["통합 출고","dispatch.html","all"],["상태 선택","dispatch.html","status"],["0건","dispatch.html","zero"],["조회 중","dispatch.html","loading"]]},
+  {title:"마우스를 올린 입력칸과 선택한 행의 대비",when:"검색어를 적거나 주문 표에서 메모 상태를 구분할 때",status:"개선",at:"12-30 16:36",check:"검색칸과 삭제 버튼에 마우스를 올려 글자가 읽히는지, 선택한 행에서 미완료와 완료 메모 아이콘을 구분할 수 있는지 보세요.",
+    found:["패널 검색의 안내 글자와 경고색 건수, 삭제 버튼은 마우스를 올리면 글자 대비가 낮아졌습니다. 선택한 행에서는 단독 메모 아이콘이 흐렸습니다."],
+    changed:["아이콘 앞뒤에 설명이 있는지 구분해 단독 아이콘은 더 진한 색을 씁니다. 글자는 4.5대 1, 단독 아이콘은 3대 1 이상의 대비를 자동 검사합니다."],
+    views:[["검색과 삭제","selection.html","contrast"],["상태 건수","dispatch.html","all"],["기본 메모","memos.html","table"],["선택한 행","memos.html","table-current"]]},
 ]

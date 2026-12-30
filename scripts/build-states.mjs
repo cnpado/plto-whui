@@ -86,6 +86,7 @@ export async function buildStates({root,css,globalCss}) {
     ["조작 중","키보드 포커스와 입력","focus"],
     ["조작 중","저장 전 · 처리 중 · 비활성","saving"],
     ["조작 중","검은 면 위의 포커스","focus-dark"],
+    ["조작 중","마우스를 올려 비교 · 검색과 삭제","contrast"],
     ["조작 중","라디오 · 방향키로 고르기","radio"],
     ["조작 중","라디오 · 옮긴 뒤 Enter로 고르기","radio-manual"],
     ["표시","배지","badge"],

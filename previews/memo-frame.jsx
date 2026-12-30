@@ -21,14 +21,14 @@ shadow.append(style,root,portal)
 const rows=[["pinned","주문보류"],["mention","신규주문"],["open","신규주문"],[undefined,"신규주문"],["open","배송중"],["done","배송완료"]]
 function Cells() {
   return <ul className="bg-background text-table text-foreground">
-    {rows.map(([level,status],i)=><li key={i} className="flex h-9 items-center gap-2 px-4">
+    {rows.map(([level,status],i)=><li key={i} className={"flex h-9 items-center gap-2 px-4 "+(mode==="table-current"?"face-picked bg-row-selected-hover":"")}>
       <span className="w-7"><MemoButton aria-label="주문 메모 보기" mark={level && <MemoIcon level={level}/>}/></span>
       <span className="w-24"><OrderStatus status={status}/></span>
       <span className="text-muted-foreground">{level?MEMO_LEVEL_LABEL[level]:"메모 없음"}</span>
     </li>)}
   </ul>
 }
-const table=mode==="table"
+const table=mode==="table"||mode==="table-current"
 setMemoLauncher({open:!table})
 createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/></NoticeProvider></PortalContainerContext.Provider>)
 
@@ -61,7 +61,7 @@ async function input(selector,value) {
   el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
 }
 async function open() {
-  if(["table","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
+  if(["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")

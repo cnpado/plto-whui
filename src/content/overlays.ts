@@ -33,10 +33,10 @@ const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD
 const C = { panel: "#f7f7f8",
   background: "#fff",
   fg: "#18181b",
-  muted: "#696972",
+  muted: "#61616a",
   subtle: "#a1a1aa",
   /** app.css --neutral-fg */
-  text: "#52525b",
+  text: "#4f4f58",
   border: "#e4e4e7",
   tableLine: "#efeff1",
   input: "#d4d4d8",
@@ -45,8 +45,8 @@ const C = { panel: "#f7f7f8",
   accent: "#f4f4f5",
   rowStripe: "#fafafa",
   rowSelected: "#dcdce0",
-  /** 포커스 바깥 테두리(app.css --ring-soft) */
-  ring: "rgb(24 24 27 / 0.2)",
+  ring: "#52525b",
+  ringSoft: "rgb(24 24 27 / 0.2)",
   /** app.css --primary-hover */
   primaryHover: "rgb(24 24 27 / 0.9)",
   overlay: "rgb(0 0 0 / 0.3)",
@@ -68,7 +68,7 @@ export { C as nativeColors }
 /** 모서리: 창·상자, 입력칸·버튼, 태그 (rounded-lg·rounded-md·rounded) */
 const R = { surface: "12px", control: "8px", tag: "4px" }
 /** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
-const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.text}`
+const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
 
 /** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
 function icon(shapes: IconShapes, color = "black"): string {
@@ -135,7 +135,7 @@ ${button(":focus-visible")} { box-shadow: ${FOCUS} !important; }
 ${button(":is(:disabled,.disabled,[aria-disabled=true])")} { opacity: .5 !important; cursor: not-allowed; }
 ${field()} { ${FIELD} }
 ${field(":hover")} { background-color: ${C.fieldHover} !important; }
-${field(":is(:focus,:focus-visible)")} { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${field(":is(:focus,:focus-visible)")} { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important; }
 ${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true])")} { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
 ${field(":disabled")} { opacity: .5 !important; }
 ${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.muted} !important; opacity: 1 !important; }
@@ -222,7 +222,7 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
-${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important; }
 ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: ${R.control}; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
@@ -584,7 +584,7 @@ ${product} .bootstrap-tagsinput {
   background: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
   padding: 3px 0 0 3px !important; min-height: 32px; box-shadow: none !important;
 }
-${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important; }
 ${product} .bootstrap-tagsinput > :is(.tag,input) {
   box-sizing: border-box; margin: 0 4px 3px 0 !important; padding: 2px 8px !important;
   font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;
