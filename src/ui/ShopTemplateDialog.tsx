@@ -24,6 +24,7 @@ import { DialogTitle } from "./DialogTitle"
 import { LeaveDialog } from "./LeaveDialog"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
+import { DialogFooter } from "./DialogFooter"
 
 type Shops = TemplateShop[] | "loading" | "failed"
 
@@ -106,13 +107,11 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
           </ul>
         </div>
       </>}
-      <footer className="face-panel flex shrink-0 flex-col gap-3 rounded-b-lg bg-background px-5 py-3">
-        {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
+      <DialogFooter notice={error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
           : (sum.replaced > 0 || sum.selling > 0) && <Alert variant="warning"><AlertDescription>
             {sum.replaced > 0 && `이미 지정한 템플릿 ${formatCount(sum.replaced)}개가 새 템플릿으로 바뀝니다. `}
             {sum.selling > 0 && `판매중인 상품 ${formatCount(sum.selling)}개는 수정대기로 바뀝니다.`}
-          </AlertDescription></Alert>}
-        <div className="flex items-center gap-2">
+          </AlertDescription></Alert>}>
           <p className="mr-auto min-w-0 text-label text-muted-foreground">{!list.length ? "" : saving ? "저장하고 결과를 확인하는 중…"
             : !picked ? "바꿀 템플릿을 골라 주세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
             : "플토에만 저장합니다. 쇼핑몰에는 상품전송을 해야 반영됩니다."}</p>
@@ -120,8 +119,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
           <Button disabled={!sum.changed || saving} aria-busy={saving || undefined} onClick={save}>
             {saving && <Loader2 className="motion-safe:animate-spin" />}{error ? "다시 시도" : sum.changed ? `상품 ${formatCount(sum.changed)}개 저장` : "저장"}
           </Button>
-        </div>
-      </footer>
+      </DialogFooter>
     </div>
     {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}
   </DialogFrame>

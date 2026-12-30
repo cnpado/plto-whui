@@ -5,7 +5,7 @@
  * 템플릿은 여러 상품이 함께 쓰므로 저장하기 전에 함께 바뀌는 상품 수를 확인한다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ChevronRight, Loader2, Plus, Undo2, X } from "@/components/icons"
+import { ChevronRight, Loader2, Plus, Undo2 } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -27,6 +27,7 @@ import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { DialogFooter } from "./DialogFooter"
 import { LeaveDialog } from "./LeaveDialog"
+import { DialogTitle } from "./DialogTitle"
 
 type Slot = "header" | "footer"
 const SLOTS = ["header", "footer"] as const
@@ -181,11 +182,8 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
 
   return <LayerFrame label="머리말·꼬리말 템플릿" className="w-[1440px]" onClose={busy ? undefined : () => discard(onClose)}>
     <div className="flex h-[calc(100vh-64px)] flex-col">
-      <header className="flex shrink-0 items-center gap-3 border-b border-table-line py-3 pr-3 pl-5">
-        <h2 className="mr-auto text-title font-semibold">머리말·꼬리말 템플릿</h2>
-        {(picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>}
-        <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={() => discard(onClose)}><X /></Button>
-      </header>
+      <div className="shrink-0 border-b border-table-line"><DialogTitle title="머리말·꼬리말 템플릿" onClose={() => discard(onClose)} disabled={busy} tools={
+        (picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>} /></div>
       {view.status !== "ready" ? <Middle>{view.status === "loading"
         ? <Loading>템플릿을 불러오는 중…</Loading>
         : <LoadFailed reload={source.reload}>{view.message || "템플릿을 불러오지 못했습니다."}</LoadFailed>}</Middle>
@@ -354,10 +352,7 @@ function DetailPreview({ template, body, onClose }: { template: TemplateDraft; b
   const parts = [["머리말", template.header], ["본문", body], ["꼬리말", template.footer]] as const
   return <DialogFrame label="본문과 이어서 보기" className="w-[984px]" outside onClose={onClose}>
     <div className="flex h-[calc(100vh-64px)] flex-col">
-      <header className="flex shrink-0 items-center gap-3 py-3 pr-3 pl-5">
-        <div className="min-w-0 flex-1"><h2 className="text-title font-semibold">본문과 이어서 보기</h2><p className="truncate text-muted-foreground">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p></div>
-        <Button variant="ghost" size="icon" aria-label="닫기" onClick={onClose}><X /></Button>
-      </header>
+      <DialogTitle title="본문과 이어서 보기" onClose={onClose}><p className="truncate text-label text-muted-foreground">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p></DialogTitle>
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted px-5 py-4">
         {parts.map(([label, html]) => <section key={label} aria-label={label} className="flex gap-3">
           <h3 className="w-12 shrink-0 pt-1 text-right text-label font-medium text-muted-foreground">{label}</h3>

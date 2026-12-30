@@ -4,7 +4,7 @@
  * 펼친 쇼핑몰의 상세 양식은 플토 것이라 <slot name="detail">로 그 줄 아래에 보인다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react"
-import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search, X } from "@/components/icons"
+import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search } from "@/components/icons"
 
 import type { CategoryDialogSource, CategoryDialogView, CategoryShop, CategoryTemplate, ShopStatus, TemplateTab } from "@/bridge/category-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -16,6 +16,8 @@ import { ListButton } from "@/components/ui/list-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { FilterChip } from "@/components/ui/filter-chip"
 import { cn } from "@/lib/utils"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 const NOTES = [
   "이미 카테고리가 있는 상품도 여기서 고른 카테고리로 바뀝니다.",
@@ -53,7 +55,7 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
   const root = useRef<HTMLDivElement>(null)
   // 템플릿을 고르기 전에는 할 일이 목록에만 있다.
   const listOpen = list || view.selected === null
-  const focus = (name: string) => root.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`)?.focus()
+  const focus = (name: "first" | "last") => root.current?.querySelector<HTMLElement>(name === "first" ? "header [aria-label=닫기]" : "[data-focus=last]")?.focus()
 
   return (
     <div
@@ -63,14 +65,9 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
       onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation() }}
     >
       <span tabIndex={0} aria-hidden onFocus={() => focus("last")} />
-      <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
-        <h2 className="text-title font-semibold">카테고리 템플릿 설정</h2>
-        <Button data-focus="first" variant="ghost" size="icon" aria-label="닫기" onClick={source.close}>
-          <X />
-        </Button>
-      </header>
+      <DialogTitle title="카테고리 템플릿 설정" onClose={source.close} />
       <Notes products={view.products} />
-      <div className="flex min-h-0 flex-1 border-y border-border">
+      <div className="flex min-h-0 flex-1 border-t border-table-line">
         {listOpen && <Templates view={view} source={source} onCollapse={view.selected === null ? undefined : () => setList(false)} />}
         <Shops view={view} source={source} expand={listOpen ? null : (
           <Button variant="outline" size="icon" title="템플릿 목록 펼치기" aria-label="템플릿 목록 펼치기" onClick={() => setList(true)}>
@@ -78,14 +75,14 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
           </Button>
         )} />
       </div>
-      <footer className="flex shrink-0 items-center gap-2 px-5 py-3">
+      <DialogFooter panels>
         <p role="status" className="mr-auto min-w-0 text-muted-foreground">{nextStep(view)}</p>
         <Button data-focus="last" variant="outline" onClick={source.close}>닫기</Button>
         <Button disabled={!view.ready || view.selected === "new" || !!view.busy || view.opening !== null} onClick={source.apply}>
           {view.busy === "apply" && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
           설정
         </Button>
-      </footer>
+      </DialogFooter>
       <span tabIndex={0} aria-hidden onFocus={() => focus("first")} />
     </div>
   )

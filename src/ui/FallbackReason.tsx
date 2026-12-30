@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { logFallback, markAsked, needsReason, type FallbackKind, type FallbackReason } from "@/lib/fallback-log"
+import { DialogFrame } from "./DialogFrame"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 const REASONS: { id: Exclude<FallbackReason, "skip">; label: string }[] = [
   { id: "missing", label: "필요한 기능이 없어요" },
@@ -36,23 +39,13 @@ export function useFallbackPrompt() {
 }
 
 function ReasonDialog({ onDone }: { onDone: (reason: FallbackReason, note?: string) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [note, setNote] = useState("")
-  useEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
   return (
-    <dialog ref={dialog} aria-label="원래 화면으로 바꾸는 이유"
-      onCancel={(e) => { e.preventDefault(); onDone("skip", note) }}
-      onKeyDown={(e) => e.stopPropagation()}
-      className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
-      <div className="space-y-4 p-5">
-        <div className="space-y-1">
-          <strong className="block text-title font-semibold">원래 화면으로 바꾸는 이유가 있나요?</strong>
-          <p className="text-label text-muted-foreground">새 화면을 고치는 데 씁니다. 이 화면에서는 오늘 한 번만 묻습니다.</p>
-        </div>
+    <DialogFrame label="원래 화면으로 바꾸는 이유" onClose={() => onDone("skip", note)} className="w-[480px] text-body">
+      <DialogTitle title="원래 화면으로 바꾸는 이유가 있나요?" onClose={() => onDone("skip", note)}>
+        <p className="text-label text-muted-foreground">새 화면을 고치는 데 씁니다. 이 화면에서는 오늘 한 번만 묻습니다.</p>
+      </DialogTitle>
+      <div className="space-y-4 px-5 pt-1 pb-5">
         <div className="grid grid-cols-2 gap-2">
           {REASONS.map((r) => (
             <Button key={r.id} variant="outline" onClick={() => onDone(r.id, note)}>{r.label}</Button>
@@ -62,10 +55,8 @@ function ReasonDialog({ onDone }: { onDone: (reason: FallbackReason, note?: stri
           무엇이 필요했나요? (선택, 고객 정보는 적지 마세요)
           <Input className="mt-2" maxLength={100} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <div className="flex justify-end">
-          <Button variant="ghost" onClick={() => onDone("skip", note)}>건너뛰기</Button>
-        </div>
       </div>
-    </dialog>
+      <DialogFooter><Button variant="outline" onClick={() => onDone("skip", note)}>건너뛰기</Button></DialogFooter>
+    </DialogFrame>
   )
 }

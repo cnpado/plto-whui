@@ -4,7 +4,7 @@ import { ask } from "@/lib/ask"
 import { Deployments, type Deployment } from "./Deployments"
 import { ImageStoreSettings, type ImageStore, type ImageStoreInput } from "./ImageStoreSettings"
 import { PhoneSettings } from "./PhoneSettings"
-import { RefreshCw, X } from "@/components/icons"
+import { RefreshCw } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { confirmFocus } from "./confirm-focus"
@@ -14,6 +14,8 @@ import { request, SessionExpired, type Session } from "@/bridge/team-memos"
 import type { FallbackEvent } from "@/lib/fallback-log"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Loading } from "@/components/ui/loading"
+import { DialogFrame } from "./DialogFrame"
+import { DialogTitle } from "./DialogTitle"
 
 type System = {
   deployment?:Deployment
@@ -46,7 +48,6 @@ const CONFIRM: Record<string,string> = { grant:"관리자 지정", revoke:"권�
 const labels = ["서버 상태","직원 및 권한","백업 및 복구","배포 현황","원래 화면 전환","전화 연동","이미지 저장소"]
 const time = timeText
 export function SystemSettings({session,close}:{session:Session;close:()=>void}) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [page, select] = useState(0)
   const [data, display] = useState<System>()
   const [busy, wait] = useState(false)
@@ -97,10 +98,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     } finally { locked.current=false; wait(false) }
   }
   useEffect(()=>{
-    const node = dialog.current!
-    node.showModal()
     void run()
-    return ()=>node.close()
   },[session])
   useEffect(()=>{
     if(page!==3) return
@@ -122,14 +120,9 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     },10000)
     return ()=>{live=false;clearInterval(timer)}
   },[page,session])
-  return <dialog ref={dialog} aria-label="시스템 관리" onCancel={e=>{e.preventDefault();if(!busy)close()}}
-    onKeyDown={e=>e.stopPropagation()}
-    className="fixed inset-0 m-auto w-[600px] max-w-[94vw] rounded-lg bg-background p-0 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
-    <div className="flex items-center gap-2 py-3 pr-3 pl-5">
-      <strong className="flex-1 text-title font-semibold">시스템 관리</strong>
-      {data && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
-      <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={close}><X/></Button>
-    </div>
+  return <DialogFrame label="시스템 관리" onClose={busy ? undefined : close} className="w-[600px] text-body">
+    <DialogTitle title="시스템 관리" onClose={close} disabled={busy}
+      tools={data && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}/>
     {data && !data.rolesOnly && <ToggleGroup type="single" variant="line" aria-label="시스템 관리 화면" className="px-2" disabled={busy}
       value={String(page)} onValueChange={v=>{if(v){select(Number(v));setConfirm(undefined);tell("")}}}>
       {labels.map((label,i)=><ToggleGroupItem key={label} value={String(i)}>{label}</ToggleGroupItem>)}
@@ -212,7 +205,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         </div>}
       </>}
     </div>
-  </dialog>
+  </DialogFrame>
 }
 
 const REASON_LABEL: Record<string,string> = { missing:"기능 없음", hard:"찾기 어려움", error:"오류", habit:"원래 화면이 편함", skip:"건너뜀" }

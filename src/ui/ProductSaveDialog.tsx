@@ -9,6 +9,7 @@ import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { DialogFrame } from "./DialogFrame"
 import { DialogTitle } from "./DialogTitle"
 import { confirmFocus } from "./confirm-focus"
+import { DialogFooter } from "./DialogFooter"
 
 export function ProductSaveDialog({ groups, sku, enabled, saving, revert, close, save }: {
   groups: ProductGroup[]
@@ -51,19 +52,18 @@ export function ProductSaveDialog({ groups, sku, enabled, saving, revert, close,
           </ReviewItem>
         })}
       </ReviewList>
-      <footer className="face-panel shrink-0 space-y-3 rounded-b-lg bg-background px-5 py-3">
+      <DialogFooter notice={<>
         <p role="status" className="text-label text-muted-foreground">{saving ? "저장하고 결과를 확인하는 중…" : <>현재 목록에서 원본이 일치하는 상품만 저장합니다.{pending > 0 && ` 판매중·종료대기 ${pending}개는 수정대기로 바뀔 수 있습니다.`}</>}</p>
         {warnings && <label className="flex items-center gap-2 text-danger-fg">
           <Checkbox {...(enabled && needsCheck && confirmFocus)} checked={confirmed} disabled={saving} onCheckedChange={value => setConfirmed(value === true)} />
           판매가가 0원이거나 50% 이상 변동되는 항목을 확인했습니다.
         </label>}
-        <div className="flex justify-end gap-2">
+      </>}>
           <Button {...(!enabled && confirmFocus)} variant="outline" disabled={saving} onClick={close}>취소</Button>
           <Button {...(canSave && confirmFocus)} disabled={!canSave} aria-busy={saving || undefined} onClick={() => { if (canSave) save() }}>
             {saving && <Loader2 className="motion-safe:animate-spin" />}상품 {formatCount(groups.length)}개 저장
           </Button>
-        </div>
-      </footer>
+      </DialogFooter>
     </div>
   </DialogFrame>
 }

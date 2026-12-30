@@ -12,11 +12,13 @@ import { SimpleSelect } from "@/components/ui/select"
 import { fields, operators, conditionsOf, valueOf, type Condition, type Field, classify, splitValues, type DispatchRow, type Template } from "@/lib/dispatch"
 import { knownCorps } from "@/lib/corp"
 import { cn } from "@/lib/utils"
-import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
 import { LeaveDialog } from "./LeaveDialog"
 import { OrderStatus } from "./StatusBadge"
 import { FieldError } from "@/components/ui/field-error"
+import { ConfirmDialog } from "./ConfirmDialog"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 type Entry = Condition & { key:string }
 const entry = (c: Condition): Entry => ({ ...c, key:crypto.randomUUID() })
@@ -44,14 +46,8 @@ export function DispatchEditor(props: Props) {
 }
 
 function RemoveTab({ tab, templates, save, close }: Props & { tab: Template }) {
-  return <DialogFrame label="출고 탭 삭제" onClose={close} className="w-[480px] p-6 text-body">
-    <h2 className="text-title font-semibold">‘{tab.name}’ 탭을 삭제할까요?</h2>
-    <p className="mt-2 text-muted-foreground">저장한 조건만 지워지고 주문은 바뀌지 않습니다.</p>
-    <div className="mt-5 flex justify-end gap-2">
-      <Button variant="outline" onClick={close}>취소</Button>
-      <Button {...confirmFocus} variant="destructive" onClick={() => save(templates.filter(t => t.id !== tab.id), "")}>삭제</Button>
-    </div>
-  </DialogFrame>
+  return <ConfirmDialog title={`‘${tab.name}’ 탭을 삭제할까요?`} body="저장한 조건만 지워지고 주문은 바뀌지 않습니다." action="삭제" destructive
+    onAnswer={yes => yes ? save(templates.filter(t => t.id !== tab.id), "") : close()}/>
 }
 
 function EditTab({ edit, templates, rows, pending, save, close }: Props) {
@@ -108,10 +104,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
 
   return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} className="w-[840px]">
     <form ref={form} noValidate className="flex max-h-[calc(100vh-64px)] flex-col" onSubmit={e => { e.preventDefault(); submit() }}>
-      <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
-        <h2 className="text-title font-semibold">{t ? "출고 탭 수정" : "출고 탭 추가"}</h2>
-        <Button type="button" variant="ghost" size="icon" aria-label="닫기" onClick={leave}><X/></Button>
-      </header>
+      <DialogTitle title={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave}/>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
         <label className="flex flex-col gap-1">
           <span className="text-label text-muted-foreground">탭 이름</span>
@@ -177,10 +170,10 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
           </div>
         </section>
       </div>
-      <footer className="flex shrink-0 items-center justify-end gap-2 px-5 pt-2 pb-5">
+      <DialogFooter panels>
         <Button type="button" variant="outline" onClick={leave}>취소</Button>
         <Button type="submit">{t ? "저장" : "추가"}</Button>
-      </footer>
+      </DialogFooter>
     </form>
     {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close}/>}
   </DialogFrame>

@@ -15,6 +15,7 @@ import { DialogFrame } from "./DialogFrame"
 import { DialogTitle } from "./DialogTitle"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
+import { DialogFooter } from "./DialogFooter"
 
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set)
@@ -129,7 +130,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
           </section>
         </>}
       </div>
-      <footer className="face-panel flex shrink-0 flex-col gap-3 rounded-b-lg bg-background px-5 py-3">
+      <DialogFooter notice={<>
         {together && items.has("shop_sale_name") && <Alert variant="warning"><AlertDescription>
           고른 쇼핑몰의 상품명이 모두 「{name}」(으)로 바뀝니다. 쇼핑몰마다 다르게 적은 상품명은 남지 않습니다.
         </AlertDescription></Alert>}
@@ -140,12 +141,11 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
           옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인해 주세요.
         </p>}
         {changes.category && <p className="text-label text-muted-foreground">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
-        <div className="flex items-center justify-end gap-2">
+      </>}>
           {missing && <p className="mr-auto text-label text-muted-foreground">{missing}</p>}
           <Button type="button" variant="outline" onClick={close}>취소</Button>
           <Button type="submit" disabled={!ready}>{together && chosen.length > 0 ? `쇼핑몰 상품 ${formatCount(chosen.length)}개 함께 저장` : "마스터상품 저장"}</Button>
-        </div>
-      </footer>
+      </DialogFooter>
     </form>
   </DialogFrame>
 }

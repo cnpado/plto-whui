@@ -4,7 +4,7 @@
  * 완료 버튼은 없다. 플토를 다시 조회해 상태가 바뀐 것을 확인해야 끝난다.
  */
 import { useState, type ReactNode } from "react"
-import { Clock3, ExternalLink, Loader2, TriangleAlert, UserRound, X } from "@/components/icons"
+import { Clock3, ExternalLink, Loader2, TriangleAlert, UserRound } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ListButton } from "@/components/ui/list-button"
@@ -17,6 +17,8 @@ import { confirmFocus } from "./confirm-focus"
 import { CopyButton } from "./CopyButton"
 import { DialogFrame } from "./DialogFrame"
 import { OrderStatus, StatusBadge } from "./StatusBadge"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 const Product = ({ item }: { item: Recheck }) => <><span className="line-clamp-2 text-foreground">{item.product}</span>{item.shop} · {daysLabel(item.days)}</>
 
@@ -156,10 +158,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
     <div className="flex max-h-[calc(100vh-32px)] flex-col overflow-y-auto sm:h-[520px] sm:flex-row sm:overflow-hidden">
       <OrderInfo item={item} status={view === "done" ? status : "주문재확인"} />
       <div aria-busy={busy} className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
-          <h2 className="text-title font-semibold">주문재확인 처리</h2>
-          <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy || saving} onClick={onClose}><X /></Button>
-        </header>
+        <DialogTitle title="주문재확인 처리" onClose={onClose} disabled={busy || saving} />
         <div className="flex min-h-0 flex-1 flex-col gap-6 px-5 pt-1 pb-5 sm:overflow-y-auto">
           {view === "check" && <>
             <Step number={1} title="쇼핑몰에서 실제 상태를 확인하세요">
@@ -215,13 +214,13 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
         </div>
 
         {/* 누르기 전에 읽어야 하는 안내는 본문과 함께 밀려나지 않게 버튼 바로 위에 둔다. */}
-        {!busy && <footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
+        {!busy && <DialogFooter panels notice={<>
           {view === "check" && repeat && <Alert variant="warning"><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
             <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기고 플토에 문의해 주세요.</AlertDescription></Alert>}
           {view === "confirm" && effect && <Alert variant="warning"><AlertTitle>{effect}</AlertTitle></Alert>}
           {failure && <Alert variant="destructive"><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>{failure}</AlertDescription></Alert>}
           {view === "check" && error && <Alert variant="destructive"><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="flex flex-wrap items-center justify-end gap-2">
+        </>}>
             {view === "check" && <>
               <div className="mr-auto flex gap-2">
                 <Button variant="outline" onClick={() => setView("later")}>나중에</Button>
@@ -235,8 +234,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
             {view === "later" && <>{back}<Button disabled={!reason || saving} onClick={() => void save(() => onLater(reason))}>나중에 처리</Button></>}
             {view === "hand" && <>{back}<Button disabled={!name || saving} onClick={() => void save(() => onHand(name))}>담당 넘기기</Button></>}
             {view === "done" && <Button {...confirmFocus} onClick={onClose}>닫기</Button>}
-          </div>
-        </footer>}
+        </DialogFooter>}
       </div>
     </div>
   </DialogFrame>

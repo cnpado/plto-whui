@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { notify } from "@/lib/ask"
 import { createRoot } from "react-dom/client"
-import { Loader2, X } from "@/components/icons"
+import { Loader2 } from "@/components/icons"
 import { formatCount } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
@@ -22,6 +22,7 @@ import { parcels, shipmentPlan, type MemoJob, type Parcel } from "@/lib/split-sh
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { DialogFooter } from "./DialogFooter"
+import { DialogTitle } from "./DialogTitle"
 
 type ReceiptStatus = "waiting" | "unknown" | "checking" | "failed" | number
 type Action = (skip:ReadonlySet<string>) => Promise<void>
@@ -354,10 +355,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
   }
 
   return <div ref={panel} className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[840px]" : "w-[600px]"}`}>
-    <header className="flex items-center gap-3 py-3 pr-3 pl-5">
-      <h2 className="min-w-0 flex-1 truncate text-title font-semibold">{batch ? batch.carrier+" 송장 등록" : "송장 등록"}</h2>
-      <Button size="icon" variant="ghost" aria-label="닫기" disabled={busy && receipt===undefined} onClick={canFinish ? finish : minimize}><X /></Button>
-    </header>
+    <DialogTitle title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}/>
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
     <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
       {leave()}

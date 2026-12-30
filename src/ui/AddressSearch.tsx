@@ -3,7 +3,7 @@
  * Enter로 검색하고 ↓로 결과에 내려가 Enter로 고른다. 결과 자리의 높이는 상태가 바뀌어도 그대로 둔다.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Search, X } from "@/components/icons"
+import { Search } from "@/components/icons"
 
 import type { AddressPage, AddressSource } from "@/bridge/address-search"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { TablePager } from "./TablePager"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
+import { DialogTitle } from "./DialogTitle"
 
 type Result = { keyword: string; page: number; data: AddressPage }
 
@@ -76,12 +77,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
   const data = result?.data
   return (
     <div className="flex max-h-[calc(100vh-64px)] flex-col" onKeyDown={onKeyDown}>
-      <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
-        <h2 className="text-title font-semibold">주소 검색</h2>
-        <Button variant="ghost" size="icon" aria-label="닫기" onClick={() => source.close()}>
-          <X />
-        </Button>
-      </header>
+      <DialogTitle title="주소 검색" onClose={() => source.close()} />
       <form
         className="flex shrink-0 gap-2 px-5 pb-3"
         onSubmit={(e) => {
