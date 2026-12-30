@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ArrowRight, ChevronDown, Copy, Loader2 } from "@/components/icons"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { FieldTrigger } from "@/components/ui/field-trigger"
@@ -14,7 +15,8 @@ import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { parseNick } from "@/lib/corp"
-import { currentTemplates, findShopTemplates, fromReference, sameName, summarize, type ShopTemplateSource, type TemplatePicks, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
+import { currentTemplates, findShopTemplates, fromReference, sameName, summarize, type ShopTemplate, type ShopTemplateSource, type TemplatePicks, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
+import { parseTemplateName, recommendTemplates } from "@/lib/template-match"
 import { cn, formatCount } from "@/lib/utils"
 import { CorpChip } from "./CorpChip"
 import { DialogFrame } from "./DialogFrame"
@@ -103,7 +105,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
             </div>
           </div>
           <ul aria-label="쇼핑몰별 템플릿">
-            {list.map((s) => <ShopRow key={s.key} shop={s} picked={picks[s.key]} disabled={saving} onPick={(no) => pick(s, no)} />)}
+            {list.map((s) => <ShopRow key={s.key} shop={s} picked={picks[s.key]} disabled={saving} others={list.flatMap((o) => o.key === s.key ? [] : o.templates.find((t) => t.no === picks[o.key])?.name ?? [])} onPick={(no) => pick(s, no)} />)}
           </ul>
         </div>
       </>}
@@ -130,7 +132,27 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
 
 const COLUMNS = "grid grid-cols-[232px_minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-x-3 px-2"
 
-function ShopRow({ shop, picked, disabled, onPick }: { shop: TemplateShop; picked?: number; disabled: boolean; onPick: (no: number | null) => void }) {
+type RowProps = {
+  shop: TemplateShop
+  picked?: number
+  /** 다른 쇼핑몰에 고른 템플릿 이름. 추천 순서에 쓴다. */
+  others: string[]
+  disabled: boolean
+  onPick: (no: number | null) => void
+}
+
+/** 이름 앞의 브랜드와 품목을 배지로 보인다. */
+function TemplateName({ name }: { name: string }) {
+  const read = parseTemplateName(name)
+  if (!read) return name
+  const label = `${read.brand}>${read.items.join("/")}`
+  return <>
+    <Badge title={label} className="mr-2 max-w-full bg-neutral-fill align-[1px] text-neutral-fg"><span className="truncate">{label}</span></Badge>
+    {read.rest}
+  </>
+}
+
+function ShopRow({ shop, picked, others, disabled, onPick }: RowProps) {
   const { corp, alias } = parseNick(shop.nick)
   const now = currentTemplates(shop)
   const label = [corp, shop.shop, alias].filter(Boolean).join(" ")
@@ -145,11 +167,11 @@ function ShopRow({ shop, picked, disabled, onPick }: { shop: TemplateShop; picke
     </div>
     <ul aria-label="지금 템플릿" className="min-w-0">
       {now.map(({ name, count }, i) => <li key={i} className={cn("break-words", name === null && "text-muted-foreground")}>
-        {name ?? "미지정"}{now.length > 1 && <span className="text-label text-muted-foreground tabular-nums"> {formatCount(count)}개</span>}
+        {name === null ? "미지정" : <TemplateName name={name} />}{now.length > 1 && <span className="text-label text-muted-foreground tabular-nums"> {formatCount(count)}개</span>}
       </li>)}
     </ul>
     <ArrowRight aria-hidden className={cn("size-4", picked === undefined ? "invisible" : "text-muted-foreground")} />
-    {shop.templates.length ? <TemplatePicker label={label} shop={shop} picked={picked} disabled={disabled} onPick={onPick} />
+    {shop.templates.length ? <TemplatePicker label={label} shop={shop} picked={picked} others={others} disabled={disabled} onPick={onPick} />
       : <p className="text-muted-foreground">이 계정에 만든 템플릿이 없습니다.</p>}
   </li>
 }
@@ -187,24 +209,31 @@ function SearchPopover({ trigger, search, placeholder, disabled, className, chil
   </Popover>
 }
 
-function TemplatePicker({ label, shop, picked, disabled, onPick }: { label: string; shop: TemplateShop; picked?: number; disabled: boolean; onPick: (no: number | null) => void }) {
+function TemplatePicker({ label, shop, picked, others, disabled, onPick }: RowProps & { label: string }) {
   const chosen = shop.templates.find((t) => t.no === picked)
   const same = chosen && shop.products.every((p) => p.template?.no === chosen.no)
   return <div className="min-w-0">
     <SearchPopover search="템플릿 찾기" placeholder="템플릿 이름이나 코드" disabled={disabled} className="w-[max(320px,var(--radix-popover-trigger-width))]"
       trigger={<FieldTrigger data-edited={chosen && !same ? true : undefined} aria-label={`${label} 바꿀 템플릿`} className="h-auto min-h-8 w-full py-1 text-left text-table">
-        <span className={cn("min-w-0 flex-1 break-words", !chosen && "text-muted-foreground")}>{chosen?.name ?? "그대로 두기"}</span>
+        <span className={cn("min-w-0 flex-1 break-words", !chosen && "text-muted-foreground")}>{chosen ? <TemplateName name={chosen.name} /> : "그대로 두기"}</span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </FieldTrigger>}>
       {(query, close) => {
         const found = findShopTemplates(shop.templates, query)
         const choose = (no: number | null) => { close(); onPick(no) }
+        const recommended = recommendTemplates(found, shop.products.map((p) => p.match), others)
+        const rest = found.filter((t) => !recommended.includes(t))
+        const row = (t: ShopTemplate) => <ListButton key={t.no} data-row="" picked={t.no === picked} aria-pressed={t.no === picked} className="w-full whitespace-normal" onClick={() => choose(t.no)}>
+          <span className="min-w-0 flex-1 break-words"><TemplateName name={t.name} /></span>
+          <span className="shrink-0 text-label text-muted-foreground tabular-nums">{t.no}</span>
+        </ListButton>
+        const group = (title: string, list: ShopTemplate[]) => list.length > 0 && <section aria-label={title}>
+          <h3 className="px-2 pt-2 pb-1 text-label font-medium text-muted-foreground">{title}</h3>
+          {list.map(row)}
+        </section>
         return <>
           {!query.trim() && <ListButton data-row="" className="w-full text-muted-foreground" onClick={() => choose(null)}>그대로 두기</ListButton>}
-          {found.map((t) => <ListButton key={t.no} data-row="" picked={t.no === picked} aria-pressed={t.no === picked} className="w-full whitespace-normal" onClick={() => choose(t.no)}>
-            <span className="min-w-0 flex-1 break-words">{t.name}</span>
-            <span className="shrink-0 text-label text-muted-foreground tabular-nums">{t.no}</span>
-          </ListButton>)}
+          {recommended.length ? <>{group("상품에 맞는 템플릿", recommended)}{group("다른 템플릿", rest)}</> : found.map(row)}
           {!found.length && <EmptyMessage>맞는 템플릿이 없습니다.</EmptyMessage>}
         </>
       }}

@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { shopTemplateSource, templateRows } from "./shop-template"
 
 const row = (id: number, sale: number, shop: string, template: number | null, more = {}) =>
-  ({ ol_shop_no: id, sale_no: sale, shop_cd: shop, shop_id: "demo", shop_name: "가상 " + shop, seller_nick: "#가상 메인", sale_status: "판매대기", template_no: template, template_name: template && "예시 " + template, ...more })
+  ({ ol_shop_no: id, sale_no: sale, shop_cd: shop, shop_id: "demo", shop_name: "가상 " + shop, seller_nick: "#가상 메인", sale_status: "판매대기", shop_sale_name: "예시 프린터", sol_cate_name: "프린터", ship_price_type: "무료", template_no: template, template_name: template && "예시 " + template, ...more })
 
 function fixture({ fail = false, stale = false } = {}) {
   const selected = [row(1, 10, "A", null), row(2, 11, "A", 5, { sale_status: "판매중" }), row(3, 10, "B", 7)]
@@ -44,7 +44,10 @@ test("쇼핑몰 계정별로 묶고 즐겨찾기를 먼저 보인다", async () 
   const [a, b] = await fixture().source.load()
   assert.deepEqual([a.key, a.nick, a.products.length, b.products.length], ["A|demo", "#가상 메인", 2, 1])
   assert.deepEqual(a.templates.map((t) => t.no), [6, 5])
-  assert.deepEqual(a.products[1], { id: "2", selling: true, template: { no: 5, name: "예시 5" } })
+  assert.deepEqual(a.products[1], { id: "2", selling: true, template: { no: 5, name: "예시 5" }, match: { name: "예시 프린터", category: "프린터", free: true, others: [] } })
+  // 같은 상품이 다른 쇼핑몰에서 쓰는 템플릿
+  assert.deepEqual(a.products[0].match.others, ["예시 7"])
+  assert.deepEqual(b.products[0].match.others, [])
 })
 
 test("다른 상품만, 지금 쇼핑몰에 쓸 수 있는 것부터 가져올 상품으로 보인다", async () => {

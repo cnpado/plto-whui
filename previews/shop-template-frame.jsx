@@ -16,19 +16,21 @@ const container=document.createElement("div"),portal=document.createElement("div
 shadow.append(style,container,portal)
 
 // 쇼핑몰, 템플릿, 상품은 모두 지어낸 것이다. 계정마다 템플릿 번호가 다른 점만 실제와 같다.
-const names=["/예시/프린터 무료배송 예약판매","/예시/프린터 무료배송 오늘출발","/예시/소모품 무료배송 일반배송","/예시/소모품 유료배송 일반배송"]
-const plain=["/예시/프린터 무료배송","/예시/소모품 유료배송"]
+// 새 이름과 예전 이름(/브랜드/품목)을 함께 둔다.
+const names=["[예시>토너/잉크] 무료배송 일반배송","[예시>토너/잉크] 유료배송 일반배송","[예시>프린터/복합기] 무료배송 예약판매","[예시>프린터/복합기] 무료배송 오늘출발"]
+const plain=["/예시/토너 잉크 유료배송","/예시/프린터 복합기 무료배송"]
 const malls=[["예시스토어-B","#가상 온라인스토어",names],["예시스토어-B","#샘플 온라인쇼핑몰",names],["예시번가","#가상 메인",names],["예시온","#가상 메인",plain],["예시카페","#가상 공식파트너 온라인쇼핑몰 2호점",plain]]
 if(state==="many") malls.push(...["예시마켓","예시홈쇼핑 통합","예시배송","예시톡 스토어","예시몰"].map((n,i)=>[n,i%2?"#샘플 메인":"#가상 메인",i===4?[]:i%2?plain:names]))
 const shops=malls.map(([shop,nick,list],i)=>{
-  const templates=list.map((name,n)=>({no:9000001+i*10+n,name})),t=n=>templates[n]??null
+  const templates=list.map((name,n)=>({no:9000001+i*10+n,name})),t=n=>templates[list===names?n+2:1-n]??null
   const now={replace:[t(0),t(0),t(1),null],mixed:[t(0),t(1),t(1),null],same:[t(0),t(0),t(0),t(0)]}[state==="mixed"&&i>1?"none":state]??[null,null,null,null]
-  return {key:"shop"+i,shop,nick,templates,products:now.map((template,p)=>({id:i+"-"+p,template,selling:state==="replace"&&p<2}))}
+  return {key:"shop"+i,shop,nick,templates,products:now.map((template,p)=>({id:i+"-"+p,template,selling:state==="replace"&&p<2,
+    match:{name:state==="picker-other"&&p?"예시 토너 T10":"예시 프린터 P500",category:"",free:true,others:[]}}))}
 })
-const first=Object.fromEntries(shops.filter(s=>s.templates.length).map(s=>[s.key,s.templates[0].no]))
+const first=Object.fromEntries(shops.filter(s=>s.templates.length).map(s=>[s.key,(s.templates[2]??s.templates[1]).no]))
 const references=[
   {id:"1",name:"예시 프린터 P400 무선",code:"demo-prt-p400w",templates:first},
-  {id:"2",name:"예시 프린터 P300",code:"demo-prt-p300",templates:{shop0:shops[0].templates[1].no,shop1:shops[1].templates[1].no}},
+  {id:"2",name:"예시 프린터 P300",code:"demo-prt-p300",templates:{shop0:shops[0].templates[3].no,shop1:shops[1].templates[3].no}},
   {id:"3",name:"예시 토너 T10 검정",code:"demo-tnr-t10",templates:{shop9:1}},
 ]
 const wait=()=>new Promise(()=>{})
@@ -55,7 +57,7 @@ const bring=[["button",has("다른 상품에서 가져오기")],["[data-row]",ha
 const open=n=>["li button",has("그대로 두기"),n]
 const save=["footer button",has("저장")]
 const steps={
-  picker:[open(0)],"picker-none":[open(0),["input",()=>true,"없는 이름"]],
+  picker:[open(0)],"picker-other":[open(0)],"picker-order":[open(0),["[data-row]",has("오늘출발")],open(0)],"picker-none":[open(0),["input",()=>true,"없는 이름"]],
   one:[open(0),["[data-row]",has("예약판매")]],
   reference:[bring[0]],"reference-failed":[bring[0]],
   filled:bring,replace:bring,same:bring,many:bring,saving:[...bring,save],"save-failed":[...bring,save],"save-unsure":[...bring,save],

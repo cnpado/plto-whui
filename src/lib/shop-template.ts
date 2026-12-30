@@ -2,6 +2,8 @@
  * 쇼핑몰별 템플릿 설정(ui/ShopTemplateDialog)의 값과 계산.
  * 쇼핑몰 계정마다 템플릿 번호가 다르므로 다른 계정에는 이름으로 맞춘다.
  */
+import type { MatchProduct } from "./template-match"
+
 export interface ShopTemplate { no: number; name: string }
 
 export interface TemplateProduct {
@@ -10,6 +12,8 @@ export interface TemplateProduct {
   template: ShopTemplate | null
   /** 저장하면 수정대기로 바뀌는 상품(판매중) */
   selling: boolean
+  /** 템플릿을 추천할 때 견주는 정보 */
+  match: MatchProduct
 }
 
 export interface TemplateShop {

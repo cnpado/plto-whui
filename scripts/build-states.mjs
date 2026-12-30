@@ -471,7 +471,9 @@ export async function buildStates({root,css,globalCss}) {
   ]})
   await buildGallery({root,css,globalCss,shopTemplate:true,states:[
     ["고르기","처음 상태 · 모두 미지정","start"],
-    ["고르기","템플릿 목록","picker"],
+    ["고르기","템플릿 목록 · 상품에 맞는 것 먼저","picker"],
+    ["고르기","다른 쇼핑몰에 고른 배송과 같은 것 먼저","picker-order"],
+    ["고르기","종류가 다른 상품 · 추천 없음","picker-other"],
     ["고르기","맞는 템플릿 없음","picker-none"],
     ["고르기","한 곳을 고름 · 같은 이름 넣기","one"],
     ["고르기","다른 상품에서 가져오기","reference"],

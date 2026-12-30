@@ -43,12 +43,21 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
   for (const row of rows) groups.set(keyOf(row), [...groups.get(keyOf(row)) ?? [], row])
   const selected = new Set(rows.map((r) => Number(r.sale_no)))
   let shops: TemplateShop[] = []
+
+  /** 상품을 번호로 모두 조회한다. */
+  const byProduct = async (products: number[]) => {
+    const found: Any[] = []
+    for (let i = 0; i < products.length; i += PAGE) found.push(...await list({ multi_type: "sale_no", multi_search_word: products.slice(i, i + PAGE).join("\n") }))
+    return found
+  }
   let attempted = false
 
   return {
     attempted: () => attempted,
     async load() {
-      shops = await Promise.all([...groups].map(async ([key, items]) => {
+      // 추천에만 쓰므로 조회하지 못해도 창은 그대로 쓴다.
+      const family = byProduct([...selected]).catch((): Any[] => [])
+      const loaded = await Promise.all([...groups].map(async ([key, items]) => {
         const { shop_cd, shop_id, shop_name } = items[0]
         const res = await send(() => services.get("templateModel").templateOnlineProduct({ shop_cd, shop_id, bookmark: "all" }))
         const found: Any[] = res?.data?.results
@@ -60,10 +69,16 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
             .map((t) => ({ no: Number(t.template_no), name: String(t.template_name ?? "") })),
           products: items.map((r) => ({
             id: String(r.ol_shop_no), selling: r.sale_status === "판매중",
+            match: { name: String(r.shop_sale_name ?? ""), category: String(r.sol_cate_name ?? ""), free: r.ship_price_type ? r.ship_price_type === "무료" : null, others: [] as string[] },
             template: r.template_no ? { no: Number(r.template_no), name: String(r.template_name || r.template_no) } : null,
           })),
         }
       }))
+      const used = (await family).filter((r) => r.template_no && r.template_name)
+      const saleOf = new Map(rows.map((r) => [String(r.ol_shop_no), Number(r.sale_no)]))
+      for (const shop of loaded) for (const p of shop.products)
+        p.match.others = used.filter((r) => Number(r.sale_no) === saleOf.get(p.id) && keyOf(r) !== shop.key).map((r) => String(r.template_name))
+      shops = loaded
       return shops
     },
     async references(word) {
@@ -92,10 +107,8 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
       const want = new Map(changes.map((c) => [c.id, c.to]))
       const products = [...new Set(rows.filter((r) => want.has(String(r.ol_shop_no))).map((r) => Number(r.sale_no)))]
       try {
-        for (let i = 0; i < products.length; i += PAGE) {
-          for (const row of await list({ multi_type: "sale_no", multi_search_word: products.slice(i, i + PAGE).join("\n") })) {
-            if (want.get(String(row.ol_shop_no)) === Number(row.template_no)) want.delete(String(row.ol_shop_no))
-          }
+        for (const row of await byProduct(products)) {
+          if (want.get(String(row.ol_shop_no)) === Number(row.template_no)) want.delete(String(row.ol_shop_no))
         }
       } catch {
         throw new Error(UNSURE)
