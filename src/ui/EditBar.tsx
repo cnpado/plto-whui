@@ -14,11 +14,11 @@ import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
-import { orderReport } from "./order-review"
+import { orderReport, orderReview } from "./order-review"
 import { formatCount } from "@/lib/utils"
 import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
+import { EDIT_FIELDS, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { recheckDrafts, saveDrafts, type SavePhase } from "@/bridge/order-save"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { DialogFooter } from "./DialogFooter"
@@ -244,53 +244,56 @@ function SaveDialog({
   const drafts = store.list().filter(d => !d.pending)
   const errors = store.errors(current)
   const saving = phase !== null
-  const offPage = store.plan(current).held.length
-  const saveBlocked = errors.length > 0 || drafts.length === offPage
-  const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
+  const { held, send } = store.plan(current)
+  const groups = orderReview(drafts, errors, held)
+  const saveBlocked = errors.length > 0 || !send.length
 
   return (
     <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[600px]">
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <DialogTitle title="주문 정보 저장" onClose={onClose} disabled={saving}>
           <p className="text-label text-muted-foreground">
-            고친 내용을 확인하고 저장하세요. 주문 {formatCount(drafts.length)}건 · {formatCount(store.cellCount(drafts))}칸
+            수정 {formatCount(drafts.length)}건 · {formatCount(store.cellCount(drafts))}칸
+            {held.length > 0 && <span className="ml-2 text-warning-fg">이번 저장 제외 {formatCount(held.length)}건</span>}
           </p>
         </DialogTitle>
         <ReviewList>
-          {drafts.map((d) => {
-            const errs = errorsOf(d.uniq)
-            const blocked = errs.find((e) => e.key === null)
-            return (
-              <ReviewItem key={d.uniq} warning={errs.length > 0}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{d.title}</span>
-                  {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음 — 이번에 저장하지 않음</span>}
-                  <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
-                    <Undo2 /> 이 주문 되돌리기
-                  </Button>
+          {groups.map(({ scope, uniq, parts, titles, warning, excluded }) => {
+            const bundle = scope === "bundle"
+            return <ReviewItem key={scope + uniq} warning={warning}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{bundle ? `합포장 ${formatCount(titles.length)}건 · 수령 정보` : titles[0]}</span>
+                {excluded && <span className="text-label text-warning-fg">이번 저장 제외</span>}
+                <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving}
+                  onClick={() => {
+                    store.revert(uniq, scope)
+                    if (!store.list().some(d => !d.pending)) onClose()
+                  }}>
+                  <Undo2 /> {bundle ? "수령 정보 되돌리기" : "되돌리기"}
+                </Button>
+              </div>
+              {parts.map(({ title, blocked, fields }, index) => (
+                <div key={index}>
+                  {bundle && <p className="text-label text-muted-foreground">{parts.length === 1 ? titles.join(" · ") : title}</p>}
+                  {blocked && <p className="text-label text-danger-fg">{blocked}</p>}
+                  <dl>
+                    {fields.map(({ key, before, after, error }) => <ChangeRow key={key} label={EDIT_FIELDS[key].label}
+                      before={before || "(비어 있음)"} after={after || "(비어 있음)"} error={error} />)}
+                  </dl>
                 </div>
-                {blocked && <p className="text-label text-danger-fg">{blocked.message}</p>}
-                <dl>
-                  {(Object.entries(d.changes) as [EditKey, string][]).map(([k, v]) => {
-                    const err = errs.find((e) => e.key === k)
-                    const before = d.base[k] == null ? "" : String(d.base[k])
-                    return <ChangeRow key={k} label={EDIT_FIELDS[k].label} before={before || "(비어 있음)"}
-                      after={v || "(비어 있음)"} error={err?.message} />
-                  })}
-                </dl>
-              </ReviewItem>
-            )
+              ))}
+            </ReviewItem>
           })}
         </ReviewList>
-        <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {errors.length}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
+        <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {formatCount(errors.length)}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
           : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
           <p role="status" className="mr-auto min-w-0 text-label text-muted-foreground">{phase ? PHASE_TEXT[phase]
-            : !errors.length && !error && offPage ? `현재 값을 확인할 수 없는 주문과 같은 묶음 ${formatCount(offPage)}건은 저장하지 않습니다.` : ""}</p>
+            : !errors.length && !error && held.length ? "제외한 주문은 같은 묶음이 모두 보이는 목록에서 저장하세요." : ""}</p>
           <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
             취소
           </Button>
           <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked} onClick={onSave}>
-            주문 {formatCount(drafts.length - offPage)}건 저장
+            주문 {formatCount(send.length)}건 저장
           </Button>
         </DialogFooter>
       </div>

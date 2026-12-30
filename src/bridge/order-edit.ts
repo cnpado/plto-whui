@@ -138,6 +138,41 @@ export interface Draft {
   changes: Partial<Record<EditKey, string>>
 }
 
+export type DraftGroup = {
+  scope: "order" | "bundle"
+  rows: { draft: Draft; keys: EditKey[] }[]
+}
+
+/** 검토 화면의 한 묶음은 한 번에 되돌리는 범위다. 함께 바꾼 수령 정보만 모은다. */
+export function draftGroups(drafts: Draft[]): DraftGroup[] {
+  const editable = drafts.filter(d => !d.pending)
+  const groups = new Map<string, DraftGroup>()
+  const bundles = new Map<string, DraftGroup>()
+  for (const draft of editable) {
+    const id = bundleKey(draft.bundle_no)
+    const bundle = id && JSON.stringify([draft.solution, id])
+    const keys = Object.keys(draft.changes) as EditKey[]
+    const shared = bundle ? keys.filter(k => EDIT_FIELDS[k].bundle) : []
+    if (shared.length) {
+      const group: DraftGroup = bundles.get(bundle) ?? { scope: "bundle", rows: [] }
+      group.rows.push({ draft, keys: shared })
+      bundles.set(bundle, group)
+    }
+    groups.set(draft.uniq, { scope: "order", rows: [{ draft, keys }] })
+  }
+  const result: DraftGroup[] = []
+  for (const group of bundles.values()) {
+    if (group.rows.length < 2) continue
+    result.push(group)
+    for (const { draft } of group.rows) {
+      const row = groups.get(draft.uniq)!.rows[0]
+      row.keys = row.keys.filter(k => !EDIT_FIELDS[k].bundle)
+      if (!row.keys.length) groups.delete(draft.uniq)
+    }
+  }
+  return [...result, ...groups.values()]
+}
+
 export interface DraftError {
   uniq: string
   title: string
@@ -245,8 +280,14 @@ export class EditStore {
     this.emit()
   }
 
-  revert(uniq: string) {
-    if (!this.drafts.get(uniq)?.pending && this.drafts.delete(uniq)) this.emit()
+  revert(uniq: string, scope: DraftGroup["scope"] = "order") {
+    const group = draftGroups(this.list()).find(g => g.scope === scope && g.rows.some(r => r.draft.uniq === uniq))
+    if (!group) return
+    for (const { draft, keys } of group.rows) {
+      for (const key of keys) delete draft.changes[key]
+      if (!Object.keys(draft.changes).length) this.drafts.delete(draft.uniq)
+    }
+    this.emit()
   }
 
   clear() {
@@ -281,7 +322,7 @@ export class EditStore {
               uniq: d.uniq,
               title: d.title,
               key: k,
-              message: `고친 뒤 플토에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고치세요.`,
+              message: `플토 값이 ‘${now || "(비어 있음)"}’로 바뀌었습니다. 이 수정을 되돌린 뒤 다시 고치세요.`,
             })
         }
       }

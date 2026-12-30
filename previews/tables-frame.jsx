@@ -33,6 +33,7 @@ const order=edit(1001,"shop_opt_name","화이트")
 const orderSave=[...order,review,["주문 1건 저장"]]
 const closeResult=[find('dialog[aria-label="주문 정보 저장 결과"] header [aria-label="닫기"]')]
 const second=edit(1002,"shop_opt_name","그레이")
+const bundleReview=[...edit(1002,"to_name","예시 수령자"),...second,review]
 const price=edit(11,"sale_price","42000")
 const select=[find('tbody [role="checkbox"]')]
 const memo=find('textarea[aria-label="새 주문 메모"]')
@@ -50,6 +51,9 @@ const scenarios={
   "order-address":[[cell(1002,"to_name")],["주소 고치기"]],
   "order-single":edit(1001,"to_name","예시 수령자"),
   "order-bundle":edit(1002,"to_name","예시 수령자"),
+  "order-bundle-review":bundleReview,
+  "order-bundle-before":bundleReview,
+  "order-bundle-revert":[...bundleReview,["수령 정보 되돌리기"]],
   "order-bundle-edit":edit(1002,"to_name","예시 수령자").slice(0,3),
   "order-review":[...order,review],
   "order-saved":orderSave,
