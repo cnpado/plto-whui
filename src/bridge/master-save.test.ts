@@ -27,6 +27,7 @@ test("ESM 마스터로 묶인 상품은 짝이 있는 것만 남기고 옵션을
   ], nick)
   assert.deepEqual(shops.map((s) => s.id), ["1", "2", "4", "5", "6", "7"])
   assert.deepEqual(shops.map((s) => s.fixedOption), [false, false, false, true, true, true])
+  assert.deepEqual(shops.map((s) => s.categoryOption), [true, true, true, false, false, false])
   assert.deepEqual(shops.map((s) => s.type), ["단일", "단일", "", "", "단일", "물류"])
   assert.equal(masterShops([row(3, "A001"), row(8, "A112")], nick).length, 2)
 })

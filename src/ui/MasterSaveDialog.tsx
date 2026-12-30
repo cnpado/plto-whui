@@ -69,6 +69,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
   const missing = !together ? "" : !items.size ? "함께 저장할 항목을 골라 주세요." : Array.isArray(shops) && !chosen.length ? "저장할 쇼핑몰을 골라 주세요." : ""
   const ready = !together || (chosen.length > 0 && items.size > 0)
   const toggleItem = (value: string) => setItems((prev) => toggled(prev, value))
+  const optionByCategory = items.has("opt") && chosen.some((s) => s.categoryOption)
   const optionSkipped = items.has("opt") ? chosen.filter((s) => s.fixedOption).length : 0
 
   return <DialogFrame label="마스터상품 저장" onClose={close} className="w-[600px]">
@@ -138,6 +139,9 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
         </AlertDescription></Alert>}
         {together && optionSkipped > 0 && <p className="text-label text-muted-foreground">
           「옵션 제외」로 표시한 {formatCount(optionSkipped)}개는 옵션이 바뀌지 않습니다. 스마트스토어 간편옵션과 해외 상품의 옵션도 바뀌지 않습니다.
+        </p>}
+        {together && optionByCategory && <p className="text-label text-muted-foreground">
+          옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인해 주세요.
         </p>}
         {changes.category && <p className="text-label text-muted-foreground">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
         <div className="flex items-center justify-end gap-2">

@@ -69,6 +69,8 @@ export type MasterShop = {
   type: "" | "단일" | "물류"
   /** 옵션을 한꺼번에 바꿀 수 없는 상품 */
   fixedOption: boolean
+  /** 카테고리가 옵션명 직접입력을 막으면 플토가 「옵션없음」으로 두는 상품(옥션, 지마켓) */
+  categoryOption: boolean
   row: Any
 }
 
@@ -91,6 +93,7 @@ export function masterShops(results: Any[], nick: (row: Any) => string): MasterS
     return {
       id: String(r.ol_shop_no), shopCode: String(r.shop_cd), shop: String(r.shop_name || r.shop_cd), nick: nick(r) || String(r.shop_id ?? ""), type, row: r,
       fixedOption: FIXED_OPTION.includes(code(r)) || type === "물류" || (type === "단일" && !ESM.includes(code(r))),
+      categoryOption: type !== "물류" && ESM.includes(code(r)),
     }
   })
 }
