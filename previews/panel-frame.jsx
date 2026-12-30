@@ -1,12 +1,15 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
-import {CircleAlert,CircleCheck,Loader2,RefreshCw,TriangleAlert,X} from "@/components/icons"
+import {CircleAlert,Loader2,RefreshCw,TriangleAlert,X} from "@/components/icons"
 import {Alert,AlertDescription,AlertTitle} from "@/components/ui/alert"
 import {Button} from "@/components/ui/button"
 import {FilterChip} from "@/components/ui/filter-chip"
 import {Checkbox} from "@/components/ui/checkbox"
 import {Input} from "@/components/ui/input"
-import {LoadFailed as RealLoadFailed} from "@/components/ui/load-failed"
+import {Badge} from "@/components/ui/badge"
+import {FieldError} from "@/components/ui/field-error"
+import {LoadFailed} from "@/components/ui/load-failed"
+import {Loading} from "@/components/ui/loading"
 import {RadioItem} from "@/components/ui/radio-item"
 import {Switch} from "@/components/ui/switch"
 import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from "@/components/ui/table"
@@ -14,6 +17,9 @@ import {ToggleGroup,ToggleGroupItem} from "@/components/ui/toggle-group"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {cn} from "@/lib/utils"
+import {CorpChip} from "@/ui/CorpChip"
+import {DialogFooter} from "@/ui/DialogFooter"
+import {DialogTitle} from "@/ui/DialogTitle"
 import {OrderStatus} from "@/ui/StatusBadge"
 
 // docs/design-tokens.md 「작업 창의 패널과 조작 영역」을 설명하는 예시다. 실제 기능이 아니고 주문과 상품은 모두 지어낸 것이다.
@@ -55,7 +61,7 @@ function Page({rules,children}){
 const Window=({label,className="",children})=><section aria-label={label} className={cn("w-full max-w-[840px] overflow-hidden rounded-lg bg-background shadow-elev-3",className)}>{children}</section>
 const Title=({children,mark})=><header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5"><h2 className="flex items-center gap-2 text-title font-semibold">{children}{mark}</h2><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></header>
 const Info=({label,children})=><div className="flex flex-col gap-1"><dt className="text-label text-muted-foreground">{label}</dt><dd>{children}</dd></div>
-const Done=({text,onReset})=><Alert variant="success"><CircleCheck/><AlertTitle>{text}</AlertTitle><AlertDescription><button type="button" className="underline" onClick={onReset}>처음부터 보기</button></AlertDescription></Alert>
+const Done=({text,onReset})=><Alert variant="success"><AlertTitle>{text}</AlertTitle><AlertDescription><button type="button" className="underline" onClick={onReset}>처음부터 보기</button></AlertDescription></Alert>
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 
 const CHECKS=["상품이 주문과 같음","구성품이 모두 있음","사용한 흔적이 없음"],RESULTS=["다시 판매","폐기","구매자에게 돌려보냄"]
@@ -90,8 +96,8 @@ function Inspect({fail}){
           </>}
         </div>
         {!done&&<footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
-          {result==="폐기"&&!error&&<Alert variant="warning"><TriangleAlert/><AlertTitle className="flex items-center gap-2">폐기하면 재고로 되돌릴 수 없습니다 {mark("warn")}</AlertTitle></Alert>}
-          {error&&<Alert variant="destructive"><TriangleAlert/><AlertTitle className="flex items-center gap-2">저장하지 못했습니다 {mark("warn")}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+          {result==="폐기"&&!error&&<Alert variant="warning"><AlertTitle className="flex items-center gap-2">폐기하면 재고로 되돌릴 수 없습니다 {mark("warn")}</AlertTitle></Alert>}
+          {error&&<Alert variant="destructive"><AlertTitle className="flex items-center gap-2">저장하지 못했습니다 {mark("warn")}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="flex items-center gap-2">
             <Button variant="outline" disabled={busy} onClick={()=>setDone("나중에 처리하도록 남겼습니다")}>나중에</Button>{mark("foot")}
             <span className="ml-auto">{mark("copy")}</span>
@@ -151,7 +157,7 @@ function Stock(){
         </div>
       </div>}
       {!done&&<footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
-        {short.length>0&&<Alert variant="destructive"><TriangleAlert/><AlertTitle className="flex items-center gap-2">재고가 0보다 작아지는 상품이 {short.length}개 있습니다 {mark("warn")}</AlertTitle><AlertDescription>수량을 줄이거나 선택에서 빼 주세요.</AlertDescription></Alert>}
+        {short.length>0&&<Alert variant="destructive"><AlertTitle className="flex items-center gap-2">재고가 0보다 작아지는 상품이 {short.length}개 있습니다 {mark("warn")}</AlertTitle><AlertDescription>수량을 줄이거나 선택에서 빼 주세요.</AlertDescription></Alert>}
         <div className="flex items-center justify-end gap-2">{mark("foot")}{mark("copy")}<Button disabled={!on.length||!n||short.length>0} onClick={()=>setDone(`상품 ${on.length}개의 재고를 조정했습니다`)}>{on.length}개 재고 조정</Button></div>
       </footer>}
     </div>
@@ -196,11 +202,10 @@ function Choices({before}){
   {before&&<p className="w-full max-w-[840px]">화면 바꾸기, 값 정하기, 목록 거르기 네 곳이 모두 같은 모양이라 누르기 전에는 무엇이 바뀌는지 알 수 없습니다.</p>}</>}</Page>
 }
 
-// 안내 메시지 개선안(docs/consistency-audit-2026-12-30.md). 「지금」은 실제 화면의 클래스를 그대로 옮긴 것이고, 「제안」은 아직 화면에 적용하지 않았다.
+// 전수조사(docs/consistency-audit-2026-12-30.md)의 이전과 지금. 「이전」은 고치기 전 화면의 클래스를 그대로 옮긴 것이고, 「지금」은 실제 화면이 쓰는 컴포넌트다.
 const Sample=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="text-label text-muted-foreground">{from}</span><div className="flex min-h-24 flex-1 flex-col justify-center rounded-md border border-table-line p-3">{children}</div></li>
 const Group=({title,note,children})=><section className="flex flex-col gap-3"><div><h3 className="text-body font-semibold">{title}</h3><p className="text-muted-foreground">{note}</p></div><ul className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</ul></section>
 const Retry=({variant="outline",size="sm",icon,children="다시 불러오기"})=><Button variant={variant} size={size}>{icon&&<RefreshCw/>}{children}</Button>
-const LoadFailed=({children})=><RealLoadFailed reload={()=>{}}>{children}</RealLoadFailed>
 function Messages({before}){
   return <div className="min-h-screen bg-muted p-4 text-table text-foreground"><div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 rounded-lg bg-background p-5">{before?<>
     <Group title="불러오지 못함" note="같은 상황인데 글자색, 면, 버튼이 모두 다릅니다.">
@@ -211,19 +216,19 @@ function Messages({before}){
       <Sample from="통합 출고 관리"><p className="px-3 py-2 text-warning-fg">주문을 조회할 수 없습니다. 다시 검색하세요.</p><p className="text-center text-muted-foreground">조건에 맞는 주문이 없습니다.</p></Sample>
       <Sample from="클레임 목록"><p className="rounded-md bg-warning-bg px-3 py-2 text-warning-fg">클레임을 조회하지 못했습니다. 잠시 뒤 다시 확인합니다.</p></Sample>
       <Sample from="주문 상세 로그"><p className="text-destructive">로그를 불러오지 못했습니다. 새로고침해 주세요.</p></Sample>
-      <Sample from="문자 발송"><Alert variant="destructive"><CircleAlert/><AlertTitle>발신 계정 확인 필요</AlertTitle><AlertDescription>서버 PC의 Beeper에서 Google Messages를 연결하세요.</AlertDescription></Alert></Sample>
+      <Sample from="문자 발송"><Alert variant="destructive"><AlertTitle>발신 계정 확인 필요</AlertTitle><AlertDescription>서버 PC의 Beeper에서 Google Messages를 연결하세요.</AlertDescription></Alert></Sample>
     </Group>
     <Group title="저장하지 못함" note="붉은 상자와 붉은 글자가 섞여 있고, 빨강도 두 가지입니다.">
-      <Sample from="주문재확인 처리"><Alert variant="destructive"><TriangleAlert/><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>메모 서버에 연결하지 못했습니다.</AlertDescription></Alert></Sample>
+      <Sample from="주문재확인 처리"><Alert variant="destructive"><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>메모 서버에 연결하지 못했습니다.</AlertDescription></Alert></Sample>
       <Sample from="보류, 출고지시"><p className="rounded-md bg-danger-bg px-3 py-2 text-danger-fg">처리 결과를 확인하지 못했습니다.</p></Sample>
-      <Sample from="템플릿 설정"><Alert variant="destructive"><AlertDescription>플토가 템플릿을 저장하지 못했습니다.</AlertDescription></Alert></Sample>
+      <Sample from="템플릿 설정"><Alert variant="destructive" icon={null}><AlertDescription>플토가 템플릿을 저장하지 못했습니다.</AlertDescription></Alert></Sample>
       <Sample from="머리말·꼬리말 템플릿"><p className="text-destructive">플토가 템플릿을 저장하지 못했습니다.</p></Sample>
       <Sample from="주문 정보 저장"><span className="inline-flex items-center gap-1 text-label text-destructive"><TriangleAlert className="size-4"/>고칠 곳 2개가 있어 저장할 수 없습니다.</span></Sample>
       <Sample from="주문 상세 메모"><p className="text-caption text-destructive">메모를 저장하지 못했습니다.</p></Sample>
     </Group>
     <Group title="누르기 전에 읽을 주의" note="결과가 크게 달라지는 주의가 작은 글자나 검은 글자로만 보이는 곳이 있습니다.">
-      <Sample from="주문재확인 처리"><Alert variant="warning"><TriangleAlert/><AlertTitle>차감했던 SKU상품 재고가 복구됩니다.</AlertTitle></Alert></Sample>
-      <Sample from="마스터상품 저장"><Alert variant="warning"><AlertDescription>고른 쇼핑몰의 상품명이 모두 바뀝니다.</AlertDescription></Alert></Sample>
+      <Sample from="주문재확인 처리"><Alert variant="warning"><AlertTitle>차감했던 SKU상품 재고가 복구됩니다.</AlertTitle></Alert></Sample>
+      <Sample from="마스터상품 저장"><Alert variant="warning" icon={null}><AlertDescription>고른 쇼핑몰의 상품명이 모두 바뀝니다.</AlertDescription></Alert></Sample>
       <Sample from="출고지시"><p className="text-label text-warning-fg">출고지시하는 주문의 묶음번호가 바뀝니다.</p></Sample>
       <Sample from="머리말·꼬리말 템플릿"><p className="font-medium">이 템플릿을 쓰는 다른 상품 127개도 함께 바뀝니다.</p></Sample>
       <Sample from="로젠 송장 등록"><p className="rounded-md bg-warning-bg px-3 py-2 text-body text-warning-fg">상품명이 다른 송장 1건을 분할 포장으로 연결했습니다.</p></Sample>
@@ -231,30 +236,72 @@ function Messages({before}){
     </Group>
   </>:<>
     <Group title="입력칸 하나가 틀림" note="그 칸 바로 아래 붉은 작은 글자. 글자만 붉게 쓰는 것은 여기뿐입니다.">
-      <Sample from="FieldError"><label className="flex flex-col gap-1"><span className="text-label text-muted-foreground">탭 이름</span><Input aria-invalid defaultValue=""/></label><p className="mt-1 text-label text-danger-fg">탭 이름을 입력하세요.</p></Sample>
+      <Sample from="FieldError"><label className="flex flex-col gap-1"><span className="text-label text-muted-foreground">탭 이름</span><Input aria-invalid defaultValue=""/></label><FieldError className="mt-1">탭 이름을 입력하세요.</FieldError></Sample>
     </Group>
     <Group title="불러오지 못함" note="목록이 들어올 자리 가운데에 붉은 아이콘, 검은 글자, 다시 불러오기 버튼. 빈 목록 문구는 함께 보이지 않습니다.">
-      <Sample from="LoadFailed · 가격 일괄 조정"><LoadFailed>상품을 불러오지 못했습니다.</LoadFailed></Sample>
-      <Sample from="LoadFailed · 통합 출고 관리"><LoadFailed>주문을 불러오지 못했습니다.</LoadFailed></Sample>
-      <Sample from="이전 목록이 남아 있을 때 · 클레임"><Alert variant="warning"><TriangleAlert/><AlertTitle>최근 상태를 확인하지 못했습니다</AlertTitle><AlertDescription>이전 목록을 보여 줍니다.</AlertDescription></Alert></Sample>
+      <Sample from="LoadFailed · 가격 일괄 조정"><LoadFailed reload={()=>{}}>상품을 불러오지 못했습니다.</LoadFailed></Sample>
+      <Sample from="LoadFailed · 통합 출고 관리"><LoadFailed reload={()=>{}}>주문을 불러오지 못했습니다.</LoadFailed></Sample>
+      <Sample from="이전 목록이 남아 있을 때 · 클레임"><Alert variant="warning"><AlertTitle>최근 상태를 확인하지 못했습니다</AlertTitle><AlertDescription>이전 목록을 보여 줍니다.</AlertDescription></Alert></Sample>
     </Group>
     <Group title="저장하지 못함" note="버튼 바로 위 붉은 상자. 아이콘과 제목이 늘 있고 이유는 검은 글자입니다.">
-      <Sample from="Alert destructive · 보류"><Alert variant="destructive"><CircleAlert/><AlertTitle>처리 결과를 확인하지 못했습니다</AlertTitle><AlertDescription>목록에서 상태를 확인한 뒤 다시 시도해 주세요.</AlertDescription></Alert></Sample>
-      <Sample from="Alert destructive · 템플릿"><Alert variant="destructive"><CircleAlert/><AlertTitle>템플릿을 저장하지 못했습니다</AlertTitle><AlertDescription>바뀐 상품은 없습니다. 잠시 후 다시 시도해 주세요.</AlertDescription></Alert></Sample>
-      <Sample from="Alert destructive · 주문 정보 저장"><Alert variant="destructive"><CircleAlert/><AlertTitle>고칠 곳 2개가 있어 저장할 수 없습니다</AlertTitle></Alert></Sample>
+      <Sample from="Alert destructive · 보류"><Alert variant="destructive"><AlertTitle>처리 결과를 확인하지 못했습니다</AlertTitle><AlertDescription>목록에서 상태를 확인한 뒤 다시 시도하세요.</AlertDescription></Alert></Sample>
+      <Sample from="Alert destructive · 템플릿"><Alert variant="destructive"><AlertTitle>템플릿을 저장하지 못했습니다</AlertTitle><AlertDescription>바뀐 상품은 없습니다. 잠시 후 다시 시도하세요.</AlertDescription></Alert></Sample>
+      <Sample from="Alert destructive · 주문 정보 저장"><Alert variant="destructive"><AlertTitle>고칠 곳 2개가 있어 저장할 수 없습니다</AlertTitle></Alert></Sample>
     </Group>
     <Group title="누르기 전에 읽을 주의" note="버튼 바로 위 노란 상자. 누르면 달라지는 결과가 있을 때만 씁니다.">
-      <Sample from="Alert warning · 출고지시"><Alert variant="warning"><TriangleAlert/><AlertTitle>출고지시하는 주문의 묶음번호가 바뀝니다</AlertTitle></Alert></Sample>
-      <Sample from="Alert warning · 템플릿"><Alert variant="warning"><TriangleAlert/><AlertTitle>다른 상품 127개도 함께 바뀝니다</AlertTitle><AlertDescription>판매중인 상품은 수정대기가 되고, 쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
+      <Sample from="Alert warning · 출고지시"><Alert variant="warning"><AlertTitle>출고지시하는 주문의 묶음번호가 바뀝니다</AlertTitle></Alert></Sample>
+      <Sample from="Alert warning · 템플릿"><Alert variant="warning"><AlertTitle>다른 상품 127개도 함께 바뀝니다</AlertTitle><AlertDescription>판매중인 상품은 수정대기가 되고, 쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
     </Group>
     <Group title="진행, 성공, 참고" note="할 일이 없는 안내에는 색을 쓰지 않습니다.">
-      <Sample from="불러오는 중"><p role="status" className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin"/>상품을 불러오는 중…</p></Sample>
-      <Sample from="Alert success · 창이 끝난 결과"><Alert variant="success"><CircleCheck/><AlertTitle>쇼핑몰 상품 8개의 가격을 저장했습니다</AlertTitle><AlertDescription>쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
+      <Sample from="Loading · 불러오는 중"><Loading>상품을 불러오는 중…</Loading></Sample>
+      <Sample from="Alert success · 창이 끝난 결과"><Alert variant="success"><AlertTitle>쇼핑몰 상품 8개의 가격을 저장했습니다</AlertTitle><AlertDescription>쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
       <Sample from="참고 글"><p className="text-label text-muted-foreground">적은 사유는 주문 메모로 저장됩니다.</p></Sample>
     </Group>
   </>}</div></div>
 }
 
-const content={messages:<Messages/>,"messages-before":<Messages before/>,choices:<Choices/>,"choices-before":<Choices before/>,before:<Before/>,after:<Inspect/>,failed:<Inspect fail/>,table:<Stock/>,small:<Small/>}[state]
+// 창의 제목, 버튼 줄, 배지. 창 대신 같은 폭의 상자에 담아 나란히 견준다.
+const Shell=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="text-label text-muted-foreground">{from}</span><div className="flex flex-1 flex-col justify-between overflow-hidden rounded-lg border border-table-line">{children}</div></li>
+const Body=({children="창의 내용"})=><p className="px-5 pt-1 pb-5 text-muted-foreground">{children}</p>
+const Ends=({action="저장"})=><><Button variant="outline">취소</Button><Button>{action}</Button></>
+const OldTitle=({children})=><header className="flex items-center justify-between py-3 pr-3 pl-5"><h2 className="text-title font-semibold">{children}</h2><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></header>
+const oldBadge="inline-flex h-5 items-center rounded px-2 font-medium"
+function Dialogs({before}){
+  return <div className="min-h-screen bg-muted p-4 text-table text-foreground"><div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 rounded-lg bg-background p-5">{before?<>
+    <Group title="버튼 줄 여섯 가지" note="바탕, 선, 위아래 여백이 창마다 다릅니다.">
+      <Shell from="주문·상품 저장, 송장 등록 · 회색 면"><OldTitle>주문 정보 저장</OldTitle><Body/><footer className="face-panel flex justify-end gap-2 bg-background px-5 py-3"><Ends/></footer></Shell>
+      <Shell from="머리말·꼬리말 템플릿 · 흰 바탕과 선"><OldTitle>머리말·꼬리말 템플릿</OldTitle><Body/><footer className="flex justify-end gap-2 border-t border-table-line px-5 py-3"><Ends/></footer></Shell>
+      <Shell from="주문재확인 처리 · 위아래 16px"><OldTitle>주문재확인 처리</OldTitle><Body/><footer className="flex justify-end gap-2 border-t border-table-line px-5 py-4"><Ends action="플토에 반영"/></footer></Shell>
+      <Shell from="가격 일괄 조정 · 선 없음"><OldTitle>가격 일괄 조정</OldTitle><Body/><footer className="flex justify-end gap-2 px-5 py-4"><Ends action="가격 저장"/></footer></Shell>
+      <Shell from="보류, 출고지시 · 아래만 20px"><OldTitle>출고보류</OldTitle><Body/><footer className="flex justify-end gap-2 px-5 pb-5"><Ends action="출고보류"/></footer></Shell>
+      <Shell from="카테고리 템플릿 설정 · 진한 선"><OldTitle>카테고리 템플릿 설정</OldTitle><Body/><footer className="flex justify-end gap-2 border-t border-border px-5 py-3"><Ends action="설정"/></footer></Shell>
+    </Group>
+    <Group title="저장하지 않고 나갈 때" note="되돌릴 수 없는 같은 선택인데 버튼 색과 자리가 다릅니다.">
+      <Shell from="상품 수정 · 가운데 창"><div className="p-6 text-body"><h3 className="text-title font-semibold">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
+      <Shell from="머리말·꼬리말 템플릿 · 버튼 줄 안"><OldTitle>머리말·꼬리말 템플릿</OldTitle><Body/><footer className="flex flex-wrap items-center justify-end gap-2 border-t border-table-line px-5 py-3"><p className="mr-auto min-w-0"><b className="font-medium">저장하지 않은 내용이 있습니다.</b> 버리고 넘어가면 사라집니다.</p><Button variant="outline">돌아가기</Button><Button>버리기</Button></footer></Shell>
+    </Group>
+    <Group title="구역 제목과 배지" note="제목이 13px, 14px, 16px, 배지 글자가 11px과 12px로 나뉘었습니다.">
+      <Sample from="마스터상품 저장 · 13px"><h4 className="font-semibold">함께 저장할 항목</h4></Sample>
+      <Sample from="송장 등록 · 창 제목과 같은 16px"><h4 className="text-title font-semibold">송장 3건을 모두 연결했습니다</h4></Sample>
+      <Sample from="메모·법인 11px, 분류 12px, 옅은 면"><p className="flex flex-wrap items-center gap-2"><span className={cn(oldBadge,"bg-success-fill text-caption text-success-fg")}>세트</span><span className={cn(oldBadge,"bg-secondary text-label text-secondary-foreground")}>마스터상품</span><span className={cn(oldBadge,"bg-success-bg text-label text-success-fg")}>저장 예정</span></p></Sample>
+    </Group>
+  </>:<>
+    <Group title="버튼 줄 두 가지" note="창 안에 회색 패널이 있으면 흰 바탕과 선, 없으면 회색 면입니다. 위아래 여백은 늘 12px입니다.">
+      <Shell from="DialogFooter · 패널이 없는 창"><DialogTitle title="주문 정보 저장" onClose={()=>{}}/><Body/><DialogFooter><Ends/></DialogFooter></Shell>
+      <Shell from="DialogFooter panels · 패널이 있는 창"><DialogTitle title="주문재확인 처리" onClose={()=>{}}/><Body/><DialogFooter panels><Ends action="플토에 반영"/></DialogFooter></Shell>
+      <Shell from="notice · 안내는 버튼 바로 위"><DialogTitle title="출고보류" onClose={()=>{}}/><Body/><DialogFooter notice={<Alert variant="destructive"><AlertDescription>처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인하세요.</AlertDescription></Alert>}><Ends action="출고보류"/></DialogFooter></Shell>
+    </Group>
+    <Group title="저장하지 않고 나갈 때" note="어느 화면에서나 같은 확인 창(LeaveDialog)이 뜹니다. 실제 창은 확인 창 미리보기에서 봅니다.">
+      <Shell from="상품 수정, 템플릿, 출고 탭"><div className="p-5 text-body"><h3 className="text-title font-semibold">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
+    </Group>
+    <Group title="구역 제목과 배지" note="창 안 구역 제목은 14px 하나, 배지 글자는 11px 하나이고 색은 tone으로만 정합니다.">
+      <Sample from="panel-heading"><h4 className="panel-heading">함께 저장할 항목</h4></Sample>
+      <Sample from="panel-heading · 송장 등록"><h4 className="panel-heading">송장 3건을 모두 연결했습니다</h4></Sample>
+      <Sample from="Badge tone, 법인 배지"><p className="flex flex-wrap items-center gap-2"><Badge tone="success">세트</Badge><Badge>마스터상품</Badge><Badge tone="success">저장 예정</Badge><Badge tone="danger">취소요청</Badge><CorpChip corp="예시"/></p></Sample>
+    </Group>
+  </>}</div></div>
+}
+
+const content={dialogs:<Dialogs/>,"dialogs-before":<Dialogs before/>,messages:<Messages/>,"messages-before":<Messages before/>,choices:<Choices/>,"choices-before":<Choices before/>,before:<Before/>,after:<Inspect/>,failed:<Inspect fail/>,table:<Stock/>,small:<Small/>}[state]
 createRoot(root).render(<PortalContainerContext.Provider value={portal}>{content}</PortalContainerContext.Provider>)
-parent.postMessage({type:"preview-size",height:{small:320,before:680,choices:520,"choices-before":440,messages:900,"messages-before":900}[state]??760},"*")
+parent.postMessage({type:"preview-size",height:{small:320,before:680,choices:520,"choices-before":440,messages:900,"messages-before":900,dialogs:900,"dialogs-before":900}[state]??760},"*")
