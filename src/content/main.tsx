@@ -154,6 +154,9 @@ ${sh} body.navbar-top { padding-top: 0 !important; }
 ${sh} #navbarHeight, ${sh} .a-sidebar.sidebar-fixed, ${sh} #navbar-main, ${sh} #carouselBanner, ${sh} .top-banner-wrap { display: none !important; }
 ${sh} .top-banner-wrap.active ~ .main-layout-wrapper { margin-top: 0 !important; height: auto !important; }
 ${sh} .content-wrapper.content-wrapper-main { padding-left: 64px !important; padding-top: var(--whui-tab-height, 0px) !important; }
+/* 도움말을 숨겨도 플토의 고정 상자(49px)는 투명하게 맨 앞에 남아 오른쪽 아래 버튼의 클릭을 가로챈다. 상자는 클릭을 통과시킨다. */
+${sh} .fixedBtn { pointer-events: none !important; }
+${sh} .fixedBtn > * { pointer-events: auto; }
 ${sh} .fixedBtn .helpWrap { display: none !important; }
 ${sh} [ui-view^="main."], ${sh} #lite-home-iframe-host { margin-top: 0 !important; }
 ${view} left-content { display: none !important; }
