@@ -41,7 +41,6 @@ import { CorpChip } from "@/ui/CorpChip"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
-import { FieldError } from "@/components/ui/field-error"
 import { Badge } from "@/components/ui/badge"
 
 // 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
@@ -473,14 +472,14 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                     }}/> : <p className={cn("mt-1 pl-4 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
                     {htmlToText(m.content)}
                   </p>}
+                  {current && failure && <Alert variant="destructive" className="mt-2"><AlertDescription>{failure}</AlertDescription></Alert>}
                   {current && <div className="mt-2 flex items-center justify-end gap-1">
                     {current.type === "delete" && <span className="mr-auto text-label">이 메모를 삭제할까요?</span>}
-                    <Button size="xs" variant="ghost" disabled={pending} onClick={cancel}>취소</Button>
-                    <Button {...(current.type === "delete" && confirmFocus)} size="xs" variant={current.type === "delete" ? "destructive" : "default"}
-                      disabled={pending || (current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content)))}
+                    <Button {...(current.type === "delete" && confirmFocus)} size="xs" variant="ghost" disabled={pending} onClick={cancel}>취소</Button>
+                    <Button loading={pending} size="xs" variant={current.type === "delete" ? "destructive" : "default"}
+                      disabled={current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content))}
                       onClick={()=>void submit(m,current)}>{current.type === "delete" ? "삭제" : "저장"}</Button>
                   </div>}
-                  {current && failure && <FieldError className="mt-1">{failure}</FieldError>}
                 </li>
               )
             })}
@@ -496,6 +495,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           <span className="truncate tabular-nums">주문 {order}</span>
           {draft && !posting && <span className="ml-auto shrink-0 text-info-fg">작성 중</span>}
         </div>}
+        {postError && <Alert variant="destructive" className="mb-2 max-h-24 overflow-auto"><AlertDescription>{postError}</AlertDescription></Alert>}
         <div className="flex items-end justify-end gap-1 @max-[224px]:flex-wrap">
           <Textarea
             aria-label={"새 " + label}
@@ -519,11 +519,10 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             onClick={() => update({ text: draft, important: !important })}>
             <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}
-          <Button type="submit" size="sm" className="mb-1 w-7 px-0 has-[>svg]:px-0 @[320px]:w-auto @[320px]:has-[>svg]:px-2" aria-label="메모 등록" title="미완료 메모 등록 (Ctrl+Enter)" disabled={uniq == null || !draft.trim() || posting}>
+          <Button type="submit" size="sm" className="mb-1 w-7 px-0 has-[>svg]:px-0 @[320px]:w-auto @[320px]:has-[>svg]:px-2" aria-label="메모 등록" title="미완료 메모 등록 (Ctrl+Enter)" aria-busy={posting} disabled={uniq == null || !draft.trim() || posting}>
             {posting ? <Loader2 className="motion-safe:animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
           </Button>
         </div>
-        {postError && <FieldError className="mt-1 max-h-12 overflow-auto">{postError}</FieldError>}
       </form>}
     </section>
   )

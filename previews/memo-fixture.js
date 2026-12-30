@@ -87,6 +87,8 @@ export async function request(_session,op,data={}){
   }
   let n=notes.find(n=>n.id===data.id)
   if(op==="create"||op==="createPrivate"){
+    if(mode==="posting")return new Promise(()=>{})
+    if(mode==="post-failed")throw Error("메모를 등록하지 못했습니다. 입력한 내용은 남아 있습니다. 잠시 뒤 다시 시도하세요.")
     if(op==="createPrivate")data.privateOwner=me
     n=note(String(Date.now()),data.name,data.text,0,{...data,id:String(Date.now()),version:1,important:data.important?stamp:undefined,notice:data.notice?{...stamp,seen:[me]}:undefined,messages:[msg(me,data.text,1,Date.now())]})
     notes.unshift(n)

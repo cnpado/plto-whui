@@ -56,7 +56,7 @@ export function MemoSubmit({text,busy,save,personal=false,children}:{
 }) {
   return <div className="flex items-center gap-1">
     {children}
-    <Button className="ml-auto" disabled={busy || invalidMention(text,personal) || !text.trim()} onClick={save}>메모 등록</Button>
+    <Button className="ml-auto" loading={busy} disabled={invalidMention(text,personal) || !text.trim()} onClick={save}>메모 등록</Button>
   </div>
 }
 
@@ -68,6 +68,7 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
   const mirror = useRef<HTMLDivElement>(null)
   const invalid = invalidMention(text,personal)
   const listId = useId()
+  const invalidId = useId()
   const active = useRef<HTMLButtonElement>(null)
   const dismissed = useRef(-1)
   const [cursor, setCursor] = useState(-1)
@@ -106,7 +107,8 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
       <Primitive.Anchor asChild>
         <Textarea ref={input} aria-label="메모 내용" className={below ? "block h-40 [scrollbar-width:none]" : "block [scrollbar-width:none]"} placeholder={personal ? "나만 볼 메모 작성" : "메모 작성 · @아이디로 확인 요청"}
           onScroll={e=>{if(mirror.current)mirror.current.scrollTop=e.currentTarget.scrollTop}} maxLength={1000}
-          aria-autocomplete="list" aria-controls={open ? listId : undefined}
+          aria-invalid={invalid} aria-describedby={invalid ? invalidId : undefined}
+          aria-autocomplete={personal ? undefined : "list"} aria-controls={open ? listId : undefined}
           aria-activedescendant={open && options.length ? listId+"-"+selected : undefined}
           disabled={busy} value={text} onChange={e=>{dismissed.current=-1;type(e.target.value);setCursor(e.target.selectionStart);select(0)}}
           onBlur={()=>setCursor(-1)}
@@ -147,7 +149,7 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
     {!personal && <div aria-hidden ref={mirror} className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-body whitespace-pre-wrap text-transparent [overflow-wrap:break-word]">{mentionText(text,feed,"input")}{"\u200b"}</div>}
     </div>
     {below}
-    {invalid && <FieldError>비공개 메모에서 @멘션을 지우세요.</FieldError>}
+    {invalid && <FieldError id={invalidId}>비공개 메모에서 @멘션을 지우세요.</FieldError>}
     {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save}/>}
   </div>
 }

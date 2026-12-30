@@ -66,7 +66,13 @@ function Button({
       {...props}
       {...(progress && loading ? { disabled: true, "aria-busy": true } : {})}
     >
-      {progress && loading ? <><Loader2 aria-hidden className="absolute left-1 size-4 motion-safe:animate-spin" />{props.children}</> : props.children}
+      {/* svg가 버튼의 직접 자식이면 아이콘 버튼의 안쪽 여백으로 바뀐다. */}
+      {progress && loading ? <>
+        <span aria-hidden className="pointer-events-none absolute left-1 inline-flex size-4">
+          <Loader2 className="size-4 motion-safe:animate-spin" />
+        </span>
+        {props.children}
+      </> : props.children}
     </Comp>
   )
 }

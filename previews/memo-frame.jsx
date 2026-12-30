@@ -76,12 +76,21 @@ async function open() {
     if(mode!=="history")await click("010-0000-0000")
     return
   }
-  if(["new","mention","auto","private","tagged","legacy","pin","pin-notice"].includes(mode)){
+  if(["new","mention","auto","private","private-mention","posting","post-failed","tagged","legacy","pin","pin-notice"].includes(mode)){
     await click("새 메모")
     if(mode==="mention")await input("textarea","@")
     if(mode==="tagged")await input("textarea","@이유진 배송 일정을 확인해 주세요.")
     if(mode.startsWith("pin")||mode==="legacy")await click("고정")
     if(mode==="pin-notice")await click("공지")
+    if(mode==="posting"||mode==="post-failed"){
+      await input("textarea","발송 전에 포장 상태 확인하기")
+      await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="메모 등록"&&!b.disabled))
+      await click("메모 등록")
+    }
+    if(mode==="private-mention"){
+      await click("비공개")
+      await input("textarea","@이유진 확인 요청")
+    }
     if(mode==="private"){
       await click("비공개")
       await click("고정")
