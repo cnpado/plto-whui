@@ -41,8 +41,8 @@ export const subscribeEdit = (l: () => void) => {
   return () => { listeners.delete(l) }
 }
 
-const CHANGED = "그사이 분류가 바뀌었습니다. 새로 불러온 목록을 확인한 뒤 다시 시도해 주세요."
-const REJECTED = "플토가 바꾸지 못했습니다. 목록을 확인한 뒤 다시 시도해 주세요."
+const CHANGED = "그사이 분류가 바뀌었습니다. 새로 불러온 목록을 확인한 뒤 다시 시도하세요."
+const REJECTED = "플토가 바꾸지 못했습니다. 목록을 확인한 뒤 다시 시도하세요."
 
 /** 요청에 필요한 것만 받는다. 시험에서는 가짜로 바꾼다. */
 export interface CategoryIo {
@@ -55,7 +55,7 @@ export function categoryIo(services: Any): CategoryIo {
   return {
     list: async () => {
       const list = (await request("olCateList"))?.data
-      if (!Array.isArray(list)) throw new Error("분류를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+      if (!Array.isArray(list)) throw new Error("분류를 불러오지 못했습니다. 잠시 후 다시 시도하세요.")
       return list
     },
     call: async (name, params) => (await request(name, params))?.data,
@@ -114,7 +114,7 @@ export async function sendChange(io: CategoryIo, change: CategoryChange) {
 
 /** 보내고, 성공이든 실패든 플토의 실제 분류로 목록을 맞춘다. */
 async function apply(search: ErpSearch, busy: number | "new", change: CategoryChange) {
-  if (state.busy != null) throw new Error("앞에서 바꾼 분류를 저장하는 중입니다. 잠시 후 다시 시도해 주세요.")
+  if (state.busy != null) throw new Error("앞에서 바꾼 분류를 저장하는 중입니다. 잠시 후 다시 시도하세요.")
   set({ busy, error: "" })
   const io = categoryIo(injector())
   const refresh = async () => search.updateCategories(toCategories(await io.list()))
@@ -125,7 +125,7 @@ async function apply(search: ErpSearch, busy: number | "new", change: CategoryCh
       await refresh().catch(() => {})
       throw e instanceof Error && e.message ? e : new Error(REJECTED)
     }
-    await refresh().catch(() => { throw new Error("저장했지만 분류를 다시 불러오지 못했습니다. 상품 목록을 새로 고쳐 확인해 주세요.") })
+    await refresh().catch(() => { throw new Error("저장했지만 분류를 다시 불러오지 못했습니다. 상품 목록을 새로 고쳐 확인하세요.") })
   } finally {
     set({ busy: null })
   }
@@ -161,7 +161,7 @@ export async function removeCategory(search: ErpSearch, id: number): Promise<boo
   let free = !reloads
   if (reloads) manualRefresh(search.view, () => { free = true })
   if (!free) {
-    set({ error: "상품 목록을 조회하는 중이거나 저장하지 않은 수정이 있습니다. 마친 뒤 다시 삭제해 주세요." })
+    set({ error: "상품 목록을 조회하는 중이거나 저장하지 않은 수정이 있습니다. 마친 뒤 다시 삭제하세요." })
     return false
   }
   set({ error: "" })

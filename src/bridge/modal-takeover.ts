@@ -153,7 +153,7 @@ export class RequestError extends Error {
   }
 }
 
-const UNKNOWN = "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인한 뒤 다시 시도해 주세요."
+const UNKNOWN = "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인한 뒤 다시 시도하세요."
 
 /** 플토 요청 하나를 보낸다. 실패하면 RequestError. */
 export function send(services: Any, call: () => Any): Promise<Any> {
@@ -184,7 +184,7 @@ export async function holdOrders(services: Any, request: HoldRequest, reason: st
     holdReason: reason.trim() || undefined,
     status: request.status,
   }))
-  if (res?.data !== "success") throw new RequestError(`${request.status}에 실패했습니다. 목록에서 상태를 확인해 주세요.`)
+  if (res?.data !== "success") throw new RequestError(`${request.status}에 실패했습니다. 목록에서 상태를 확인하세요.`)
   services.get("commonSVC").showToaster("success", "성공", `${request.status}에 성공하였습니다.`)
 }
 

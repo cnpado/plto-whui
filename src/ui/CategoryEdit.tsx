@@ -64,7 +64,7 @@ export function CategoryNameField({ target, categories, edit, onDone, className 
       await edit.add(parent, next)
       setName("")
     } catch (e) {
-      setFailed(e instanceof Error && e.message ? e.message : "저장하지 못했습니다. 다시 시도해 주세요.")
+      setFailed(e instanceof Error && e.message ? e.message : "저장하지 못했습니다. 다시 시도하세요.")
     }
     setSaving(false)
     input.current?.focus()
@@ -137,7 +137,7 @@ export function CategoryActions({ category, categories, edit, open, onOpenChange
   const pending = useRef<(() => void) | null>(null)
   const up = steppedOrder(categories, category.id, -1), down = steppedOrder(categories, category.id, 1)
   const item = (label: string, icon: ReactNode, run: (() => void) | null, keys = "", danger = false) => (
-    <DropdownMenuItem disabled={!run} className={cn("text-table", danger && "text-destructive focus:text-destructive")} onSelect={() => { pending.current = run }}>
+    <DropdownMenuItem disabled={!run} className={cn("text-table", danger && "text-danger-fg focus:text-danger-fg")} onSelect={() => { pending.current = run }}>
       {icon}<span className="flex-1">{label}</span>
       {keys && <span aria-hidden className="pl-4 text-label text-muted-foreground">{keys}</span>}
     </DropdownMenuItem>

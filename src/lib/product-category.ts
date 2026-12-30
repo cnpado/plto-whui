@@ -103,7 +103,7 @@ export const siblingsOf = (list: ProductCategory[], parent: number | null) => li
 
 /** 쓸 수 없는 이름이면 이유. self는 이름을 바꾸는 분류. */
 export function categoryNameError(list: ProductCategory[], parent: number | null, name: string, self?: number): string {
-  if (!name) return "분류 이름을 입력해 주세요."
+  if (!name) return "분류 이름을 입력하세요."
   if (nameBytes(name) > NAME_BYTES) return "한글 10자, 영문 20자까지 쓸 수 있습니다."
   if (siblingsOf(list, parent).some((c) => c.id !== self && c.name === name)) return "같은 자리에 이름이 같은 분류가 있습니다."
   return ""
