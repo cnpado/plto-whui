@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
-import { X } from "@/components/icons"
+import { Search, X } from "@/components/icons"
 import { Button } from "./button"
 
 /*
@@ -26,17 +26,20 @@ type SearchProps = Omit<React.ComponentProps<"input">, "type" | "onChange" | "de
   value: string
   onValueChange: (value: string) => void
   containerClassName?: string
+  compact?: boolean
+  withIcon?: boolean
 }
 
 /** 지우기도 입력과 같은 경로를 쓴다. 조회를 실행할지는 화면에서 정한다. */
-function SearchInput({ value, onValueChange, containerClassName, className, ref, ...props }: SearchProps) {
+function SearchInput({ value, onValueChange, containerClassName, compact, withIcon, className, ref, ...props }: SearchProps) {
   const input = React.useRef<HTMLInputElement>(null)
   React.useImperativeHandle(ref, () => input.current!, [])
   return <div className={cn("relative min-w-0", containerClassName)}>
+    {withIcon && <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />}
     <Input {...props} ref={input} value={value} onChange={e => onValueChange(e.target.value)}
-      className={cn("pr-9", className)} />
+      className={cn(compact && "h-7 pl-2 text-table", className, withIcon && "pl-8", compact ? "pr-8" : "pr-9")} />
     {value && !props.readOnly && !props.disabled &&
-      <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기" title="검색어 지우기"
+      <Button type="button" variant="ghost" size={compact ? "icon-sm" : "icon"} aria-label="검색어 지우기" title="검색어 지우기"
         className="absolute inset-y-0 right-0 text-muted-foreground hover:text-foreground focus-visible:ring-inset"
         onMouseDown={e => e.preventDefault()}
         onClick={() => {

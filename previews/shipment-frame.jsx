@@ -19,7 +19,7 @@ let orders = all.map(i=>order(i)), labels = all.map(i=>label(i)), logen
 const pack = () => { orders.push(twin); labels[0].내품수량 = "2" }
 if (state==="pack" || state==="pack-return") pack()
 if (state==="mismatch") labels[2].내품수량 = "3"
-if (["review","candidates","search-return"].includes(state)) {
+if (["review","candidates","search-return","search-empty"].includes(state)) {
   labels[1].받는분주소 = "경기 예시시 가상로 25 303호"
   labels[2].내품수량 = "3"
   labels[4].상태 = "접수"
@@ -66,16 +66,16 @@ createRoot(container).render(<ShipmentPanel initial={initial} source={source} ex
 new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:container.offsetHeight+48},"*")).observe(container)
 
 // 실제로 행을 펼치고 탭을 오가면서 연결 전 입력을 보존하는지 비교한다.
-if (["candidates","search-return","pack-return"].includes(state)) {
+if (["candidates","search-return","search-empty","pack-return"].includes(state)) {
   const button=text=>[...container.querySelectorAll("button")].find(b=>b.textContent.startsWith(text))
   const pick=()=>{
     const first=state==="pack-return"?container.querySelector("tbody [role=checkbox]"):button("주문 찾기")
     if(!first) return requestAnimationFrame(pick)
     first.click()
     if(state==="candidates") return
-    if(state==="search-return") {
+    if(state.startsWith("search-")) {
       const field=container.querySelector('input[aria-label="현재 목록 검색"]')
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(field,"이바다")
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(field,state==="search-empty"?"없는 송장":"이바다")
       field.dispatchEvent(new Event("input",{bubbles:true}))
     }
     requestAnimationFrame(()=>{

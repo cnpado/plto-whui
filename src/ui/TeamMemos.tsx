@@ -11,7 +11,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyh
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { OrderStatus } from "./StatusBadge"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { memoIdentity } from "@/bridge/erp-shell"
 import { pendingMentions } from "@/bridge/mentions"
@@ -572,7 +572,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {!feed && !offline && <ConnectionStatus/>}
           {!feed && offline && <LoadFailed className="py-3" reload={()=>{warn("");refresh(v=>v+1)}}>{offline}</LoadFailed>}
           {logError && <Alert variant="warning"><AlertDescription>메모관리 기록을 갱신하지 못했습니다. 위의 새로고침을 누르세요.</AlertDescription></Alert>}
-          <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => setQueries({...queries,[tab]:e.target.value})}/>
+          <SearchInput aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query}
+            onValueChange={value => setQueries(prev => ({...prev,[tab]:value}))}/>
           <div className="space-y-3 empty:hidden">
             {[activeEntries,closed].map((group,index)=>group.length>0 && <div key={index} className="space-y-1">
               {index===1 && <Button variant="ghost" className="w-full justify-start text-table text-muted-foreground tabular-nums aria-expanded:bg-transparent aria-expanded:hover:bg-accent"
@@ -770,7 +771,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </div>
         </> : note && <>
           <p className="text-muted-foreground">{title(note)} · <PhoneLink value={note.phone}/></p>
-          {!chosen && <Input placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={linkQuery} onChange={e => searchLink(e.target.value)}/>}
+          {!chosen && <SearchInput placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={linkQuery} onValueChange={searchLink}/>}
           {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결하세요.</p>}
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)

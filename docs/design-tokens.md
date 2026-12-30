@@ -532,7 +532,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `FieldTrigger` | 입력칸 형태의 기간 선택 |
 | `RadioGroup` + `RadioItem` | 라디오와 단일 선택 필터(`manual`) |
 | `Input`, `Textarea` (`fieldClass`) | 편집 창 입력칸, 메모 입력 |
-| `SearchInput` | 지우기 버튼을 둔 검색칸. 누르면 검색어만 비우고 입력칸으로 돌아간다. 화면 찾기·업무 탭 관리·판매자센터는 즉시 다시 거르고, 머리말에서 플토를 다시 조회하려면 Enter나 검색을 누른다 |
+| `SearchInput` | 검색어가 있으면 오른쪽에 지우기 버튼을 둔다. 누르면 그 칸만 비우고 바로 다시 입력한다. 이미 고른 대상·펼친 줄·다른 탭의 검색어는 유지한다. 목록 안에서 찾을 때는 즉시 다시 거르고, 머리말에서 플토를 다시 조회하려면 Enter나 검색을 누른다. 높이 28px의 좁은 칸은 `compact`, 돋보기가 필요한 자리는 `withIcon`을 쓴다 |
 | `Select` / `SimpleSelect` | 검색 항목, 일치 방식, 날짜 종류, 페이지당 행 수 |
 | `ToggleGroup` (segmented·line) | 값 고르기(segmented: 기간 프리셋, 인상·인하), 내용을 바꾸는 탭(line: 유형 탭, 출고 탭, 창의 탭) |
 | `FilterChip` | 상태 줄의 상태 칩, 창과 패널 안 목록 거르기 |

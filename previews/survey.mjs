@@ -240,4 +240,8 @@ export const survey=[
     found:["상품을 고르면 도구 줄에는 ‘개’, 우클릭 메뉴에는 ‘건’으로 표시됐습니다. 한번에 할 수 있는 작업이 있는데도 메뉴 하단에 작업이 없다고 뜨기도 했습니다."],
     changed:["표와 메뉴에서 같은 단위로 전체 선택과 화면 밖 선택을 표시합니다. 메뉴 자체의 작업까지 살펴 아무것도 없을 때만 빈 안내를 띄웁니다."],
     views:[["마스터와 하위 상품","tables.html","product-menu"],["두 페이지 주문","tables.html","order-pages-menu"],["화면 밖 상품","selection.html","menu-outside"],["주문 여러 건","selection.html","menu-many"]]},
+  {title:"송장·메모·분류·표 설정에서 다시 찾기",when:"같은 목록에서 다른 송장, 메모, 분류 또는 열을 연달아 찾을 때",status:"개선",at:"12-31 08:42",check:"송장 검토에서 한 줄을 열고 검색어를 입력한 다음 검색칸의 ×를 누르세요. 펼쳐 둔 줄과 다른 탭의 검색어가 유지되고 다시 바로 입력할 수 있는지 확인하세요. 표 설정에서는 열 배치가 그대로여야 합니다.",
+    found:["화면마다 검색어를 지우는 방법이 달랐고, 송장 검토에서는 결과가 없을 때 목록 아래까지 가서 지워야 했습니다.","목록이 짧아지면 검색어가 남아 있어도 송장 검색칸이 숨겨질 수 있었습니다."],
+    changed:["검색칸 오른쪽에서 입력한 내용만 비웁니다. 펼친 줄과 다른 탭, 열 설정, 분류 선택을 그대로 둡니다.","검색한 탭에서는 송장 수가 줄어도 검색칸이 보입니다. 좁은 분류 패널의 지우기 버튼은 칸 높이에 맞춥니다."],
+    views:[["송장 검토","shipments.html","search-return"],["결과 없음","shipments.html","search-empty"],["메모","memos.html","tab-search"],["상품 분류","categories.html","search"],["열 이름","tables.html","order-layout-search"],["일치하는 열 없음","tables.html","order-layout-empty"]]},
 ]

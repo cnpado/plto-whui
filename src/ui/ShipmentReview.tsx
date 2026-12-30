@@ -1,10 +1,10 @@
 import { Fragment, useState } from "react"
-import { ChevronDown, ChevronUp, Search } from "@/components/icons"
+import { ChevronDown, ChevronUp } from "@/components/icons"
 import { BranchLine } from "@/components/ui/branch-line"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { PhoneLink } from "./ContactActions"
 import { tableHeadClass } from "./DataTable"
 import { StatusBadge } from "./StatusBadge"
@@ -57,7 +57,7 @@ function Candidates({ pending, row, choose, busy, packages, filter, update }: {
   pending: Bundle[]; row: Label; choose: (id:string)=>void; busy:boolean
 }) {
   const { query, all } = filter
-  const setQuery = (text: string) => update({ ...filter, query: text })
+  const setQuery = (text: string) => update({ all: true, query: text })
   const matches = pending.filter(g=>contains(g,query,g.id)).map(g=>({g,score:candidateScore(g,row),different:differences(g,row)}))
     .sort((a,b)=>b.score-a.score)
   // 연락처나 주소가 비슷한 주문만 먼저 보인다. 검색하면 전체에서 찾는다.
@@ -66,7 +66,8 @@ function Candidates({ pending, row, choose, busy, packages, filter, update }: {
   return <div>
     <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
       <p className="font-medium">이 송장을 연결할 주문을 고르세요</p>
-      {(all || query || matches.length>3 && !near.length) && <Input type="search" aria-label="연결할 주문 검색" className="max-w-64" placeholder="수령자, 주소, 상품, 묶음번호" value={query} onChange={e=>setQuery(e.target.value)} />}
+      {(all || query || matches.length>3 && !near.length) && <SearchInput aria-label="연결할 주문 검색"
+        containerClassName="w-64 max-w-full" placeholder="수령자, 주소, 상품, 묶음번호" value={query} onValueChange={setQuery} />}
     </div>
     <ul aria-label="연결할 주문 후보" className="divide-y divide-border">
       {!matches.length && <li><EmptyMessage className="py-3">{query ? "일치하는 주문이 없습니다. 다른 수령자나 묶음번호로 찾아보세요." : "남은 주문이 없습니다."}</EmptyMessage></li>}
@@ -193,10 +194,9 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
           {title}<span className={cn("font-medium tabular-nums",key==="review" && n ? "text-warning-fg" : n ? "text-muted-foreground" : "text-subtle-foreground")}>{formatCount(n)}</span>
         </ToggleGroupItem>)}
       </ToggleGroup>
-      {rows.length + pending.length > 5 && <div className="relative ml-auto w-64 max-w-full">
-        <Search className="absolute top-2 left-2 size-4 text-muted-foreground" />
-        <Input type="search" className="pl-8" aria-label="현재 목록 검색" placeholder={orders ? "묶음번호, 수령자, 상품" : "송장번호, 수령자, 상품"} value={query} onChange={e=>setQuery(e.target.value)} />
-      </div>}
+      {(rows.length + pending.length > 5 || queries[view] !== undefined) && <SearchInput withIcon containerClassName="ml-auto w-64 max-w-full"
+        aria-label="현재 목록 검색" placeholder={orders ? "묶음번호, 수령자, 상품" : "송장번호, 수령자, 상품"}
+        value={query} onValueChange={setQuery} />}
     </div>
     <div key={view} className="min-h-0 overflow-auto overscroll-contain">
       <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 text-left text-table">
@@ -256,7 +256,6 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
           })}
           {!(orders ? remaining.length : filtered.length) && <tr><td colSpan={5} className="py-10 text-center text-muted-foreground">
             <EmptyMessage>{query ? "조건에 맞는 결과가 없습니다." : orders ? "모든 주문에 송장이 있습니다." : view==="linked" ? "아직 연결된 송장이 없습니다." : "확인할 송장이 없습니다."}</EmptyMessage>
-            {query && <Button size="sm" variant="link" onClick={()=>setQuery("")}>검색어 지우기</Button>}
           </td></tr>}
         </tbody>
       </table>

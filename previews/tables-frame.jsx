@@ -52,6 +52,8 @@ const scenarios={
   related:[["상품 정보 P-1"]],
   "order-width":[[find('[role="separator"][aria-label^="상품명 열 폭"]'),el=>{el.focus();key("ArrowRight")(el)}]],
   "order-layout":[["표 설정"]],
+  "order-layout-search":[["표 설정"],[find('input[aria-label="열 이름 검색"]'),el=>type(el,"상품")]],
+  "order-layout-empty":[["표 설정"],[find('input[aria-label="열 이름 검색"]'),el=>type(el,"없는 열")]],
   "order-edit":order.slice(0,3),
   "order-scroll":[...order.slice(0,3),[table,el=>{el.scrollTop=el.scrollHeight}]],
   "order-invalid":[...order.slice(0,2),[field,el=>type(el,"화이트🙂")]],

@@ -9,7 +9,7 @@ import { ChevronRight, Loader2, Folder, FolderOpen, FolderTree, PanelLeftClose, 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { categoryPath, categoryRows, type ProductCategory } from "@/lib/product-category"
 import { cn } from "@/lib/utils"
@@ -187,9 +187,9 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
         <>
           {categories.length > 0 && (
             <div className="shrink-0 px-2 pb-2">
-              <Input
+              <SearchInput compact
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onValueChange={setQuery}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return
                   if (e.key === "ArrowDown") { e.preventDefault(); focusRow(rows[0]) }
@@ -197,7 +197,6 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                 }}
                 placeholder="분류 찾기"
                 aria-label="분류 찾기"
-                className="h-7 px-2 text-table"
               />
             </div>
           )}
