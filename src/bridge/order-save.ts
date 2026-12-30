@@ -5,7 +5,8 @@
  * 그래서 success만 믿고 초안을 지우지 않는다. 저장 뒤 목록을 다시 불러와 고친 칸이 보낸 값과 같은 주문만 완료로 보고 초안을 지운다.
  * ERP와 닿는 부분(다시 불러오기·지금 값 읽기·보내기)은 deps로 받아, ERP 없이 모의로 시험할 수 있다.
  */
-import { type DraftError, type EditStore, type SaveOutcome, verifySaved } from "./order-edit"
+import { RequestError } from "@/lib/submission"
+import { type Draft, type DraftError, type EditStore, type SaveOutcome, verifySaved } from "./order-edit"
 
 type Entity = Record<string, unknown>
 
@@ -48,10 +49,35 @@ export async function saveDrafts(store: EditStore, deps: SaveDeps): Promise<Save
   if (!plan.send.length) return { kind: "done", outcomes: held }
 
   deps.onPhase?.("sending")
-  await deps.send(plan.send.map((s) => s.row))
-
-  deps.onPhase?.("verifying")
   const sent = plan.send.map((s) => s.draft)
+  try {
+    await deps.send(plan.send.map((s) => s.row))
+  } catch (error) {
+    if (!(error instanceof RequestError) || error.result === "rejected") throw error
+    const outcomes = unknownResults(sent, msg(error))
+    store.settle(sent, outcomes, new Map())
+    return { kind: "done", outcomes: [...outcomes, ...held] }
+  }
+
+  const outcomes = await checkOrders(store, sent, deps)
+  return { kind: "done", outcomes: [...outcomes, ...held] }
+}
+
+function unknownResults(sent: Draft[], reason: string): SaveOutcome[] {
+  return sent.map(({uniq, title}) => ({
+    uniq, title, status: "unverified", reason: reason + " 표 아래에서 저장 결과를 확인하세요.",
+  }))
+}
+
+type OrderReader = Pick<SaveDeps, "reload" | "current" | "onPhase">
+
+/** 결과 창을 닫고 다시 확인할 때는 저장 함수를 받지 않는다. */
+export function recheckDrafts(store: EditStore, deps: OrderReader) {
+  return checkOrders(store, store.list().filter(d => d.pending), deps)
+}
+
+async function checkOrders(store: EditStore, sent: Draft[], deps: OrderReader) {
+  deps.onPhase?.("verifying")
   let fresh: Map<string, Entity> | null = null
   let why = ""
   try {
@@ -62,12 +88,7 @@ export async function saveDrafts(store: EditStore, deps: SaveDeps): Promise<Save
   }
   const outcomes: SaveOutcome[] = fresh
     ? verifySaved(sent, fresh)
-    : sent.map((d) => ({
-        uniq: d.uniq,
-        title: d.title,
-        status: "unverified",
-        reason: `플토는 저장했다고 했지만 다시 불러오지 못해 반영 여부를 확인하지 못했습니다. (${why}) 목록에서 확인한 뒤 되돌리거나 다시 저장하세요.`,
-      }))
+    : unknownResults(sent, "주문 목록을 다시 불러오지 못했습니다. " + why)
   store.settle(sent, outcomes, fresh ?? new Map())
-  return { kind: "done", outcomes: [...outcomes, ...held] }
+  return outcomes
 }

@@ -31,10 +31,10 @@ requestAnimationFrame(reportFocus)
 
 function Order() {
   const sheet=useRef(null)
-  const [grid]=useState(()=>new DispatchGrid(mode==="blocked"))
+  const [grid]=useState(()=>new DispatchGrid(mode))
   useLayoutEffect(()=>{
     const el=sheet.current
-    if(mode==="result"){
+    if(["result","unverified","mismatch"].includes(mode)){
       const observer=new MutationObserver(()=>{
         const save=el.querySelector('dialog footer button[data-variant="default"]')
         if(save){observer.disconnect();save.click()}
@@ -43,7 +43,7 @@ function Order() {
     }
     el.querySelector('[aria-keyshortcuts="Control+s"]').click()
   },[grid])
-  return <div ref={sheet} className="h-8">
+  return <div ref={sheet} className="relative h-full min-h-32">
     <EditBar grid={grid} store={grid.store} sheet={sheet} currentEntities={()=>grid.orderEntities()} bottom={12} onSpace={()=>{}}/>
   </div>
 }

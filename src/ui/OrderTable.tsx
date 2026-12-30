@@ -1355,7 +1355,8 @@ export function OrderTable({
   const anchorRef = useRef<string | null>(null)
   const activateTimer = useRef(0)
   const editUnsupported = grid.isOrderList ? grid.orderEditUnsupported() : null
-  const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, editUnsupported)
+  const blockedFor = (row: ErpRow) => editUnsupported ?? (grid.isOrderList ? store.pendingReason(row.entity) : null)
+  const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, blockedFor(row))
   const entities = () => snap.rows.map((r) => r.entity)
   const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
@@ -1754,7 +1755,7 @@ export function OrderTable({
                   editing={inlineEditing && focus?.uid === erpRow.uid}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
                   product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}
-                  editUnsupported={editUnsupported} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
+                  editUnsupported={blockedFor(erpRow)} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
                 />
               )
             }} />

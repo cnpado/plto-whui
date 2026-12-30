@@ -18,7 +18,7 @@ import { formatCount } from "@/lib/utils"
 import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
-import { saveDrafts, type SavePhase } from "@/bridge/order-save"
+import { recheckDrafts, saveDrafts, type SavePhase } from "@/bridge/order-save"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { DialogFooter } from "./DialogFooter"
 import { Badge } from "@/components/ui/badge"
@@ -58,6 +58,9 @@ export function EditBar({
   const [result, setResult] = useState<Result>(null)
   const unsupported = grid.orderEditUnsupported()
   const saving = phase !== null
+  const busy = useRef(false)
+  const editable = store.list().filter(d => !d.pending)
+  const pending = store.size - editable.length
   const review = useRef<HTMLButtonElement>(null)
   useSheetSave(sheet, review, !unsupported, open || saving)
 
@@ -77,8 +80,25 @@ export function EditBar({
     return null
   }
 
+  const check = async () => {
+    if (!pending || busy.current) return
+    busy.current = true
+    try {
+      const outcomes = await recheckDrafts(store, {
+        reload: () => grid.reloadAndWait(), current: () => grid.orderEntities(), onPhase: setPhase,
+      })
+      setResult({ kind: "report", outcomes })
+      setOpen(true)
+    } finally {
+      grid.finishEdit()
+      busy.current = false
+      setPhase(null)
+    }
+  }
+
   const save = async () => {
-    if (store.errors(currentEntities()).length) return
+    if (busy.current || !editable.length || store.errors(currentEntities()).length) return
+    busy.current = true
     setResult(null)
     try {
       const report = await saveDrafts(store, {
@@ -92,6 +112,7 @@ export function EditBar({
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {
       grid.finishEdit()
+      busy.current = false
       setPhase(null)
     }
   }
@@ -99,14 +120,15 @@ export function EditBar({
   return (
     <>
       {store.size > 0 && <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace} actions={{
-        cells: store.cellCount(), items: store.size, busy: saving, blocked: !!unsupported, review,
+        cells: store.cellCount(editable), items: editable.length, busy: saving, blocked: !!unsupported, review,
+        check: pending ? { count: pending, reload: () => void check() } : undefined,
         revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
       }}>
         {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
       </SheetEditBar>}
       {open &&
         (result?.kind === "report" ? (
-          <ResultDialog outcomes={result.outcomes} remaining={store.size} onClose={close} />
+          <ResultDialog outcomes={result.outcomes} remaining={editable.length} pending={pending} onClose={close} />
         ) : (
           <SaveDialog
             store={store}
@@ -136,7 +158,7 @@ const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof
 const OUTCOME_ORDER: SaveOutcome["status"][] = ["mismatch", "unverified", "held", "saved"]
 
 /** 저장 결과: 주문별로 확인한 결과. 반영되지 않았거나 확인하지 못한 주문의 수정 내역은 남아 있다. */
-function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[]; remaining: number; onClose: () => void }) {
+function ResultDialog({ outcomes, remaining, pending, onClose }: { outcomes: SaveOutcome[]; remaining: number; pending: number; onClose: () => void }) {
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
@@ -144,7 +166,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <DialogTitle title="주문 정보 저장 결과" onClose={onClose}>
           <p className="text-label text-muted-foreground">
-            확인되지 않은 주문은 수정 내역이 남아 있습니다.
+            {pending || remaining ? "확인되지 않은 주문은 수정 내역이 남아 있습니다." : "보낸 내용과 현재 주문 정보가 일치합니다."}
           </p>
           <p className="mt-2 flex flex-wrap gap-2">
             {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
@@ -181,7 +203,9 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
           })}
         </ReviewList>
         <DialogFooter>
-          {remaining > 0 && <span className="mr-auto text-label text-muted-foreground">남은 수정 내역: 주문 {remaining}건 (다시 저장하거나 되돌릴 수 있습니다)</span>}
+          {pending > 0 ? <span className="mr-auto text-label text-muted-foreground">
+            미확인 {formatCount(pending)}건은 창을 닫고 표 아래의 ‘저장 결과 확인’을 누르세요.
+          </span> : remaining > 0 && <span className="mr-auto text-label text-muted-foreground">남은 주문 {formatCount(remaining)}건은 초안을 검토한 뒤 다시 저장하거나 되돌릴 수 있습니다.</span>}
           <Button {...confirmFocus} onClick={onClose}>
             닫기
           </Button>
@@ -206,10 +230,10 @@ function SaveDialog({
   onSave: () => void
   onClose: () => void
 }) {
-  const drafts = store.list()
+  const drafts = store.list().filter(d => !d.pending)
   const errors = store.errors(current)
   const saving = phase !== null
-  const offPage = drafts.filter((d) => !current.has(d.uniq)).length
+  const offPage = store.plan(current).held.length
   const saveBlocked = errors.length > 0 || drafts.length === offPage
   const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
 
@@ -218,7 +242,7 @@ function SaveDialog({
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <DialogTitle title="주문 정보 저장" onClose={onClose} disabled={saving}>
           <p className="text-label text-muted-foreground">
-            고친 내용을 확인하고 저장하세요. 주문 {formatCount(drafts.length)}건 · {formatCount(store.cellCount())}칸
+            고친 내용을 확인하고 저장하세요. 주문 {formatCount(drafts.length)}건 · {formatCount(store.cellCount(drafts))}칸
           </p>
         </DialogTitle>
         <ReviewList>
@@ -250,7 +274,7 @@ function SaveDialog({
         <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {errors.length}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
           : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
           <p role="status" className="mr-auto min-w-0 text-label text-muted-foreground">{phase ? PHASE_TEXT[phase]
-            : !errors.length && !error && offPage ? `이 페이지에 없는 주문 ${offPage}건은 지금 플토 값을 확인할 수 없어 저장하지 않습니다.` : ""}</p>
+            : !errors.length && !error && offPage ? `현재 값을 확인할 수 없는 주문과 같은 묶음 ${formatCount(offPage)}건은 저장하지 않습니다.` : ""}</p>
           <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
             취소
           </Button>

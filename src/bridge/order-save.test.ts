@@ -8,7 +8,8 @@ import { test } from "node:test"
 
 import { applyEdit, editedText } from "../ui/CellEditor"
 import { EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
-import { saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
+import { RequestError } from "@/lib/submission"
+import { recheckDrafts, saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
 
 type Entity = Record<string, unknown>
 
@@ -301,4 +302,42 @@ test("수령자명과 배송메세지의 입력 규칙은 플토와 같다", () 
   assert.equal(validate("to_name", "가".repeat(31)), "60바이트까지 쓸 수 있습니다. (지금 62)")
   assert.equal(validate("ship_msg", ""), null)
   assert.equal(validate("ship_msg", "가".repeat(51)), "100바이트까지 쓸 수 있습니다. (지금 102)")
+})
+
+test("응답이 끊긴 주문을 다시 보내거나 되돌리지 않고 원래 계정에서 조회만 한다",async()=>{
+  const erp = fakeErp([order("1",{ sol_no: 1 }),order("2")])
+  const s = store()
+  s.set([erp.entity("1")],"shop_sale_name","보낸 이름")
+  const first = await saveDrafts(s, { ...erp.deps, send:async rows=>{
+    await erp.deps.send(rows)
+    throw new RequestError("응답 없음")
+  }})
+  assert.equal(outcomesOf(first)[0].status,"unverified")
+  assert(s.pendingReason(erp.entity("1")))
+  s.set([erp.entity("1")],"shop_sale_name","다른 이름")
+  s.revert("1")
+  s.clear()
+  assert.equal(s.list()[0].changes.shop_sale_name,"보낸 이름")
+  s.set([erp.entity("2")],"shop_sale_name","다른 주문")
+  await saveDrafts(s,erp.deps)
+  assert.deepEqual(erp.sent.map(rows=>rows.map(row=>row.uniq)),[["1"],["2"]])
+  erp.db.get("1")!.sol_no=2
+  assert.equal((await recheckDrafts(s,erp.deps))[0].status,"unverified")
+  erp.db.get("1")!.sol_no=1
+  assert.equal((await recheckDrafts(s,erp.deps))[0].status,"saved")
+  assert.equal(erp.sent.length,2)
+  assert.equal(s.size,0)
+})
+
+test("재조회 실패는 잠금을 유지하고 값이 다름을 확인한 칸만 다시 편집한다", async()=>{
+  const erp=fakeErp([order("1")])
+  const s=store()
+  s.set([erp.entity("1")],"shop_sale_name","시험")
+  await saveDrafts(s,{ ...erp.deps, send: async()=>{throw new RequestError("응답 없음")} })
+  const result=await recheckDrafts(s,{...erp.deps,reload:async()=>{throw Error("조회 실패")}})
+  assert.equal(result[0].status,"unverified")
+  assert.equal((await recheckDrafts(s,erp.deps))[0].status,"mismatch")
+  assert.equal(s.pendingReason(erp.entity("1")),null)
+  assert.equal(s.size,1)
+  assert.equal(erp.sent.length,0)
 })

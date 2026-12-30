@@ -39,7 +39,7 @@ export function SumRow({
   const dirty = !!keys && keys.some((k) => edit!.ctx.store.changed(String(edit!.row.entity.uniq), k))
   const empty = value === "" || value == null
   if (empty && !keys) return null
-  const block = keys ? (edit!.ctx.unsupported ?? editBlockReason(edit!.row.entity)) : null
+  const block = keys ? (edit!.ctx.unsupported ?? edit!.ctx.store.pendingReason(edit!.row.entity) ?? editBlockReason(edit!.row.entity)) : null
   return (
     <div
       className={cn(

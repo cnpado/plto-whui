@@ -1184,13 +1184,14 @@ export class ErpGrid {
         })) return Promise.reject(new Error("현재 목록에서 같은 주문을 확인할 수 없습니다."))
     const model = this.service("shipmentModel")
     return new Promise((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("응답이 없습니다.")), 30000)
+      const timer = window.setTimeout(() => reject(new RequestError("주문 저장 응답이 없습니다.")), 30000)
       this.apply(() =>
         model.updateOrder({ editedList }, (state: unknown, data: Any) => {
           window.clearTimeout(timer)
           if (state === "success") return resolve()
           const msg = data?.data?.messages?.[0] ?? data?.messages?.[0] ?? data?.data?.error ?? data?.error
-          reject(new Error(typeof msg === "string" && msg ? msg : "주문 정보 수정에 실패했습니다."))
+          if (typeof msg === "string" && msg) reject(new RequestError(msg, "rejected"))
+          else reject(new RequestError("주문 저장 결과를 확인하지 못했습니다."))
         }),
       )
     })

@@ -11,6 +11,8 @@ export async function buildStates({root,css,globalCss}) {
   await buildGallery({root,css,globalCss,confirmations:true,states:[
     ["저장","주문 정보 저장 · 2건","order"],
     ["저장","주문 저장 결과","result"],
+    ["저장","주문 저장 후 응답 유실 · 조회로 확인","unverified"],
+    ["저장","주문 일부만 반영","mismatch"],
     ["저장","주문 저장 불가","blocked"],
     ["저장","상품 정보 저장","product"],
     ["저장","판매가 변경 확인 필요","price"],

@@ -156,7 +156,7 @@ export function ProductSheet(props: Props) {
           renderBar={position => (editing || outcome) && <SheetEditBar {...position} kind="상품"
             result={outcome && { ...outcome, close: pending ? undefined : () => setOutcome(null) }}
             actions={drafts.size ? {
-              cells: drafts.size, items: groups.length, busy: saving, blocked: !ctx, review,
+              cells: drafts.size, items: pending ? 0 : groups.length, busy: saving, blocked: !ctx, review,
               check: pending ? { count: pending.size, reload: () => void submit(true) } : undefined,
               revert: () => { setDrafts(new Map()); setOutcome(null) }, open: () => setOpen(true),
             } : undefined}>
