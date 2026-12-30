@@ -13,12 +13,13 @@ type EditActions = {
   review: RefObject<HTMLButtonElement | null>
   open: () => void
   revert: () => void
+  check?: { count: number; reload: () => void }
 }
 
 type Props = BarPosition & {
   kind: "주문" | "상품"
   actions?: EditActions
-  result?: { done: number; issues: string[]; close: () => void } | null
+  result?: { done: number; issues: string[]; close?: () => void } | null
   children?: ReactNode
 }
 
@@ -40,9 +41,13 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
             {result.issues.map((message, i) => <p key={i}>{message}</p>)}
           </div>}
         </div>
-        <Button variant="ghost" size="sm" className="text-current" onClick={result.close}>닫기</Button>
+        {result.close && <Button variant="ghost" size="sm" className="text-current" onClick={result.close}>닫기</Button>}
       </div>}
-      {actions && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {actions?.check ? <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>{kind} {formatCount(actions.check.count)}{unit}의 반영 여부를 먼저 확인하세요. 초안은 남아 있습니다.</span>
+        <Button ref={actions.review} size="sm" loading={actions.busy} className="ml-auto"
+          disabled={actions.blocked} onClick={actions.check.reload}>저장 결과 확인</Button>
+      </div> : actions && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="size-2 shrink-0 rounded-full bg-warning" />
         <span className="tabular-nums">
           저장하지 않은 수정 <b className="font-semibold">{formatCount(actions.cells)}</b>칸 · {kind} <b className="font-semibold">{formatCount(actions.items)}</b>{unit}

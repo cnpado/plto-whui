@@ -18,6 +18,7 @@ import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
 
 type Props = ComponentProps<typeof OrderTable>
+type Outcome = { done: number; issues: string[]; pending: Set<string> }
 
 const oneRun = async (op: string, run: PriceRun, data = {}) => (await priceRequest<{ run: PriceRun }>(op, { id: run.id, version: run.version, ...data })).run
 const priceBook = (reload: () => void): PriceBook => ({
@@ -64,8 +65,19 @@ export function ProductSheet(props: Props) {
       return next
     })
   }
-  /** 저장한 결과. done은 확인한 상품 수, issues는 저장하지 못했거나 확인할 이유 */
-  const [outcome, setOutcome] = useState<{ done: number; issues: string[] } | null>(null)
+  // 탭을 옮겨도 확인이 필요한 저장은 원래 초안과 같은 범위에 남긴다.
+  const [outcomes, setOutcomes] = useState(new Map<string, Outcome>())
+  const outcome = scope ? outcomes.get(scope) : undefined
+  const pending = outcome?.pending.size ? outcome.pending : undefined
+  function setOutcome(value: Outcome | null) {
+    if (!scope) return
+    setOutcomes(prev => {
+      const next = new Map(prev)
+      if (value) next.set(scope, value)
+      else next.delete(scope)
+      return next
+    })
+  }
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
@@ -86,12 +98,11 @@ export function ProductSheet(props: Props) {
 
   useEffect(() => {
     setOpen(false)
-    setOutcome(null)
   }, [scope])
 
   const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
     const e = row.entity
-    if (!ctx || saving || !editableProduct(e, ctx, key)) return null
+    if (!ctx || saving || pending || !editableProduct(e, ctx, key)) return null
     const item = drafts.get(productId(e, ctx) + ":" + key)
     const original = productText(e, key)
     if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
@@ -105,17 +116,20 @@ export function ProductSheet(props: Props) {
     }
   }
 
-  const save = async () => {
-    if (!ctx || busy.current || !drafts.size) return
+  const submit = async (checkOnly: boolean) => {
+    if (!ctx || busy.current || !drafts.size || !!pending !== checkOnly) return
     busy.current = true
     setSaving(true)
+    const earlier = pending ? outcome?.done ?? 0 : 0
     try {
-      const { verified, issues } = await grid.saveProductDrafts(drafts)
-      setDrafts(prev => new Map([...prev].filter(([, c]) => !verified.has(c.id))))
-      setOutcome({ done: verified.size, issues })
+      const report = pending
+        ? await grid.checkProductDrafts(drafts, pending)
+        : await grid.saveProductDrafts(drafts)
+      setDrafts(prev => new Map([...prev].filter(([, c]) => !report.verified.has(c.id))))
+      setOutcome({ done: earlier + report.verified.size, issues: report.issues, pending: report.pending })
     } catch (error) {
-      setOutcome({ done: 0, issues: [error instanceof Error ? error.message : "저장 결과를 확인할 수 없습니다.",
-        "초안을 유지했습니다. 다시 저장하기 전에 현재 상품 정보를 확인하세요."] })
+      setOutcome({ done: earlier, issues: [error instanceof Error ? error.message : "저장 결과를 확인하지 못했습니다."],
+        pending: pending ?? new Set(groups.map(group => group.id)) })
     } finally {
       busy.current = false
       setSaving(false)
@@ -140,9 +154,10 @@ export function ProductSheet(props: Props) {
       <div className="min-w-0 flex-1">
         <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
           renderBar={position => (editing || outcome) && <SheetEditBar {...position} kind="상품"
-            result={outcome && { ...outcome, close: () => setOutcome(null) }}
+            result={outcome && { ...outcome, close: pending ? undefined : () => setOutcome(null) }}
             actions={drafts.size ? {
               cells: drafts.size, items: groups.length, busy: saving, blocked: !ctx, review,
+              check: pending ? { count: pending.size, reload: () => void submit(true) } : undefined,
               revert: () => { setDrafts(new Map()); setOutcome(null) }, open: () => setOpen(true),
             } : undefined}>
             {other && <p className="text-table">다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요.</p>}
@@ -162,8 +177,8 @@ export function ProductSheet(props: Props) {
         try { return await (adjust.book ? applyPriceRun(priceRequest, priceIO, items, plan, hooks) : savePriceProducts(priceIO, items, hooks)) } finally { grid.reloadData() }
       }}
       onClose={() => setAdjust(null)}/>}
-    {open && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}
-      enabled={!!ctx} saving={saving} save={save} close={() => { if (!busy.current) setOpen(false) }}
+    {open && !pending && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}
+      enabled={!!ctx} saving={saving} save={() => void submit(false)} close={() => { if (!busy.current) setOpen(false) }}
       revert={id => {
         setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
         if (groups.length === 1) setOpen(false)

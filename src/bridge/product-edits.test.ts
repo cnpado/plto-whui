@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { changeProduct, productGroups, productPayload, saveProducts, type ProductDrafts } from "./product-edits"
+import { changeProduct, checkSheetProducts, productGroups, productPayload, saveProducts, saveSheetProducts, type ProductDrafts } from "./product-edits"
 import { validateField } from "./product-fields"
 
 const ctx = { account: "1:2", tab: 0, stock: 1 }
@@ -124,4 +124,52 @@ test("응답 오류는 재시도 없이 중단하고 성공을 확인한 앞 행
   assert.equal(sends, 2)
   assert.deepEqual([...report.verified], ["10"])
   assert(report.issues[0].includes("응답 없음"))
+})
+
+test("상품 표에서 저장한 뒤 응답이 사라지면 보낸 상품만 조회하고 다시 보내지 않는다", async () => {
+  const rows = products()
+  const sent: string[] = []
+  let drafts: ProductDrafts = new Map()
+  for (const row of rows) drafts = changeProduct(drafts, row, ctx, "cost_price", "11000")
+  const io = {
+    reload: async () => {},
+    current: () => ({ rows, ctx }),
+    send: async (_data: unknown, id: string) => {
+      sent.push(id)
+      rows[Number(id) - 10].cost_price = 11000
+      if (id === "11") throw Error("응답 없음")
+    },
+  }
+  const first = await saveSheetProducts(drafts, io)
+  assert.deepEqual([...first.verified], ["10"])
+  assert.deepEqual([...first.pending], ["11"])
+  const empty = await checkSheetProducts(drafts, first.pending, { ...io, current: () => ({ rows: [], ctx }) })
+  assert.deepEqual([...empty.pending], ["11"])
+  const other = await checkSheetProducts(drafts, first.pending, { ...io, current: () => ({ rows, ctx: { ...ctx, tab: 3 } }) })
+  assert.deepEqual([...other.pending], ["11"])
+  const done = await checkSheetProducts(drafts, first.pending, io)
+  assert.deepEqual([...done.verified], ["11"])
+  assert.equal(done.pending.size, 0)
+  assert.deepEqual(sent, ["10", "11"])
+})
+
+test("상품 표의 저장 전 조회 실패, 보낸 뒤 조회 실패와 확인된 다른 값을 구분한다", async () => {
+  const rows = products()
+  const drafts = changeProduct(new Map(), rows[0], ctx, "cost_price", "11000")
+  let sent = 0
+  let load = 0
+  const io = {
+    current: () => ({ rows, ctx }), send: async () => { sent++ },
+    reload: async () => { if (++load !== 2) throw Error("조회 실패") },
+  }
+  assert.equal((await saveSheetProducts(drafts,io)).pending.size,0)
+  assert.equal(sent,0)
+  const lost = await saveSheetProducts(drafts,io)
+  assert.deepEqual([...lost.pending], ["10"])
+  assert.deepEqual([...(await checkSheetProducts(drafts,lost.pending,io)).pending], ["10"])
+  const other = await checkSheetProducts(drafts,lost.pending,{...io,reload:async()=>{}})
+  assert.equal(other.pending.size,0)
+  assert.equal(other.verified.size,0)
+  assert(other.issues[0].includes("다릅니다"))
+  assert.equal(sent,1)
 })

@@ -17,7 +17,7 @@ import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
 import { RequestError } from "@/lib/submission"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
-import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
+import { checkSheetProducts, saveSheetProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { priceSelection } from "./price-products"
 import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
@@ -1008,7 +1008,7 @@ export class ErpGrid {
     return ctx ? JSON.stringify([ctx.account, ctx.tab, ctx.sku, ctx.single, ctx.global, ctx.prices]) : null
   }
 
-  async saveProductDrafts(drafts: ProductDrafts) {
+  private productDraftIO() {
     const scope = this.productEditScope()
     const current = () => {
       const ctx = this.productContext()
@@ -1020,15 +1020,23 @@ export class ErpGrid {
         throw new Error("현재 상품 목록과 권한을 확인할 수 없습니다.")
       return { rows, ctx }
     }
-    return saveProducts(drafts, {
+    return {
       current,
       reload: async () => {
         const before = current().rows
         await this.reloadAndWait()
         if (before === current().rows) throw new Error("새 상품 목록을 확인할 수 없습니다.")
       },
-      send: payload => this.sendProduct(payload, () => current().ctx),
-    })
+      send: (payload: Record<string, unknown>) => this.sendProduct(payload, () => current().ctx),
+    }
+  }
+
+  saveProductDrafts(drafts: ProductDrafts) {
+    return saveSheetProducts(drafts, this.productDraftIO())
+  }
+
+  checkProductDrafts(drafts: ProductDrafts, ids: ReadonlySet<string>) {
+    return checkSheetProducts(drafts, ids, this.productDraftIO())
   }
 
   private sendProduct(payload: Record<string, unknown>, context: () => ProductContext) {
