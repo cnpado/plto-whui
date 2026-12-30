@@ -58,8 +58,11 @@ if(mode==="across-pages")void play([
   ["다음 페이지"],
   [()=>shadow.querySelector('tbody [data-cell^="1021|"]')?.closest("tr")?.querySelector('[role="checkbox"]')],
 ])
+const pick=id=>[()=>shadow.querySelector('tbody [data-cell^="'+id+'|"]')?.closest("tr")?.querySelector('[role="checkbox"]')]
+if(mode==="mixed-work")void play([pick(1004)])
+if(mode==="invoice-sent")void play([pick(1012)])
+if(mode.startsWith("check-"))void play([pick(1001),pick(1002),["선택 상태 갱신"]])
 if(mode.startsWith("stages-")){
-  const pick=id=>[()=>shadow.querySelector('tbody [data-cell^="'+id+'|"]')?.closest("tr")?.querySelector('[role="checkbox"]')]
   const actions=[pick(1001),pick(1002),pick(1007)]
   if(mode!=="stages-selected")actions.push([()=>shadow.querySelector('[aria-label="선택한 주문 상태"] button')])
   if(mode==="stages-back")actions.push(["전체 상태 보기"])

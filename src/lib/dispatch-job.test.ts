@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { actionsFor, stageCounts, isDispatchOrder, prepare, validateAction, targets, verifyOrders, verifySend } from "./dispatch-job"
+import { actionsFor, changedStages, dispatchLimits, stageCounts, isDispatchOrder, prepare, validateAction, targets, verifyOrders, verifySend } from "./dispatch-job"
 
 const row = { uniq:"10", bundle_no:"1234567890123456", shop_cd:"A077", ship_avail_yn:1, depot_no:1,
   ord_status:"신규주문", invoice_no:"123456789012", carr_no:4 }
@@ -60,4 +60,24 @@ test("선택한 출고 주문 수를 머리말 순서로 집계하고 다른 상
   ])
   assert.equal(stageCounts([]).length, 6)
   assert(stageCounts([]).every(s => !s.count))
+})
+
+test("분류가 다른 묶음은 보류만 허용하고 전송을 시도한 주문은 다시 보내지 않는다", () => {
+  const limits = dispatchLimits([row, { ...row, uniq:11, dispatch_mixed:true }], new Set(["11","12"]))
+  assert.equal(limits.mixed, 1)
+  assert.equal(limits.pending, 1)
+  assert(!limits.blocks("주문보류"))
+  assert(!limits.blocks("출고보류 해제"))
+  assert(limits.blocks("출고지시"))
+  assert(limits.blocks("송장 등록"))
+  const submitted = dispatchLimits([row], new Set(["10"]))
+  assert(submitted.blocks("운송장 전송"))
+  assert(!submitted.blocks("출고완료"))
+  assert(!dispatchLimits([row], new Set(["11"])).blocks("운송장 전송"))
+})
+
+test("상태 갱신 뒤 정렬이 바뀌어도 선택한 주문의 상태가 달라진 건만 센다", () => {
+  const before = [row, { ...row, uniq:"11", ord_status:"출고대기" }]
+  assert.equal(changedStages(before, [{entity:before[1]}, {entity:row}]), 0)
+  assert.equal(changedStages(before, [{entity:{...before[1], ord_status:"출고보류"}}, {entity:row}]), 1)
 })

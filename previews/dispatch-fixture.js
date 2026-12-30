@@ -24,11 +24,12 @@ const templates=mode==="start"?[]
   :mode==="conditions"?[several,...plain.slice(1)]
   :mode==="edit-overlap"?[...plain,tab("mouse","마우스 특가","KH",["마우스"])]
   :mode==="overlap"?[...plain,tab("mouse","마우스 특가","KH",["마우스"])]
-  :mode==="mixed"?plain.map(t=>({...t,bundle:false}))
+  :mode.startsWith("mixed")?plain.map(t=>({...t,bundle:false}))
   :mode==="bundle"?[plain[1],plain[0]]
   :mode==="many"?[...plain,...["CJ IP 소모품","로젠 KH 대형","퀵 당일 출고","직접 수령","도서산간 확인","행사 상품 이름이 아주 긴 출고 탭 예시","화물 배송"].map((name,i)=>tab("m"+i,name,i%2?"KH":"IP",["없는 상품"]))]
   :[tab("cj-kh","CJ KH","KH"),tab("logen-ip","로젠 IP","IP")]
 const store=new Map([["demo:dispatch:2",JSON.stringify({templates,tab:{selected:"cj-kh",edit:"cj-kh",conditions:"cj-kh","edit-overlap":"cj-kh",bundle:"printer",leave:"cj-kh",delete:"cj-kh",zero:"cj-kh"}[mode]??""})]])
+if(mode==="invoice-sent")store.set("demo:dispatch:sent",JSON.stringify(["1012"]))
 const storage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem:(k,v)=>{
   if(mode==="unsaved"&&k==="demo:dispatch:2") throw Error("저장 제한 예시")
   store.set(k,v)
@@ -42,7 +43,12 @@ export async function dispatchOrders(_account,_query,signal) {
   if(mode==="failed") throw Error("주문을 조회할 수 없습니다.")
   return mode==="zero"?[]:orders
 }
-export const readJob=async(_account,targets)=>orders.filter(o=>targets.some(t=>t.id===o.id))
+export async function readJob(_account,targets) {
+  if(mode==="check-busy")return new Promise(()=>{})
+  if(mode==="check-failed")throw Error("현재 주문 상태를 불러오지 못했습니다. 다시 조회하세요.")
+  return orders.filter(o=>targets.some(t=>t.id===o.id)).map(o=>
+    mode==="check-changed"&&o.id==="1002"?{...o,entity:{...o.entity,ord_status:"출고대기"}}:o)
+}
 export const runAction=async(_account,_grid,rows,action)=>`${action} ${rows.length}건 · 예시 주문이라 실제로 처리하지 않습니다.`
 
 // 머리말이 쓰는 ERP 검색바

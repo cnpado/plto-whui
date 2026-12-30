@@ -28,6 +28,24 @@ export function actionsFor(rows:Entity[]) {
     rows.every(row => actions[action].some(status => row.ord_status === status)))
 }
 
+/** 처리 버튼에 미리 보이는 제한과 실행 직전의 검사를 같은 선택으로 계산한다. */
+export function dispatchLimits(rows: Entity[], submitted: ReadonlySet<string>) {
+  let mixed = 0, pending = 0
+  for (const row of rows) {
+    if (row.dispatch_mixed) mixed++
+    if (submitted.has(String(row.uniq))) pending++
+  }
+  const blocks = (action: DispatchAction) =>
+    (mixed > 0 && !action.includes("보류")) || (pending > 0 && action === "운송장 전송")
+  return { mixed, pending, blocks }
+}
+
+/** 선택한 주문을 다시 읽은 뒤 순서가 달라져도 같은 주문끼리 비교한다. */
+export function changedStages(before: Entity[], fresh: { entity: Entity }[]) {
+  const original = new Map(before.map(row => [String(row.uniq), row.ord_status]))
+  return fresh.filter(({ entity }) => original.has(String(entity.uniq)) && original.get(String(entity.uniq)) !== entity.ord_status).length
+}
+
 export function isDispatchOrder(row: {entity:Entity}) {
   return stages.some(stage => stage === row.entity.ord_status)
 }

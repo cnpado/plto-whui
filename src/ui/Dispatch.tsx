@@ -117,7 +117,7 @@ export function Dispatch({ account, source, search, children }: {
         count:pending ? "–" : String(count),
         select:()=>filterStage(value),
       }))} onReset={()=>{setPicks(new Map());setStatus("")}}/>
-    <DispatchToolbarActions.Provider value={<DispatchFlow account={account} grid={grid} update={update} filterStage={filterStage}/>}>
+    <DispatchToolbarActions.Provider value={<DispatchFlow key={JSON.stringify([account, tab, status])} account={account} grid={grid} update={update} filterStage={filterStage}/>}>
       {children(grid, <div className="shrink-0">
         <DispatchTabs tabs={tabs} value={tab} pending={pending} select={open} add={()=>setEdit({})}
           edit={current && (()=>setEdit({template:current}))} remove={current && (()=>setEdit({template:current,removing:true}))}/>
