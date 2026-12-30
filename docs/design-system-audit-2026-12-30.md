@@ -42,7 +42,7 @@
 
 ## 3. 처음 조회와 다시 조회를 나누는 기준
 
-[가격 조정 기록](../src/ui/PriceAdjustDialog.tsx#L94)은 15초마다 다시 읽는다. 마지막 목록을 유지하지만 [PriceRuns](../src/ui/PriceRuns.tsx#L60)는 목록이 한 번도 없었을 때만 실패를 보인다. React 정적 렌더링에서 같은 실패값에 `runs=null`을 주면 실패와 ‘다시 불러오기’가 나오고, `runs=[]`를 주면 ‘진행 중인 가격 조정이 없습니다’만 나왔다. 이전 값이 0건일 때 새 조회가 성공한 것으로 오해할 수 있다.
+[가격 조정 기록](../src/ui/PriceAdjustDialog.tsx#L95)은 15초마다 다시 읽는다. 마지막 목록을 유지하지만 [PriceRuns](../src/ui/PriceRuns.tsx#L60)는 목록이 한 번도 없었을 때만 실패를 보인다. React 정적 렌더링에서 같은 실패값에 `runs=null`을 주면 실패와 ‘다시 불러오기’가 나오고, `runs=[]`를 주면 ‘진행 중인 가격 조정이 없습니다’만 나왔다. 이전 값이 0건일 때 새 조회가 성공한 것으로 오해할 수 있다.
 
 | 상황 | 권장 표시 | 참고 구현 |
 |---|---|---|
@@ -52,3 +52,46 @@
 | 조회 성공 후 0건 | 처음부터 없으면 다음 행동을, 필터 때문이면 조건과 해제 동작을 보인다 | [EmptyState](../src/ui/EmptyState.tsx#L15) |
 
 문서의 ‘이미 내용이 있으면 그대로 둔다’와 ‘실패하면 실패만 보인다’는 마지막 성공 결과가 현재 조건과 같은지로 나누면 함께 지킬 수 있다. 이전 결과로 실행하는 동작은 처리 전에 대상을 다시 확인한다.
+
+## 4. 같은 상태를 두 화면에서 다르게 강조한다
+
+[일반 주문 머리말](../src/ui/shell/PageHeader.tsx#L111)은 [needsWork](../src/bridge/order-status.ts#L84)로 대기·주의와 보류·지연을 강조한다. [통합 출고 관리](../src/ui/Dispatch.tsx#L101)는 이름에 ‘보류’가 있는지만 따로 판정한다. 두 곳 모두 [StatusRow](../src/ui/shell/StatusRow.tsx#L45)를 쓴다.
+
+[출고의 여섯 상태](../src/lib/dispatch-job.ts#L3)에 각각 23건을 넣고 두 판정식으로 실제 `StatusRow`를 정적 렌더링했다. 선택 전 결과는 다음과 같다.
+
+| 상태 | 일반 주문 | 통합 출고 |
+|---|---|---|
+| 신규주문·출고대기 | 노란 점과 굵은 경고색 건수 | 회색 건수, 점 없음 |
+| 주문보류·출고보류 | 빨간 점과 굵은 빨간 건수 | 동일 |
+| 운송장출력·출고완료 | 회색 건수 | 동일 |
+
+[문서가 정한 기준](design-tokens.md#L102)에 맞추려면 상태 이름에서 의미·색·강조 여부를 한 번에 구하고 각 화면은 건수와 선택 동작만 넘긴다. 출고에서 보류만 강조하려는 의도라면 그 이유와 적용 범위를 문서에 예외로 적어야 한다. [색 미리보기](../previews/status-color-frame.jsx#L25)도 일반 주문 방식으로 직접 조립하므로 지금은 이 차이를 드러내지 못한다.
+
+0건도 구분이 필요하다. [상태 칩](../src/ui/shell/StatusRow.tsx#L49)은 0건일 때 이름을 흐리게 하고 숫자는 일반 건수와 같은 `muted-foreground`를 쓴다. [유형 탭](../src/ui/shell/TypeTabs.tsx#L38)은 숫자만 `subtle-foreground`로 바꾼다. 선택 가능한 이름의 대비를 유지하고 0만 흐리게 하는 쪽이 [글자 규칙](design-tokens.md#L184)에 맞는다. 조회 전의 ‘–’는 0으로 다루지 않는다.
+
+## 5. 평소 색은 맞아도 상호작용하면 대비가 달라진다
+
+[대비 규칙](design-tokens.md#L42)은 읽어야 하는 글자 4.5대 1, 초점 선과 단독 상태 표시 3대 1이다. [app.css](../src/styles/app.css#L51)의 색을 [대비 시험](../src/styles/contrast.test.ts#L9)과 같은 상대 휘도식으로 계산했다. 아래 수치는 브라우저에서 캡처한 픽셀값이 아니다. 반투명 색은 표시한 바탕에 합성했고 소수 둘째 자리까지 반올림했다.
+
+| 실제로 쓰는 조합 | 평소 | 문제가 되는 상태 | 우선 조치 |
+|---|---:|---:|---|
+| [입력칸](../src/components/ui/input.tsx#L12)의 자리표시 글자 | 일반 면 4.94 | 마우스 올림 **4.28** | `field-hover` 위의 보조 글자를 함께 정한다 |
+| [분류 패널 검색](../src/ui/CategoryPanel.tsx#L165)의 자리표시 글자 | 패널 입력 면 4.61 | 마우스 올림 **4.13** | 패널의 `panel-field-hover` 조합도 시험한다 |
+| [고르지 않은 상태 칩](../src/components/ui/filter-chip.tsx#L19)의 경고색 건수 | 일반 면 4.57 | 마우스 올림 **3.96** | 건수색이나 올림 면을 조정한다. 고른 칩의 흰 건수는 유지한다 |
+| [삭제 버튼](../src/components/ui/button.tsx#L20)의 흰 글자 | 빨간 면 4.83 | 흰 바탕 위에 90% 빨간 면 **약 4.32** | 올림 상태도 흰 글자가 읽히는 값으로 둔다 |
+| [읽기 전용 셀 초점](../src/ui/OrderTable.tsx#L425)의 `outline-input` | [현재 행](../src/ui/OrderTable.tsx#L529) **2.02** | 선택한 현재 행 **1.67** | 같은 두 면에서 `ring`은 6.09와 5.03이다. 편집 가능 여부는 별도 단서로 알린다 |
+| [메모 칸](../src/ui/OrderTable.tsx#L78)에서 이름 없이 보이는 [미완료 아이콘](../src/ui/MemoImportant.tsx#L32) | 흰 면 **2.80** | 선택한 현재 행 **1.83** | 단독 아이콘에 쓸 주황을 따로 확인한다. 글자 옆 장식 점에는 이 기준을 강제하지 않는다 |
+
+[현재 시험](../src/styles/contrast.test.ts#L24)은 기본 면과 대표 색 쌍을 검사한다. `ring`이 통과해도 셀이 실제로 `input`을 쓰면 놓친다. 화면에서 어떤 색이 만나는지 확인하는 검사와 계산을 함께 둔다. 색을 고치기 전에 글자·면·상태를 한 쌍으로 등록한다.
+
+## 6. 공용 부품에 맡길 동작
+
+| 대상 | 확인한 차이 | 고친 뒤 확인할 것 |
+|---|---|---|
+| [패널 탭](../src/ui/PanelHeader.tsx#L14) | 일반 버튼을 나열하고 클릭만 처리한다. 3개 탭을 정적 렌더링하면 3개 모두 기본 Tab 순서에 남는다. [주문 상세](../src/ui/DetailPanel.tsx#L587), [문의 등 상세](../src/ui/ServiceSheet.tsx#L70), [공동 메모](../src/ui/TeamMemos.tsx#L531), [이미지 드로어](../src/ui/ImageDrawer.tsx#L66)가 함께 쓴다 | Tab 한 번으로 진입·이탈하고 방향키로 이동한다. 선택과 초점을 구분하고 긴 탭도 가려지지 않게 한다 |
+| [입력 공통 스타일](../src/components/ui/input.tsx#L10) | 진한 선은 1px, 바깥은 옅은 3px다. [선택 목록](../src/components/ui/select.tsx#L42)과 [기간 버튼](../src/components/ui/field-trigger.tsx#L6)도 공유한다. [플토 입력칸](../src/content/overlays.ts#L138)은 `info` 테두리와 옅은 링을 쓴다 | 두 경로에서 같은 역할의 진한 2px 선을 쓴다. 오류와 초점이 겹쳐도 둘을 구별한다 |
+| [패널 손잡이](../src/components/ui/resizable.tsx#L31)와 [열 폭 손잡이](../src/ui/OrderTable.tsx#L290) | 키보드 초점에서 기본 외곽선을 없애고 `ring-soft` 면만 보인다. 흰색 위 대비는 약 1.53이다 | 마우스 올림은 옅은 면, 키보드 초점은 선으로 구분한다 |
+| [체크박스](../src/components/ui/checkbox.tsx#L15) | 실제 버튼이 16px다. [묶음 표](../src/ui/GroupTable.tsx#L32)에서 감싸는 요소는 중앙 정렬용이고 클릭을 대신 받지 않는다. [주문 상세 메모 완료](../src/ui/DetailPanel.tsx#L435)는 표 밖에서 20px다 | 그려진 도형은 유지해도 누르는 영역은 24px 이상으로 확보한다. 큰 라벨이 함께 눌리는 경우는 구별한다 |
+| [입력 오류](../src/components/ui/field-error.tsx#L5) | [비공개 메모의 멘션](../src/ui/MemoComposer.tsx#L107)은 오류 문구를 보이지만 칸에 `aria-invalid`가 없다. [상세 메모](../src/ui/DetailPanel.tsx#L472)는 저장 요청 실패까지 `FieldError`로 표시한다 | 입력 오류에는 이름·오류 연결과 `aria-invalid`를 함께 제공한다. 올바른 입력의 저장 실패는 입력을 남겨 두고 작업 오류로 안내한다 |
+| [버튼](../src/components/ui/button.tsx#L15) | [보류](../src/ui/OrderStatusDialogs.tsx#L66)·[가격 저장](../src/ui/PriceAdjustDialog.tsx#L411)은 처리할 때 아이콘이 추가되고, [전화 설정](../src/ui/PhoneSettings.tsx#L106)은 글자가 바뀐다. 폭을 유지할 공통 처리가 없다 | 처리 중 상태를 버튼 한 곳에서 다룬다. 이름과 폭, 중복 실행 방지, `aria-busy`를 함께 확인한다 |
+| [도움말](../src/content/product-controls.tsx#L152) | 문서는 마우스 동작을 키보드에도 제공하라고 하면서 상품 도움말은 Tab에서 빼도록 한다. 현재 도움말 버튼도 `tabIndex=-1`이다 | 입력 순서를 유지하려면 해당 칸에 초점이 올 때 같은 설명을 읽고 열 수 있게 한다 |
