@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { timeText } from "@/lib/date"
 import { ask } from "@/lib/ask"
+import { serverUpdateQuestion } from "@/lib/confirmation-questions"
 import { Deployments, type Deployment } from "./Deployments"
 import { ImageStoreSettings, type ImageStore, type ImageStoreInput } from "./ImageStoreSettings"
 import { PhoneSettings } from "./PhoneSettings"
@@ -242,7 +243,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
           <Button variant="outline" disabled={busy} onClick={()=>run("check")}>새 버전 확인</Button>
           {data.update.available && <Button disabled={busy} onClick={async()=>{
             const version=data.update!.available!
-            if(await ask({title:`메모 서버에 ${version} 버전을 적용할까요?`,body:"백업한 뒤 서버를 재시작합니다. 재시작하는 동안 모든 직원이 메모를 쓸 수 없습니다.",action:"백업하고 적용"})) void run("apply","",version)
+            if(await ask(serverUpdateQuestion(version))) void run("apply","",version)
           }}>{data.update.available} 적용</Button>}
         </div>}
       </>}

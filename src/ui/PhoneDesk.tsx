@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react"
 import { timeText } from "@/lib/date"
 import { ask } from "@/lib/ask"
+import { discardConsultation } from "@/lib/confirmation-questions"
 import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "@/components/icons"
 import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
@@ -201,7 +202,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
   }
   async function dismiss() {
     if(lock.current) return
-    if(stored || !text.trim() || await ask({title:"작성 중인 상담 내용을 지울까요?",body:"아직 저장하지 않았습니다. 지금 닫으면 내용이 사라집니다.",action:"지우고 닫기",cancel:"계속 작성",destructive:true})) close()
+    if(stored || !text.trim() || await ask(discardConsultation)) close()
   }
   const disabled=busy||stored
   return <>

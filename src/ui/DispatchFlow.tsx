@@ -1,5 +1,6 @@
 import { createContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ask } from "@/lib/ask"
+import { overlapQuestion } from "@/lib/confirmation-questions"
 import { Button } from "@/components/ui/button"
 import { RefreshCw } from "@/components/icons"
 import { formatCount } from "@/lib/utils"
@@ -50,8 +51,8 @@ export function DispatchFlow({ account, grid, update, filterStage }: {
     try {
       const orders = targets(selected)
       if (action) {
-        if (selected.some(r=>r.dispatch_overlap) && !await ask({title:"다른 탭과 겹치는 주문을 처리할까요?",
-          body:"선택한 주문 중 다른 출고 탭에도 들어 있는 주문이 있습니다. 이미 처리하고 있는지 확인하세요.",action:action+" 계속",signal:ctrl.signal})) return
+        const overlap = selected.filter(r => r.dispatch_overlap).length
+        if (overlap && !await ask({ ...overlapQuestion(action, selected.length, overlap), signal:ctrl.signal })) return
         const result = await runAction(account,grid,selected,action,ctrl.signal,ids=>{
           const next = new Set([...submitted,...ids])
           sessionStorage.setItem(storage,JSON.stringify([...next]))

@@ -1,8 +1,7 @@
 import {templateQuestion} from "@/lib/template-question"
-import {useEffect,useLayoutEffect,useRef,useState} from "react"
-import {createRoot} from "react-dom/client"
-import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
-import {installScrollbars} from "@/lib/overlay-scrollbars"
+import {useEffect,useRef,useState} from "react"
+import {discardConsultation,dispatchQuestion,overlapQuestion,revertQuestion,serverUpdateQuestion} from "@/lib/confirmation-questions"
+import {renderPreview,scenario as mode,shadow,steps} from "./preview-root"
 import {EditBar} from "@/ui/EditBar"
 import {ProductSaveDialog} from "@/ui/ProductSaveDialog"
 import {LeaveDialog} from "@/ui/LeaveDialog"
@@ -12,14 +11,6 @@ import {NoticeProvider} from "@/components/ui/notice"
 import {ask,chooseAction,notify} from "@/lib/ask"
 import {DispatchGrid} from "./review-fixture"
 
-const mode=location.hash.slice(1)
-const shadow=document.querySelector("main").attachShadow({mode:"open"})
-installScrollbars(shadow)
-bridgeShadowFocus(shadow)
-const style=document.createElement("style")
-style.textContent=document.querySelector("#production").textContent
-const root=document.createElement("div"),portal=document.createElement("div")
-shadow.append(style,root,portal)
 // 스크롤바 초기화와 포커스 이동이 모두 끝난 뒤 실제 활성 요소를 읽는다.
 function reportFocus(){
   const button=shadow.activeElement?.closest("button")
@@ -32,33 +23,30 @@ requestAnimationFrame(reportFocus)
 function Order() {
   const sheet=useRef(null)
   const [grid]=useState(()=>new DispatchGrid(mode))
-  useLayoutEffect(()=>{
-    const el=sheet.current
-    if(["result","unverified","mismatch"].includes(mode)){
-      const observer=new MutationObserver(()=>{
-        const save=el.querySelector('dialog footer button[data-variant="default"]')
-        if(save){observer.disconnect();save.click()}
-      })
-      observer.observe(el,{childList:true,subtree:true})
-    }
-    el.querySelector('[aria-keyshortcuts="Control+s"]').click()
-  },[grid])
+  useEffect(()=>{
+    const actions=[[()=>sheet.current?.querySelector('[aria-keyshortcuts="Control+s"]')]]
+    if(["saved","result","unverified","mismatch"].includes(mode)) actions.push(["주문 2건 저장"])
+    if(mode==="result") actions.push(["결과 보기"])
+    void steps(actions)
+  },[])
   return <div ref={sheet} className="relative h-full min-h-32">
     <EditBar grid={grid} store={grid.store} sheet={sheet} currentEntities={()=>grid.orderEntities()} bottom={12} onSpace={()=>{}}/>
   </div>
 }
 
-// 문구는 실제 화면에서 부르는 것과 같게 둔다.
 const questions={
-  "ask-revert":{title:"수정한 3칸을 모두 되돌릴까요?",body:"저장하지 않은 수정이 지워집니다.",action:"모두 되돌리기",destructive:true},
-  "ask-phone":{title:"작성 중인 상담 내용을 지울까요?",body:"아직 저장하지 않았습니다. 지금 닫으면 내용이 사라집니다.",action:"지우고 닫기",cancel:"계속 작성",destructive:true},
-  "ask-unhold":{title:"선택한 2건의 주문보류를 해제할까요?",body:"신규주문으로 변경됩니다.",action:"보류 해제"},
-  "ask-finish":{title:"선택한 12건을 출고완료로 변경할까요?",body:"쇼핑몰 운송장 전송은 별도로 진행하세요.",action:"출고완료로 변경"},
-  "ask-send":{title:"선택한 12건의 운송장을 쇼핑몰에 전송할까요?",body:"전송 후에는 수정 전송할 수 없습니다.",action:"운송장 전송"},
-  "ask-overlap":{title:"다른 탭과 겹치는 주문을 처리할까요?",body:"선택한 주문 중 다른 출고 탭에도 들어 있는 주문이 있습니다. 이미 처리하고 있는지 확인하세요.",action:"출고완료 계속"},
+  "ask-revert":revertQuestion("주문",3,2),
+  "ask-revert-partial":revertQuestion("주문",3,2,1),
+  "ask-revert-product":revertQuestion("상품",5,3),
+  "ask-phone":discardConsultation,
+  "ask-unhold":dispatchQuestion("주문보류 해제",2),
+  "ask-shipping-unhold":dispatchQuestion("출고보류 해제",2),
+  "ask-finish":dispatchQuestion("출고완료",12),
+  "ask-send":dispatchQuestion("운송장 전송",12),
+  "ask-overlap":overlapQuestion("출고완료",12,3),
   "ask-template":templateQuestion(127),
   "ask-template-unknown":templateQuestion(null),
-  "ask-server":{title:"메모 서버에 1.2.3 버전을 적용할까요?",body:"백업한 뒤 서버를 재시작합니다. 재시작하는 동안 모든 직원이 메모를 쓸 수 없습니다.",action:"백업하고 적용"},
+  "ask-server":serverUpdateQuestion("1.2.3"),
 }
 function Ask({answered}) {
   useEffect(()=>{
@@ -88,4 +76,4 @@ function Preview() {
   }
   return <Order/>
 }
-createRoot(root).render(<PortalContainerContext.Provider value={portal}><NoticeProvider><AskHost/><Preview/></NoticeProvider></PortalContainerContext.Provider>)
+renderPreview(<NoticeProvider><AskHost/><Preview/></NoticeProvider>,mode==="saved"?204:416)

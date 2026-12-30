@@ -3,6 +3,7 @@ import { CircleCheck, Undo2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { FloatingBar, type BarPosition } from "@/components/ui/floating-bar"
 import { ask } from "@/lib/ask"
+import { revertQuestion } from "@/lib/confirmation-questions"
 import { formatCount } from "@/lib/utils"
 
 type EditActions = {
@@ -57,12 +58,7 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
         <div className="ml-auto flex items-center gap-1 pl-2">
           <Button variant="ghost" size="sm" className="text-warning-fg hover:bg-warning-bg-hover" disabled={actions.busy}
             onClick={async () => {
-              if (await ask({
-                title: `수정한 ${formatCount(actions.cells)}칸을 모두 되돌릴까요?`,
-                body: `${kind === "상품" ? "지금 탭의 " : ""}${kind} ${formatCount(actions.items)}${unit}의 초안을 지웁니다.`
-                  + (actions.check ? ` 저장 미확인 ${formatCount(actions.check.count)}${unit}${kind === "주문" ? "은" : "는"} 그대로 둡니다.` : ""),
-                action: "모두 되돌리기", destructive: true,
-              })) actions.revert()
+              if (await ask(revertQuestion(kind, actions.cells, actions.items, actions.check?.count))) actions.revert()
             }}>
             <Undo2 /> 모두 되돌리기
           </Button>
