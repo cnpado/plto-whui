@@ -13,7 +13,7 @@ import type { DateRange } from "react-day-picker"
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
 import { screenTiming } from "@/lib/diag"
-import { needsWork, orderStatus } from "@/bridge/order-status"
+import { orderStatusChip } from "@/bridge/order-status"
 import { serviceStatus } from "@/bridge/service-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
@@ -108,15 +108,15 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
         // 상품 상태(SKU)는 bridge/service-status.ts, 주문 상태는 시멘틱 컬러(bridge/order-status.ts).
         const sale = online ? saleStatus(st.label) : null
         const stock = view === "main.prod_product_list" ? serviceStatus("stock_status", st.label) : null
-        const order = statusLabel === "주문 상태" ? orderStatus(st.label) : null
+        const order = statusLabel === "주문 상태" ? orderStatusChip(st.label) : null
         const tone: ToneKey | undefined = (sale ?? stock ?? order)?.tone
         return {
           label: st.label,
           count: st.count,
           active: st.active,
           tone,
-          urgent: sale ? sale.level === "caution" || sale.level === "alert" : stock?.tone === "danger" || stock?.tone === "warning" || needsWork(order),
-          hint: (sale ?? stock ?? order)?.meaning,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : stock?.tone === "danger" || stock?.tone === "warning" || !!order?.urgent,
+          hint: (sale ?? stock)?.meaning ?? order?.hint,
           select: () => st.el.click(),
         }
       })

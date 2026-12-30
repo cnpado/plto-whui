@@ -4,7 +4,7 @@ import { DispatchTabs, type DispatchTab } from "./DispatchTabs"
 import { classify, readSettings, type Settings, type Template } from "@/lib/dispatch"
 import { DispatchGrid, dispatchOrders } from "@/bridge/dispatch"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { orderStatus } from "@/bridge/order-status"
+import { orderStatusChip } from "@/bridge/order-status"
 import { DispatchEditor, type Edit } from "./DispatchEditor"
 import { DispatchFlow, DispatchToolbarActions } from "./DispatchFlow"
 import { PageHeader } from "./shell/PageHeader"
@@ -100,8 +100,7 @@ export function Dispatch({ account, source, search, children }: {
     <PageHeader search={search} title={dispatchTitle + " β"} total={error ? null : grid.snapshot().totalItems}
       statuses={["",...stages].map(value=>({
         label:value || "전체", active:status === value,
-        tone:orderStatus(value)?.tone, hint:orderStatus(value)?.meaning,
-        urgent:/보류/.test(value),
+        ...orderStatusChip(value),
         count:pending ? "–" : String(all.filter(r=>!value || r.entity.ord_status === value).length),
         select:()=>{setSelection([]);setStatus(value)},
       }))} onReset={()=>{setSelection([]);setStatus("")}}/>

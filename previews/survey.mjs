@@ -140,4 +140,8 @@ export const survey=[
     found:["응답이 끊긴 경우에도 ‘저장하지 않았습니다’라고 안내하거나 같은 설정을 곧바로 다시 저장할 수 있었습니다."],
     changed:["저장 거절과 미확인을 구분합니다. 결과가 불분명하면 현재 설정을 조회할 때까지 변경을 막습니다. 비밀 키를 다시 보내지 않습니다."],
     views:[["회선 미확인","settings.html","phone-unsure"],["저장소 미확인","settings.html","image-unsure"],["키 거절","image-store.html","denied"],["저장 여부 미확인","image-store.html","unknown"]]},
+  {title:"일반 주문과 통합 출고의 상태별 건수",when:"신규주문, 출고대기, 보류 등 처리할 일을 확인할 때",status:"개선",at:"12-30 16:33",check:"두 주문 목록에서 신규주문과 출고대기의 점과 건수, 보류 건수의 색을 비교하세요. 0건은 숫자만 옅고 조회 중인 값은 ‘–’로 구분합니다.",
+    found:["같은 신규주문과 출고대기를 일반 주문에서만 강조했습니다. 통합 출고에서는 보류만 강조했습니다."],
+    changed:["주문 상태의 의미, 색, 설명을 한 곳에서 정합니다. 처리할 일이 있는 상태에만 점과 굵은 건수를 보입니다."],
+    views:[["일반 주문","status-colors.html","order-all"],["통합 출고","dispatch.html","all"],["상태 선택","dispatch.html","status"],["0건","dispatch.html","zero"],["조회 중","dispatch.html","loading"]]},
 ]

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { needsWork, orderStatus, orderTone } from "./order-status"
+import { orderStatusChip, needsWork, orderStatus, orderTone } from "./order-status"
 
 const groups = {
   warning: ["결제완료", "신규주문", "출고대기", "취소요청", "반품요청", "교환요청", "맞교환요청",
@@ -30,4 +30,14 @@ test("묶은 이름과 조회 중 문구는 색이 없고, 새로 생긴 상태�
   }
   assert.equal(orderTone("환불지연"), "danger")
   assert.equal(orderTone("환불보류"), "danger")
+})
+
+test("일반 주문·출고에 공통인 상태의 건수와 설명", () => {
+  for (const label of ["신규주문", "출고대기", "주문보류", "출고보류", "운송장출력", "출고완료"]) {
+    const chip = orderStatusChip(label)
+    assert.equal(chip.urgent, ["신규주문", "출고대기", "주문보류", "출고보류"].includes(label))
+    assert.equal(chip.tone, orderTone(label))
+    assert.equal(chip.hint, orderStatus(label)?.meaning)
+  }
+  assert.deepEqual(orderStatusChip("전체"), { tone: undefined, hint: undefined, urgent: false })
 })

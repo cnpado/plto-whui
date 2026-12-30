@@ -39,14 +39,13 @@ export function StatusRow({ label, options, multiple }: { label: string; options
       className="my-3 flex flex-wrap items-center gap-1 px-4 [@media(height<800px)]:my-1">
       {shown.map((o) => {
         const counted = o.count != null && o.count !== ""
-        const empty = counted && countOf(o.count) === 0
+        const empty = counted && /^0+$/.test(o.count!.trim())
         const urgent = !!o.urgent && countOf(o.count) > 0
         return (
           <FilterChip
             key={o.label}
             pressed={o.active}
             title={o.hint}
-            className={cn(empty && !o.active && "text-muted-foreground")}
             // 이미 고른 「전체」나 하나만 고르는 상태를 다시 눌러 조건이 풀리거나 다시 조회하지 않게 한다.
             onPressedChange={() => { if (!o.active || (multiple && !isAllStatus(o.label))) o.select() }}
           >
@@ -54,7 +53,7 @@ export function StatusRow({ label, options, multiple }: { label: string; options
             {o.label}
             {counted && (
               <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold group-data-[state=on]/chip:text-primary-foreground", toneText[o.tone])
-                : "font-normal text-muted-foreground group-data-[state=on]/chip:text-primary-foreground")}>
+                : cn("font-normal group-data-[state=on]/chip:text-primary-foreground", empty ? "text-subtle-foreground" : "text-muted-foreground"))}>
                 {formatCount(o.count!)}
               </span>
             )}
