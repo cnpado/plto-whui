@@ -21,7 +21,7 @@ export interface TableGroup {
   rows: { key: string; cells: ReactNode[]; check?: Check }[]
 }
 
-const cell = "h-(--table-row-height) bg-(--row-bg) px-(--table-cell-x) py-0 first:rounded-l-md last:rounded-r-md"
+const cell = "bg-(--row-bg) py-0 first:rounded-l-md last:rounded-r-md"
 /** 묶음 안의 줄은 붙어 있으므로 묶음의 네 귀퉁이만 둥글게 한다. */
 const corners = (first: boolean, last: boolean) => cn(!first && "first:rounded-tl-none last:rounded-tr-none", !last && "first:rounded-bl-none last:rounded-br-none")
 // 면은 둥근 귀퉁이를 가진 칸이 칠한다. 줄 자체의 면(shadcn 기본 hover·펼침 색)은 끈다.

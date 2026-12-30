@@ -231,7 +231,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       }}
       className={cn(
         // 머리칸은 면 없이 아래 선 하나로 나눈다. 스크롤한 줄이 비치지 않게 바탕은 불투명하게 둔다.
-        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-border bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
+        "group/head sticky top-0 z-20 border-b border-border bg-background select-none",
         pinned && "z-30",
         isSelect && "px-1",
         (isBundle || isMemo) && "px-0",
@@ -537,7 +537,7 @@ const OrderRow = memo(function OrderRow({
         // 고른 행: 검은 체크박스와 짙은 회색 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
         // 지금 보고 있는 줄은 한 단계 더 짙게. 칸 테두리·체크박스·연결선(input)도 묻히지 않게 함께 올린다.
         selected || target
-          ? cn("face-picked", current
+          ? cn(!selected && "face-picked", current
             ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-row-selected-strong)]"
             : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]")
           : current
@@ -579,7 +579,7 @@ const OrderRow = memo(function OrderRow({
             aria-selected={focused || undefined}
             style={cell.column.style}
             className={cn(
-              "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
+              "overflow-hidden bg-[var(--row-bg)] px-1 py-0",
               onSelectRow && "cursor-pointer",
               corner && "relative isolate",
               corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
