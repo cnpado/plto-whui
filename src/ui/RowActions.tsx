@@ -1,3 +1,4 @@
+import { bundleKey } from "@/lib/order-bundle"
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { selectedMaster } from "@/bridge/product-tree"
 import { openReference, referenceBlocked } from "@/bridge/product-reference"
@@ -16,9 +17,9 @@ function detailRow(isOrderList: boolean, row: ErpRow, product: boolean, snapshot
   if (!row.isSelected || snapshot.hiddenSelected) return
   // 마스터상품을 고르면 하위 상품도 함께 선택된다. 이때는 어느 행에서 우클릭해도 마스터상품을 연다.
   if (product) return selectedMaster(snapshot.rows)
-  const bundle = String(row.entity.bundle_no ?? "").trim()
+  const bundle = bundleKey(row.entity.bundle_no)
   if (!isOrderList || !bundle) return
-  return snapshot.rows.every(r => !r.isSelected || String(r.entity.bundle_no ?? "").trim() === bundle) ? row : undefined
+  return snapshot.rows.every(r => !r.isSelected || bundleKey(r.entity.bundle_no) === bundle) ? row : undefined
 }
 
 export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapshot: ErpSnapshot) {

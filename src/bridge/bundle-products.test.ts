@@ -23,6 +23,7 @@ test("한 행만 남은 합포장에만 펼치기를 제공한다", () => {
   assert.deepEqual(expandableBundles([row(33), row(33), row(33)]), ["", "", ""])
   assert.deepEqual(expandableBundles([row(33), row(44), row("33"), row(55, 0), row("")]), ["", "44", "", "", ""])
   assert.deepEqual(expandableBundles([row(33)]), ["33"])
+  for (const none of [0, "0", " 0 ", " "]) assert.deepEqual(expandableBundles([row(none)]), [""])
 })
 
 test("합포장은 기본으로 펼치고 접어도 원본 순서와 선택을 바꾸지 않는다", () => {

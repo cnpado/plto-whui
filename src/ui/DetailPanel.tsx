@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
+import { bundleKey } from "@/lib/order-bundle"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
 import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
 import { MemoActions } from "./MemoActions"
@@ -630,8 +631,8 @@ export function DetailPanel({
   const stops = useClaimStops()
   const stop = row && stopMark(row.entity, stops)
   // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
-  const bundleNo = row ? txt(row.entity.bundle_no) : ""
-  const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => txt(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
+  const bundleNo = row ? bundleKey(row.entity.bundle_no) : ""
+  const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => bundleKey(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
     <aside className="face-panel flex h-full flex-col rounded-lg bg-background" aria-label="주문 상세" data-whui-area="주문 상세">

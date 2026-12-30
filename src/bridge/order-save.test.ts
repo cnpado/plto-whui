@@ -341,3 +341,27 @@ test("재조회 실패는 잠금을 유지하고 값이 다름을 확인한 칸�
   assert.equal(s.size,1)
   assert.equal(erp.sent.length,0)
 })
+
+test("묶음번호가 없거나 0이면 수령자와 주소를 바꿔도 그 주문 한 건만 저장한다", async () => {
+  for (const bundle_no of [0, "0", null, "", " 0 "]) {
+    const erp = fakeErp([order("1", {bundle_no}), order("2", {bundle_no})])
+    const s = store()
+    applyEdit(s, [...erp.deps.current().values()], erp.entity("1"), {to_name:"다른 이름", to_addr1:"다른 주소"})
+    assert.equal(s.size, 1)
+    await saveDrafts(s, erp.deps)
+    assert.deepEqual(erp.sent[0].map(r => r.uniq), ["1"])
+    assert.equal(erp.sent[0][0].bundle_no, bundle_no)
+    assert.equal(erp.db.get("2")!.to_name, "시험수령자")
+  }
+})
+
+test("단독 주문의 연락처 저장 여부를 확인하는 동안 다른 단독 주문을 고칠 수 있다", async () => {
+  const erp = fakeErp([order("1", {bundle_no:"0"}), order("2", {bundle_no:0})])
+  const s = store()
+  s.set([erp.entity("1")], "to_tel", "000")
+  await saveDrafts(s, {...erp.deps, send: async () => { throw new RequestError("응답 없음") }})
+  assert(s.pendingReason(erp.entity("1")))
+  assert.equal(s.pendingReason(erp.entity("2")), null)
+  s.set([erp.entity("2")], "to_name", "둘째 주문")
+  assert.deepEqual(s.plan(erp.deps.current()).send.map(x => x.draft.uniq), ["2"])
+})

@@ -65,6 +65,8 @@ export async function buildStates({root,css,globalCss}) {
     ["주문 편집","입력 중 맨 아래로 이동 · 위로 돌아가 확인","order-scroll"],
     ["주문 편집","입력 오류","order-invalid"],
     ["주문 편집","초안과 되돌리기","order-draft"],
+    ["주문 편집","묶음번호 0 · 한 건만 수정","order-single"],
+    ["주문 편집","합포장 · 두 건 함께 수정","order-bundle"],
     ["주문 편집","저장 전 확인","order-review"],
     ["주문 편집","응답 누락 · 저장 결과 확인","order-unknown"],
     ["주문 편집","수정 불가 주문","order-blocked"],

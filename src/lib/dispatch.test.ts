@@ -89,3 +89,11 @@ test("사라지거나 묶음·상태가 바뀐 주문은 겹치는 탭에서도 
   assert.deepEqual([...kept.get("A")!], ["1"])
   assert.equal(kept.has("B"), false)
 })
+
+test("묶음번호가 0이면 포함 조건을 만족한 주문만 출고 탭에 넣는다", () => {
+  const rows = [{...row, bundle:"0"}, {...row, id:"2", product:"다른 상품", bundle:"0"}]
+  const {items, counts} = classify(rows, [{...cj, bundle:true}])
+  assert.equal(counts.get(cj.id), 1)
+  assert.equal(items[1].joined.size, 0)
+  assert(!items.some(item => item.mixed))
+})

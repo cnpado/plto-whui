@@ -2,6 +2,7 @@ import { CellIconButton, ExpandButton, MemoButton } from "@/components/ui/cell-b
 import { productTree, visibleProducts, type ProductBranch } from "@/bridge/product-tree"
 import { ProductToggle } from "./ProductBranch"
 import { BranchLine } from "@/components/ui/branch-line"
+import { bundleKey } from "@/lib/order-bundle"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
@@ -1127,10 +1128,7 @@ export function OrderTable({
     const bundleLinks: (BundlePos | null)[] = []
     const orderStripes: boolean[] = []
     let alternate = false
-    const no = (i: number) => {
-      const v = rows[i]?.entity.bundle_no
-      return v == null || v === "" || String(v) === "0" ? null : String(v)
-    }
+    const no = (i: number) => bundleKey(rows[i]?.entity.bundle_no) || null
     for (let i = 0; i < rows.length; ) {
       const b = no(i)
       let end = i + 1
@@ -1150,7 +1148,7 @@ export function OrderTable({
       const remote = query ? expandableBundles(snap.rows) : []
       const ids = new Map(snap.rows.map((row, i) => [row.uid, remote[i] ?? ""]))
       return displayRows.map(row => {
-        const id = String(row.entity.bundle_no ?? "")
+        const id = bundleKey(row.entity.bundle_no)
         const local = grouped?.groups.get(id)
         if (local && local.length > 1) return local[0] === row ? id : ""
         return ids.get(row.uid) ?? ""
@@ -1221,7 +1219,7 @@ export function OrderTable({
   // 메모에서 이동한 행만 펼치고 강조한다. 업무 선택 상태는 그대로 둔다.
   useLayoutEffect(() => {
     if (!revealOrder) return
-    const group = String(revealOrder.entity.bundle_no ?? "")
+    const group = bundleKey(revealOrder.entity.bundle_no)
     setCollapsedGroups(prev => {
       if (!prev.has(group)) return prev
       const next = new Set(prev)
@@ -1494,7 +1492,7 @@ export function OrderTable({
     else if (el) setPopover({ req: makeEditRequest(store, entities(), r.entity, k.keys, el), row: r })
   }
 
-  const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(String(r.entity.bundle_no ?? ""))
+  const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(bundleKey(r.entity.bundle_no))
 
   /** 체크박스 칸은 묶음 전체, 다른 칸은 그 행만 켜고 끈다. 접힌 묶음은 보이는 한 줄이 묶음 전체를 뜻한다. */
   const toggleSelect = (r: ErpRow, colId: string) => {

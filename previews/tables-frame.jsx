@@ -43,6 +43,8 @@ const scenarios={
   "order-scroll":[...order.slice(0,3),[table,el=>{el.scrollTop=el.scrollHeight}]],
   "order-invalid":[...order.slice(0,2),[field,el=>type(el,"화이트🙂")]],
   "order-draft":order,
+  "order-single":edit(1001,"to_name","예시 수령자"),
+  "order-bundle":edit(1002,"to_name","예시 수령자"),
   "order-review":[...order,review],
   "order-unknown":[...order,review,["주문 1건 저장"],[find('dialog[aria-label="주문 정보 저장 결과"] footer button')]],
   "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],

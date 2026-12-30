@@ -1,3 +1,5 @@
+import { bundleKey } from "@/lib/order-bundle"
+
 export const fields = {
   corp:"법인", product:"쇼핑몰상품명", shop_opt_name:"옵션명", shop_add_opt_name:"추가옵션",
   shop_name:"쇼핑몰", shop_id:"쇼핑몰 계정", depot_name:"배송처", ord_status:"주문상태",
@@ -78,7 +80,8 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
   const rules = templates.map(t => ({ template:t, tests:conditionsOf(t).map(predicate) }))
   const bundles = new Map<string, number[]>()
   rows.forEach((row,i) => {
-    if (row.bundle) bundles.set(row.bundle, [...bundles.get(row.bundle) ?? [],i])
+    const id = bundleKey(row.bundle)
+    if (id) bundles.set(id, [...bundles.get(id) ?? [],i])
   })
   const found = rows.map(() => new Set<string>())
   const joined = rows.map(() => new Set<string>())
@@ -90,7 +93,7 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
         (mode === "normal" || (free[i] && row.product.trim())) ? [i] : [])
       for (const i of direct) found[i].add(t.id)
       if (t.bundle === false) continue
-      for (const i of direct) for (const mate of bundles.get(rows[i].bundle) ?? []) {
+      for (const i of direct) for (const mate of bundles.get(bundleKey(rows[i].bundle)) ?? []) {
         // 나머지 탭은 묶음이라도 다른 탭에 들어간 주문을 데려오지 않는다.
         if (found[mate].has(t.id) || (mode === "rest" && !free[mate])) continue
         found[mate].add(t.id)
@@ -105,7 +108,7 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
   const mixed = new Set<string>()
   for (const [bundle, members] of bundles)
     if (new Set(members.map(i => placed[i].map(t => t.id).join("|"))).size > 1) mixed.add(bundle)
-  const items = rows.map((row,i) => ({ row, matches:placed[i], joined:joined[i], mixed:mixed.has(row.bundle) }))
+  const items = rows.map((row,i) => ({ row, matches:placed[i], joined:joined[i], mixed:mixed.has(bundleKey(row.bundle)) }))
   return { items, counts }
 }
 

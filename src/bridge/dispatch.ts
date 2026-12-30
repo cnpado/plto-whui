@@ -1,3 +1,4 @@
+import { bundleKey } from "@/lib/order-bundle"
 import { workTabKey } from "./erp-shell"
 import { dispatchOrders } from "./shipment-orders"
 export { dispatchOrders }
@@ -136,8 +137,9 @@ export class DispatchGrid extends ErpGrid {
     const contact = ["to_name","to_zipcd","to_addr1","to_addr2","to_tel","to_htel"]
     for (const item of list) {
       const old = rows.get(String(item.uniq))
-      if (!old || !old.bundle_no || !contact.some(k=>old[k]!==item[k])) continue
-      if (this.verified?.some(r=>r.bundle===String(old.bundle_no) &&
+      const bundle = bundleKey(old?.bundle_no)
+      if (!old || !bundle || !contact.some(k=>old[k]!==item[k])) continue
+      if (this.verified?.some(r=>bundleKey(r.bundle)===bundle &&
         !contact.every(k=>old[k]===item[k] || r.entity[k]===item[k] || list.some(v=>String(v.uniq)===r.id && v[k]===item[k]))))
         throw Error("같은 묶음의 이름, 주소, 연락처를 함께 수정해야 합니다. 전체에서 묶음을 확인하세요.")
     }

@@ -10,6 +10,8 @@
  * 범위: 상품명, 옵션명, 배송메세지, 수령자명, 수령자 휴대폰·전화, 우편번호·주소·상세주소. 우편번호는 ERP처럼 주소 검색으로만 바꾼다.
  */
 
+import { bundleKey } from "@/lib/order-bundle"
+
 export type EditKey = "shop_sale_name" | "shop_opt_name" | "ship_msg" | "to_name" | "to_htel" | "to_tel" | "to_zipcd" | "to_addr1" | "to_addr2"
 
 export interface FieldSpec {
@@ -170,11 +172,11 @@ export class EditStore {
   getVersion = () => this.version
 
   private refreshPending() {
-    this.pendingBundles = new Set(this.list().filter(d => d.pending && d.bundle_no && hasBundleChange(d)).map(d => d.bundle_no))
+    this.pendingBundles = new Set(this.list().filter(d => d.pending && hasBundleChange(d)).map(d => bundleKey(d.bundle_no)).filter(Boolean))
   }
 
   pendingReason(entity: Entity) {
-    if (this.drafts.get(String(entity.uniq))?.pending || this.pendingBundles.has(raw(entity, "bundle_no")))
+    if (this.drafts.get(String(entity.uniq))?.pending || this.pendingBundles.has(bundleKey(entity.bundle_no)))
       return "먼저 표 아래에서 이 주문의 저장 결과를 확인하세요."
     return null
   }
@@ -301,12 +303,13 @@ export class EditStore {
       if (d.pending) return false
       if (current.has(d.uniq)) return true
       held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장하세요." })
-      if (d.bundle_no && hasBundleChange(d)) heldBundles.add(d.bundle_no)
+      const bundle = bundleKey(d.bundle_no)
+      if (bundle && hasBundleChange(d)) heldBundles.add(bundle)
       return false
     })
     const send: SavePlan["send"] = []
     for (const d of onPage) {
-      if (d.bundle_no && heldBundles.has(d.bundle_no) && hasBundleChange(d)) {
+      if (heldBundles.has(bundleKey(d.bundle_no)) && hasBundleChange(d)) {
         held.push({ uniq: d.uniq, title: d.title, reason: "같은 묶음에서 고친 다른 주문의 값을 확인할 수 없어 연락처·주소를 함께 저장하지 않았습니다." })
         continue
       }
@@ -403,7 +406,8 @@ function sameChanges(a: Partial<Record<EditKey, string>>, b: Partial<Record<Edit
 /** 묶음 동기화 항목이면 같은 묶음의 수정 가능한 주문까지, 아니면 그 주문만. */
 export function editTargets(rows: Entity[], entity: Entity, key: EditKey): Entity[] {
   if (!EDIT_FIELDS[key].bundle) return [entity]
-  const b = raw(entity, "bundle_no")
-  const mates = rows.filter((r) => r !== entity && b && raw(r, "bundle_no") === b && !editBlockReason(r))
+  const b = bundleKey(entity.bundle_no)
+  if (!b) return [entity]
+  const mates = rows.filter(r => r !== entity && bundleKey(r.bundle_no) === b && !editBlockReason(r))
   return [entity, ...mates]
 }
