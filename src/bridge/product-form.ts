@@ -10,6 +10,7 @@ import type { ReferenceSource } from "@/lib/product-reference"
 import type { TemplateSource } from "@/lib/detail-template"
 import { templateSource } from "./detail-template"
 import { keepSku } from "./keep-sku"
+import { rememberSkuRow } from "./sku-search"
 import { saleStatus } from "./sale-status"
 import type { Tone } from "./template"
 
@@ -335,6 +336,7 @@ export function installProductForm(services: Any, enabled: () => boolean, failed
     if (modal) {
       sources.set(modal, productFormSource(options.scope))
       keepSku(options.scope)
+      rememberSkuRow(options.scope)
       try { templates.set(modal, templateSource(options.scope, services)) } catch (e) { failed(e) }
     }
     return result

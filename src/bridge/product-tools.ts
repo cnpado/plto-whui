@@ -4,6 +4,7 @@
  * 양식이 예상과 다르면 플토 창을 원래대로 연다.
  */
 import { parseForm, text } from "./product-form"
+import { prefillSkuSearch } from "./sku-search"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
@@ -67,7 +68,10 @@ export function installProductTools(services: Any, enabled: () => boolean, faile
     if (enabled() && typeof html === "string") {
       try {
         if (html.includes("data.shop_sale_name_yn") && html.includes("data.detail_desc_yn")) content = rebuildBatch(html)
-        else if (html.includes("tabActive == 'productGrid'") && html.includes("openProdAdd()")) content = markSkuPicker(html)
+        else if (html.includes("tabActive == 'productGrid'") && html.includes("openProdAdd()")) {
+          content = markSkuPicker(html)
+          prefillSkuSearch(options.scope, stack.getTop?.()?.value.modalScope)
+        }
       } catch (e) { failed(e) }
     }
     return original.call(this, instance, content ? { ...options, content } : options)
