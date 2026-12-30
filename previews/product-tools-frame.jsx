@@ -43,11 +43,11 @@ const batch=`<form ng-submit="edit()"><div class="modal-content modal-style"><di
   ].join("")}</tbody></table></div>
   <div class="modal-footer"><button type="submit" class="btn btn-primary">수정</button><button type="button" class="btn btn-default">닫기</button></div></div></form>`
 const noimage="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"/>')+"#noimage.png"
-const goods=[["DEMO-SKU-01","예시 무선 마우스 검정","120"],["DEMO-SKU-02","예시 무선 마우스 흰색","48"],["DEMO-SKU-03","예시 유선 키보드","0"]]
+const goods=[["DEMO-SKU-09","예시 유선 키보드 DK200","0"],["DEMO-SKU-05","예시 마우스패드 DP30","48"],["DEMO-SKU-01","예시 무선 마우스 DM100","120"]].slice(state==="model"?2:0)
 const sku=`<div class="modal-content modal-style"><div class="modal-header"><button type="button" class="close">×</button><h5 class="modal-title">SKU상품 매칭</h5></div>
   <div class="modal-body"><ul class="text-box text-box-list mb-35"><li>온라인 상품에 매칭할 SKU상품을 검색하여 선택하세요.</li></ul>
   <div class="box-tab no-margin"><ul class="nav nav-tabs nav-tabs-lg" data-when="tabActive == 'productGrid'"><li class="active"><a>SKU상품 검색</a></li><li><a>세트상품 검색</a></li><li class="fl-r"><button type="button" class="btn" ng-click="openProdAdd()">SKU상품 등록</button></li></ul>
-  <div class="panel box-content-tabon"><div class="panel-body"><div style="display:flex;gap:8px;margin-bottom:12px"><div style="width:160px">${select("SKU상품명","SKU코드")}</div><div class="input-group" style="flex:1">${field("예시")}${after("검색")}</div></div>
+  <div class="panel box-content-tabon"><div class="panel-body"><div style="display:flex;gap:8px;margin-bottom:12px"><div style="width:160px">${select("SKU상품명","SKU코드")}</div><div class="input-group" style="flex:1">${field(state==="model"?"DM100":"")}${after("검색")}</div></div>
   <table class="table table-gmp"><tbody><tr><th>선택</th><th>SKU코드</th><th>SKU상품명</th><th>판매가능재고</th></tr>${goods.map(([code,name,stock],i)=>`<tr><td><input type="radio" name="pick" ${i?"":"checked"}></td><td><div class="ui-grid-cell-contents"><a>${code}</a></div></td><td style="text-align:left"><img src="${noimage}" width="25" height="25" class="mr-10"> ${name}</td><td>${stock}</td></tr>`).join("")}</tbody></table>
   </div></div></div></div><div class="modal-footer row no-margin"><div class="text-right"><button type="button" class="btn btn-primary">매칭하기</button> <button type="button" class="btn btn-default">닫기</button></div></div></div>`
 
@@ -62,8 +62,12 @@ function openNative(content,width) {
     modal.querySelector(".modal-content").append(...nodes)
     document.body.append(modal)
   }}
-  installProductTools({get:()=>stack},()=>true,e=>{throw e})
-  stack.open({}, {content})
+  // 이전 모습은 표시를 붙이지 않은 양식을 그대로 연다.
+  if(state==="before") stack.open({}, {content:[document.createRange().createContextualFragment(content)]})
+  else {
+    installProductTools({get:()=>stack},()=>true,e=>{throw e})
+    stack.open({}, {content})
+  }
   modal.querySelector(".modal-body").style.cssText="max-height:640px;overflow:auto"
   // 플토가 고른 항목에 따라 다시 그리는 부분을 대신한다.
   const data={sol_stock:1}

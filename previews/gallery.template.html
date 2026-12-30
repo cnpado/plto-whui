@@ -25,6 +25,8 @@ h2{font-size:14px;line-height:20px;font-weight:600}
 h2 span{color:#737e90;font-size:12px;margin-right:12px;font-variant-numeric:tabular-nums}
 article button{font-size:12px;padding:4px 8px}
 iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
+.only>header,.only>nav{display:none}
+.only section{display:block}
 @media(max-width:520px){main{padding:12px}}
 </style>
 <main>
@@ -53,9 +55,13 @@ window.addEventListener("message",event=>{
   if(confirmations && event.data?.type==="preview-focus")view.closest("article").querySelector("output").textContent="포커스 · "+event.data.label
   if(event.data?.type==="preview-size" && Number.isFinite(event.data.height))view.style.height=Math.min(panels?900:icons?1200:recheck?680:claims?680:productForm||imageLibrary||priceAdjust?824:menu?760:statusColors?960:dispatch?760:shipments?760:560,Math.max(128,event.data.height))+"px"
 })
+// #only-상태이름으로 열면 그 상태 하나만 보인다. 모아 보는 화면(index.html)에서 쓴다.
+const only=location.hash.startsWith("#only-")?location.hash.slice(6):""
+document.querySelector("main").classList.toggle("only",!!only)
+const hides=(category,group,id)=>only?id!==only:category!=="전체" && category!==group
 function render(category) {
   grid.querySelectorAll("article").forEach(card=>{
-    card.hidden=category!=="전체" && category!==card.dataset.group
+    card.hidden=hides(category,card.dataset.group,card.dataset.id)
     if(!card.hidden && !card.querySelector("iframe")) card.querySelector("button").click()
   })
   for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.category===category))
@@ -64,7 +70,8 @@ function render(category) {
 
     const card=document.createElement("article")
     card.dataset.group=group
-    card.hidden=category!=="전체" && category!==group
+    card.dataset.id=id
+    card.hidden=hides(category,group,id)
     card.innerHTML='<header><h2><span></span></h2><button type="button">초기화</button></header>'
     card.querySelector("span").textContent=String(index+1).padStart(2,"0")
     card.querySelector("h2").append(title)

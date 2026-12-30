@@ -3,6 +3,9 @@ import {readFileSync,writeFileSync} from "node:fs"
 import {join} from "node:path"
 import {memoStates} from "../previews/memo-states.mjs"
 import {states} from "../previews/states.mjs"
+import {survey} from "../previews/survey.mjs"
+
+const built=[]
 
 export async function buildStates({root,css,globalCss}) {
   await buildGallery({root,css,globalCss,confirmations:true,states:[
@@ -210,7 +213,10 @@ export async function buildStates({root,css,globalCss}) {
     ["마스터상품 저장","연결된 쇼핑몰 상품 없음","master-empty"],
     ["정보 일괄 수정","항목을 고르기 전","batch-empty"],
     ["정보 일괄 수정","상품명과 판매가를 고름","batch-picked"],
-    ["SKU상품 매칭","검색 결과","sku-list"],
+    ["정보 일괄 수정","이전 · 비교용","batch-before"],
+    ["SKU상품 매칭","모델명으로 먼저 찾음","sku-model"],
+    ["SKU상품 매칭","전체 목록","sku-list"],
+    ["SKU상품 매칭","이전 · 비교용","sku-before"],
   ]})
   await buildGallery({root,css,globalCss,productForm:true,imageDrawer:true,states:[
     ["본문","처음 상태 · 이미지 순서","body"],
@@ -456,6 +462,16 @@ export async function buildStates({root,css,globalCss}) {
     ["결과","접수 여부 미확인","unknown"],
     ["결과","접수 완료","done"],
   ]})
+  buildIndex(root)
+}
+
+/** 조사하고 개선한 화면과 모든 미리보기를 한곳에서 여는 previews/index.html */
+function buildIndex(root) {
+  for(const [,file,id] of survey.flatMap(s=>s.views)) if(!built.find(g=>g.file===file)?.ids.includes(id)) throw Error("없는 미리보기 상태: "+file+" "+id)
+  const data=JSON.stringify({survey,galleries:built.map(({ids,...g})=>g)}).replaceAll("<","\\u003c")
+  const file=join(root,"previews","index.html")
+  writeFileSync(file,readFileSync(join(root,"previews","index.template.html"),"utf8").replace("/*INDEX_DATA*/",()=>data))
+  console.log(file+" · 화면 "+survey.length+"개")
 }
 
 async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,states}) {
@@ -484,7 +500,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
   const component=panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|sku-search|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
@@ -566,5 +582,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","레일을 눌러 메뉴를 열고, 화면 찾기는 「화면 찾기」 버튼이나 Ctrl+K로 엽니다. 실제 화면과 같은 컴포넌트이고 건수는 예시입니다.")
     .replace("문자 작성 상태","사이드바 상태").replace("min(348px","min(480px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   writeFileSync(path(file),html)
+  const pick=re=>html.match(re)?.[1]??""
+  built.push({file,title:pick(/<h1>([^<]*)<\/h1>/),about:pick(/<h1>[^<]*<\/h1>\s*<p>([^<]*)<\/p>/),count:states.length,ids:states.map(s=>s[2])})
   console.log(path(file)+" · "+states.length+"개 상태")
 }
