@@ -24,6 +24,7 @@ import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon"
 import type { IconShapes } from "@/components/icons"
 import { categoryDialogCss } from "./category-dialog-css"
 import { nativeTableCss } from "./native-tables"
+import { productAddCss } from "./product-add-css"
 import { productFormCss } from "./product-form-css"
 
 const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
@@ -103,7 +104,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}${productAddCss(sh, FONT)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -310,8 +311,9 @@ export function labelWorkModals() {
 
 /** 원본 작업 창의 외곽. 본문 스크롤과 입력 양식의 배치는 ERP가 관리한다. */
 function modalCss(sh: string): string {
-  const work = `${sh} ${workModal} .modal-content`
-  const m = `${sh} .modal`
+  // 업무 탭에 그려진 등록 양식(data-whui-page)도 창과 같은 틀을 쓴다.
+  const work = `${sh} :is(${workModal}, [data-whui-page]) .modal-content`
+  const m = `${sh} :is(.modal, [data-whui-page])`
   const c = `${m} .modal-content`
   return `
 ${sh} .modal-backdrop { background-color: ${C.overlay} !important; }
@@ -382,7 +384,7 @@ ${c} .modal-footer .btn:focus-visible { box-shadow: ${FOCUS} !important; }
 function detailModalCss(sh: string): string {
   // 창에 붙인 표시(detail-dialog.tsx)로 고른다. 여기서 자손을 :has()로 찾으면 창 안의 어떤 변화에도 전체 스타일을 다시 계산해,
   // 옵션이 많은 상품에서 매번 0.1초 가까이 멈춘다.
-  const detail = `${sh} ${workModal} .modal-full > .modal-content > form > .modal-content.style_b[data-whui-form]`
+  const detail = `${sh} :is(${workModal} .modal-full > .modal-content > form, form[data-whui-rebuilt]) > .modal-content.style_b[data-whui-form]`
   const body = `${detail} > .modal-body`
   const tabs = `${body} > .nav-tabs-lg`
   const panel = `${body} > .box-content-tabon`

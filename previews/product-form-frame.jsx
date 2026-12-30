@@ -1,8 +1,7 @@
 import {installProductForm} from "@/bridge/product-form"
-import {bridgeShadowFocus} from "@/lib/portal"
-import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {syncDetailDialogs} from "@/content/detail-dialog"
 import {overlayCss} from "@/content/overlays"
+import {after,button,field,help,money,nativeBase,radios,row,select,shadowParts} from "./product-form-kit"
 
 const scenario=location.hash.slice(1)
 const master=scenario==="master",bare=scenario==="bare",many=scenario==="options"
@@ -10,14 +9,6 @@ const image="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.
 const upload="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><path d="M40 20v40M20 40h40" stroke="#777" stroke-width="8"/></svg>')
 
 // 플토 양식에서 줄마다 쓰는 구조와 클래스를 그대로 따른 가상 양식. 구역 나누기와 배치는 실제 코드(bridge/product-form.ts)가 한다.
-const field=(value="",attrs="")=>`<input type="text" class="form-control" value="${value}" ${attrs}>`
-const button=(label,attrs="")=>`<button type="button" class="btn btn-default" ng-click="demo()" ${attrs}>${label}</button>`
-const after=label=>`<span class="input-group-btn">${button(label)}</span>`
-const help=text=>` <span class="fl-r" data-original-title="${text}"><i class="icon-help"></i></span>`
-const row=(name,cell,must)=>`<tr><th>${must?'<div class="ast"></div>':""}${name}</th><td colspan="3">${cell}</td></tr>`
-const money=(name,value,must)=>`<th>${must?'<div class="ast"></div>':""}${name}</th><td><div class="input-group"><span class="input-group-addon">KRW</span>${field(value)}</div></td>`
-const radios=(name,labels,on)=>labels.map((l,i)=>`<label class="radio-inline"><input type="radio" name="${name}" ${i===on?"checked":""}>${l}</label>`).join(" ")
-const select=(...items)=>`<select class="form-control full-width">${items.map(i=>`<option>${i}</option>`).join("")}</select>`
 const skus=many?[["DEMO-SKU-01","검정"],["DEMO-SKU-02","흰색"],["DEMO-SKU-03","파랑"]]:[["DEMO-SKU-01","예시 무선 마우스"]]
 const optionTable=`<div class="radio-list mb-5">${radios("opt",["옵션 없음","조합형","독립형"],many?1:0)}<div class="fl-r">${button("옵션 불러오기")}</div></div>
   <table class="table table-gmp"><tbody><tr><th width="240">SKU코드</th><th>${many?"색상":"상품명"}</th><th width="120">판매가능재고</th><th width="100">출고수량</th><th width="100">상태</th></tr>
@@ -73,11 +64,7 @@ const template=`<form id="prodform_edit" onsubmit="return false"><div class="mod
 
 // 플토가 원래 가진 기본 스타일. 실제 창에서 잰 값이며, 새 화면이 따로 정하지 않은 것만 둔다.
 const base=document.createElement("style")
-base.textContent=`*{box-sizing:border-box}html,body{height:100%;margin:0}.ng-hide{display:none!important}.modal{position:fixed;inset:0;overflow:hidden}.modal-dialog{position:relative}
-.modal table{width:100%;border-collapse:collapse}.modal th{text-align:left}.modal-header,.modal-footer{display:flex;align-items:center}.modal-body{font-size:14px;line-height:1.54}.form-control{display:block;width:100%;padding:7px 12px;font-family:inherit}
-.btn{padding:7px 12px;border:1px solid transparent}.table-gmp th,.table-gmp td{text-align:center;font-size:13px}.table-gmp>tbody>tr>td{vertical-align:middle}.input-group{display:table;border-collapse:separate;width:100%}.input-group-btn{display:table-cell;white-space:nowrap;vertical-align:middle}
-.input-group>.form-control{display:table-cell}.radio-inline,.checkbox-inline{display:inline-block;margin:0;font-size:13px;line-height:24px}.text-muted{font-size:13px}.help-block,.help-inline{display:block;color:#777;font-size:13px;line-height:20px}.help-block{margin:7px 0}.fl-r{float:right}.mb-5{margin-bottom:5px}
-.subimgbox{display:inline-block;width:100px;margin:0 8px 8px 0;text-align:center;vertical-align:top}.subimgbox-p{height:90px;margin-bottom:4px}.subimgbox .thumbnail{display:block;width:100px;height:90px;padding:4px}[hidden]{display:none!important}[data-whui-replaced]{display:none!important}`+overlayCss("html")
+base.textContent=nativeBase+overlayCss("html")
 document.head.append(base)
 
 const watchers=[]
@@ -111,16 +98,6 @@ stack.open({}, {content:template,scope})
 if(master) modal.querySelectorAll('[data-whui-section="category"],[data-whui-section="shop"]').forEach(el=>el.parentElement.remove())
 render()
 
-const shadowParts=el=>{
-  const shadow=el.attachShadow({mode:"open"})
-  installScrollbars(shadow)
-  bridgeShadowFocus(shadow)
-  const style=document.createElement("style")
-  style.textContent=document.querySelector("#production").textContent
-  const container=document.createElement("div"),portal=document.createElement("div")
-  shadow.append(style,container,portal)
-  return {container,portal}
-}
 // 수정 전 값은 사용자가 창을 처음 건드릴 때 기억한다. 미리보기에서는 그 순간을 대신 불러 준다.
 let remember
 const listen=modal.addEventListener

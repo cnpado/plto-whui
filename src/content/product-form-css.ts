@@ -6,7 +6,7 @@ import { nativeColors as C } from "./overlays"
 
 export function productFormCss(sh: string, font: string): string {
   // 상세 창 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.
-  const p = `${sh} .modal .modal-content[data-whui-product]:not(#whui-none):not(#whui-none)`
+  const p = `${sh} :is(.modal, [data-whui-page]) .modal-content[data-whui-product]:not(#whui-none):not(#whui-none)`
   const dialog = `${sh} .modal > .modal-dialog:has([data-whui-product])`
   const body = `${p} > .modal-body`
   const form = `${body} .prodform_add`
@@ -14,7 +14,7 @@ export function productFormCss(sh: string, font: string): string {
   const rows = `${section} > table[data-whui-rows]`
   const row = `${rows} > tbody > tr`
   const group = `${row} > td .input-group:not(.table-gmp *, .ng-hide)`
-  const shop = `${form} > section[data-whui-section=shop] .box-content > div > .table-p`
+  const shop = `${form} > section[data-whui-section=shop] :is(.box-content, .box-content > div) > .table-p`
   const cell = (kind: string) => `${rows} > tbody > tr > td[data-whui-cell=${kind}]`
   const on = ":not(.ng-hide)"
   const half = `${rows} > tbody > tr[data-whui-span=half] > td`
@@ -169,7 +169,7 @@ ${half} > .no-padding:has(> .text-muted) { display: flex; align-items: center; g
 ${half} > .no-padding[style*="flex"], ${half} .form-valid-check-input-group { gap: 8px; }
 ${half} > .no-padding[style*="flex"] > * { flex: 1 1 0; min-width: 0; }
 ${half} .form-valid-check-input-group > .form-valid-check-input-box { flex: 1; min-width: 0; }
-${half} .half-width { width: 100% !important; }
+${half} :is(.half-width, .third-width) { width: 100% !important; }
 ${half} > .row > [class*=col-] { flex: 1; }
 
 /* 이미지: 빈 자리의 그림은 작고 옅게 둔다. */

@@ -11,7 +11,8 @@ import { describeChanges, ProductDialog, type Change } from "./product-dialog"
 import { Button } from "@/components/ui/button"
 import { LeaveDialog } from "@/ui/LeaveDialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { productForm } from "@/bridge/product-form"
+import { rebuiltSource } from "@/bridge/product-add"
+import { productForm, setProductForm } from "@/bridge/product-form"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
 import { PortalContainerContext } from "@/lib/portal"
 import { Memos } from "@/ui/DetailPanel"
@@ -38,15 +39,21 @@ export function useReplacement(el: HTMLElement, replace = true) {
   }, [el, replace])
 }
 
+/** 업무 탭에 바로 그려진 등록 양식. 창과 같은 틀을 쓴다. */
+const PAGE = "[data-whui-page]"
+const onTop = (root: HTMLElement) => root.matches(PAGE)
+  ? ![...document.querySelectorAll(".modal")].some((el) => el.getClientRects().length > 0)
+  : topDialog(root)
+
 function runOriginal(button: HTMLButtonElement) {
-  const modal = button.closest<HTMLElement>(".modal")
-  if (button.isConnected && modal && topDialog(modal) && available(button) && !disabled(button)) button.click()
+  const root = button.closest<HTMLElement>(`.modal, ${PAGE}`)
+  if (button.isConnected && root && onTop(root) && available(button) && !disabled(button)) button.click()
 }
 
 /** 이미지를 올리는 동안 저장하면 그 이미지가 빠지므로 끝날 때까지 버튼을 막는다. */
 const PRIMARY = ".btn-primary,.btn-info,.btn-success"
 
-function Actions({ footer, uploading, primaryLast }: Pick<Parts, "footer"> & { uploading: boolean; primaryLast: boolean }) {
+function Actions({ footer, uploading, primaryLast, later }: Pick<Parts, "footer"> & { uploading: boolean; primaryLast: boolean; later?: HTMLElement }) {
   const buttons = [...footer.querySelectorAll<HTMLButtonElement>(":scope > button.btn")].filter(available)
   const simple = buttons.length > 0 && [...footer.children].every(el =>
     el.matches("button.btn,.ng-hide,.hide,[hidden],[data-whui-actions]")) &&
@@ -55,8 +62,8 @@ function Actions({ footer, uploading, primaryLast }: Pick<Parts, "footer"> & { u
   if (primaryLast) buttons.sort((a, b) => Number(a.matches(PRIMARY)) - Number(b.matches(PRIMARY)))
   useReplacement(footer, simple)
   if (!simple) return null
-  return <div className="flex flex-wrap justify-end gap-2">
-    {buttons.map((button, i) => <Button key={i} disabled={uploading || disabled(button)} title={uploading ? "이미지를 모두 올린 뒤 누를 수 있습니다." : button.title || undefined}
+  const show = (list: HTMLButtonElement[]) => <div className="flex flex-wrap justify-end gap-2">
+    {list.map((button, i) => <Button key={i} disabled={uploading || disabled(button)} title={uploading ? "이미지를 모두 올린 뒤 누를 수 있습니다." : button.title || undefined}
       variant={button.matches(".btn-danger") ? "destructive" : button.matches(PRIMARY) ? "default" : "outline"}
       onClick={event => {
         event.stopPropagation()
@@ -65,6 +72,12 @@ function Actions({ footer, uploading, primaryLast }: Pick<Parts, "footer"> & { u
       {button.textContent?.trim()}
     </Button>)}
   </div>
+  // 지금 끝내지 않는 동작(임시저장)은 왼쪽 끝에 둔다.
+  const kept = later ? buttons.filter(b => b.hasAttribute("data-whui-later")) : []
+  return <>
+    {show(buttons.filter(b => !kept.includes(b)))}
+    {later && kept.length > 0 && createPortal(show(kept), later)}
+  </>
 }
 
 export function Activity({ target, log }: { target: DetailTarget; log: boolean }) {
@@ -153,9 +166,11 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   closeHost.style.order = "1"
   // 구역으로 묶은 상품 양식(bridge/product-form.ts)은 탭 대신 구역 목록을 둔다.
   const form = productForm(modal)
+  const page = modal.matches(PAGE)
   const headerHost = document.createElement("div")
   const activityHost = document.createElement("div")
   const summaryHost = document.createElement("div")
+  const laterHost = document.createElement("div")
   tabsHost.setAttribute(form ? "data-whui-product-nav" : "data-whui-detail-tabs", "")
   nav.before(tabsHost)
   if (form) {
@@ -166,7 +181,8 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
     panel.after(activityHost)
     summaryHost.setAttribute("data-whui-actions", "")
     summaryHost.style.cssText = "flex: 1; min-width: 0"
-    footer.prepend(summaryHost)
+    laterHost.setAttribute("data-whui-actions", "")
+    footer.prepend(laterHost, summaryHost)
   }
   footer.append(actionsHost)
   close.after(closeHost)
@@ -174,13 +190,14 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const actions = shadowParts(actionsHost)
   const dismiss = shadowParts(closeHost)
   const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container }
+  const later = form && shadowParts(laterHost).container
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
   const images = product && detailImages(panel, form ?? undefined, shadowParts, () => update())
   // 드롭다운 목록과 도움말은 본문 스크롤과 하단 버튼에 가리지 않도록 창 바로 아래에 띄운다.
   const popupHost = document.createElement("div")
   const popups = product && shadowParts(popupHost).portal
-  if (product) nav.closest(".modal")?.append(popupHost)
+  if (product) modal.append(popupHost)
   let asking = false
   const ask = (value: boolean) => { asking = value; update() }
   const leave = () => {
@@ -191,7 +208,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   // 작성 중인 메모는 창과 함께 사라지므로 수정한 내용으로 본다.
   const edited = () => edits.get(modal)!() || !!images?.busy() ||
     [tabsHost, activityHost].some(host => [...host.shadowRoot?.querySelectorAll("textarea") ?? []].some(el => el.value.trim()))
-  const unwatchOutside = watchOutside(modal,
+  const unwatchOutside = page ? () => {} : watchOutside(modal,
     () => asking || popupOpen([tabsHost, activityHost, popupHost].map(host => host.shadowRoot)),
     () => { if (edited()) ask(true); else leave() })
   let changes: Change[] = []
@@ -215,7 +232,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
       {frame ? <ProductDialog {...frame} modal={modal} nav={nav} panel={panel} target={target} changes={changes}/>
         : <DetailTabs nav={nav} panel={panel} target={target}/>}
       {asking && <LeaveDialog onStay={() => ask(false)} onLeave={leave}/>}
-      {createPortal(<Actions footer={footer} uploading={!!images?.busy()} primaryLast={!!form}/>, actions.container)}
+      {createPortal(<Actions footer={footer} uploading={!!images?.busy()} primaryLast={!!form} later={later ?? undefined}/>, actions.container)}
       {createPortal(<Close close={close}/>, dismiss.container)}
     </PortalContainerContext.Provider>)
   }
@@ -246,7 +263,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
       root.unmount()
       product?.dispose()
       images?.dispose()
-      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost]) host.remove()
+      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost, laterHost]) host.remove()
     },
   }
 }
@@ -259,18 +276,33 @@ export function syncDetailDialogs(enabled: boolean, shadowParts: ShadowParts) {
     mounted.delete(modal)
   }
   if (!enabled) return
-  for (const modal of document.querySelectorAll<HTMLElement>(".modal:not(.notice-modal-window)")) {
-    if (mounted.has(modal)) continue
-    const content = modal.querySelector(":scope > .modal-full > .modal-content > form > .modal-content.style_b")
-    if (content && !content.hasAttribute("data-whui-form") && content.querySelector(".shipment-payment-form, .prodform_add")) content.setAttribute("data-whui-form", "")
+  const connect = (root: HTMLElement, content: Element | null) => {
     const body = content?.querySelector(":scope > .modal-body")
     const nav = body?.querySelector<HTMLElement>(":scope > .nav-tabs-lg")
     const panel = body?.querySelector<HTMLElement>(":scope > .box-content-tabon")
     const footer = content?.querySelector<HTMLElement>(":scope > .modal-footer")
     const close = content?.querySelector<HTMLButtonElement>(":scope > .modal-header button.close")
-    if (!nav || !panel || !footer || !close) continue
+    if (!nav || !panel || !footer || !close) return
     const order = !!panel.querySelector(".shipment-payment-form")
-    if (!order && !panel.querySelector(".prodform_add")) continue
-    mounted.set(modal, mount(modal, { nav, panel, footer, close }, modalTarget(modal, order), shadowParts))
+    if (!order && !panel.querySelector(".prodform_add")) return
+    mounted.set(root, mount(root, { nav, panel, footer, close }, modalTarget(root, order), shadowParts))
+  }
+  for (const modal of document.querySelectorAll<HTMLElement>(".modal:not(.notice-modal-window)")) {
+    if (mounted.has(modal)) continue
+    const content = modal.querySelector(":scope > .modal-full > .modal-content > form > .modal-content.style_b")
+    if (content?.parentElement!.matches("[data-whui-rebuilt]")) continue
+    if (content && !content.hasAttribute("data-whui-form") && content.querySelector(".shipment-payment-form, .prodform_add")) content.setAttribute("data-whui-form", "")
+    connect(modal, content)
+  }
+  // 받을 때 구역으로 묶은 양식(bridge/product-add.ts). 같은 양식이 창에도, 업무 탭에도 그려진다.
+  for (const form of document.querySelectorAll<HTMLElement>("form[data-whui-rebuilt]")) {
+    const modal = form.closest<HTMLElement>(".modal")
+    const root = modal ?? form
+    if (mounted.has(root)) continue
+    const source = productForm(root) ?? rebuiltSource(form)
+    if (!source) continue
+    if (!modal) form.setAttribute("data-whui-page", "")
+    setProductForm(root, source)
+    connect(root, form.querySelector(":scope > [data-whui-form]"))
   }
 }

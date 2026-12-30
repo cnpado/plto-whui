@@ -1,7 +1,6 @@
 /** 상품 수정 창의 머리말, 구역 목록, 바뀐 항목 안내. 입력칸은 플토 양식이 그린다(bridge/product-form.ts). */
 import { CircleAlert } from "@/components/icons"
 import { type ReactNode } from "react"
-import { saleStatus } from "@/bridge/sale-status"
 import type { ProductView } from "@/bridge/product-form"
 import { Badge } from "@/components/ui/badge"
 import { ListButton } from "@/components/ui/list-button"
@@ -9,8 +8,12 @@ import { cn } from "@/lib/utils"
 import { toneDot } from "./tone"
 
 export function ProductHeader({ view, image }: { view: ProductView; image: string }) {
-  const tone = saleStatus(view.status)?.tone
   const facts = [view.shop, view.code, view.shopNo && `상품코드 ${view.shopNo}`].filter(Boolean)
+  // 새로 등록할 때는 화면 이름을 제목으로 두고, 적은 상품명은 아래에 보인다.
+  if (view.title) return <div className="min-w-0 py-1">
+    <h1 className="truncate text-title font-semibold">{view.title}</h1>
+    <p className="truncate text-table text-muted-foreground">{[view.name, ...facts].filter(Boolean).join(" · ") || "상품명을 아직 적지 않았습니다."}</p>
+  </div>
   return <div className="flex min-w-0 items-center gap-3 py-1">
     {image
       ? <img src={image} alt="" className="size-10 shrink-0 rounded-md border object-cover" />
@@ -18,9 +21,9 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
     <div className="min-w-0">
       <h1 className="truncate text-title font-semibold" title={view.name}>{view.name || "이름 없는 상품"}</h1>
       <p className="flex min-w-0 items-center gap-2 text-table text-muted-foreground">
-        <Badge variant="secondary">{view.master ? "마스터상품" : "쇼핑몰 상품"}</Badge>
+        <Badge variant="secondary">{view.kind}</Badge>
         {view.status && <span className="flex shrink-0 items-center gap-1 text-foreground">
-          <span aria-hidden className={cn("size-2 rounded-full", toneDot[tone ?? "muted"])} />{view.status}
+          <span aria-hidden className={cn("size-2 rounded-full", toneDot[view.tone ?? "muted"])} />{view.status}
         </span>}
         <span className="truncate" title={facts.join(" · ")}>{facts.join(" · ")}</span>
       </p>
@@ -48,7 +51,9 @@ export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][];
 
 const SHOWN_LABELS = 3
 /** 창 아래에서 무엇을 고쳤는지 알려 준다. 버튼으로 연 창에서 바꾼 값은 이름을 알 수 없어 넣지 않는다. */
-export function ChangeSummary({ labels }: { labels: string[] }) {
+export function ChangeSummary({ labels, note }: { labels: string[]; note?: string }) {
+  // 할 수 없는 이유처럼 알릴 말이 있으면 그것을 먼저 보인다. 줄바꿈이 든 플토 문구는 한 줄로 잇는다.
+  if (note) return <p role="status" className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={note}>{note.replace(/\s+/g, " ")}</p>
   const rest = labels.length - SHOWN_LABELS
   return <p role="status" className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={labels.join(", ")}>
     {labels.length > 0 && <>수정한 항목 <span className="font-medium text-foreground">{labels.slice(0, SHOWN_LABELS).join(", ")}</span>
