@@ -30,6 +30,11 @@ const orders=names.map((name,i)=>({
   shop_sale_name:name,shop_opt_name:i%2?"화이트":"블랙",sale_cnt:i===3?4:1,shop_name:shops[i%2],shop_cd:"A001",shop_id:"demo"+i%2,
   shop_ord_no:"DEMO-"+(i+1),shop_sale_no:"P-"+(i+1),sale_no:i+1,sales:40000-4000*i,ord_curr_cd:"KRW",wdate:"2026-12-30 10:00:00",memo_yn:i===0?1:0,
 }))
+if(mode==="order-scroll"){
+  const sample=orders.slice()
+  for(let i=orders.length;i<96;i++)orders.push({...sample[i%sample.length],
+    uniq:String(1001+i),shop_ord_no:"DEMO-"+(i+1),bundle_no:"B-"+(i+1),memo_yn:0})
+}
 const products=names.slice(0,4).flatMap((name,i)=>[0,1,2].map(n=>({
   sol_no:1,ol_shop_no:10+i*3+n,sale_no:7+i,shop_cd:n?"A00"+n:"Z000",shop_name:n?shops[n-1]:"마스터",shop_id:n?"demo"+n:"",
   shop_sale_name:name,shop_sale_no:"P-"+(i+1),sale_status:n===0?"":n===1?"판매중":"판매대기",

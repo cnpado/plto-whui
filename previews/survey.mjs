@@ -176,4 +176,8 @@ export const survey=[
     found:["갱신 실패 문구와 다시 불러오기가 같은 경고색 면에 있어 좁은 화면에서는 누를 곳을 찾기 어려웠습니다."],
     changed:["시스템 관리, 회선, 이미지 저장소, 가격 조정 기록의 경고 아래에 같은 크기의 다시 불러오기 버튼을 둡니다."],
     views:[["이전 설정","settings.html","stale"],["회선","settings.html","phone-unsure"],["저장소","settings.html","image-unsure"],["이전 가격 기록","price-adjust.html","runsstale"],["0건 뒤 실패","price-adjust.html","runsstaleempty"]]},
+  {title:"긴 표의 선택과 편집 위치",when:"값을 입력하다 다른 주문을 참고하고 같은 칸으로 돌아올 때",status:"개선",at:"12-30 17:33",check:"미리보기에서 표를 맨 위로 올리면 첫 주문의 옵션이 ‘화이트’로 입력 중입니다. Esc로 취소하고 다른 행으로 이동해도 체크한 행은 바뀌지 않는지 보세요.",
+    found:["세로로 멀리 스크롤하면 편집 중인 행과 입력값이 사라질 수 있었습니다. 보조 기기에는 방향키로 보는 칸이 선택된 것으로 전달됐습니다."],
+    changed:["화면 밖에 있더라도 작업하던 행을 하나 더 유지합니다. 체크한 행과 이동한 칸을 구별하고 머리와 펼친 상세를 실제 행 번호에 포함합니다."],
+    views:[["입력 중 스크롤","tables.html","order-scroll"],["체크한 행","tables.html","selected"],["상세만 보기","tables.html","detail"]]},
 ]

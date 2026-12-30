@@ -62,6 +62,7 @@ export async function buildStates({root,css,globalCss}) {
     ["주문","열 폭 · 방향키로 조정","order-width"],
     ["주문","표 설정 · 열과 강조 규칙","order-layout"],
     ["주문 편집","옵션 입력","order-edit"],
+    ["주문 편집","입력 중 맨 아래로 이동 · 위로 돌아가 확인","order-scroll"],
     ["주문 편집","입력 오류","order-invalid"],
     ["주문 편집","초안과 되돌리기","order-draft"],
     ["주문 편집","저장 전 확인","order-review"],

@@ -40,6 +40,7 @@ const scenarios={
   "order-width":[[find('[role="separator"][aria-label^="상품명 열 폭"]'),el=>{el.focus();key("ArrowRight")(el)}]],
   "order-layout":[["표 설정"]],
   "order-edit":order.slice(0,3),
+  "order-scroll":[...order.slice(0,3),[table,el=>{el.scrollTop=el.scrollHeight}]],
   "order-invalid":[...order.slice(0,2),[field,el=>type(el,"화이트🙂")]],
   "order-draft":order,
   "order-review":[...order,review],
