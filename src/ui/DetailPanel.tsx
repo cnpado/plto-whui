@@ -23,6 +23,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout 
 import { isShell } from "@/lib/shell-mode"
 import { cn } from "@/lib/utils"
 import { submissionFailure } from "@/lib/submission"
+import { erpTimeText } from "@/lib/date"
 import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
@@ -267,7 +268,7 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
       {logs?.map((item, i) => <article key={i} className="border-b border-table-line py-3 last:border-0">
         <div className="flex flex-wrap items-center justify-between gap-1 text-caption">
           <strong className="text-foreground">{item.wm_name}</strong>
-          <time>{item.wdate}</time>
+          <time title={item.wdate}>{erpTimeText(item.wdate)}</time>
         </div>
         <p className={cn("mt-1 whitespace-pre-wrap break-words text-table text-foreground", item.cd_type === "실패" && "text-danger-fg")}>
           {item.cd_type === "실패" && "실패 · "}{htmlToText([item.content, item.note].filter(Boolean).join("\n"))}
@@ -460,7 +461,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                   e.stopPropagation()
                   if (e.key === "Escape") {e.preventDefault(); cancel()}
                 }}>
-                  <div className="flex items-center gap-2 text-caption text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
                     <ConfirmComplete important={pinned} busy={pending} onConfirm={()=>void submit(m,{type:"toggle"})}>
                       <Button variant="ghost" size="icon-xs" className="-mx-1" disabled={disabled || !allow.toggle}
                         title={toggle} aria-label={toggle}>
@@ -468,7 +469,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                       </Button>
                     </ConfirmComplete>
                     <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
-                    <span className="shrink-0 tabular-nums" title={m.created}>{m.created.slice(0, 16)}</span>
+                    <time className="shrink-0 tabular-nums" title={m.created}>{erpTimeText(m.created)}</time>
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
                     <div className="ml-auto flex shrink-0 items-center gap-1">
                       {markable && <Button variant="ghost" size="icon-xs" disabled={disabled}

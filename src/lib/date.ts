@@ -7,3 +7,16 @@ export function dayText(at: number, now = Date.now()) {
 }
 /** 1월 5일(화) 15:10 */
 export const timeText = (at: number) => dayText(at) + " " + new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at)
+
+/** 플토의 시간대가 생략된 주문·상품 기록은 한국 시각이다. */
+export function erpTime(raw?: string) {
+  const time = raw?.trim().replace(" ", "T")
+  if (!time || !/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(time)) return NaN
+  return Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(time) ? time : time + "+09:00")
+}
+
+/** 해석할 수 없는 기록은 원문을 남긴다. 표 안의 날짜에는 사용하지 않는다. */
+export function erpTimeText(raw?: string) {
+  const at = erpTime(raw)
+  return Number.isFinite(at) ? timeText(at) : raw?.trim() || "–"
+}

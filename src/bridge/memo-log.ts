@@ -1,5 +1,6 @@
 import { injector, memoIdentity } from "./erp-shell"
 import { htmlToText } from "./template"
+import { erpTime } from "@/lib/date"
 import { changeErpMemo, loadErpMemos, memoActions, type ErpMemo, type MemoCode, type MemoChange } from "./erp-grid"
 import type { Note } from "./team-memos"
 
@@ -36,14 +37,13 @@ export function logMemo(row: RecordData): LogMemo {
     row.ord_shop_opt_name].map(text).filter(Boolean).join(" · ")
   const raw = htmlToText(text(row.content))
   const marker = raw.match(/^\[공동메모 ([0-9a-f-]{36})\]\s*/i)
-  const time = text(row.wdate).replace(" ","T")
   return {
     id: "erp-" + row.memo_no,
     source: marker ? undefined : logSource(row),
     by: text(row.wname),
     text: marker ? raw.slice(marker[0].length) : raw,
     receipt: marker?.[1],
-    time: Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(time) ? time : time + "+09:00") || 0,
+    time: erpTime(text(row.wdate)) || 0,
     kind: order ? "주문" : ["ol_shop","prod","depot_set"].includes(text(row.memo_type)) || product ? "상품" : "일반",
     modified: text(row.content_mdate || row.wdate),
     title: text(row.ord_order_name) || product || text(row.mend_req_name) || text(row.depot_name) || text(row.wname) || "메모",

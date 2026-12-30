@@ -6,7 +6,7 @@ import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { timeText } from "@/lib/date"
+import { erpTimeText, timeText } from "@/lib/date"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -591,10 +591,10 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 n?.compare && orders.some(e=>samePhone(e,n.phone)) ? "일치하는 주문 있음" : n?.phone)
               return <ListButton key={entryId} className="block w-full space-y-1 rounded-lg p-2 whitespace-normal hover:bg-row-hover focus-visible:bg-row-hover"
                 onClick={() => openEntry(entry)}>
-                <div className="flex h-5 items-center gap-2 text-caption text-muted-foreground">
+                <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
                   <MemoIcon level={level}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
-                  <span className="shrink-0 tabular-nums">{time ? new Date(time+9*3600000).toISOString().slice(0,16).replace("T"," ") : ""}</span>
+                  <time className="shrink-0 tabular-nums">{time ? date(time) : "–"}</time>
                   {n && freshNote(n,news.marks) && <FreshMark urgent={level==="mention" || level==="pinned"}/>}
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
@@ -770,7 +770,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               <strong className="font-semibold">{String(o.shop_ord_no)} · {String(o.shop_id)}</strong>
               <p>{[o.shop_sale_name,o.shop_opt_name,o.sale_cnt+"개"].join(" ")}</p>
               <p>{String(o.order_name)} → {String(o.to_name)}</p>
-              <small>{String(o.wdate)} · 관리번호 {String(o.uniq)}</small>
+              <small>{erpTimeText(String(o.wdate ?? ""))} · 관리번호 {String(o.uniq)}</small>
               {note.compare && samePhone(o,note.phone) && <p className="text-info-fg">연락처 일치</p>}
             </ListButton>)}
           {chosen && <>
