@@ -1,6 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {bodyColumns, columnOrigin, previewOffsets} from "./column-geometry"
+import {bodyColumns, columnOrigin, columnWidth, previewOffsets, widthByKey} from "./column-geometry"
 
 const columns = [{id:"A",width:80},{id:"B",width:160},{id:"C",width:120}]
 
@@ -54,4 +54,24 @@ test("화면 밖 편집 칸을 유지하고 열 이동 중에는 전체를 그�
   assert.equal(columnOrigin(159), 0)
   assert.equal(columnOrigin(160), 320)
   assert.equal(columnOrigin(479), 320)
+})
+
+test("열 경계를 끌면 가까운 4px, 내용 맞춤은 잘리지 않는 4px로 맞춘다",()=>{
+  assert.equal(columnWidth(101.9,30,190,"drag"),100)
+  assert.equal(columnWidth(102,30,190,"drag"),104)
+  assert.equal(columnWidth(100,30,190,"fit"),100)
+  assert.equal(columnWidth(100.1,30,190,"fit"),104)
+  assert.equal(columnWidth(189,30,190,"fit"),190)
+  assert.equal(columnWidth(25,30,190,"drag"),30)
+  assert.equal(columnWidth(200,30,190,"drag"),190)
+})
+
+test("열 손잡이에서 방향키로 8px, Shift와 함께 48px를 옮기고 플토 제한을 지킨다",()=>{
+  assert.equal(widthByKey(120,30,190,"ArrowLeft",false),112)
+  assert.equal(widthByKey(120,30,190,"ArrowRight",false),128)
+  assert.equal(widthByKey(120,30,190,"ArrowLeft",true),72)
+  assert.equal(widthByKey(120,30,190,"ArrowRight",true),168)
+  assert.equal(widthByKey(180,30,190,"ArrowRight",true),190)
+  assert.equal(widthByKey(32,30,190,"ArrowLeft",false),30)
+  assert.equal(widthByKey(121,30,190,"ArrowRight",false),128)
 })

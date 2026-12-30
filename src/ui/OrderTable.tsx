@@ -7,7 +7,7 @@ import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
 import { Fragment, memo, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { notify } from "@/lib/ask"
-import { bodyColumns, columnOrigin, contentWidth, previewOffsets, type DropHint } from "./column-geometry"
+import { bodyColumns, columnOrigin, columnWidth, contentWidth, previewOffsets, widthByKey, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "@/components/icons"
@@ -119,15 +119,13 @@ interface HeaderCtx {
   setDragKey: (k: string | null) => void
   setDropHint: (h: DropHint | null) => void
   setWidth: (key: string, w: number) => void
-  clearWidth: (key: string) => void
+  clearWidth: (key: string, expected?: number) => void
   /** 이 열의 머리 필터 버튼(없으면 null) */
   filterFor: (key: string) => ReactNode
   /** 메모 열 정렬(중요 > 메모 있음 > 없음). 페이지 안에서만 옮긴다. */
   memoSort: boolean
   setMemoSort: (on: boolean) => void
 }
-
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: HeaderCtx }) {
   const erp = h.column.columnDef.meta?.erp
@@ -149,41 +147,54 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 
   // ---- 폭 조절: 오른쪽 경계를 끈다. 끄는 동안은 화면에만, 손을 떼면 ERP에 저장한다.
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!erp) return
+    if (!erp || e.button !== 0 || resizingRef.current) return
     e.preventDefault()
     e.stopPropagation()
     const el = e.currentTarget
-    el.setPointerCapture(e.pointerId)
-    const startX = e.clientX
+    const { pointerId, clientX: startX } = e
+    el.setPointerCapture(pointerId)
     const startW = h.column.getSize()
     let w = startW
     resizingRef.current = true
     setResizing(true)
     const move = (ev: PointerEvent) => {
-      w = clamp(Math.round(startW + ev.clientX - startX), erp.minWidth, erp.maxWidth)
+      if (ev.pointerId !== pointerId) return
+      const next = ev.clientX === startX ? startW : columnWidth(startW + ev.clientX - startX, erp.minWidth, erp.maxWidth, "drag")
+      if (w === next) return
+      w = next
       ctx.setWidth(erp.key, w)
     }
-    const end = () => {
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
       el.removeEventListener("pointermove", move)
       el.removeEventListener("pointerup", end)
       el.removeEventListener("pointercancel", end)
+      el.removeEventListener("lostpointercapture", end)
       resizingRef.current = false
       setResizing(false)
-      if (w !== startW) ctx.resize(erp.key, w)
-      // ERP 값이 반영되면 effect가 지운다. 반영되지 않았을 때를 위한 안전장치.
-      window.setTimeout(() => ctx.clearWidth(erp.key), 1000)
+      if (ev.type !== "pointerup" || w === startW) {
+        ctx.clearWidth(erp.key)
+        return
+      }
+      ctx.resize(erp.key, w)
+      // ERP 반영이 늦어도 그 사이 사용자가 다시 조절한 폭은 지우지 않는다.
+      window.setTimeout(() => ctx.clearWidth(erp.key, w), 1000)
     }
     el.addEventListener("pointermove", move)
     el.addEventListener("pointerup", end)
     el.addEventListener("pointercancel", end)
+    el.addEventListener("lostpointercapture", end)
   }
 
-  const onResizeKey = (e: React.KeyboardEvent) => {
-    if (e.key==="Enter") { e.preventDefault(); e.stopPropagation(); fit(e.currentTarget as HTMLElement); return }
-    if (!erp || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return
+  const onResizeKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!erp || (e.key !== "Enter" && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return
+    e.stopPropagation()
+    if (e.altKey || e.ctrlKey || e.metaKey || resizingRef.current) return
     e.preventDefault()
-    const step = (e.shiftKey ? 50 : 10) * (e.key === "ArrowLeft" ? -1 : 1)
-    ctx.resize(erp.key, h.column.getSize() + step)
+    if (e.key === "Enter") { fit(e.currentTarget); return }
+    const current = h.column.getSize()
+    const next = widthByKey(current, erp.minWidth, erp.maxWidth, e.key, e.shiftKey)
+    if (next !== current) ctx.resize(erp.key, next)
   }
 
   // ---- 순서 이동: 머리칸을 끌어 다른 머리칸의 앞·뒤에 놓는다. Alt+←/→로도 옮긴다.
@@ -274,14 +285,14 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label={`${erp.title} 열 폭 (←/→, Shift로 크게, Enter로 자동 맞춤)`}
+          aria-label={`${erp.title} 열 폭 (←/→ 8px, Shift와 함께 48px, Enter로 자동 맞춤)`}
           aria-valuenow={h.column.getSize()}
           aria-valuemin={erp.minWidth}
           aria-valuemax={erp.maxWidth}
           tabIndex={0}
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
-          title="끌어서 폭 조절 · 더블클릭으로 내용에 맞춤"
+          title="끌기 또는 ←/→로 폭 조절 · Shift로 크게 · 더블클릭 또는 Enter로 내용에 맞춤"
           onDoubleClick={e=>{e.stopPropagation();fit(e.currentTarget)}}
           onPointerDown={onResizeStart}
           onKeyDown={onResizeKey}
@@ -1080,8 +1091,9 @@ export function OrderTable({
     setDragKey,
     setDropHint,
     setWidth: (key, w) => setWidthOverride((o) => ({ ...o, [key]: w })),
-    clearWidth: (key) =>
+    clearWidth: (key, expected) =>
       setWidthOverride((o) => {
+        if (!(key in o) || (expected !== undefined && o[key] !== expected)) return o
         const { [key]: _, ...rest } = o
         return rest
       }),
