@@ -28,20 +28,15 @@ import { setupShipments } from "@/ui/Shipments"
 import propertyCss from "virtual:property-css"
 import { ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { orderListStates, orderNavigation } from "@/bridge/order-navigation"
-import { OrderTable } from "@/ui/OrderTable"
-import { ProductSheet } from "@/ui/ProductSheet"
-import { ServiceSheet } from "@/ui/ServiceSheet"
+import { DispatchWorkspace, Workspace } from "@/ui/Workspace"
 import { panelCss } from "@/styles/service-panel"
-import { DetailPanel } from "@/ui/DetailPanel"
 import { TeamMemos } from "@/ui/TeamMemos"
 import { PriceRestorer } from "@/ui/PriceRestorer"
 import { AccessProvider } from "@/ui/SystemSettings"
 import { Button } from "@/components/ui/button"
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
 import { cn } from "@/lib/utils"
 import { AskHost } from "@/ui/AskHost"
 import { NoticeProvider } from "@/components/ui/notice"
-import { useShellMode } from "@/lib/shell-mode"
 import { PortalContainerContext, bridgeShadowFocus } from "@/lib/portal"
 import { installScrollbars } from "@/lib/overlay-scrollbars"
 import { EditStore } from "@/bridge/order-edit"
@@ -54,8 +49,6 @@ import { TypeTabs } from "@/ui/shell/TypeTabs"
 import { CategoryFrame } from "@/ui/CategoryFrame"
 import { Dispatch } from "@/ui/Dispatch"
 import { dispatchSource, dispatchTitle, setDispatchAccount, useDispatchAccount } from "@/ui/dispatch-mode"
-import type { DispatchGrid } from "@/bridge/dispatch"
-import { useTableSearch } from "@/ui/HeaderFilter"
 import { toolbarRow } from "@/bridge/erp-toolbar"
 import { createTablePreview } from "./table-preview"
 import { ensureSkeleton, skeletonCss } from "./skeleton"
@@ -303,84 +296,8 @@ function App({ grid, frameSearch }: { grid: ErpGrid; frameSearch?: ErpSearch | n
   }
   return <>
     {reasonPrompt}
-    <Workspace grid={grid} frameSearch={frameSearch} active={active} setActive={setActive} onShowOriginal={() => askReason("table", () => toggle(true))} />
+    <Workspace grid={grid} editStore={editStore} framed={frameEnabled()} frameSearch={frameSearch} active={active} setActive={setActive} onShowOriginal={() => askReason("table", () => toggle(true))} />
   </>
-}
-
-/**
- * 작업 영역: 왼쪽 새 표 | 오른쪽 상세 패널(주문 목록 화면만). 사이 선을 끌어 폭을 바꾸고(320~720px), 끝까지 밀거나 패널의 접기 버튼으로 접는다.
- * 폭·접힘은 localStorage(whui:workspace)에 남는다. 표와 상세 패널은 선이 아니라 면(흰 바탕 / 옅은 회색)으로 나뉜다.
- */
-function Workspace({
-  grid,
-  frameSearch,
-  active,
-  setActive,
-  onShowOriginal,
-}: {
-  grid: ErpGrid
-  frameSearch?: ErpSearch | null
-  active: { uniq: string; row: ErpRow } | null
-  setActive: (a: { uniq: string; row: ErpRow }) => void
-  onShowOriginal?: () => void
-}) {
-  const shell = useShellMode()
-  const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
-  const detailRef = usePanelRef()
-  const [section, setSection] = useState<"info" | "memo" | "log">("info")
-  const [collapsed, setCollapsed] = useState(false)
-  const search = useTableSearch(grid.gridEl, frameSearch)
-  if (shell && frameEnabled() && grid.serviceKind && onShowOriginal) {
-    return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
-  }
-  if (grid.skuProduct || grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
-    return <ProductSheet grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
-  }
-  // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
-  if (!grid.isOrderList)
-    return (
-      <div className={cn("flex h-full flex-col bg-background", !shell && "overflow-hidden rounded-md")}>
-        <OrderTable grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
-      </div>
-    )
-  return (
-    <ResizablePanelGroup
-      id="whui-workspace"
-      orientation="horizontal"
-      defaultLayout={layout.defaultLayout}
-      onLayoutChanged={layout.onLayoutChanged}
-      className={cn("bg-background", !shell && "overflow-hidden rounded-md")}
-    >
-      <ResizablePanel id="table" minSize={480}>
-        <OrderTable
-          grid={grid}
-          onShowOriginal={onShowOriginal}
-          onActivate={(row, target = "info") => {
-            setSection(current => target === "info" && current === "log" ? "log" : target)
-            setActive({ uniq: String(row.entity.uniq), row })
-          }}
-          store={editStore}
-          detailCollapsed={collapsed}
-          onOpenDetail={() => detailRef.current?.expand()}
-          search={search}
-        />
-      </ResizablePanel>
-      <ResizableHandle />
-      <ResizablePanel
-        id="detail"
-        groupResizeBehavior="preserve-pixel-size"
-        panelRef={detailRef}
-        defaultSize={380}
-        minSize={320}
-        maxSize={720}
-        collapsible
-        collapsedSize={0}
-        onResize={(size) => setCollapsed(size.inPixels < 1)}
-      >
-        <DetailPanel section={section} onSection={setSection} grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
-      </ResizablePanel>
-    </ResizablePanelGroup>
-  )
 }
 
 /** ERP 목록 화면의 표 래퍼들: 직속 자식이 .ui-grid인 [id] 요소 중, 공용 검색바가 있는 탭 화면 안에 있고 창(모달) 밖인 것. */
@@ -772,12 +689,6 @@ function teardownFrame() {
 
 const CachedApp = memo(App)
 
-function DispatchWorkspace({ grid, search }: { grid: DispatchGrid; search: ErpSearch }) {
-  const [selection, select] = useState<{grid: DispatchGrid; uniq: string; row: ErpRow} | null>(null)
-  return <Workspace grid={grid} frameSearch={search} active={selection?.grid === grid ? selection : null}
-    setActive={a => select({grid,...a})} />
-}
-
 function Frame() {
   const { active: f, hidden } = useSyncExternalStore(subscribeFrame, getFrame)
   const account = useDispatchAccount()
@@ -790,7 +701,7 @@ function Frame() {
       {dispatch && f.grid && f.search ? <Dispatch key={JSON.stringify([account,f.gridKey])} account={account} source={f.grid} search={f.search}>
         {(grid, tabs) => <div className={cn(panel, "flex flex-col")}>
           {tabs}
-          <div className="min-h-0 flex-1"><DispatchWorkspace grid={grid} search={f.search!}/></div>
+          <div className="min-h-0 flex-1"><DispatchWorkspace grid={grid} editStore={editStore} search={f.search!}/></div>
         </div>}
       </Dispatch> : f && (f.search && !dispatch ? <PageHeader key={f.searchKey} search={f.search} title={f.title} typeTabs={false} /> : <HeaderSkeleton title={dispatch ? dispatchTitle + " β" : f.title} statuses={f.state !== "main.work"} />)}
       <div className={panel} hidden={!!dispatch && !!f.grid && !!f.search}>
