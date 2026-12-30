@@ -14,6 +14,7 @@ import { request, SessionExpired, type Session } from "@/bridge/team-memos"
 import type { FallbackEvent } from "@/lib/fallback-log"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { LoadFailed, ReloadWarning } from "@/components/ui/load-failed"
+import { RequestError } from "@/lib/submission"
 import { settingsLeave, type SettingsEdit } from "@/lib/settings-edit"
 import { LeaveDialog } from "./LeaveDialog"
 import { ConfirmDialog } from "./ConfirmDialog"
@@ -63,6 +64,8 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
   const [phoneBusy,setPhoneBusy]=useState(false)
   const busy=requesting || phoneBusy
   const [loadError,setLoadError]=useState("")
+  const [unknown,setUnknown]=useState(false)
+  const [storeRevision,resetStore]=useState(0)
   const [pending,setPending]=useState<"close"|"name"|number>()
   const phone=useRef<SettingsEdit>(null)
   const images=useRef<SettingsEdit>(null)
@@ -105,13 +108,16 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
       if (op==="grant" || op==="revoke") tell((login || employee)+" 계정의 관리자 권한을 "+(op==="grant"?"지정":"해제")+"했습니다.","success")
       display(result)
       setLoadError("")
+      setUnknown(false)
       if (op==="rename") account("")
       if (op==="backup") tell("백업을 저장했습니다.","success")
       if (op==="check" || op==="apply") tell("요청을 보냈습니다. 잠시 후 새로고침하세요.")
+      return true
     } catch (err) {
       if (err instanceof SessionExpired) display(undefined)
       const reason=err instanceof Error ? err.message : "연결을 확인하세요."
-      if (op==="status" || err instanceof SessionExpired) setLoadError(reason)
+      if (err instanceof RequestError && err.result==="unknown") setUnknown(true)
+      else if (op==="status" || err instanceof SessionExpired) setLoadError(reason)
       else tell(reason,"destructive")
     } finally { locked.current=false; wait(false) }
   }
@@ -133,7 +139,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
     void run()
   },[session])
   useEffect(()=>{
-    if(page!==3 || data?.rolesOnly || !data) return
+    if(page!==3 || data?.rolesOnly || !data || unknown) return
     let live=true,loading=false
     const timer=window.setInterval(async()=>{
       if(loading || locked.current || !matches(session)) return
@@ -151,20 +157,21 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
       } finally {loading=false}
     },10000)
     return ()=>{live=false;clearInterval(timer)}
-  },[page,session,!!data,data?.rolesOnly])
+  },[page,session,!!data,data?.rolesOnly,unknown])
   return <DialogFrame label="시스템 관리" onClose={busy ? undefined : leave} className="w-[600px] text-body">
     <div className="flex max-h-[calc(100vh-32px)] flex-col">
     <DialogTitle title="시스템 관리" onClose={leave} disabled={busy}
-      tools={data && !loadError && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}/>
+      tools={data && !loadError && !unknown && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}/>
     {data && !data.rolesOnly && <ToggleGroup type="single" variant="line" aria-label="시스템 관리 화면" className="px-2" disabled={busy}
       value={String(page)} onValueChange={v=>{if(v) navigate(Number(v))}}>
       {labels.map((label,i)=><ToggleGroupItem className="px-2" key={label} value={String(i)}>{label}</ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="min-h-0 max-h-[68vh] space-y-4 overflow-auto p-5">
-      {data && loadError && <ReloadWarning reading={busy} reload={()=>void run()}>설정을 갱신하지 못해 이전 정보를 표시합니다. 다시 불러온 뒤 변경할 수 있습니다.</ReloadWarning>}
+      {data && unknown && <ReloadWarning reading={busy} reload={()=>void run()}>변경 결과를 확인하지 못했습니다. 설정을 다시 불러와 확인하세요.</ReloadWarning>}
+      {data && !unknown && loadError && <ReloadWarning reading={busy} reload={()=>void run()}>설정을 갱신하지 못해 이전 정보를 표시합니다. 다시 불러온 뒤 변경할 수 있습니다.</ReloadWarning>}
       {message && <Alert variant={message.variant}><AlertDescription>{message.text}</AlertDescription></Alert>}
       {!data ? loadError ? <LoadFailed reload={()=>void run()} reading={busy}>{loadError}</LoadFailed> :
-        <Loading>관리 권한을 확인하는 중…</Loading> : <fieldset disabled={!!loadError || busy} className="min-w-0 space-y-4">
+        <Loading>관리 권한을 확인하는 중…</Loading> : <fieldset disabled={unknown || !!loadError || busy} className="min-w-0 space-y-4">
         {page===0 ? <>
         <strong className="font-semibold">공동 메모 서버 · {new URL(session.url).host}</strong>
         {data.deployment?.beeper?.alert && <Button variant="outline" className="text-danger-fg" onClick={()=>navigate(3)}>문자 발송 장애 · 배포 현황 열기</Button>}
@@ -242,7 +249,8 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
       {!data.rolesOnly && <>
         <PhoneSettings ref={phone} session={session} staff={data.staff} visible={page===5} onBusy={setPhoneBusy}/>
         <div hidden={page!==6}>
-          <ImageStoreSettings ref={images} store={data.images} busy={busy} save={saveImages}/>
+          <ImageStoreSettings key={storeRevision} ref={images} store={data.images} busy={busy} save={saveImages}
+            reload={async()=>{if(await run()) resetStore(n=>n+1)}}/>
         </div>
       </>}
       </fieldset>}

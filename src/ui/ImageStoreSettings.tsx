@@ -3,6 +3,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { SettingsEdit } from "@/lib/settings-edit"
+import { RequestError } from "@/lib/submission"
+import { ReloadWarning } from "@/components/ui/load-failed"
 import { CopyButton } from "./CopyButton"
 
 export type ImageStore = { configured: boolean; accountId?: string; bucket?: string; publicBaseUrl?: string; detailWidth?: number; key?: string }
@@ -25,7 +27,8 @@ function Field({ label, hint, ...props }: { label: string; hint?: string } & Rea
 }
 
 /** 시스템 관리의 이미지 저장소. 서버가 시험 이미지를 올려 확인한 설정만 저장한다. 비밀 키는 다시 보여 주지 않는다. */
-export function ImageStoreSettings({ store, busy, save, ref }: {
+export function ImageStoreSettings({ store, busy, save, reload, ref }: {
+  reload: () => void
   ref?: Ref<SettingsEdit>
   /** 서버가 이 기능을 지원하지 않으면 undefined */
   store?: ImageStore
@@ -34,19 +37,20 @@ export function ImageStoreSettings({ store, busy, save, ref }: {
 }) {
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState("")
+  const [uncertain, setUncertain] = useState(false)
   const [saved, setSaved] = useState(false)
   const editor = useRef<HTMLFormElement>(null)
   useImperativeHandle(ref, () => {
     const fields = () => [...editor.current?.querySelectorAll<HTMLInputElement>("input[name]") ?? []]
     const keys = () => fields().filter(f => f.name === "accessKeyId" || f.name === "secretAccessKey")
     return {
-      changed: () => fields().some(f => f.value !== f.defaultValue),
+      changed: () => !uncertain && fields().some(f => f.value !== f.defaultValue),
       sensitive: () => keys().some(f => !!f.value),
       clearSensitive: () => { for (const field of keys()) field.value = "" },
     }
-  }, [])
+  }, [uncertain])
   if (!store) return <Alert variant="warning"><AlertDescription>메모 서버를 업데이트하면 여기에서 이미지 저장소를 연결할 수 있습니다.</AlertDescription></Alert>
-  const off = busy || checking
+  const off = busy || checking || uncertain
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (off) return
@@ -59,11 +63,14 @@ export function ImageStoreSettings({ store, busy, save, ref }: {
     setChecking(true)
     try {
       await save(input)
-      // 비밀 키는 Cloudflare가 한 번만 보여 주므로 저장에 성공했을 때만 지운다.
+      // 입력 검증에서 거절된 경우에만 같은 창에서 키를 다시 쓸 수 있다.
       for (const name of ["accessKeyId", "secretAccessKey"]) (form.elements.namedItem(name) as HTMLInputElement).value = ""
       setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "연결을 확인하세요.")
+      if (err instanceof RequestError && err.result === "unknown") {
+        setUncertain(true)
+        for (const name of ["accessKeyId", "secretAccessKey"]) (form.elements.namedItem(name) as HTMLInputElement).value = ""
+      } else setError(err instanceof Error ? err.message : "연결을 확인하세요.")
     } finally { setChecking(false) }
   }
   const keyHint = store.configured ? "교체할 때만 입력" : undefined
@@ -95,9 +102,10 @@ export function ImageStoreSettings({ store, busy, save, ref }: {
     {error && <Alert variant="destructive"><AlertTitle>{store.configured ? "저장하지 않고 기존 설정을 유지했습니다" : "저장하지 않았습니다"}</AlertTitle>
       <AlertDescription>{error}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription>시험 이미지를 올려 확인하고 저장했습니다. 상품 상세 창을 다시 열면 적용됩니다.</AlertDescription></Alert>}
-    <div className="flex flex-wrap items-center justify-end gap-3">
+    {uncertain ? <ReloadWarning reading={busy} reload={reload}>저장 결과를 확인하지 못했습니다. 설정을 다시 불러와 버킷 이름과 키 끝자리를 확인하세요.</ReloadWarning>
+      : <div className="flex flex-wrap items-center justify-end gap-3">
       <span className="mr-auto text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
       <Button type="submit" disabled={off} loading={checking}>{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
-    </div>
+    </div>}
   </form>
 }

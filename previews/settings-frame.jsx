@@ -26,10 +26,11 @@ const flow={
   deployment:[["배포"]],phones:phone,"phones-failed":phone,"phone-edit":edit,
   "phone-return":[...edit,["서버 상태"],["전화 연동"]],
   "phone-invalid":[...replace,["저장"]],
-  "phone-busy":save,"phone-error":save,"phone-saved":save,
+  "phone-busy":save,"phone-unsure":save,"phone-error":save,"phone-saved":save,
   "phone-leave":[...edit,["닫기"]],
   "phone-secret":[...replace,input("section input[type=password]","예시 입력"),["서버 상태"]],
   "image-secret":[...image,input("input[name=secretAccessKey]","예시 입력"),["전화 연동"]],
+  "image-unsure":[...image,input("input[name=bucket]","example-next"),["확인 후 변경"]],
   "image-leave":[...image,input("input[name=bucket]","example-next"),["닫기"]],
 }
 if(flow[state]) void steps(flow[state])

@@ -136,4 +136,8 @@ export const survey=[
     found:["탭 이동으로 전화기 이름과 담당자, 이미지 저장소 입력을 잃었습니다. 회선을 저장하는 중에도 탭을 바꾸거나 창을 닫을 수 있었습니다."],
     changed:["일반 입력은 탭을 옮겨도 유지하고 달라진 값이 있을 때만 닫기 전에 묻습니다. 계정이 바뀌면 이전 입력은 남기지 않습니다.","로그인 정보와 키는 탭을 떠나기 전에 지울지 묻습니다. 저장 중에는 닫기와 이동을 함께 막습니다. 조회에 실패한 회선은 다시 확인한 뒤 고칩니다."],
     views:[["권한 제한","settings.html","roles"],["다시 돌아옴","settings.html","phone-return"],["입력 오류","settings.html","phone-invalid"],["저장 중","settings.html","phone-busy"],["비밀번호","settings.html","phone-secret"],["저장소 키","settings.html","image-secret"],["닫기","settings.html","image-leave"]]},
+  {title:"저장했는지 알 수 없는 설정",when:"회선 또는 이미지 저장소를 저장하다가 응답을 받지 못했을 때",status:"개선",at:"12-30 16:32",check:"미리보기에서 저장 거절과 미확인을 비교하세요. 미확인 상태에서 다시 불러오기를 누르면 저장 요청을 반복하지 않고 현재 회선이나 버킷 정보를 보여 줍니다.",
+    found:["응답이 끊긴 경우에도 ‘저장하지 않았습니다’라고 안내하거나 같은 설정을 곧바로 다시 저장할 수 있었습니다."],
+    changed:["저장 거절과 미확인을 구분합니다. 결과가 불분명하면 현재 설정을 조회할 때까지 변경을 막습니다. 비밀 키를 다시 보내지 않습니다."],
+    views:[["회선 미확인","settings.html","phone-unsure"],["저장소 미확인","settings.html","image-unsure"],["키 거절","image-store.html","denied"],["저장 여부 미확인","image-store.html","unknown"]]},
 ]

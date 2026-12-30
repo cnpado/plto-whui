@@ -8,14 +8,17 @@ export function refreshList<T>(publish: (state: Snapshot<T>) => void) {
   const update = (next: Snapshot<T>) => { state = next; publish(next) }
   return {
     async read(query: () => Promise<T>, fallback: string, background = false) {
-      if (background && state.reading) return
+      if (background && state.reading) return false
       const ticket = ++revision
       update({ ...state, reading: true })
       try {
         const data = await query()
-        if (ticket === revision) update({ data, error: "", reading: false })
+        if (ticket !== revision) return false
+        update({ data, error: "", reading: false })
+        return true
       } catch (error) {
         if (ticket === revision) update({ ...state, reading: false, error: error instanceof Error && error.message ? error.message : fallback })
+        return false
       }
     },
     cancel() {

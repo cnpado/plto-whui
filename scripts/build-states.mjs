@@ -326,11 +326,13 @@ export async function buildStates({root,css,globalCss}) {
     ["전화 연동","로그인 정보 누락","phone-invalid"],
     ["전화 연동","저장 중 · 닫기와 이동 잠금","phone-busy"],
     ["전화 연동","저장 실패","phone-error"],
+    ["전화 연동","저장 여부 미확인","phone-unsure"],
     ["전화 연동","저장 완료","phone-saved"],
     ["전화 연동","작성 중 닫기","phone-leave"],
     ["인증 정보","로그인 정보 입력 후 탭 이동","phone-secret"],
     ["인증 정보","이미지 키 입력 후 탭 이동","image-secret"],
     ["인증 정보","버킷 이름을 바꾸고 닫기","image-leave"],
+    ["인증 정보","저장소 변경 여부 미확인","image-unsure"],
     ["버전","업데이트 안내","update"],
   ]})
   await buildGallery({root,css,globalCss,imageStore:true,states:[
@@ -339,6 +341,7 @@ export async function buildStates({root,css,globalCss}) {
     ["진행","연결 확인 중","checking"],
     ["결과","저장 완료","saved"],
     ["오류","키 거부","denied"],
+    ["오류","저장 여부 미확인","unknown"],
     ["오류","CORS 정책 없음 · 기존 설정 유지","cors"],
     ["오류","구버전 메모 서버","old"],
   ]})

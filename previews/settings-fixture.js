@@ -1,4 +1,5 @@
 // 로컬 미리보기 전용. 직원, 전화기와 기기 상태는 전부 가상이다.
+import {RequestError} from "@/lib/submission"
 const state=location.hash.slice(1)
 export const session={url:"https://example.invalid",account:"demo",profile:{login:"demo"}}
 export const memoIdentity=()=>({account:session.account,login:session.profile.login})
@@ -23,6 +24,7 @@ export async function request(_session,op,params) {
   }
   if(op==="admin.phoneSave") {
     if(state==="phone-busy") return wait()
+    if(state==="phone-unsure") throw new RequestError("전화기 설정을 확인하세요.")
     if(state==="phone-error") throw Error("다른 관리자가 설정을 바꿨습니다. 회선 정보를 다시 확인하세요.")
     const {slot,name,enabled,accounts}=params
     phones.lines=phones.lines.map(line=>line.slot===slot?{...line,name,enabled,accounts,configured:true}:line)
@@ -33,6 +35,7 @@ export async function request(_session,op,params) {
     if(state==="failed" || (state==="stale" && ++reads>1)) throw Error("관리 설정을 불러오지 못했습니다. 서버 연결을 확인하세요.")
   }
   if(op==="admin.imageSave") {
+    if(state==="image-unsure") throw new RequestError("저장소 설정을 확인하세요.")
     const {accountId,bucket,publicBaseUrl,detailWidth}=params.store
     system.images={...images,accountId,bucket,publicBaseUrl,detailWidth}
   }

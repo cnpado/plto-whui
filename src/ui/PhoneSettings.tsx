@@ -10,6 +10,7 @@ import { LoadFailed, ReloadWarning } from "@/components/ui/load-failed"
 import { FieldError } from "@/components/ui/field-error"
 import { refreshList, type Snapshot } from "@/lib/refresh"
 import { phoneChanged, type SettingsEdit } from "@/lib/settings-edit"
+import { RequestError } from "@/lib/submission"
 import { timeText } from "@/lib/date"
 import { LeaveDialog } from "./LeaveDialog"
 import { ConfirmDialog } from "./ConfirmDialog"
@@ -44,6 +45,7 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState("")
   const [notice,setNotice]=useState("")
+  const [uncertain,setUncertain]=useState("")
   const login=useRef<HTMLInputElement>(null)
   const password=useRef<HTMLInputElement>(null)
   const pending=useRef(false)
@@ -60,15 +62,16 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
     return identity?.account===session.account && identity.login===session.profile?.login
   }
   const read=async(background=false)=>{
-    if (!active() || !visible || draft || (background && document.hidden)) return
-    await reader.read(()=>request<Phones>(session,"admin.phones"),"회선 상태를 확인하지 못했습니다.",background)
+    if (!active() || !visible || draft || (background && (document.hidden || uncertain))) return
+    const received=await reader.read(()=>request<Phones>(session,"admin.phones"),"회선 상태를 확인하지 못했습니다.",background)
+    if (received) setUncertain("")
   }
   useEffect(()=>{
-    if (!visible || draft) return
+    if (!visible || draft || uncertain) return
     void read()
     const timer=setInterval(()=>void read(true),5000)
     return ()=>{reader.cancel();clearInterval(timer)}
-  },[session,draft,visible])
+  },[session,draft,visible,uncertain])
   function cancel() {
     setDraft(undefined)
     setInvalid(undefined)
@@ -94,13 +97,19 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
       if (!active()) return
       await reader.read(async()=>next,"회선 상태를 확인하지 못했습니다.")
       setDraft(undefined);setNotice(name+" 설정을 저장했습니다.")
-    } catch (err) {setError(err instanceof Error ? err.message : "회선 설정을 확인하세요.")}
+    } catch (err) {
+      if (err instanceof RequestError && err.result==="unknown") {
+        setUncertain(draft.slot)
+        setDraft(undefined)
+      } else setError(err instanceof Error ? err.message : "회선 설정을 확인하세요.")
+    }
     finally {pending.current=false;setBusy(false);onBusy(false)}
   }
   const reload=()=>void read()
   return <section hidden={!visible} className="space-y-4">
     <h3 className="panel-heading">센트릭스 전화 연동</h3>
-    {data && loadError && <ReloadWarning reading={reading} reload={reload}>회선 상태를 갱신하지 못해 이전 목록을 표시합니다. 다시 불러온 뒤 설정할 수 있습니다.</ReloadWarning>}
+    {uncertain && <ReloadWarning reading={reading} reload={reload}>전화기 {uncertain}의 저장 결과를 확인하지 못했습니다. {loadError?"다시 조회할 수 없습니다. 연결을 확인하세요.":"이전 목록입니다. 회선을 다시 불러와 확인하세요."}</ReloadWarning>}
+    {!uncertain && data && loadError && <ReloadWarning reading={reading} reload={reload}>회선 상태를 갱신하지 못해 이전 목록을 표시합니다. 다시 불러온 뒤 설정할 수 있습니다.</ReloadWarning>}
     {notice && <Alert variant="success"><AlertDescription>{notice}</AlertDescription></Alert>}
     {!data ? loadError ? <LoadFailed reload={reload} reading={reading}>{loadError}</LoadFailed>
       : <Loading className="justify-start">회선을 불러오는 중…</Loading> : <>
@@ -151,7 +160,7 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
           <span className={line.blocked || line.state==="module" ? "text-danger-fg" : "text-muted-foreground"}>
             {line.configured ? states[line.state] : "미등록"}
           </span>
-          <Button size="sm" variant="outline" disabled={!!loadError || (!data.ready && !line.configured)} onClick={()=>{
+          <Button size="sm" variant="outline" disabled={!!uncertain || !!loadError || (!data.ready && !line.configured)} onClick={()=>{
             const start={...line,enabled:line.configured ? line.enabled : true,
               accounts:line.accounts.filter(k=>employees.some(u=>u.account===k))}
             setOriginal(start);setDraft(start)

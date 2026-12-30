@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import type { ErpGrid } from "./erp-grid"
-import { automaticOrder, register, samePhone, saveMessage, type Note } from "./team-memos"
+import { RequestError } from "@/lib/submission"
+import { request, automaticOrder, register, samePhone, saveMessage, type Note } from "./team-memos"
 
 const order = { uniq: 123, shop_ord_no: "A-1", shop_id:"mall", ord_status:"신규주문",
   to_htel:"010-0000-1234", wdate:"2025-01-01 10:00:00" }
@@ -54,4 +55,21 @@ test("등록 후 연결이 끊어지면 원본 표식을 확인해 완료하고 
   assert.equal(saved.length,1)
   await assert.rejects(register(session,grid,note,order,false,()=>false,send))
   assert.equal(saved.length,1)
+})
+
+test("설정 저장은 검증 거절과 응답 유실·서버 장애를 구별한다", async () => {
+  const previous = globalThis.fetch
+  try {
+    for (const reply of [() => { throw new TypeError() }, () => new Response("", { status: 200 }),
+      () => Response.json({}), () => Response.json({ error: "실패" }, { status: 503 })]) {
+      globalThis.fetch = async () => reply()
+      const error = await request(session, "admin.phoneSave").catch((e: unknown) => e)
+      assert.equal(error instanceof RequestError && error.result === "unknown", true)
+      await assert.rejects(request(session, "admin.imageSave"), /결과를 확인하지 못했습니다/)
+    }
+    globalThis.fetch = async () => Response.json({ error: "이름을 확인하세요." }, { status: 400 })
+    await assert.rejects(request(session, "admin.phoneSave"), /이름을 확인하세요/)
+    globalThis.fetch = async () => Response.json({ lines: [] })
+    assert.deepEqual(await request(session, "admin.phoneSave"), { lines: [] })
+  } finally { globalThis.fetch = previous }
 })

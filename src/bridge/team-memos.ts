@@ -1,3 +1,4 @@
+import { RequestError } from "@/lib/submission"
 import type { ErpGrid, ErpRow } from "./erp-grid"
 import type { RecheckRecord } from "@/lib/recheck"
 
@@ -27,6 +28,8 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
   if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
     throw new Error("사내 서버의 HTTPS 주소를 입력하세요.")
   const signal = AbortSignal.timeout(timeoutMs)
+  const changing = op.startsWith("admin.") && op !== "admin.status" && op !== "admin.phones"
+  const unknown = () => new RequestError("변경 결과를 확인하지 못했습니다. 설정을 다시 불러와 확인하세요.")
   try {
     const res = await fetch(url.origin + "/memos", {
       method: "POST", headers: { "Content-Type": "application/json", ...(session.key ? {Authorization: "Bearer " + session.key} : {}) },
@@ -36,10 +39,13 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
     if (res.status === 403) throw new SessionExpired(op.startsWith("admin.") ? "관리 권한이 없습니다. 메모 서버 PC에서 계정 권한과 서버 버전을 확인하세요." :
       op === "list" ? "사내 서버에서 메모 접근을 거부했습니다. 15초 후 다시 연결합니다." :
       "사내 서버에서 요청을 거부했습니다. 계정 권한을 확인하세요.")
+    if (changing && (res.status === 408 || res.status >= 500)) throw unknown()
     const value = await res.json()
+    if (changing && res.ok && !(op === "admin.phoneSave" ? Array.isArray(value?.lines) : Array.isArray(value?.staff))) throw unknown()
     if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
     return value
   } catch (err) {
+    if (changing && (signal.aborted || err instanceof TypeError || err instanceof SyntaxError || err instanceof DOMException)) throw unknown()
     if (!signal.aborted && !(err instanceof TypeError) && !(err instanceof DOMException && err.name === "TimeoutError")) throw err
     const cause = err instanceof TypeError && !signal.aborted ? "서버에 연결하지 못했습니다." : "서버 응답 시간이 초과됐습니다."
     if (op === "sms.status") throw new Error(cause+" 문자 전송 결과를 다시 조회하세요.")
