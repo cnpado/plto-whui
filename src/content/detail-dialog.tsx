@@ -206,6 +206,8 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const dismiss = shadowParts(closeHost)
   const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container,
     skuGaps: form.skus && shadowParts(skuHost).container, aside: form.reference && shadowParts(asideHost) }
+  // 참고 상품은 창 높이 안에서 따로 스크롤한다. 높이를 정하지 않으면 아래 버튼까지 넘친다.
+  if (frame?.aside) frame.aside.container.style.height = "100%"
   const later = form && shadowParts(laterHost).container
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
