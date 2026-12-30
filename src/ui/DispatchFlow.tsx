@@ -2,7 +2,9 @@ import { createContext, useEffect, useRef, useState, useSyncExternalStore, type 
 import { ask } from "@/lib/ask"
 import { Button } from "@/components/ui/button"
 import { RefreshCw } from "@/components/icons"
-import { actionsFor, targets, type DispatchAction } from "@/lib/dispatch-job"
+import { actionsFor, stageCounts, targets, type DispatchAction } from "@/lib/dispatch-job"
+import { orderStatusChip } from "@/bridge/order-status"
+import { StatusRow } from "./shell/StatusRow"
 import { readJob, runAction } from "@/bridge/dispatch-job"
 import type { DispatchGrid } from "@/bridge/dispatch"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -10,7 +12,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 type Rows = Awaited<ReturnType<typeof readJob>>
 export const DispatchToolbarActions = createContext<ReactNode>(null)
 
-export function DispatchFlow({ account, grid, update }: {
+export function DispatchFlow({ account, grid, update, filterStage }: {
+  filterStage: (value: string) => void
   account:string; grid:DispatchGrid; update:(rows:Rows,selected:string[])=>void
 }) {
   useSyncExternalStore(grid.subscribe,grid.getVersion)
@@ -67,7 +70,15 @@ export function DispatchFlow({ account, grid, update }: {
   }
   const pending = selected.some(r=>submitted.has(String(r.uniq)))
   return <>
-    {!!selected.length && !actions.length && <span className="text-muted-foreground">같은 작업을 할 수 있는 주문만 선택하세요.</span>}
+    {!!selected.length && !actions.length && <div className="flex min-w-0 flex-wrap items-center gap-2 text-table">
+      <span className="text-muted-foreground">선택한 주문 나눠 보기</span>
+      <StatusRow inline disabled={busy} label="선택한 주문 상태" options={stageCounts(selected)
+        .filter(item => item.count > 0)
+        .map(({ stage, count }) => ({
+          ...orderStatusChip(stage), label: stage, count: String(count), active: false,
+          select: () => filterStage(stage),
+        }))} />
+    </div>}
     {actions.map(action => <Button key={action} size="sm" variant="outline"
       disabled={busy || (pending && action==="운송장 전송")} onClick={e=>{
         if (e.nativeEvent.isTrusted) void run(action)

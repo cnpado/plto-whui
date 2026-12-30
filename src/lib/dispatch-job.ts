@@ -2,6 +2,14 @@ export type JobOrder = { id:string; bundle:string }
 export type Entity = Record<string,unknown>
 export const stages = ["신규주문","주문보류","출고대기","출고보류","운송장출력","출고완료"] as const
 export type Stage = typeof stages[number]
+
+/** 머리말 전체 건수와 선택 범위의 건수를 같은 순서로 센다. */
+export function stageCounts(rows: readonly Entity[]) {
+  const counts = new Map<unknown, number>()
+  for (const { ord_status } of rows) counts.set(ord_status, (counts.get(ord_status) ?? 0) + 1)
+  return stages.map(stage => ({ stage, count: counts.get(stage) ?? 0 }))
+}
+
 const actions = {
   "주문보류": ["신규주문"],
   "주문보류 해제": ["주문보류"],

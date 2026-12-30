@@ -58,3 +58,10 @@ if(mode==="across-pages")void play([
   ["다음 페이지"],
   [()=>shadow.querySelector('tbody [data-cell^="1021|"]')?.closest("tr")?.querySelector('[role="checkbox"]')],
 ])
+if(mode.startsWith("stages-")){
+  const pick=id=>[()=>shadow.querySelector('tbody [data-cell^="'+id+'|"]')?.closest("tr")?.querySelector('[role="checkbox"]')]
+  const actions=[pick(1001),pick(1002),pick(1007)]
+  if(mode!=="stages-selected")actions.push([()=>shadow.querySelector('[aria-label="선택한 주문 상태"] button')])
+  if(mode==="stages-back")actions.push(["전체 상태 보기"])
+  void play(actions)
+}

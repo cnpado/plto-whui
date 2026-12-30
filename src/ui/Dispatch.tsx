@@ -10,7 +10,7 @@ import { DispatchFlow, DispatchToolbarActions } from "./DispatchFlow"
 import { PageHeader } from "./shell/PageHeader"
 import type { ErpSearch } from "@/bridge/erp-search"
 import { dispatchTitle } from "./dispatch-mode"
-import { stages, isDispatchOrder } from "@/lib/dispatch-job"
+import { stageCounts, stages, isDispatchOrder } from "@/lib/dispatch-job"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { formatCount } from "@/lib/utils"
 
@@ -65,6 +65,7 @@ export function Dispatch({ account, source, search, children }: {
     return () => { clearTimeout(timer); ctrl.abort() }
   }, [query, result, busy, account, round])
   // 묶음의 상품이 서로 다른 상태여도 분류가 갈리지 않게 전체에서 나눈 뒤 상태로 거른다.
+  const totals = useMemo(() => [{ stage:"", count:all.length }, ...stageCounts(all.map(row => row.entity))], [all])
   const classified = useMemo(() => classify(all, templates).items, [all, templates])
   const items = useMemo(() => status ? classified.filter(i => i.row.entity.ord_status === status) : classified, [classified, status])
   const overlap = items.filter(i => i.matches.length > 1).length
@@ -105,22 +106,24 @@ export function Dispatch({ account, source, search, children }: {
     setPicks(prev => rememberDispatch(prev, tab, scope, ids))
   }
   const open = (next: string) => { remember(); save(templates,next) }
+  const filterStage = (value: string) => { remember(); setStatus(value) }
   const current = templates.find(t => t.id === tab)
   const pending = loading || !!error
   return <>
     <PageHeader search={search} title={dispatchTitle + " β"} total={error ? null : grid.snapshot().totalItems}
-      statuses={["",...stages].map(value=>({
+      statuses={totals.map(({ stage: value, count }) => ({
         label:value || "전체", active:status === value,
         ...orderStatusChip(value),
-        count:pending ? "–" : String(all.filter(r=>!value || r.entity.ord_status === value).length),
-        select:()=>{remember();setStatus(value)},
+        count:pending ? "–" : String(count),
+        select:()=>filterStage(value),
       }))} onReset={()=>{setPicks(new Map());setStatus("")}}/>
-    <DispatchToolbarActions.Provider value={<DispatchFlow account={account} grid={grid} update={update}/>}>
+    <DispatchToolbarActions.Provider value={<DispatchFlow account={account} grid={grid} update={update} filterStage={filterStage}/>}>
       {children(grid, <div className="shrink-0">
         <DispatchTabs tabs={tabs} value={tab} pending={pending} select={open} add={()=>setEdit({})}
           edit={current && (()=>setEdit({template:current}))} remove={current && (()=>setEdit({template:current,removing:true}))}/>
-        {excluded > 0 && !pending && <p role="status" className="mt-2 text-label text-muted-foreground">
-          이 탭에서 고른 주문 중 현재 조건에 맞지 않는 {formatCount(excluded)}건은 처리에서 제외됩니다.
+        {excluded > 0 && !pending && <p role="status" className="mt-1 flex flex-wrap items-center gap-x-2 text-label text-muted-foreground">
+          이 탭에서 선택한 {formatCount(excluded)}건은 현재 조건과 달라 처리에서 제외됩니다.
+          {status && <Button variant="link" size="xs" onClick={() => filterStage("")}>전체 상태 보기</Button>}
         </p>}
         {warning && <Alert variant="warning" className="mt-2"><AlertDescription>{warning}</AlertDescription></Alert>}
         {!!(overlap || mixed) && <div className="mt-2 flex flex-wrap items-center gap-2">

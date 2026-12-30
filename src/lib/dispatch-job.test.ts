@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { actionsFor, isDispatchOrder, prepare, validateAction, targets, verifyOrders, verifySend } from "./dispatch-job"
+import { actionsFor, stageCounts, isDispatchOrder, prepare, validateAction, targets, verifyOrders, verifySend } from "./dispatch-job"
 
 const row = { uniq:"10", bundle_no:"1234567890123456", shop_cd:"A077", ship_avail_yn:1, depot_no:1,
   ord_status:"신규주문", invoice_no:"123456789012", carr_no:4 }
@@ -51,4 +51,13 @@ test("실행 직전 재조회에서 주문 상태·택배사·송장이 달라�
   }
   assert.throws(()=>verifySend(["10","11"],{sendable:["10","10"]}))
   assert.throws(()=>verifySend(["10","11"],{sendable:["10","12"]}))
+})
+
+test("선택한 출고 주문 수를 머리말 순서로 집계하고 다른 상태는 처리 대상으로 넣지 않는다", () => {
+  const rows = ["출고대기", "신규주문", "출고대기", "배송완료"].map(ord_status => ({ord_status}))
+  assert.deepEqual(stageCounts(rows).filter(s => s.count), [
+    { stage:"신규주문", count:1 }, { stage:"출고대기", count:2 },
+  ])
+  assert.equal(stageCounts([]).length, 6)
+  assert(stageCounts([]).every(s => !s.count))
 })
