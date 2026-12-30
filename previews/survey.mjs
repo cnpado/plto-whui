@@ -132,4 +132,8 @@ export const survey=[
     found:["창을 닫으려다 Enter를 한 번 더 누르면 수정한 값이 바로 지워졌습니다."],
     changed:["삭제와 폐기를 확인하는 창은 취소 또는 계속 수정에서 시작합니다. 다른 일반 확인 창의 첫 초점은 그대로 유지합니다."],
     views:[["닫기","confirmations.html","leave"],["되돌리기","confirmations.html","ask-revert"],["상담 지우기","confirmations.html","ask-phone"]]},
+  {title:"시스템 관리의 입력과 탭 이동",when:"직원 이름, 전화기 설정, 이미지 저장소를 작성하다 자리를 옮길 때",status:"개선",at:"12-30 16:28",check:"전화기 이름을 바꾸고 다른 탭에 다녀오세요. 이름은 남아 있고, 창을 닫으면 계속 수정할 수 있습니다. 미리보기에서 비밀번호를 적고 이동할 때와 저장 중일 때도 비교하세요.",
+    found:["탭 이동으로 전화기 이름과 담당자, 이미지 저장소 입력을 잃었습니다. 회선을 저장하는 중에도 탭을 바꾸거나 창을 닫을 수 있었습니다."],
+    changed:["일반 입력은 탭을 옮겨도 유지하고 달라진 값이 있을 때만 닫기 전에 묻습니다. 계정이 바뀌면 이전 입력은 남기지 않습니다.","로그인 정보와 키는 탭을 떠나기 전에 지울지 묻습니다. 저장 중에는 닫기와 이동을 함께 막습니다. 조회에 실패한 회선은 다시 확인한 뒤 고칩니다."],
+    views:[["권한 제한","settings.html","roles"],["다시 돌아옴","settings.html","phone-return"],["입력 오류","settings.html","phone-invalid"],["저장 중","settings.html","phone-busy"],["비밀번호","settings.html","phone-secret"],["저장소 키","settings.html","image-secret"],["닫기","settings.html","image-leave"]]},
 ]

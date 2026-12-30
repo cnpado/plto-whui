@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react"
+import { useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import type { SettingsEdit } from "@/lib/settings-edit"
 import { CopyButton } from "./CopyButton"
 
 export type ImageStore = { configured: boolean; accountId?: string; bucket?: string; publicBaseUrl?: string; detailWidth?: number; key?: string }
@@ -24,7 +25,8 @@ function Field({ label, hint, ...props }: { label: string; hint?: string } & Rea
 }
 
 /** 시스템 관리의 이미지 저장소. 서버가 시험 이미지를 올려 확인한 설정만 저장한다. 비밀 키는 다시 보여 주지 않는다. */
-export function ImageStoreSettings({ store, busy, save }: {
+export function ImageStoreSettings({ store, busy, save, ref }: {
+  ref?: Ref<SettingsEdit>
   /** 서버가 이 기능을 지원하지 않으면 undefined */
   store?: ImageStore
   busy: boolean
@@ -33,6 +35,16 @@ export function ImageStoreSettings({ store, busy, save }: {
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState(false)
+  const editor = useRef<HTMLFormElement>(null)
+  useImperativeHandle(ref, () => {
+    const fields = () => [...editor.current?.querySelectorAll<HTMLInputElement>("input[name]") ?? []]
+    const keys = () => fields().filter(f => f.name === "accessKeyId" || f.name === "secretAccessKey")
+    return {
+      changed: () => fields().some(f => f.value !== f.defaultValue),
+      sensitive: () => keys().some(f => !!f.value),
+      clearSensitive: () => { for (const field of keys()) field.value = "" },
+    }
+  }, [])
   if (!store) return <Alert variant="warning"><AlertDescription>메모 서버를 업데이트하면 여기에서 이미지 저장소를 연결할 수 있습니다.</AlertDescription></Alert>
   const off = busy || checking
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -55,7 +67,7 @@ export function ImageStoreSettings({ store, busy, save }: {
     } finally { setChecking(false) }
   }
   const keyHint = store.configured ? "교체할 때만 입력" : undefined
-  return <form className="space-y-4" onSubmit={submit}>
+  return <form ref={editor} className="space-y-4" onSubmit={submit} onChange={() => { setSaved(false); setError("") }}>
     <div>
       <strong className="block font-semibold">Cloudflare R2 · {store.configured ? `연결됨 (키 끝자리 ${store.key})` : "연결 안 됨"}</strong>
       <p className="text-muted-foreground">상품 상세설명에 넣은 이미지를 이 버킷에 올립니다. 연결하면 상세설명 편집기 위에 ‘이미지 넣기’가 보입니다.</p>
@@ -83,9 +95,9 @@ export function ImageStoreSettings({ store, busy, save }: {
     {error && <Alert variant="destructive"><AlertTitle>{store.configured ? "저장하지 않고 기존 설정을 유지했습니다" : "저장하지 않았습니다"}</AlertTitle>
       <AlertDescription>{error}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription>시험 이미지를 올려 확인하고 저장했습니다. 상품 상세 창을 다시 열면 적용됩니다.</AlertDescription></Alert>}
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      <span className="mr-auto text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
       <Button type="submit" disabled={off} loading={checking}>{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
-      <span className="text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
     </div>
   </form>
 }

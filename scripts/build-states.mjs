@@ -307,6 +307,32 @@ export async function buildStates({root,css,globalCss}) {
     ["안내","읽기 전용","readonly"],
     ["안내","HTML 소스 보기","source"],
   ]})
+  await buildGallery({root,css,globalCss,screen:{
+    name:"settings",title:"시스템 관리",about:"권한과 전화기, 이미지 저장소는 모두 예시입니다. 입력한 값은 어디로도 전송하지 않습니다.",
+    width:684,height:760,components:["SystemSettings","PhoneSettings","ImageStoreSettings","Deployments","UpdateDialog"],
+    bindings:["erp-shell","team-memos"],
+  },states:[
+    ["권한","권한 확인 중","loading"],
+    ["권한","연결 실패","failed"],
+    ["권한","직원과 권한만 관리","roles"],
+    ["관리","서버 상태","status"],
+    ["관리","이전 정보 · 갱신 실패","stale"],
+    ["관리","직원 표시 이름 변경","name"],
+    ["관리","배포와 기기 상태","deployment"],
+    ["전화 연동","전화기와 담당 직원","phones"],
+    ["전화 연동","조회 실패","phones-failed"],
+    ["전화 연동","설정 편집","phone-edit"],
+    ["전화 연동","탭을 옮겼다가 돌아옴","phone-return"],
+    ["전화 연동","로그인 정보 누락","phone-invalid"],
+    ["전화 연동","저장 중 · 닫기와 이동 잠금","phone-busy"],
+    ["전화 연동","저장 실패","phone-error"],
+    ["전화 연동","저장 완료","phone-saved"],
+    ["전화 연동","작성 중 닫기","phone-leave"],
+    ["인증 정보","로그인 정보 입력 후 탭 이동","phone-secret"],
+    ["인증 정보","이미지 키 입력 후 탭 이동","image-secret"],
+    ["인증 정보","버킷 이름을 바꾸고 닫기","image-leave"],
+    ["버전","업데이트 안내","update"],
+  ]})
   await buildGallery({root,css,globalCss,imageStore:true,states:[
     ["설정","연결 전","default"],
     ["설정","연결됨 · 키 교체","connected"],
@@ -537,14 +563,17 @@ function buildIndex(root) {
   console.log(file+" · 화면 "+survey.length+"개")
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,shopTemplate=false,states}) {
+async function buildGallery({root,css,globalCss,screen,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,shopTemplate=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=shopTemplate?"shop-template.html":panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productTools?"product-tools.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=screen?screen.name+".html":shopTemplate?"shop-template.html":panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productTools?"product-tools.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(shopTemplate?"shop-template-frame.jsx":panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productTools?"product-tools-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(screen?screen.name+"-frame.jsx":shopTemplate?"shop-template-frame.jsx":panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productTools?"product-tools-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
-    plugins:productForm?[{name:"demo-product",setup(b){
+    plugins:screen?[{name:"demo-"+screen.name,setup(b){
+      // 화면과 공용 부품은 그대로 묶는다. 허용한 외부 연결만 미리보기 응답으로 바꾼다.
+      b.onResolve({filter:/^@\/bridge\//},a=>screen.bindings.includes(a.path.slice("@/bridge/".length))?{path:path(screen.name+"-fixture.js")}:undefined)
+    }}]:productForm?[{name:"demo-product",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|erp-search|team-memos|detail-images|detail-target|order-edit|template|consultation)$|^\.\/(erp-shell|template|erp-grid)$/},a=>productTools&&a.path.endsWith("/template")?undefined:{path:path("product-form-fixture.js")})
     }}]:dispatch?[{name:"demo-dispatch",setup(b){
       b.onResolve({filter:/^@\/bridge\/(dispatch|dispatch-job|erp-search|erp-shell|table-refresh)$|^\.\/Shell$/},()=>({path:path("dispatch-fixture.js")}))
@@ -559,16 +588,23 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     }}]:recheck?[{name:"demo-recheck",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|memo-nav|price-io|recheck|seller-center|shipment-orders)$/},()=>({path:path("recheck-fixture.js")}))
     }}]:[],
-    alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
+    alias:screen?{}:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  if(screen) for(const name of screen.components) {
+    if(!inputs.some(p=>p.endsWith("src/ui/"+name+".tsx"))) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
+  }
+  const component=screen?"ui/"+screen.components[0]+".tsx":shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|option-limits|sku-search|sku-check|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && p.endsWith("/template.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,screenHeight:screen?.height,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
+  if(screen) html=html.replace("문자 작성 · PLTO",screen.title+" · PLTO").replace("문자 작성과 전송 결과",screen.title)
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.",screen.about)
+    .replace("문자 작성 상태",screen.title+" 상태").replace("min(348px","min("+screen.width+"px")
+    .replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
     .replace("문자 작성 상태","변경 확인 상태").replace("min(348px","min(672px")
@@ -653,7 +689,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   const pick=re=>html.match(re)?.[1]??""
   built.push({file,
     // 창이 실제 폭으로 놓이는 데 필요한 폭. 창 양옆과 카드의 여백 84px을 더한다.
-    width:shopTemplate?924:productTools?1284:productForm||imageDrawer||imageLibrary?1524:0,
+    width:screen?screen.width:shopTemplate?924:productTools?1284:productForm||imageDrawer||imageLibrary?1524:0,
     title:pick(/<h1>([^<]*)<\/h1>/),about:pick(/<h1>[^<]*<\/h1>\s*<p>([^<]*)<\/p>/),count:states.length,ids:states.map(s=>s[2])})
   console.log(path(file)+" · "+states.length+"개 상태")
 }

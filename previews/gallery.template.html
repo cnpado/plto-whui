@@ -37,7 +37,7 @@ iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
 <section aria-label="문자 작성 상태"></section>
 </main>
 <script>
-const {states,css,globalCss,frame,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}=/*PREVIEW_DATA*/
+const {states,css,globalCss,frame,screenHeight,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}=/*PREVIEW_DATA*/
 const fonts=document.createElement("style")
 fonts.textContent=globalCss
 document.head.append(fonts)
@@ -65,7 +65,7 @@ window.addEventListener("message",event=>{
   const view=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)
   if(!view)return
   if(confirmations && event.data?.type==="preview-focus")view.closest("article").querySelector("output").textContent="포커스 · "+event.data.label
-  if(event.data?.type==="preview-size" && Number.isFinite(event.data.height))view.style.height=Math.min(panels?900:icons?1200:recheck?680:claims?680:productForm||imageLibrary||priceAdjust?824:menu?760:statusColors?960:dispatch?760:shipments?760:560,Math.max(128,event.data.height))+"px"
+  if(event.data?.type==="preview-size" && Number.isFinite(event.data.height))view.style.height=Math.min(screenHeight??(panels?900:icons?1200:recheck?680:claims?680:productForm||imageLibrary||priceAdjust?824:menu?760:statusColors?960:dispatch?760:shipments?760:560),Math.max(128,event.data.height))+"px"
 })
 // #only-상태이름으로 열면 그 상태 하나만 보인다. 모아 보는 화면(index.html)에서 쓴다.
 const only=location.hash.startsWith("#only-")?location.hash.slice(6):""
@@ -97,7 +97,7 @@ function render(category) {
       card.querySelector(".failed")?.remove()
       const view=document.createElement("iframe")
       view.title=title
-      view.style.height=priceAdjust?"824px":productForm||imageLibrary?"824px":memo?"704px":(group==="오류"?520:416)+"px"
+      view.style.height=screenHeight?screenHeight+"px":priceAdjust?"824px":productForm||imageLibrary?"824px":memo?"704px":(group==="오류"?520:416)+"px"
       // 드로어와 참고 상품은 상세설명을 그린 안쪽 틀의 높이를 읽는다. 안쪽 틀은 스크립트를 막아 둔다.
       view.setAttribute("sandbox","allow-scripts allow-forms"+(imageDrawer||productAdd?" allow-same-origin":""))
       view.src=documentUrl+"#"+id
