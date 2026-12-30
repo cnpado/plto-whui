@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { actionLabel, cleanLabel, cleanNote, shouldAsk } from "./fallback-log"
+import { actionLabel, cleanLabel, cleanNote, fallbackFeedback, shouldAsk } from "./fallback-log"
 
 const el = (tagName: string, attrs: Record<string, string> = {}, text = "") => ({
   tagName, id: attrs.id ?? "", textContent: text,
@@ -35,4 +35,17 @@ test("같은 화면은 하루 한 번만 묻는다", () => {
   assert.equal(shouldAsk({}, "main.order", "2026-12-18"), true)
   assert.equal(shouldAsk({ "main.order": "2026-12-18" }, "main.order", "2026-12-18"), false)
   assert.equal(shouldAsk({ "main.order": "2026-12-17" }, "main.order", "2026-12-18"), true)
+})
+
+test("의견 없이 전환할 때와 이유를 묻지 않은 전환에는 입력한 의견을 남기지 않는다", () => {
+  assert.deepEqual(fallbackFeedback("skip", "보내지 않을 내용"), { reason: "skip" })
+  assert.deepEqual(fallbackFeedback(undefined, "보내지 않을 내용"), {})
+  assert.deepEqual(fallbackFeedback("hard", "  "), { reason: "hard" })
+  assert.deepEqual(fallbackFeedback("error", " 오류 1234 "), { reason: "error", note: "오류 #" })
+})
+
+test("전환을 건너뛰면 직전 클릭 기록으로도 고른 이유가 새지 않는다", () => {
+  const reason = el("BUTTON", {role: "radio"}, "찾기 어려워요")
+  const area = el("DIV", {"data-whui-area": "화면 전환"})
+  assert.equal(actionLabel([reason, area, table]), "화면 전환")
 })

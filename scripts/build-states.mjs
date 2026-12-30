@@ -67,7 +67,10 @@ export async function buildStates({root,css,globalCss}) {
     ["상태 알림","예약 원복 완료","restore"],
     ["상태 알림","일부 상품 원복 확인","restore-partial"],
     ["원래 화면","전환 이유","reason"],
+    ["원래 화면","이유 선택","reason-picked"],
     ["원래 화면","의견 입력","reason-note"],
+    ["원래 화면","작성 후 닫기","reason-close"],
+    ["원래 화면","의견 없이 전환","reason-skip"],
     ["원래 화면","새 화면으로 돌아오기","off"],
   ]})
   await buildGallery({root,css,globalCss,screen:{

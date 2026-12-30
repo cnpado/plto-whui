@@ -86,6 +86,7 @@ const find=s=>()=>shadow.querySelector(s)
 const more=[find('[title="업무 탭 더보기"]')]
 const open=["메뉴 열기"]
 const reason=["원래 플토 화면으로 보기"]
+const feedback=[open,reason,["찾기 어려워요"],[find("dialog input"),el=>type(el,"작업 메뉴를 찾기 어려웠습니다.")]]
 const cases={
   menu:[open],search:[[find("nav"),()=>window.dispatchEvent(new Event("whui:screen-search"))],
     [find('[aria-label="화면 이름"]'),el=>type(el,"관리")]],
@@ -97,6 +98,7 @@ const cases={
   seller:[["판매자센터"]],"seller-star":[["판매자센터"]],"seller-empty":[["판매자센터"]],
   "seller-no-match":[["판매자센터"],[find('[aria-label="판매자센터 검색"]'),el=>type(el,"없는 계정")]],
   "update-busy":[["업데이트"]],
-  reason:[open,reason],"reason-note":[open,reason,[find("dialog input"),el=>type(el,"작업 메뉴를 찾기 어려웠습니다.")]],
+  reason:[open,reason],"reason-picked":feedback.slice(0,3),"reason-note":feedback,
+  "reason-close":[...feedback,["닫기"]],"reason-skip":[...feedback,["의견 없이 전환"]],
 }
 if(cases[scenario])void steps(cases[scenario])

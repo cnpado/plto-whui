@@ -196,4 +196,8 @@ export const survey=[
     found:["개별 메뉴와 알림은 따로 확인할 수 있었지만, 주문과 상품 사이를 이동할 때의 검색과 편집 상태는 비교하기 어려웠습니다."],
     changed:["실제 메뉴와 업무 탭, 화면 찾기, 표를 연결했습니다. 판매자센터의 빈 목록과 검색 결과 없음, 원복 완료와 일부 미반영도 같은 화면에서 구분해 봅니다."],
     views:[["업무 복귀","shell.html","tab-return"],["화면 찾기","shell.html","search"],["고정 관리","shell.html","manage"],["판매자센터","shell.html","seller-star"],["일부 원복","shell.html","restore-partial"]]},
+  {title:"원래 화면으로 돌아갈 때 전환과 의견 구분",when:"원래 플토 화면이나 원래 표를 사용하려고 할 때",status:"개선",at:"12-30 17:52",check:"미리보기에서 이유를 고른 뒤 Esc로 닫거나 의견을 적고 닫아 보세요. 전환 버튼을 눌러야 이동하며, ‘의견 없이 전환’에는 입력한 내용이 포함되지 않습니다.",
+    found:["이유를 고르자마자 전환됐고, 의견을 적은 뒤 건너뛰거나 닫아도 그 내용이 기록됐습니다."],
+    changed:["라디오로 이유를 선택하고 전환 방법을 따로 고릅니다. 닫기, Esc는 원래 작업에 남습니다. 의견을 남기지 않고 전환하면 고른 사유와 입력 내용은 기록하지 않습니다."],
+    views:[["전환 창","shell.html","reason"],["이유 선택","shell.html","reason-picked"],["의견 입력","shell.html","reason-note"],["작성 후 닫기","shell.html","reason-close"],["의견 없이 전환","shell.html","reason-skip"]]},
 ]
