@@ -76,4 +76,5 @@ function Preview() {
   }
   return <Order/>
 }
-renderPreview(<NoticeProvider><AskHost/><Preview/></NoticeProvider>,mode==="saved"?204:416)
+const height=mode==="saved"?204:questions[mode]||["leave","delete","notify"].includes(mode)?416:560
+renderPreview(<NoticeProvider><AskHost/><Preview/></NoticeProvider>,height)

@@ -36,6 +36,8 @@ const second=edit(1002,"shop_opt_name","그레이")
 const pages=[...order,["다음 페이지"],...edit(1021,"shop_opt_name","그린"),review]
 const bundleReview=[...edit(1002,"to_name","예시 수령자"),...second,review]
 const price=edit(11,"sale_price","42000")
+const prices=[...price,...edit(12,"cost_price","15000"),...edit(12,"sale_price","0"),...edit(14,"sale_price","54000"),review]
+const checkedPrices=[...prices,[find("dialog [role=checkbox]")]]
 const select=[find('tbody [role="checkbox"]')]
 const memo=find('textarea[aria-label="새 주문 메모"]')
 const save=[...price,review,["상품 1개 저장"]]
@@ -85,6 +87,9 @@ const scenarios={
   "product-other":[...price,[review[0],()=>{ctx.tab=1;grid.schedule()}]],
   "product-review":[...price,review],
   "product-warning":[...edit(11,"sale_price","0"),review],
+  "product-prices":prices,
+  "product-prices-checked":checkedPrices,
+  "product-prices-revert":[...checkedPrices,[find("dialog ol li button")]],
   "product-saving":save,
   "product-saved":save,
   "product-unknown":save,

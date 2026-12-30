@@ -13,7 +13,7 @@ export function ReviewItem({ children, warning }: { children: ReactNode; warning
 
 /** 긴 상품명도 이전 값과 바뀐 값의 시작점이 항목마다 같게 맞춘다. */
 export function ChangeRow({ label, before, after, warning, error }: {
-  label: string; before: string; after: string; warning?: boolean; error?: string
+  label: string; before: string; after: string; warning?: string; error?: string
 }) {
   return <div className="grid grid-cols-[96px_1fr] items-baseline gap-2 py-1 max-sm:grid-cols-1 max-sm:gap-1">
     <dt className="text-label text-muted-foreground">{label}</dt>
@@ -21,7 +21,10 @@ export function ChangeRow({ label, before, after, warning, error }: {
       <div className="grid grid-cols-[1fr_16px_1fr] items-start gap-2 tabular-nums">
         <span className="min-w-0 text-muted-foreground line-through"><span className="sr-only">변경 전 </span>{before}</span>
         <ArrowRight aria-hidden className="mt-[2px] size-4 text-subtle-foreground" />
-        <span className={cn("min-w-0 font-semibold", (warning || error) && "text-danger-fg")}><span className="sr-only">변경 후 </span>{after}</span>
+        <span className={cn("min-w-0 font-semibold", (warning || error) && "text-danger-fg")}>
+          <span className="sr-only">변경 후 </span>{after}
+          {warning && <span className="block text-label font-medium">{warning}</span>}
+        </span>
       </div>
       {error && <p className="mt-1 text-label text-danger-fg">{error}</p>}
     </dd>

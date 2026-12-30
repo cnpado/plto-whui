@@ -220,4 +220,8 @@ export const survey=[
     found:["분류가 다른 묶음도 출고지시를 눌러야 제한 이유를 알 수 있었습니다. 어떤 작업을 눌러도 갱신 버튼이 돌아가고 갱신 전후 차이를 파악하기 어려웠습니다."],
     changed:["분류가 다른 묶음과 전송을 요청한 주문 수를 알려 주고 해당 작업을 미리 막습니다. 누른 작업에만 진행 표시가 붙습니다.","상태 갱신이 끝나면 조회한 수와 상태가 달라진 수를 보여 줍니다. 변경된 주문은 기존 선택에서 제외합니다."],
     views:[["묶음별 제한","dispatch.html","mixed-work"],["전송 요청","dispatch.html","invoice-sent"],["조회 중","dispatch.html","check-busy"],["상태 그대로","dispatch.html","check-same"],["상태 변경","dispatch.html","check-changed"],["실패","dispatch.html","check-failed"]]},
+  {title:"상품 표에서 판매가 검토",when:"상품명·원가와 여러 상품의 판매가를 함께 고친 뒤 저장할 때",status:"개선",at:"12-30 23:01",check:"미리보기의 ‘판매가 확인’에서 0원과 50% 이상 인상이 먼저 보이는지 보세요. 한 상품을 되돌리면 남은 수와 확인란이 바뀝니다. 실제 플토에서는 검토만 하고 취소하세요.",
+    found:["주의할 판매가가 긴 목록 아래에 섞여 있었고, 어떤 상품의 가격이 얼마나 크게 바뀌는지 찾기 어려웠습니다."],
+    changed:["상품 수와 수정한 칸 수, 확인할 상품 수를 구분합니다. 0원이나 50% 이상 오르거나 내리는 판매가부터 이유와 함께 보여 줍니다.","상품이나 가격을 바꾸면 다시 확인합니다. 화면에서 검토하는 순서만 바꾸고 저장 순서는 유지합니다."],
+    views:[["일반 수정","tables.html","product-review"],["0원","tables.html","product-warning"],["판매가 확인","tables.html","product-prices"],["확인 완료","tables.html","product-prices-checked"],["한 상품 되돌림","tables.html","product-prices-revert"]]},
 ]
