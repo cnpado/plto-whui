@@ -13,7 +13,9 @@ export interface Question {
   destructive?: boolean
 }
 export interface Message { id: number; title: string; body?: string }
-type Pending = Question & { id: number; answer: (yes: boolean) => void }
+export type ActionChoice = "primary" | "secondary" | "cancel"
+export type ActionQuestion = Question & { secondary: string }
+type Pending = Question & { id: number; answer: (yes: boolean) => void; alternative?: { label: string; run: () => void } }
 
 let questions: readonly Pending[] = []
 let messages: readonly Message[] = []
@@ -22,20 +24,31 @@ const listeners = new Set<() => void>()
 const changed = () => listeners.forEach(fn => fn())
 
 /** 실행할지 묻는다. 창을 그릴 곳이 없거나 signal이 끊기면 실행하지 않는다. */
-export function ask({ signal, ...question }: Question & { signal?: AbortSignal }): Promise<boolean> {
-  if (!listeners.size || signal?.aborted) return Promise.resolve(false)
+export async function ask(question: Question & { signal?: AbortSignal }): Promise<boolean> {
+  return await enqueue(question) === "primary"
+}
+
+/** 두 방식 모두 실행일 때만 쓴다. Esc, 닫기와 중단은 어느 방식도 선택하지 않는다. */
+export function chooseAction(question: ActionQuestion & { signal?: AbortSignal }): Promise<ActionChoice> {
+  return enqueue(question)
+}
+
+function enqueue({ signal, secondary, ...question }: Question & { secondary?: string; signal?: AbortSignal }): Promise<ActionChoice> {
+  if (!listeners.size || signal?.aborted) return Promise.resolve("cancel")
   return new Promise(resolve => {
     const id = ++seq
-    const answer = (yes: boolean) => {
+    const finish = (choice: ActionChoice) => {
       if (!questions.some(q => q.id === id)) return
       signal?.removeEventListener("abort", stop)
       questions = questions.filter(q => q.id !== id)
       changed()
-      resolve(yes)
+      resolve(choice)
     }
-    const stop = () => answer(false)
+    const answer = (yes: boolean) => finish(yes ? "primary" : "cancel")
+    const alternative = secondary ? { label: secondary, run: () => finish("secondary") } : undefined
+    const stop = () => finish("cancel")
     signal?.addEventListener("abort", stop)
-    questions = [...questions, { ...question, id, answer }]
+    questions = [...questions, { ...question, id, answer, alternative }]
     changed()
   })
 }
@@ -50,7 +63,7 @@ export function dismiss(id: number) {
   changed()
 }
 
-/** 물을 창을 그릴 수 있는지. 없으면 ask는 바로 아니라고 답하므로, 다른 방법으로 물어야 할 때 먼저 본다. */
+/** 물을 창을 그릴 수 없으면 플토의 원래 확인 창을 쓴다. */
 export const canAsk = () => listeners.size > 0
 
 export const askStore = {

@@ -10,7 +10,7 @@ export function AskHost() {
   const messages = useSyncExternalStore(askStore.subscribe, askStore.messages)
   return <>
     {question && <ConfirmDialog key={question.id} title={question.title} body={question.body} action={question.action}
-      cancel={question.cancel} destructive={question.destructive} onAnswer={question.answer}/>}
+      cancel={question.cancel} alternative={question.alternative} destructive={question.destructive} onAnswer={question.answer}/>}
     {messages.map(m => <Notice key={m.id} icon={TriangleAlert} tone="warning" title={m.title} duration={12000} onClose={() => dismiss(m.id)}>{m.body}</Notice>)}
   </>
 }

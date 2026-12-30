@@ -6,7 +6,8 @@ import type { Question } from "@/lib/ask"
 import { confirmFocus } from "./confirm-focus"
 
 /** 한 번 더 묻는 창. 무엇을 하는지 제목으로 묻고 같은 동사를 버튼에 쓴다. */
-export function ConfirmDialog({ title, body, action, cancel = "취소", destructive, busy, error, children, onAnswer }: Question & {
+export function ConfirmDialog({ title, body, action, cancel = "취소", alternative, destructive, busy, error, children, onAnswer }: Question & {
+  alternative?: { label: string; run: () => void }
   /** 실행하는 중. 끝날 때까지 닫지 못한다. */
   busy?: boolean
   /** 실행하지 못한 이유. 창을 닫지 않고 버튼 위에 보인다. */
@@ -36,9 +37,11 @@ export function ConfirmDialog({ title, body, action, cancel = "취소", destruct
     {body && <p id={id + "-body"} className="mt-2 break-keep text-muted-foreground">{body}</p>}
     {children && <div className="mt-4">{children}</div>}
     {error && <Alert variant="destructive" className="mt-4"><AlertDescription>{error}</AlertDescription></Alert>}
-    <div className="mt-5 flex justify-end gap-2">
-      <Button type="button" variant="outline" disabled={busy} onClick={() => onAnswer(false)}>{cancel}</Button>
-      <Button type="button" {...confirmFocus} variant={destructive ? "destructive" : "default"} disabled={busy} aria-busy={busy || undefined} onClick={() => onAnswer(true)}>{busy && <Loader2 className="motion-safe:animate-spin" />}{action}</Button>
+    <div className="mt-5 flex flex-wrap justify-end gap-2">
+      <Button type="button" variant={alternative ? "ghost" : "outline"} className={alternative ? "mr-auto" : undefined}
+        {...(alternative ? confirmFocus : {})} disabled={busy} onClick={() => onAnswer(false)}>{cancel}</Button>
+      {alternative && <Button type="button" variant="outline" disabled={busy} onClick={alternative.run}>{alternative.label}</Button>}
+      <Button type="button" {...(alternative ? {} : confirmFocus)} variant={destructive ? "destructive" : "default"} disabled={busy} aria-busy={busy || undefined} onClick={() => onAnswer(true)}>{busy && <Loader2 className="motion-safe:animate-spin" />}{action}</Button>
     </div>
   </dialog>
 }

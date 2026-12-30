@@ -115,8 +115,8 @@ export const survey=[
     found:["이미지 정보의 공용 이미지 구역과 송장 검토에서 펼친 주문 후보는 회색 패널 안에 흰 카드를 한 번 더 둡니다.","출고지시에서 한 묶음으로 합치면 묶음번호가 바뀐다는 경고가 선택지 밑에 나옵니다. 같은 창의 처리 오류는 버튼 바로 위에 나옵니다."],
     changed:[],views:[["패널 배치 기준","panel-rules.html","after"],["공용 이미지 정보","image-library.html","staff"],["송장 연결 검토","shipments.html","review"],["출고지시","order-status.html","instruct-selected"],["버튼 위 안내","panel-rules.html","failed"]],
     note:"출고지시에서 ‘한 묶음으로 합칩니다’를 골라 경고의 위치를 비교할 수 있습니다. 이번 조사는 제안 단계이며 화면 동작은 그대로입니다."},
-  {title:"저장 방식 고르기와 취소",when:"쇼핑몰 템플릿 자체를 고치고 저장 방식을 고를 때",status:"다음 후보",
-    found:["‘수정대기로 변경’과 ‘템플릿만 저장’은 둘 다 실행하는 버튼입니다. 현재 확인 창은 Esc로 닫는 동작과 ‘템플릿만 저장’을 구별하지 않습니다.","모의 플토 연결에서는 둘 다 ‘템플릿만 저장’ 쪽 함수를 불렀습니다. 아래 미리보기는 둘 다 ‘취소했습니다’로 표시합니다."],
-    changed:[],views:[["템플릿 저장 방식","confirmations.html","ask-template"],["상품 수를 모를 때","confirmations.html","ask-template-unknown"],["상담 · 계속 작성","confirmations.html","ask-phone"],["송장 · 결과 미확인","shipments.html","unknown"]],
-    note:"처음 두 예시는 버튼 문구를 비교하는 용도입니다. 실제로 저장하지 않습니다. 템플릿을 상품에 적용한 뒤 반영 여부를 모르는 경우는 ‘저장 결과, 닫기, 다시 조회’에서 따로 다룹니다."},
+  {title:"저장 방식 고르기와 취소",when:"쇼핑몰 템플릿을 고치고 저장 방식을 고를 때",status:"개선",at:"12-30 16:15",check:"미리보기의 템플릿 저장 창에서 Esc와 두 저장 버튼을 각각 눌러 결과를 비교하세요. 플토에서는 저장하지 않으려면 취소를 누르세요.",
+    found:["기존에는 Esc와 ‘템플릿만 저장’이 같은 응답을 보냈고, 미리보기에서는 둘 다 취소로 표시됐습니다."],
+    changed:["취소는 왼쪽에, 두 저장 방식은 오른쪽에 둡니다. 첫 초점은 취소입니다.","취소하거나 Esc를 누르면 어느 쪽도 저장하지 않습니다. 대기 중 양식이 바뀌면 이전 답도 실행하지 않습니다."],
+    views:[["상품 수 확인","confirmations.html","ask-template"],["상품 수 미확인","confirmations.html","ask-template-unknown"],["일반 확인","confirmations.html","ask-phone"]]},
 ]

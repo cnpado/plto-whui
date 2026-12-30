@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ask, askStore, dismiss, notify } from "./ask"
+import { ask, chooseAction, askStore, dismiss, notify } from "./ask"
 
 const question = { title: "출고완료로 변경할까요?", action: "출고완료로 변경" }
 
@@ -38,4 +38,24 @@ test("같은 알림은 한 번만 쌓고 닫을 수 있다", () => {
   assert.equal(askStore.messages().length, 1)
   dismiss(askStore.messages()[0].id)
   assert.equal(askStore.messages().length, 0)
+})
+
+test("두 실행과 취소를 구분하고 늦게 도착한 응답은 무시한다", async () => {
+  const choice = { ...question, secondary: "이 항목만 저장" }
+  assert.equal(await chooseAction(choice), "cancel")
+  const off = askStore.subscribe(() => {})
+  try {
+    for (const expected of ["primary", "secondary", "cancel", "abort"]) {
+      const ctrl = new AbortController()
+      const result = chooseAction({ ...choice, signal: ctrl.signal })
+      const { answer, alternative } = askStore.questions()[0]
+      if (expected === "abort") ctrl.abort()
+      else if (expected === "secondary") alternative!.run()
+      else answer(expected === "primary")
+      alternative!.run()
+      answer(true)
+      assert.equal(await result, expected === "abort" ? "cancel" : expected)
+      assert.equal(askStore.questions().length, 0)
+    }
+  } finally { off() }
 })

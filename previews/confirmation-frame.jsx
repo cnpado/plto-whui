@@ -9,7 +9,7 @@ import {LeaveDialog} from "@/ui/LeaveDialog"
 import {DispatchEditor} from "@/ui/DispatchEditor"
 import {AskHost} from "@/ui/AskHost"
 import {NoticeProvider} from "@/components/ui/notice"
-import {ask,notify} from "@/lib/ask"
+import {ask,chooseAction,notify} from "@/lib/ask"
 import {DispatchGrid} from "./review-fixture"
 
 const mode=location.hash.slice(1)
@@ -63,6 +63,9 @@ const questions={
 function Ask({answered}) {
   useEffect(()=>{
     if(mode==="notify") notify("주문 선택이 달라졌습니다","다시 선택하세요.")
+    else if(questions[mode].secondary) void chooseAction(questions[mode]).then(choice=>answered({
+      primary:"템플릿을 저장하고 상품을 수정대기로 바꿉니다.",secondary:"템플릿만 저장합니다.",cancel:"저장하지 않고 수정으로 돌아갑니다."
+    }[choice]))
     else void ask(questions[mode]).then(yes=>answered(yes?"실행합니다.":"취소했습니다."))
   },[])
   return null

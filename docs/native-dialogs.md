@@ -23,7 +23,7 @@
 | 출고지시 | OrderShipmentOrderUnstoringCtrl | 묶음 처리 여부 | `shipmentModel.deliveryInstruction` | 적용 |
 | 마스터상품 저장 | EditMasterProdCtrl | 저장 범위, 함께 저장할 항목과 쇼핑몰 | 창은 고른 값만 돌려주고 저장은 상품 수정 창이 `onlineProductModel.edit`로 한다 | 적용 |
 | 템플릿 설정 | SetTemplateCtrl | 쇼핑몰(계정)별 템플릿 | `templateModel.set`(바뀌는 상품만). 저장 뒤 다시 조회해 확인한다 | 적용 |
-| 쇼핑몰 템플릿 수정 | setFormTemplateCtrl | 양식은 플토의 다른 주소(iframe) | 창과 양식은 그대로 두고 저장할 때의 확인 창 둘만 바꾼다(`bridge/template-save.ts`). 쓰는 상품 수는 `templateModel.list`의 `apply_prod_ol_cnt`. 양식의 값은 저장할 때만 받을 수 있어 비교에 쓸 수 없다(2026-12-30 확인) | 일부 |
+| 쇼핑몰 템플릿 수정 | setFormTemplateCtrl | 양식은 플토의 다른 주소(iframe) | 창과 양식은 그대로 두고 저장할 때의 확인 창 둘만 바꾼다(`bridge/template-save.ts`). 저장 방식 두 가지와 취소를 구별한다. Esc는 어느 저장도 실행하지 않는다. 쓰는 상품 수는 `templateModel.list`의 `apply_prod_ol_cnt`. 양식의 값은 저장할 때만 받을 수 있어 비교에 쓸 수 없다(2026-12-30 확인) | 일부 |
 | 상품 분류 추가·이름·순서·삭제 | OnlineCategoryCtrl(관리) | 이름, 순서 | `onlineProductModel.olCateAdd`, `olCateNameEdit`, `olCateSort`, `olCateDelete`. 보내기 전과 뒤에 `olCateList`로 다시 읽는다. 상품을 분류에 넣는 창(설정)은 플토 창을 그대로 쓴다 | 적용 |
 | 주문복사 | OrderShipmentOrderCopy | 판매처 코드 유지, 묶음 여부 | `shipmentModel.copy` | 남음 |
 | 주문삭제 | OrderShipmentOrderDelete | 재고 복구 여부 | `shipmentModel.delete` | 남음 |
