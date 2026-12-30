@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { classify, readSettings, splitValues, type Template } from "./dispatch"
+import { dispatchScope, rememberDispatch, validDispatchPicks, classify, readSettings, splitValues, type Template } from "./dispatch"
 
 const row = { id:"1", product:"[행사] 로지텍 MX", corp:"KH", bundle:"1", order:"", recipient:"", invoice:"", quantity:"1", status:"신규주문" }
 const cj: Template = { id:"cj", name:"CJ", corps:["kh"], phrases:splitValues("펄사, 로지텍\n드리미, 펄사"), mode:"include", bundle:false }
@@ -66,4 +66,26 @@ test("그룹을 쓰던 설정은 마지막으로 보던 그룹의 탭을 이어�
   assert.deepEqual(readSettings(JSON.stringify({templates:[],tab:""}),old),{templates:[],tab:""})
   assert.deepEqual(readSettings("깨진 값",null),{templates:[],tab:""})
   assert.deepEqual(readSettings(null,JSON.stringify({groups:[],group:"",tab:""})),{templates:[],tab:""})
+})
+
+test("출고 탭과 상태를 오갈 때 조건 밖의 주문은 기억하되 처리에는 넣지 않는다", () => {
+  const rows = [{ id: "1" }, { id: "2" }, { id: "3" }]
+  let picks = rememberDispatch(new Map(), "A", rows, ["1", "2", "4"])
+  assert.deepEqual(dispatchScope(picks, "A", rows.slice(1)), { selected: ["2"], excluded: 1 })
+  assert.deepEqual(dispatchScope(picks, "B", rows), { selected: [], excluded: 0 })
+  picks = rememberDispatch(picks, "B", rows, ["2"])
+  picks = rememberDispatch(picks, "A", rows.slice(1), ["3"])
+  assert.deepEqual(dispatchScope(picks, "A", rows), { selected: ["1", "3"], excluded: 0 })
+  assert.deepEqual(dispatchScope(picks, "B", rows), { selected: ["2"], excluded: 0 })
+  picks = rememberDispatch(picks, "A", rows, [])
+  assert.equal(picks.has("A"), false)
+})
+
+test("사라지거나 묶음·상태가 바뀐 주문은 겹치는 탭에서도 다시 선택해야 한다", () => {
+  const before = ["1", "2", "3", "4"].map(id => ({ ...row, id, entity: { ord_status: "신규주문" } }))
+  const picks = new Map([["A", new Set(["1", "2", "3", "4"])], ["B", new Set(["2", "3"])]])
+  const after = [before[0], { ...before[1], bundle: "다름" }, { ...before[2], entity: { ord_status: "출고대기" } }]
+  const kept = validDispatchPicks(picks, before, after)
+  assert.deepEqual([...kept.get("A")!], ["1"])
+  assert.equal(kept.has("B"), false)
 })

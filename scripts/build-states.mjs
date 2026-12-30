@@ -49,6 +49,8 @@ export async function buildStates({root,css,globalCss}) {
     ["탭","탭이 많음","many"],
     ["상태","주문 상태 선택","status"],
     ["상태","주문 선택 · 가능한 작업","work"],
+    ["상태","다른 상태에서 고른 주문 제외","excluded"],
+    ["상태","다른 탭에서 돌아온 뒤 선택 복원","returned"],
     ["상태","불러오는 중","loading"],
     ["상태","주문 없음","zero"],
     ["편집","탭 추가","add"],

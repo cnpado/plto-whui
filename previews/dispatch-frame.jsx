@@ -70,4 +70,16 @@ if(follow) {
     if(!follow.length) clearInterval(timer)
   },400)
 }
-if(mode==="work") setTimeout(()=>shadow.querySelector("tbody [role=checkbox]")?.click(),500)
+if(["work","excluded","returned"].includes(mode)) {
+  const pick=()=>{
+    const box=shadow.querySelector("tbody [role=checkbox]")
+    if(!box) return requestAnimationFrame(pick)
+    box.click()
+    if(mode==="excluded") requestAnimationFrame(()=>button("출고대기")?.click())
+    if(mode==="returned") requestAnimationFrame(()=>{
+      button("CJ KH")?.click()
+      requestAnimationFrame(()=>shadow.querySelector('[aria-label="출고 탭"] button')?.click())
+    })
+  }
+  requestAnimationFrame(pick)
+}

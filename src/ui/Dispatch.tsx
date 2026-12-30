@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { DispatchTabs, type DispatchTab } from "./DispatchTabs"
-import { classify, readSettings, type Settings, type Template } from "@/lib/dispatch"
+import { classify, dispatchScope, readSettings, rememberDispatch, validDispatchPicks, type DispatchPicks, type Settings, type Template } from "@/lib/dispatch"
 import { DispatchGrid, dispatchOrders } from "@/bridge/dispatch"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { orderStatusChip } from "@/bridge/order-status"
@@ -28,12 +28,7 @@ export function Dispatch({ account, source, search, children }: {
   const [warning, warn] = useState("")
   const [all, setRows] = useState<Awaited<ReturnType<typeof dispatchOrders>>>([])
   const [status, setStatus] = useState("")
-  const [selection, setSelection] = useState<string[]>([])
-  const update = useCallback((fresh:typeof all, selected:string[]) => {
-    const byId = new Map(fresh.map(r=>[r.id,r]))
-    setSelection(selected)
-    setRows(prev=>prev.map(r=>byId.get(r.id) ?? r).filter(isDispatchOrder))
-  },[])
+  const [picks, setPicks] = useState<DispatchPicks>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [round, setRound] = useState(0)
@@ -41,9 +36,10 @@ export function Dispatch({ account, source, search, children }: {
   const busy = useMemo(() => source.snapshot().loading, [source,version])
   const result = source.resultData
   const query = source.orderQuery
-  function save(templates: Template[], tab: string) {
-    setSelection([])
-    const settings = { templates, tab }
+  function save(next: Template[], tab: string) {
+    // 탭의 분류 조건이 달라졌을 때는 이전 분류로 고른 주문을 넘기지 않는다.
+    if (next !== templates) setPicks(new Map())
+    const settings = { templates: next, tab }
     try { localStorage.setItem(account + ":dispatch:2", JSON.stringify(settings)); warn("") }
     catch { warn("설정을 저장하지 못했습니다. 이 화면에서만 유지됩니다.") }
     setSettings(settings)
@@ -51,7 +47,7 @@ export function Dispatch({ account, source, search, children }: {
   }
   useEffect(() => {
     const ctrl = new AbortController()
-    setSelection([])
+    setPicks(new Map())
     setLoading(true)
     setRows([])
     setError("")
@@ -80,20 +76,35 @@ export function Dispatch({ account, source, search, children }: {
     if (overlap || tab === "overlap") tabs.push({ id:"overlap", name:"중복", count:overlap, alert:true })
     if (mixed || tab === "mixed") tabs.push({ id:"mixed", name:"묶음 확인", count:mixed, alert:true })
   }
+  const subset = useMemo(() => items.filter(i => !tab || (tab === "other" ? !i.matches.length : tab === "overlap" ? i.matches.length > 1
+    : tab === "mixed" ? i.mixed : i.matches.some(m => m.id === tab))), [items, tab])
+  const scope = useMemo(() => subset.map(i => i.row), [subset])
+  const {selected, excluded} = useMemo(() => dispatchScope(picks, tab, scope), [picks, tab, scope])
+  const publish = useCallback((fresh: typeof all, ids: string[]) => {
+    setPicks(prev => validDispatchPicks(rememberDispatch(prev,tab,scope,ids), all, fresh))
+    setRows(fresh)
+  }, [all, tab, scope])
+  const update = useCallback((fresh: typeof all, ids: string[]) => {
+    const byId = new Map(fresh.map(r=>[r.id,r]))
+    publish(all.map(r=>byId.get(r.id) ?? r).filter(isDispatchOrder), ids)
+  }, [all, publish])
   const grid = useMemo(() => {
-    const subset = items.filter(i => !tab || (tab === "other" ? !i.matches.length : tab === "overlap" ? i.matches.length > 1
-      : tab === "mixed" ? i.mixed : i.matches.some(m => m.id === tab)))
     return new DispatchGrid(source, subset.map(({row,matches,mixed}) => ({
       dispatch_mixed:mixed, dispatch_overlap:matches.length > 1,
       ...row.entity, dispatch_templates: matches.map(m => m.name).join(" · ") || (templates.length ? "미분류" : "—"),
-    })), loading || busy,selection,{account,publish:(fresh,ids)=>{setRows(fresh);setSelection(ids)}},
+    })), loading || busy,selected,{account,publish},
       error ? {message:error,reload:query ? ()=>setRound(n=>n+1) : undefined} : undefined)
-  }, [items, tab, source, loading, busy, templates,selection,account,error,query])
+  }, [subset, source, loading, busy, templates, selected, account, publish, error, query])
   useEffect(() => {
     grid.attach()
     return () => grid.detach()
   }, [grid])
-  const open = (tab: string) => save(templates,tab)
+  // 체크는 표 안에서 바로 바뀐다. 이동 직전 한 번만 읽고, 우클릭 때문에 잠시 선택한 행은 기억하지 않는다.
+  const remember = () => {
+    const ids = grid.contextOnly() ? [] : grid.selectedIds()
+    setPicks(prev => rememberDispatch(prev, tab, scope, ids))
+  }
+  const open = (next: string) => { remember(); save(templates,next) }
   const current = templates.find(t => t.id === tab)
   const pending = loading || !!error
   return <>
@@ -102,12 +113,15 @@ export function Dispatch({ account, source, search, children }: {
         label:value || "전체", active:status === value,
         ...orderStatusChip(value),
         count:pending ? "–" : String(all.filter(r=>!value || r.entity.ord_status === value).length),
-        select:()=>{setSelection([]);setStatus(value)},
-      }))} onReset={()=>{setSelection([]);setStatus("")}}/>
+        select:()=>{remember();setStatus(value)},
+      }))} onReset={()=>{setPicks(new Map());setStatus("")}}/>
     <DispatchToolbarActions.Provider value={<DispatchFlow account={account} grid={grid} update={update}/>}>
       {children(grid, <div className="shrink-0">
         <DispatchTabs tabs={tabs} value={tab} pending={pending} select={open} add={()=>setEdit({})}
           edit={current && (()=>setEdit({template:current}))} remove={current && (()=>setEdit({template:current,removing:true}))}/>
+        {excluded > 0 && !pending && <p role="status" className="mt-2 text-label text-muted-foreground">
+          이 탭에서 고른 주문 중 현재 조건에 맞지 않는 {formatCount(excluded)}건은 처리에서 제외됩니다.
+        </p>}
         {warning && <Alert variant="warning" className="mt-2"><AlertDescription>{warning}</AlertDescription></Alert>}
         {!!(overlap || mixed) && <div className="mt-2 flex flex-wrap items-center gap-2">
           <Alert variant="warning" className="w-auto min-w-60 flex-1 py-2"><AlertDescription>

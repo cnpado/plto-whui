@@ -108,3 +108,42 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
   const items = rows.map((row,i) => ({ row, matches:placed[i], joined:joined[i], mixed:mixed.has(row.bundle) }))
   return { items, counts }
 }
+
+/** 같은 조회 안에서만 보관한다. 한 주문이 여러 탭에 걸쳐도 탭마다 별개로 선택한다. */
+export type DispatchPicks = ReadonlyMap<string, ReadonlySet<string>>
+
+/** 스크롤·페이지와 상관없이 현재 탭과 상태 조건에 들어오는 행만 작업 표에 넘긴다. */
+export function dispatchScope(picks: DispatchPicks, tab: string, rows: readonly { id: string }[]) {
+  const saved = picks.get(tab)
+  const selected = rows.filter(r => saved?.has(r.id)).map(r => r.id)
+  return { selected, excluded: (saved?.size ?? 0) - selected.length }
+}
+
+/** 방금까지 보던 조건의 체크만 교체한다. 다른 상태에서 한 선택은 그대로 둔다. */
+export function rememberDispatch(picks: DispatchPicks, tab: string, rows: readonly { id: string }[], checked: readonly string[]): DispatchPicks {
+  const next = new Map(picks)
+  const selected = new Set(picks.get(tab))
+  const found = new Set(checked)
+  for (const row of rows) {
+    if (found.has(row.id)) selected.add(row.id)
+    else selected.delete(row.id)
+  }
+  if (selected.size) next.set(tab, selected)
+  else next.delete(tab)
+  return next
+}
+
+/** 처리 결과·저장 결과에서 사라졌거나 묶음 또는 상태가 바뀐 주문은 모든 탭의 기억에서 제외한다. */
+export function validDispatchPicks(picks: DispatchPicks, before: DispatchRow[], after: DispatchRow[]): DispatchPicks {
+  const old = new Map(before.map(r => [r.id, r]))
+  const valid = new Set(after.filter(r => {
+    const prev = old.get(r.id)
+    return prev && prev.bundle === r.bundle && prev.entity?.ord_status === r.entity?.ord_status
+  }).map(r => r.id))
+  const next = new Map<string, Set<string>>()
+  for (const [tab, ids] of picks) {
+    const kept = new Set([...ids].filter(id => valid.has(id)))
+    if (kept.size) next.set(tab, kept)
+  }
+  return next
+}
