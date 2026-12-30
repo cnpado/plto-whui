@@ -520,7 +520,7 @@ export async function buildStates({root,css,globalCss}) {
 /** 조사하고 개선한 화면과 모든 미리보기를 한곳에서 여는 previews/index.html */
 function buildIndex(root) {
   for(const [,file,id] of survey.flatMap(s=>s.views)) if(!built.find(g=>g.file===file)?.ids.includes(id)) throw Error("없는 미리보기 상태: "+file+" "+id)
-  for(const s of survey) if(s.status.includes("개선")&&!/^\d\d-\d\d \d\d:\d\d$/.test(s.at)) throw Error("개선한 시각(at)이 없는 화면: "+s.title)
+  for(const s of survey) if(s.status.includes("개선")&&(!/^\d\d-\d\d \d\d:\d\d$/.test(s.at)||(s.views.length&&!s.check?.trim()))) throw Error("개선한 시각(at)과 확인할 점(check)을 적으세요. "+s.title)
   const data=JSON.stringify({survey,galleries:built.map(({ids,...g})=>g)}).replaceAll("<","\\u003c")
   const file=join(root,"previews","index.html")
   writeFileSync(file,readFileSync(join(root,"previews","index.template.html"),"utf8").replace("/*INDEX_DATA*/",()=>data))

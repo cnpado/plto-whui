@@ -1,7 +1,10 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "overlayscrollbars/overlayscrollbars.css" layer(base);
 
+/* 작업 중인 다른 사본과 생성된 HTML을 훑지 않는다. 미리보기와 확장은 같은 소스에서 생성한다. */
 @source "../";
+@source "../../previews/*.{js,jsx,mjs,ts,tsx}";
+@source "../../docs/products-mock.jsx";
 
 /* 표의 고정 열과 헤더 위, 팝업 아래에 표시한다. */
 .os-theme-app {
