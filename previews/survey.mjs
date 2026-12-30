@@ -260,4 +260,8 @@ export const survey=[
     found:["목록을 접고 다시 열면 검색어와 선택한 범위가 사라졌습니다.","쇼핑몰 템플릿과 카테고리 후보는 같은 검색 동작을 서로 다른 코드로 처리했습니다."],
     changed:["좌측 목록을 펼치면 접기 전의 검색어와 범위로 이어집니다. 후보 찾기는 공용 검색 목록에서 지우고 바로 다시 찾습니다. 이미 정한 값은 유지합니다."],
     views:[["접힌 목록","category-template.html","list-folded"],["펼친 뒤","category-template.html","list-return"],["240개 후보","category-template.html","candidate-search"],["맞는 템플릿 없음","shop-template.html","picker-none"],["가져올 상품","shop-template.html","reference"]]},
+  {title:"카테고리를 확인할 쇼핑몰만 보기",when:"카테고리를 검색한 뒤 확인이 필요하거나 분류가 비어 있는 쇼핑몰을 처리할 때",status:"개선",at:"12-31 08:54",check:"‘확인 필요’와 ‘카테고리 없음’을 차례로 눌러 하단 수량과 해당 계정이 맞는지 보세요. ‘전체’로 돌아왔을 때 같은 계정이 펼쳐지고 선택값과 전체 저장 수량은 바뀌지 않아야 합니다.",
+    found:["남은 수량은 하단에 표시되지만 해당 쇼핑몰을 찾으려면 전체 목록을 훑어야 했습니다.","관리 시안은 ‘카테고리 없음’만 따로 거르고 줄 번호를 다시 계산했습니다."],
+    changed:["설정 창과 관리 시안이 같은 목록과 상태 칩을 씁니다. ‘확인 필요’와 ‘카테고리 없음’에서 처리할 계정만 볼 수 있습니다.","목록을 걸러도 원래 계정에 연결합니다. 확인할 곳이 없어지면 전체로 돌아갈 수 있고 새로 검색하면 전체 결과를 보여 줍니다."],
+    views:[["확인 필요","category-template.html","filter-check"],["마지막 확인 뒤","category-template.html","checked"],["카테고리 없음","category-template.html","filter-none"],["관리 화면 시안","category-template.html","screen-missing"]]},
 ]

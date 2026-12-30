@@ -4,14 +4,14 @@
  * 펼친 쇼핑몰의 상세 양식은 플토 것이라 <slot name="detail">로 그 줄 아래에 보인다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search } from "@/components/icons"
+import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus } from "@/components/icons"
 
 import type { CategoryDialogSource, CategoryDialogView, CategoryShop, CategoryTemplate, ShopStatus, TemplateTab } from "@/bridge/category-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { FieldTrigger } from "@/components/ui/field-trigger"
-import { Input, SearchInput } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { moveSearchRow, SearchPopover } from "@/components/ui/search-popover"
 import { FilterChip } from "@/components/ui/filter-chip"
@@ -80,8 +80,7 @@ function nextStep({ selected, ready, shops, saveCount, products, busy, opening }
   if (busy === "template" || opening !== null) return "쇼핑몰 카테고리를 불러오는 중…"
   if (busy === "search") return "카테고리를 찾는 중입니다."
   if (selected === null) return "카테고리 템플릿을 선택하세요."
-  const empty = shops.filter((s) => s.status === "none").length
-  const check = shops.filter((s) => s.status === "check").length
+  const { none: empty, check } = shopCounts(shops)
   if (!ready || empty || check) {
     const left = [empty && `카테고리가 없는 쇼핑몰 ${empty}곳`, check && `확인이 필요한 쇼핑몰 ${check}곳`].filter(Boolean).join(", ")
     return left ? `${left}이 남았습니다.` : "쇼핑몰별 카테고리를 확인하세요."
@@ -191,10 +190,7 @@ function TemplateRow({ template, selected, disabled, onSelect }: { template: Cat
 }
 
 function Shops({ view, source, expand }: { view: CategoryDialogView; source: CategoryDialogSource; expand: ReactNode }) {
-  const [word, setWord] = useState("")
   const { selected, shops, busy } = view
-  // 템플릿을 바꾸면 검색도 처음으로 돌아간다.
-  useEffect(() => setWord(""), [selected])
   const working = !!busy || view.opening !== null
   const template = useMemo(() => Object.values(view.templates).flat().find((t) => t.id === selected), [view.templates, selected])
   const { group, title } = splitName(selected === "new" ? "새 템플릿" : template?.name ?? "이름을 확인하지 못한 템플릿")
@@ -202,7 +198,7 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
   return (
     <section aria-label="쇼핑몰별 카테고리" className="flex min-w-0 flex-1 flex-col">
       {/* 플토가 그리는 상세는 펼친 줄이 없을 때도 자리가 있어야 열림 여부를 잴 수 있다. */}
-      {(selected === null || view.open === null) && <div hidden><slot name="detail" /></div>}
+      {selected === null && <div hidden><slot name="detail" /></div>}
       {selected === null ? (
         <EmptyMessage className="m-auto">왼쪽에서 템플릿을 고르면 쇼핑몰별 카테고리가 보입니다.</EmptyMessage>
       ) : (
@@ -218,17 +214,8 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
                 템플릿 저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}
               </Button>
             </div>
-            <form className="flex max-w-xl gap-2" onSubmit={(e) => {
-              e.preventDefault()
-              if (word.trim() && !working) source.search(word.trim())
-            }}>
-              <Input value={word} onChange={(e) => setWord(e.target.value)} placeholder="쇼핑몰 카테고리 검색 (예: 생활용품)" aria-label="쇼핑몰 카테고리 검색" autoComplete="off" spellCheck={false} />
-              <Button type="submit" variant="outline" disabled={!word.trim() || working}>
-                {busy === "search" ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Search />} 검색
-              </Button>
-            </form>
           </div>
-          <ShopList view={view} source={source} working={working} />
+          <ShopList key={selected} view={view} source={source} working={working} />
         </>
       )}
     </section>
@@ -237,9 +224,27 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
 
 const COLUMNS = "grid grid-cols-[24px_120px_160px_minmax(0,1fr)_72px] items-center gap-x-2 px-3"
 
-export function ShopList({ view, source, working, onPin }: { view: CategoryDialogView; source: CategoryDialogSource; working: boolean; onPin?: (shop: number) => void }) {
+const FILTERS = [["all", "전체"], ["check", "확인 필요"], ["none", "카테고리 없음"]] as const
+type ShopFilter = typeof FILTERS[number][0]
+const shopCounts = (shops: CategoryShop[]) => ({
+  all: shops.length,
+  check: shops.filter(s => s.status === "check").length,
+  none: shops.filter(s => s.status === "none").length,
+})
+
+export function ShopList({ view, source, working, onPin }: {
+  view: CategoryDialogView
+  source: Pick<CategoryDialogSource, "toggle" | "choose" | "search">
+  working: boolean
+  onPin?: (shop: number) => void
+}) {
   const { shops, open, opening, busy } = view
+  const [word, setWord] = useState(view.searched)
+  const [filter, setFilter] = useState<ShopFilter>("all")
+  const counts = shopCounts(shops)
+  const visible = (shop: CategoryShop) => filter === "all" || shop.status === filter
   const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [filter, view.searched])
   // 아래쪽 줄을 펼치면 상세가 보이도록 그 줄을 위로 올린다. 상세는 늦게 그려지므로 커지는 동안 따라가고, 사용자가 움직이면 멈춘다.
   useEffect(() => {
     const box = scroller.current
@@ -258,10 +263,33 @@ export function ShopList({ view, source, working, onPin }: { view: CategoryDialo
       window.clearTimeout(timer)
       moves.forEach((name) => box.removeEventListener(name, stop))
     }
-  }, [open])
-  if (!shops.length) return <EmptyMessage className="m-auto">연결된 쇼핑몰 상품이 없어 마스터상품의 카테고리만 바뀝니다.</EmptyMessage>
+  }, [open, filter])
+  if (!shops.length) return <>
+    <div hidden><slot name="detail" /></div>
+    <EmptyMessage className="m-auto">연결된 쇼핑몰 상품이 없어 마스터상품의 카테고리만 바뀝니다.</EmptyMessage>
+  </>
   return (
     <>
+      {(open === null || !shops[open] || !visible(shops[open])) && <div hidden><slot name="detail" /></div>}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 pb-3">
+        <form className="flex min-w-80 max-w-xl flex-1 gap-2" onSubmit={e => {
+          e.preventDefault()
+          if (!word.trim() || working) return
+          setFilter("all")
+          source.search(word.trim())
+        }}>
+          <SearchInput containerClassName="flex-1" value={word} onValueChange={setWord}
+            placeholder="쇼핑몰 카테고리 검색 (예: 생활용품)" aria-label="쇼핑몰 카테고리 검색" autoComplete="off" spellCheck={false} />
+          <Button type="submit" variant="outline" disabled={!word.trim() || working} loading={busy === "search"}>검색</Button>
+        </form>
+        <div role="group" aria-label="쇼핑몰 상태" className="ml-auto flex gap-1">
+          {FILTERS.map(([key, label]) => <FilterChip key={key} pressed={filter === key}
+            disabled={working || !counts[key] && filter !== key}
+            onPressedChange={on => setFilter(on ? key : "all")}>
+            {label} <span className="font-normal tabular-nums">{counts[key]}</span>
+          </FilterChip>)}
+        </div>
+      </div>
       <div aria-hidden className="shrink-0 px-5">
         <div className={cn(COLUMNS, "h-8 rounded-md bg-muted text-label font-medium text-muted-foreground")}>
           <span /><span>쇼핑몰</span><span>아이디</span><span>카테고리</span><span />
@@ -270,7 +298,8 @@ export function ShopList({ view, source, working, onPin }: { view: CategoryDialo
       <div ref={scroller} aria-busy={busy === "template" || busy === "search"}
         className={cn("min-h-0 flex-1 overflow-y-auto px-5 pb-4 [overflow-anchor:none]", (busy === "template" || busy === "search") && "opacity-50")}>
         <ul aria-label="쇼핑몰별 카테고리">
-          {shops.map((shop, i) => (
+          {/* 원래 줄 번호로 쇼핑몰과 상세 양식을 연결한다. */}
+          {shops.map((shop, i) => visible(shop) && (
             <li key={shop.key} data-shop={i} className="border-b border-table-line">
               <ShopRow shop={shop} searched={view.searched} open={open === i} loading={opening === i} disabled={working}
                 onToggle={() => source.toggle(i)} onChoose={(c) => source.choose(i, c)} onPin={onPin && (() => onPin(i))} />
@@ -278,6 +307,12 @@ export function ShopList({ view, source, working, onPin }: { view: CategoryDialo
             </li>
           ))}
         </ul>
+        {!counts[filter] && <div className="py-10 text-center">
+          <EmptyMessage>
+            {filter === "none" ? "모든 쇼핑몰에 카테고리가 있습니다." : "확인할 쇼핑몰이 없습니다."}
+          </EmptyMessage>
+          <Button variant="link" size="sm" onClick={() => setFilter("all")}>전체 보기</Button>
+        </div>}
       </div>
     </>
   )

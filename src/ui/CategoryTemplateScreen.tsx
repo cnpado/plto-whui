@@ -4,7 +4,7 @@
  * 화면에만 있는 일(분류 묶음·즐겨찾기·이름과 분류 수정·고정·일괄 적용·내역·삭제)을 더한다.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
-import { ChevronRight, Ellipsis, EyeOff, Folder, FolderOpen, Loader2, Plus, Search, Star, Trash2 } from "@/components/icons"
+import { ChevronRight, Ellipsis, EyeOff, Folder, FolderOpen, Plus, Star, Trash2 } from "@/components/icons"
 
 import type { CategoryDialogSource, CategoryDialogView, CategoryTemplate } from "@/bridge/category-dialog"
 import { Button } from "@/components/ui/button"
@@ -151,14 +151,8 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
   const { selected, shops, busy } = view
   const template = view.list.find((t) => t.id === selected)
   const [name, setName] = useState(template?.name ?? "")
-  const [word, setWord] = useState("")
-  const [emptyOnly, setEmptyOnly] = useState(false)
-  useEffect(() => { setName(template?.name ?? ""); setWord(""); setEmptyOnly(false) }, [selected, template?.name])
+  useEffect(() => { setName(template?.name ?? "") }, [selected, template?.name])
   const working = !!busy || view.opening !== null
-  const empty = shops.filter((s) => s.status === "none").length
-  // 줄 번호는 전체 목록 기준이라, 걸러도 누른 쇼핑몰이 바뀌지 않게 되돌려 넘긴다.
-  const at = shops.map((_, i) => i).filter((i) => !emptyOnly || shops[i].status === "none")
-  const listSource = { ...source, toggle: (i: number) => source.toggle(at[i]), choose: (i: number, c: number | null) => source.choose(at[i], c), apply: () => {}, close: () => {} } as CategoryDialogSource
 
   if (selected === null) return (
     <section aria-label="템플릿 상세" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4">
@@ -178,8 +172,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} onBlur={() => source.rename(name)} placeholder="카테고리 이름" aria-label="카테고리 이름" className="w-64 font-semibold" />
           <span className="mr-auto text-caption text-muted-foreground tabular-nums">{name.length} / 100</span>
           {selected !== "new" && <Button variant="outline" onClick={source.applyProducts}>개별 상품에 일괄 적용</Button>}
-          <Button disabled={!view.saveCount || working} onClick={source.save}>
-            {busy === "save" && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
+          <Button disabled={!view.saveCount || working} onClick={source.save} loading={busy === "save"}>
             저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}
           </Button>
           {selected !== "new" && (
@@ -195,23 +188,8 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
         <p className="text-label text-muted-foreground tabular-nums">
           {selected === "new" ? "저장하면 카테고리 코드가 만들어집니다." : `카테고리 코드 ${selected} · 표준 카테고리 코드 ${view.standardCode || "-"}`}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <form className="flex w-96 gap-2" onSubmit={(e) => { e.preventDefault(); if (word.trim() && !working) source.search(word.trim()) }}>
-            <Input value={word} onChange={(e) => setWord(e.target.value)} placeholder="쇼핑몰 카테고리 검색 (예: 생활용품)" aria-label="쇼핑몰 카테고리 검색" autoComplete="off" spellCheck={false} />
-            <Button type="submit" variant="outline" disabled={!word.trim() || working}>
-              {busy === "search" ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : <Search />} 검색
-            </Button>
-          </form>
-          <div className="ml-auto flex gap-1">
-            <FilterChip pressed={!emptyOnly} onPressedChange={() => setEmptyOnly(false)}>전체 <span className="font-normal tabular-nums">{shops.length}</span></FilterChip>
-            <FilterChip pressed={emptyOnly} disabled={!empty && !emptyOnly} onPressedChange={setEmptyOnly}>카테고리 없음 <span className="font-normal tabular-nums">{empty}</span></FilterChip>
-          </div>
-        </div>
       </div>
-      {emptyOnly && !at.length ? <EmptyMessage className="m-auto">모든 쇼핑몰에 카테고리가 있습니다.</EmptyMessage> : (
-        <ShopList view={{ ...view, shops: at.map((i) => shops[i]), open: view.open === null ? null : at.indexOf(view.open), opening: view.opening === null ? null : at.indexOf(view.opening) }}
-          source={listSource} working={working} onPin={(i) => source.pin(at[i])} />
-      )}
+      <ShopList key={selected} view={view} source={source} working={working} onPin={source.pin} />
     </section>
   )
 }
