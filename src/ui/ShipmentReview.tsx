@@ -180,7 +180,7 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
       <ToggleGroup type="single" variant="line" aria-label="연결 상태" className="-ml-3 w-auto min-w-0 shrink"
         value={view} onValueChange={v=>{if(v)switchView(v as typeof view)}}>
         {tabs.map(([key,title,n])=><ToggleGroupItem key={key} value={key}>
-          {title}<span className={cn("font-medium tabular-nums",key==="review" && n ? "text-warning-fg" : "text-subtle-foreground")}>{n}</span>
+          {title}<span className={cn("font-medium tabular-nums",key==="review" && n ? "text-warning-fg" : n ? "text-muted-foreground" : "text-subtle-foreground")}>{n}</span>
         </ToggleGroupItem>)}
       </ToggleGroup>
       {rows.length + pending.length > 5 && <div className="relative ml-auto w-64 max-w-full">

@@ -31,7 +31,7 @@ const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD
 const C = { panel: "#f7f7f8",
   background: "#fff",
   fg: "#18181b",
-  muted: "#71717a",
+  muted: "#696972",
   subtle: "#a1a1aa",
   /** app.css --neutral-fg */
   text: "#52525b",
@@ -63,8 +63,10 @@ const C = { panel: "#f7f7f8",
 }
 export { C as nativeColors }
 
-/** 모서리: 창·상자, 입력칸·버튼, 태그 (app.css --radius-lg·md·sm) */
+/** 모서리: 창·상자, 입력칸·버튼, 태그 (rounded-lg·rounded-md·rounded) */
 const R = { surface: "12px", control: "8px", tag: "4px" }
+/** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
+const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.text}`
 
 /** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
 function icon(shapes: IconShapes, color = "black"): string {
@@ -127,14 +129,14 @@ ${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size
 ${button(":is(.btn-danger,.a-btn-red,.btn-delete)")} { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
 ${primary()} { ${PRIMARY} }
 ${primary(":hover")} { background: ${C.primaryHover} !important; border-color: transparent !important; }
-${button(":focus-visible")} { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${button(":focus-visible")} { box-shadow: ${FOCUS} !important; }
 ${button(":is(:disabled,.disabled,[aria-disabled=true])")} { opacity: .5 !important; cursor: not-allowed; }
 ${field()} { ${FIELD} }
 ${field(":hover")} { background-color: ${C.fieldHover} !important; }
 ${field(":is(:focus,:focus-visible)")} { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
 ${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true])")} { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
 ${field(":disabled")} { opacity: .5 !important; }
-${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.subtle} !important; opacity: 1 !important; }
+${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.muted} !important; opacity: 1 !important; }
 /* 필수 항목: 앞의 별표 대신 이름 뒤에 빨간 점을 둔다. 표시 여부(ng-show)는 원본 별표를 따른다. */
 ${scope} th > .ast, ${scope} :is(th,th div) > .fa-asterisk { display: none !important; }
 ${scope} :is(${required})::after {
@@ -232,7 +234,7 @@ ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
 ${s} button.confirm:hover, ${s} .divbutton:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${s} button.cancel:hover { background: ${C.fieldHover} !important; }
-${s} button.confirm:focus, ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} button.confirm:focus, ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: ${FOCUS} !important; }
 `
 }
 
@@ -265,7 +267,7 @@ ${p} .swal2-confirm { ${PRIMARY} }
 ${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
 ${p} .swal2-confirm:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.fieldHover} !important; }
-${p} .swal2-confirm:focus, ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${p} .swal2-confirm:focus, ${p} .swal2-actions button:focus-visible { box-shadow: ${FOCUS} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
 }
@@ -372,7 +374,7 @@ ${c} .modal-footer .btn-default { ${OUTLINE} }
 ${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${c} .modal-footer .btn-info:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${c} .modal-footer .btn-default:hover { background: ${C.fieldHover} !important; }
 ${c} .modal-footer .btn:disabled, ${c} .modal-footer .btn.disabled { opacity: 0.5 !important; }
-${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${c} .modal-footer .btn:focus-visible { box-shadow: ${FOCUS} !important; }
 `
 }
 

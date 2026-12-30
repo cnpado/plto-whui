@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
-import { RadioItem } from "@/components/ui/radio-item"
+import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { SimpleSelect } from "@/components/ui/select"
 import { daysLabel } from "@/lib/claims"
 import { isRepeat, LATER_REASONS, mine, returned, statusChoices, statusEffect, unowned, type Recheck } from "@/lib/recheck"
@@ -176,12 +176,12 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
             </Step>
             <Step number={2} title="쇼핑몰에서 본 상태를 고르세요">
               {seen
-                ? <div role="radiogroup" aria-label="쇼핑몰에서 본 상태" className="-mx-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                ? <RadioGroup aria-label="쇼핑몰에서 본 상태" className="-mx-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {statusChoices(item).map(([group, list]) => <div key={group} role="group" aria-label={group}>
                     <p className="px-2 py-1 text-label text-muted-foreground">{group}</p>
                     {list.map(s => <RadioItem key={s} checked={status === s} onSelect={() => { setStatus(s); setError("") }}>{s}</RadioItem>)}
                   </div>)}
-                </div>
+                </RadioGroup>
                 : <p className="text-muted-foreground">쇼핑몰을 확인하면 고를 수 있습니다.</p>}
               {seen && <p className="text-label text-muted-foreground">부분취소처럼 맞는 상태가 없으면 「나중에」를 눌러 사유를 남기세요.</p>}
             </Step>
@@ -200,9 +200,9 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
 
           {view === "later" && <div className="flex flex-col gap-2">
             <p id="recheck-later" className="text-body font-semibold">지금 처리할 수 없는 이유</p>
-            <div role="radiogroup" aria-labelledby="recheck-later" className="-mx-2">
+            <RadioGroup aria-labelledby="recheck-later" className="-mx-2">
               {LATER_REASONS.map(r => <RadioItem key={r} checked={reason === r} onSelect={() => setReason(r)}>{r}</RadioItem>)}
-            </div>
+            </RadioGroup>
             <p className="text-label text-muted-foreground">클레임 목록에 사유와 함께 남고, 내일 다시 알립니다.</p>
           </div>}
 

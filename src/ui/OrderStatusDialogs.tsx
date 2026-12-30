@@ -9,7 +9,7 @@ import type { InstructChoice, InstructRequest } from "@/bridge/modal-takeover"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/input"
-import { RadioItem } from "@/components/ui/radio-item"
+import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
 
@@ -130,10 +130,10 @@ export function InstructDialog({ request, run, close }: {
       {request.canBundle && (
         <div className="flex flex-col gap-2">
           <p id="instruct-bundle">출고관리에 묶음 기준이 같은 출고대기·출고보류 주문이 있으면</p>
-          <div role="radiogroup" aria-labelledby="instruct-bundle">
+          <RadioGroup aria-labelledby="instruct-bundle">
             <RadioItem checked={!choice.bundle} onSelect={() => pick(false)}>묶지 않습니다</RadioItem>
             <RadioItem checked={choice.bundle} onSelect={() => pick(true)}>한 묶음으로 합칩니다</RadioItem>
-          </div>
+          </RadioGroup>
           {choice.bundle && <p className="text-label text-warning-fg">출고지시하는 주문의 묶음번호가 바뀝니다.</p>}
         </div>
       )}

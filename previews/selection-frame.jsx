@@ -1,5 +1,6 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
+import {Badge} from "@/components/ui/badge"
 import {Button} from "@/components/ui/button"
 import {Calendar} from "@/components/ui/calendar"
 import {Checkbox} from "@/components/ui/checkbox"
@@ -7,10 +8,13 @@ import {ContextMenu,ContextMenuTrigger} from "@/components/ui/context-menu"
 import {FilterChip} from "@/components/ui/filter-chip"
 import {Input} from "@/components/ui/input"
 import {ListButton} from "@/components/ui/list-button"
+import {RadioGroup,RadioItem} from "@/components/ui/radio-item"
+import {Switch} from "@/components/ui/switch"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {CategoryPanel} from "@/ui/CategoryPanel"
 import {DataTable} from "@/ui/DataTable"
+import {toneBadge} from "@/ui/tone"
 import {RowContextMenuContent} from "@/ui/RowContextMenu"
 
 const state=location.hash.slice(1)
@@ -64,6 +68,20 @@ function Boxes() {
 function Focus() {
   return <div className="flex items-center gap-2"><Input autoFocus aria-label="입력 예시" defaultValue="입력 중인 칸"/><Button variant="outline">Tab으로 이동</Button></div>
 }
+// 채운 면은 포커스 선을 1px 띄우고, 고른 칩은 안쪽에 밝은 선을 둔다.
+function DarkFocus() {
+  const [on,set]=useState(true)
+  return <div className="flex flex-wrap items-center gap-3"><Button autoFocus>주 버튼</Button><Button variant="destructive">삭제</Button><FilterChip pressed>고른 칩</FilterChip>
+    <label className="flex items-center gap-2"><Checkbox checked={on} onCheckedChange={v=>set(v===true)}/>고름</label><Switch aria-label="스위치 예시" checked={on} onCheckedChange={set}/></div>
+}
+function Radios({manual}) {
+  const [picked,pick]=useState("직접 원복")
+  return <div className="w-64"><RadioGroup manual={manual} aria-label="라디오 예시">{["직접 원복","날짜에 자동 원복","원복하지 않음"].map(name=><RadioItem key={name} checked={picked===name} onSelect={()=>pick(name)}>{name}</RadioItem>)}</RadioGroup>
+    <p role="status" className="mt-2 px-2 text-label text-muted-foreground">고른 값: {picked}</p></div>
+}
+function Badges() {
+  return <div className="flex flex-wrap gap-2">{[["완료","success"],["취소요청","danger"],["확인 필요","warning"],["진행 중","info"],["종료","muted"]].map(([name,tone])=><Badge key={name} className={toneBadge[tone]}>{name}</Badge>)}<Badge variant="secondary">마스터상품</Badge></div>
+}
 // 행을 우클릭한 메뉴. 열린 상태로 시작하고, 닫으면 다시 우클릭해 연다.
 function RowMenu({detail,selected=1,link=true}) {
   const [done,say]=useState("")
@@ -76,6 +94,6 @@ function RowMenu({detail,selected=1,link=true}) {
     <RowContextMenuContent menu={menu} onAction={()=>{}} onSelectOnly={()=>{}}/>
   </ContextMenu><p role="status" className="absolute bottom-3 text-label text-muted-foreground">{done}</p></div>
 }
-const views={"menu-order":<RowMenu detail="주문 상세"/>,"menu-many":<RowMenu detail="주문 상세" selected={3}/>,"menu-product":<RowMenu detail="상품 상세"/>,"menu-nolink":<RowMenu detail="상품 상세" link={false}/>,folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>}
+const views={"menu-order":<RowMenu detail="주문 상세"/>,"menu-many":<RowMenu detail="주문 상세" selected={3}/>,"menu-product":<RowMenu detail="상품 상세"/>,"menu-nolink":<RowMenu detail="상품 상세" link={false}/>,folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>,"focus-dark":<DarkFocus/>,radio:<Radios/>,"radio-manual":<Radios manual/>,badge:<Badges/>}
 createRoot(container).render(<PortalContainerContext.Provider value={portal}><div className="relative bg-background p-4 text-foreground">{views[state]}</div></PortalContainerContext.Provider>)
 new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:Math.ceil(container.getBoundingClientRect().height)+24},"*")).observe(container)

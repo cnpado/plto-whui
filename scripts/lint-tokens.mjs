@@ -23,6 +23,7 @@ const rules = [
   { re: /(?<![-\w])z-\[\d+\]/g, why: "숫자 대신 겹침 순서 토큰 z-(--z-…)" },
   { re: /(?<![\w-])(?:(?:bg|text|border|ring|outline|fill|stroke)-brand\b|--(?:color-)?brand\b)[\w-]*/g, why: "brand는 없앴다. 선택은 face-selected·face-picked, 조작 중은 ring, 진행·알림은 info" },
   { re: new RegExp(nativeDialog, "g"), why: "브라우저 기본 창 대신 lib/ask의 ask·notify(docs/design-tokens.md 「한 번 더 묻기」)" },
+  { re: /focus-visible:ring-ring-soft\b/g, only: /[\\/]input\.tsx$/, why: "옅은 링만으로는 포커스가 보이지 않는다. focus-visible:ring-2 focus-visible:ring-ring(docs/design-tokens.md 「대비」)" },
   { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
   { re: /(?<![-\w])border-b-2(?![-\w])/g, only: /(?:toggle-group|PanelHeader|branch-line)\.tsx$/, why: "밑줄 탭을 직접 만들지 않고 ToggleGroup variant=\"line\"이나 PanelTabs(docs/design-tokens.md 「탭과 고르기」)" },
 ]

@@ -61,7 +61,7 @@ const EXTRA_H = 80
 /** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
 const GROUP_GAP = TABLE.groupGap
 /** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 지금 보는 줄에서는 버튼 면을 희게, 마우스를 올린 묶음에서는 한 단계 짙게 바꾼다. */
-const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
+const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)] [--muted-foreground:var(--color-neutral-fg)] [--subtle-foreground:var(--color-muted-foreground)]"
 const ON_HOVER = "data-hover:[--field:var(--color-border)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-border)]"
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
@@ -287,7 +287,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           className={cn(
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
             // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
-            "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
+            "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
             "hover:after:bg-ring-soft! focus-visible:after:bg-ring-soft!",
             resizing && "after:bg-ring!",
           )}
@@ -661,7 +661,7 @@ const OrderRow = memo(function OrderRow({
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
                     <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
-                      className="shrink-0 text-caption font-medium text-subtle-foreground tabular-nums">{branch.count}</span>}
+                      className="shrink-0 text-caption font-medium text-muted-foreground tabular-nums">{branch.count}</span>}
                     {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
                   </span>
                 ) : branch?.head && closed && erp.key === "sale_status" ? (

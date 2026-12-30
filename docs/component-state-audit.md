@@ -35,7 +35,7 @@
 | src/ui/shell/Rail.tsx | RailButton | 1 | 레일 메뉴와 도움말의 정사각형 배치, 현재 위치·열림 표시와 알림 점 |
 | src/ui/shell/WorkTabs.tsx | WorkTab | 1 | 포인터 캡처, 드래그 후 클릭 억제, Alt와 방향키를 이용한 순서 변경 |
 | src/ui/DataTable.tsx | SortableHeader | 1 | 열 이동 키와 정렬 방향, 숫자 열 정렬 및 말줄임 |
-| src/components/ui/radio-item.tsx | RadioItem | 1 | 필터의 단일 선택 역할과 선택 표시 |
+| src/components/ui/radio-item.tsx | RadioItem | 1 | 라디오의 단일 선택 역할과 선택 표시. 방향키와 Tab은 RadioGroup이 맡음 |
 | src/ui/HeaderFilter.tsx | FilterChip | 2 | 한 칩 안에서 조건 변경과 해제를 독립적으로 조작 |
 | src/ui/PanelHeader.tsx | PanelTabs | 1 | 주문·문의 패널과 메모 시트의 밑줄 탭, 공통 포커스 |
 | src/components/ui/field-trigger.tsx | FieldTrigger | 1 | 기간 선택에 입력 필드의 배경과 포커스 규칙 적용 |

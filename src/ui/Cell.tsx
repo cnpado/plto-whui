@@ -262,7 +262,7 @@ export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: Reg
   if (col.key === "addcontent_name") {
     if (row.entity.shop_cd === "Z000") return null
     const items = appliedContent(row.entity)
-    if (!items.length) return <span className="text-caption text-subtle-foreground">미지정</span>
+    if (!items.length) return <span className="text-caption text-muted-foreground">미지정</span>
     return <span className="flex items-center gap-2">
       {items.map(item=>{
         const expr = Number.isSafeInteger(item.no) && item.no > 0 ? `grid.appScope.addcontentRule(${item.no})` : ""

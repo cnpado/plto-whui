@@ -227,7 +227,7 @@ function ValueField({ label, values, known, placeholder, invalid, onChange }: {
     </span>)}
     <input ref={input} aria-label={label + " 입력"} aria-invalid={invalid} value={text}
       placeholder={known.length ? "직접 입력" : values.length ? "값 추가" : placeholder}
-      className="h-6 min-w-20 flex-1 bg-transparent px-2 text-body outline-none placeholder:text-subtle-foreground"
+      className="h-6 min-w-20 flex-1 bg-transparent px-2 text-body outline-none placeholder:text-muted-foreground"
       onKeyDown={keyDown} onBlur={() => commit(text)}
       onChange={e => { const v = e.target.value; if (v.includes(",")) commit(v); else setText(v) }}
       onPaste={e => {

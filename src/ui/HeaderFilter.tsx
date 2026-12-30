@@ -1,4 +1,4 @@
-import { RadioItem } from "@/components/ui/radio-item"
+import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { ListButton } from "@/components/ui/list-button"
 /*
  * 열 머리 필터: 머리칸의 깔때기 버튼, 거를 값을 고르는 창, 도구 줄의 「걸린 필터」 칩.
@@ -78,7 +78,7 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
           aria-label={`${filter.label} 필터${on ? " (걸림)" : ""}`}
           title={`${filter.label} 필터`}
           className={cn(
-            "rounded-sm text-subtle-foreground hover:text-foreground",
+            "rounded text-subtle-foreground hover:text-foreground",
             on && "bg-field-hover text-foreground",
             "data-[state=open]:bg-field-hover data-[state=open]:text-foreground",
           )}
@@ -143,7 +143,8 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
         <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />
       </div>
     )}
-    <div role="radiogroup" aria-label={filter.label} className="max-h-80 overflow-y-auto overscroll-contain p-1">
+    {/* 고르면 바로 적용하고 닫으므로 방향키는 옮기기만 한다. */}
+    <RadioGroup manual aria-label={filter.label} className="max-h-80 overflow-y-auto overscroll-contain p-1">
       {items.map((o) => (
         <RadioItem key={o.value} checked={cur === o.value}
           onSelect={() => onApply(cur === o.value ? filter.selected : o.value ? [o.value] : [])}>
@@ -151,7 +152,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
           {counts && <span className="ml-auto tabular-nums">{(o.value ? counts.byValue.get(o.value) : counts.rows)?.toLocaleString() ?? "…"}</span>}
         </RadioItem>
       ))}
-    </div>
+    </RadioGroup>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
     {filter.note && <p className="face-panel bg-background px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
     </div>
@@ -377,7 +378,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
     <span className="inline-flex h-6 items-center rounded-md bg-field text-label">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-md pl-2 pr-1 outline-none hover:bg-field-hover focus-visible:ring-3 focus-visible:ring-ring-soft">
+          <button type="button" className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-md pl-2 pr-1 outline-none hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring">
             {children}
           </button>
         </PopoverTrigger>
@@ -389,7 +390,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
         type="button"
         aria-label={`${filter.label} 필터 풀기`}
         onClick={() => onApply([])}
-        className="grid size-6 cursor-pointer place-items-center rounded-r-md text-muted-foreground outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring-soft"
+        className="grid size-6 cursor-pointer place-items-center rounded-r-md text-muted-foreground outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-3" />
       </button>

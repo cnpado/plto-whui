@@ -180,7 +180,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
                     aria-busy={saving === row.key || undefined}
                     style={{ paddingLeft: row.depth * 16 }}
                     className={cn(
-                      "flex h-7 cursor-pointer items-center gap-1 rounded-md pr-2 text-table outline-none select-none focus-visible:ring-3 focus-visible:ring-ring-soft focus-visible:ring-inset",
+                      "flex h-7 cursor-pointer items-center gap-1 rounded-md pr-2 text-table outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       selected ? "face-selected font-semibold" : "hover:bg-field",
                       row.key === "all" && "mb-2",
                       row.key === target && cn("ring-2 ring-ring ring-inset", !selected && "bg-ring-soft hover:bg-ring-soft"),

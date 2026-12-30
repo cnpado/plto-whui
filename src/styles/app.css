@@ -81,8 +81,8 @@
   --table-cell-y: 4px;
   --table-form-x: 16px; /* 양식 표(이름과 값이 나란한 표) */
   --table-form-y: 12px;
-  --muted-foreground: #71717a; /* zinc-500: 보조 글자 */
-  --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·자리표시·비활성 */
+  --muted-foreground: #696972; /* zinc-500보다 조금 짙게: 보조 글자. 입력칸 면(field·panel-field) 위에서도 4.5:1을 넘는다 */
+  --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·비활성·0건. 읽어야 하는 글자에는 쓰지 않는다 */
   --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
   --accent-foreground: #18181b;
   --border: #e4e4e7; /* zinc-200: 카드·구분선 */
@@ -103,7 +103,7 @@
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
   --ring: #52525b; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
-  --ring-soft: rgb(24 24 27 / 0.2); /* 포커스 바깥 테두리. 버튼·입력칸·체크박스가 같이 쓴다 */
+  --ring-soft: rgb(24 24 27 / 0.2); /* 입력칸의 ring 선 바깥에 더하는 옅은 테두리, 끌어 놓을 자리의 면. 이것만으로 포커스를 알리지 않는다 */
   --destructive: #dc2626; /* red-600 */
   --destructive-hover: rgb(220 38 38 / 0.9);
   --destructive-soft: rgb(220 38 38 / 0.2); /* 오류 칸의 포커스 바깥 테두리 */
@@ -174,7 +174,7 @@
   --sidebar-panel-hover: #1e1e21; /* zinc-800과 900 사이 */
   --sidebar-panel-active: #18181b;
   --sidebar-border: #3f3f46; /* zinc-700 */
-  --sidebar-muted-foreground: #71717a;
+  --sidebar-muted-foreground: #8e8e98; /* 어두운 면에서 4.5:1을 넘는 보조 글자 */
 
   /* 움직임. 나타날 때만 쓴다 */
   --motion-fast: 120ms; /* 층 2: 메뉴·팝오버·도움말 */
@@ -334,7 +334,7 @@
   /* 하나를 고르는 짧은 줄: 검은 면 */
   .face-selected {
     --foreground: var(--primary-foreground); --muted-foreground: var(--selected-foreground-muted); --subtle-foreground: var(--selected-foreground-muted);
-    --accent: var(--selected-hover); --field: var(--selected-hover); --field-hover: var(--selected-hover);
+    --accent: var(--selected-hover); --field: var(--selected-hover); --field-hover: var(--selected-hover); --ring: var(--secondary);
     background-color: var(--primary); color: var(--foreground);
   }
   /* 여러 개를 고르는 표의 행, 내용이 긴 카드: 짙은 회색 면. 버튼은 희게 띄운다. 면 색은 쓰는 곳에서 row-selected로 준다. */
@@ -376,8 +376,9 @@
 
 /* 마우스로 확인창을 열어도 Enter로 실행할 대상을 표시한다. */
 [data-confirm-focus]:focus {
-  outline: 1px solid var(--ring);
-  box-shadow: 0 0 0 3px var(--ring-soft);
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  box-shadow: none;
 }
 
 /* 상품 메모와 같은 패널 제목. 색은 패널 배경과 탭 선택 상태에 따른다. */

@@ -14,7 +14,7 @@ import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { SimpleSelect } from "@/components/ui/select"
 import { FilterChip } from "@/components/ui/filter-chip"
-import { RadioItem } from "@/components/ui/radio-item"
+import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection } from "@/bridge/price-products"
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
@@ -270,7 +270,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         <p className="mr-2 text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
         {book && <ToggleGroup type="single" variant="line" aria-label="가격 조정" className="-mx-3 mt-2 w-auto" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
           <ToggleGroupItem value="new">새 조정</ToggleGroupItem>
-          <ToggleGroupItem value="active">진행 중{runs && <span className="font-medium text-subtle-foreground tabular-nums">{runs.filter(going).length}</span>}</ToggleGroupItem>
+          <ToggleGroupItem value="active">진행 중{runs && <span className="font-medium text-muted-foreground tabular-nums">{runs.filter(going).length}</span>}</ToggleGroupItem>
           <ToggleGroupItem value="done">지난 기록</ToggleGroupItem>
         </ToggleGroup>}
       </header>
@@ -306,10 +306,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           <section className="space-y-2">
             <h3 className="text-label font-semibold">원복</h3>
             {book ? <>
-              <div role="radiogroup" aria-label="원복 방법" className="-mx-2 grid grid-cols-2">
+              <RadioGroup aria-label="원복 방법" className="-mx-2 grid grid-cols-2">
                 <RadioItem checked={until === "hand"} onSelect={() => setUntil("hand")}>직접 원복</RadioItem>
                 <RadioItem checked={until === "date"} onSelect={() => setUntil("date")}>날짜에 자동 원복</RadioItem>
-              </div>
+              </RadioGroup>
               {until === "date" && <RestoreDate field due={due} label="원복일을 고르세요" disabled={saving} onChange={setDue} />}
               <p className="text-label text-muted-foreground">{until === "hand" ? "‘진행 중’에서 원복을 누를 때까지 바꾼 가격을 유지합니다."
                 : "이날 0시 이후 플토가 열려 있는 화면에서 원복합니다."}</p>

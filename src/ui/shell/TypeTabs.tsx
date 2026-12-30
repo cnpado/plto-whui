@@ -35,7 +35,7 @@ export function TypeTabs({ search, className }: { search: ErpSearch; className?:
           <span
             className={cn(
               "font-medium tabular-nums",
-              alert && status ? toneText[status.tone] : "text-subtle-foreground",
+              alert && status ? toneText[status.tone] : t.count && t.count !== "0" ? "text-muted-foreground" : "text-subtle-foreground",
             )}
           >
             {formatCount(t.count)}
