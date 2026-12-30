@@ -147,8 +147,8 @@ function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: Edi
       <Button
         variant="ghost"
         size="icon-xs"
-        className="size-5 shrink-0 text-subtle-foreground hover:text-foreground"
-        title="배송 조회"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
+        aria-label="배송 조회" title="배송 조회"
         onClick={(ev) => grid.run(`$root.shipmentTrackingView(row.entity.carr_no, ${no === txt(e.invoice_no) ? "row.entity.invoice_no" : "row.entity.return_invoice_no"})`, row, ev.nativeEvent)}
       >
         <Truck />
@@ -432,7 +432,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                 }}>
                   <div className="flex items-center gap-2 text-caption text-muted-foreground">
                     <ConfirmComplete important={pinned} busy={pending} onConfirm={()=>void submit(m,{type:"toggle"})}>
-                      <Button variant="ghost" size="icon-xs" className="-mx-2 size-5" disabled={disabled || !allow.toggle}
+                      <Button variant="ghost" size="icon-xs" className="-mx-1" disabled={disabled || !allow.toggle}
                         title={toggle} aria-label={toggle}>
                         <MemoDot level={erpMemoLevel(flags, m)} label={toggle}/>
                       </Button>

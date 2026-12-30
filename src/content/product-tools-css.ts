@@ -51,7 +51,7 @@ ${tab} > li.fl-r { margin-left: auto !important; }
 ${tab} > li > a { margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; color: ${C.muted} !important; font: 600 14px/20px ${font} !important; }
 ${tab} > li > a:hover { color: ${C.fg} !important; }
 ${tab} > li.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
-${tab} > li > a:focus-visible { outline: 2px solid ${C.info} !important; }
+${tab} > li > a:focus-visible { outline: 2px solid ${C.ring} !important; }
 ${pane} { margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 ${pane} > .panel-body { padding: 0 !important; }
 ${pane} .ui-grid-cell-contents a { color: ${C.fg} !important; }

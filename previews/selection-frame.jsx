@@ -6,6 +6,7 @@ import {Calendar} from "@/components/ui/calendar"
 import {Checkbox} from "@/components/ui/checkbox"
 import {ContextMenu,ContextMenuTrigger} from "@/components/ui/context-menu"
 import {FilterChip} from "@/components/ui/filter-chip"
+import {FieldError} from "@/components/ui/field-error"
 import {Input} from "@/components/ui/input"
 import {ListButton} from "@/components/ui/list-button"
 import {RadioGroup,RadioItem} from "@/components/ui/radio-item"
@@ -93,7 +94,11 @@ function RowMenu({detail,selected=1,link=true}) {
     <RowContextMenuContent menu={menu} onAction={()=>{}} onSelectOnly={()=>{}}/>
   </ContextMenu><p role="status" className="absolute bottom-3 text-label text-muted-foreground">{done}</p></div>
 }
-const views={contrast:<div className="space-y-3"><Input placeholder="상품명이나 관리코드" aria-label="일반 검색"/>
+const views={"focus-error":<div className="grid gap-3">
+    <Input aria-label="입력 예시" placeholder="일반 입력"/>
+    <label className="grid gap-1">할인율<Input autoFocus defaultValue="120" aria-invalid aria-describedby="rate-hint"/>
+      <FieldError id="rate-hint">100보다 작은 값을 입력하세요.</FieldError></label>
+    <Button variant="outline">Tab으로 이동</Button></div>,contrast:<div className="space-y-3"><Input placeholder="상품명이나 관리코드" aria-label="일반 검색"/>
     <div className="face-panel rounded-lg bg-background p-3"><Input placeholder="분류 찾기" aria-label="패널 검색"/></div>
     <Button variant="destructive">삭제</Button></div>,saving:<div className="flex flex-wrap gap-3"><Button loading={false}>상품 12개 저장</Button><Button loading>상품 12개 저장</Button><Button loading={false} disabled>상품 12개 저장</Button></div>,"menu-order":<RowMenu detail="주문 상세"/>,"menu-many":<RowMenu detail="주문 상세" selected={3}/>,"menu-product":<RowMenu detail="상품 상세"/>,"menu-nolink":<RowMenu detail="상품 상세" link={false}/>,folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>,"focus-dark":<DarkFocus/>,radio:<Radios/>,"radio-manual":<Radios manual/>,badge:<Badges/>}
 createRoot(container).render(<PortalContainerContext.Provider value={portal}><div className="relative bg-background p-4 text-foreground">{views[state]}</div></PortalContainerContext.Provider>)

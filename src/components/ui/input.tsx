@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils"
 export const fieldClass = cn(
   "rounded-md bg-field text-body text-foreground outline-none transition-colors",
   "placeholder:text-muted-foreground hover:bg-field-hover",
-  "focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring-soft",
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring-soft",
   "data-[edited=true]:bg-edited",
-  "aria-invalid:bg-danger-bg aria-invalid:outline-1 aria-invalid:-outline-offset-1 aria-invalid:outline-destructive aria-invalid:focus-visible:ring-destructive-soft",
+  "aria-invalid:bg-danger-bg aria-invalid:outline-1 aria-invalid:-outline-offset-1 aria-invalid:outline-destructive aria-invalid:focus-visible:outline-destructive aria-invalid:focus-visible:outline-1 aria-invalid:focus-visible:-outline-offset-1 aria-invalid:focus-visible:ring-2 aria-invalid:focus-visible:ring-ring aria-invalid:focus-visible:ring-offset-1 aria-invalid:focus-visible:ring-offset-background",
   "disabled:pointer-events-none disabled:opacity-50",
 )
 

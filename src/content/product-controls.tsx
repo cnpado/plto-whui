@@ -149,13 +149,13 @@ function ProductLink({ el }: { el: HTMLElement }) {
   </Button>
 }
 
-/** 도움말은 입력 순서(Tab)에 끼지 않는다. 원본도 포커스를 받지 않았다. */
+/** 라벨의 도움말은 Tab으로도 열어 같은 설명을 읽는다. */
 function ProductHelp({ el }: { el: HTMLElement }) {
   useHidden(el)
   const tip = tipOf(tipOwner(el))
   return <Tooltip content={tip}>
-    <Button variant="ghost" size="icon-xs" tabIndex={-1} aria-label={"도움말: " + tip}
-      className="cursor-help rounded-full text-subtle-foreground hover:text-foreground"
+    <Button variant="ghost" size="icon-xs" aria-label={"도움말: " + tip}
+      className="cursor-help rounded-full text-muted-foreground hover:text-foreground"
       onClick={event => { event.preventDefault(); event.stopPropagation() }}><CircleHelp/></Button>
   </Tooltip>
 }

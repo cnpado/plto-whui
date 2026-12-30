@@ -51,3 +51,10 @@ test("문서 쪽 스타일은 정한 색과 모서리만 쓴다", () => {
     for (const v of value.trim().split(/\s+/)) assert(radii.has(v), `정하지 않은 모서리 ${value}`)
   }
 })
+
+test("플토 입력과 버튼의 진한 포커스 선은 안내색과 독립된 ring이다", () => {
+  const css = overlayCss("html")
+  assert(css.includes(`outline: 2px solid ${nativeColors.ring} !important; outline-offset: -2px !important; box-shadow: 0 0 0 3px ${nativeColors.ringSoft}`))
+  assert(css.includes(`0 0 0 1px ${nativeColors.background}, 0 0 0 3px ${nativeColors.ring}`))
+  assert(!css.includes(`outline: 2px solid ${nativeColors.info}`))
+})

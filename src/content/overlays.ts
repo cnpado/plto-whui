@@ -69,6 +69,7 @@ export { C as nativeColors }
 const R = { surface: "12px", control: "8px", tag: "4px" }
 /** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
 const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
+const FIELD_FOCUS = `outline: 2px solid ${C.ring} !important; outline-offset: -2px !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important;`
 
 /** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
 function icon(shapes: IconShapes, color = "black"): string {
@@ -135,8 +136,9 @@ ${button(":focus-visible")} { box-shadow: ${FOCUS} !important; }
 ${button(":is(:disabled,.disabled,[aria-disabled=true])")} { opacity: .5 !important; cursor: not-allowed; }
 ${field()} { ${FIELD} }
 ${field(":hover")} { background-color: ${C.fieldHover} !important; }
-${field(":is(:focus,:focus-visible)")} { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important; }
+${field(":is(:focus,:focus-visible)")} { ${FIELD_FOCUS} }
 ${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true])")} { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
+${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true]):focus")} { outline-offset: 1px !important; box-shadow: none !important; }
 ${field(":disabled")} { opacity: .5 !important; }
 ${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.muted} !important; opacity: 1 !important; }
 /* 필수 항목: 앞의 별표 대신 이름 뒤에 빨간 점을 둔다. 표시 여부(ng-show)는 원본 별표를 따른다. */
@@ -222,7 +224,7 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
-${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important; }
+${s} fieldset input:focus { ${FIELD_FOCUS} }
 ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: ${R.control}; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
@@ -340,7 +342,7 @@ ${work} .modal-header .close {
   width: 32px !important; height: 32px !important;
 }
 ${work} .modal-header .close::before { inset: 8px; }
-${work} .modal-header .close:focus-visible { outline: 2px solid ${C.info}; outline-offset: 2px; }
+${work} .modal-header .close:focus-visible { outline: 2px solid ${C.ring}; outline-offset: 2px; }
 ${work} > .modal-body:not(.no-padding):not([style*="padding"]) { padding: 20px !important; }
 /* 부분 수정 창은 안내와 전송 버튼이 한 행에 담겨 있다. */
 ${work} .modal-footer > .row:has(.work-EditProd, .work-EditProdAll) {
@@ -432,7 +434,7 @@ ${tabs} > li > a {
 }
 ${tabs} > li:not(.disabled) > a:hover { color: ${C.fg} !important; }
 ${tabs} > li.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
-${tabs} > li > a:focus-visible { outline: 2px solid ${C.info} !important; outline-offset: 0; }
+${tabs} > li > a:focus-visible { outline: 2px solid ${C.ring} !important; outline-offset: 0; }
 ${panel} { margin: 16px 0 0 !important; border: 0 !important; box-shadow: none !important; }
 ${panel} > .detail-mode-edit { padding: 0 !important; color: ${C.fg}; }
 ${table} { border-color: ${C.border} !important; }
@@ -584,7 +586,7 @@ ${product} .bootstrap-tagsinput {
   background: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
   padding: 3px 0 0 3px !important; min-height: 32px; box-shadow: none !important;
 }
-${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important; }
+${product} .bootstrap-tagsinput:focus-within { ${FIELD_FOCUS} }
 ${product} .bootstrap-tagsinput > :is(.tag,input) {
   box-sizing: border-box; margin: 0 4px 3px 0 !important; padding: 2px 8px !important;
   font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;
@@ -610,7 +612,7 @@ ${product} input[type=checkbox]:checked:not(.cke *) { border-color: ${C.fg} !imp
 ${product} input[type=radio]:checked:not(.cke *) { border-color: ${C.fg} !important; background: radial-gradient(circle, ${C.fg} 4px, transparent 4.5px) !important; }
 ${product} input:is([type=checkbox], [type=radio]):disabled:not(.cke *) { opacity: .5; cursor: not-allowed; }
 ${product} input:is([type=checkbox], [type=radio]):focus-visible {
-  outline: 2px solid ${C.info}; outline-offset: 2px;
+  outline: 2px solid ${C.ring}; outline-offset: 2px;
 }
 ${product} :is(.radio-inline, .checkbox-inline) { line-height: 24px; }
 ${product} .row:has(> .default-imgbox) { margin-inline: 0 !important; }

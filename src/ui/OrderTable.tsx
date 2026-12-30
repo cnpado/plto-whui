@@ -288,9 +288,9 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           onClick={(e) => e.stopPropagation()}
           className={cn(
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
-            // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
+            // 마우스를 올리면 면, 키보드로 들어오면 2px 선으로 잡는 자리를 표시한다.
             "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
-            "hover:after:bg-ring-soft! focus-visible:after:bg-ring-soft!",
+            "hover:after:bg-ring-soft! focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
             resizing && "after:bg-ring!",
           )}
         />
@@ -421,8 +421,7 @@ function DataCell({
         // 고칠 수 있다는 단서는 마우스를 올렸을 때만: 짙은 면과 글자 커서.
         editable && "cursor-text hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
-        focused && "outline-2 -outline-offset-2",
-        focused && (editable ? "outline-ring" : "outline-input"),
+        focused && "outline-2 -outline-offset-2 outline-ring",
       )}
     >
       <div className={cn("min-w-0 flex-1 truncate", !dirty && cellWeight(colKey))}>{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>

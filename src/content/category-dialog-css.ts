@@ -22,7 +22,7 @@ ${detail} .row-box::before, ${detail} .row-box::after { display: none !important
 ${detail} .row-box > .control-label { float: none; width: auto; padding: 8px 12px 8px 0 !important; color: ${C.text}; font: 500 13px/20px ${font} !important; }
 ${detail} .row-box > .col-xs-10 { float: none; width: auto; padding: 0 !important; }
 ${lists} { height: 200px; padding: 4px !important; border: 1px solid ${C.border} !important; border-radius: 8px !important; background: ${C.background} !important; font: 13px/20px ${font} !important; }
-${lists}:focus { border-color: ${C.info} !important; outline: none; }
+${lists}:focus { outline: 2px solid ${C.ring} !important; outline-offset: -2px; }
 ${lists}:disabled { background: transparent !important; opacity: .5; }
 ${lists} > option { padding: 4px 8px !important; border-radius: 4px; color: ${C.fg}; }
 ${lists} > option:checked { background: ${C.rowSelected} linear-gradient(${C.rowSelected}, ${C.rowSelected}) !important; font-weight: 600; }

@@ -45,7 +45,7 @@ ${section} > .whui-note { margin: 0 0 16px; color: ${C.text}; font: 400 13px/20p
 ${section} > .whui-note > summary { display: list-item; list-style: inside disclosure-closed; width: fit-content; border-radius: 4px; color: ${C.muted}; cursor: pointer; }
 ${section} > .whui-note[open] > summary { list-style-type: disclosure-open; }
 ${section} > .whui-note > summary:hover { color: ${C.fg}; }
-${section} > .whui-note > summary:focus-visible { outline: 2px solid ${C.info}; outline-offset: 2px; }
+${section} > .whui-note > summary:focus-visible { outline: 2px solid ${C.ring}; outline-offset: 2px; }
 ${section} .alert-info { margin: 0 0 16px !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: ${C.muted} !important; font: 400 13px/20px ${font}; }
 ${section} > .whui-note > .alert-info { margin: 8px 0 0 !important; padding: 12px 16px !important; border-radius: 8px; background: ${C.field} !important; color: ${C.text} !important; }
 ${section} .alert-info :is(b, font) { color: ${C.dangerFg} !important; font-weight: 500; }

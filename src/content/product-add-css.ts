@@ -130,7 +130,7 @@ ${cost} .cost-table > tbody > tr > td { padding: 0 4px 0 0 !important; }
 /* 쇼핑몰(계정)을 여러 개 고르는 칸 */
 ${multi} { flex: 1; width: 100% !important; min-width: 0; }
 ${multi} .select2-selection--multiple { min-height: 32px; padding: 3px 8px !important; /* grid4-ok: 테두리 1px과 합쳐 4px */ border: 1px solid transparent !important; border-radius: 8px !important; background: ${C.field} !important; box-shadow: none !important; font: 400 13px/20px ${font} !important; }
-${multi}.select2-container--focus .select2-selection--multiple { border-color: ${C.info} !important; }
+${multi}.select2-container--focus .select2-selection--multiple { outline: 2px solid ${C.ring} !important; outline-offset: -2px; }
 
 /* 쇼핑몰 상품(일반·단일) 추가 창: 단계마다 구역 제목을 두고, 이름과 입력칸을 나란히 놓는다. */
 ${sh} .modal > .modal-dialog:has([data-whui-steps]) { width: min(1200px, calc(100% - 32px)) !important; max-width: none !important; }
@@ -146,7 +146,7 @@ ${s} .whui-note { margin: 0 0 12px; color: ${C.text}; font: 400 13px/20px ${font
 ${s} .whui-note > summary { display: list-item; list-style: inside disclosure-closed; width: fit-content; border-radius: 4px; color: ${C.muted}; cursor: pointer; }
 ${s} .whui-note[open] > summary { list-style-type: disclosure-open; }
 ${s} .whui-note > summary:hover { color: ${C.fg}; }
-${s} .whui-note > summary:focus-visible { outline: 2px solid ${C.info}; outline-offset: 2px; }
+${s} .whui-note > summary:focus-visible { outline: 2px solid ${C.ring}; outline-offset: 2px; }
 ${s} .whui-note > ul { margin: 8px 0 0 !important; padding: 12px 16px 12px 32px !important; border: 0 !important; border-radius: 8px; background: ${C.field} !important; color: ${C.text}; font: 400 13px/20px ${font}; list-style: disc; }
 ${s} .whui-note > ul > li { color: ${C.text}; font: 400 13px/20px ${font}; }
 ${s} .whui-caution { margin: 0 0 12px; }

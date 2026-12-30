@@ -43,7 +43,7 @@ test("단독 메모 아이콘은 선택한 현재 행과 그 위 버튼에서도
 })
 
 test("포커스 선은 놓이는 면과 구분된다", () => {
-  atLeast(3, "ring", ["background", "panel", "field", "panel-field", "field-hover", "row-current", "row-selected", "row-selected-hover"])
+  atLeast(3, "ring", ["background", "panel", "field", "panel-field", "field-hover", "panel-field-hover", "row-current", "row-selected", "row-selected-hover", "row-selected-strong", "danger-bg", "edited"])
   // 검은 선택 면(face-selected)과 고른 칩의 밝은 선
   atLeast(3, "secondary", ["primary", "selected-hover"])
 })
