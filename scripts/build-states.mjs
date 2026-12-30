@@ -54,6 +54,8 @@ export async function buildStates({root,css,globalCss}) {
     ["화면 이동","고정한 탭 없음","no-pins"],
     ["화면 이동","메뉴 펼침","menu"],
     ["화면 이동","화면 찾기","search"],
+    ["화면 이동","다음 검색 결과로 이동","search-next"],
+    ["화면 이동","검색어 지운 뒤 다시 입력","search-clear"],
     ["업무 탭","다른 업무에서 복귀 · 검색 유지","tab-return"],
     ["업무 탭","열려 있는 탭","tabs"],
     ["업무 탭","업무 탭 관리","manage"],

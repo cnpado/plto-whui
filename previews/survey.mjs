@@ -204,4 +204,8 @@ export const survey=[
     found:["문의와 메모 패널 기본값, 작은 창이 열리는 거리, 새 화면 복귀 버튼의 로고 크기가 4px 기준에서 조금씩 벗어났습니다."],
     changed:["패널 크기를 4px 단위로 맞추고 버튼에서 뜨는 두 창은 8px을 띄웁니다. 새 화면 복귀 버튼의 로고는 16px입니다."],
     views:[["주문 상세","tables.html","detail"],["문의","tables.html","inquiry-detail"],["관련 상품","tables.html","related"],["판매자센터","shell.html","seller"],["새 화면 복귀","shell.html","off"]]},
+  {title:"목록 검색과 화면 찾기",when:"업무 화면을 찾거나 검색어를 지우고 다시 입력할 때",status:"개선",at:"12-30 17:59",check:"Ctrl+K에서 ‘관리’를 입력하고 위아래 방향키로 결과를 옮겨 보세요. 한글 입력을 마치는 Enter에 화면이 열리지 않는지, 지우기를 누른 자리에서 바로 다시 입력할 수 있는지 확인하세요.",
+    found:["검색 중 선택한 화면을 읽을 단서가 부족했고, 검색어를 한 번에 지우는 버튼은 목록 머리말에만 있었습니다."],
+    changed:["현재 결과와 건수를 표시하고 위아래 키로 이동해 Enter로 엽니다. 화면 찾기, 업무 탭 관리, 판매자센터, 목록 머리말의 지우기는 검색칸으로 돌아갑니다. 머리말의 조회는 검색 버튼이나 Enter로 실행합니다."],
+    views:[["다음 화면","shell.html","search-next"],["결과 없음","menu.html","search-none"],["다시 입력","shell.html","search-clear"],["업무 추가","shell.html","manage-empty"],["계정 찾기","shell.html","seller-no-match"],["목록 머리말","shell.html","tab-return"]]},
 ]

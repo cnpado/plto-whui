@@ -1,6 +1,8 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { X } from "@/components/icons"
+import { Button } from "./button"
 
 /*
  * 입력 계열 공통 모양 (A안: 면은 고르고 적는 것)
@@ -20,8 +22,32 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return <input type={type} data-slot="input" className={cn(fieldClass, "h-8 w-full min-w-0 px-3", className)} {...props} />
 }
 
+type SearchProps = Omit<React.ComponentProps<"input">, "type" | "onChange" | "defaultValue" | "value"> & {
+  value: string
+  onValueChange: (value: string) => void
+  containerClassName?: string
+}
+
+/** 지우기도 입력과 같은 경로를 쓴다. 조회를 실행할지는 화면에서 정한다. */
+function SearchInput({ value, onValueChange, containerClassName, className, ref, ...props }: SearchProps) {
+  const input = React.useRef<HTMLInputElement>(null)
+  React.useImperativeHandle(ref, () => input.current!, [])
+  return <div className={cn("relative min-w-0", containerClassName)}>
+    <Input {...props} ref={input} value={value} onChange={e => onValueChange(e.target.value)}
+      className={cn("pr-9", className)} />
+    {value && !props.readOnly && !props.disabled &&
+      <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기" title="검색어 지우기"
+        className="absolute inset-y-0 right-0 text-muted-foreground hover:text-foreground focus-visible:ring-inset"
+        onMouseDown={e => e.preventDefault()}
+        onClick={() => {
+          input.current?.focus()
+          onValueChange("")
+        }}><X className="size-4" /></Button>}
+  </div>
+}
+
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return <textarea data-slot="textarea" className={cn(fieldClass, "min-h-16 w-full resize-none px-3 py-2", className)} {...props} />
 }
 
-export { Input, Textarea }
+export { Input, SearchInput, Textarea }

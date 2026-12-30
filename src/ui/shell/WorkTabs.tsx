@@ -13,7 +13,7 @@ import { screenTiming } from "@/lib/diag"
 import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { cn } from "@/lib/utils"
@@ -329,8 +329,8 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}
-      {panel === "add" ? <Input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
-        onChange={e => search(e.target.value)} className="shrink-0" /> :
+      {panel === "add" ? <SearchInput autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
+        onValueChange={search} containerClassName="shrink-0" /> :
         <strong className="px-2 pt-1 font-semibold">고정한 업무 <span className="text-muted-foreground tabular-nums">{pins.length}</span></strong>}
       <div className="overflow-y-auto">
         {panel === "list" && !pins.length && <EmptyMessage>업무 탭 관리에서 자주 쓰는 업무를 고정하세요.</EmptyMessage>}

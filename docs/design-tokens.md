@@ -329,6 +329,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 - **Tab은 묶음에 한 번:** 탭, 고르기 묶음, 라디오, 메뉴는 Tab으로 한 번 들어가고 안에서는 방향키로 옮깁니다. 칩은 하나씩 켜고 끄므로 각각 멈춥니다.
 - **패널 탭**은 `PanelTabs` 안에서 선택한 탭 하나에만 Tab이 멈춥니다. 좌우 방향키와 Home·End로 보기를 바꾸면 초점도 같이 움직입니다. 위아래 방향키는 스크롤에 남겨 둡니다.
 - **라디오:** `RadioGroup`으로 `RadioItem`을 감쌉니다. 방향키·Home·End로 옮기면 바로 고릅니다. 고르는 즉시 실행되고 닫히는 목록(열 필터)은 `manual`을 주어 옮기기만 하고 Space나 Enter로 고릅니다.
+- **검색으로 고르기:** 검색칸에 초점을 둔 채 ↑↓로 결과를 훑고 Enter로 엽니다. 한글 조합 중에는 이동하거나 실행하지 않습니다. 검색칸에 결과 목록과 현재 항목을 연결하고(`aria-controls`, `aria-activedescendant`), 결과가 없으면 현재 항목도 비웁니다.
 - **창:** 열면 창 안으로, 닫으면 연 버튼으로 초점이 돌아갑니다. Esc는 맨 위의 것 하나만 닫습니다.
 - **누르는 크기:** 최소 24px입니다. 표 칸 안의 보조 아이콘만 20px까지 줄일 수 있습니다.
 
@@ -516,7 +517,8 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `CellIconButton`, `MemoButton`, `ExpandButton`, `CellLink` | 표 안의 24px·20px 아이콘, 메모, 펼치기, 점선 밑줄 링크 |
 | `FieldTrigger` | 입력칸 형태의 기간 선택 |
 | `RadioGroup` + `RadioItem` | 라디오와 단일 선택 필터(`manual`) |
-| `Input`, `Textarea` (`fieldClass`) | 검색어, 편집 창 입력칸, 메모 입력 |
+| `Input`, `Textarea` (`fieldClass`) | 편집 창 입력칸, 메모 입력 |
+| `SearchInput` | 지우기 버튼을 둔 검색칸. 누르면 검색어만 비우고 입력칸으로 돌아간다. 화면 찾기·업무 탭 관리·판매자센터는 즉시 다시 거르고, 머리말에서 플토를 다시 조회하려면 Enter나 검색을 누른다 |
 | `Select` / `SimpleSelect` | 검색 항목, 일치 방식, 날짜 종류, 페이지당 행 수 |
 | `ToggleGroup` (segmented·line) | 값 고르기(segmented: 기간 프리셋, 인상·인하), 내용을 바꾸는 탭(line: 유형 탭, 출고 탭, 창의 탭) |
 | `FilterChip` | 상태 줄의 상태 칩, 창과 패널 안 목록 거르기 |

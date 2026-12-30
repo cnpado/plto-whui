@@ -87,9 +87,12 @@ const more=[find('[title="업무 탭 더보기"]')]
 const open=["메뉴 열기"]
 const reason=["원래 플토 화면으로 보기"]
 const feedback=[open,reason,["찾기 어려워요"],[find("dialog input"),el=>type(el,"작업 메뉴를 찾기 어려웠습니다.")]]
+const query=find('[aria-label="화면 이름"]')
+const search=[[find("nav"),()=>window.dispatchEvent(new Event("whui:screen-search"))],[query,el=>type(el,"관리")]]
 const cases={
-  menu:[open],search:[[find("nav"),()=>window.dispatchEvent(new Event("whui:screen-search"))],
-    [find('[aria-label="화면 이름"]'),el=>type(el,"관리")]],
+  menu:[open],search,
+  "search-next":[...search,[query,el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}))]],
+  "search-clear":[...search,[find('dialog [aria-label="검색어 지우기"]')]],
   "tab-return":[[find('input[aria-label="검색어"]'),el=>type(el,"거치대")],
     [find('input[aria-label="검색어"]'),el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))],
     [find('nav [title^="쇼핑몰 상품 관리 ·"]')],[find('[aria-label^="상품 표"]'),()=>shadow.querySelector('nav [title^="신규주문 ·"]').click()]],

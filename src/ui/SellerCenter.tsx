@@ -3,7 +3,7 @@ import { notify } from "@/lib/ask"
 import { ChevronDown, ExternalLink, Star, Store } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { openSeller, readSellers, type Seller } from "@/bridge/seller-center"
 import { CorpChip } from "./CorpChip"
@@ -57,9 +57,9 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
         <Store />판매자센터<ChevronDown />
       </Button>
     </PopoverTrigger>
-    <PopoverContent align="end" sideOffset={8} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
-      <Input aria-label="판매자센터 검색" placeholder="쇼핑몰, 계정 ID, 별칭 검색" value={query}
-        onChange={event => setQuery(event.target.value)} className="shrink-0" />
+    <PopoverContent aria-label="판매자센터" align="end" sideOffset={8} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
+      <SearchInput aria-label="판매자센터 검색" placeholder="쇼핑몰, 계정 ID, 별칭 검색" value={query}
+        onValueChange={setQuery} containerClassName="shrink-0" />
       {notice && <p role="status" className="text-label text-warning-fg">{notice}</p>}
       <div className="min-h-0 overflow-y-auto">
         {!matches.length && <EmptyMessage className="p-4">{items.length ? "일치하는 계정이 없습니다." : "판매자센터에 연결할 계정이 없습니다."}</EmptyMessage>}
