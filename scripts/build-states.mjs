@@ -46,6 +46,31 @@ export async function buildStates({root,css,globalCss}) {
     ["출고지시","처리 여부 미확인","instruct-unsure"],
   ]})
   await buildGallery({root,css,globalCss,screen:{
+    name:"shell",title:"업무 탭과 화면 이동",about:"업무 탭과 메뉴에서 예시 주문, 상품, 문의를 오가 보세요. 계정과 기록은 예시이며 외부로 연결되지 않습니다.",
+    width:1464,height:760,tables:true,shell:true,
+    components:["shell/Shell","shell/WorkTabs","shell/PageHeader","shell/MenuDrawer","shell/ScreenSearch","SellerCenter","FallbackReason","PriceRestorer","RestoreNotice"],
+  },states:[
+    ["화면 이동","업무 탭과 표","home"],
+    ["화면 이동","고정한 탭 없음","no-pins"],
+    ["화면 이동","메뉴 펼침","menu"],
+    ["화면 이동","화면 찾기","search"],
+    ["업무 탭","다른 업무에서 복귀 · 검색 유지","tab-return"],
+    ["업무 탭","열려 있는 탭","tabs"],
+    ["업무 탭","업무 탭 관리","manage"],
+    ["업무 탭","검색 결과 없음","manage-empty"],
+    ["판매자센터","연결한 계정","seller"],
+    ["판매자센터","즐겨찾기","seller-star"],
+    ["판매자센터","연결할 계정 없음","seller-empty"],
+    ["판매자센터","검색 결과 없음","seller-no-match"],
+    ["상태 알림","업데이트 가능","update"],
+    ["상태 알림","업데이트 적용 중","update-busy"],
+    ["상태 알림","예약 원복 완료","restore"],
+    ["상태 알림","일부 상품 원복 확인","restore-partial"],
+    ["원래 화면","전환 이유","reason"],
+    ["원래 화면","의견 입력","reason-note"],
+    ["원래 화면","새 화면으로 돌아오기","off"],
+  ]})
+  await buildGallery({root,css,globalCss,screen:{
     name:"tables",title:"주문·상품·문의 표",about:"예시 행을 눌러 상세를 보고 표에서 F2로 고쳐 보세요. 변경은 이 카드에만 남습니다.",
     width:1464,height:744,tables:true,
     components:["Workspace","OrderTable","TableToolbar","DetailPanel","ProductSheet","ServiceSheet","SheetEditBar",
@@ -639,7 +664,8 @@ async function buildGallery({root,css,globalCss,screen,memo=false,tabs=false,shi
     entryPoints:[path(screen?screen.name+"-frame.jsx":shopTemplate?"shop-template-frame.jsx":panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productTools?"product-tools-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
-    plugins:dispatch||screen?.tables?[tablePreview(root,dispatch)]:screen?[{name:"demo-"+screen.name,setup(b){
+    loader:screen?.shell?{".svg":"dataurl"}:{},
+    plugins:dispatch||screen?.tables?[tablePreview(root,dispatch,screen?.shell)]:screen?[{name:"demo-"+screen.name,setup(b){
       // 화면과 공용 부품은 그대로 묶는다. 허용한 외부 연결만 미리보기 응답으로 바꾼다.
       b.onResolve({filter:/^@\/bridge\//},a=>screen.bindings.includes(a.path.slice("@/bridge/".length))?{path:path(screen.name+"-fixture.js")}:undefined)
     }}]:productForm?[{name:"demo-product",setup(b){

@@ -1,5 +1,5 @@
 import {useState} from "react"
-import {ctx,grid,mode,product,search} from "./tables-data"
+import {createTable,mode} from "./tables-data"
 import {renderPreview,shadow,steps,type} from "./preview-root"
 import {notify} from "@/lib/ask"
 import {EditStore} from "@/bridge/order-edit"
@@ -9,6 +9,7 @@ import {Workspace} from "@/ui/Workspace"
 import {NoticeProvider} from "@/components/ui/notice"
 
 document.documentElement.dataset.whuiShell="on"
+const {ctx,grid,product,search}=createTable(mode)
 const store=new EditStore("demo:tables:drafts")
 function Example(){
   const [active,setActive]=useState(null)

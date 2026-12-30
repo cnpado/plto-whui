@@ -1,0 +1,102 @@
+import {Activity,useEffect,useState,useSyncExternalStore} from "react"
+import {renderPreview,scenario,shadow,steps,type} from "./preview-root"
+import {createTable} from "./tables-data"
+import {currentState,workTabKey} from "./shell-fixture"
+import {EditStore} from "@/bridge/order-edit"
+import {Shell,ShellOffButton} from "@/ui/shell/Shell"
+import {PageHeader} from "@/ui/shell/PageHeader"
+import {AskHost} from "@/ui/AskHost"
+import {CategoryFrame} from "@/ui/CategoryFrame"
+import {Workspace} from "@/ui/Workspace"
+import {NoticeProvider} from "@/components/ui/notice"
+import {setPriceFeed} from "@/ui/price-feed"
+import {PriceRestorer} from "@/ui/PriceRestorer"
+import {notify} from "@/lib/ask"
+
+document.documentElement.dataset.whuiShell="on"
+if(scenario!=="no-pins")localStorage.setItem(workTabKey(),JSON.stringify({pins:["main.order_shipment_order_list","main.online_product_list","main.order_customer_inquiry_list"]}))
+if(scenario==="seller-star")localStorage.setItem("example:seller",JSON.stringify(["A001|demo2"]))
+if(scenario.startsWith("restore"))setPriceFeed({active:1,alert:0,due:["demo"]})
+if(scenario.startsWith("update"))document.documentElement.dataset.whuiUpdate="예시"
+const source={online_product_list:"products",prod_product_list:"sku",order_customer_inquiry_list:"inquiry",work:"work"}
+const views=new Map()
+function screen(state){
+  if(!views.has(state.name)){
+    const table=createTable(source[state.name.slice(5)]??"orders")
+    const {grid,search}=table
+    search.view.setAttribute("ui-view",state.name)
+    if(state.name.endsWith("_unstoring_list"))grid.rows=grid.rows.filter(r=>r.entity.ord_status==="출고대기")
+    const rows=grid.rows
+    const form={search_key:"name",search_type:"partial",search_word:""}
+    const snapshot=search.snapshot
+    const category=search.setCategory
+    search.snapshot=()=>({...snapshot(),form,total:grid.rows.length,tabs:[],dateTypes:[],actions:[]})
+    search.set=patch=>{Object.assign(form,patch);grid.schedule()}
+    search.search=()=>{
+      const word=form.search_word.trim()
+      const picked=search.categories().picked
+      grid.rows=rows.filter(r=>{
+        if(table.product&&picked!=="all"&&r.entity.category!==picked)return false
+        const text=r.entity.prod_name??r.entity.shop_sale_name
+        return !word||(form.search_type==="exact"?text===word:text.includes(word))
+      })
+      grid.seek(1)
+    }
+    search.setCategory=id=>{category(id);search.search()}
+    search.reset=()=>{form.search_word="";search.setCategory(null)}
+    search.reload=()=>grid.reloadData()
+    search.showSearchTab=()=>notify("상세 검색은 플토에서 이용할 수 있습니다.")
+    views.set(state.name,{...table,...state,store:new EditStore("demo:"+state.name)})
+  }
+  return views.get(state.name)
+}
+
+function Content({data:{search,title,grid,store,product}}){
+  const [active,setActive]=useState(null)
+  useSyncExternalStore(grid.subscribe,grid.getVersion)
+  return <div className="flex h-full flex-col bg-background">
+    <PageHeader search={search} title={title} typeTabs={false}/>
+    <div className="mx-4 mb-2 min-h-0 flex-1 overflow-hidden">
+      <CategoryFrame enabled={product} search={search} tabs={null}>
+        <Workspace grid={grid} editStore={store} framed frameSearch={search} active={active} setActive={setActive}
+          onShowOriginal={()=>notify("예시에서는 원래 표로 이동하지 않습니다.")}/>
+      </CategoryFrame>
+    </div>
+  </div>
+}
+function Example(){
+  const [on,setOn]=useState(scenario!=="off")
+  const [current,setCurrent]=useState(()=>screen(currentState()))
+  useEffect(()=>{
+    const visit=()=>setCurrent(screen(currentState()))
+    window.addEventListener("hashchange",visit)
+    return()=>window.removeEventListener("hashchange",visit)
+  },[])
+  if(!on)return <ShellOffButton onTurnOn={()=>setOn(true)}/>
+  return <>
+    <Shell onTurnOff={()=>setOn(false)}/>
+    <div className="fixed top-10 right-0 bottom-0 left-16 text-foreground">
+      {[...views.values()].map(data=><Activity key={data.name} mode={current===data?"visible":"hidden"}><Content data={data}/></Activity>)}
+    </div>
+    <PriceRestorer/>
+  </>
+}
+renderPreview(<NoticeProvider><AskHost/><Example/></NoticeProvider>,760)
+const find=s=>()=>shadow.querySelector(s)
+const more=[find('[title="업무 탭 더보기"]')]
+const open=["메뉴 열기"]
+const reason=["원래 플토 화면으로 보기"]
+const cases={
+  menu:[open],search:[[find("nav"),()=>window.dispatchEvent(new Event("whui:screen-search"))],
+    [find('[aria-label="화면 이름"]'),el=>type(el,"관리")]],
+  "tab-return":[[find('input[aria-label="검색어"]'),el=>type(el,"거치대")],
+    [find('input[aria-label="검색어"]'),el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))],
+    [find('nav [title^="쇼핑몰 상품 관리 ·"]')],[find('[aria-label^="상품 표"]'),()=>shadow.querySelector('nav [title^="신규주문 ·"]').click()]],
+  tabs:[more],manage:[more,["업무 탭 관리"]],
+  "manage-empty":[more,["업무 탭 관리"],[find('[aria-label="업무 메뉴 검색"]'),el=>type(el,"없는 업무")]],
+  seller:[["판매자센터"]],"seller-star":[["판매자센터"]],"seller-empty":[["판매자센터"]],
+  "seller-no-match":[["판매자센터"],[find('[aria-label="판매자센터 검색"]'),el=>type(el,"없는 계정")]],
+  "update-busy":[["업데이트"]],
+  reason:[open,reason],"reason-note":[open,reason,[find("dialog input"),el=>type(el,"작업 메뉴를 찾기 어려웠습니다.")]],
+}
+if(cases[scenario])void steps(cases[scenario])

@@ -192,4 +192,8 @@ export const survey=[
     found:["입력칸에 열 제목이 없고, 긴 오류는 잘리거나 스크롤해도 화면에 남을 수 있었습니다. 수령자명을 바꿀 때 적용 대상을 미리 알 수 없었습니다."],
     changed:["표에서 입력할 때 열 이름과 설명을 연결합니다. 합포장 수정 범위와 입력 오류를 같은 자리에 표시하고, 오류가 있으면 고쳐야 할 내용을 먼저 안내합니다."],
     views:[["합포장 수령자명","tables.html","order-bundle-edit"],["옵션 오류","tables.html","order-invalid"],["판매가 오류","tables.html","product-invalid"],["주소 편집","tables.html","order-address"]]},
+  {title:"업무 탭과 메뉴에서 화면을 오가는 흐름",when:"주문을 편집하다 상품이나 문의를 확인하고 돌아올 때",status:"개선",at:"12-30 17:47",check:"플토의 업무 탭에서 조회 조건을 잡은 채 상품이나 문의로 이동했다 돌아오세요. 이전 검색어와 결과가 남고, 판매자센터 검색과 업무 탭 관리가 서로 가리지 않는지 보세요.",
+    found:["개별 메뉴와 알림은 따로 확인할 수 있었지만, 주문과 상품 사이를 이동할 때의 검색과 편집 상태는 비교하기 어려웠습니다."],
+    changed:["실제 메뉴와 업무 탭, 화면 찾기, 표를 연결했습니다. 판매자센터의 빈 목록과 검색 결과 없음, 원복 완료와 일부 미반영도 같은 화면에서 구분해 봅니다."],
+    views:[["업무 복귀","shell.html","tab-return"],["화면 찾기","shell.html","search"],["고정 관리","shell.html","manage"],["판매자센터","shell.html","seller-star"],["일부 원복","shell.html","restore-partial"]]},
 ]

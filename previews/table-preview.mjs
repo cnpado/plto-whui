@@ -15,15 +15,15 @@ const allowed = new Set([
 
 export const tableModule = p => allowed.has(p.split("/").at(-1).replace(/\.ts$/,""))
 
-export function tablePreview(root, dispatch) {
+export function tablePreview(root, dispatch, shell = false) {
   return {name:"example-table",setup(build) {
     const fixture = name => ({path:join(root,"previews",name+"-fixture.js")})
     build.onResolve({filter:/^@\/bridge\/|^\.\//},a=>{
       if(!a.path.startsWith("@/bridge/")&&!a.importer.replaceAll("\\","/").includes("/src/bridge/"))return
       const name=a.path.split("/").at(-1)
       if(dispatch && (name==="dispatch-job"||name==="shipment-orders"))return fixture("dispatch")
-      if(live.has(name))return fixture("table")
+      if(live.has(name))return fixture(shell?"shell":"table")
     })
-    build.onResolve({filter:/^(?:@\/ui\/shell\/Shell|\.\/Shell)$/},()=>fixture("table"))
+    if(!shell)build.onResolve({filter:/^(?:@\/ui\/shell\/Shell|\.\/Shell)$/},()=>fixture("table"))
   }}
 }
