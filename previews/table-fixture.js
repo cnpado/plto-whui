@@ -27,7 +27,7 @@ export const readToolButtons = empty
 export const toolbarRow = () => null
 export const watchToolbar = subscribe
 export const readToolbar = () => ({left:[],right:[],bundle:null})
-export const PRODUCT_STATES = new Set(["main.online_product_list","main.product_list"])
+export const PRODUCT_STATES = new Set(["main.online_product_list","main.prod_product_list"])
 export class ErpSearch { static attach(){return null} }
 export const DATE_PRESETS=[["TODAY","오늘"],["PREDAY","어제"],["WEEK","1주"],["1MONTH","1개월"],["3MONTH","3개월"],["1YEARS","1년"],["ALL","전체"]].map(([key,label])=>({key,label}))
 const assignment = {drag:null,saving:false}

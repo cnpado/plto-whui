@@ -1,0 +1,69 @@
+import {useState} from "react"
+import {ctx,grid,mode,product,search} from "./tables-data"
+import {renderPreview,shadow,steps,type} from "./preview-root"
+import {EditStore} from "@/bridge/order-edit"
+import {AskHost} from "@/ui/AskHost"
+import {CategoryFrame} from "@/ui/CategoryFrame"
+import {Workspace} from "@/ui/Workspace"
+import {NoticeProvider} from "@/components/ui/notice"
+
+document.documentElement.dataset.whuiShell="on"
+const store=new EditStore("demo:tables:drafts")
+function Example(){
+  const [active,setActive]=useState(null)
+  return <div className="bg-background px-4 py-2 text-foreground" style={{height:720}}>
+    <CategoryFrame enabled={product} search={search} tabs={null}>
+      <Workspace grid={grid} editStore={store} framed frameSearch={search} active={active} setActive={setActive}
+        onShowOriginal={grid.serviceKind?()=>window.alert("예시에서는 원래 표로 이동하지 않습니다."):undefined}/>
+    </CategoryFrame>
+  </div>
+}
+renderPreview(<NoticeProvider><AskHost/><Example/></NoticeProvider>,744)
+
+const find=selector=>()=>shadow.querySelector(selector)
+const cell=(id,key)=>find('[data-cell="'+id+"|"+key+'"]')
+const key=value=>el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:value,bubbles:true,cancelable:true}))
+const table=find('[role="grid"]')
+const field=find("tbody td input:not([type=checkbox])")
+const review=[find('button[aria-keyshortcuts="Control+s"]')]
+const edit=(id,col,text)=>[[cell(id,col)],[table,key("F2")],[field,el=>type(el,text)],[field,key("Enter")]]
+const order=edit(1001,"shop_opt_name","화이트")
+const price=edit(11,"sale_price","42000")
+const select=[find('tbody [role="checkbox"]')]
+const memo=find('textarea[aria-label="새 주문 메모"]')
+const save=[...price,review,["상품 1개 저장"]]
+const scenarios={
+  selected:[select],
+  detail:[[cell(1001,"to_name")]],
+  related:[["상품 정보 P-1"]],
+  "order-width":[[find('[role="separator"][aria-label^="상품명 열 폭"]'),el=>{el.focus();key("ArrowRight")(el)}]],
+  "order-layout":[["표 설정"]],
+  "order-edit":order.slice(0,3),
+  "order-invalid":[...order.slice(0,2),[field,el=>type(el,"화이트🙂")]],
+  "order-draft":order,
+  "order-review":[...order,review],
+  "order-unknown":[...order,review,["주문 1건 저장"],[find('dialog[aria-label="주문 정보 저장 결과"] footer button')]],
+  "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],
+  "product-selected":[select],
+  "product-edit":price.slice(0,3),
+  "product-invalid":[...price.slice(0,2),[field,el=>type(el,"-100")]],
+  "product-draft":price,
+  "product-other":[...price,[review[0],()=>{ctx.tab=1;grid.schedule()}]],
+  "product-review":[...price,review],
+  "product-warning":[...edit(11,"sale_price","0"),review],
+  "product-saving":save,
+  "product-saved":save,
+  "product-unknown":save,
+  "product-partial":[...price,...edit(12,"sale_price","41500"),review,["상품 2개 저장"]],
+  "sku-draft":edit(20,"prod_name","기계식 키보드 K7 화이트"),
+  "inquiry-detail":[[cell(1001,"subject")]],
+  "inquiry-summary":[[cell(1001,"subject")],["요약"]],
+  "inquiry-missing":[[cell(1001,"subject")]],
+  "work-detail":[[cell(1001,"job")]],
+}
+if(mode.startsWith("memo-")){
+  const actions=[[cell(1001,"to_name")],[memo,el=>type(el,"출고 전 색상을 확인했습니다.")]]
+  if(mode==="memo-pin-failed")actions.push(["진행 중으로 고정해 등록"])
+  if(mode!=="memo-draft")actions.push(["메모 등록"])
+  void steps(actions)
+}else if(scenarios[mode])void steps(scenarios[mode])
