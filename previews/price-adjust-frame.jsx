@@ -100,7 +100,7 @@ createRoot(container).render(<PortalContainerContext.Provider value={portal}>
 </PortalContainerContext.Provider>)
 
 // 고르기, 검색, 할인율 입력과 저장은 실제 입력칸과 버튼으로 만든다.
-const rate={picked:"7",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",zero:"99.99",allzero:"99.99",unchanged:"0.01",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7",leave:"7",heldfailed:"7"}[state]
+const rate={picked:"7",outside:"7","outside-zero":"99.99",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",zero:"99.99",allzero:"99.99",unchanged:"0.01",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7",leave:"7",heldfailed:"7"}[state]
 const word={search:"키보드","search-wait":"키보드",empty:"없는 상품"}[state]
 const later=(find,act)=>{const el=find();if(el) act(el);else requestAnimationFrame(()=>later(find,act))}
 const button=text=>[...shadow.querySelectorAll("button")].find(b=>!b.disabled&&b.textContent.includes(text))
@@ -109,9 +109,10 @@ if(["runsstale","runsstaleempty"].includes(state)) later(()=>button("기록 새�
 if(state==="none") later(()=>button("고른 상품"),tab=>tab.click())
 if(rate) later(()=>shadow.querySelector("tbody [role=checkbox]"),()=>{
   if(state==="leave") requestAnimationFrame(()=>button("취소").click())
-  if(["lower","zero","allzero"].includes(state)) button("인하").click()
+  if(["lower","zero","allzero","outside-zero"].includes(state)) button("인하").click()
   type(shadow.querySelector("input[inputmode=decimal]"),rate)
   if(!preset) shadow.querySelector(state==="picked"?"tbody [role=checkbox]":"thead [role=checkbox]").click()
+  if(state==="outside"||state==="outside-zero") type(shadow.querySelector('input[aria-label="상품 찾기"]'),"키보드")
   if(state==="chosen") button("고른 상품").click()
   if(["saving","stopping","saved","partial"].includes(state)) later(()=>button("가격 저장"),save=>{
     save.click()

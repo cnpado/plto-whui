@@ -19,7 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection } from "@/bridge/price-products"
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
 import { saleStatus } from "@/bridge/sale-status"
-import { adjustmentPlan, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
+import { adjustmentPlan, outsideAdjustments, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
 import { refreshList, type Snapshot } from "@/lib/refresh"
 import { type PriceRun } from "@/lib/price-run"
 import { DialogTitle } from "./DialogTitle"
@@ -294,6 +294,8 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   const finding = view === "find"
   const failure = finding ? failed : typeof presetState === "object" ? presetState.failed : ""
   const loading = finding ? searching === "new" : presetState === "loading"
+  const outside = finding && items.length && !saving
+    ? outsideAdjustments(items, loading ? [] : groups.flatMap(g => g.shown)) : 0
   const empty = !anyShop && shopList.length ? "가격을 고칠 쇼핑몰을 고르세요."
     : hidden ? "고른 쇼핑몰에 있는 상품이 없습니다. 왼쪽에서 다른 쇼핑몰을 켜 보세요."
     : finding ? "조건에 맞는 쇼핑몰 상품이 없습니다." : "아직 고른 상품이 없습니다. ‘전체 상품’에서 고르세요."
@@ -443,12 +445,16 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {won(hidden)}개는 숨겼습니다.</p>}
         </div>
       </div>
-      <DialogFooter panels notice={(blocked || warnings > 0) && <>
+      <DialogFooter panels notice={(blocked || warnings > 0 || outside > 0) && <>
         {blocked && (records.error
           ? <ReloadWarning reading={records.reading} reload={reload}>
               {runs ? "조정 중인 상품을 갱신하지 못해 이전 목록을 표시합니다." : "이미 조정 중인 상품을 확인하지 못했습니다."} 다시 불러온 뒤 저장할 수 있습니다.
             </ReloadWarning>
           : <Loading>이미 조정 중인 상품을 확인하는 중…</Loading>)}
+        {outside > 0 && <div className="flex flex-wrap items-center gap-2">
+          <span className="text-warning-fg">저장할 쇼핑몰 상품 {won(items.length)}개 중 {won(outside)}개는 현재 목록에 없습니다.</span>
+          <Button variant="link" size="sm" className="px-0" onClick={() => setView("chosen")}>고른 상품 보기</Button>
+        </div>}
         {warnings > 0 && <label className="flex items-center gap-2 text-danger-fg">
           <Checkbox checked={confirmed} disabled={saving} onCheckedChange={v => setConfirmed(v === true)} />
           판매가가 50% 이상 바뀌는 쇼핑몰 상품 {won(warnings)}개를 확인했습니다.

@@ -44,6 +44,12 @@ export function adjustmentPlan<T extends { price: number }>(targets: T[], priceO
   return { items, zero, unchanged, warnings }
 }
 
+/** 저장 대상 중 지금 보는 목록에 없는 쇼핑몰 상품 수. 같은 마스터의 다른 계정도 구별한다. */
+export function outsideAdjustments(items: readonly { product: { id: string } }[], shown: readonly { id: string }[]) {
+  const ids = new Set(shown.map(p => p.id))
+  return items.filter(item => !ids.has(item.product.id)).length
+}
+
 /** 처음부터 표에서 가져온 선택과 검색어는 새로 입력한 조정 조건에 포함하지 않는다. */
 export function priceDraftChanged(before: ReadonlySet<string>, chosen: ReadonlyMap<string, unknown>, rate: string,
   direction: PriceDirection, dated: boolean, roundings: Record<string, PriceRounding>) {

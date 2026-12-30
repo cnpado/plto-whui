@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { adjustmentPlan, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate } from "./price-adjust"
+import { adjustmentPlan, outsideAdjustments, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate } from "./price-adjust"
 
 test("옥션은 10원 올림, 지마켓은 10원 내림으로 할인율을 역산한다", () => {
   assert.equal(adjustPrice(10000, 700, "raise", defaultRounding("A001")), 10760)
@@ -60,4 +60,13 @@ test("일괄 조정에서 실제 전송할 가격만 50% 기준으로 센다", (
   assert.equal(plan.warnings, 2)
   assert.deepEqual(plan.items.map(i => i.price), [5001,5000,14999,15000])
   assert.equal(plan.zero + plan.unchanged + plan.items.length, rows.length)
+})
+
+test("검색 결과에 없는 저장 대상은 마스터가 아닌 쇼핑몰 상품별로 세고 제외한 가격은 빼 둔다", () => {
+  const rows = [12000, 9000, 0, 10000].map((next, index) => ({ product: 1, id: String(index), price: 10000, next }))
+  const { items } = adjustmentPlan(rows, p => p.next)
+  assert.equal(outsideAdjustments(items, []), 2)
+  assert.equal(outsideAdjustments(items, [{ id: "1" }]), 1)
+  assert.equal(outsideAdjustments(items, [rows[0], rows[1]]), 0)
+  assert.equal(outsideAdjustments([], rows), 0)
 })

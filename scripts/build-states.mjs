@@ -515,6 +515,8 @@ export async function buildStates({root,css,globalCss,content}) {
     ["고르기","창에서 상품을 고름","picked"],
     ["고르기","검색어 변경 · 이전 결과 선택 차단","search-wait"],
     ["고르기","상품 검색","search"],
+    ["고르기","다른 검색에서 고른 상품도 저장","outside"],
+    ["고르기","0원 제외 후 목록 밖 저장 수량","outside-zero"],
     ["고르기","분류 전체 고르기","category"],
     ["고르기","고른 상품만 보기","chosen"],
     ["고르기","표에서 고른 채로 열기","preset"],
