@@ -467,6 +467,26 @@ export async function buildStates({root,css,globalCss}) {
     ["결과","접수 여부 미확인","unknown"],
     ["결과","접수 완료","done"],
   ]})
+  await buildGallery({root,css,globalCss,shopTemplate:true,states:[
+    ["고르기","처음 상태 · 모두 미지정","start"],
+    ["고르기","템플릿 목록","picker"],
+    ["고르기","맞는 템플릿 없음","picker-none"],
+    ["고르기","한 곳을 고름 · 같은 이름 넣기","one"],
+    ["고르기","다른 상품에서 가져오기","reference"],
+    ["고르기","가져온 뒤","filled"],
+    ["지금 템플릿","이미 지정한 템플릿을 바꿈","replace"],
+    ["지금 템플릿","상품마다 템플릿이 다름","mixed"],
+    ["지금 템플릿","고른 것이 지금과 같음","same"],
+    ["지금 템플릿","쇼핑몰이 많음 · 템플릿 없는 계정","many"],
+    ["저장","저장 중","saving"],
+    ["저장","저장 실패","save-failed"],
+    ["저장","저장 여부 미확인","save-unsure"],
+    ["저장","저장하지 않고 닫기","leave"],
+    ["불러오기","불러오는 중","loading"],
+    ["불러오기","불러오지 못함","failed"],
+    ["불러오기","가져올 상품 조회 실패","reference-failed"],
+    ["불러오기","선택한 쇼핑몰 상품 없음","empty"],
+  ]})
   buildIndex(root)
 }
 
@@ -479,11 +499,11 @@ function buildIndex(root) {
   console.log(file+" · 화면 "+survey.length+"개")
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,shopTemplate=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productTools?"product-tools.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=shopTemplate?"shop-template.html":panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productTools?"product-tools.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productTools?"product-tools-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(shopTemplate?"shop-template-frame.jsx":panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productTools?"product-tools-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     plugins:productForm?[{name:"demo-product",setup(b){
@@ -504,7 +524,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|sku-search|sku-check|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && p.endsWith("/template.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
@@ -571,6 +591,9 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   if(panels) html=html.replace("문자 작성 · PLTO","패널과 조작 영역 · PLTO").replace("문자 작성과 전송 결과","작업 창의 패널과 조작 영역")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","규칙을 적용한 예시 화면입니다. 실제 기능이 아니며 직접 눌러 볼 수 있습니다. 번호는 아래 설명과 짝을 이룹니다.")
     .replace("문자 작성 상태","예시 종류").replace("min(348px","min(900px")
+  if(shopTemplate) html=html.replace("문자 작성 · PLTO","템플릿 설정 · PLTO").replace("문자 작성과 전송 결과","쇼핑몰별 템플릿 설정 창")
+    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","쇼핑몰마다 템플릿을 고르거나 다른 상품에서 가져와 볼 수 있습니다. 쇼핑몰과 상품은 모두 예시이고 저장은 어디로도 보내지 않습니다. 시안이며 아직 플토 화면에 연결하지 않았습니다.")
+    .replace("문자 작성 상태","템플릿 설정 상태").replace("min(348px","min(900px")
   if(recheck) html=html.replace("문자 작성 · PLTO","주문재확인 처리 · PLTO").replace("문자 작성과 전송 결과","주문재확인 처리 흐름")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","첫 카드에서 전체 흐름을 직접 해 볼 수 있습니다. 주문과 직원은 모두 예시이고 실제 주문 상태는 바뀌지 않습니다. 시안이며 아직 플토 화면에 연결하지 않았습니다.")
     .replace("문자 작성 상태","주문재확인 처리 상태").replace("min(348px","min(900px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
@@ -592,7 +615,7 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   const pick=re=>html.match(re)?.[1]??""
   built.push({file,
     // 창이 실제 폭으로 놓이는 데 필요한 폭. 창 양옆과 카드의 여백 84px을 더한다.
-    width:productTools?1284:productForm||imageDrawer||imageLibrary?1524:0,
+    width:shopTemplate?924:productTools?1284:productForm||imageDrawer||imageLibrary?1524:0,
     title:pick(/<h1>([^<]*)<\/h1>/),about:pick(/<h1>[^<]*<\/h1>\s*<p>([^<]*)<\/p>/),count:states.length,ids:states.map(s=>s[2])})
   console.log(path(file)+" · "+states.length+"개 상태")
 }
