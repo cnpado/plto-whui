@@ -224,4 +224,8 @@ export const survey=[
     found:["주의할 판매가가 긴 목록 아래에 섞여 있었고, 어떤 상품의 가격이 얼마나 크게 바뀌는지 찾기 어려웠습니다."],
     changed:["상품 수와 수정한 칸 수, 확인할 상품 수를 구분합니다. 0원이나 50% 이상 오르거나 내리는 판매가부터 이유와 함께 보여 줍니다.","상품이나 가격을 바꾸면 다시 확인합니다. 화면에서 검토하는 순서만 바꾸고 저장 순서는 유지합니다."],
     views:[["일반 수정","tables.html","product-review"],["0원","tables.html","product-warning"],["판매가 확인","tables.html","product-prices"],["확인 완료","tables.html","product-prices-checked"],["한 상품 되돌림","tables.html","product-prices-revert"]]},
+  {title:"가격 일괄 조정에서 빠지는 상품",when:"끝수 처리 후 0원이 되거나 기존 판매가와 같아지는 상품이 있을 때",status:"개선",at:"12-30 23:04",check:"미리보기 ‘0원 일부 제외’에서 선택 8개, 0원 제외 4개, 판매가 확인 4개, 저장 4개가 맞는지 봅니다. ‘전부 제외’에서는 저장할 수 없어야 합니다. 실제 플토에서 가격을 저장하지 마세요.",
+    found:["끝수 처리로 0원이 되면 전송에서 빠져도 확인란에서 계속 세었습니다. 변동이 없어 저장하지 않을 상품 수도 표를 훑으며 세어야 했습니다."],
+    changed:["고른 수와 함께 0원·변동 없음으로 빠진 수를 구분합니다. 실제 가격을 바꿀 상품만 확인란과 저장 건수에 반영합니다. 전부 제외되면 저장할 변경이 없다고 알립니다."],
+    views:[["0원 일부 제외","price-adjust.html","zero"],["전부 제외","price-adjust.html","allzero"],["변동 없음","price-adjust.html","unchanged"],["50% 이상 변동","price-adjust.html","warning"]]},
 ]

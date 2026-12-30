@@ -19,7 +19,8 @@ const names=["무선 마우스 M100 블랙","기계식 키보드 K87 저소음 �
 const prices=[27900,84000,63500,31200]
 const extra=state==="shops"?["위메프","티몬","쿠팡","인터파크","롯데온","신세계몰","오늘의집","카카오","테무","알리","지에스샵","홈앤쇼핑"].map((name,i)=>["B"+i,name,"demo-shop-"+i]):[]
 const shops=[["A001","옥션","demo-first"],["A001","옥션","demo-second"],["A006","지마켓","demo-first"],["A006","지마켓","demo-second"],["A112","11번가","demo-shop"],["A077","스마트스토어","demo-store"],...extra]
-const products=names.flatMap((name,i)=>shops.map(([shopCode,shop,account],j)=>{
+const shownShops=state==="allzero"?shops.filter(([code])=>code==="A001"):shops
+const products=names.flatMap((name,i)=>shownShops.map(([shopCode,shop,account],j)=>{
   const id=String(1000+i*10+j)
   const base=prices[i]
   return {id,product:i+1,title:name,masterCode:"PLTO-"+(i+1),category:[2,3,5,1][i],name,code:"DEMO"+id,shopCode,shop,account,status:i===3&&j<2?"판매중지":i===2&&j===2?"수정대기":"판매중",
@@ -98,7 +99,7 @@ createRoot(container).render(<PortalContainerContext.Provider value={portal}>
 </PortalContainerContext.Provider>)
 
 // 고르기, 검색, 할인율 입력과 저장은 실제 입력칸과 버튼으로 만든다.
-const rate={picked:"7",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7",leave:"7",heldfailed:"7"}[state]
+const rate={picked:"7",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",zero:"99.99",allzero:"99.99",unchanged:"0.01",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7",leave:"7",heldfailed:"7"}[state]
 const word={search:"키보드",empty:"없는 상품"}[state]
 const later=(find,act)=>{const el=find();if(el) act(el);else requestAnimationFrame(()=>later(find,act))}
 const button=text=>[...shadow.querySelectorAll("button")].find(b=>!b.disabled&&b.textContent.includes(text))
@@ -111,7 +112,7 @@ if(["runsstale","runsstaleempty"].includes(state)) later(()=>button("기록 새�
 if(state==="none") later(()=>button("고른 상품"),tab=>tab.click())
 if(rate) later(()=>shadow.querySelector("tbody [role=checkbox]"),()=>{
   if(state==="leave") requestAnimationFrame(()=>button("취소").click())
-  if(state==="lower") button("인하").click()
+  if(["lower","zero","allzero"].includes(state)) button("인하").click()
   type(shadow.querySelector("input[inputmode=decimal]"),rate)
   if(!preset) shadow.querySelector(state==="picked"?"tbody [role=checkbox]":"thead [role=checkbox]").click()
   if(state==="chosen") button("고른 상품").click()

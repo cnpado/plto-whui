@@ -18,9 +18,8 @@ import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection } from "@/bridge/price-products"
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
-import { priceWarning } from "@/bridge/product-fields"
 import { saleStatus } from "@/bridge/sale-status"
-import { priceDraftChanged, adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
+import { adjustmentPlan, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
 import { refreshList, type Snapshot } from "@/lib/refresh"
 import { type PriceRun } from "@/lib/price-run"
 import { DialogTitle } from "./DialogTitle"
@@ -204,7 +203,6 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   const roundingOf = (code: string) => roundings[code] ?? defaultRounding(code)
   const rate = parseRate(rateText)
   const priceOf = (p: PriceProduct) => rate == null ? null : adjustPrice(p.price, rate, direction, roundingOf(p.shopCode))
-  const warns = (p: PriceProduct) => { const price = priceOf(p); return price != null && priceWarning("sale_price", String(p.price), String(price)) }
 
   const byProduct = new Map<number, Group>()
   for (const p of view === "find" ? found.products : chosen.values()) {
@@ -218,14 +216,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
 
   const targets = [...chosen.values()].filter(p => shopOn(p) && !held.has(p.id))
   const targetProducts = new Set(targets.map(p => p.product)).size
-  const items = targets.flatMap(product => {
-    const price = priceOf(product)
-    return !price || price === product.price ? [] : [{ product, price }]
-  })
-  const warnings = targets.filter(warns).length
+  const { items, zero, unchanged, warnings } = adjustmentPlan(targets, priceOf)
   const live = items.filter(i => i.product.status === "판매중" || i.product.status === "종료대기").length
   // 자동 갱신으로 대상이 바뀌면 다른 상품에 앞서 한 확인을 적용하지 않는다.
-  const review = warnings ? JSON.stringify(items.map(i => [i.product.id, i.price])) : ""
+  const review = warnings ? JSON.stringify(items.map(i => [i.product.id, i.product.price, i.price])) : ""
   const confirmed = !!review && approval === review
   const setConfirmed = (yes: boolean) => setApproval(yes ? review : "")
   const canSave = !blocked && items.length > 0 && (!warnings || confirmed) && !saving && presetState !== "loading" && (!book || until === "hand" || due != null)
@@ -424,7 +418,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                           won(p.price),
                           taken ? <span className="text-label text-muted-foreground" title="진행 중인 조정에 들어 있습니다. 먼저 원복하거나 끝내면 다시 고를 수 있습니다.">{until == null ? "조정 중" : `${new Date(until).getMonth() + 1}/${new Date(until).getDate()} 원복 예정`}</span>
                             : !on || price == null ? <span className="text-subtle-foreground">-</span> : !price ? "0원 · 제외" : price === p.price ? "변동 없음"
-                            : <span className={warns(p) ? "font-semibold text-danger-fg" : "font-semibold"} title={(price > p.price ? "+" : "-") + won(Math.abs(price - p.price))}>{won(price)}</span>,
+                            : <span className={needsPriceCheck(p.price, price) ? "font-semibold text-danger-fg" : "font-semibold"} title={(price > p.price ? "+" : "-") + won(Math.abs(price - p.price))}>{won(price)}</span>,
                         ],
                       }
                     }),
@@ -453,12 +447,16 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
       </>}>
           <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{saving
             ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : sent === items.length ? "저장된 가격을 확인하는 중…" : `저장하는 중 ${won(sent)} / ${won(items.length)}`
-            : [targets.length > 0 && `상품 ${won(targetProducts)}개 · 쇼핑몰 상품 ${won(targets.length)}개를 골랐습니다.`,
-                live > 0 && `판매중·종료대기 ${won(live)}개는 저장하면 수정대기로 바뀔 수 있습니다.`].filter(Boolean).join(" ")}</p>
+            : [targets.length > 0 && `상품 ${won(targetProducts)}개 · 쇼핑몰 상품 ${won(targets.length)}개 선택`,
+                zero > 0 && `0원 ${won(zero)}개 제외`,
+                unchanged > 0 && `변동 없음 ${won(unchanged)}개 제외`,
+                live > 0 && `판매중·종료대기 ${won(live)}개는 수정대기로 바뀔 수 있습니다.`].filter(Boolean).join(" · ")}</p>
           {saving
             ? <Button variant="outline" disabled={stopping || sent === items.length} onClick={() => { stop.current?.abort(); setStopping(true) }}>멈추기</Button>
             : <Button variant="outline" onClick={leave}>취소</Button>}
-          <Button loading={saving} disabled={!canSave} onClick={run}>쇼핑몰 상품 {won(items.length)}개 가격 저장</Button>
+          <Button loading={saving} disabled={!canSave} onClick={run}>
+            {items.length ? `쇼핑몰 상품 ${won(items.length)}개 가격 저장` : zero || unchanged ? "저장할 변경 없음" : "가격 저장"}
+          </Button>
       </DialogFooter>
       </>}
     </div>

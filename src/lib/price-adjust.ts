@@ -26,6 +26,24 @@ export function adjustPrice(price: number, rate: number, direction: PriceDirecti
   return ((rounding === "up") === (direction === "raise") ? Math.ceil(value / 10) : Math.floor(value / 10)) * 10
 }
 
+export const needsPriceCheck = (original: number, next: number) =>
+  next === 0 || Math.abs(next - original) >= original / 2
+
+/** 일괄 조정은 끝수 처리로 0원이 되거나 가격이 그대로면 보내지 않는다. */
+export function adjustmentPlan<T extends { price: number }>(targets: T[], priceOf: (p: T) => number | null) {
+  let zero = 0, unchanged = 0, warnings = 0
+  const items: { product: T; price: number }[] = []
+  for (const product of targets) {
+    const price = priceOf(product)
+    if (price == null) continue
+    if (!price) { zero++; continue }
+    if (price === product.price) { unchanged++; continue }
+    items.push({ product, price })
+    if (needsPriceCheck(product.price, price)) warnings++
+  }
+  return { items, zero, unchanged, warnings }
+}
+
 /** 처음부터 표에서 가져온 선택과 검색어는 새로 입력한 조정 조건에 포함하지 않는다. */
 export function priceDraftChanged(before: ReadonlySet<string>, chosen: ReadonlyMap<string, unknown>, rate: string,
   direction: PriceDirection, dated: boolean, roundings: Record<string, PriceRounding>) {

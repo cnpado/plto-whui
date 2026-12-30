@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { priceDraftChanged, adjustPrice, defaultRounding, parseRate } from "./price-adjust"
+import { adjustmentPlan, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate } from "./price-adjust"
 
 test("옥션은 10원 올림, 지마켓은 10원 내림으로 할인율을 역산한다", () => {
   assert.equal(adjustPrice(10000, 700, "raise", defaultRounding("A001")), 10760)
@@ -34,4 +34,30 @@ test("조정 조건이나 선택을 바꾼 경우에만 닫기 전에 묻는다"
   assert.equal(draft([]), true)
   assert.equal(priceDraftChanged(new Set(), new Map(), "", "raise", true, {}), true)
   assert.equal(priceDraftChanged(new Set(), new Map(), "", "raise", false, { A006: "up" }), true)
+})
+
+test("끝수로 0원이 된 상품은 일괄 저장과 확인 건수에서 함께 뺀다", () => {
+  const rows = [{code:"A001", price:27900}, {code:"A006", price:27900}]
+  const result = adjustmentPlan(rows, p => adjustPrice(p.price, 9999, "lower", defaultRounding(p.code)))
+  assert.deepEqual(result.items, [{product: rows[1], price:10}])
+  assert.equal(result.zero, 1)
+  assert.equal(result.unchanged, 0)
+  assert.equal(result.warnings, 1)
+  assert(needsPriceCheck(27900, 0)) // 표에서 0원을 직접 입력하면 확인이 필요하다.
+})
+
+test("끝수 때문에 변동이 없는 경우와 할인율을 입력하지 않은 경우를 구분한다", () => {
+  const rows = [{price:10000}, {price:20000}]
+  assert.deepEqual(adjustmentPlan(rows, p => adjustPrice(p.price, 1, "raise", "down")),
+    {items:[], zero:0, unchanged:2, warnings:0})
+  assert.deepEqual(adjustmentPlan(rows, () => null), {items:[], zero:0, unchanged:0, warnings:0})
+  assert.deepEqual(adjustmentPlan(rows, () => 0), {items:[], zero:2, unchanged:0, warnings:0})
+})
+
+test("일괄 조정에서 실제 전송할 가격만 50% 기준으로 센다", () => {
+  const rows = [0,10000,5001,5000,14999,15000].map(next => ({price:10000, next}))
+  const plan = adjustmentPlan(rows, p => p.next)
+  assert.equal(plan.warnings, 2)
+  assert.deepEqual(plan.items.map(i => i.price), [5001,5000,14999,15000])
+  assert.equal(plan.zero + plan.unchanged + plan.items.length, rows.length)
 })
