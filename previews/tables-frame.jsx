@@ -41,6 +41,7 @@ const memo=find('textarea[aria-label="새 주문 메모"]')
 const save=[...price,review,["상품 1개 저장"]]
 const scenarios={
   selected:[select],
+  "selection-cleared":[...order,select,["선택 해제"]],
   detail:[[cell(1001,"to_name")]],
   related:[["상품 정보 P-1"]],
   "order-width":[[find('[role="separator"][aria-label^="상품명 열 폭"]'),el=>{el.focus();key("ArrowRight")(el)}]],
@@ -68,6 +69,7 @@ const scenarios={
   "order-mixed":[...orderSave,closeResult,...second],
   "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],
   "product-selected":[select],
+  "product-all":[[find('thead [role="checkbox"]')]],
   "product-edit":price.slice(0,3),
   "product-invalid":[...price.slice(0,2),[field,el=>type(el,"-100")]],
   "product-draft":price,

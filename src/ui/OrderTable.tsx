@@ -116,6 +116,7 @@ interface HeaderCtx {
   resize: (id: string, width: number) => void
   allSelected: boolean
   someSelected: boolean
+  setAll: (selected: boolean) => void
   /** 고정되지 않은(옮길 수 있는 영역의) 열 순서 */
   centerKeys: string[]
   dragKey: string | null
@@ -270,7 +271,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
             aria-label={grid instanceof DispatchGrid ? "검색 결과 전체 선택" : "이 페이지 전체 선택"}
             title={grid instanceof DispatchGrid ? "모든 페이지의 검색 결과 선택" : undefined}
             checked={ctx.allSelected ? true : ctx.someSelected ? "indeterminate" : false}
-            onCheckedChange={() => grid.setAllSelected(!ctx.allSelected)}
+            onCheckedChange={() => ctx.setAll(!ctx.allSelected)}
           />
         </div>
       ) : erp?.sortable ? (
@@ -941,6 +942,14 @@ export function OrderTable({
     grid.bundleProducts(id, visible).then(update, () => update("error"))
   }
 
+  const anchorRef = useRef<string | null>(null)
+  // 범위를 새로 정하고 난 뒤 Shift로 이전 선택까지 끌어오지 않는다.
+  const setAll = (selected: boolean) => {
+    if (snap.loading) return
+    anchorRef.current = null
+    grid.endContext()
+    grid.setAllSelected(selected)
+  }
   // 우클릭한 행만 대상일 때는 ERP에 잠시 선택돼 있어도 선택으로 보이지 않는다.
   const contextOnly = grid.contextOnly()
   const allSelected = !contextOnly && (dispatch ? snap.totalItems > 0 && snap.selectedCount === snap.totalItems
@@ -1104,6 +1113,7 @@ export function OrderTable({
     },
     allSelected,
     someSelected,
+    setAll,
     centerKeys,
     dragKey,
     setDragKey,
@@ -1359,7 +1369,6 @@ export function OrderTable({
   const [popover, setPopover] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
   const [notice, setNotice] = useState<{ text: string; key: string } | null>(null)
   const noticeRef = useRef<Element | null>(null)
-  const anchorRef = useRef<string | null>(null)
   const activateTimer = useRef(0)
   const editUnsupported = grid.isOrderList ? grid.orderEditUnsupported() : null
   const blockedFor = (row: ErpRow) => editUnsupported ?? (grid.isOrderList ? store.pendingReason(row.entity) : null)
@@ -1528,7 +1537,7 @@ export function OrderTable({
     // Ctrl(⌘)+A: 머리칸 체크박스와 같은 범위를 모두 고른다. 한글 입력 상태에서도 되도록 글자 대신 키 자리로 본다.
     if (e.code === "KeyA" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
       e.preventDefault()
-      if (!snap.loading && rows.length && leafIds.includes(SELECT_ID)) grid.setAllSelected(true)
+      if (rows.length && leafIds.includes(SELECT_ID)) setAll(true)
       return
     }
     if (!focus) {
@@ -1663,6 +1672,7 @@ export function OrderTable({
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
         tools={tools}
         grid={grid}
+        clearSelection={() => setAll(false)}
         snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
         onShowOriginal={onShowOriginal}
         onOpenDetail={detailCollapsed ? onOpenDetail : undefined}

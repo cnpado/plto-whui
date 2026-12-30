@@ -1,5 +1,5 @@
 import {mode,search,source} from "./dispatch-fixture"
-import {renderPreview,shadow} from "./preview-root"
+import {renderPreview,shadow,steps as play} from "./preview-root"
 import {EditStore} from "@/bridge/order-edit"
 import {AskHost} from "@/ui/AskHost"
 import {NoticeProvider} from "@/components/ui/notice"
@@ -53,3 +53,8 @@ if(["work","excluded","returned"].includes(mode)) {
   }
   requestAnimationFrame(pick)
 }
+if(mode==="across-pages")void play([
+  [()=>shadow.querySelector("tbody [role=checkbox]")],
+  ["다음 페이지"],
+  [()=>shadow.querySelector('tbody [data-cell^="1021|"]')?.closest("tr")?.querySelector('[role="checkbox"]')],
+])

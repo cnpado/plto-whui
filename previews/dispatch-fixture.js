@@ -9,6 +9,7 @@ const sample=[
   ["KH","무선 마우스 M1","출고대기",6],["KH","마우스패드 대형","출고대기",7],["IP","레이저 프린터 L20","출고대기",8],
   ["IP","정품 토너 T20 컬러","출고보류",9],["KH","기계식 키보드 K7","운송장출력",10],["IP","라벨지 A4","출고완료",11],
 ]
+if(mode==="across-pages")for(let i=sample.length;i<24;i++)sample.push(["KH","포장 상자 "+(i+1),"신규주문",i+1])
 const orders=sample.map(([corp,product,status,bundle],i)=>({
   id:String(1001+i),bundle:String(2026122800000000+bundle),corp,product,
   entity:{uniq:String(1001+i),bundle_no:String(2026122800000000+bundle),ord_status:status,shop_sale_name:product,corp,to_name:["정솔","이바다","김새봄","최하늘"][i%4],sale_cnt:1,shop_name:corp+" 예시몰",shop_ord_no:"DEMO-"+(i+1),shop_opt_name:i%2?"블랙":"기본",wdate:"2026-12-28",sol_no:1},
@@ -51,6 +52,7 @@ const view=document.createElement("div")
 view.setAttribute("ui-view","main.order_list")
 document.body.append(view)
 export const source=new ErpGrid({kind:"order",rows:orders.map(o=>o.entity)},view)
+if(mode==="across-pages")source.setPageSize(20)
 const shot={hasDate:true,hasWord:true,form,total:0,tabs:[],states:[],
   actions:["주문수집","직접입력","동기화"].map(label=>({label,disabled:false,el:document.createElement("button")})),
   keyItems:[{label:"전체",value:"all"}],dateTypes:[{label:"주문 수집일",value:"wdate"}]}
