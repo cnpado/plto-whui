@@ -36,7 +36,7 @@ export function createTable(mode){
     orders[0].bundle_no=0
     orders[1].bundle_no="0"
   }
-  if(mode==="order-scroll"){
+  if(mode==="order-scroll"||mode.startsWith("order-pages")){
     const sample=orders.slice()
     for(let i=orders.length;i<96;i++)orders.push({...sample[i%sample.length],
       uniq:String(1001+i),shop_ord_no:"DEMO-"+(i+1),bundle_no:"B-"+(i+1),memo_yn:0})
@@ -62,6 +62,7 @@ export function createTable(mode){
   }
   const grid=new ErpGrid({kind,service,columns:columns[service??kind],loading:mode==="loading",
     rows:service?serviceRows:sku?stock:product?products:orders},el)
+  if(mode.startsWith("order-pages"))grid.pageSize=20
   const rows=grid.rows
   grid.related=async row=>({rows:products.filter(p=>p.shop_sale_no===row.entity.shop_sale_no&&p.shop_cd===row.entity.shop_cd),partial:false})
   let picked=null,word=mode==="filtered"?"무선 트랙볼":""

@@ -33,18 +33,21 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * 저장한다. 보내기 전 단계에서 실패하면 아무것도 보내지 않고 오류를 던진다.
  * 보내기가 실패하면 오류를 던지고 초안은 그대로 둔다. 보낸 뒤에는 주문별 결과를 돌려주고, 확인된 주문의 초안만 지운다.
  */
-export async function saveDrafts(store: EditStore, deps: SaveDeps): Promise<SaveReport> {
+export async function saveDrafts(store: EditStore, deps: SaveDeps, reviewed?: ReadonlySet<string>): Promise<SaveReport> {
+  const version = store.getVersion()
   deps.onPhase?.("checking")
   try {
     await deps.reload()
   } catch (e) {
     throw new Error(`저장 전에 플토 목록을 다시 불러오지 못해 저장하지 않았습니다. (${msg(e)})`)
   }
+  if (store.getVersion() !== version) throw new Error("검토한 내용이 바뀌어 저장하지 않았습니다. 수정 내역을 다시 확인하세요.")
   const before = deps.current()
   const errors = store.errors(before)
   if (errors.length) return { kind: "blocked", errors }
 
-  const plan = store.plan(before)
+  // 통합 출고의 재조회에는 다른 페이지 주문도 들어온다. 검토 화면에서 뺀 주문은 그대로 둔다.
+  const plan = store.plan(before, reviewed)
   const held: SaveOutcome[] = plan.held.map((h) => ({ ...h, status: "held" }))
   if (!plan.send.length) return { kind: "done", outcomes: held }
 

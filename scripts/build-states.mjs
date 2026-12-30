@@ -103,6 +103,8 @@ export async function buildStates({root,css,globalCss}) {
     ["주문 편집","합포장 · 수령 정보만 되돌림","order-bundle-revert"],
     ["주문 편집","상세에서 합포장 주소 고치기","order-address"],
     ["주문 편집","저장 전 확인","order-review"],
+    ["주문 편집","두 페이지 수정 · 이번에 보낼 주문","order-pages"],
+    ["주문 편집","두 페이지 수정 · 제외한 초안 유지","order-pages-saved"],
     ["주문 편집","저장 완료 · 표에서 계속 작업","order-saved"],
     ["주문 편집","저장한 주문 확인","order-report"],
     ["주문 편집","일부 반영 · 미반영 먼저 보기","order-partial"],

@@ -336,14 +336,17 @@ export class EditStore {
    * - 묶음 항목(연락처·주소)을 고친 주문은 같은 묶음에서 고친 주문 하나라도 빠지면 함께 뺀다(묶음 안 값이 갈라지지 않게).
    * 보낼 주문은 지금 ERP 값 위에 고친 칸만 얹는다.
    */
-  plan(current: Map<string, Entity>): SavePlan {
+  plan(current: Map<string, Entity>, reviewed?: ReadonlySet<string>): SavePlan {
     const drafts = this.list()
     const held: SaveHold[] = []
     const heldBundles = new Set(this.pendingBundles)
     const onPage = drafts.filter((d) => {
       if (d.pending) return false
-      if (current.has(d.uniq)) return true
-      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장하세요." })
+      const excluded = reviewed && !reviewed.has(d.uniq)
+      if (!excluded && current.has(d.uniq)) return true
+      held.push({ uniq: d.uniq, title: d.title, reason: excluded
+        ? "검토할 때 제외한 주문입니다. 이 주문과 같은 묶음이 보이는 페이지에서 저장하세요."
+        : "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장하세요." })
       const bundle = bundleKey(d.bundle_no)
       if (bundle && hasBundleChange(d)) heldBundles.add(bundle)
       return false

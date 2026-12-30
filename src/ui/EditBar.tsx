@@ -97,8 +97,8 @@ export function EditBar({
     }
   }
 
-  const save = async () => {
-    if (busy.current || !editable.length || store.errors(currentEntities()).length) return
+  const save = async (reviewed: ReadonlySet<string>) => {
+    if (busy.current || !reviewed.size || version !== store.getVersion() || store.errors(currentEntities()).length) return
     busy.current = true
     setResult(null)
     try {
@@ -107,7 +107,7 @@ export function EditBar({
         current: () => grid.orderEntities(),
         send: (rows) => grid.saveOrderEdits(rows),
         onPhase: setPhase,
-      })
+      }, reviewed)
       if (report.kind === "blocked") setResult({ kind: "blocked" })
       else showReport(report.outcomes)
     } catch (e) {
@@ -238,7 +238,7 @@ function SaveDialog({
   current: Map<string, Record<string, unknown>>
   phase: SavePhase | null
   error: string | null
-  onSave: () => void
+  onSave: (reviewed: ReadonlySet<string>) => void
   onClose: () => void
 }) {
   const drafts = store.list().filter(d => !d.pending)
@@ -292,7 +292,8 @@ function SaveDialog({
           <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
             취소
           </Button>
-          <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked} onClick={onSave}>
+          <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked}
+            onClick={() => onSave(new Set(send.map(item => item.draft.uniq)))}>
             주문 {formatCount(send.length)}건 저장
           </Button>
         </DialogFooter>

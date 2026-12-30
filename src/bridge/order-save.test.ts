@@ -366,3 +366,37 @@ test("단독 주문의 연락처 저장 여부를 확인하는 동안 다른 단
   s.set([erp.entity("2")], "to_name", "둘째 주문")
   assert.deepEqual(s.plan(erp.deps.current()).send.map(x => x.draft.uniq), ["2"])
 })
+
+test("저장 전에 다른 페이지까지 다시 읽어도 검토한 주문만 보낸다", async () => {
+  const erp = fakeErp([order("1"), order("2")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_opt_name", "이전 페이지 수정")
+  s.set([erp.entity("2")], "shop_opt_name", "지금 페이지 수정")
+  const reviewed = s.plan(new Map([["2", erp.entity("2")]]))
+  const report = await saveDrafts(s, erp.deps, new Set(reviewed.send.map(item => item.draft.uniq)))
+  assert.deepEqual(erp.sent[0].map(row => row.uniq), ["2"])
+  assert.deepEqual(s.list().map(d => d.uniq), ["1"])
+  assert.equal(outcomesOf(report).find(item => item.uniq === "1")?.status, "held")
+  assert.equal(erp.db.get("1")!.shop_opt_name, "기본")
+})
+
+test("검토 당시 빠진 합포장이 다시 보이더라도 한 건만 저장하지 않는다", async () => {
+  const erp = fakeErp([order("1", {bundle_no:"A"}), order("2", {bundle_no:"A"}), order("3")])
+  const s = store()
+  s.set([erp.entity("1"), erp.entity("2")], "to_name", "수령인")
+  s.set([erp.entity("3")], "shop_opt_name", "일반 수정")
+  await saveDrafts(s, erp.deps, new Set(["1","3"]))
+  assert.deepEqual(erp.sent[0].map(row => row.uniq), ["3"])
+  assert.deepEqual(s.list().map(d => d.uniq), ["1","2"])
+})
+
+test("저장 직전 조회 도중 바뀐 초안은 다시 검토하고 보내도록 남긴다", async () => {
+  const erp = fakeErp([order("1")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_opt_name", "첫 수정")
+  await assert.rejects(saveDrafts(s, { ...erp.deps, reload: async () => {
+    s.set([erp.entity("1")], "shop_opt_name", "두 번째 수정")
+  }}, new Set(["1"])), /검토한 내용이 바뀌어/)
+  assert.equal(erp.sent.length, 0)
+  assert.equal(s.list()[0].changes.shop_opt_name, "두 번째 수정")
+})

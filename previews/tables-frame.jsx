@@ -33,6 +33,7 @@ const order=edit(1001,"shop_opt_name","화이트")
 const orderSave=[...order,review,["주문 1건 저장"]]
 const closeResult=[find('dialog[aria-label="주문 정보 저장 결과"] header [aria-label="닫기"]')]
 const second=edit(1002,"shop_opt_name","그레이")
+const pages=[...order,["다음 페이지"],...edit(1021,"shop_opt_name","그린"),review]
 const bundleReview=[...edit(1002,"to_name","예시 수령자"),...second,review]
 const price=edit(11,"sale_price","42000")
 const select=[find('tbody [role="checkbox"]')]
@@ -56,6 +57,8 @@ const scenarios={
   "order-bundle-revert":[...bundleReview,["수령 정보 되돌리기"]],
   "order-bundle-edit":edit(1002,"to_name","예시 수령자").slice(0,3),
   "order-review":[...order,review],
+  "order-pages":pages,
+  "order-pages-saved":[...pages,["주문 1건 저장"]],
   "order-saved":orderSave,
   "order-report":[...orderSave,["결과 보기"]],
   "order-recheck":orderSave,
