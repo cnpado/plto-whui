@@ -26,6 +26,13 @@ article{padding:24px 32px 32px;min-width:0}
 .facts ul{padding-left:20px;margin-top:8px}
 .facts li+li{margin-top:4px}
 .note{margin:24px 0;max-width:720px}
+.day{margin:32px 0 8px}
+.checks{list-style:none;margin:0;padding:0;max-width:880px}
+.checks li{display:grid;grid-template-columns:48px 1fr;gap:12px;padding:12px 0;border-top:1px solid #dfe2e8}
+.checks time{color:#555f71;font-variant-numeric:tabular-nums}
+.checks button{padding:0;font-weight:600;text-align:left}
+.checks button:hover{text-decoration:underline}
+.checks p{margin-top:4px;word-break:keep-all}
 nav{display:flex;flex-wrap:wrap;gap:16px;border-bottom:1px solid #dfe2e8}
 nav button{padding:8px 0;color:#555f71;font-weight:500}
 nav button:hover{color:#1c2028}
@@ -42,11 +49,11 @@ const {survey,galleries}=/*INDEX_DATA*/
 const aside=document.querySelector("aside"),article=document.querySelector("article")
 const add=(parent,tag,text,attrs={})=>{const el=document.createElement(tag);if(text)el.textContent=text;for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el}
 const pages=[]
-const entry=(title,mark,draw)=>{
+const entry=(title,mark,draw,survey)=>{
   const index=pages.length,button=add(aside,"button","",{type:"button"})
   add(button,"span",title);add(button,"span",mark)
   button.onclick=()=>{location.hash=String(index+1)}
-  pages.push({button,draw})
+  pages.push({button,draw,survey})
 }
 // 실제 창보다 좁은 자리에서는 배치가 달라지므로, 실제 폭으로 그린 뒤 자리에 맞게 줄인다.
 const fit=stage=>{
@@ -69,10 +76,28 @@ addEventListener("message",e=>{
   frame.style.height=e.data.height+"px"
   fit(frame.parentElement)
 })
-for(const status of [...new Set(survey.map(s=>s.status))]) {
-  add(aside,"h3",{개선:"개선한 화면","일부 개선":"일부만 개선한 화면",확인만:"조사하고 그대로 둔 화면","다음 후보":"다음에 개선할 후보"}[status]??status)
-  for(const s of survey.filter(s=>s.status===status)) entry(s.title,s.views.length?String(s.views.length):"",()=>{
-    add(article,"h2",s.title);add(article,"p",s.when,{class:"when"})
+const improved=survey.filter(s=>s.at).sort((a,b)=>b.at.localeCompare(a.at))
+const checks=improved.filter(s=>s.check)
+const day=at=>{const [,m,d]=at.match(/^(\d+)-(\d+)/);return `${Number(m)}월 ${Number(d)}일`}
+entry("확인할 화면",String(checks.length),()=>{
+  add(article,"h2","확인할 화면")
+  add(article,"p","아직 배포하지 않은 변경입니다. 최근에 고친 것부터 놓았습니다. 확장 프로그램을 새로고침한 뒤 플토에서 확인하세요.",{class:"when"})
+  let last="",list
+  for(const s of checks){
+    if(day(s.at)!==last){last=day(s.at);add(article,"h3",last,{class:"day"});list=add(article,"ol","",{class:"checks"})}
+    const row=add(list,"li");add(row,"time",s.at.slice(6))
+    const body=add(row,"div")
+    add(body,"button",s.title,{type:"button"}).onclick=()=>{location.hash=String(pages.findIndex(p=>p.survey===s)+1)}
+    add(body,"p",s.check)
+  }
+})
+const groups=[["개선한 화면 · 최신순",improved],["조사하고 그대로 둔 화면",survey.filter(s=>s.status==="확인만")],["다음에 개선할 후보",survey.filter(s=>s.status==="다음 후보")]]
+for(const [name,items] of groups) {
+  if(!items.length)continue
+  add(aside,"h3",name)
+  for(const s of items) entry(s.title,s.at??"",()=>{
+    add(article,"h2",s.title);add(article,"p",[s.when,s.at&&`${day(s.at)} ${s.at.slice(6)} 개선`,s.status==="일부 개선"&&"일부만 개선"].filter(Boolean).join(" · "),{class:"when"})
+    if(s.check){const c=add(article,"section","",{class:"note"});add(c,"h3","플토에서 확인할 점");add(c,"p",s.check)}
     const facts=add(article,"div","",{class:"facts"})
     for(const [name,list] of [["확인한 점",s.found],["바꾼 점",s.changed]]) if(list.length){
       const part=add(facts,"section");add(part,"h3",name)
@@ -90,7 +115,7 @@ for(const status of [...new Set(survey.map(s=>s.status))]) {
     }
     s.views.forEach(([name],i)=>{add(nav,"button",name,{type:"button"}).onclick=()=>show(i)})
     show(0)
-  })
+  },s)
 }
 add(aside,"h3","전체 화면의 상태별 미리보기")
 for(const g of galleries) entry(g.title,String(g.count),()=>{
