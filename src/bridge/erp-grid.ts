@@ -15,6 +15,7 @@ import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
 import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
+import { RequestError } from "@/lib/submission"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
 import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
 import { priceSelection } from "./price-products"
@@ -1258,15 +1259,20 @@ export class ErpGrid {
   async addMemo(uniq: unknown, text: string, code: MemoCode = "uniq"): Promise<void> {
     const target = memoTarget(uniq, code)
     const model = this.service("memoModel")
-    if (typeof model?.add !== "function") throw new Error("플토 메모 함수(memoModel.add)를 찾지 못했습니다.")
+    if (typeof model?.add !== "function") throw new RequestError("메모 등록을 시작하지 못했습니다. 화면을 새로고침하세요.", "rejected")
     const content = memoContent(text)
     let res: Any
     try {
       res = await model.add({ content, ...target })
     } catch (e: Any) {
-      throw new Error(e?.data?.error ?? e?.data?.messages?.[0] ?? "메모 등록에 실패했습니다.")
+      const message = e?.data?.error || e?.data?.messages?.[0]
+      if (e?.status >= 400 && e.status < 500 && e.status !== 408)
+        throw new RequestError(message || "메모를 등록하지 못했습니다. 입력 내용과 등록 권한을 확인하세요.", "rejected")
+      throw new RequestError("메모 등록 결과를 확인하지 못했습니다.")
     }
-    if (res && res.status && res.status !== 200) throw new Error("메모 등록에 실패했습니다.")
+    if (res?.data?.error && res.status === 200) throw new RequestError(String(res.data.error), "rejected")
+    if (!res || res.data?.error || (res.status && res.status !== 200))
+      throw new RequestError("메모 등록 결과를 확인하지 못했습니다.")
     const scope = this.grid.appScope
     this.apply(() => {
       try {

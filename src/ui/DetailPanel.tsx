@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout } from "@/components/ui/resizable"
 import { isShell } from "@/lib/shell-mode"
 import { cn } from "@/lib/utils"
+import { submissionFailure } from "@/lib/submission"
 import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
@@ -188,13 +189,13 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
 
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: ErpMemo[] }
 
-type MemoDraft = { text: string; posting?: boolean; error?: string; important?: boolean }
+type MemoDraft = { text: string; posting?: boolean; error?: string; important?: boolean; review?: boolean; pinFailed?: boolean }
 type MemoProps = { log: boolean; setLog?: (value: boolean) => void; grid: ErpGrid; row: ErpRow; code?: MemoCode; close?: () => void }
 
 // 주문을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
 export function Memos({ log, setLog, grid, row, code = "uniq", close }: MemoProps) {
   const [drafts, setDrafts] = useState(new Map<string, MemoDraft>())
-  const id = code + ":" + String(row.entity[code])
+  const id = JSON.stringify([row.entity.sol_no, code, String(row.entity[code])])
   function update(value: MemoDraft) {
     setDrafts(previous => {
       const next = new Map(previous)
@@ -337,7 +338,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
     catch (err) { setFailure(err instanceof Error ? err.message : "고정을 바꾸지 못했습니다.") }
     finally { writing.current = false; setPending(false) }
   }
-  const { text: draft = "", posting = false, error: postError, important = false } = entry ?? {}
+  const { text: draft = "", posting = false, error: postError, important = false, review = false, pinFailed = false } = entry ?? {}
   const order = isProduct ? "" : txt(row.entity.shop_ord_no)
   const product = txt(row.entity.shop_sale_name || row.entity.prod_name)
 
@@ -364,31 +365,50 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
   const shell = isShell()
   const memoTab = isProduct || shell ? null : grid.findAction(row, /leftTabAction\(\s*2\s*\)/)
   const post = async () => {
-    if (uniq == null || !draft.trim() || posting) return
+    if (uniq == null || !draft.trim() || posting || review || writing.current) return
+    if (isProduct) {
+      const snap = grid.snapshot()
+      const action = grid.templateButton(row, "widget", "메모")
+      if (snap.loading || !snap.rows.includes(row) || row.entity[code] !== uniq || !action || action.disabled) {
+        update({ text: draft, important, error: "상품 목록이 변경되었습니다. 상품을 다시 선택하세요." })
+        return
+      }
+    }
+    writing.current = true
     update({ text: draft, posting: true, important })
     try {
-      if (isProduct) {
-        const snap = grid.snapshot()
-        const action = grid.templateButton(row, "widget", "메모")
-        if (snap.loading || !snap.rows.includes(row) || row.entity[code] !== uniq || !action || action.disabled)
-          throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택하세요.")
+      try {
+        await grid.addMemo(uniq, draft, code)
+      } catch (e) {
+        const failure = submissionFailure(e, "메모 등록 결과를 확인하지 못했습니다.")
+        if (!failure?.uncertain) {
+          update({ text: draft, important, error: failure?.message })
+          return
+        }
+        // 응답이 없으면 다시 보내지 않는다. 새로 읽은 목록과 원문을 대조한다.
+        setState({ status: "loading" })
+        setNonce(n => n + 1)
+        update({ text: draft, important, review: true, error: failure.message })
+        return
       }
-      await grid.addMemo(uniq, draft, code)
       for (const refresh of memoUpdates) refresh(targetKey)
-      update({ text: "", posting: important })
-      if (important) {
-        // 등록 결과에 메모 번호가 없어 다시 읽고 방금 쓴 메모를 찾는다.
+      if (!important) { update({ text: "" }); return }
+
+      // 등록은 끝났다. 읽기·고정 실패가 원문을 다시 보낼 수 있는 초안으로 돌아가면 안 된다.
+      try {
         const me = String(injector()?.get("userInfo")?.user?.m_no ?? "")
-        const added = (await grid.loadMemos(uniq, code)).filter(m => m.writer === me && htmlToText(m.content).trim() === draft.trim())
-          .sort((a, b) => b.no - a.no)[0]
-        try {
-          if (!added) throw Error()
-          await setImportant(latestFlags.current, added, code, uniq, true)
-          update({ text: "" })
-        } catch { update({ text: "", error: "메모는 등록했지만 고정하지 못했습니다. 메모에서 핀을 누르세요." }) }
+        if (!me || state.status !== "done") throw Error()
+        const existing = new Set(state.memos.map(m => m.no))
+        const added = (await grid.loadMemos(uniq, code)).filter(m =>
+          !existing.has(m.no) && m.writer === me && htmlToText(m.content).trim() === draft.trim())
+        if (added.length !== 1) throw Error()
+        await setImportant(latestFlags.current, added[0], code, uniq, true)
+        update({ text: "" })
+      } catch {
+        update({ text: "", pinFailed: true, error: "메모는 등록했습니다. 고정 여부를 확인하고 필요하면 핀을 누르세요." })
       }
-    } catch (e) {
-      update({ text: draft, important, error: e instanceof Error ? e.message : String(e) })
+    } finally {
+      writing.current = false
     }
   }
   const open = state.status === "done" ? state.memos.filter((m) => m.status !== "완료").length : 0
@@ -402,7 +422,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         {open > 0 && <MemoBadge level="open">미완료 {open}</MemoBadge>}
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon-xs" className="text-muted-foreground" title="메모 새로고침" aria-label="메모 새로고침"
-            disabled={state.status === "loading" || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
+            disabled={state.status === "loading" || posting || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
             <RefreshCw className={cn(state.status === "loading" && "motion-safe:animate-spin")} />
           </Button>
           {close && <Button variant="ghost" size="icon-sm" aria-label="상품 메모 닫기" onClick={close}><X/></Button>}
@@ -433,7 +453,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
               const allow = grid.memoActions(m)
               const toggle = done ? "완료 해제" : "완료 처리"
               const current = action?.memo.no === m.no ? action.change : undefined
-              const disabled = !!action || pending || posting
+              const disabled = !!action || pending || posting || review
               return (
                 <li key={m.no} className={cn("group/memo py-3", pinned && "memo-pinned -mx-4 bg-danger-bg px-4")} onKeyDown={e=>{
                   if (!current || e.nativeEvent.isComposing) return
@@ -493,9 +513,17 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
       }}>
         {order && <div className="mb-1 flex items-center gap-2 text-caption text-muted-foreground" title={[order, product].filter(Boolean).join(" · ")}>
           <span className="truncate tabular-nums">주문 {order}</span>
-          {draft && !posting && <span className="ml-auto shrink-0 text-info-fg">작성 중</span>}
+          {draft && !posting && !review && <span className="ml-auto shrink-0 text-info-fg">작성 중</span>}
         </div>}
-        {postError && <Alert variant="destructive" className="mb-2 max-h-24 overflow-auto"><AlertDescription>{postError}</AlertDescription></Alert>}
+        {postError && <Alert variant={review || pinFailed ? "warning" : "destructive"} className="mb-2 max-h-36 overflow-auto">
+          <AlertDescription>{postError}{review && (state.status === "done"
+            ? " 위 목록과 입력한 내용을 비교하세요. 미등록을 확인하면 다시 작성할 수 있습니다."
+            : " 메모를 다시 불러와 등록 여부를 확인하세요.")}</AlertDescription>
+          {review && state.status === "done" && <div className="col-start-2 mt-1 flex flex-wrap gap-2">
+            <Button size="xs" variant="outline" onClick={() => update({ text: draft, important })}>미등록 확인</Button>
+            <Button size="xs" onClick={() => update({ text: "" })}>등록 확인</Button>
+          </div>}
+        </Alert>}
         <div className="flex items-end justify-end gap-1 @max-[224px]:flex-wrap">
           <Textarea
             aria-label={"새 " + label}
@@ -512,14 +540,15 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             aria-keyshortcuts="Control+Enter Meta+Enter"
             title="메모 등록 (Ctrl+Enter)"
             disabled={posting || uniq == null}
+            readOnly={review}
             className="mr-1 max-h-20 min-h-9 min-w-0 flex-1 field-sizing-content text-table @max-[224px]:mr-0 @max-[224px]:flex-none"
           />
-          {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting}
+          {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting || review}
             title={important ? "진행 중으로 고정해 등록 · 누르면 해제" : "진행 중으로 고정해 등록 · 완료할 때까지 유지"} aria-label="진행 중으로 고정해 등록" aria-pressed={important}
             onClick={() => update({ text: draft, important: !important })}>
             <Pin className={cn(important ? "fill-danger text-danger-fg" : "text-muted-foreground")}/>
           </Button>}
-          <Button type="submit" size="sm" className="mb-1 w-7 px-0 has-[>svg]:px-0 @[320px]:w-auto @[320px]:has-[>svg]:px-2" aria-label="메모 등록" title="미완료 메모 등록 (Ctrl+Enter)" aria-busy={posting} disabled={uniq == null || !draft.trim() || posting}>
+          <Button type="submit" size="sm" className="mb-1 w-7 px-0 has-[>svg]:px-0 @[320px]:w-auto @[320px]:has-[>svg]:px-2" aria-label="메모 등록" title="미완료 메모 등록 (Ctrl+Enter)" aria-busy={posting} disabled={uniq == null || !draft.trim() || posting || review}>
             {posting ? <Loader2 className="motion-safe:animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
           </Button>
         </div>
