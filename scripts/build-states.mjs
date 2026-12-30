@@ -378,6 +378,8 @@ export async function buildStates({root,css,globalCss}) {
     ["나누지 않는 창","입력이 하나뿐인 작은 창","small"],
     ["탭과 고르기","규칙 적용 전 · 모두 같은 모양","choices-before"],
     ["탭과 고르기","규칙 적용 후 · 직접 조작해 보기","choices"],
+    ["안내 메시지","지금 · 화면마다 다른 모양","messages-before"],
+    ["안내 메시지","제안 · 상황마다 한 모양","messages"],
   ]})
   await buildGallery({root,css,globalCss,recheck:true,states:[
     ["전체 흐름","알림부터 완료까지 직접 해 보기","flow"],

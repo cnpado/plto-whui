@@ -1,6 +1,6 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
-import {CircleCheck,Loader2,TriangleAlert,X} from "@/components/icons"
+import {CircleAlert,CircleCheck,Loader2,RefreshCw,TriangleAlert,X} from "@/components/icons"
 import {Alert,AlertDescription,AlertTitle} from "@/components/ui/alert"
 import {Button} from "@/components/ui/button"
 import {FilterChip} from "@/components/ui/filter-chip"
@@ -195,6 +195,65 @@ function Choices({before}){
   {before&&<p className="w-full max-w-[840px]">화면 바꾸기, 값 정하기, 목록 거르기 네 곳이 모두 같은 모양이라 누르기 전에는 무엇이 바뀌는지 알 수 없습니다.</p>}</>}</Page>
 }
 
-const content={choices:<Choices/>,"choices-before":<Choices before/>,before:<Before/>,after:<Inspect/>,failed:<Inspect fail/>,table:<Stock/>,small:<Small/>}[state]
+// 안내 메시지 개선안(docs/consistency-audit-2026-12-30.md). 「지금」은 실제 화면의 클래스를 그대로 옮긴 것이고, 「제안」은 아직 화면에 적용하지 않았다.
+const Sample=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="text-label text-muted-foreground">{from}</span><div className="flex min-h-24 flex-1 flex-col justify-center rounded-md border border-table-line p-3">{children}</div></li>
+const Group=({title,note,children})=><section className="flex flex-col gap-3"><div><h3 className="text-body font-semibold">{title}</h3><p className="text-muted-foreground">{note}</p></div><ul className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</ul></section>
+const Retry=({variant="outline",size="sm",icon,children="다시 불러오기"})=><Button variant={variant} size={size}>{icon&&<RefreshCw/>}{children}</Button>
+const LoadFailed=({children})=><div role="alert" className="flex flex-col items-center gap-3 text-center"><p className="flex items-center gap-2"><CircleAlert aria-hidden className="size-4 shrink-0 text-danger-fg"/>{children}</p><Retry icon/></div>
+function Messages({before}){
+  return <div className="min-h-screen bg-muted p-4 text-table text-foreground"><div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 rounded-lg bg-background p-5">{before?<>
+    <Group title="불러오지 못함" note="같은 상황인데 글자색, 면, 버튼이 모두 다릅니다.">
+      <Sample from="가격 일괄 조정"><div className="flex flex-col items-center gap-2"><p className="text-danger-fg">상품 조회에 실패했습니다. 다시 시도해 주세요.</p><Retry icon/></div></Sample>
+      <Sample from="주소 검색"><div className="flex flex-col items-center gap-3"><span className="flex items-center gap-2 text-danger-fg"><CircleAlert className="size-4"/>주소를 불러오지 못했습니다.</span><Retry size="default">다시 시도</Retry></div></Sample>
+      <Sample from="이미지 보관함"><div className="flex flex-col items-center gap-3 text-center"><p className="text-body">메모 서버에 연결하지 못했습니다.</p><Retry size="default" icon/></div></Sample>
+      <Sample from="상품 분류"><div className="flex flex-col items-center gap-2 text-center text-muted-foreground"><p>분류를 불러오지 못했습니다.</p><Retry/></div></Sample>
+      <Sample from="통합 출고 관리"><p className="px-3 py-2 text-warning-fg">주문을 조회할 수 없습니다. 다시 검색하세요.</p><p className="text-center text-muted-foreground">조건에 맞는 주문이 없습니다.</p></Sample>
+      <Sample from="클레임 목록"><p className="rounded-md bg-warning-bg px-3 py-2 text-warning-fg">클레임을 조회하지 못했습니다. 잠시 뒤 다시 확인합니다.</p></Sample>
+      <Sample from="주문 상세 로그"><p className="text-destructive">로그를 불러오지 못했습니다. 새로고침해 주세요.</p></Sample>
+      <Sample from="문자 발송"><Alert variant="destructive"><CircleAlert/><AlertTitle>발신 계정 확인 필요</AlertTitle><AlertDescription>서버 PC의 Beeper에서 Google Messages를 연결하세요.</AlertDescription></Alert></Sample>
+    </Group>
+    <Group title="저장하지 못함" note="붉은 상자와 붉은 글자가 섞여 있고, 빨강도 두 가지입니다.">
+      <Sample from="주문재확인 처리"><Alert variant="destructive"><TriangleAlert/><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>메모 서버에 연결하지 못했습니다.</AlertDescription></Alert></Sample>
+      <Sample from="보류, 출고지시"><p className="rounded-md bg-danger-bg px-3 py-2 text-danger-fg">처리 결과를 확인하지 못했습니다.</p></Sample>
+      <Sample from="템플릿 설정"><Alert variant="destructive"><AlertDescription>플토가 템플릿을 저장하지 못했습니다.</AlertDescription></Alert></Sample>
+      <Sample from="머리말·꼬리말 템플릿"><p className="text-destructive">플토가 템플릿을 저장하지 못했습니다.</p></Sample>
+      <Sample from="주문 정보 저장"><span className="inline-flex items-center gap-1 text-label text-destructive"><TriangleAlert className="size-4"/>고칠 곳 2개가 있어 저장할 수 없습니다.</span></Sample>
+      <Sample from="주문 상세 메모"><p className="text-caption text-destructive">메모를 저장하지 못했습니다.</p></Sample>
+    </Group>
+    <Group title="누르기 전에 읽을 주의" note="결과가 크게 달라지는 주의가 작은 글자나 검은 글자로만 보이는 곳이 있습니다.">
+      <Sample from="주문재확인 처리"><Alert variant="warning"><TriangleAlert/><AlertTitle>차감했던 SKU상품 재고가 복구됩니다.</AlertTitle></Alert></Sample>
+      <Sample from="마스터상품 저장"><Alert variant="warning"><AlertDescription>고른 쇼핑몰의 상품명이 모두 바뀝니다.</AlertDescription></Alert></Sample>
+      <Sample from="출고지시"><p className="text-label text-warning-fg">출고지시하는 주문의 묶음번호가 바뀝니다.</p></Sample>
+      <Sample from="머리말·꼬리말 템플릿"><p className="font-medium">이 템플릿을 쓰는 다른 상품 127개도 함께 바뀝니다.</p></Sample>
+      <Sample from="로젠 송장 등록"><p className="rounded-md bg-warning-bg px-3 py-2 text-body text-warning-fg">상품명이 다른 송장 1건을 분할 포장으로 연결했습니다.</p></Sample>
+      <Sample from="송장 등록 버튼 줄"><p className="text-warning-fg">묶음을 고르지 않은 송장이 1건 있습니다</p></Sample>
+    </Group>
+  </>:<>
+    <Group title="입력칸 하나가 틀림" note="그 칸 바로 아래 붉은 작은 글자. 글자만 붉게 쓰는 것은 여기뿐입니다.">
+      <Sample from="FieldError"><label className="flex flex-col gap-1"><span className="text-label text-muted-foreground">탭 이름</span><Input aria-invalid defaultValue=""/></label><p className="mt-1 text-label text-danger-fg">탭 이름을 입력하세요.</p></Sample>
+    </Group>
+    <Group title="불러오지 못함" note="목록이 들어올 자리 가운데에 붉은 아이콘, 검은 글자, 다시 불러오기 버튼. 빈 목록 문구는 함께 보이지 않습니다.">
+      <Sample from="LoadFailed · 가격 일괄 조정"><LoadFailed>상품을 불러오지 못했습니다.</LoadFailed></Sample>
+      <Sample from="LoadFailed · 통합 출고 관리"><LoadFailed>주문을 불러오지 못했습니다.</LoadFailed></Sample>
+      <Sample from="이전 목록이 남아 있을 때 · 클레임"><Alert variant="warning"><TriangleAlert/><AlertTitle>최근 상태를 확인하지 못했습니다</AlertTitle><AlertDescription>이전 목록을 보여 줍니다.</AlertDescription></Alert></Sample>
+    </Group>
+    <Group title="저장하지 못함" note="버튼 바로 위 붉은 상자. 아이콘과 제목이 늘 있고 이유는 검은 글자입니다.">
+      <Sample from="Alert destructive · 보류"><Alert variant="destructive"><CircleAlert/><AlertTitle>처리 결과를 확인하지 못했습니다</AlertTitle><AlertDescription>목록에서 상태를 확인한 뒤 다시 시도해 주세요.</AlertDescription></Alert></Sample>
+      <Sample from="Alert destructive · 템플릿"><Alert variant="destructive"><CircleAlert/><AlertTitle>템플릿을 저장하지 못했습니다</AlertTitle><AlertDescription>바뀐 상품은 없습니다. 잠시 후 다시 시도해 주세요.</AlertDescription></Alert></Sample>
+      <Sample from="Alert destructive · 주문 정보 저장"><Alert variant="destructive"><CircleAlert/><AlertTitle>고칠 곳 2개가 있어 저장할 수 없습니다</AlertTitle></Alert></Sample>
+    </Group>
+    <Group title="누르기 전에 읽을 주의" note="버튼 바로 위 노란 상자. 누르면 달라지는 결과가 있을 때만 씁니다.">
+      <Sample from="Alert warning · 출고지시"><Alert variant="warning"><TriangleAlert/><AlertTitle>출고지시하는 주문의 묶음번호가 바뀝니다</AlertTitle></Alert></Sample>
+      <Sample from="Alert warning · 템플릿"><Alert variant="warning"><TriangleAlert/><AlertTitle>다른 상품 127개도 함께 바뀝니다</AlertTitle><AlertDescription>판매중인 상품은 수정대기가 되고, 쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
+    </Group>
+    <Group title="진행, 성공, 참고" note="할 일이 없는 안내에는 색을 쓰지 않습니다.">
+      <Sample from="불러오는 중"><p role="status" className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin"/>상품을 불러오는 중…</p></Sample>
+      <Sample from="Alert success · 창이 끝난 결과"><Alert variant="success"><CircleCheck/><AlertTitle>쇼핑몰 상품 8개의 가격을 저장했습니다</AlertTitle><AlertDescription>쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
+      <Sample from="참고 글"><p className="text-label text-muted-foreground">적은 사유는 주문 메모로 저장됩니다.</p></Sample>
+    </Group>
+  </>}</div></div>
+}
+
+const content={messages:<Messages/>,"messages-before":<Messages before/>,choices:<Choices/>,"choices-before":<Choices before/>,before:<Before/>,after:<Inspect/>,failed:<Inspect fail/>,table:<Stock/>,small:<Small/>}[state]
 createRoot(root).render(<PortalContainerContext.Provider value={portal}>{content}</PortalContainerContext.Provider>)
-parent.postMessage({type:"preview-size",height:{small:320,before:680,choices:520,"choices-before":440}[state]??760},"*")
+parent.postMessage({type:"preview-size",height:{small:320,before:680,choices:520,"choices-before":440,messages:900,"messages-before":900}[state]??760},"*")
