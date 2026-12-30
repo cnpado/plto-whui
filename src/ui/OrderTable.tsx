@@ -1842,7 +1842,7 @@ export function OrderTable({
       )}
 
       {/* 아래: 페이지 */}
-      <TablePager page={snap.page} totalPages={snap.totalPages} pageSize={snap.pageSize} pageSizes={snap.pageSizes}
+      <TablePager disabled={snap.loading} page={snap.page} totalPages={snap.totalPages} pageSize={snap.pageSize} pageSizes={snap.pageSizes}
         onPage={(page) => grid.seek(page)} onPageSize={(size) => grid.setPageSize(size)}>
         {search && <div className="ml-auto shrink-0 @[630px]:absolute @[630px]:left-1/2 @[630px]:-translate-x-1/2">
           <RefreshButton at={grid.refreshedAt} search={search} loading={snap.loading} />

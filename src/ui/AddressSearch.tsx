@@ -8,7 +8,7 @@ import { Search } from "@/components/icons"
 import type { AddressPage, AddressSource } from "@/bridge/address-search"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { cn } from "@/lib/utils"
 import { TablePager } from "./TablePager"
@@ -38,15 +38,21 @@ export function AddressSearch({ source }: { source: AddressSource }) {
   // 새 결과는 그린 다음 첫 줄부터 보인다.
   useLayoutEffect(() => { listRef.current?.scrollTo({ top: 0 }) }, [result])
 
+  const changeKeyword = (value: string) => {
+    setKeyword(value)
+    if (value.trim() === keyword.trim()) return
+    // 새 검색어 아래에서 예전 주소를 선택하거나 실패한 조회를 다시 실행하지 않게 한다.
+    request.current++
+    setLoading(false)
+    setResult(null)
+    setFailed(null)
+  }
+
   const run = async (word: string, page: number) => {
+    if (loading || !word || word !== keyword.trim()) return
     // 늦게 온 이전 검색의 응답은 버린다.
     const id = ++request.current
     setFailed(null)
-    if (!word) {
-      setResult(null)
-      setLoading(false)
-      return
-    }
     setLoading(true)
     try {
       const data = await source.search(word, page)
@@ -61,7 +67,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.nativeEvent.isComposing) return
+    if (loading || e.nativeEvent.isComposing) return
     const active = (e.currentTarget.getRootNode() as ShadowRoot).activeElement
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-address]") ?? [])]
@@ -85,16 +91,17 @@ export function AddressSearch({ source }: { source: AddressSource }) {
           void run(keyword.trim(), 1)
         }}
       >
-        <Input
+        <SearchInput
           ref={inputRef}
+          containerClassName="flex-1"
           value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
+          onValueChange={changeKeyword}
           aria-label="검색할 주소"
           placeholder="도로명과 건물번호 또는 동과 번지"
           autoComplete="off"
           spellCheck={false}
         />
-        <Button type="submit" disabled={!keyword.trim()}>
+        <Button type="submit" disabled={loading || !keyword.trim()}>
           <Search /> 검색
         </Button>
       </form>
@@ -106,19 +113,19 @@ export function AddressSearch({ source }: { source: AddressSource }) {
           loading ? (
             <Loading className="py-12">주소를 찾는 중…</Loading>
           ) : (
-            <EmptyMessage className="py-12">예) 디지털로26길 123, 구로동 222-31</EmptyMessage>
+            <EmptyMessage className="py-12">{keyword.trim() ? "검색을 누르거나 Enter를 눌러 주소를 찾으세요." : "예) 디지털로26길 123, 구로동 222-31"}</EmptyMessage>
           )
         ) : !data.rows.length ? (
           <EmptyMessage className={cn("py-12 break-words", loading && "opacity-50")}>{`「${result.keyword}」 검색 결과가 없습니다.`}</EmptyMessage>
         ) : (
-          <div className={cn(loading && "pointer-events-none opacity-50")}>
+          <div>
             {data.total > MANY && (
               <p className="px-2 pb-2 text-label text-muted-foreground">결과가 많습니다. 건물번호나 번지까지 입력하면 줄어듭니다.</p>
             )}
             <ul aria-label="검색 결과">
               {data.rows.map((row, i) => (
                 <li key={`${row.zipNo}|${row.roadAddr}|${i}`}>
-                  <ListButton data-address="" className="w-full items-start gap-3 whitespace-normal" onClick={() => source.pick(row)}>
+                  <ListButton data-address="" disabled={loading} className="w-full items-start gap-3 whitespace-normal" onClick={() => source.pick(row)}>
                     <span className="w-12 shrink-0 text-body text-muted-foreground tabular-nums">{row.zipNo}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1 break-words">
                       <span className="text-body">{row.roadAddr}</span>
@@ -134,9 +141,10 @@ export function AddressSearch({ source }: { source: AddressSource }) {
 
       <footer className="h-11 shrink-0">
         {result && data && data.total > 0 && (
-          <TablePager page={result.page} totalPages={data.pages} pageSize={10} pageSizes={[]} onPageSize={() => {}}
+          <TablePager disabled={loading} page={result.page} totalPages={data.pages} pageSize={10} pageSizes={[]} onPageSize={() => {}}
             onPage={(page) => { if (!loading) void run(result.keyword, page) }}>
-            <span className="ml-auto px-2 tabular-nums">총 {data.total.toLocaleString("ko-KR")}건</span>
+            {loading ? <Loading className="ml-auto px-2">주소를 찾는 중…</Loading>
+              : <span className="ml-auto px-2 tabular-nums">총 {data.total.toLocaleString("ko-KR")}건</span>}
           </TablePager>
         )}
       </footer>

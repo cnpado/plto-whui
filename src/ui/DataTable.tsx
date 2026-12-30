@@ -171,6 +171,6 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
     {/* 옆으로 넘치는 표에서도 안내가 보이는 폭의 가운데에 오도록 표 밖에 둔다. */}
     {!rows.length && (loading || empty) && <div className="sticky left-0">{loading ? <Loading className="py-8">불러오는 중…</Loading> : <EmptyMessage className="py-8 text-body">{empty!}</EmptyMessage>}</div>}
     </div>
-    {pager && <TablePager {...pager}>{pager.total > 0 && <span className="tabular-nums">총 {count(pager.total)}건</span>}</TablePager>}
+    {pager && <TablePager {...pager} disabled={loading}>{pager.total > 0 && <span className="tabular-nums">총 {count(pager.total)}건</span>}</TablePager>}
   </div>
 }

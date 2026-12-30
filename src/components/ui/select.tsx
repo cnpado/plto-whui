@@ -100,12 +100,14 @@ function SimpleSelect({
   value,
   options,
   onChange,
+  disabled,
   className,
   "aria-label": ariaLabel,
 }: {
   value: string
   options: { label: string; value: string }[]
   onChange: (v: string) => void
+  disabled?: boolean
   className?: string
   "aria-label": string
 }) {
@@ -113,7 +115,7 @@ function SimpleSelect({
   const EMPTY = "__empty__"
   const enc = (v: string) => (v === "" ? EMPTY : v)
   return (
-    <Select value={enc(value)} onValueChange={(v) => onChange(v === EMPTY ? "" : v)}>
+    <Select disabled={disabled} value={enc(value)} onValueChange={(v) => { if (!disabled) onChange(v === EMPTY ? "" : v) }}>
       <SelectTrigger aria-label={ariaLabel} className={className}>
         <SelectValue />
       </SelectTrigger>

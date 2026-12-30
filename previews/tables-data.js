@@ -60,7 +60,7 @@ export function createTable(mode){
     inquiry:[["inq_status","답변상태",112],["subject","제목",240],["shop_sale_name","상품명",192],["shop_name","쇼핑몰",144],["wdate","접수일",168]],
     work:[["job","작업",160],["state_name","처리 상태",152],["shop_name","쇼핑몰",144],["wdate","처리일",168]],
   }
-  const grid=new ErpGrid({kind,service,columns:columns[service??kind],loading:mode==="loading",
+  const grid=new ErpGrid({kind,service,columns:columns[service??kind],loading:mode==="loading"||mode==="order-pages-loading",
     rows:service?serviceRows:sku?stock:product?products:orders},el)
   if(mode.startsWith("order-pages"))grid.pageSize=20
   const rows=grid.rows

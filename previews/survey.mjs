@@ -232,4 +232,8 @@ export const survey=[
     found:["한 상품의 저장을 확인하지 못하면 같은 탭의 아직 보내지 않은 초안도 함께 잠겨 다음 상품으로 넘어갈 수 없었습니다."],
     changed:["저장 미확인 수와 해당 상품을 표에 보입니다. 같은 상품의 모든 칸을 잠그고 아직 전송하지 않은 상품은 그대로 고칩니다.","다른 상품을 저장하거나 모두 되돌려도 확인할 상품은 남아 있습니다. 결과를 확인할 때는 다시 보내지 않습니다."],
     views:[["미확인과 미전송","tables.html","product-mixed"],["계속 편집","tables.html","product-mixed-edit"],["탭 이동","tables.html","product-mixed-tab"],["저장 전 검토","tables.html","product-mixed-review"],["되돌리기","tables.html","product-mixed-revert"],["다른 상품 저장 후","tables.html","product-mixed-saved"]]},
+  {title:"주소를 다시 찾고 페이지를 옮길 때",when:"두 번째 주소를 찾거나 결과의 다음 페이지를 여는 중일 때",status:"개선",at:"12-30 23:12",check:"주소를 한 번 검색한 뒤 새 주소를 적어 보세요. 이전 결과와 쪽 번호가 사라지고 새로 검색해야 목록이 나타나는지 봅니다. 실제 주문에는 주소를 적용하지 마세요.",
+    found:["검색어와 달라도 이전 주소를 계속 고를 수 있었습니다. 이전 응답이 늦게 오거나 페이지를 넘기는 중에도 기존 목록의 조작이 남아 있었습니다."],
+    changed:["검색어를 바꾸거나 지우면 이전 결과·오류를 치우고 늦은 응답을 무시합니다. 검색 버튼이나 Enter로 새 주소를 찾습니다.","페이지 이동 중에는 현재 주소를 고르거나 페이지를 다시 넘길 수 없습니다. 업무 표의 페이지 이동과 행 수 조정에도 같은 규칙을 적용합니다."],
+    views:[["검색 결과","address-search.html","few"],["검색어 변경","address-search.html","changed"],["지우기","address-search.html","cleared"],["늦은 응답","address-search.html","late"],["페이지 이동 중","address-search.html","moving"],["주문 표 조회 중","tables.html","order-pages-loading"]]},
 ]

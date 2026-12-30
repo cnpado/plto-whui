@@ -112,6 +112,7 @@ export async function buildStates({root,css,globalCss,content}) {
   },states:[
     ["주문","주문 목록","orders"],
     ["주문","목록 조회 중","loading"],
+    ["주문","페이지 이동 중 · 추가 이동과 행 수 변경 잠금","order-pages-loading"],
     ["주문","빈 목록","empty"],
     ["주문","조건 초기화","filtered"],
     ["주문","조회 실패 · 다시 시도","failed"],
@@ -552,6 +553,9 @@ export async function buildStates({root,css,globalCss,content}) {
     ["검색","검색 결과","few"],
     ["검색","결과가 많음","many"],
     ["검색","다음 페이지 조회 중","moving"],
+    ["검색","주소를 고쳐 쓴 뒤 · 이전 결과 제거","changed"],
+    ["검색","검색어 지우기 · 처음 상태 복귀","cleared"],
+    ["검색","다른 주소를 쓰는 중 뒤늦게 도착한 응답","late"],
     ["검색","검색 결과 없음","empty"],
     ["오류","주소 조회 실패","failed"],
   ]})
