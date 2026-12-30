@@ -170,8 +170,8 @@ export function TableToolbar({
         {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
         {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
-        {!dispatch && model.noun === "상품" && <ProductSendButton model={model} count={count} />}
-        {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} />}
+        {!dispatch && model.noun === "상품" && <ProductSendButton model={model} count={count} loading={snap.loading} />}
+        {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} loading={snap.loading} />}
         {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="플토 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}

@@ -46,6 +46,7 @@ const otherProduct=[...mixed,["저장 결과 확인",()=>{}],...edit(14,"cost_pr
 const scenarios={
   selected:[select],
   "selection-cleared":[...order,select,["선택 해제"]],
+  "order-pages-refresh":[select,[table,()=>{grid.loading=true;grid.schedule()}]],
   detail:[[cell(1001,"to_name")]],
   related:[["상품 정보 P-1"]],
   "order-width":[[find('[role="separator"][aria-label^="상품명 열 폭"]'),el=>{el.focus();key("ArrowRight")(el)}]],

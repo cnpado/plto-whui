@@ -144,7 +144,7 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       <TableHeader className="[&_tr]:border-b-0">
         <TableRow className="hover:bg-transparent">
           {selection && <TableHead scope="col" className={tableHeadClass}>
-            {selection.onChange && <Checkbox className="block" aria-label="이 페이지 전체 선택" disabled={!rows.length} checked={selection.checked}
+            {selection.onChange && <Checkbox className="block" aria-label="이 페이지 전체 선택" disabled={loading || !rows.length} checked={selection.checked}
               onCheckedChange={() => selection.onChange?.(selection.checked !== true)}/>}
           </TableHead>}
           {columns.map(c => <TableHead key={c.key} scope="col"
@@ -156,10 +156,10 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(row => <TableRow key={row.key} data-state={row.selected ? "selected" : undefined} onClick={row.onSelect}
+        {rows.map(row => <TableRow key={row.key} data-state={row.selected ? "selected" : undefined} onClick={loading ? undefined : row.onSelect}
           className="group/row border-b-0">
           {selection && <TableCell className={cellClass} onClick={e => e.stopPropagation()}>
-            <Checkbox className="block" aria-label="줄 선택" checked={!!row.selected} onCheckedChange={() => row.onSelect?.()}/>
+            <Checkbox className="block" aria-label="줄 선택" disabled={loading || !row.onSelect} checked={!!row.selected} onCheckedChange={() => row.onSelect?.()}/>
           </TableCell>}
           {row.cells.map((value, i) => <TableCell key={columns[i].key}
             className={cn(cellClass, alignClass[columns[i].align ?? "left"])}>
