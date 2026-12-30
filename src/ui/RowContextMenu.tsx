@@ -11,6 +11,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu"
+import { formatCount } from "@/lib/utils"
 import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
 import { CategoryMenu, type CategoryMenuProps } from "./CategoryMenu"
 import type { RowAction } from "./RowActions"
@@ -29,6 +30,7 @@ export interface RowMenuState {
   entries: ErpMenuEntry[] | null
   /** 메뉴가 적용될 선택 건수(우클릭한 행 포함) */
   selected: number
+  unit: "건" | "개"
   /** 그중 지금 화면에 보이지 않는 건수 */
   offscreen: number
   /** 고른 행이 없어 우클릭한 행만 임시 대상으로 쓰는 메뉴 */
@@ -179,6 +181,8 @@ export function RowContextMenuContent({
   if (!menu) return null
   // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
   const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
+  const selection = menu.actions && hasSelectionActions(menu.actions) ? menu.actions : null
+  const hasTools = menu.detail || sendEl || menu.shop || menu.add || menu.reference || menu.selected > 1 || menu.assign || selection
   return (
     <ContextMenuContent className="w-60" onContextMenu={(e) => e.preventDefault()}
       // 하위 메뉴와 키보드 실행도 click으로 온다. 그 행의 버튼을 바로 누르는 항목(상세·추가)은 선택이 필요 없어 뺀다.
@@ -187,8 +191,8 @@ export function RowContextMenuContent({
         if (item && !item.matches("[data-disabled],[aria-haspopup],[data-row-only]")) onAction()
       }}>
       <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
-        {menu.temporary ? "우클릭한 행에만 적용" : <>선택 <b className="font-semibold text-foreground">{menu.selected.toLocaleString()}</b>건에 적용</>}
-        {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {menu.offscreen.toLocaleString()}건 포함</span>}
+        {menu.temporary ? "우클릭한 행에만 적용" : <>선택 <b className="font-semibold text-foreground">{formatCount(menu.selected)}</b>{menu.unit}에 적용</>}
+        {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {formatCount(menu.offscreen)}{menu.unit} 포함</span>}
       </div>
       {menu.detail && <ContextMenuItem ref={detailRef} data-row-only className="text-table" disabled={disabled}
         aria-keyshortcuts="E" onSelect={event => {
@@ -226,12 +230,12 @@ export function RowContextMenuContent({
         </ContextMenuItem>
       )}
       {menu.assign && <CategoryMenu {...menu.assign} />}
-      {menu.actions && hasSelectionActions(menu.actions) && <SelectionContextItems model={menu.actions} />}
-      {(!entries || entries.length > 0) && <ContextMenuSeparator />}
+      {selection && <SelectionContextItems model={selection} />}
+      {hasTools && (!entries || entries.length > 0) && <ContextMenuSeparator />}
       {entries ? (
-        menu.entries!.length ? (
+        entries.length ? (
           renderEntries(entries)
-        ) : menu.detail ? null : (
+        ) : hasTools ? null : (
           <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
       ) : (

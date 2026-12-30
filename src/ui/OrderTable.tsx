@@ -46,7 +46,7 @@ import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./
 import { MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { readActionModel } from "./action-model"
+import { gridNoun, readActionModel } from "./action-model"
 import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
 import { fallbackPhone } from "@/lib/orderer-phone"
@@ -1331,13 +1331,14 @@ export function OrderTable({
       })
     }
     const actions = rowActions(grid, erpRow, product, after)
+    const base = { row: erpRow, ...actions, selected: after.selectedCount, offscreen, unit: gridNoun(grid).unit }
     if (dispatch) {
       const show = (section:"info"|"memo") => {
         onActivate(erpRow,section)
         if (detailCollapsed) onOpenDetail?.()
       }
       const ids = grid.selectedIds()
-      return {row:erpRow, ...actions, selected:after.selectedCount, offscreen,
+      return { ...base,
         detail: actions.detail ?? {label:"주문 상세",disabled:false,click:()=>show("info")},
         entries:[
           {kind:"item",text:"주문 메모",enabled:true,run:()=>show("memo")},
@@ -1351,7 +1352,7 @@ export function OrderTable({
     const masters = folders ? mastersFor(grid, erpRow) : []
     const assign = search && folders?.ready
       ? { count: masters.length, categories: folders.categories, run: (id: number) => assignToCategory(grid, search, masters, id) } : undefined
-    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, assign, actions: readActionModel(grid),
+    return { ...base, assign, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 
   }

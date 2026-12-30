@@ -39,6 +39,7 @@ const price=edit(11,"sale_price","42000")
 const prices=[...price,...edit(12,"cost_price","15000"),...edit(12,"sale_price","0"),...edit(14,"sale_price","54000"),review]
 const checkedPrices=[...prices,[find("dialog [role=checkbox]")]]
 const select=[find('tbody [role="checkbox"]')]
+const context=id=>[cell(id,"__memo"),el=>el.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,button:2,clientX:320,clientY:168}))]
 const memo=find('textarea[aria-label="새 주문 메모"]')
 const save=[...price,review,["상품 1개 저장"]]
 const mixed=[...price,...edit(12,"sale_price","41500"),review,["상품 2개 저장"]]
@@ -83,6 +84,8 @@ const scenarios={
   "order-mixed":[...orderSave,closeResult,...second],
   "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],
   "product-selected":[select],
+  "product-menu":[select,context(10)],
+  "order-pages-menu":[select,["다음 페이지"],select,context(1021)],
   "product-all":[[find('thead [role="checkbox"]')]],
   "product-edit":price.slice(0,3),
   "product-invalid":[...price.slice(0,2),[field,el=>type(el,"-100")]],

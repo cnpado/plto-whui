@@ -83,15 +83,17 @@ function Badges() {
   return <div className="flex flex-wrap gap-2">{[["완료","success"],["취소요청","danger"],["확인 필요","warning"],["진행 중","info"],["종료","muted"]].map(([name,tone])=><Badge key={name} tone={tone}>{name}</Badge>)}<Badge>마스터상품</Badge></div>
 }
 // 행을 우클릭한 메뉴. 열린 상태로 시작하고, 닫으면 다시 우클릭해 연다.
-function RowMenu({detail,selected=1,link=true}) {
+function RowMenu({detail,selected:count=1,link=true,offscreen=0}) {
+  const [selected,pick]=useState(count)
+  const product=detail==="상품 상세"
   const [done,say]=useState("")
   const action=(label)=>({label,disabled:false,click:()=>say(label+" · 예시라 실제로 열지 않습니다.")})
-  const menu={row:{},detail:action(detail),add:null,shop:link?action("상품 페이지 열기"):null,selected,offscreen:0,
-    entries:[{kind:"item",text:"주문 메모",enabled:true,run:()=>say("주문 메모")},{kind:"item",text:"관리번호 복사",enabled:true,run:()=>say("관리번호 복사")}]}
+  const menu={row:{},detail:action(detail),add:null,shop:link?action("상품 페이지 열기"):null,selected,unit:product?"개":"건",offscreen:selected>1?offscreen:0,
+    entries:product?[]:[{kind:"item",text:"주문 메모",enabled:true,run:()=>say("주문 메모")},{kind:"item",text:"관리번호 복사",enabled:true,run:()=>say("관리번호 복사")}]}
   const open=el=>{if(el&&!el.dataset.opened){el.dataset.opened="1";setTimeout(()=>el.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:24,clientY:56})),50)}}
   return <div style={{height:320}}><ContextMenu modal={false}>
-    <ContextMenuTrigger asChild><div ref={open} className="face-panel rounded-lg p-3 text-table">예시 상품 1 · 여기를 우클릭</div></ContextMenuTrigger>
-    <RowContextMenuContent menu={menu} onAction={()=>{}} onSelectOnly={()=>{}}/>
+    <ContextMenuTrigger asChild><div ref={open} className="face-panel rounded-lg p-3 text-table">예시 {product?"상품":"주문"} 1 · 여기를 우클릭</div></ContextMenuTrigger>
+    <RowContextMenuContent menu={menu} onAction={()=>{}} onSelectOnly={()=>pick(1)}/>
   </ContextMenu><p role="status" className="absolute bottom-3 text-label text-muted-foreground">{done}</p></div>
 }
 const views={"focus-error":<div className="grid gap-3">
@@ -100,6 +102,6 @@ const views={"focus-error":<div className="grid gap-3">
       <FieldError id="rate-hint">100보다 작은 값을 입력하세요.</FieldError></label>
     <Button variant="outline">Tab으로 이동</Button></div>,contrast:<div className="space-y-3"><Input placeholder="상품명이나 관리코드" aria-label="일반 검색"/>
     <div className="face-panel rounded-lg bg-background p-3"><Input placeholder="분류 찾기" aria-label="패널 검색"/></div>
-    <Button variant="destructive">삭제</Button></div>,saving:<div className="flex flex-wrap gap-3"><Button loading={false}>상품 12개 저장</Button><Button loading>상품 12개 저장</Button><Button loading={false} disabled>상품 12개 저장</Button></div>,"menu-order":<RowMenu detail="주문 상세"/>,"menu-many":<RowMenu detail="주문 상세" selected={3}/>,"menu-product":<RowMenu detail="상품 상세"/>,"menu-nolink":<RowMenu detail="상품 상세" link={false}/>,folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>,"focus-dark":<DarkFocus/>,radio:<Radios/>,"radio-manual":<Radios manual/>,badge:<Badges/>}
+    <Button variant="destructive">삭제</Button></div>,saving:<div className="flex flex-wrap gap-3"><Button loading={false}>상품 12개 저장</Button><Button loading>상품 12개 저장</Button><Button loading={false} disabled>상품 12개 저장</Button></div>,"menu-order":<RowMenu detail="주문 상세"/>,"menu-many":<RowMenu detail="주문 상세" selected={3}/>,"menu-product":<RowMenu detail="상품 상세"/>,"menu-outside":<RowMenu detail="상품 상세" selected={5} offscreen={2}/>,"menu-nolink":<RowMenu detail="상품 상세" link={false}/>,folder:<Folder/>,chips:<Chips/>,date:<Dates/>,cards:<Cards/>,table:<Rows/>,"table-all":<Rows all/>,checkbox:<Boxes/>,focus:<Focus/>,"focus-dark":<DarkFocus/>,radio:<Radios/>,"radio-manual":<Radios manual/>,badge:<Badges/>}
 createRoot(container).render(<PortalContainerContext.Provider value={portal}><div className="relative bg-background p-4 text-foreground">{views[state]}</div></PortalContainerContext.Provider>)
 new ResizeObserver(()=>parent.postMessage({type:"preview-size",height:Math.ceil(container.getBoundingClientRect().height)+24},"*")).observe(container)

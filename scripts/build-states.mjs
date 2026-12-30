@@ -114,6 +114,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["주문","목록 조회 중","loading"],
     ["주문","페이지 이동 중 · 추가 이동과 행 수 변경 잠금","order-pages-loading"],
     ["주문","한 건 선택 후 갱신 중 · 이전 줄의 체크 잠금","order-pages-refresh"],
+    ["주문","두 페이지의 주문을 고른 뒤 우클릭","order-pages-menu"],
     ["주문","빈 목록","empty"],
     ["주문","조건 초기화","filtered"],
     ["주문","조회 실패 · 다시 시도","failed"],
@@ -156,6 +157,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["메모","등록 뒤 고정 실패","memo-pin-failed"],
     ["상품","분류와 쇼핑몰 상품","products"],
     ["상품","마스터 선택","product-selected"],
+    ["상품","마스터와 하위 상품 우클릭","product-menu"],
     ["상품","마스터와 쇼핑몰 상품 함께 선택","product-all"],
     ["상품","가격 권한 없음","product-limited"],
     ["상품","SKU 상품명 수정","sku-draft"],
@@ -246,6 +248,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["우클릭 메뉴","주문 행 · V로 상품 페이지","menu-order"],
     ["우클릭 메뉴","여러 건 선택","menu-many"],
     ["우클릭 메뉴","상품 행","menu-product"],
+    ["우클릭 메뉴","상품 5개 중 화면 밖 2개","menu-outside"],
     ["우클릭 메뉴","상품 페이지 링크 없음","menu-nolink"],
   ]})
   await buildGallery({root,css,globalCss,category:true,states:[

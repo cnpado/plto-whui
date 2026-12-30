@@ -77,7 +77,7 @@ const VIEW_NOUNS: Record<string, string> = {
 }
 
 /** 표의 대상 이름(주문·상품·문의)과 셀 단위(건·개). */
-export function gridNoun(grid: ErpGrid): { noun: string; unit: string } {
+export function gridNoun(grid: ErpGrid): { noun: string; unit: "건" | "개" } {
   const view = grid.gridEl.closest('[ui-view^="main."]')?.getAttribute("ui-view") ?? ""
   if (PRODUCT_VIEWS.has(view)) return { noun: "상품", unit: "개" }
   if (VIEW_NOUNS[view]) return { noun: VIEW_NOUNS[view], unit: "건" }

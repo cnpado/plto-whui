@@ -236,4 +236,8 @@ export const survey=[
     found:["검색어와 달라도 이전 주소를 계속 고를 수 있었습니다. 이전 응답이 늦게 오거나 페이지를 넘기는 중에도 기존 목록의 조작이 남아 있었습니다."],
     changed:["검색어를 바꾸거나 지우면 이전 결과·오류를 치우고 늦은 응답을 무시합니다. 검색 버튼이나 Enter로 새 주소를 찾습니다.","페이지 이동 중에는 현재 주소를 고르거나 페이지를 다시 넘길 수 없습니다. 업무 표의 페이지 이동과 행 수 조정에도 같은 규칙을 적용합니다."],
     views:[["검색 결과","address-search.html","few"],["검색어 변경","address-search.html","changed"],["지우기","address-search.html","cleared"],["늦은 응답","address-search.html","late"],["페이지 이동 중","address-search.html","moving"],["주문 표 조회 중","tables.html","order-pages-loading"]]},
+  {title:"우클릭 메뉴가 적용되는 선택 범위",when:"여러 주문이나 상품을 선택한 뒤 한 행을 우클릭할 때",status:"개선",at:"12-30 23:18",check:"상품 여러 개를 고른 뒤 선택한 행을 우클릭하세요. 표와 메뉴의 단위가 같은지, ‘이 행만 선택’을 누르면 화면 밖에 남아 있던 선택도 풀리는지 봅니다. 실제 처리 메뉴는 실행하지 마세요.",
+    found:["상품을 고르면 도구 줄에는 ‘개’, 우클릭 메뉴에는 ‘건’으로 표시됐습니다. 한번에 할 수 있는 작업이 있는데도 메뉴 하단에 작업이 없다고 뜨기도 했습니다."],
+    changed:["표와 메뉴에서 같은 단위로 전체 선택과 화면 밖 선택을 표시합니다. 메뉴 자체의 작업까지 살펴 아무것도 없을 때만 빈 안내를 띄웁니다."],
+    views:[["마스터와 하위 상품","tables.html","product-menu"],["두 페이지 주문","tables.html","order-pages-menu"],["화면 밖 상품","selection.html","menu-outside"],["주문 여러 건","selection.html","menu-many"]]},
 ]
