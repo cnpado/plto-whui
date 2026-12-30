@@ -244,4 +244,8 @@ export const survey=[
     found:["화면마다 검색어를 지우는 방법이 달랐고, 송장 검토에서는 결과가 없을 때 목록 아래까지 가서 지워야 했습니다.","목록이 짧아지면 검색어가 남아 있어도 송장 검색칸이 숨겨질 수 있었습니다."],
     changed:["검색칸 오른쪽에서 입력한 내용만 비웁니다. 펼친 줄과 다른 탭, 열 설정, 분류 선택을 그대로 둡니다.","검색한 탭에서는 송장 수가 줄어도 검색칸이 보입니다. 좁은 분류 패널의 지우기 버튼은 칸 높이에 맞춥니다."],
     views:[["송장 검토","shipments.html","search-return"],["결과 없음","shipments.html","search-empty"],["메모","memos.html","tab-search"],["상품 분류","categories.html","search"],["열 이름","tables.html","order-layout-search"],["일치하는 열 없음","tables.html","order-layout-empty"]]},
+  {title:"상품 등록 중 이미지·템플릿·참고 상품 찾기",when:"상품을 등록하며 여러 이미지를 모으거나 참조할 상품과 템플릿을 바꿔 찾을 때",status:"개선",at:"12-31 08:44",check:"이미지 보관함에서 두 장을 고른 뒤 다른 상품을 검색하세요. ×를 눌러도 고른 이미지 두 장과 순서가 그대로인지, 참고 상품에서는 이전 목록으로 돌아오는지 확인하세요.",
+    found:["이미지를 찾을 때와 참고 상품을 찾을 때 검색어를 지우는 위치와 표시가 달랐습니다."],
+    changed:["검색칸 안에서 같은 방식으로 검색어를 지우고 다시 입력합니다. 보관함에서 고른 이미지와 순서, 편집 중인 템플릿은 유지합니다."],
+    views:[["고른 뒤 검색","image-library.html","search-picked"],["본문을 보고 돌아옴","image-drawer.html","search-return"],["템플릿","image-drawer.html","t-search"],["참고 상품","product-add.html","register-search"]]},
 ]

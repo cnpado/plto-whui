@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
@@ -97,7 +97,7 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
     <div className="flex h-[min(800px,calc(100vh-64px))] flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
       <DialogTitle title="이미지 보관함" onClose={onClose} tools={<>
         <p className="mr-auto min-w-0 truncate text-muted-foreground">{!manage && [PLACE[context.place], context.product || context.brand].filter(Boolean).join(" · ")}</p>
-        <Input type="search" className="w-72" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="이름, 용도, 브랜드, 상품으로 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} />
+        <SearchInput containerClassName="w-72" value={query} onValueChange={setQuery} placeholder="이름, 용도, 브랜드, 상품으로 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} />
         {upload && <UploadButton upload={upload} />}
       </>} />
       {upload ? <UploadStatus upload={upload} /> : (

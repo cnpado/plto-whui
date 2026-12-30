@@ -320,6 +320,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["쇼핑몰 상품 등록","등록하는 중","register-busy"],
     ["쇼핑몰 상품 등록","적은 내용을 두고 닫기","register-leave"],
     ["참고 상품","고르기 전 · 최근에 등록한 상품","register-find"],
+    ["참고 상품","상품명으로 다시 찾기","register-search"],
     ["참고 상품","등록한 상품이 없음","register-empty"],
     ["참고 상품","불러오는 중 · 15초 뒤에는 실패로 바뀜","register-loading"],
     ["참고 상품","불러오지 못함","register-failed"],
@@ -370,6 +371,7 @@ export async function buildStates({root,css,globalCss,content}) {
   await buildGallery({root,css,globalCss,imageLibrary:true,states:[
     ["넣기","상세설명에서 열기 · 추천","default"],
     ["넣기","순서대로 고름 · 정보 보기","picked"],
+    ["넣기","고른 사진을 유지하고 다른 이름 검색","search-picked"],
     ["넣기","세트 모두 고르기","set"],
     ["넣기","고른 이미지를 세트로 저장","saveset"],
     ["넣기","상품 이미지 칸 · 최대 3장","slot"],
@@ -420,6 +422,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["템플릿","고른 템플릿 없음","t-none"],
     ["템플릿","칸을 눌러 연 창","t-dialog"],
     ["템플릿","없음에서 처음 고르기","t-first"],
+    ["템플릿","이름으로 찾기","t-search"],
     ["템플릿","다른 템플릿 고르기","t-pick"],
     ["템플릿","바꾼 뒤 · 되돌리기","t-changed"],
     ["템플릿","이 상품에서 빼기","t-release"],

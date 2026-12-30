@@ -1,3 +1,4 @@
+import {type} from "./preview-input"
 // 실제 상품 수정 창(product-form-frame.jsx)의 상세설명 구역에 드로어를 붙인다. 편집기만 간단한 편집 영역으로 대신한다.
 import "./product-form-frame.jsx"
 import {createRoot} from "react-dom/client"
@@ -95,7 +96,6 @@ const FIELD="@field"
 const bars=()=>layer.shadow.querySelector("[role=dialog]")
 /** 템플릿 창을 열고 순서대로 누른다. */
 const inDialog=async(...steps)=>{await press("본문");await wait(80);await press(FIELD);await wait(120);for(const step of steps){await press(step,bars());await wait(120)}}
-const type=text=>{const el=drawer.shadow.querySelector("input[type=search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,text);el.dispatchEvent(new Event("input",{bubbles:true}))}
 void (async()=>{
   await wait(500)
   await press("상세설명",modal.querySelector("[data-whui-product-nav]").shadowRoot)
@@ -109,6 +109,10 @@ void (async()=>{
 
   for(const step of steps){await press(step);await wait(80)}
   if(scenario==="moved"){await press("본문");await wait(80);const b=[...drawer.shadow.querySelectorAll("li button")].find(b=>b.getAttribute("aria-label")?.startsWith("6번째"));b.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}))}
+  if(scenario==="t-search"){
+    await inDialog()
+    type(bars().querySelector('input[aria-label="템플릿 찾기"]'),"신정")
+  }
   if(scenario==="t-pick") await inDialog("신정 휴무 안내")
   if(scenario==="t-changed") await inDialog("신정 휴무 안내","이 상품에 적용")
   if(scenario==="t-master-pick") await inDialog("기본 배송·교환 안내")
@@ -127,7 +131,7 @@ void (async()=>{
   if(scenario==="t-new") await inDialog("새 템플릿")
   if(scenario==="t-problem") await inDialog("새 템플릿","저장하고 적용")
   if(scenario==="t-preview") await inDialog("본문과 이어서 보기")
-  if(scenario==="search"||scenario==="search-return") type("예시브랜드 인증")
+  if(scenario==="search"||scenario==="search-return") type(drawer.shadow.querySelector('input[aria-label="이미지 찾기"]'),"예시브랜드 인증")
   if(scenario==="search-return"){await wait(80);await press("본문");await wait(80);await press("넣기")}
   if(scenario==="uploading") void upload.add(["새 상세_01.jpg","새 상세_02.jpg","새 상세_03.jpg"].map(file))
   if(scenario==="uploaded") void upload.add(["새 상세_01.jpg","너무 큰 이미지.jpg"].map(file))

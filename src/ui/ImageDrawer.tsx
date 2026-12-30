@@ -8,7 +8,7 @@ import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, Replace, Trash
 
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { fileName, type BodyImage, type DetailBody } from "@/lib/detail-body"
 import { IMAGE_TYPES, imageTag } from "@/lib/detail-image"
@@ -157,7 +157,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
   const nothing = found ? !found.length && !sets.length : !lists.fresh.length && !lists.suggested.length && !lists.recent.length && !sets.length
   return <>
     {swap}
-    <div className="shrink-0 p-3 pb-2"><Input type="search" className="w-full" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="이미지 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} /></div>
+    <div className="shrink-0 p-3 pb-2"><SearchInput value={query} onValueChange={setQuery} placeholder="이미지 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} /></div>
     {locked && <p className="shrink-0 px-3 pb-2 text-muted-foreground">읽기 전용이라 넣을 수 없습니다.</p>}
     <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-2 pb-3">
       {/* 이미지 한 장을 바꾸는 중에는 여러 장을 넣는 세트를 숨긴다. */}

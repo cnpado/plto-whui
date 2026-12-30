@@ -10,7 +10,7 @@ import { ChevronRight, Loader2, Plus, Undo2 } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { DetailBody } from "@/lib/detail-body"
@@ -189,7 +189,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
         : <LoadFailed reload={source.reload}>{view.message || "템플릿을 불러오지 못했습니다."}</LoadFailed>}</Middle>
       : <div className="flex min-h-0 flex-1">
         <nav aria-label="템플릿 고르기" className="face-panel flex w-60 shrink-0 flex-col bg-background">
-          <div className="p-3 pb-2"><Input type="search" className="w-full" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
+          <div className="p-3 pb-2"><SearchInput value={query} onValueChange={setQuery} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {!query.trim() && <li><Row name="없음" note="머리말·꼬리말을 쓰지 않음" current={use ? use.total > use.applied && `${use.total - use.applied}개` : view.chosen === null && "사용 중"} picked={picked === null} onClick={() => pick(null)} /></li>}
             {picked === "new" && <li><Row name="새 템플릿" note="저장하기 전" picked onClick={() => {}} /></li>}

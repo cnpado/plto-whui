@@ -1,3 +1,4 @@
+import {type} from "./preview-input"
 import {installProductAdd} from "@/bridge/product-add"
 import {openReference} from "@/bridge/product-reference"
 import {syncDetailDialogs} from "@/content/detail-dialog"
@@ -197,7 +198,7 @@ for(const type of ["input","change"]) place.addEventListener(type,e=>{
 if(kind==="register"&&["some","filled","invalid","leave"].includes(state)) Object.assign(scope.data.prodall,{name:"예시브랜드 M300 무선 마우스 저소음 그레이",sale_price:"32000"})
 render()
 // 상품 목록에서 「참고해서 등록」을 누른 것과 같다.
-if(kind==="register"&&!["locked","find","empty"].includes(state)) openReference(listed[0])
+if(kind==="register"&&!["locked","find","empty","search"].includes(state)) openReference(listed[0])
 // 업무 탭은 왼쪽 레일 옆에 그려진다. 미리보기에는 레일이 없어 자리만 비워 둔다.
 let remember
 const top=page?place.querySelector("form"):place
@@ -216,6 +217,10 @@ const submit=()=>{
   digest()
 }
 setTimeout(()=>{
+  if(kind==="register"&&state==="search"){
+    const aside=place.querySelector("[data-whui-product-aside]").shadowRoot
+    type(aside.querySelector('input[aria-label="참고 상품 찾기"]'),"M100")
+  }
   if(state==="invalid") submit()
   if(state==="filled") {
     const press=()=>{

@@ -16,10 +16,8 @@ export function renderPreview(content,height) {
   parent.postMessage({type:"preview-size",height},"*")
 }
 
-export function type(field,text) {
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field),"value").set.call(field,text)
-  field.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
-}
+export {type} from "./preview-input"
+
 export const button=label=>[...shadow.querySelectorAll("button")].find(b=>
   !b.matches(":disabled")&&!b.closest("[hidden]")&&(b.textContent.trim()===label||b.ariaLabel===label))
 

@@ -4,10 +4,10 @@
  * 상품을 찾고 양식에 넣는 일은 ReferenceSource(bridge/product-reference.ts)가 한다.
  */
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
-import { ArrowLeft, Check, PanelRightClose, Search } from "@/components/icons"
+import { ArrowLeft, Check, PanelRightClose } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { NAME, splitFields, type Reference, type ReferenceField, type ReferenceItem, type ReferenceSource } from "@/lib/product-reference"
 import { HtmlFrame } from "./DetailTemplate"
@@ -49,10 +49,8 @@ function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (
   return <>
     <div className="flex shrink-0 gap-2 px-4 pb-3">
       {onBack && <Button variant="ghost" size="icon" aria-label="참고 상품으로 돌아가기" onClick={onBack}><ArrowLeft /></Button>}
-      <label className="relative min-w-0 flex-1">
-        <Search aria-hidden className="pointer-events-none absolute top-2 left-3 size-4 text-muted-foreground" />
-        <Input aria-label="참고 상품 찾기" placeholder="상품명, 상품코드, 브랜드" className="pl-9" value={word} onChange={(e) => setWord(e.target.value)} />
-      </label>
+      <SearchInput withIcon containerClassName="flex-1" aria-label="참고 상품 찾기" placeholder="상품명, 상품코드, 브랜드"
+        value={word} onValueChange={setWord} />
     </div>
     <section aria-labelledby={title} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       <div className="mb-2 flex"><Heading id={title}>{key ? "찾은 상품" : known ? "최근에 참고한 상품" : "최근에 등록한 상품"}</Heading></div>
