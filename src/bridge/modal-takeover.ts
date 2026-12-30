@@ -155,7 +155,8 @@ export class RequestError extends Error {
 
 const UNKNOWN = "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인한 뒤 다시 시도해 주세요."
 
-function send(services: Any, call: () => Any): Promise<Any> {
+/** 플토 요청 하나를 보낸다. 실패하면 RequestError. */
+export function send(services: Any, call: () => Any): Promise<Any> {
   return new Promise((resolve, reject) => {
     const root = services.get("$rootScope")
     const run = () => {

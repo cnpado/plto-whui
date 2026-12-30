@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 
 import type { ErpSearch } from "@/bridge/erp-search"
 import { assignState, assignToCategory, endCategoryDrag, subscribeAssign } from "@/bridge/category-assign"
+import { addCategory, editState, removeCategory, renameCategory, sortCategories, subscribeEdit } from "@/bridge/category-edit"
 import { manualRefresh } from "@/bridge/table-refresh"
 import { CategoryLayout, type CategoryPanelProps } from "./CategoryPanel"
 
@@ -31,6 +32,7 @@ export function CategoryFrame({ enabled, search, tabs, children }: {
 }) {
   useSyncExternalStore(search?.subscribe ?? noop, search?.getVersion ?? zero)
   const { drag, saving } = useSyncExternalStore(subscribeAssign, assignState)
+  const editing = useSyncExternalStore(subscribeEdit, editState)
   const [open, setOpen] = useState(savedOpen)
   const [late, setLate] = useState(false)
   const data = enabled ? search?.categories() ?? null : null
@@ -42,7 +44,6 @@ export function CategoryFrame({ enabled, search, tabs, children }: {
     return () => window.clearTimeout(timer)
   }, [waiting, search])
 
-  const manage = search && data?.ready ? search.categoryManageButton : null
   const category: CategoryPanelProps | null = enabled ? {
     categories: data?.categories ?? [],
     total: data?.total,
@@ -56,7 +57,13 @@ export function CategoryFrame({ enabled, search, tabs, children }: {
       endCategoryDrag()
       if (drag) assignToCategory(drag.grid, search, drag.masters, id)
     } } : undefined,
-    onManage: manage ? () => manage.click() : undefined,
+    edit: search && data?.ready && search.canEditCategories ? {
+      ...editing,
+      add: (parent, name) => addCategory(search, parent, name),
+      rename: (id, name) => renameCategory(search, id, name),
+      sort: (id, order) => void sortCategories(search, id, order),
+      remove: (id) => removeCategory(search, id),
+    } : undefined,
   } : null
 
   return (

@@ -161,6 +161,24 @@ test("분류를 걸어도 걸기 전 건수를 유지하고 다른 조건이 바
   assert.deepEqual([search.categories()!.total, totals()], [4, [2, 2, 1]])
 })
 
+test("고친 분류는 새 조회가 올 때까지 건수와 함께 보이고 걸어 둔 분류의 하위도 맞춘다", () => {
+  const row = (id: number, parent: number | null, name: string, n: number) => ({ ol_cate_no: id, pa_ol_cate_no: parent, ol_cate_name: name, accum_cnt: n })
+  const form: Record<string, unknown> = {}
+  const parent = { onlineCateResults: { list: [row(1, null, "소모품", 5), row(2, 1, "용지", 5)], count: 20 } }
+  const iso = { searchForm: form, $parent: parent, $apply: (fn: () => void) => fn(), searchDo: () => {} }
+  const search: ErpSearch = Object.assign(Object.create(ErpSearch.prototype), {
+    view: { getAttribute: () => "main.online_product_list" }, iso, $root: {}, listeners: new Set(), version: 0,
+  })
+  const shown = () => search.categories()!.categories.map((c) => c.name + c.total)
+  search.setCategory(1)
+  search.updateCategories([{ id: 1, parent: null, name: "소모품류" }, { id: 2, parent: 1, name: "용지" }, { id: 3, parent: 1, name: "토너" }])
+  assert.deepEqual(shown(), ["소모품류5", "용지5", "토너0"])
+  assert.deepEqual(form.ol_cate_no, [1, 2, 3])
+  search.setCategory(null)
+  parent.onlineCateResults = { list: [row(1, null, "새로 조회", 7)], count: 20 }
+  assert.deepEqual(shown(), ["새로 조회7"])
+})
+
 test("원장 목록은 전체 기간, 내역 목록은 1주로 연다", () => {
   const previous = globalThis.window
   Object.assign(globalThis, { window: { setTimeout: (fn: () => void) => fn() } })
