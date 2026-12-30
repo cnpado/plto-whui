@@ -180,7 +180,7 @@ export function RowContextMenuContent({
   // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
   const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
   return (
-    <ContextMenuContent className="z-(--z-context-menu) w-60" onContextMenu={(e) => e.preventDefault()}
+    <ContextMenuContent className="w-60" onContextMenu={(e) => e.preventDefault()}
       // 하위 메뉴와 키보드 실행도 click으로 온다. 그 행의 버튼을 바로 누르는 항목(상세·추가)은 선택이 필요 없어 뺀다.
       onClickCapture={e => {
         const item = (e.target as Element).closest("[role=menuitem]")

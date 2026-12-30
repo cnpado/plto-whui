@@ -23,12 +23,12 @@ const number=(phone:string)=>phone?.replace(/^(02|0\d{2,3}?)(\d{3,4})(\d{4})$/,"
 const stamp=timeText
 const value=(v:unknown)=>String(v??"").trim()
 const errorText=(e:unknown)=>e instanceof Error?e.message:"연결 상태를 확인하세요."
-type Props={session:Session;feed:Feed;history:boolean;setHistory:(show:boolean)=>void;hideMemo:()=>void;refresh:()=>void}
+type Props={session:Session;feed:Feed;open:boolean;setOpen:(show:boolean)=>void;hideMemo:()=>void;refresh:()=>void}
 type Result={orders:Order[];problem?:string}
 const find=(session:Session,key:string,manual=false):Promise<Result>=>lookup(session,key,manual)
   .then(orders=>({orders}),e=>({orders:[],problem:errorText(e)}))
 
-export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Props) {
+export function PhoneDesk({session,feed,open,setOpen,hideMemo,refresh}:Props) {
   const [target,setTarget]=useState("")
   const [calls,setCalls]=useState<Incoming[]>([])
   const [hidden,hide]=useState<Record<string,string>>({})
@@ -43,7 +43,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
     if(!cache.current.has(c.id)) cache.current.set(c.id,find(session,c.phone))
     return cache.current.get(c.id)!
   }
-  const needHistory=history || !!active
+  const needHistory=open || !!active
   useEffect(()=>{
     let live=true,loading=false
     async function read(){
@@ -77,12 +77,12 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
       hide(prev=>({...prev,[c.slot]:c.id}))
       prepare(c)
       hideMemo()
-      setHistory(false)
+      setOpen(true)
       select(c)
     } catch(e){warn(errorText(e))}
     finally {pending.current=false;claim(false)}
   }
-  const close=()=>{select(undefined);dirty.current=false;warn("");setHistory(false)}
+  const close=()=>{select(undefined);dirty.current=false;warn("");setOpen(false)}
   return <>
     {warning && <Notice icon={TriangleAlert} tone="warning" title={warning} onClose={()=>warn("")}/>}
     {visible.map(c=>{
@@ -93,13 +93,18 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
           <Button size="sm" variant="outline" onClick={dismiss}>다른 직원이 통화 중</Button>
         </>}><span className="tabular-nums">{number(c.phone)}</span> · {c.name}</Notice>
     })}
-    {(active || history) && <MemoSheet aria-label="전화 상담" data-whui-area="전화 상담" onKeyDown={e=>e.stopPropagation()}
-      className="z-(--z-sheet)">
+    {(active || open) && <MemoSheet aria-label="전화 상담" data-whui-area="전화 상담" onKeyDown={e=>{
+      e.stopPropagation()
+      if (!active && e.key==="Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+        e.preventDefault()
+        close()
+      }
+    }}>
       {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}
         offline={offline || !current} session={session} feed={feed} close={close} refresh={refresh} dirty={dirty} /> : <>
         <MemoHeader>
           <strong className="panel-heading flex-1">전화 · 최근 통화</strong>
-          <Button variant="ghost" size="icon-sm" aria-label="최근 통화 닫기" onClick={close}><X/></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="최근 통화 닫기" autoFocus onClick={close}><X/></Button>
         </MemoHeader>
         <Dialer session={session} target={target} setTarget={setTarget}/>
         <div className="min-h-0 overflow-auto overscroll-contain px-4 pb-4">

@@ -505,8 +505,16 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         onChange={next=>{setKind(next);if(next==="notice") edit({...form,auto:false})}}/>
     </MemoSubmit>
   </MemoFooter>
-  const [history,setHistory]=useState(false)
-  const alerts=feed?.phoneAssigned && (feed.consultation ? <PhoneDesk session={session} feed={feed} history={history} setHistory={setHistory}
+  // 상담과 메모는 같은 자리를 쓴다. 뒤에 있는 초안은 보관하되 Tab과 클릭은 받지 않는다.
+  const [phoneOpen,setPhoneOpen]=useState(false)
+  const covered = !!(feed?.phoneAssigned && feed.consultation && phoneOpen)
+  const historyButton=useRef<HTMLButtonElement>(null)
+  const wasCovered=useRef(false)
+  useEffect(()=>{
+    if (wasCovered.current && !covered && open) historyButton.current?.focus()
+    wasCovered.current=covered
+  },[covered,open])
+  const alerts=feed?.phoneAssigned && (feed.consultation ? <PhoneDesk session={session} feed={feed} open={phoneOpen} setOpen={setPhoneOpen}
     hideMemo={()=>show(false)} refresh={()=>{refresh(n=>n+1);refreshLog(n=>n+1)}}/> : <PhoneAlerts session={session} write={()=>{
     if(!busy && !text && screen==="list") go("new")
     show(true)
@@ -514,7 +522,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   if (!open) return <>{alerts}</>
   return <>
     {alerts}
-    <MemoSheet aria-label="메모" className="z-50" data-whui-area="공동 메모" onKeyDown={e => {
+    <MemoSheet aria-label="메모" hidden={covered} inert={covered} className={covered ? "hidden" : undefined} data-whui-area="공동 메모" onKeyDown={e => {
       e.stopPropagation()
       if (e.key === "Escape") show(false)
     }}>
@@ -522,7 +530,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}
         <strong className="panel-heading flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
-        {feed?.phoneAssigned && feed.consultation && <Button variant="ghost" size="icon-sm" aria-label="최근 통화" title="최근 통화" onClick={()=>setHistory(true)}><Phone/></Button>}
+        {feed?.phoneAssigned && feed.consultation && <Button ref={historyButton} variant="ghost" size="icon-sm" aria-label="최근 통화" title="최근 통화" onClick={()=>setPhoneOpen(true)}><Phone/></Button>}
         {session && <Button variant="ghost" size="icon-sm" aria-label="새로고침" onClick={() => {refresh(n => n+1);refreshLog(n=>n+1)}}><RefreshCw/></Button>}
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </MemoHeader>
