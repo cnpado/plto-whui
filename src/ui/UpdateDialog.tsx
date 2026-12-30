@@ -37,7 +37,7 @@ export function UpdateDialog() {
           {unreadChanges(notice.seen).map(change => (
             <li key={change.id}>
               <h3 className="font-semibold">{change.title}</h3>
-              <p className="mt-1 leading-relaxed text-muted-foreground">{change.body}</p>
+              <p className="mt-1 text-body text-muted-foreground">{change.body}</p>
             </li>
           ))}
         </ul>

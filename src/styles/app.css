@@ -393,13 +393,6 @@
   @apply text-body font-semibold;
 }
 
-/* 업무 탭 건수. 탭 고정은 우클릭 메뉴로 하므로 마우스를 올려도 바뀌지 않는다. */
-.work-tab-count {
-  white-space: nowrap;
-  letter-spacing: -.025em;
-  font-size: 11px;
-}
-
 /*
  * 나타나는 효과. 규칙은 docs/design-tokens.md 「움직임」.
  * 자리를 잡는 translate·scale 속성과 겹치지 않게 transform으로만 움직이고, 끝난 뒤에는 아무 값도 남기지 않는다.

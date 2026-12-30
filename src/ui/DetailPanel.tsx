@@ -489,7 +489,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                         e.preventDefault()
                         if (current.text.trim() && current.text !== htmlToText(m.content)) void submit(m,current)
                       }
-                    }}/> : <p className={cn("mt-1 pl-4 text-table leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
+                    }}/> : <p className={cn("mt-1 pl-4 text-table whitespace-pre-wrap [overflow-wrap:anywhere]", done && "text-muted-foreground")}>
                     {htmlToText(m.content)}
                   </p>}
                   {current && failure && <Alert variant="destructive" className="mt-2"><AlertDescription>{failure}</AlertDescription></Alert>}
