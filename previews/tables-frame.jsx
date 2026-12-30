@@ -41,6 +41,8 @@ const checkedPrices=[...prices,[find("dialog [role=checkbox]")]]
 const select=[find('tbody [role="checkbox"]')]
 const memo=find('textarea[aria-label="새 주문 메모"]')
 const save=[...price,review,["상품 1개 저장"]]
+const mixed=[...price,...edit(12,"sale_price","41500"),review,["상품 2개 저장"]]
+const otherProduct=[...mixed,["저장 결과 확인",()=>{}],...edit(14,"cost_price","18000")]
 const scenarios={
   selected:[select],
   "selection-cleared":[...order,select,["선택 해제"]],
@@ -93,6 +95,12 @@ const scenarios={
   "product-saving":save,
   "product-saved":save,
   "product-unknown":save,
+  "product-mixed":mixed,
+  "product-mixed-edit":otherProduct,
+  "product-mixed-tab":[...mixed,["저장 결과 확인",()=>{ctx.tab=1;grid.schedule()}]],
+  "product-mixed-review":[...otherProduct,review],
+  "product-mixed-revert":[...otherProduct,["모두 되돌리기"]],
+  "product-mixed-saved":[...otherProduct,review,["상품 2개 저장"]],
   "product-partial":[...price,...edit(12,"sale_price","41500"),review,["상품 2개 저장"]],
   "sku-draft":edit(20,"prod_name","기계식 키보드 K7 화이트"),
   "inquiry-detail":[[cell(1001,"subject")]],

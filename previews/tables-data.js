@@ -112,7 +112,7 @@ export function createTable(mode){
       if(sku)Object.assign(row.entity,data.change_data)
       else for(const k of ["sale_price","cost_price","supply_price","shop_sale_name"])if(data[k+"_yn"])
         row.entity[k]=k==="shop_sale_name"?data[k]:Number(data[k])
-      if(mode==="product-unknown")throw Error("저장 응답이 없습니다.")
+      if(mode==="product-unknown"||(mode.startsWith("product-mixed")&&id==="11"))throw Error("저장 응답이 없습니다.")
     }
     grid.productIO=()=>({current:()=>({rows:grid.editRows(),ctx}),reload:async()=>grid.reloadData(),send})
     Object.assign(priceIO,{context:()=>ctx,wait:async()=>{},send,list:async query=>{

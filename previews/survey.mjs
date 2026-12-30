@@ -228,4 +228,8 @@ export const survey=[
     found:["끝수 처리로 0원이 되면 전송에서 빠져도 확인란에서 계속 세었습니다. 변동이 없어 저장하지 않을 상품 수도 표를 훑으며 세어야 했습니다."],
     changed:["고른 수와 함께 0원·변동 없음으로 빠진 수를 구분합니다. 실제 가격을 바꿀 상품만 확인란과 저장 건수에 반영합니다. 전부 제외되면 저장할 변경이 없다고 알립니다."],
     views:[["0원 일부 제외","price-adjust.html","zero"],["전부 제외","price-adjust.html","allzero"],["변동 없음","price-adjust.html","unchanged"],["50% 이상 변동","price-adjust.html","warning"]]},
+  {title:"미확인 상품을 남기고 계속 편집",when:"상품을 여러 개 저장하다가 중간에 응답을 받지 못했을 때",status:"개선",at:"12-30 23:07",check:"미리보기에서 ‘미확인과 미전송’을 여세요. 한 상품은 결과 확인만 가능하고, 나머지 상품은 별도로 검토하거나 되돌릴 수 있어야 합니다. 탭을 옮겨도 원래 탭에서 확인하라는 안내가 남는지 봅니다. 실제 가격 저장은 하지 마세요.",
+    found:["한 상품의 저장을 확인하지 못하면 같은 탭의 아직 보내지 않은 초안도 함께 잠겨 다음 상품으로 넘어갈 수 없었습니다."],
+    changed:["저장 미확인 수와 해당 상품을 표에 보입니다. 같은 상품의 모든 칸을 잠그고 아직 전송하지 않은 상품은 그대로 고칩니다.","다른 상품을 저장하거나 모두 되돌려도 확인할 상품은 남아 있습니다. 결과를 확인할 때는 다시 보내지 않습니다."],
+    views:[["미확인과 미전송","tables.html","product-mixed"],["계속 편집","tables.html","product-mixed-edit"],["탭 이동","tables.html","product-mixed-tab"],["저장 전 검토","tables.html","product-mixed-review"],["되돌리기","tables.html","product-mixed-revert"],["다른 상품 저장 후","tables.html","product-mixed-saved"]]},
 ]

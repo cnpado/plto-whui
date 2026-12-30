@@ -3,6 +3,7 @@ import { SheetEditBar } from "./SheetEditBar"
 import { formatCount } from "@/lib/utils"
 import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
+import { productScope, submitProducts, type ProductAction } from "./product-submission"
 import { Button } from "@/components/ui/button"
 import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
 import { priceIO, priceRequest } from "@/bridge/price-io"
@@ -78,15 +79,23 @@ export function ProductSheet(props: Props) {
       return next
     })
   }
-  const [open, setOpen] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [reviewing, setReviewing] = useState<string | null>(null)
+  const open = !!scope && reviewing === scope
+  const [operation, setOperation] = useState<ProductAction | null>(null)
+  const saving = operation !== null
   const sheet = useRef<HTMLDivElement>(null)
   const review = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
   const prices = usePriceFeed()
   // 창을 연 때 서버를 쓸 수 있었는지로 정한다. 쓰는 도중에 기록 방식이 바뀌지 않게 한다.
   const [adjust, setAdjust] = useState<{ picked: PriceSelection; book: PriceBook | null } | null>(null)
-  const groups = productGroups(drafts)
+  const batch = productScope(drafts, pending)
+  const groups = productGroups(batch.editable)
+  const first = batch.waiting.values().next().value
+  const pendingLabel = first && pending
+    ? `${first.account} · ID ${first.id} · ${first.name}${pending.size > 1 ? " 외 " + formatCount(pending.size - 1) + "개" : ""}`
+    : undefined
+  const clearResult = () => setOutcome(pending ? { done: 0, issues: [], pending } : null)
   useSheetSave(sheet, review, !!ctx, open || saving)
 
   useEffect(() => {
@@ -97,43 +106,42 @@ export function ProductSheet(props: Props) {
   }, [byScope.size])
 
   useEffect(() => {
-    setOpen(false)
+    setReviewing(null)
   }, [scope])
 
   const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
     const e = row.entity
-    if (!ctx || saving || pending || !editableProduct(e, ctx, key)) return null
-    const item = drafts.get(productId(e, ctx) + ":" + key)
+    if (!ctx || saving || !editableProduct(e, ctx, key)) return null
+    const id = productId(e, ctx)
+    if (pending?.has(id)) return null
+    const item = batch.editable.get(id + ":" + key)
     const original = productText(e, key)
     if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
     return {
       original, value: item?.value ?? original,
       validate: text => validateField(key, text),
       commit: text => {
-        setOutcome(null)
+        if (busy.current || grid.productEditScope() !== scope) return
+        clearResult()
         setDrafts(prev => changeProduct(prev, e, ctx, key, text))
       },
     }
   }
 
-  const submit = async (checkOnly: boolean) => {
-    if (!ctx || busy.current || !drafts.size || !!pending !== checkOnly) return
+  const submit = async (action: ProductAction) => {
+    if (!ctx || !scope || grid.productEditScope() !== scope || busy.current) return
+    if (action === "check" ? !batch.waiting.size : !open || !groups.length) return
     busy.current = true
-    setSaving(true)
-    const earlier = pending ? outcome?.done ?? 0 : 0
+    setOperation(action)
+    const earlier = action === "check" ? outcome?.done ?? 0 : 0
     try {
-      const report = pending
-        ? await grid.checkProductDrafts(drafts, pending)
-        : await grid.saveProductDrafts(drafts)
+      const report = await submitProducts(batch, action, grid)
       setDrafts(prev => new Map([...prev].filter(([, c]) => !report.verified.has(c.id))))
       setOutcome({ done: earlier + report.verified.size, issues: report.issues, pending: report.pending })
-    } catch (error) {
-      setOutcome({ done: earlier, issues: [error instanceof Error ? error.message : "저장 결과를 확인하지 못했습니다."],
-        pending: pending ?? new Set(groups.map(group => group.id)) })
     } finally {
       busy.current = false
-      setSaving(false)
-      setOpen(false)
+      setOperation(null)
+      setReviewing(null)
     }
   }
 
@@ -142,6 +150,7 @@ export function ProductSheet(props: Props) {
   const priceHint = useId()
   const canAdjust = ctx && !ctx.sku && ctx.prices
   const other = byScope.size > (drafts.size ? 1 : 0)
+  const otherPending = other && [...outcomes].some(([key, result]) => key !== scope && result.pending.size > 0)
   const priceTools = canAdjust && <Button variant="outline" size="sm" disabled={editing}
     aria-describedby={editing ? priceHint : undefined}
     title="상품을 찾아 고르고 판매가를 할인율로 역산해 고칩니다."
@@ -154,14 +163,18 @@ export function ProductSheet(props: Props) {
       <div className="min-w-0 flex-1">
         <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
           renderBar={position => (editing || outcome) && <SheetEditBar {...position} kind="상품"
-            result={outcome && { ...outcome, close: pending ? undefined : () => setOutcome(null) }}
+            result={outcome && (outcome.done || outcome.issues.length) ? { ...outcome, close: clearResult } : null}
             actions={drafts.size ? {
-              cells: drafts.size, items: pending ? 0 : groups.length, busy: saving, blocked: !ctx, review,
-              check: pending ? { count: pending.size, busy: saving, reload: () => void submit(true) } : undefined,
-              revert: () => { setDrafts(new Map()); setOutcome(null) }, open: () => setOpen(true),
+              cells: batch.editable.size, items: groups.length, busy: saving, blocked: !ctx, review,
+              check: pending ? { count: pending.size, detail: pendingLabel, busy: operation === "check", reload: () => void submit("check") } : undefined,
+              revert: () => { setDrafts(batch.waiting); clearResult() }, open: () => setReviewing(scope),
             } : undefined}>
-            {other && <p className="text-table">다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요.</p>}
-            {canAdjust && editing && <p className="text-table" id={priceHint}>가격 일괄 조정은 표에서 고친 내용을 모두 저장하거나 되돌린 뒤 사용할 수 있습니다.</p>}
+            {other && <p className="text-table">{otherPending
+              ? "다른 상품 탭에 저장 미확인 상품이 있습니다. 편집한 탭에서 ‘저장 결과 확인’을 누르세요."
+              : "다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요."}</p>}
+            {canAdjust && editing && <p className="text-table" id={priceHint}>{pending || otherPending
+              ? "가격 일괄 조정은 저장 결과를 확인하고 남은 초안을 정리한 뒤 사용할 수 있습니다."
+              : "가격 일괄 조정은 표에서 고친 내용을 모두 저장하거나 되돌린 뒤 사용할 수 있습니다."}</p>}
           </SheetEditBar>}
           onActivate={(row, section) => {
             if (section === "memo") setLog(false)
@@ -177,11 +190,11 @@ export function ProductSheet(props: Props) {
         try { return await (adjust.book ? applyPriceRun(priceRequest, priceIO, items, plan, hooks) : savePriceProducts(priceIO, items, hooks)) } finally { grid.reloadData() }
       }}
       onClose={() => setAdjust(null)}/>}
-    {open && !pending && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}
-      enabled={!!ctx} saving={saving} save={() => void submit(false)} close={() => { if (!busy.current) setOpen(false) }}
+    {open && groups.length > 0 && <ProductSaveDialog groups={groups} sku={!!grid.skuProduct}
+      enabled={!!ctx} saving={saving} save={() => void submit("save")} close={() => { if (!busy.current) setReviewing(null) }}
       revert={id => {
         setDrafts(prev => new Map([...prev].filter(([, item]) => item.id !== id)))
-        if (groups.length === 1) setOpen(false)
+        if (groups.length === 1) setReviewing(null)
       }}/>}
   </div>
 }

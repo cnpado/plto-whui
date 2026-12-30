@@ -16,7 +16,7 @@ type EditActions = {
   review: RefObject<HTMLButtonElement | null>
   open: () => void
   revert: () => void
-  check?: { count: number; busy: boolean; reload: () => void }
+  check?: { count: number; detail?: string; busy: boolean; reload: () => void }
 }
 
 type Props = BarPosition & {
@@ -49,6 +49,7 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
       </div>}
       {actions?.check && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>저장 미확인 · {kind} <b className="font-semibold">{formatCount(actions.check.count)}</b>{unit}</span>
+        {actions.check.detail && <span className="min-w-0 max-w-64 truncate text-label" title={actions.check.detail}>{actions.check.detail}</span>}
         <Button ref={actions.items ? undefined : actions.review} size="sm" loading={actions.check.busy} className="ml-auto"
           variant={actions.items ? "outline" : "default"} disabled={actions.blocked || actions.busy} onClick={actions.check.reload}>저장 결과 확인</Button>
       </div>}
