@@ -13,6 +13,8 @@ import {
   foldNotice, parseForm, placeRow, placeRows, section, str, table, text, trimDetail, watchView, wrapSection,
   type Cell, type ProductFormSource, type ProductView, type Section, type Span,
 } from "./product-form"
+import { referenceSource } from "./product-reference"
+import type { ReferenceSource } from "@/lib/product-reference"
 import { STOCK_STATUS } from "./service-status"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -30,6 +32,9 @@ export const REGISTER_SECTIONS: readonly Section[] = [
   { id: "detail", title: "상세설명", tab: 4 },
   { id: "shop", title: "쇼핑몰 설정", tab: 5 },
 ]
+
+/** 플토 탭 순서와 같은 등록 단계 */
+const REGISTER_STEPS = ["카테고리", "기본 정보", "이미지", "상세설명", "쇼핑몰"].map((label, i) => ({ tab: i + 1, label }))
 
 /** 한 화면이므로 탭 번호는 모두 양식을 뜻하는 2다. */
 export const SKU_SECTIONS = [
@@ -314,10 +319,10 @@ export function rebuildTemplate(content: string): string | null {
 
 // ---- 창의 상태 -----------------------------------------------------------------
 
-const LOCKED = "쇼핑몰과 카테고리를 정하면 나머지 구역이 열립니다."
+const LOCKED = "쇼핑몰과 카테고리를 정하면 다음 단계가 열립니다."
 const none = { kind: "", brand: "", shop: "", code: "", shopNo: "", status: "" }
 
-export function registerSource(scope: Any): ProductFormSource {
+export function registerSource(scope: Any, reference?: ReferenceSource): ProductFormSource {
   const jumps = new Set<(tab: number) => void>()
   const original = scope.changeTab
   scope.changeTab = (tab: number) => {
@@ -329,8 +334,8 @@ export function registerSource(scope: Any): ProductFormSource {
     return {
       ...none,
       title: "쇼핑몰 상품 등록",
-      name: str(scope.data?.shop_sale_name),
-      brand: str((scope.data?.search_model?.flag ? scope.data.search_model : scope.data?.typing_model)?.brand),
+      name: str(scope.data?.prodall?.name),
+      brand: str(scope.data?.prodall?.market?.brand_name),
       shop: shops ? `쇼핑몰 ${shops}곳` : "",
       code: str(scope.data?.c_sale_cd),
       invalid: [1, 2, 3, 4, 5].filter((tab) => scope.validTab(tab)),
@@ -341,7 +346,8 @@ export function registerSource(scope: Any): ProductFormSource {
   }
   return {
     sections: REGISTER_SECTIONS,
-    stepped: true,
+    steps: REGISTER_STEPS,
+    reference,
     plain: true,
     ...watchView(scope, read),
     show(tab) { if (scope.tabActive !== tab) scope.$apply(() => original(tab)) },
@@ -383,6 +389,7 @@ export function skuSource(scope: Any, form: EventTarget): ProductFormSource {
   }
 }
 
+let connected: Any
 const scopes = new Map<string, Any>()
 const ids = new WeakMap<object, string>()
 let seq = 0
@@ -392,7 +399,7 @@ export function rebuiltSource(form: Element): ProductFormSource | undefined {
   const frame = form.querySelector("[data-whui-source]")
   const scope = scopes.get(frame?.getAttribute("data-whui-source") ?? "")
   if (!scope) return
-  return frame!.getAttribute("data-whui-product") === "sku" ? skuSource(scope, form) : registerSource(scope)
+  return frame!.getAttribute("data-whui-product") === "sku" ? skuSource(scope, form) : registerSource(scope, connected && referenceSource(scope, connected, form))
 }
 
 const installed = new WeakSet<object>()
@@ -401,6 +408,7 @@ export function installProductAdd(services: Any, enabled: () => boolean, failed:
   const root = services?.get("$rootScope")
   if (!Array.isArray(defaults?.transformResponse) || !root || installed.has(defaults)) return
   installed.add(defaults)
+  connected = services
   root.whuiForm = (scope: Any) => {
     let id = ids.get(scope)
     if (!id) {

@@ -331,11 +331,11 @@ function Editor({ start: base, mount, send, library, context, disabled, read, on
 }
 
 const WIDTH = 860
-/** 스크립트를 막은 틀에 상세설명 HTML을 그린다. */
-function HtmlFrame({ html, title }: { html: string; title: string }) {
+/** 스크립트를 막은 틀에 상세설명 HTML을 그린다. 폭을 정하지 않으면 쇼핑몰과 비슷한 폭으로 그린다. */
+export function HtmlFrame({ html, title, width = WIDTH }: { html: string; title: string; width?: number | string }) {
   const [height, setHeight] = useState(0)
   // allow-same-origin은 높이를 재는 데만 쓴다. allow-scripts가 없어 안의 스크립트는 실행되지 않는다.
-  return <iframe title={title} tabIndex={-1} sandbox="allow-same-origin" className="pointer-events-none block shrink-0 border-0 bg-card" style={{ width: WIDTH, height }}
+  return <iframe title={title} tabIndex={-1} sandbox="allow-same-origin" className="pointer-events-none block shrink-0 border-0 bg-card" style={{ width, height }}
     srcDoc={`<!doctype html><style>body{margin:0;display:flow-root;font:14px/24px sans-serif;color:#18181b}img{max-width:100%}</style>${html}`}
     onLoad={(e) => setHeight(e.currentTarget.contentDocument?.body.offsetHeight ?? 0)} />
 }

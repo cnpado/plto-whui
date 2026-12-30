@@ -140,13 +140,14 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
   </>
 }
 
-function Close({ close }: Pick<Parts, "close">) {
+function Close({ close, onClose }: Pick<Parts, "close"> & { onClose?: () => void }) {
   const visible = available(close)
   useReplacement(close, visible)
   return visible && <Button variant="ghost" size="icon" aria-label="닫기" disabled={disabled(close)}
     onClick={event => {
       event.stopPropagation()
-      runOriginal(close)
+      if (onClose) onClose()
+      else runOriginal(close)
     }}><X/></Button>
 }
 
@@ -171,8 +172,15 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const activityHost = document.createElement("div")
   const summaryHost = document.createElement("div")
   const laterHost = document.createElement("div")
-  tabsHost.setAttribute(form ? "data-whui-product-nav" : "data-whui-detail-tabs", "")
-  nav.before(tabsHost)
+  const asideHost = document.createElement("div")
+  tabsHost.setAttribute(form?.steps ? "data-whui-product-steps" : form ? "data-whui-product-nav" : "data-whui-detail-tabs", "")
+  // 단계 탭은 제목 바로 아래에 두어 본문과 함께 스크롤되지 않게 한다.
+  if (form?.steps) nav.parentElement!.before(tabsHost)
+  else nav.before(tabsHost)
+  if (form?.reference) {
+    asideHost.setAttribute("data-whui-product-aside", "")
+    footer.before(asideHost)
+  }
   if (form) {
     headerHost.style.cssText = "flex: 1; min-width: 0"
     close.before(headerHost)
@@ -189,7 +197,8 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const { container, portal } = shadowParts(tabsHost)
   const actions = shadowParts(actionsHost)
   const dismiss = shadowParts(closeHost)
-  const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container }
+  const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container,
+    aside: form.reference && shadowParts(asideHost) }
   const later = form && shadowParts(laterHost).container
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
@@ -206,11 +215,11 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   }
   if (!edits.has(modal)) edits.set(modal, trackEdits(modal, panel))
   // 작성 중인 메모는 창과 함께 사라지므로 수정한 내용으로 본다.
-  const edited = () => edits.get(modal)!() || !!images?.busy() ||
+  const edited = () => edits.get(modal)!() || !!images?.busy() || !!form?.reference?.filled() ||
     [tabsHost, activityHost].some(host => [...host.shadowRoot?.querySelectorAll("textarea") ?? []].some(el => el.value.trim()))
+  const tryLeave = () => { if (edited()) ask(true); else leave() }
   const unwatchOutside = page ? () => {} : watchOutside(modal,
-    () => asking || popupOpen([tabsHost, activityHost, popupHost].map(host => host.shadowRoot)),
-    () => { if (edited()) ask(true); else leave() })
+    () => asking || popupOpen([tabsHost, activityHost, popupHost].map(host => host.shadowRoot)), tryLeave)
   let changes: Change[] = []
   let timer = 0
   const countEdits = () => {
@@ -233,7 +242,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
         : <DetailTabs nav={nav} panel={panel} target={target}/>}
       {asking && <LeaveDialog onStay={() => ask(false)} onLeave={leave}/>}
       {createPortal(<Actions footer={footer} uploading={!!images?.busy()} primaryLast={!!form} later={later ?? undefined}/>, actions.container)}
-      {createPortal(<Close close={close}/>, dismiss.container)}
+      {createPortal(<Close close={close} onClose={page ? tryLeave : undefined}/>, dismiss.container)}
     </PortalContainerContext.Provider>)
   }
   // 버튼 활성화와 탭 선택이 바뀌면 다음 전역 화면 갱신을 기다리지 않는다.
@@ -263,7 +272,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
       root.unmount()
       product?.dispose()
       images?.dispose()
-      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost, laterHost]) host.remove()
+      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost, laterHost, asideHost]) host.remove()
     },
   }
 }

@@ -6,6 +6,7 @@
  * 양식이 예상과 다르면 플토 창을 원래대로 연다. 머리말과 구역 목록은 ui/ProductForm이 그린다.
  */
 
+import type { ReferenceSource } from "@/lib/product-reference"
 import type { TemplateSource } from "@/lib/detail-template"
 import { templateSource } from "./detail-template"
 import { saleStatus } from "./sale-status"
@@ -238,8 +239,10 @@ export type ProductView = {
 
 export type ProductFormSource = {
   sections: readonly Section[]
-  /** 구역을 플토 탭 단위로 나눠 보이는 양식. 탭을 옮길 때 플토가 다음 단계를 준비한다. */
-  stepped?: boolean
+  /** 구역을 플토 탭 단위로 나눠 보이는 양식의 단계. 탭을 옮길 때 플토가 다음 단계를 준비한다. */
+  steps?: readonly { tab: number; label: string }[]
+  /** 옆에 두고 보는 참고 상품 */
+  reference?: ReferenceSource
   /** 메모와 로그가 없는 양식(새로 등록) */
   plain?: boolean
   subscribe(listener: () => void): () => void

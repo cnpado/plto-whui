@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import type { ProductFormSource } from "@/bridge/product-form"
 import type { DetailTarget } from "@/bridge/detail-target"
 import { PortalContainerContext } from "@/lib/portal"
 import { MemoDot } from "@/ui/MemoImportant"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
-import { ChangeSummary, ProductHeader, ProductNav, type NavItem } from "@/ui/ProductForm"
+import { PanelRightOpen } from "@/components/icons"
+import { Button } from "@/components/ui/button"
+import { ChangeSummary, ProductHeader, ProductNav, ProductSteps, type NavItem } from "@/ui/ProductForm"
+import { ProductReference } from "@/ui/ProductReference"
 import { Activity, useReplacement } from "./detail-dialog"
 
 const find = (panel: Element, id: string) => panel.querySelector<HTMLElement>(`[data-whui-section="${id}"]`)
@@ -47,6 +50,16 @@ function reveal(body: HTMLElement, el: Element, middle = false) {
   body.scrollTop += top + (middle ? -body.clientHeight / 2 : 1)
 }
 
+/** 항목의 입력칸에서 실제로 누를 수 있는 것. 태그 입력칸과 드롭다운은 원본을 감추고 옆에 새로 그린다. */
+function focusField(el: HTMLElement) {
+  const cell = el.closest("td") ?? el.parentElement!
+  const own = [el, ...cell.querySelectorAll<HTMLElement>("*")].flatMap((node) => [node, ...node.shadowRoot?.querySelectorAll<HTMLElement>("*") ?? []])
+  own.find((node) => node.matches("input, select, textarea, button") && !node.matches(":disabled, [data-whui-proxied]") && shown(node))?.focus({ preventScroll: true })
+}
+
+const OPEN_KEY = "whui:product-reference-open"
+const savedOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== "0" } catch { return true } }
+
 type Props = {
   form: ProductFormSource
   modal: HTMLElement
@@ -55,11 +68,13 @@ type Props = {
   header: HTMLElement
   activity: { container: HTMLElement; portal: HTMLElement }
   summary: HTMLElement
+  /** 참고 상품을 두는 자리. 등록 화면에만 있다. */
+  aside?: { container: HTMLElement; portal: HTMLElement }
   target?: DetailTarget
   changes: Change[]
 }
 
-export function ProductDialog({ form, modal, nav, panel, header, activity, summary, target, changes }: Props) {
+export function ProductDialog({ form, modal, nav, panel, header, activity, summary, aside, target, changes }: Props) {
   const view = useSyncExternalStore(form.subscribe, form.view)
   const flags = useMemoFlags()
   const [page, setPage] = useState<"form" | "memo" | "log">("form")
@@ -103,7 +118,7 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
       for (const type of ["wheel", "pointerdown", "keydown"]) body.removeEventListener(type, release)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [body, panel, onForm, form.stepped && view.tab])
+  }, [body, panel, onForm, form.steps && view.tab])
 
   const open = (next: "form" | "memo" | "log", then?: () => void, tab = 2) => {
     if (onForm) back.current = body.scrollTop
@@ -138,6 +153,24 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
     else setTimeout(() => { if (own().some(problemIn)) latest.current("form", move) }, 60)
   }), [form, panel])
 
+  const [referring, setReferring] = useState(savedOpen)
+  const refer = (value: boolean) => {
+    setReferring(value)
+    try { localStorage.setItem(OPEN_KEY, value ? "1" : "0") } catch { /* 저장하지 못하면 다음에 다시 펼쳐진다 */ }
+  }
+  useLayoutEffect(() => {
+    if (!aside) return
+    const place = (aside.container.getRootNode() as ShadowRoot).host as HTMLElement
+    place.hidden = !referring
+    place.parentElement?.toggleAttribute("data-whui-reference", referring)
+  }, [aside, referring])
+  const jump = (id: string) => {
+    const el = form.reference?.control(id)
+    const row = el?.closest("[data-whui-span]") ?? el
+    const tab = form.sections.find((s) => s.id === el?.closest<HTMLElement>("[data-whui-section]")?.dataset.whuiSection)?.tab
+    if (el && row && tab) open("form", () => { reveal(body, row, true); focusField(el) }, tab)
+  }
+
   const level = target && targetLevel(flags, target.code, target.id, Number(target.row.entity.memo_yn) > 0,
     Number(target.row.entity.memo_complete_yn) > 0)
   const extra: NavItem[] = form.plain ? [] : [
@@ -146,9 +179,13 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
   ]
   const selected = shared ? page : view.tab === 6 ? "memo" : view.tab === 7 ? "log" : current
   return <>
-    <ProductNav current={selected} onSelect={(id) => id === "memo" || id === "log" ? open(id) : go(id)}
+    {form.steps ? <ProductSteps steps={form.steps} tab={view.tab} invalid={view.invalid} locked={!!view.locked} onSelect={(tab) => open("form", () => { body.scrollTop = 0 }, tab)}>
+      {aside && !referring && <Button variant="outline" size="sm" onClick={() => refer(true)}><PanelRightOpen />참고 상품</Button>}
+    </ProductSteps> : <ProductNav current={selected} onSelect={(id) => id === "memo" || id === "log" ? open(id) : go(id)}
       groups={[sections.map(({ id, title, tab }) => ({ id, label: title, problem: problems.has(id), changed: !form.plain && changed.has(id),
-        disabled: !!view.locked && tab !== view.tab })), extra].filter((items) => items.length > 0)} />
+        disabled: !!view.locked && tab !== view.tab })), extra].filter((items) => items.length > 0)} />}
+    {aside && form.reference && createPortal(<ProductReference source={form.reference} tab={view.tab} disabled={!!view.busy} onJump={jump}
+      onOpen={() => refer(true)} onCollapse={() => refer(false)} />, aside.container)}
     {createPortal(<ProductHeader view={view} image={find(panel, "image")?.querySelector<HTMLImageElement>(".is-added img")?.src ?? ""} />, header)}
     {createPortal(<ChangeSummary note={view.busy ? "상품을 등록하고 있습니다." : view.locked} labels={form.plain ? [] : changes.map((c) => c.label)} />, summary)}
     {target && visited && createPortal(<PortalContainerContext.Provider value={activity.portal}>

@@ -1,4 +1,5 @@
 import {installProductAdd} from "@/bridge/product-add"
+import {openReference} from "@/bridge/product-reference"
 import {syncDetailDialogs} from "@/content/detail-dialog"
 import {overlayCss} from "@/content/overlays"
 import {after,button,field,help,nativeBase,radios,row,select,shadowParts} from "./product-form-kit"
@@ -15,11 +16,13 @@ const line=html=>`<div class="row">${html}</div>`
 const unit=(name,value="",last="")=>`<div class="input-group"><span class="input-group-addon">${name}</span>${field(value)}${last&&`<span class="input-group-addon">${last}</span>`}</div>`
 const error=(label,when)=>`<span class="validation-error-label" ng-show="${when}">${label}</span>`
 const each=name=>`<div class="panel-group mt-5"><div class="panel panel-white"><div class="panel-heading"><div class="panel-title"><a class="collapsed">${name} 개별입력</a></div></div></div></div>`
-const price=(name,value,must)=>`<th>${must?'<div class="ast"></div>':""}${name}</th><td>${line(`<div class="no-padding"><div class="input-group full-width">${field(value)}</div></div>`)}${line(`<div class="no-padding">${each(name)}</div>`)}</td>`
+const bind=path=>`ng-model="data.${path}"`
+const price=(name,path,must)=>`<th>${must?'<div class="ast"></div>':""}${name}</th><td>${line(`<div class="no-padding"><div class="input-group full-width">${field("",bind(path))}</div></div>`)}${line(`<div class="no-padding">${each(name)}</div>`)}</td>`
 const search=label=>`<div class="row mb-10 p-10 grey"><div class="col-xs-10" style="line-height:36px">${label}</div><div class="col-xs-2"><div class="input-group"><span class="input-group-addon no-border no-bg">쇼핑몰 검색</span>${select("전체","가상스토어")}</div></div></div>`
 const notice=text=>`<div class="alert alert-info mt-20"><h6 class="alert-heading">안내</h6>${text}</div>`
 
 const mall=(name,id,cate,message="")=>`<div><div class="row white p-10"><div class="col-xs-2">${name}${message&&`<div class="text-danger">${message}</div>`}</div><div class="col-xs-2">${id}</div><div class="col-xs-8"><div class="input-group input-xs no-padding">${select(cate,"생활 > 예시 분류")}<span class="input-group-btn">${button("펼치기")}</span></div></div></div></div>`
+const pick=(path,...items)=>`<select class="form-control full-width" ${bind(path)}><option value="">선택</option>${items.map(i=>`<option value="${i}">${i}</option>`).join("")}</select>`
 const register=()=>`<div><form id="prodform_add" name="prodAddForm" onsubmit="return false">
   <div class="box-tab"><ul class="nav nav-tabs nav-tabs-lg"><li><a>카테고리</a></li><li class="fl-r">
     <button type="button" class="btn btn-default btn-lg">임시저장 불러오기</button><button type="button" class="btn bg-grey-300 btn-lg">임시저장</button>
@@ -33,26 +36,27 @@ const register=()=>`<div><form id="prodform_add" name="prodAddForm" onsubmit="re
         <div class="col-xs-12 no-padding"><div class="row p-10" id="headerHeight"><div class="col-xs-2">쇼핑몰</div><div class="col-xs-2">아이디</div><div class="col-xs-8">카테고리</div></div>
         <div class="row" id="infoSidebar" style="overflow:scroll;height:120px">${mall("가상스토어","demo_store","디지털 > 주변기기 > 마우스")}${mall("예시마켓","demo_market","컴퓨터 > 입력장치 > 무선마우스")}</div></div></div></div>
     <div class="prodform_add" ng-show="tabActive==2"><table class="table table-p"><tbody>${[
-      row("판매자관리코드"+help("상품을 구분하는 코드입니다."),`<div class="no-padding"><div class="input-group full-width"><span class="input-group-addon"><label class="checkbox-inline"><input type="checkbox">자동생성</label></span>${field("demo-mouse-01")}${after("중복확인")}</div></div>`,true),
-      row("상품명",`${line(`${`<div class="col-xs-8 no-padding"><div class="input-group full-width">${field("{{data.shop_sale_name}}",'name="prodall_name"')}${button("AI 상품명 최적화하기")}${count(17,"100자")}</div>${error("상품명을 입력해주세요.","failed")}</div>`}<div class="fl-r">${button("머리말/꼬리말 템플릿")}</div>`)}${each("상품명")}`,true),
-      row("키워드",`<div style="display:flex"><div style="flex:1">${field("무선마우스, 저소음")}</div><div>${button("키워드 최적화하기")}</div></div>`),
-      `<tr>${price("판매가","29,000",true)}${price("공급가","0")}</tr>`,`<tr>${price("원가","18,000")}${price("시중가","35,000")}</tr>`,
-      row("쇼핑몰 판매수량",`<div class="input-group">${field("999")}<span class="input-group-addon">개</span></div>`,true),
+      row("판매자관리코드"+help("상품을 구분하는 코드입니다."),`<div class="no-padding"><div class="input-group full-width"><span class="input-group-addon"><label class="checkbox-inline"><input type="checkbox">자동생성</label></span>${field("",bind("c_sale_cd"))}${after("중복확인")}</div></div>`,true),
+      row("상품명",`${line(`${`<div class="col-xs-8 no-padding"><div class="input-group full-width">${field("",bind("prodall.name")+' name="prodall_name"')}${button("AI 상품명 최적화하기")}${count(17,"100자")}</div>${error("상품명을 입력해주세요.","failed")}</div>`}<div class="fl-r">${button("머리말/꼬리말 템플릿")}</div>`)}${each("상품명")}`,true),
+      row("키워드",`<div style="display:flex"><div style="flex:1">${field("",bind("keyword"))}</div><div>${button("키워드 최적화하기")}</div></div>`),
+      `<tr>${price("판매가","prodall.sale_price",true)}${price("공급가","prodall.supply_price")}</tr>`,`<tr>${price("원가","prodall.cost_price")}${price("시중가","prodall.street_price")}</tr>`,
+      row("쇼핑몰 판매수량",`<div class="input-group">${field("",bind("prodall.cnt"))}<span class="input-group-addon">개</span></div>`,true),
       row("단위 가격",`<div class="no-padding"><span class="text-muted">표시 대상 아님</span> ${button("수정")}</div>`),
       row("옵션설정 (SKU상품 매칭)",`<div class="radio-list">${radios("opt",["옵션 없음","조합형","독립형"],0)}<div class="fl-r">${button("옵션 불러오기")}</div></div><table class="table table-gmp"><tbody><tr><th>SKU코드</th><th>상품명</th><th>출고수량</th></tr><tr><td>${field("DEMO-SKU-01")}</td><td>예시 무선 마우스</td><td>${field("1")}</td></tr></tbody></table>`),
+      row("모델명",field("",bind("prodall.market.model_name"))),row("브랜드",field("",bind("prodall.market.brand_name"))),row("제조사",field("",bind("prodall.market.maker_name"))),
       row("추가구매 옵션",`<div class="ml-10">${radios("extra",["없음","있음"],0)}</div>`),
-      row("원산지",`${col(2,select("해외","국산"))}${col(2,select("아시아","유럽"))}${col(2,select("중국","베트남"))}`,true),
-      row("과세여부",`<div class="no-padding">${select("과세","면세")}</div>`,true),row("HS코드",`<div class="input-group">${field()}${after("검색")}</div>`),
-      row("배송비 종류",col(2,select("무료","선결제","착불")),true),
-      row("상품정보제공고시",`<label>공통입력(필수)</label><div class="input-group">${field("소형전자(예시)","readonly")}${after("입력하기")}</div>`,true),
-      row("인증정보",radios("cert",["인증유형 등록","인증대상 아님","상세설명 내 등록"],2)),
-      row("모델번호",field()),row("사은품",`<div class="input-group">${field()}<span class="help-inline">0 / 40byte</span></div>`),
+      row("원산지",`${col(2,pick("madein_type","국내","해외"))}${col(2,pick("madein_group","아시아","유럽"))}${col(2,pick("madein_name","중국","베트남"))}`,true),
+      row("과세여부",`<div class="no-padding">${pick("tax_type","과세","면세")}</div>`,true),row("HS코드",`<div class="input-group">${field("",bind("hscd"))}${after("검색")}</div>`),
+      row("배송비 종류",col(2,pick("ship_price_type","무료","선결제","착불"))+col(2,`<div class="input-group">${field("",bind("ship_price"))}<span class="input-group-addon">원</span></div>`),true),
+      row("상품정보제공고시",`<label>공통입력(필수)</label><div class="input-group">${field("",bind("prod_noti_data_new[0].infoName")+" readonly")}${after("입력하기")}</div>`,true),
+      row("인증정보",[["인증유형등록","인증유형 등록"],["인증대상아님","인증대상 아님"],["상세설명내등록","상세설명 내 등록"]].map(([v,l])=>`<label class="radio-inline"><input type="radio" name="cert" value="${v}" ${bind("cert_info.cert_type")}>${l}</label>`).join(" ")),
+      row("모델번호",field("",bind("prodall.model_no"))),row("사은품",`<div class="input-group">${field("",bind("gift_name"))}<span class="help-inline">0 / 40byte</span></div>`),
     ].join("")}</tbody></table></div>
     <div class="prodform_add" ng-show="tabActive==3"><table class="table table-p"><tbody>${row("이미지",line(`<div class="col-xs-12 default-imgbox">${Array.from({length:6},(_,i)=>`<div class="subimgbox"><div><div class="subimgbox-p ${i?"is-empty":"is-added"}"><div class="thumbnail btn"><img src="${i?upload:photo}" style="width:100%;height:100%"></div></div></div><span>${i?"추가이미지"+i:"대표이미지"}</span></div>`).join("")}</div>`),true)}</tbody></table>
       ${notice("- 미설정한 쇼핑몰은 기본 이미지가 순서대로 등록됩니다.")}${search("쇼핑몰 개별 이미지")}<div class="box-content"><div class="panel"><div class="accordion-control-g"><div class="row p-10"><div class="col-xs-8">가상스토어(demo_store)</div></div></div></div></div></div>
     <div class="prodform_add" ng-show="tabActive==4"><table class="table table-p"><tbody><tr><th><div><div class="ast"></div>상세설명</div><div>${button("머리말/꼬리말 템플릿")}</div></th></tr></tbody></table><textarea class="form-control" rows="8">플토 편집기가 보이는 자리</textarea>${notice("- 미설정한 쇼핑몰은 기본 상세설명이 등록됩니다.")}${search("쇼핑몰 개별 상세설명")}</div>
     <div class="prodform_add" ng-show="tabActive==5">${notice("- 템플릿을 설정하면 쇼핑몰로 보낼 때 저장된 값이 적용됩니다.")}${search("템플릿 그룹")}<div class="box-content"><table class="table table-p"><tbody><tr><th width="20%">쇼핑몰(계정)</th><th>템플릿</th><th width="20%">추가항목</th></tr>
-      <tr><td>가상스토어(demo_store)</td><td><div class="input-group">${field("예시 무료배송 템플릿")}${after("상세")}</div></td><td><span class="btn defalut-btn" ng-click="demo()">추가항목 입력</span></td></tr></tbody></table></div></div>
+      <tr><td>가상스토어(demo_store)</td><td><div class="input-group">${field("",'ng-model="data.site_list[0].template_name" placeholder="템플릿을 선택하세요"')}${after("상세")}</div></td><td><span class="btn defalut-btn" ng-click="demo()">추가항목 입력</span></td></tr></tbody></table></div></div>
   </div></div></div></div></form></div>`
 
 const tabPane=(n,html,when="")=>`<div class="tab-pane" id="prodform_detail-tabs-${n}" ng-class="{active: tabActive == ${n}}" ${when&&`ng-if="${when}"`}>${html}</div>`
@@ -105,14 +109,41 @@ const base=document.createElement("style")
 base.textContent=nativeBase+".tab-content>.tab-pane:not(.active){display:none}.select2-container{display:inline-block}"+overlayCss("html")
 document.head.append(base)
 
+// 참고 상품. 찾기와 넣기는 실제 코드(bridge/product-reference.ts)가 하고, 플토 응답만 지어낸 값으로 대신한다.
+const names=["예시브랜드 M100 무선 마우스 저소음 블랙","예시브랜드 M100 무선 마우스 저소음 화이트","예시브랜드 M200 블루투스 마우스 충전식 블랙","예시브랜드 K87 기계식 키보드 저소음 적축","예시브랜드 P10 마우스패드 대형 블랙"]
+const listed=names.flatMap((name,i)=>[
+  {sale_no:i+1,ol_shop_no:i*10+1,shop_cd:"Z000",shop_id:"",shop_name:"마스터상품",shop_sale_name:name,c_sale_cd:`DEMO-${i+1}`,sale_img_url:"",template_no:null},
+  {sale_no:i+1,ol_shop_no:i*10+2,shop_cd:"D001",shop_id:"demo_store",shop_name:"가상스토어",shop_sale_name:name,c_sale_cd:`DEMO-${i+1}`,sale_img_url:"",template_no:3,template_name:"예시 선결제 3,000원"},
+])
+const detail=no=>({...listed.find(v=>String(v.ol_shop_no)===String(no)),brand:"예시브랜드",maker:"예시제조",model:"M100",keyword:"무선마우스,저소음,사무용",sale_price:29000,supply_price:0,cost_price:18000,street_price:35000,sale_cnt_limit:999,
+  ship_price_type:"선결제",ship_price:3000,madein_type:"해외",madein_group:"아시아",madein_name:"중국",tax_type:"과세",cert_type:"상세설명내등록",opt_type:"옵션없음",sol_cate_no:7,
+  prod_noti_data1_new:{infoCode:"DEMO2023",infoName:"소형전자(예시)",infoDetail:{}},sale_img1:photo,detail_desc:'<div style="padding:24px;background:#eef2f5"><h2>소리 없이 누르는 마우스</h2><p>저소음 스위치 · 한 번 충전으로 60일</p></div>'})
+const wait=state==="loading"?()=>new Promise(()=>{}):async run=>{await new Promise(done=>setTimeout(done,150));if(state==="failed")throw Error("예시 오류");return {data:{results:run()}}}
+const onlineProductModel={
+  detail:(cd,account,no)=>wait(()=>detail(no)),
+  onlineProductList:query=>query.search_word||query.multi_search_word||state==="empty"?wait(()=>state==="empty"?[]:listed.filter(v=>query.multi_search_word?String(v.sale_no)===query.multi_search_word:(v.shop_sale_name+v.c_sale_cd).toLowerCase().includes(query.search_word.toLowerCase()))):wait(()=>listed),
+}
+const common={openModal:()=>({result:Promise.resolve({message:"cancel"})})}
+const account={sol_no:"demo",user_m_no:scenario}
+localStorage.removeItem(`whui:product-reference:demo:${scenario}`)
+localStorage.setItem("whui:product-reference-open",state==="folded"?"0":"1")
+
 const watchers=[]
 const root={}
 const locked=state==="locked"
 const scope={
   $root:root,$on(){},$watch:(get,run)=>watchers.push({get,run,last:get()}),$apply:fn=>{fn();digest()},failed:false,
   ...(kind==="register"?{
-    tabActive:{info:2,image:3,detail:4,shop:5,busy:2}[state]??1,tabDisabled:locked,uid_tooptip_custom:"",flag:{submit:state==="busy"},
-    data:{site_list:locked?[]:[{},{}],shop_sale_name:locked||state==="ready"?"":"예시 무선 마우스 저소음",c_sale_cd:""},
+    tabActive:{info:2,some:2,filled:2,folded:2,loading:2,failed:2,invalid:2,leave:2,image:3,detail:4,shop:5,busy:2}[state]??1,tabDisabled:locked,uid_tooptip_custom:"",flag:{submit:state==="busy"},
+    data:{site_list:locked?[]:[{shop_cd:"D001",shop_id:"demo_store"},{shop_cd:"D002",shop_id:"demo_market"}],c_sale_cd:"",keyword:"",hscd:"",gift_name:"",tax_type:"과세",over_delivery:"N",minor:0,prod_condition:"new",
+      madein_type:"",madein_group:"",madein_name:"",ship_price_type:"",ship_price:"",cert_info:{},prod_noti_data_new:[],
+      prodall:{name:"",cnt:null,sale_price:null,supply_price:"",cost_price:"",street_price:"",model_no:"",market:{model_name:"",brand_name:"",maker_name:""}}},
+    categoryCode:locked?"":7,categoryName:locked?"":"예시 마우스",categoryList:{all:[{id:7,name:"예시 마우스"}]},
+    async infoLoad(){
+      const picked=await common.openModal("xg",{data:{cateList:scope.categoryList}},"LoadCateTemplateCtrl").result
+      if(picked.message!=="cancel") Object.assign(scope,{categoryCode:picked.id,categoryName:picked.name,tabDisabled:false})
+      if(picked.message!=="cancel") scope.data.site_list=[{shop_cd:"D001",shop_id:"demo_store"},{shop_cd:"D002",shop_id:"demo_market"}]
+    },$applyAsync:()=>digest(),
     changeTab:n=>{scope.tabActive=n},validTab:n=>scope.failed&&n===2,
   }:{
     tabActive:0,clickSubmit:false,isModal:state!=="page",detailType:state==="edit"||state==="soldout"?"edit":"add",
@@ -132,11 +163,16 @@ const render=()=>{
   for(const el of document.querySelectorAll("[ng-show]")) el.classList.toggle("ng-hide",!read(el.getAttribute("ng-show")))
   for(const el of document.querySelectorAll("[ng-class]")) for(const [name,on] of Object.entries(read(el.getAttribute("ng-class")))) el.classList.toggle(name,!!on)
   for(const el of document.querySelectorAll("[ng-disabled]")) el.disabled=!!read(el.getAttribute("ng-disabled"))
+  for(const el of document.querySelectorAll("[ng-model]")) {
+    let value;try{value=read(el.getAttribute("ng-model"))}catch{value=""}
+    if(el.type==="radio") el.checked=el.value===value
+    else if(el!==document.activeElement) el.value=value==null?"":/price|cnt/.test(el.getAttribute("ng-model"))&&value!==""&&!isNaN(value)?Number(value).toLocaleString():value
+  }
 }
 const digest=()=>{watchers.forEach(w=>{const v=w.get();if(v!==w.last){w.last=v;w.run(v)}});render()}
 
 const defaults={transformResponse:[]}
-installProductAdd({get:name=>name==="$http"?{defaults}:root},()=>true,e=>{throw e})
+installProductAdd({get:name=>({$http:{defaults},$rootScope:root,commonSVC:common,$q:Promise,userInfo:{user:account},onlineProductModel})[name]},()=>true,e=>{throw e})
 const source=(kind==="register"?register:kind==="sku"?sku:state==="general"||state==="options"?general:single)()
 const content=defaults.transformResponse[0](source)
 if(content===source) throw Error("양식을 구역으로 묶지 못했습니다.")
@@ -150,10 +186,21 @@ if(!page) {
 fill(place)
 document.body.append(place)
 render()
+for(const type of ["input","change"]) place.addEventListener(type,e=>{
+  const model=e.target.getAttribute?.("ng-model")
+  if(!model||e.target.readOnly) return
+  new Function("scope","value","with(scope){"+model+"=value}")(scope,/price|cnt/.test(model)?e.target.value.replaceAll(",",""):e.target.value)
+  digest()
+})
+if(kind==="register"&&["some","filled","invalid","leave"].includes(state)) Object.assign(scope.data.prodall,{name:"예시브랜드 M300 무선 마우스 저소음 그레이",sale_price:"32000"})
+render()
+// 상품 목록에서 「참고해서 등록」을 누른 것과 같다.
+if(kind==="register"&&!["locked","find","empty"].includes(state)) openReference(listed[0])
 // 업무 탭은 왼쪽 레일 옆에 그려진다. 미리보기에는 레일이 없어 자리만 비워 둔다.
 let remember
-const listen=place.addEventListener
-place.addEventListener=function(type,run,...rest){if(type==="focusin")remember??=run;return listen.call(this,type,run,...rest)}
+const top=page?place.querySelector("form"):place
+const listen=top.addEventListener
+top.addEventListener=function(type,run,...rest){if(type==="focusin")remember??=run;return listen.call(this,type,run,...rest)}
 syncDetailDialogs(true,shadowParts)
 parent.postMessage({type:"preview-size",height:824},"*")
 
@@ -168,7 +215,21 @@ const submit=()=>{
 }
 setTimeout(()=>{
   if(state==="invalid") submit()
-  if(state==="leave") {
+  if(state==="filled") {
+    const press=()=>{
+      const button=[...place.querySelector("[data-whui-product-aside]").shadowRoot.querySelectorAll("button")].find(b=>b.textContent.startsWith("빈 항목"))
+      if(button) button.click()
+      else setTimeout(press,100)
+    }
+    press()
+  }
+  if(state==="leave"&&kind==="register") {
+    const name=place.querySelector("[name=prodall_name]")
+    remember({isTrusted:true,target:name})
+    name.value="예시브랜드 M300 무선 마우스 새 이름"
+    name.dispatchEvent(new Event("input",{bubbles:true}))
+    place.querySelector("[data-whui-product=register] > .modal-header").querySelectorAll("div").forEach(host=>host.shadowRoot?.querySelector("button[aria-label=닫기]")?.click())
+  } else if(state==="leave") {
     const name=place.querySelector("[name=prod_name]")
     remember({isTrusted:true,target:name})
     name.value="예시 무선 마우스 새 이름"

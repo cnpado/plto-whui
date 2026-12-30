@@ -4,6 +4,7 @@ import { type ReactNode } from "react"
 import type { ProductView } from "@/bridge/product-form"
 import { Badge } from "@/components/ui/badge"
 import { ListButton } from "@/components/ui/list-button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { toneDot } from "./tone"
 
@@ -47,6 +48,27 @@ export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][];
         </ListButton>)}
     </div>)}
   </nav>
+}
+
+/** 새 상품을 등록하는 단계. 앞 단계를 마치기 전에는 다음 단계를 열 수 없다. */
+export function ProductSteps({ steps, tab, invalid, locked, onSelect, children }: {
+  steps: readonly { tab: number; label: string }[]
+  tab: number
+  /** 확인할 항목이 있는 단계 */
+  invalid: readonly number[]
+  locked: boolean
+  onSelect(tab: number): void
+  children?: ReactNode
+}) {
+  return <div className="flex items-center border-b border-table-line pr-3 pl-2">
+    <ToggleGroup type="single" variant="line" aria-label="등록 단계" className="min-w-0 flex-1" value={String(tab)} onValueChange={(v) => { if (v) onSelect(Number(v)) }}>
+      {steps.map((step) => <ToggleGroupItem key={step.tab} value={String(step.tab)} disabled={locked && step.tab !== tab}>
+        {step.label}
+        {invalid.includes(step.tab) && <CircleAlert role="img" aria-label="확인할 항목 있음" className="size-4 text-destructive" />}
+      </ToggleGroupItem>)}
+    </ToggleGroup>
+    {children}
+  </div>
 }
 
 const SHOWN_LABELS = 3

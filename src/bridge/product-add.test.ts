@@ -35,11 +35,14 @@ test("카테고리를 정하기 전에는 이유와 함께 잠그고, 정하면 
   })
   scope.changeTab = (n: number) => { if (!scope.tabDisabled) scope.tabActive = n }
   const source = registerSource(scope)
-  assert.equal(source.stepped, true)
+  assert.equal(source.steps?.length, 5)
   assert.equal(!!(source.view().locked), true)
   scope.tabDisabled = false
   scope.data.site_list = [{}, {}]
+  scope.data.prodall = { name: "예시 상품", market: { brand_name: "예시브랜드" } }
   digest()
+  assert.equal(source.view().name, "예시 상품")
+  assert.equal(source.view().brand, "예시브랜드")
   assert.equal(source.view().locked, undefined)
   assert.equal(source.view().shop, "쇼핑몰 2곳")
   const jumps: number[] = []

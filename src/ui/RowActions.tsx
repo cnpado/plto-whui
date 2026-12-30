@@ -1,5 +1,6 @@
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { selectedMaster } from "@/bridge/product-tree"
+import { openReference, referenceBlocked } from "@/bridge/product-reference"
 import { MemoButton } from "@/components/ui/cell-button"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoIcon } from "./MemoImportant"
@@ -41,7 +42,11 @@ export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapsho
   // 쇼핑몰의 상품 판매 페이지. ERP가 판매자 상품번호에 단 링크를 그대로 실행한다. 링크가 없는 행은 null.
   const link = grid.findAction(row, /\.shopDetailView\(/)
   const shop = link ? { label: "상품 페이지 열기", disabled: false, click: (event: Event) => grid.run(link, row, event) } : null
-  return { detail, add: add ? { ...add, label: "상품 추가" } : null, shop }
+  // 우클릭한 상품 하나를 옆에 두고 새 상품을 등록한다. 고른 행과 상관없다.
+  const { entity } = row
+  const reference = product && !grid.skuProduct && entity.ol_shop_no && entity.sale_no
+    ? { label: "참고해서 등록", disabled: referenceBlocked(), click: () => openReference(entity) } : null
+  return { detail, add: add ? { ...add, label: "상품 추가" } : null, reference, shop }
 }
 
 export function ProductMemo({ grid, row, open }: { grid: ErpGrid; row: ErpRow; open: () => void }) {

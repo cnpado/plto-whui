@@ -117,12 +117,20 @@ export async function buildStates({root,css,globalCss}) {
   await buildGallery({root,css,globalCss,productForm:true,productAdd:true,states:[
     ["쇼핑몰 상품 등록","쇼핑몰을 고르기 전","register-locked"],
     ["쇼핑몰 상품 등록","쇼핑몰과 카테고리를 정함","register-ready"],
-    ["쇼핑몰 상품 등록","기본 정보","register-info"],
+    ["쇼핑몰 상품 등록","기본 정보 · 상품명 비교","register-info"],
+    ["쇼핑몰 상품 등록","기본 정보 · 일부만 채움","register-some"],
+    ["쇼핑몰 상품 등록","빈 항목을 모두 넣음 · 되돌리기","register-filled"],
+    ["쇼핑몰 상품 등록","참고 상품을 접음","register-folded"],
     ["쇼핑몰 상품 등록","이미지","register-image"],
     ["쇼핑몰 상품 등록","상세설명","register-detail"],
     ["쇼핑몰 상품 등록","쇼핑몰 설정","register-shop"],
     ["쇼핑몰 상품 등록","등록하지 못함 · 확인할 항목","register-invalid"],
     ["쇼핑몰 상품 등록","등록하는 중","register-busy"],
+    ["쇼핑몰 상품 등록","적은 내용을 두고 닫기","register-leave"],
+    ["참고 상품","고르기 전 · 최근에 등록한 상품","register-find"],
+    ["참고 상품","등록한 상품이 없음","register-empty"],
+    ["참고 상품","불러오는 중 · 15초 뒤에는 실패로 바뀜","register-loading"],
+    ["참고 상품","불러오지 못함","register-failed"],
     ["SKU상품","등록 화면","sku-page"],
     ["SKU상품","등록 창","sku-modal"],
     ["SKU상품","속성 일괄 등록","sku-multi"],
@@ -191,22 +199,6 @@ export async function buildStates({root,css,globalCss}) {
     ["안내","추천할 이미지가 적은 상품","nomatch"],
     ["안내","보관함 불러오기 실패","error"],
     ["안내","정보 저장 실패","unsaved"],
-  ]})
-  await buildGallery({root,css,globalCss,productReference:true,states:[
-    ["시작","참고 상품을 정하고 연 등록 창","start"],
-    ["시작","참고 상품을 아직 고르지 않음","find"],
-    ["작성","기본정보 · 쇼핑몰과 카테고리만 정함","info"],
-    ["작성","기본정보 · 일부만 채움","some"],
-    ["작성","기본정보 · 빈 항목을 모두 넣음","filled"],
-    ["작성","이미지","image"],
-    ["작성","상세설명","detail"],
-    ["작성","쇼핑몰","shop"],
-    ["작성","참고 상품을 접음","folded"],
-    ["확인","필수 항목이 비어 등록하지 않음","invalid"],
-    ["확인","등록하는 중","busy"],
-    ["확인","저장하지 않고 닫기","leave"],
-    ["참고 상품","검색 결과를 기다림 · 검색어를 입력해 보기","loading"],
-    ["참고 상품","불러오지 못함","failed"],
   ]})
   await buildGallery({root,css,globalCss,productForm:true,imageDrawer:true,states:[
     ["본문","처음 상태 · 이미지 순서","body"],
@@ -454,11 +446,11 @@ export async function buildStates({root,css,globalCss}) {
   ]})
 }
 
-async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productReference=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,states}) {
+async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,states}) {
   const path=file=>join(root,"previews",file)
-  const file=productReference?"product-reference.html":panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
+  const file=panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
-    entryPoints:[path(productReference?"product-reference-frame.jsx":panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
+    entryPoints:[path(panels?"panel-frame.jsx":recheck?"recheck-frame.jsx":icons?"icon-frame.jsx":claims?"claim-frame.jsx":priceAdjust?"price-adjust-frame.jsx":menu?"menu-frame.jsx":imageDrawer?"image-drawer-frame.jsx":productAdd?"product-add-frame.jsx":productForm?"product-form-frame.jsx":imageLibrary?"image-library-frame.jsx":imageStore?"image-store-frame.jsx":detailImage?"detail-image-frame.jsx":dispatch?"dispatch-frame.jsx":categoryTemplate?"category-template-frame.jsx":selection?"selection-frame.jsx":category?"category-frame.jsx":statusColors?"status-color-frame.jsx":confirmations?"confirmation-frame.jsx":orderStatus?"order-status-frame.jsx":addressSearch?"address-search-frame.jsx":address?"address-frame.jsx":shipments?"shipment-frame.jsx":tabs?"tab-frame.jsx":memo?"memo-frame.jsx":"frame.jsx")],tsconfig:join(root,"tsconfig.json"),bundle:true,
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     plugins:productForm?[{name:"demo-product",setup(b){
@@ -479,12 +471,12 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
     alias:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
-  const component=productReference?"ui/ProductReference.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-add|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  const component=panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
-  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels,productReference}).replaceAll("<","\\u003c")
+  const data=JSON.stringify({states,css,globalCss,frame,memo,tabs,shipments,address:address||addressSearch,confirmations,orderStatus,statusColors,category,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}).replaceAll("<","\\u003c")
   let html=readFileSync(path("gallery.template.html"),"utf8").replace("/*PREVIEW_DATA*/",()=>data)
   if(confirmations) html=html.replace("문자 작성 · PLTO","변경 확인 · PLTO").replace("문자 작성과 전송 결과","저장과 변경 확인")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","카드 위에 현재 포커스가 있는 버튼을 표시합니다. 저장과 삭제는 예시 데이터에만 적용됩니다.")
@@ -522,9 +514,6 @@ async function buildGallery({root,css,globalCss,memo=false,tabs=false,shipments=
   else if(productForm) html=html.replace("문자 작성 · PLTO","상품 수정 창 · PLTO").replace("문자 작성과 전송 결과","쇼핑몰·마스터 상품 수정 창")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","왼쪽 구역 목록으로 옮겨 다니고 값을 고쳐 볼 수 있습니다. 상품은 모두 예시이고, 양식은 플토 양식을 줄여 만든 것이라 실제 항목은 더 많습니다. 저장은 어디로도 보내지 않습니다.")
     .replace("문자 작성 상태","상품 수정 창 상태").replace("min(348px","min(1080px").replace("max-width:320px;margin:12px auto","max-width:1440px;margin:0 auto")
-  if(productReference) html=html.replace("문자 작성 · PLTO","참고 상품 시안 · PLTO").replace("문자 작성과 전송 결과","참고 상품을 옆에 둔 상품 등록 창")
-    .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","시안이며 아직 플토 화면에 연결하지 않았습니다. 값을 넣고, 되돌리고, 다른 상품으로 바꿔 볼 수 있습니다. 상품은 모두 예시이고 등록은 어디로도 보내지 않습니다.")
-    .replace("문자 작성 상태","참고 상품 시안 상태").replace("min(348px","min(1080px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   if(categoryTemplate) html=html.replace("문자 작성 · PLTO","카테고리 템플릿 설정 · PLTO").replace("문자 작성과 전송 결과","카테고리 템플릿 설정 창")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","템플릿 선택, 검색, 후보 고르기, 펼치기를 해 볼 수 있습니다. 템플릿과 쇼핑몰은 모두 예시이고, 쇼핑몰 상세는 플토가 그리는 양식이라 자리만 보입니다.")
     .replace("문자 작성 상태","카테고리 템플릿 설정 상태").replace("min(348px","min(960px").replace("max-width:320px","max-width:1280px")

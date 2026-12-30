@@ -20,6 +20,8 @@ import { hasSelectionActions, productSendAction, runAction, selectionLabels, typ
 export interface RowMenuState {
   detail: RowAction | null
   add: RowAction | null
+  /** 이 상품을 옆에 두고 새 상품을 등록하기 */
+  reference?: RowAction | null
   /** 쇼핑몰의 상품 판매 페이지 열기. 링크가 없는 행은 null. */
   shop?: RowAction | null
   row: ErpRow
@@ -209,6 +211,8 @@ export function RowContextMenuContent({
       </ContextMenuItem>}
       {menu.add && <ContextMenuItem data-row-only className="text-table" disabled={menu.add.disabled || menu.selected > 1}
         onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}
+      {menu.reference && <ContextMenuItem data-row-only className="text-table" disabled={menu.reference.disabled}
+        onSelect={event => window.setTimeout(() => menu.reference?.click(event), 0)}>{menu.reference.label}</ContextMenuItem>}
       {menu.selected > 1 && (
         <ContextMenuItem
           className="text-table"

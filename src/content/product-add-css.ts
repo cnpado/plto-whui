@@ -8,6 +8,7 @@ export function productAddCss(sh: string, font: string): string {
   const up = ":not(#whui-none):not(#whui-none)"
   const frame = (kind = "") => `${sh} [data-whui-rebuilt] > .modal-content[data-whui-product${kind && `=${kind}`}]${up}`
   const page = `${sh} [data-whui-page] > .modal-content[data-whui-product]${up}`
+  const add = `${sh} [data-whui-page] > .modal-content[data-whui-product=register]${up}`
   const section = `${frame()} .prodform_add > section`
   const row = `${section} > table[data-whui-rows] > tbody > tr`
   const register = `${frame("register")} .prodform_add > section`
@@ -29,6 +30,24 @@ ${page} {
   border-radius: 0 !important; box-shadow: none !important;
 }
 ${page} > :is(.modal-header, .modal-footer) { border-radius: 0 !important; }
+
+/* 쇼핑몰 상품 등록: 업무 탭 안에 창으로 띄운다. 넓은 화면에서도 입력칸이 늘어지지 않고, 오른쪽에 참고 상품을 둔다. */
+${sh} [data-whui-page]:has(> [data-whui-product=register])::before { content: ""; position: fixed; inset: var(--whui-tab-height, 0px) 0 0 64px; background: ${C.panel}; }
+${add} {
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); top: calc(var(--whui-tab-height, 0px) + 16px); bottom: 16px;
+  width: min(1040px, calc(100vw - 96px)); margin-inline: auto !important; border: 1px solid ${C.border} !important; border-radius: 12px !important; overflow: hidden;
+}
+${add}[data-whui-reference] { grid-template-columns: minmax(0, 1fr) 400px; width: min(1440px, calc(100vw - 96px)); }
+${add} > :is(.modal-header, [data-whui-product-steps], .modal-footer) { grid-column: 1 / -1; min-width: 0; }
+${add} > .modal-header { border-bottom: 0 !important; } /* 선은 단계 탭 아래에 하나만 둔다. */
+${add} > .modal-body { display: block; grid-row: 3; grid-column: 1; min-width: 0; padding: 0 20px !important; background: transparent; }
+${add} > .modal-body > .box-content-tabon { padding: 0 !important; }
+${add} > [data-whui-product-aside] { grid-row: 3; grid-column: 2; min-height: 0; }
+${add} > [data-whui-product-aside][hidden] { display: none; }
+/* 단계에 구역이 하나면 탭 이름이 제목을 대신한다. */
+${register}:is([data-whui-section=category], [data-whui-section=image], [data-whui-section=detail], [data-whui-section=shop]) > h2 { display: none; }
+@media (max-width: 1360px) { ${add}[data-whui-reference] { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (max-width: 1240px) { ${add}[data-whui-reference] .prodform_add > section > table[data-whui-rows] > tbody > tr[data-whui-span=half] { grid-column: 1 / -1; } }
 
 ${frame("sku")} .tab-content > .tab-pane:not(.prodform_add) { padding: 16px 0; } /* 플토의 메모와 로그 */
 /* 구역 안의 작은 제목 줄(기타 상세설명, 쇼핑몰 개별 이미지 등)과 오른쪽 검색칸 */
