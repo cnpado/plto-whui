@@ -14,7 +14,7 @@ import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
-import { orderReport, orderReview } from "./order-review"
+import { holdHint, orderReport, orderReview } from "./order-review"
 import { formatCount } from "@/lib/utils"
 import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
@@ -62,6 +62,9 @@ export function EditBar({
   const busy = useRef(false)
   const editable = store.list().filter(d => !d.pending)
   const pending = store.size - editable.length
+  const current = editable.length || open ? currentEntities() : null
+  const scope = current ? store.saveScope(current) : null
+  const outside = scope?.held.filter(row => row.cause === "page").length
   const review = useRef<HTMLButtonElement>(null)
   useSheetSave(sheet, review, !unsupported, open || saving)
 
@@ -122,20 +125,22 @@ export function EditBar({
   return (
     <>
       {(store.size > 0 || confirmed) && <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace} result={confirmed} actions={store.size ? {
-        cells: store.cellCount(editable), items: editable.length, busy: saving, blocked: !!unsupported, review,
+        cells: store.cellCount(editable), items: editable.length, outside, reviewOnly: !scope?.eligible.length,
+        busy: saving, blocked: !!unsupported, review,
         check: pending ? { count: pending, busy: saving && !open, reload: () => void check() } : undefined,
         revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
       } : undefined}>
         {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
       </SheetEditBar>}
-      {open &&
+      {open && current && scope &&
         (result?.kind === "report" ? (
           <ResultDialog outcomes={result.outcomes} remaining={editable.length} pending={pending}
             checking={saving} unsupported={unsupported} onCheck={check} onClose={close} />
         ) : (
           <SaveDialog
             store={store}
-            current={currentEntities()}
+            current={current}
+            scope={scope}
             phase={phase}
             error={
               result?.kind === "error"
@@ -229,6 +234,7 @@ function ResultDialog({ outcomes, remaining, pending, checking, unsupported, onC
 function SaveDialog({
   store,
   current,
+  scope,
   phase,
   error,
   onSave,
@@ -236,6 +242,7 @@ function SaveDialog({
 }: {
   store: EditStore
   current: Map<string, Record<string, unknown>>
+  scope: ReturnType<EditStore["saveScope"]>
   phase: SavePhase | null
   error: string | null
   onSave: (reviewed: ReadonlySet<string>) => void
@@ -244,9 +251,10 @@ function SaveDialog({
   const drafts = store.list().filter(d => !d.pending)
   const errors = store.errors(current)
   const saving = phase !== null
-  const { held, send } = store.plan(current)
+  const { held, eligible } = scope
   const groups = orderReview(drafts, errors, held)
-  const saveBlocked = errors.length > 0 || !send.length
+  const saveBlocked = errors.length > 0 || !eligible.length
+  const onlyHeld = !saving && !eligible.length
 
   return (
     <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[600px]">
@@ -263,7 +271,7 @@ function SaveDialog({
             return <ReviewItem key={scope + uniq} warning={warning}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{bundle ? `합포장 ${formatCount(titles.length)}건 · 수령 정보` : titles[0]}</span>
-                {excluded && <span className="text-label text-warning-fg">이번 저장 제외</span>}
+                {excluded && <span className="text-label text-warning-fg">{excluded}</span>}
                 <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving}
                   onClick={() => {
                     store.revert(uniq, scope)
@@ -288,14 +296,16 @@ function SaveDialog({
         <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {formatCount(errors.length)}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
           : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
           <p role="status" className="mr-auto min-w-0 text-label text-muted-foreground">{phase ? PHASE_TEXT[phase]
-            : !errors.length && !error && held.length ? "제외한 주문은 같은 묶음이 모두 보이는 목록에서 저장하세요." : ""}</p>
-          <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
-            취소
-          </Button>
-          <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked}
-            onClick={() => onSave(new Set(send.map(item => item.draft.uniq)))}>
-            주문 {formatCount(send.length)}건 저장
-          </Button>
+            : !errors.length && !error ? holdHint(held) : ""}</p>
+          {onlyHeld ? <Button {...confirmFocus} onClick={onClose}>표로 돌아가기</Button> : <>
+            <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
+              취소
+            </Button>
+            <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked}
+              onClick={() => onSave(new Set(eligible.map(draft => draft.uniq)))}>
+              주문 {formatCount(eligible.length)}건 저장
+            </Button>
+          </>}
         </DialogFooter>
       </div>
     </DialogFrame>

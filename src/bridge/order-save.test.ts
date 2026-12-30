@@ -236,6 +236,8 @@ test("묶음 주소를 고친 주문 중 하나가 이 페이지에 없으면 �
   const s = store()
   s.set([erp.entity("1"), erp.entity("2")], "to_addr1", "새시 새구 3")
   erp.setPage(["1"])
+  await erp.deps.reload()
+  assert.deepEqual(s.plan(erp.deps.current()).held.map(h => h.cause), ["page", "bundle"])
 
   const report = await saveDrafts(s, erp.deps)
 
@@ -399,4 +401,21 @@ test("저장 직전 조회 도중 바뀐 초안은 다시 검토하고 보내도
   }}, new Set(["1"])), /검토한 내용이 바뀌어/)
   assert.equal(erp.sent.length, 0)
   assert.equal(s.list()[0].changes.shop_opt_name, "두 번째 수정")
+})
+
+test("표·검토·전송은 같은 기준으로 이번에 보낼 수 있는 주문을 센다", async () => {
+  const erp = fakeErp([order("1", {bundle_no:"A"}), order("2", {bundle_no:"A"}), order("3")])
+  const s = store()
+  s.set([erp.entity("1"), erp.entity("2")], "to_name", "수령인")
+  s.set([erp.entity("3")], "shop_opt_name", "일반 수정")
+  for (const page of [["1"], ["1", "3"], ["1", "2", "3"]]) {
+    erp.setPage(page)
+    await erp.deps.reload()
+    const current = erp.deps.current()
+    const scope = s.saveScope(current)
+    const plan = s.plan(current)
+    assert.deepEqual(scope.eligible.map(row => row.uniq), page.length === 1 ? [] : page.length === 2 ? ["3"] : page)
+    assert.deepEqual(scope.eligible.map(row => row.uniq), plan.send.map(row => row.draft.uniq))
+    assert.deepEqual(scope.held, plan.held)
+  }
 })

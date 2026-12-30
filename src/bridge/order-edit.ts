@@ -331,12 +331,11 @@ export class EditStore {
   }
 
   /**
-   * 이번에 보낼 주문과 빼 둘 주문을 나눈다. current는 저장 직전에 다시 불러온 ERP 값이어야 한다.
+   * 표·검토 창·저장 요청에서 같은 기준으로 보낼 주문과 빼 둘 주문을 나눈다.
    * - 표에 없는 주문은 지금 ERP 값을 모르므로 보내지 않는다(요청에는 바뀌지 않은 칸도 들어가 옛 값으로 덮어쓸 수 있다).
    * - 묶음 항목(연락처·주소)을 고친 주문은 같은 묶음에서 고친 주문 하나라도 빠지면 함께 뺀다(묶음 안 값이 갈라지지 않게).
-   * 보낼 주문은 지금 ERP 값 위에 고친 칸만 얹는다.
    */
-  plan(current: Map<string, Entity>, reviewed?: ReadonlySet<string>): SavePlan {
+  saveScope(current: Map<string, Entity>, reviewed?: ReadonlySet<string>) {
     const drafts = this.list()
     const held: SaveHold[] = []
     const heldBundles = new Set(this.pendingBundles)
@@ -344,25 +343,38 @@ export class EditStore {
       if (d.pending) return false
       const excluded = reviewed && !reviewed.has(d.uniq)
       if (!excluded && current.has(d.uniq)) return true
-      held.push({ uniq: d.uniq, title: d.title, reason: excluded
-        ? "검토할 때 제외한 주문입니다. 이 주문과 같은 묶음이 보이는 페이지에서 저장하세요."
+      held.push({ uniq: d.uniq, title: d.title, cause: excluded ? "review" : "page", reason: excluded
+        ? "검토할 때 제외한 주문입니다. 수정한 주문이 보이는 페이지에서 저장하세요."
         : "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장하세요." })
       const bundle = bundleKey(d.bundle_no)
       if (bundle && hasBundleChange(d)) heldBundles.add(bundle)
       return false
     })
-    const send: SavePlan["send"] = []
+    const eligible: Draft[] = []
     for (const d of onPage) {
-      if (heldBundles.has(bundleKey(d.bundle_no)) && hasBundleChange(d)) {
-        held.push({ uniq: d.uniq, title: d.title, reason: "같은 묶음에서 고친 다른 주문의 값을 확인할 수 없어 연락처·주소를 함께 저장하지 않았습니다." })
+      const bundle = bundleKey(d.bundle_no)
+      if (heldBundles.has(bundle) && hasBundleChange(d)) {
+        const pending = this.pendingBundles.has(bundle)
+        held.push({ uniq: d.uniq, title: d.title, cause: pending ? "pending" : "bundle", reason: pending
+          ? "같은 합포장에 저장 미확인 주문이 있습니다. 표에서 저장 결과를 먼저 확인하세요."
+          : "같은 합포장에서 수정한 주문이 모두 보이는 페이지에서 수령 정보를 함께 저장하세요." })
         continue
       }
+      eligible.push(d)
+    }
+    return { eligible, held }
+  }
+
+  /** 저장 직전에 다시 불러온 ERP 값 위에 고친 칸만 얹어 보낸다. */
+  plan(current: Map<string, Entity>, reviewed?: ReadonlySet<string>): SavePlan {
+    const { eligible, held } = this.saveScope(current, reviewed)
+    const send = eligible.map(d => {
       const e = current.get(d.uniq)!
       const row: Record<string, unknown> = {}
       for (const k of PAYLOAD_KEYS) row[k] = e[k]
       Object.assign(row, d.changes)
-      send.push({ draft: { ...d, base: { ...d.base }, changes: { ...d.changes } }, row })
-    }
+      return { draft: { ...d, base: { ...d.base }, changes: { ...d.changes } }, row }
+    })
     return { send, held }
   }
 
@@ -395,6 +407,7 @@ export class EditStore {
 }
 
 export interface SaveHold {
+  cause: "page" | "review" | "bundle" | "pending"
   uniq: string
   title: string
   reason: string

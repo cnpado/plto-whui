@@ -58,6 +58,15 @@ const scenarios={
   "order-bundle-revert":[...bundleReview,["수령 정보 되돌리기"]],
   "order-bundle-edit":edit(1002,"to_name","예시 수령자").slice(0,3),
   "order-review":[...order,review],
+  "order-pages-away":[...order,["다음 페이지"]],
+  "order-pages-empty":[...order,["다음 페이지"],review],
+  "order-pages-split":[...edit(1002,"to_name","예시 수령자"),[table,()=>{
+    // 재조회로 같은 합포장의 두 번째 주문만 다음 페이지로 옮겨졌다.
+    const rows=[...grid.rows]
+    rows.push(...rows.splice(2,1))
+    grid.rows=rows
+    grid.schedule()
+  }],review],
   "order-pages":pages,
   "order-pages-saved":[...pages,["주문 1건 저장"]],
   "order-saved":orderSave,

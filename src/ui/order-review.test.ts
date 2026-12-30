@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { orderReport, orderReview } from "./order-review"
+import { holdHint, orderReport, orderReview } from "./order-review"
 import { EditStore, type Draft } from "@/bridge/order-edit"
 
 const saved = { uniq: "1", title: "주문1", status: "saved" } as const
@@ -40,9 +40,9 @@ test("같은 수령인 변경은 한 번만 보이고 개별 주문 옵션은 �
 test("이전 값이 다른 묶음은 주문별로 비교하고 오류와 저장 제외를 먼저 보여 준다", () => {
   const rows = [draft("1"), draft("2", { base: { to_name: "다른 이름" } }), draft("3", { bundle_no: "B" }), draft("4", {bundle_no:"C"})]
   const [error, bundle, regular] = orderReview(rows, [{uniq:"4", key:null, title:"주문4", message:"상태 변경"}],
-    [{uniq:"1", title:"주문1", reason:"목록 밖"}])
+    [{uniq:"1", title:"주문1", cause:"page", reason:"목록 밖"}])
   assert.equal(error.parts[0].blocked, "상태 변경")
-  assert(bundle.excluded)
+  assert.equal(bundle.excluded, "현재 페이지 밖")
   assert.deepEqual(bundle.parts.map(p=>p.fields[0].before), ["이전 이름", "다른 이름"])
   assert.equal(regular.uniq, "3")
 })
@@ -66,4 +66,17 @@ test("공동 변경을 되돌려도 상품 옵션은 남고 옵션만 되돌려�
       : [{ shop_opt_name:"블루" }])
     assert.equal(store.plan(new Map(orders.map(e => [String(e.uniq), e]))).send.length, scope === "order" ? 2 : 1)
   }
+})
+
+test("저장 제외는 페이지 밖, 합포장 분리, 미확인을 구분하고 다음에 할 일을 알린다", () => {
+  const rows = [draft("1"), draft("2")]
+  const page = {uniq:"1", title:"주문1", cause:"page", reason:"페이지 밖"} as const
+  const bundle = {uniq:"2", title:"주문2", cause:"bundle", reason:"일부만 보임"} as const
+  const pending = { ...bundle, cause:"pending" } as const
+  assert.equal(holdHint([]), "")
+  assert(holdHint([page]).includes("해당 주문"))
+  assert(holdHint([page, bundle]).includes("모두 보이는"))
+  assert(holdHint([page, pending]).includes("저장 결과"))
+  assert.equal(orderReview(rows, [], [page, bundle])[0].excluded, "합포장 일부가 페이지 밖에 있음")
+  assert.equal(orderReview(rows, [], [page, pending])[0].excluded, "합포장 저장 미확인")
 })

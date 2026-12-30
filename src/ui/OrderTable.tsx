@@ -1374,7 +1374,11 @@ export function OrderTable({
   const blockedFor = (row: ErpRow) => editUnsupported ?? (grid.isOrderList ? store.pendingReason(row.entity) : null)
   const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, blockedFor(row))
   const entities = () => snap.rows.map((r) => r.entity)
-  const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
+  // 초안이 있을 때만 페이지를 색인한다. 스크롤할 때마다 같은 행을 다시 세지 않는다.
+  const currentEntities = useMemo(() => {
+    let page: Map<string, ErpRow["entity"]> | undefined
+    return () => page ??= new Map(snap.rows.map(r => [String(r.entity.uniq), r.entity]))
+  }, [snap])
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
   const rowIndex = (uid: string) => rows.findIndex((r) => r.uid === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`

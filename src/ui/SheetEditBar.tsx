@@ -9,6 +9,8 @@ import { formatCount } from "@/lib/utils"
 type EditActions = {
   cells: number
   items: number
+  outside?: number
+  reviewOnly?: boolean
   busy: boolean
   blocked: boolean
   review: RefObject<HTMLButtonElement | null>
@@ -54,6 +56,7 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
         <span className="size-2 shrink-0 rounded-full bg-warning" />
         <span className="tabular-nums">
           저장하지 않은 수정 <b className="font-semibold">{formatCount(actions.cells)}</b>칸 · {kind} <b className="font-semibold">{formatCount(actions.items)}</b>{unit}
+          {!!actions.outside && ` · 현재 페이지 밖 ${formatCount(actions.outside)}${unit}`}
         </span>
         <div className="ml-auto flex items-center gap-1 pl-2">
           <Button variant="ghost" size="sm" className="text-warning-fg hover:bg-warning-bg-hover" disabled={actions.busy}
@@ -64,7 +67,7 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
           </Button>
           <Button size="sm" ref={actions.review} disabled={actions.blocked || actions.busy}
             aria-keyshortcuts="Control+s" title="저장 내용 확인 (Ctrl+S)" onClick={actions.open}>
-            저장 <kbd className="text-caption opacity-75">Ctrl+S</kbd>
+            {actions.reviewOnly ? "수정 내역" : "저장"} <kbd className="text-caption opacity-75">Ctrl+S</kbd>
           </Button>
         </div>
       </div>}
