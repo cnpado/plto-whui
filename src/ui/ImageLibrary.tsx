@@ -287,7 +287,7 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
       <dt>꺼내 쓴 횟수</dt><dd className="text-right tabular-nums">{formatCount(image.used)}회</dd>
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
-    {image.shared && <section className="face-card grid gap-2 rounded-lg bg-background p-3">
+    {image.shared && <section className="mt-2 grid gap-2">
       <h3 className="panel-heading flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
       <p className="text-muted-foreground">교체하면 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
       {canReplace ? <FileButton label="새 버전으로 올릴 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />새 이미지로 교체</FileButton>
