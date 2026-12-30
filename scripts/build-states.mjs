@@ -66,6 +66,7 @@ export async function buildStates({root,css,globalCss}) {
     ["주문 편집","입력 오류","order-invalid"],
     ["주문 편집","초안과 되돌리기","order-draft"],
     ["주문 편집","묶음번호 0 · 한 건만 수정","order-single"],
+    ["주문 편집","합포장 · 적용 범위 안내","order-bundle-edit"],
     ["주문 편집","합포장 · 두 건 함께 수정","order-bundle"],
     ["주문 편집","상세에서 합포장 주소 고치기","order-address"],
     ["주문 편집","저장 전 확인","order-review"],

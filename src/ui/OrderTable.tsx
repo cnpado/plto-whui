@@ -47,7 +47,7 @@ import { MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
 import { readActionModel } from "./action-model"
-import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
 import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
@@ -395,6 +395,8 @@ function DataCell({
   store,
   row,
   colKey,
+  label,
+  orders,
   kind,
   focused,
   editing,
@@ -405,6 +407,8 @@ function DataCell({
   store: EditStore
   row: ErpRow
   colKey: string
+  label: string
+  orders: number
   kind: EditKind
   focused: boolean
   editing: boolean
@@ -414,10 +418,10 @@ function DataCell({
   seller?: Seller
 }) {
   if (editing && kind.kind === "inline") {
-    return <InlineEditor initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
+    return <InlineEditor label={label} orders={orders} initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
   }
   if (editing && kind.kind === "custom") {
-    return <InlineEditor initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
+    return <InlineEditor label={label} initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
   }
   const keys = kind.kind === "none" || kind.kind === "custom" ? undefined : COLUMN_EDITS[colKey]
   const uniq = String(row.entity.uniq)
@@ -475,6 +479,7 @@ type BodyCells = ReturnType<typeof bodyColumns<BodyColumn>>
 interface OrderRowProps {
   rowNumber: number
   activeCell?: string
+  editingOrders: number
   api: RefObject<RowApi>
   grid: ErpGrid
   store: EditStore
@@ -525,7 +530,7 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  rowNumber, activeCell, api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  rowNumber, activeCell, editingOrders, api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
   branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
@@ -657,6 +662,8 @@ const OrderRow = memo(function OrderRow({
                 store={store}
                 row={erpRow}
                 colKey={erp.key}
+                label={erp.title}
+                orders={editingOrders}
                 kind={kindOf(grid, erpRow, erp.key, cellDraft, editUnsupported)}
                 focused={focused}
                 editing={focused && editing}
@@ -1366,6 +1373,8 @@ export function OrderTable({
   const gridId = useId()
   const focusIndex = focus ? rowIndex(focus.uid) : -1
   const focusColumn = focus ? bodyLayout.findIndex(c => c.id === focus.col) : -1
+  const editingKey = inlineEditing && focus && grid.isOrderList ? COLUMN_EDITS[focus.col]?.[0] : null
+  const editingOrders = editingKey && focusIndex >= 0 ? editTargets(entities(), rows[focusIndex].entity, editingKey).length : 0
   const activeCell = focusIndex >= 0 && focusColumn >= 0 ? `${gridId}-${focusIndex}-${focusColumn}` : undefined
 
   // 조회·묶음 접기·열 숨기기로 칸이 사라지면 다음 방향키로 다시 시작할 수 있게 한다.
@@ -1762,7 +1771,7 @@ export function OrderTable({
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
                   target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
-                  editing={inlineEditing && focus?.uid === erpRow.uid}
+                  editing={inlineEditing && focus?.uid === erpRow.uid} editingOrders={focusIndex === index ? editingOrders : 0}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
                   product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}
                   editUnsupported={blockedFor(erpRow)} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}

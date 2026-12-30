@@ -46,6 +46,7 @@ const scenarios={
   "order-address":[[cell(1002,"to_name")],["주소 고치기"]],
   "order-single":edit(1001,"to_name","예시 수령자"),
   "order-bundle":edit(1002,"to_name","예시 수령자"),
+  "order-bundle-edit":edit(1002,"to_name","예시 수령자").slice(0,3),
   "order-review":[...order,review],
   "order-unknown":[...order,review,["주문 1건 저장"],[find('dialog[aria-label="주문 정보 저장 결과"] footer button')]],
   "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],
