@@ -36,6 +36,16 @@ export interface TemplateSummary {
   selling: number
 }
 
+export interface ShopTemplateSource {
+  load(): Promise<TemplateShop[]>
+  /** 템플릿이 지정된 상품을 찾는다. 빈 말이면 최근 상품 */
+  references(word: string): Promise<TemplateReference[]>
+  /** 실패하면 직원에게 보일 문장을 담은 Error를 던진다. */
+  save(picks: TemplatePicks): Promise<void>
+  /** 저장을 보낸 적이 있는지. 결과를 몰라도 목록을 다시 조회해야 한다. */
+  attempted(): boolean
+}
+
 /** 지금 지정된 템플릿을 이름별로 센다. 많은 순, 미지정은 마지막 */
 export function currentTemplates(shop: TemplateShop) {
   const counts = new Map<number, { name: string | null; count: number }>()
@@ -48,19 +58,18 @@ export function currentTemplates(shop: TemplateShop) {
   return [...counts.values()].sort((a, b) => Number(a.name === null) - Number(b.name === null) || b.count - a.count)
 }
 
+/** 템플릿이 실제로 바뀌는 쇼핑몰 상품 */
+export function templateChanges(shops: TemplateShop[], picks: TemplatePicks) {
+  return shops.flatMap((shop) => {
+    const to = picks[shop.key]
+    return to === undefined ? [] : shop.products.filter((p) => p.template?.no !== to)
+      .map((p) => ({ id: p.id, from: p.template?.no ?? null, to, selling: p.selling }))
+  })
+}
+
 export function summarize(shops: TemplateShop[], picks: TemplatePicks): TemplateSummary {
-  const sum: TemplateSummary = { changed: 0, replaced: 0, selling: 0 }
-  for (const shop of shops) {
-    const no = picks[shop.key]
-    if (no === undefined) continue
-    for (const p of shop.products) {
-      if (p.template?.no === no) continue
-      sum.changed++
-      if (p.template) sum.replaced++
-      if (p.selling) sum.selling++
-    }
-  }
-  return sum
+  const changes = templateChanges(shops, picks)
+  return { changed: changes.length, replaced: changes.filter((c) => c.from !== null).length, selling: changes.filter((c) => c.selling).length }
 }
 
 /** 다른 상품의 구성을 고른 값에 더한다. 지금 없는 템플릿은 넣지 않는다. */

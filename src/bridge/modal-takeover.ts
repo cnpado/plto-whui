@@ -7,6 +7,9 @@
  * 어떤 창을 맡을 수 있는지는 docs/native-dialogs.md.
  */
 
+import type { ShopTemplateSource } from "@/lib/shop-template"
+import { shopTemplateSource, templateRows } from "./shop-template"
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
@@ -37,7 +40,12 @@ export interface MasterRequest {
   /** 연결된 쇼핑몰 상품 */
   load(): Promise<Any[]>
 }
-export type TakeoverRequest = HoldRequest | InstructRequest | AddressRequest | MasterRequest
+/** 쇼핑몰별 템플릿 설정(bridge/shop-template) */
+export interface TemplateRequest {
+  kind: "template"
+  source: ShopTemplateSource
+}
+export type TakeoverRequest = HoldRequest | InstructRequest | AddressRequest | MasterRequest | TemplateRequest
 
 export interface InstructChoice {
   bundle: boolean
@@ -75,6 +83,10 @@ export function readRequest(ctrl: unknown, resolve: Any, services: Any): Takeove
     const status = data.changeStatus || "출고보류"
     if (!Array.isArray(orders) || !orders.length || orders.some((o) => o?.uniq == null) || !["주문보류", "출고보류"].includes(status)) return null
     return { kind: "hold", status, orders }
+  }
+  if (ctrl === "SetTemplateCtrl") {
+    const rows = templateRows(data)
+    return rows && { kind: "template", source: shopTemplateSource(services, rows, (call) => send(services, call)) }
   }
   if (ctrl === "EditMasterProdCtrl") {
     // 일괄 수정, 옵션만 수정, 쿠팡 카탈로그에 매칭된 상품은 묻는 내용이 달라 ERP 창을 쓴다.

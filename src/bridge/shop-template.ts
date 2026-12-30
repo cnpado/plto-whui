@@ -1,0 +1,107 @@
+/*
+ * 플토 「템플릿 설정」 창(SetTemplateCtrl)의 조회와 저장. 화면은 ui/ShopTemplateDialog.
+ * 저장은 플토 창과 같은 요청이지만 템플릿이 실제로 바뀌는 상품만 보낸다. 쇼핑몰마다 모두 고르지 않아도 된다.
+ * 저장한 뒤 상품을 다시 조회해 바뀌었는지 확인한다.
+ */
+import { nickOf } from "@/lib/corp"
+import { templateChanges, type ShopTemplateSource, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Any = any
+
+const UNSURE = "저장되었는지 확인하지 못했습니다. 창을 닫고 상품 목록의 ‘적용 템플릿’을 확인해 주세요."
+const PAGE = 100
+const REFERENCES = 50
+const keyOf = (row: Any) => `${row.shop_cd}|${row.shop_id}`
+const isMaster = (row: Any) => row.shop_cd === "Z000"
+
+/** 고른 상품을 읽을 수 있으면 그대로, 모르는 모양이면 null */
+export function templateRows(data: Any): Any[] | null {
+  const rows = data?.selectedData
+  if (!Array.isArray(rows) || !rows.length) return null
+  return rows.every((r) => r?.ol_shop_no != null && r.sale_no != null && r.shop_cd && r.shop_id != null && !isMaster(r)) ? rows : null
+}
+
+function query(more: Record<string, unknown>) {
+  const now = new Date()
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-")
+  return {
+    start: 0, length: PAGE, orderby: "wdate desc", date_type: "wdate", sdate: "2000-01-01", edate: today,
+    search_key: "all", search_type: "partial", search_word: "", multi_type: "", multi_search_word: "", multi_shop_id: "",
+    onlyNormal: false, std_ol_type: "", wid: "", sale_status: "", ...more,
+  }
+}
+
+/** send: 플토 요청을 화면 갱신 안에서 보내고, 실패하면 직원에게 보일 문장으로 던진다. */
+export function shopTemplateSource(services: Any, rows: Any[], send: (call: () => Any) => Promise<Any>): ShopTemplateSource {
+  const list = async (more: Record<string, unknown>): Promise<Any[]> => {
+    const found = (await send(() => services.get("onlineProductModel").onlineProductList(query(more))))?.data?.results
+    if (!Array.isArray(found)) throw new Error("상품을 조회하지 못했습니다.")
+    return found
+  }
+  const groups = new Map<string, Any[]>()
+  for (const row of rows) groups.set(keyOf(row), [...groups.get(keyOf(row)) ?? [], row])
+  const selected = new Set(rows.map((r) => Number(r.sale_no)))
+  let shops: TemplateShop[] = []
+  let attempted = false
+
+  return {
+    attempted: () => attempted,
+    async load() {
+      shops = await Promise.all([...groups].map(async ([key, items]) => {
+        const { shop_cd, shop_id, shop_name } = items[0]
+        const res = await send(() => services.get("templateModel").templateOnlineProduct({ shop_cd, shop_id, bookmark: "all" }))
+        const found: Any[] = res?.data?.results
+        if (!Array.isArray(found)) throw new Error("템플릿을 조회하지 못했습니다.")
+        return {
+          key, shop: String(shop_name ?? shop_cd), nick: nickOf(items[0]) || String(shop_id),
+          // 즐겨찾기한 템플릿을 먼저 보인다.
+          templates: [...found].sort((a, b) => Number(b.bookmark_yn) - Number(a.bookmark_yn))
+            .map((t) => ({ no: Number(t.template_no), name: String(t.template_name ?? "") })),
+          products: items.map((r) => ({
+            id: String(r.ol_shop_no), selling: r.sale_status === "판매중",
+            template: r.template_no ? { no: Number(r.template_no), name: String(r.template_name || r.template_no) } : null,
+          })),
+        }
+      }))
+      return shops
+    },
+    async references(word) {
+      const products = new Map<number, TemplateReference>()
+      const found = await list({ search_word: word, length: REFERENCES })
+      for (const row of found) {
+        const id = Number(row.sale_no)
+        if (selected.has(id)) continue
+        const item = products.get(id) ?? { id: String(id), name: "", code: "", templates: {} }
+        if (isMaster(row) || !item.name) Object.assign(item, { name: String(row.shop_sale_name ?? ""), code: String(row.c_sale_cd ?? "") })
+        if (!isMaster(row) && row.template_no) item.templates[keyOf(row)] ??= Number(row.template_no)
+        products.set(id, item)
+      }
+      const usable = (r: TemplateReference) => shops.filter((s) => s.templates.some((t) => t.no === r.templates[s.key])).length
+      return [...products.values()].filter((r) => Object.keys(r.templates).length).sort((a, b) => usable(b) - usable(a))
+    },
+    async save(picks) {
+      const changes = templateChanges(shops, picks)
+      if (!changes.length) return
+      attempted = true
+      await send(() => new Promise<void>((resolve, reject) => services.get("templateModel").set({
+        ol_shop_no_list: changes.map((c) => rows.find((r) => String(r.ol_shop_no) === c.id).ol_shop_no),
+        template_no_list: changes.map((c) => c.to),
+        log_msg_list: changes.map((c) => `적용템플릿:${c.from ?? "없음"} -> ${c.to}`),
+      }, (status: string, res: Any) => { if (status === "success") resolve(); else reject(res ?? {}) })))
+      const want = new Map(changes.map((c) => [c.id, c.to]))
+      const products = [...new Set(rows.filter((r) => want.has(String(r.ol_shop_no))).map((r) => Number(r.sale_no)))]
+      try {
+        for (let i = 0; i < products.length; i += PAGE) {
+          for (const row of await list({ multi_type: "sale_no", multi_search_word: products.slice(i, i + PAGE).join("\n") })) {
+            if (want.get(String(row.ol_shop_no)) === Number(row.template_no)) want.delete(String(row.ol_shop_no))
+          }
+        }
+      } catch {
+        throw new Error(UNSURE)
+      }
+      if (want.size) throw new Error(UNSURE)
+      services.get("commonSVC").showToaster("success", "성공", `상품 ${changes.length}개의 템플릿을 저장했습니다.`)
+    },
+  }
+}

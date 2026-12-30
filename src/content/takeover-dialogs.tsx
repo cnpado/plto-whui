@@ -16,6 +16,7 @@ import { AddressSearch } from "@/ui/AddressSearch"
 import { CategoryTemplateDialog } from "@/ui/CategoryTemplateDialog"
 import { DialogFrame } from "@/ui/DialogFrame"
 import { MasterSaveDialog } from "@/ui/MasterSaveDialog"
+import { ShopTemplateDialog } from "@/ui/ShopTemplateDialog"
 import { HoldDialog, InstructDialog } from "@/ui/OrderStatusDialogs"
 
 import { modalChanges } from "./detail-dialog"
@@ -57,6 +58,9 @@ function View({ id, takeover, modal }: Entry) {
     case "instruct":
       return <InstructDialog request={request} close={cancel}
         run={async (choice) => { await instructOrders(services, request, choice); finish("success") }} />
+    case "template":
+      // 저장을 보냈으면 결과를 몰라도 플토가 목록을 다시 조회하게 한다.
+      return <ShopTemplateDialog source={request.source} saved={() => finish("success")} close={() => request.source.attempted() ? finish("success") : cancel()} />
     case "master": {
       const { changes, unsure } = modalChanges(modal?.el)
       return <MasterSaveDialog name={String(modal?.scope.data?.shop_sale_name ?? "")} changes={masterChanges(changes, unsure, request.depot)}

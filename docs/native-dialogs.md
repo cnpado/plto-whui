@@ -22,6 +22,7 @@
 | 주문보류, 출고보류 | orderHoldCtrl | 보류 사유 | `shipmentModel.orderHold` | 적용 |
 | 출고지시 | OrderShipmentOrderUnstoringCtrl | 묶음 처리 여부 | `shipmentModel.deliveryInstruction` | 적용 |
 | 마스터상품 저장 | EditMasterProdCtrl | 저장 범위, 함께 저장할 항목과 쇼핑몰 | 창은 고른 값만 돌려주고 저장은 상품 수정 창이 `onlineProductModel.edit`로 한다 | 적용 |
+| 템플릿 설정 | SetTemplateCtrl | 쇼핑몰(계정)별 템플릿 | `templateModel.set`(바뀌는 상품만). 저장 뒤 다시 조회해 확인한다 | 적용 |
 | 주문복사 | OrderShipmentOrderCopy | 판매처 코드 유지, 묶음 여부 | `shipmentModel.copy` | 남음 |
 | 주문삭제 | OrderShipmentOrderDelete | 재고 복구 여부 | `shipmentModel.delete` | 남음 |
 | 주문 선택분할 | DivideBundleCtrl | 나눌 주문 | `shipmentModel.divideBundle` | 남음 |

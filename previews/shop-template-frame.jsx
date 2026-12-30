@@ -33,6 +33,7 @@ const references=[
 ]
 const wait=()=>new Promise(()=>{})
 const source={
+  attempted:()=>false,
   load:async()=>state==="loading"?wait():state==="failed"?Promise.reject(Error("미리보기")):state==="empty"?[]:shops,
   references:async word=>state==="reference-failed"?Promise.reject(Error("미리보기")):references.filter(r=>(r.name+r.code).toLowerCase().includes(word.toLowerCase())),
   save:async()=>{

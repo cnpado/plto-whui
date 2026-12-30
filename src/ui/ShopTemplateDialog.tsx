@@ -1,7 +1,7 @@
 /*
  * 쇼핑몰별 템플릿 설정 창. 계정마다 지금 템플릿과 바꿀 템플릿을 한 줄에 보인다.
  * 고르지 않은 쇼핑몰은 그대로 둔다. 플토에만 저장하고 쇼핑몰에는 전송하지 않는다.
- * 시안이며 아직 플토 화면에 연결하지 않았다. 상태는 previews/shop-template.html에서 본다.
+ * 조회와 저장은 bridge/shop-template. 상태는 previews/shop-template.html에서 본다.
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { ArrowRight, ChevronDown, Copy, Loader2 } from "@/components/icons"
@@ -14,20 +14,12 @@ import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { parseNick } from "@/lib/corp"
-import { currentTemplates, findShopTemplates, fromReference, sameName, summarize, type TemplatePicks, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
+import { currentTemplates, findShopTemplates, fromReference, sameName, summarize, type ShopTemplateSource, type TemplatePicks, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
 import { cn, formatCount } from "@/lib/utils"
 import { CorpChip } from "./CorpChip"
 import { DialogFrame } from "./DialogFrame"
 import { DialogTitle } from "./DialogTitle"
 import { LeaveDialog } from "./LeaveDialog"
-
-export interface ShopTemplateSource {
-  load(): Promise<TemplateShop[]>
-  /** 템플릿이 지정된 상품을 찾는다. 빈 말이면 최근 상품 */
-  references(word: string): Promise<TemplateReference[]>
-  /** 실패하면 직원에게 보일 문장을 담은 Error를 던진다. */
-  save(picks: TemplatePicks): Promise<void>
-}
 
 type Shops = TemplateShop[] | "loading" | "failed"
 
@@ -76,7 +68,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
       await source.save(picks)
       saved(sum.changed)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "템플릿을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+      setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
       setSaving(false)
     }
   }
