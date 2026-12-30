@@ -20,6 +20,8 @@ import { withoutBundles } from "@/lib/shipment-upload"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
 import { parcels, shipmentPlan, type MemoJob, type Parcel } from "@/lib/split-shipment"
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { DialogFooter } from "./DialogFooter"
 
 type ReceiptStatus = "waiting" | "unknown" | "checking" | "failed" | number
 type Action = (skip:ReadonlySet<string>) => Promise<void>
@@ -356,13 +358,12 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
       <h2 className="min-w-0 flex-1 truncate text-title font-semibold">{batch ? batch.carrier+" 송장 등록" : "송장 등록"}</h2>
       <Button size="icon" variant="ghost" aria-label="닫기" disabled={busy && receipt===undefined} onClick={canFinish ? finish : minimize}><X /></Button>
     </header>
-    {message && !problem && <p className="mx-5 mb-3 rounded-md bg-warning-bg px-3 py-2 text-warning-fg" role="alert">{message}</p>}
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
-    <footer className="face-panel flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-b-lg bg-background px-5 py-3">
+    <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
       {leave()}
-      <p className={`mr-auto min-w-0 text-table ${undecided ? "text-warning-fg" : "text-muted-foreground"}`} aria-live="polite">{summary}</p>
+      <p className="mr-auto min-w-0 text-table text-muted-foreground" aria-live="polite">{summary}</p>
       {actions()}
-    </footer>
+    </DialogFooter>
   </div>
 }
 

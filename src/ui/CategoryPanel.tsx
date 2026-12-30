@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { categoryPath, categoryRows, type ProductCategory } from "@/lib/product-category"
 import { cn } from "@/lib/utils"
+import { LoadFailed } from "@/components/ui/load-failed"
 
 /** 끄는 상품을 접힌 폴더 위에 이만큼 두면 펼친다. */
 const OPEN_AFTER = 600
@@ -123,10 +124,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
           {[120, 88, 144, 104, 128, 96].map((w) => <span key={w} className="block h-4 motion-safe:animate-pulse rounded bg-muted" style={{ width: w }} />)}
         </div>
       ) : status === "failed" ? (
-        <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-muted-foreground" role="alert">
-          <p>분류를 불러오지 못했습니다. 상품 목록은 그대로 쓸 수 있습니다.</p>
-          {onRetry && <Button variant="outline" size="sm" onClick={onRetry}>다시 불러오기</Button>}
-        </div>
+        <LoadFailed className="px-4 py-6" reload={onRetry}>분류를 불러오지 못했습니다. 상품 목록은 그대로 쓸 수 있습니다.</LoadFailed>
       ) : (
         <>
           {categories.length > 0 && (

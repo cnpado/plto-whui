@@ -4,7 +4,7 @@
  * 이름, 용도, 세트를 고치는 일은 이미지 보관함(ImageLibrary)에서 한다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, RefreshCw, Replace, Trash2, Undo2 } from "@/components/icons"
+import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, Replace, Trash2, Undo2 } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -16,6 +16,9 @@ import { drawerImages, visibleImages, type LibraryContext, type LibraryImage, ty
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
 import { PanelTabs } from "./PanelHeader"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 type Tab = "insert" | "body"
 
@@ -75,7 +78,8 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
             onSwap={library.status === "off" ? undefined : (id) => { setMessage(null); setSwap(id); setTab("insert") }}
             onRemove={(image) => run(`${nameOf(image)} · 뺌`, () => body.remove(image.id))} /></>}
       {message && <div className="flex shrink-0 items-center gap-2 border-t border-table-line px-3 py-2">
-        <p role={message.failed ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", message.failed ? "text-destructive" : "text-muted-foreground")}>{message.text}</p>
+        {message.failed ? <Alert variant="destructive"><AlertDescription>{message.text}</AlertDescription></Alert>
+          : <p role="status" className="min-w-0 flex-1 break-keep text-muted-foreground">{message.text}</p>}
         {undo && !message.failed && <Button variant="outline" size="xs" onClick={() => run("되돌렸습니다.", body.undo)}><Undo2 />되돌리기</Button>}
       </div>}
       {(upload || library.status !== "off") && <footer className="flex shrink-0 gap-2 border-t border-table-line p-3">
@@ -124,11 +128,10 @@ function Insert({ name, source, context, used, body, locked, swap, onInsert, onL
       .map((s) => ({ ...s, rows: s.images.flatMap((id) => byId.get(id) ?? []).filter((i) => !i.hidden) })).filter((s) => s.rows.length)
   }, [view, query])
 
-  if (view.status === "loading") return <Center><p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />불러오는 중입니다.</p></Center>
+  if (view.status === "loading") return <Center><Loading>이미지를 불러오는 중…</Loading></Center>
   if (view.status === "off") return <Center><p className="break-keep text-muted-foreground">{view.message}</p></Center>
   if (view.status === "error") return <Center>
-    <p role="alert" className="break-keep">{view.message || "보관함을 불러오지 못했습니다."}</p>
-    <Button variant="outline" size="sm" onClick={source.reload}><RefreshCw />다시 불러오기</Button>
+    <LoadFailed reload={source.reload}>{view.message || "보관함을 불러오지 못했습니다."}</LoadFailed>
   </Center>
 
   const group = (label: string, rows: LibraryImage[]) => rows.length > 0 && <Group label={label}>

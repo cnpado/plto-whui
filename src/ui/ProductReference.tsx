@@ -4,13 +4,15 @@
  * 상품을 찾고 양식에 넣는 일은 ReferenceSource(bridge/product-reference.ts)가 한다.
  */
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
-import { ArrowLeft, Check, Loader2, PanelRightClose, Search } from "@/components/icons"
+import { ArrowLeft, Check, PanelRightClose, Search } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { NAME, splitFields, type Reference, type ReferenceField, type ReferenceItem, type ReferenceSource } from "@/lib/product-reference"
 import { HtmlFrame } from "./DetailTemplate"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 const CATEGORY_TAB = 1
 const INFO = 2
@@ -24,17 +26,6 @@ function Thumb({ src }: { src: string }) {
 
 function Heading({ id, children }: { id: string; children: string }) {
   return <h3 id={id} className="min-w-0 flex-1 text-table font-semibold">{children}</h3>
-}
-
-function Loading() {
-  return <p role="status" className="flex items-center justify-center gap-2 py-6 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />상품을 불러오는 중…</p>
-}
-
-function Failed({ retry }: { retry: () => void }) {
-  return <div role="alert" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
-    <p>참고 상품을 불러오지 못했습니다. 입력한 내용은 그대로 있습니다.</p>
-    <Button variant="outline" size="sm" onClick={retry}>다시 불러오기</Button>
-  </div>
 }
 
 function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (item: ReferenceItem) => void; onBack?: () => void }) {
@@ -65,8 +56,8 @@ function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (
     </div>
     <section aria-labelledby={title} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       <div className="mb-2 flex"><Heading id={title}>{key ? "찾은 상품" : known ? "최근에 참고한 상품" : "최근에 등록한 상품"}</Heading></div>
-      {items === "failed" ? <Failed retry={() => setTurn(turn + 1)} />
-        : !items ? <Loading />
+      {items === "failed" ? <LoadFailed className="px-4 py-6" reload={() => setTurn(turn + 1)}>참고 상품을 불러오지 못했습니다. 입력한 내용은 그대로 있습니다.</LoadFailed>
+        : !items ? <Loading className="py-6">상품을 불러오는 중…</Loading>
         : !items.length ? <EmptyMessage>{key ? `‘${key}’에 맞는 상품이 없습니다.` : "등록한 상품이 없습니다."}</EmptyMessage>
         : <div className="flex flex-col gap-1">{items.map((item) =>
             <ListButton key={item.id} className="gap-3" onClick={() => onPick(item)}>
@@ -206,7 +197,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
           </div>
           <Button variant="outline" size="sm" onClick={() => setFinding(true)}>바꾸기</Button>
         </div>
-        {picked ? picked.failed ? <Failed retry={() => pick(picked.item)} /> : <Loading />
+        {picked ? picked.failed ? <LoadFailed className="px-4 py-6" reload={() => pick(picked.item)}>참고 상품을 불러오지 못했습니다. 입력한 내용은 그대로 있습니다.</LoadFailed> : <Loading className="py-6">상품을 불러오는 중…</Loading>
           : <div key={tab} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">{body()}</div>}
         {result && !picked && <footer role="status" className="flex shrink-0 items-center gap-2 border-t border-border py-2 pr-3 pl-4">
           <span className="min-w-0 flex-1">{result.text}</span>

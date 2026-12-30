@@ -42,7 +42,7 @@ export function StopBadge({ mark, status }: { mark: StopMark; status: string }) 
 
 export function StopAlert({ mark }: { mark: StopMark }) {
   const [, title, body] = TEXT[mark]
-  return <Alert variant="destructive"><OctagonAlert /><AlertTitle>{title}</AlertTitle><AlertDescription>{body}</AlertDescription></Alert>
+  return <Alert variant="destructive" icon={<OctagonAlert aria-hidden />}><AlertTitle>{title}</AlertTitle><AlertDescription>{body}</AlertDescription></Alert>
 }
 
 /** 물건이 나가기 전에 멈춰야 하므로 확인할 때까지 남는다. */

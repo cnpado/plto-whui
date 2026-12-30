@@ -7,7 +7,7 @@
  */
 import { useRef, useState, useSyncExternalStore } from "react"
 import { ask } from "@/lib/ask"
-import { TriangleAlert, CircleCheck, CircleHelp, Loader2, CircleMinus, Undo2, CircleX } from "@/components/icons"
+import { CircleCheck, CircleHelp, Loader2, CircleMinus, Undo2, CircleX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { FloatingBar } from "@/components/ui/floating-bar"
@@ -20,6 +20,8 @@ import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { saveDrafts, type SavePhase } from "@/bridge/order-save"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { DialogFooter } from "./DialogFooter"
 
 type Result =
   | { kind: "report"; outcomes: SaveOutcome[] }
@@ -105,7 +107,7 @@ export function EditBar({
           <span>
             저장하지 않은 수정 <b className="font-semibold">{store.cellCount()}</b>칸 · 주문 <b className="font-semibold">{store.size}</b>건
           </span>
-          {unsupported && <span className="text-destructive">· 저장할 수 없음: {unsupported}</span>}
+          {unsupported && <span className="text-danger-fg">· 저장할 수 없음: {unsupported}</span>}
           <div className="ml-2 flex items-center gap-1">
             <Button
               variant="ghost"
@@ -210,12 +212,12 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
             )
           })}
         </ReviewList>
-        <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
-          {remaining > 0 && <span className="text-label text-muted-foreground">남은 수정 내역: 주문 {remaining}건 (다시 저장하거나 되돌릴 수 있습니다)</span>}
-          <Button {...confirmFocus} className="ml-auto" onClick={onClose}>
+        <DialogFooter>
+          {remaining > 0 && <span className="mr-auto text-label text-muted-foreground">남은 수정 내역: 주문 {remaining}건 (다시 저장하거나 되돌릴 수 있습니다)</span>}
+          <Button {...confirmFocus} onClick={onClose}>
             닫기
           </Button>
-        </footer>
+        </DialogFooter>
       </div>
     </DialogFrame>
   )
@@ -277,28 +279,18 @@ function SaveDialog({
             )
           })}
         </ReviewList>
-        <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
-          {errors.length > 0 ? (
-            <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <TriangleAlert className="size-4" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
-            </span>
-          ) : phase ? (
-            <span className="inline-flex items-center gap-1 text-label text-muted-foreground">{PHASE_TEXT[phase]}</span>
-          ) : error ? (
-            <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <TriangleAlert className="size-4" /> {error}
-            </span>
-          ) : offPage ? (
-            <span className="text-label text-muted-foreground">이 페이지에 없는 주문 {offPage}건은 지금 플토 값을 확인할 수 없어 저장하지 않습니다.</span>
-          ) : null}
-          <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" className="ml-auto" disabled={saving} onClick={onClose}>
+        <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {errors.length}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
+          : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
+          <p role="status" className="mr-auto min-w-0 text-label text-muted-foreground">{phase ? PHASE_TEXT[phase]
+            : !errors.length && !error && offPage ? `이 페이지에 없는 주문 ${offPage}건은 지금 플토 값을 확인할 수 없어 저장하지 않습니다.` : ""}</p>
+          <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
             취소
           </Button>
           <Button {...(!saveBlocked && !saving && confirmFocus)} disabled={saving || saveBlocked} onClick={onSave}>
             {saving && <Loader2 className="motion-safe:animate-spin" />}
             주문 {drafts.length - offPage}건 저장
           </Button>
-        </footer>
+        </DialogFooter>
       </div>
     </DialogFrame>
   )

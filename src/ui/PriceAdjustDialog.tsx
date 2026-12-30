@@ -5,7 +5,7 @@
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
 import { useEffect, useRef, useState } from "react"
-import { Loader2, RotateCcw, Search, X } from "@/components/icons"
+import { Loader2, Search, X } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,9 @@ import { GroupTable } from "./GroupTable"
 import { PriceRuns, type PriceBook } from "./PriceRuns"
 import { RestoreDate } from "./RestoreDate"
 import { StatusBadge } from "./StatusBadge"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
+import { FieldError } from "@/components/ui/field-error"
 
 /** 상품을 통째로 고르면 팔고 있는 것만 고른다. 나머지는 줄마다 직접 고를 수 있다. */
 const LIVE = new Set(["판매중", "수정대기", "종료대기"])
@@ -297,11 +300,11 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 <span>%</span>
               </label>
             </div>
-            <p className="text-label text-muted-foreground">{rateText.trim() && rate == null
-              ? <span className="text-danger-fg">0보다 크고 100보다 작은 값을 소수 둘째 자리까지 입력하세요.</span>
-              : direction === "raise"
+            {rateText.trim() && rate == null
+              ? <FieldError>0보다 크고 100보다 작은 값을 소수 둘째 자리까지 입력하세요.</FieldError>
+              : <p className="text-label text-muted-foreground">{direction === "raise"
                 ? "쿠폰이 적용되면 지금 판매가가 되도록 올립니다."
-                : "지금 판매가에서 할인율만큼 내립니다."}</p>
+                : "지금 판매가에서 할인율만큼 내립니다."}</p>}
           </section>
           <section className="space-y-2">
             <h3 className="text-label font-semibold">원복</h3>
@@ -359,12 +362,9 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </> : chosen.size > 0 && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => pick([...chosen.values()], false)}>모두 빼기</Button>}
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
-            {loading ? <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />상품을 불러오는 중…</p>
-            : failure && !(finding && groups.length) ? <div className="m-auto flex flex-col items-center gap-3 p-4">
-                <p role="alert" className="text-danger-fg">{failure}</p>
-                {finding ? <Button variant="outline" size="sm" onClick={() => setAttempt(n => n + 1)}><RotateCcw />다시 불러오기</Button>
-                  : <Button variant="outline" size="sm" onClick={() => { setPresetState("ready"); setView("find") }}>창에서 직접 고르기</Button>}
-              </div>
+            {loading ? <Loading className="m-auto">상품을 불러오는 중…</Loading>
+            : failure && !(finding && groups.length) ? <LoadFailed className="m-auto p-4" reload={finding ? () => setAttempt(n => n + 1) : undefined}
+                action={!finding && <Button variant="outline" size="sm" onClick={() => { setPresetState("ready"); setView("find") }}>창에서 직접 고르기</Button>}>{failure}</LoadFailed>
             : <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
                 {!groups.length ? <EmptyMessage className="py-12">{empty}</EmptyMessage> : <GroupTable label="가격을 바꿀 상품"
                   check={{ label: "보이는 상품 모두 선택", checked: stateOf(groups), disabled: saving || groups.every(g => g.shown.every(p => held.has(p.id))), onChange: on => pickGroups(groups, on) }}
@@ -390,7 +390,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                     }),
                   }))} />}
                 {finding && found.next != null && <div className="flex flex-col items-center gap-2 p-3">
-                  {failed && <p role="alert" className="text-danger-fg">{failed}</p>}
+                  {failed && <Alert variant="destructive"><AlertDescription>{failed}</AlertDescription></Alert>}
                   <Button variant="outline" size="sm" disabled={searching != null || saving} onClick={() => search(found.next!)}>
                     {searching === "more" && <Loader2 className="motion-safe:animate-spin" />}더 보기 ({won(found.next)} / {won(found.total)})
                   </Button>

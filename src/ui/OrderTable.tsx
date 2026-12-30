@@ -56,6 +56,7 @@ import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } 
 import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings, type TableSettings } from "@/lib/table-settings"
+import { Loading } from "@/components/ui/loading"
 
 const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
@@ -687,8 +688,8 @@ const OrderRow = memo(function OrderRow({
         <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
           style={{ height: EXTRA_H, width: extraWidth }}>
           <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
-          {extra === "loading" ? "불러오는 중…" : extra === "error" ?
-            <Button variant="link" size="xs" className="h-auto px-0 text-table underline" onClick={() => api.current.toggleBundle(bundle, true)}>조회 실패 · 다시 시도</Button> :
+          {extra === "loading" ? <Loading className="justify-start">상품을 불러오는 중…</Loading> : extra === "error" ?
+            <LoadFailed className="flex-row" reload={() => api.current.toggleBundle(bundle, true)}>상품을 불러오지 못했습니다.</LoadFailed> :
             !extra.length ? "합포장 주문입니다. 현재 조회 조건에서 다른 상품은 확인되지 않습니다." :
             extra.map((product, i) => <div key={i} className="flex items-center gap-3">
               <span className="truncate" title={product.name}>{product.name}</span>

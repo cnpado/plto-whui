@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { PopoverContent } from "@/components/ui/popover"
+import { FieldError } from "@/components/ui/field-error"
 
 function matches(value: string, query: string) {
   if (value.toLowerCase().startsWith(query.toLowerCase())) return true
@@ -146,7 +147,7 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
     {!personal && <div aria-hidden ref={mirror} className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-body whitespace-pre-wrap text-transparent [overflow-wrap:break-word]">{mentionText(text,feed,"input")}{"\u200b"}</div>}
     </div>
     {below}
-    {invalid && <p role="alert" className="text-label text-destructive">비공개 메모에서 @멘션을 지워 주세요.</p>}
+    {invalid && <FieldError>비공개 메모에서 @멘션을 지우세요.</FieldError>}
     {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save}/>}
   </div>
 }

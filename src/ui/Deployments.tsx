@@ -2,6 +2,7 @@ import { timeText } from "@/lib/date"
 import {StatusBadge} from "./StatusBadge"
 import {DataTable, type TableRecord} from "./DataTable"
 import {deploymentState,type Device} from "@/lib/deployment"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 export type Deployment={
   beeper?:{configured?:boolean;api:string;messages:string;seen?:number;running?:string;latest?:string;update:boolean|null;alert?:string}
@@ -54,7 +55,7 @@ export function Deployments({data,version,available}:{data?:Deployment;version:s
         <StatusBadge tone={b.messages==="연결됨"?"success":"muted"}>Google Messages · {b.messages}</StatusBadge>
         <span className="text-label text-muted-foreground">마지막 API 응답 {b.seen?timeText(+new Date(b.seen)):"–"}</span>
       </div>
-      {b.alert && <p role="alert" className="text-danger-fg">{b.alert}</p>}
+      {b.alert && <Alert variant="destructive"><AlertDescription>{b.alert}</AlertDescription></Alert>}
       {b.update && <p className="text-label">서버 PC에서 Beeper를 업데이트하세요. 재실행 후 연결 상태를 자동 확인합니다.</p>}
     </section>}
     <DataTable label="배포 현황" rows={rows} empty="표시할 기기가 없습니다." columns={[

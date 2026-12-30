@@ -16,6 +16,8 @@ import {OrderStatus} from "./StatusBadge"
 import {MemoFooter, MemoHeader, MemoSheet} from "./MemoSheet"
 import {cn} from "@/lib/utils"
 import {MemoComposer} from "./MemoComposer"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loading } from "@/components/ui/loading"
 
 const number=(phone:string)=>phone?.replace(/^(02|0\d{2,3}?)(\d{3,4})(\d{4})$/,"$1-$2-$3") || "발신번호 미표시"
 const stamp=timeText
@@ -231,7 +233,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
         <Input aria-label="쇼핑몰 주문번호" placeholder="쇼핑몰 주문번호" value={query} onChange={e=>change(e.target.value)}/>
         <Button type="submit" size="sm" disabled={disabled || !query.trim()}>조회</Button>
       </form>}
-      {!result?<p>주문을 불러오는 중…</p>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
+      {!result?<Loading>주문을 불러오는 중…</Loading>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
         <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>}
       {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", selected===o ? "face-picked bg-row-selected" : "bg-background")}>
         <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", selected===o ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
@@ -259,7 +261,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       </>}
     </div>
     <MemoFooter>
-      {problem && <p role="alert" className="text-danger-fg">{problem}</p>}
+      {problem && <Alert variant="destructive"><AlertDescription>{problem}</AlertDescription></Alert>}
       {saved?<p role="status">{selected?"주문 메모를 접수했습니다.":reply?"상담에 답글을 남겼습니다.":"메모를 저장했습니다."}</p>:!stored && <>
         <div className="flex items-center justify-between gap-2 text-table">
           <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>

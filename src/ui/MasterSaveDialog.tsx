@@ -3,7 +3,6 @@
  * 이번에 수정한 항목만 골라 두어, 손대지 않은 쇼핑몰별 상품명이나 가격이 함께 덮이지 않게 한다.
  */
 import { useEffect, useId, useState } from "react"
-import { Loader2 } from "@/components/icons"
 import { masterItems, type MasterChanges, type MasterItem, type MasterShop } from "@/bridge/master-save"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -14,6 +13,8 @@ import { formatCount } from "@/lib/utils"
 import { CorpChip } from "./CorpChip"
 import { DialogFrame } from "./DialogFrame"
 import { DialogTitle } from "./DialogTitle"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set)
@@ -103,13 +104,8 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
 
           <section aria-labelledby={id + "shops"} className="flex flex-col gap-2">
             <h3 id={id + "shops"} className="font-semibold">쇼핑몰 상품</h3>
-            {shops === "loading" && <p role="status" className="flex h-8 items-center gap-2 text-muted-foreground">
-              <Loader2 className="size-4 motion-safe:animate-spin" />쇼핑몰 상품을 불러오는 중…
-            </p>}
-            {shops === "failed" && <div className="flex items-center gap-3">
-              <p role="alert" className="text-danger-fg">쇼핑몰 상품을 불러오지 못했습니다.</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => { setShops("loading"); setAttempt((n) => n + 1) }}>다시 시도</Button>
-            </div>}
+            {shops === "loading" && <Loading className="h-8 justify-start">쇼핑몰 상품을 불러오는 중…</Loading>}
+            {shops === "failed" && <LoadFailed className="py-3" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰 상품을 불러오지 못했습니다.</LoadFailed>}
             {Array.isArray(shops) && !list.length && <p className="text-muted-foreground">연결된 쇼핑몰 상품이 없습니다.</p>}
             {list.length > 0 && <>
               <label className="flex h-8 cursor-pointer items-center gap-2 self-start">

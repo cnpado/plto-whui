@@ -1,5 +1,5 @@
 /** 상품 수정 창의 머리말, 구역 목록, 바뀐 항목 안내. 입력칸은 플토 양식이 그린다(bridge/product-form.ts). */
-import { CircleAlert, TriangleAlert } from "@/components/icons"
+import { CircleAlert } from "@/components/icons"
 import { type ReactNode } from "react"
 import type { ProductView } from "@/bridge/product-form"
 import type { SkuGap } from "@/bridge/sku-check"
@@ -45,7 +45,7 @@ export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][];
           className="h-8 px-3 text-body has-[>svg]:px-3">
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {mark}
-          {problem ? <CircleAlert role="img" aria-label="확인할 항목 있음" className="text-destructive" />
+          {problem ? <CircleAlert role="img" aria-label="확인할 항목 있음" className="text-danger-fg" />
             : changed && <span className="text-label font-normal text-muted-foreground">수정</span>}
         </ListButton>)}
     </div>)}
@@ -66,7 +66,7 @@ export function ProductSteps({ steps, tab, invalid, locked, onSelect, children }
     <ToggleGroup type="single" variant="line" aria-label="등록 단계" className="min-w-0 flex-1" value={String(tab)} onValueChange={(v) => { if (v) onSelect(Number(v)) }}>
       {steps.map((step) => <ToggleGroupItem key={step.tab} value={String(step.tab)} disabled={locked && step.tab !== tab}>
         {step.label}
-        {invalid.includes(step.tab) && <CircleAlert role="img" aria-label="확인할 항목 있음" className="size-4 text-destructive" />}
+        {invalid.includes(step.tab) && <CircleAlert role="img" aria-label="확인할 항목 있음" className="size-4 text-danger-fg" />}
       </ToggleGroupItem>)}
     </ToggleGroup>
     {children}
@@ -80,7 +80,6 @@ export function SkuGapAlert({ gaps }: { gaps: readonly SkuGap[] }) {
   if (!gaps.length) return null
   const rest = gaps.length - SHOWN_GAPS
   return <Alert variant="warning" className="mb-4 gap-y-2">
-    <TriangleAlert />
     <AlertTitle>마스터상품과 다른 SKU상품이 연결되어 있습니다</AlertTitle>
     <AlertDescription className="flex flex-col gap-2">
       <ul className="flex flex-col gap-2">

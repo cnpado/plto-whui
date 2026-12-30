@@ -16,6 +16,7 @@ import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
 import { LeaveDialog } from "./LeaveDialog"
 import { OrderStatus } from "./StatusBadge"
+import { FieldError } from "@/components/ui/field-error"
 
 type Entry = Condition & { key:string }
 const entry = (c: Condition): Entry => ({ ...c, key:crypto.randomUUID() })
@@ -116,7 +117,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
           <span className="text-label text-muted-foreground">탭 이름</span>
           <Input autoFocus maxLength={48} value={name} placeholder="예: CJ KH" onChange={e => setName(e.target.value)}
             aria-invalid={!!nameError && (tried || !!draft.name)}/>
-          {nameError && (tried || !!draft.name) && <span role="alert" className="text-label text-danger-fg">{nameError}</span>}
+          {nameError && (tried || !!draft.name) && <FieldError>{nameError}</FieldError>}
         </label>
 
         <section aria-label="조건" className="flex flex-col gap-2">
@@ -136,13 +137,13 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
                 {!noInput(e.op) && <ValueField label={`조건 ${i+1} ${fields[e.field]} 값`} values={e.values} known={known.get(e.field) ?? []}
                   invalid={wrong} onChange={values => patch(e.key,{values})}
                   placeholder={e.field === "product" ? "예: 로지텍, 펄사" : "값 입력"}/>}
-                {wrong && <p role="alert" className="mt-1 text-label text-danger-fg">값을 고르거나 입력하세요.</p>}
+                {wrong && <FieldError className="mt-1">값을 고르거나 입력하세요.</FieldError>}
               </div>
               <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label={`조건 ${i+1} 삭제`} title="조건 삭제"
                 onClick={() => setEntries(prev => prev.filter(v => v.key !== e.key))}><X/></Button>
             </div>
           })}
-          {tried && !rest && !entries.length && <p role="alert" className="text-label text-danger-fg">조건을 하나 이상 추가하세요.</p>}
+          {tried && !rest && !entries.length && <FieldError>조건을 하나 이상 추가하세요.</FieldError>}
           <div><Button type="button" variant="outline" size="sm" onClick={add}><Plus/>조건 추가</Button></div>
           <Option checked={bundle} onChange={setBundle} label="조건이 포함된 합포장 주문도 포함"
             hint="같은 묶음에서 하나라도 조건에 맞으면 나머지 주문도 이 탭에 넣습니다."/>

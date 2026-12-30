@@ -4,7 +4,7 @@
  * 완료 버튼은 없다. 플토를 다시 조회해 상태가 바뀐 것을 확인해야 끝난다.
  */
 import { useState, type ReactNode } from "react"
-import { CircleCheck, Clock3, ExternalLink, Loader2, TriangleAlert, UserRound, X } from "@/components/icons"
+import { Clock3, ExternalLink, Loader2, TriangleAlert, UserRound, X } from "@/components/icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ListButton } from "@/components/ui/list-button"
@@ -90,11 +90,11 @@ function OrderInfo({ item, status }: { item: Recheck; status: string }) {
       <Info label="주문번호"><span className="inline-flex items-center gap-1 tabular-nums">{item.number}<CopyButton text={item.number} /></span></Info>
       {status === "주문재확인" && <Info label="주문재확인이 된 지">{daysLabel(item.days)}</Info>}
     </dl>
-    {returned(item) && <section aria-label="이전 변경 기록" className="flex flex-col gap-2 rounded-md bg-warning-bg p-3">
-      <p className="flex items-center gap-2 font-semibold text-warning-fg"><TriangleAlert className="size-4 shrink-0" />다시 돌아온 주문</p>
-      <ul className="flex flex-col gap-2">{item.changes.map((c, i) => <li key={i}>
-        <span className="block text-label text-muted-foreground">{c.day} · {c.by}</span>{c.from} → {c.to}</li>)}</ul>
-    </section>}
+    {returned(item) && <Alert variant="warning" aria-label="이전 변경 기록">
+      <AlertTitle>다시 돌아온 주문</AlertTitle>
+      <AlertDescription><ul className="flex flex-col gap-2">{item.changes.map((c, i) => <li key={i}>
+        <span className="block text-label text-muted-foreground">{c.day} · {c.by}</span>{c.from} → {c.to}</li>)}</ul></AlertDescription>
+    </Alert>}
   </aside>
 }
 
@@ -195,7 +195,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
 
           {busy && <p role="status" className="flex items-center gap-2 text-body"><Loader2 aria-hidden className="size-4 motion-safe:animate-spin" />{status} 상태로 바꾸고 플토에서 다시 확인하는 중입니다.</p>}
 
-          {view === "done" && <Alert variant="success"><CircleCheck /><AlertTitle>플토에서 {status} 상태를 확인했습니다</AlertTitle>
+          {view === "done" && <Alert variant="success"><AlertTitle>플토에서 {status} 상태를 확인했습니다</AlertTitle>
             <AlertDescription>동기화 뒤 다시 주문재확인이 되면 이전 기록과 함께 알립니다.</AlertDescription></Alert>}
 
           {view === "later" && <div className="flex flex-col gap-2">
@@ -216,11 +216,11 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
 
         {/* 누르기 전에 읽어야 하는 안내는 본문과 함께 밀려나지 않게 버튼 바로 위에 둔다. */}
         {!busy && <footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
-          {view === "check" && repeat && <Alert variant="warning"><TriangleAlert /><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
+          {view === "check" && repeat && <Alert variant="warning"><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
             <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기고 플토에 문의해 주세요.</AlertDescription></Alert>}
-          {view === "confirm" && effect && <Alert variant="warning"><TriangleAlert /><AlertTitle>{effect}</AlertTitle></Alert>}
-          {failure && <Alert variant="destructive"><TriangleAlert /><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>{failure}</AlertDescription></Alert>}
-          {view === "check" && error && <Alert variant="destructive"><TriangleAlert /><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+          {view === "confirm" && effect && <Alert variant="warning"><AlertTitle>{effect}</AlertTitle></Alert>}
+          {failure && <Alert variant="destructive"><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>{failure}</AlertDescription></Alert>}
+          {view === "check" && error && <Alert variant="destructive"><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {view === "check" && <>
               <div className="mr-auto flex gap-2">

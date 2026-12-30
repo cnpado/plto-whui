@@ -5,6 +5,7 @@ import { RefreshCw } from "@/components/icons"
 import { actionsFor, targets, type DispatchAction } from "@/lib/dispatch-job"
 import { readJob, runAction } from "@/bridge/dispatch-job"
 import type { DispatchGrid } from "@/bridge/dispatch"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 type Rows = Awaited<ReturnType<typeof readJob>>
 export const DispatchToolbarActions = createContext<ReactNode>(null)
@@ -15,6 +16,7 @@ export function DispatchFlow({ account, grid, update }: {
   useSyncExternalStore(grid.subscribe,grid.getVersion)
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState("")
+  const [failure,setFailure] = useState("")
   const running = useRef<AbortController|null>(null)
   const selected = grid.contextOnly() ? [] : grid.selectedEntities()
   const actions = actionsFor(selected)
@@ -38,6 +40,7 @@ export function DispatchFlow({ account, grid, update }: {
     running.current = ctrl
     setBusy(true)
     setMessage("")
+    setFailure("")
     try {
       const orders = targets(selected)
       if (action) {
@@ -57,14 +60,14 @@ export function DispatchFlow({ account, grid, update }: {
       const data = await readJob(account,orders,ctrl.signal)
       if (!ctrl.signal.aborted) update(data,grid.selectedIds())
     } catch(e) {
-      if (!ctrl.signal.aborted) setMessage(e instanceof Error ? e.message : "작업 결과를 확인하지 못했습니다. 작업 관리에서 확인하세요.")
+      if (!ctrl.signal.aborted) setFailure(e instanceof Error ? e.message : "작업 결과를 확인하지 못했습니다. 작업 관리에서 확인하세요.")
     } finally {
       if (running.current === ctrl) { running.current = null; setBusy(false) }
     }
   }
   const pending = selected.some(r=>submitted.has(String(r.uniq)))
   return <>
-    {!!selected.length && !actions.length && <span className="text-warning-fg">같은 작업을 할 수 있는 주문만 선택하세요.</span>}
+    {!!selected.length && !actions.length && <span className="text-muted-foreground">같은 작업을 할 수 있는 주문만 선택하세요.</span>}
     {actions.map(action => <Button key={action} size="sm" variant="outline"
       disabled={busy || (pending && action==="운송장 전송")} onClick={e=>{
         if (e.nativeEvent.isTrusted) void run(action)
@@ -72,7 +75,8 @@ export function DispatchFlow({ account, grid, update }: {
     {!!selected.length && <Button variant="ghost" size="sm" disabled={busy} onClick={()=>void run()}>
       <RefreshCw className={busy ? "motion-safe:animate-spin" : ""}/>선택 상태 갱신
     </Button>}
-    {pending && <span className="text-warning-fg">전송 요청한 주문입니다. 작업 관리에서 결과를 확인하세요.</span>}
+    {pending && <span className="text-muted-foreground">전송 요청한 주문입니다. 작업 관리에서 결과를 확인하세요.</span>}
     {message && <span role="status" className="text-muted-foreground">{message}</span>}
+    {failure && <Alert variant="destructive" className="w-auto py-1"><AlertDescription>{failure}</AlertDescription></Alert>}
   </>
 }

@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input"
 import { memoIdentity } from "@/bridge/erp-shell"
 import { request, SessionExpired, type Session } from "@/bridge/team-memos"
 import type { FallbackEvent } from "@/lib/fallback-log"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loading } from "@/components/ui/loading"
 
 type System = {
   deployment?:Deployment
@@ -48,7 +50,8 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
   const [page, select] = useState(0)
   const [data, display] = useState<System>()
   const [busy, wait] = useState(false)
-  const [message, tell] = useState("")
+  const [message, setMessage] = useState<{text:string; variant:"default"|"success"|"warning"|"destructive"}>()
+  const tell = (text:string, variant:"default"|"success"|"warning"|"destructive"="default") => setMessage(text ? {text,variant} : undefined)
   const [target, account] = useState("")
   const [id, name] = useState("")
   const [confirm, setConfirm] = useState<{op:string;target:string;text:string}>()
@@ -66,17 +69,17 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       const payload=savingKey?{apiKey:beeperKey.current?.value.trim()}:{target:employee,id,version,login}
       if(savingKey && beeperKey.current) beeperKey.current.value=""
       const result = await request<System>(session, "admin."+op, payload,savingKey?20000:10000)
-      if(savingKey && matches(session)) tell("Google Messages 연결을 확인하고 서버 PC에 API 키를 저장했습니다.")
+      if(savingKey && matches(session)) tell("Google Messages 연결을 확인하고 서버 PC에 API 키를 저장했습니다.","success")
       if (!matches(session)) return
       if (result.rolesOnly) select(1)
-      if (op==="grant" || op==="revoke") tell((login || employee)+" 계정의 관리자 권한을 "+(op==="grant"?"지정":"해제")+"했습니다.")
+      if (op==="grant" || op==="revoke") tell((login || employee)+" 계정의 관리자 권한을 "+(op==="grant"?"지정":"해제")+"했습니다.","success")
       display(result)
       account("")
-      if (op==="backup") tell("백업을 저장했습니다.")
+      if (op==="backup") tell("백업을 저장했습니다.","success")
       if (op==="check" || op==="apply") tell("요청을 보냈습니다. 잠시 후 새로고침하세요.")
     } catch (err) {
       if (err instanceof SessionExpired) display(undefined)
-      tell(err instanceof Error ? err.message : "연결을 확인하세요.")
+      tell(err instanceof Error ? err.message : "연결을 확인하세요.","destructive")
     } finally { locked.current=false; wait(false) }
   }
   async function saveImages(store: ImageStoreInput) {
@@ -89,7 +92,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       const result = await request<System>(session,"admin.imageSave",{store},60000)
       if (matches(session)) display(result)
     } catch (err) {
-      if (err instanceof SessionExpired) { display(undefined); tell(err.message) }
+      if (err instanceof SessionExpired) { display(undefined); tell(err.message,"destructive") }
       throw err
     } finally { locked.current=false; wait(false) }
   }
@@ -114,7 +117,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
         }
       } catch(err) {
         if(live && err instanceof SessionExpired) display(undefined)
-        if(live) tell("배포 현황을 갱신할 수 없습니다. 마지막 조회 결과입니다.")
+        if(live) tell("배포 현황을 갱신할 수 없습니다. 마지막 조회 결과입니다.","warning")
       } finally {loading=false}
     },10000)
     return ()=>{live=false;clearInterval(timer)}
@@ -132,8 +135,8 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
       {labels.map((label,i)=><ToggleGroupItem key={label} value={String(i)}>{label}</ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="max-h-[65vh] min-h-56 space-y-4 overflow-auto p-5">
-      {message && <p role="status" className="rounded-md bg-muted p-3">{message}</p>}
-      {!data ? busy ? <p role="status">관리 권한을 확인하는 중…</p> :
+      {message && <Alert variant={message.variant}><AlertDescription>{message.text}</AlertDescription></Alert>}
+      {!data ? busy ? <Loading>관리 권한을 확인하는 중…</Loading> :
         <Button onClick={()=>run()}>다시 연결</Button> : page===0 ? <>
         <strong className="font-semibold">공동 메모 서버 · {new URL(session.url).host}</strong>
         {data.deployment?.beeper?.alert && <Button variant="outline" className="text-danger-fg" onClick={()=>select(3)}>문자 발송 장애 · 배포 현황 열기</Button>}

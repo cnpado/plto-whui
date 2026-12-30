@@ -12,7 +12,7 @@ export function MemoActions({allow, onEdit, onDelete}:{
   if (!allow.edit && !allow.delete) return null
   return <div className="flex shrink-0 items-center text-muted-foreground">
     {allow.edit && <Button variant="ghost" size="icon-xs" title="메모 수정" aria-label="메모 수정" onClick={onEdit}><Pencil/></Button>}
-    {allow.delete && <Button variant="ghost" size="icon-xs" title="메모 삭제" aria-label="메모 삭제" className="hover:text-destructive" onClick={onDelete}><Trash2/></Button>}
+    {allow.delete && <Button variant="ghost" size="icon-xs" title="메모 삭제" aria-label="메모 삭제" className="hover:text-danger-fg" onClick={onDelete}><Trash2/></Button>}
   </div>
 }
 

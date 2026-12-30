@@ -38,6 +38,10 @@ import { nickOf, parseNick } from "@/lib/corp"
 import { fallbackPhone } from "@/lib/orderer-phone"
 import { FallbackPhone } from "./FallbackPhone"
 import { CorpChip } from "@/ui/CorpChip"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
+import { FieldError } from "@/components/ui/field-error"
 
 // 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
 const BADGES = ["ord_status", "map_yn", "ship_unable_reason"]
@@ -245,15 +249,15 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
       {txt(number)} · {txt(row.entity.shop_sale_name || row.entity.prod_name)}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 text-label text-muted-foreground" aria-live="polite">
-      {logs === undefined && <p className="py-3">로그를 불러오는 중…</p>}
-      {logs === null && <p role="alert" className="py-3 text-destructive">로그를 불러오지 못했습니다. 새로고침해 주세요.</p>}
+      {logs === undefined && <Loading className="py-3">로그를 불러오는 중…</Loading>}
+      {logs === null && <LoadFailed className="py-3" reload={() => setNonce(n => n + 1)}>로그를 불러오지 못했습니다.</LoadFailed>}
       {logs?.length === 0 && <p className="py-3">기록된 로그가 없습니다.</p>}
       {logs?.map((item, i) => <article key={i} className="border-b border-table-line py-3 last:border-0">
         <div className="flex flex-wrap items-center justify-between gap-1 text-caption">
           <strong className="text-foreground">{item.wm_name}</strong>
           <time>{item.wdate}</time>
         </div>
-        <p className={cn("mt-1 whitespace-pre-wrap break-words text-table text-foreground", item.cd_type === "실패" && "text-destructive")}>
+        <p className={cn("mt-1 whitespace-pre-wrap break-words text-table text-foreground", item.cd_type === "실패" && "text-danger-fg")}>
           {item.cd_type === "실패" && "실패 · "}{htmlToText([item.content, item.note].filter(Boolean).join("\n"))}
         </p>
       </article>)}
@@ -403,9 +407,9 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         <div className="truncate text-caption text-muted-foreground">{[row.entity.shop_name, row.entity.sku_cd, txt(uniq)].filter(Boolean).join(" · ")}</div>
       </div>}
       <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
-        {failure && !action && <p role="alert" className="py-2 text-label text-destructive">{failure}</p>}
-        {state.status === "loading" && <p className="py-3 text-label text-muted-foreground">메모를 불러오는 중…</p>}
-        {state.status === "error" && <p role="alert" className="py-3 text-label text-destructive">메모를 불러오지 못했습니다 ({state.message})</p>}
+        {failure && !action && <div className="py-2"><Alert variant="destructive"><AlertDescription>{failure}</AlertDescription></Alert></div>}
+        {state.status === "loading" && <Loading className="py-3">메모를 불러오는 중…</Loading>}
+        {state.status === "error" && <LoadFailed className="py-3" reload={() => setNonce((n) => n + 1)}>메모를 불러오지 못했습니다. ({state.message})</LoadFailed>}
         {state.status === "done" && (state.memos.length === 0 ? (
           <p className="grid h-full place-items-center text-label text-muted-foreground">등록된 메모가 없습니다.</p>
         ) : (
@@ -464,7 +468,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                       disabled={pending || (current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content)))}
                       onClick={()=>void submit(m,current)}>{current.type === "delete" ? "삭제" : "저장"}</Button>
                   </div>}
-                  {current && failure && <p role="alert" className="mt-1 text-label text-destructive">{failure}</p>}
+                  {current && failure && <FieldError className="mt-1">{failure}</FieldError>}
                 </li>
               )
             })}
@@ -507,7 +511,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             {posting ? <Loader2 className="motion-safe:animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
           </Button>
         </div>
-        {postError && <p role="alert" className="mt-1 max-h-12 overflow-auto text-caption text-destructive">{postError}</p>}
+        {postError && <FieldError className="mt-1 max-h-12 overflow-auto">{postError}</FieldError>}
       </form>}
     </section>
   )

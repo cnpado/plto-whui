@@ -11,6 +11,7 @@ import { StatusBadge } from "./StatusBadge"
 import { cn } from "@/lib/utils"
 import type { Parcel } from "@/lib/split-shipment"
 import { candidateScore, differences, goodsDifferences, reviewOrders, type Bundle, type Label, type Recipient, type Round } from "@/lib/shipment"
+import { Alert, AlertTitle } from "@/components/ui/alert"
 
 function contains(r: Recipient, query: string, id?: string) {
   return [r.name, r.phone, r.address, r.product, r.shop, id].some(value =>
@@ -172,10 +173,10 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
       <div className="min-w-0 flex-1">
         <h3 className="text-title font-semibold">{review ? "송장 "+rows.length+"건 중 "+review+"건을 확인하세요" : "송장 "+rows.length+"건을 모두 연결했습니다"}</h3>
         {round && <p className="truncate text-table text-muted-foreground tabular-nums" title={round.file}>{[round.number+"차",round.time+" 출력",round.file].filter(Boolean).join(", ")}</p>}
-        {!!suspicious && <p className="text-table text-warning-fg">연결된 송장 중 {suspicious}건은 상품이나 수량이 주문과 다릅니다</p>}
       </div>
       <Button variant="outline" size="sm" disabled={busy} onClick={reset}>{round ? "차수 변경" : "결과 파일 변경"}</Button>
     </div>
+    {!!suspicious && <Alert variant="warning" className="mt-2 shrink-0"><AlertTitle>연결된 송장 중 {suspicious}건은 상품이나 수량이 주문과 다릅니다</AlertTitle></Alert>}
     <div className="mt-2 mb-2 flex flex-wrap items-center gap-3">
       <ToggleGroup type="single" variant="line" aria-label="연결 상태" className="-ml-3 w-auto min-w-0 shrink"
         value={view} onValueChange={v=>{if(v)switchView(v as typeof view)}}>

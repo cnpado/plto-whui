@@ -22,6 +22,8 @@ import { CorpChip } from "./CorpChip"
 import { DialogFrame } from "./DialogFrame"
 import { DialogTitle } from "./DialogTitle"
 import { LeaveDialog } from "./LeaveDialog"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 type Shops = TemplateShop[] | "loading" | "failed"
 
@@ -80,13 +82,8 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
       <DialogTitle title="템플릿 설정" onClose={leave} disabled={saving}>
         {total > 0 && <p className="text-label text-muted-foreground">쇼핑몰 상품 {formatCount(total)}개 · 고르지 않은 쇼핑몰은 지금 템플릿을 그대로 둡니다.</p>}
       </DialogTitle>
-      {shops === "loading" && <p role="status" className="flex h-40 items-center justify-center gap-2 text-muted-foreground">
-        <Loader2 className="size-4 motion-safe:animate-spin" />쇼핑몰별 템플릿을 불러오는 중…
-      </p>}
-      {shops === "failed" && <div className="flex h-40 flex-col items-center justify-center gap-3">
-        <p role="alert">쇼핑몰별 템플릿을 불러오지 못했습니다.</p>
-        <Button variant="outline" size="sm" onClick={() => { setShops("loading"); setAttempt((n) => n + 1) }}>다시 불러오기</Button>
-      </div>}
+      {shops === "loading" && <Loading className="h-40">쇼핑몰별 템플릿을 불러오는 중…</Loading>}
+      {shops === "failed" && <LoadFailed className="h-40 justify-center" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰별 템플릿을 불러오지 못했습니다.</LoadFailed>}
       {Array.isArray(shops) && !list.length && <EmptyMessage className="py-12">쇼핑몰 상품을 선택한 뒤 다시 열어 주세요.</EmptyMessage>}
       {list.length > 0 && <>
         <div className="flex shrink-0 items-center gap-2 px-5 pb-3">
@@ -260,11 +257,8 @@ function ReferenceList({ source, word, shops, onPick }: { source: ShopTemplateSo
     }, word ? 300 : 0)
     return () => { live = false; window.clearTimeout(timer) }
   }, [source, word, attempt])
-  if (found === "loading") return <p role="status" className="flex items-center justify-center gap-2 py-3 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />상품을 찾는 중…</p>
-  if (found === "failed") return <div className="flex items-center justify-center gap-3 py-3">
-    <p role="alert">상품을 불러오지 못했습니다.</p>
-    <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>다시 불러오기</Button>
-  </div>
+  if (found === "loading") return <Loading className="py-3">상품을 찾는 중…</Loading>
+  if (found === "failed") return <LoadFailed className="py-3" reload={() => setAttempt((n) => n + 1)}>상품을 불러오지 못했습니다.</LoadFailed>
   if (!found.length) return <EmptyMessage>템플릿이 지정된 상품을 찾지 못했습니다.</EmptyMessage>
   return found.map((r) => {
     const count = shops.filter((s) => s.templates.some((t) => t.no === r.templates[s.key])).length

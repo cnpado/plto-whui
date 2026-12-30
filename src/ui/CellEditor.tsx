@@ -15,6 +15,7 @@ import { AddressSearch } from "./AddressSearch"
 import { DialogFrame } from "./DialogFrame"
 import { cn } from "@/lib/utils"
 import { EDIT_FIELDS, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { FieldError } from "@/components/ui/field-error"
 
 export interface EditRequest {
   uniq: string
@@ -163,7 +164,7 @@ export function CellEditor({
                   data-edited={changed}
                   spellCheck={false}
                 />
-                {errors[k] && <span role="alert" className="text-label text-danger-fg">{errors[k]}</span>}
+                {errors[k] && <FieldError>{errors[k]}</FieldError>}
                 {/* 쇼핑몰이 동·호수까지 주소 한 칸에 넣은 주문은 검색 결과로 바꾸면 그 부분이 빠진다. 옮겨 적도록 이전 값을 남긴다. */}
                 {k === "to_addr1" && search === "picked" && req.values[k] && v !== req.values[k] && (
                   <span className="text-caption break-words text-muted-foreground">이전 주소: {req.values[k]}</span>

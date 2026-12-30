@@ -31,6 +31,9 @@ import { setRecheckFeed } from "./recheck-feed"
 import { tabSignal, canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoLevel, type MemoRef } from "./memo-flags"
 import { ConfirmComplete, PinnedMark, PinButton, PinControl, type PinKind, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = timeText
@@ -84,7 +87,7 @@ function ConnectionStatus() {
     const timer = window.setTimeout(()=>void check(true),5000)
     return ()=>{live=false;clearTimeout(timer)}
   },[])
-  return <p role="status">{message}</p>
+  return <Loading>{message}</Loading>
 }
 
 type Incoming = {id:string; slot:string; name:string; kind:"ring"|"call"|"end"; at:number}
@@ -519,8 +522,11 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         {session && <Button variant="ghost" size="icon-sm" aria-label="새로고침" onClick={() => {refresh(n => n+1);refreshLog(n=>n+1)}}><RefreshCw/></Button>}
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
       </MemoHeader>
-      {feed?.beeperAlert && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">문자 발송 장애 · {feed.beeperAlert}</p>}
-      {(offline || problem) && <p role="alert" className="bg-warning-bg p-3 text-warning-fg">{problem || offline}</p>}
+      <div className="shrink-0 space-y-2 px-4 pb-2 empty:hidden">
+        {feed?.beeperAlert && <Alert variant="warning"><AlertTitle>문자 발송 장애</AlertTitle><AlertDescription>{feed.beeperAlert}</AlertDescription></Alert>}
+        {problem ? <Alert variant="destructive"><AlertDescription>{problem}</AlertDescription></Alert>
+          : offline && (feed || screen !== "list") && <Alert variant="warning"><AlertDescription>{offline}</AlertDescription></Alert>}
+      </div>
       {screen === "list" && <div className="flex h-9 shrink-0 overflow-x-auto px-4">
         <PanelTabs<MemoTab> title="메모" value={tab}
           tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
@@ -552,8 +558,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       <div key={screen + tab} className={cn("min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 [scrollbar-gutter:stable]", screen === "list" ? "pt-3" : "pt-1")}>
         {screen === "list" ? <>
           {!feed && !offline && <ConnectionStatus/>}
-          {offline && <Button size="sm" variant="outline" onClick={()=>{warn("");refresh(v=>v+1)}}>다시 연결</Button>}
-          {logError && <p role="alert" className="text-warning-fg">메모관리 기록을 갱신하지 못했습니다. 새로고침해 주세요.</p>}
+          {!feed && offline && <LoadFailed className="py-3" reload={()=>{warn("");refresh(v=>v+1)}}>{offline}</LoadFailed>}
+          {logError && <Alert variant="warning"><AlertDescription>메모관리 기록을 갱신하지 못했습니다. 위의 새로고침을 누르세요.</AlertDescription></Alert>}
           <Input aria-label="메모 검색" placeholder={tab === "상품" ? "상품명, 쇼핑몰, 내용" : tab==="일반" ? "이름, 연락처, 내용" : "이름, 연락처, 주문번호, 내용"} value={query} onChange={e => search(e.target.value)}/>
           <div className="space-y-3 empty:hidden">
             {[activeEntries,closed].map((group,index)=>group.length>0 && <div key={index} className="space-y-1">
@@ -605,7 +611,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               })}
             </div>)}
           </div>
-          {reading && <p role="status" className="text-muted-foreground">메모를 불러오는 중…</p>}
+          {reading && <Loading>메모를 불러오는 중…</Loading>}
           {feed && !reading && !logError && !visible.length && <p className="text-center text-muted-foreground">표시할 메모가 없습니다.</p>}
         </> : selectedLog && !note ? (() => {
           const thread = memoThread(logs, selectedLog)
@@ -765,7 +771,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </ListButton>)}
           {chosen && <>
             {!orders.includes(chosen) && <Button variant="outline" onClick={() => choose(undefined)}>주문 다시 선택</Button>}
-            {!samePhone(chosen,note.phone) && <p className="text-warning-fg">연락처 일치를 확인할 수 없습니다. 주문번호를 확인하세요.</p>}
+            {!samePhone(chosen,note.phone) && <Alert variant="warning"><AlertDescription>연락처가 일치하는지 확인할 수 없습니다. 주문번호를 확인하세요.</AlertDescription></Alert>}
             <p>전체 대화 {note.messages.length}건을 선택한 주문의 메모로 등록합니다.</p>
             <Button disabled={busy || !grid || !orders.includes(chosen)} onClick={() => run(async () => {
               await register(session,grid!,note,chosen,false,current)

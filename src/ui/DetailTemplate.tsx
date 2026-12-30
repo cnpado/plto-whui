@@ -5,7 +5,7 @@
  * 템플릿은 여러 상품이 함께 쓰므로 저장하기 전에 함께 바뀌는 상품 수를 확인한다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ChevronRight, Loader2, Plus, RefreshCw, TriangleAlert, Undo2, X } from "@/components/icons"
+import { ChevronRight, Loader2, Plus, Undo2, X } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -23,6 +23,10 @@ import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { LayerFrame } from "./LayerFrame"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
+import { DialogFooter } from "./DialogFooter"
+import { LeaveDialog } from "./LeaveDialog"
 
 type Slot = "header" | "footer"
 const SLOTS = ["header", "footer"] as const
@@ -65,7 +69,7 @@ export function TemplateField({ source, locked, onOpen }: { source: TemplateSour
     <ListButton className="w-full gap-2 px-1 py-1" disabled={locked || !!shops && !linked!.length} aria-haspopup="dialog" title={locked || shops && !linked!.length ? name : `${name}\n누르면 템플릿을 고르거나 고칩니다.`} onClick={onOpen}>
       <Thumb template={template} />
       <span className="grid min-w-0 flex-1">
-        <span className={cn("truncate font-medium", missing && status === "ready" && "text-destructive")}>{name}</span>
+        <span className={cn("truncate font-medium", missing && status === "ready" && "text-danger-fg")}>{name}</span>
         {(note && !(locked && !linked && chosen === null)) && <span className="truncate text-label text-muted-foreground tabular-nums">{note}</span>}
       </span>
       {!locked && <ChevronRight className="text-muted-foreground" />}
@@ -100,6 +104,8 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
   const [query, setQuery] = useState("")
   const [edited, setEdited] = useState(false)
   const [ask, setAsk] = useState<Ask | null>(null)
+  /** 고친 내용을 버리고 할 일 */
+  const [leaving, setLeaving] = useState<{ closing: boolean; run: () => void } | null>(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState("")
@@ -112,14 +118,14 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
   const busy = saving || uploading
   const place = useMemo<LibraryContext>(() => ({ place: "template", brand: context.brand }), [context.brand])
 
-  const discard = (run: () => void) => {
+  const discard = (run: () => void, closing = true) => {
     if (busy) return
     if (!edited) return run()
-    setAsk({ title: "저장하지 않은 내용이 있습니다", text: "버리고 넘어가면 고친 내용이 사라집니다.", action: "버리기", run })
+    setLeaving({ closing, run })
   }
   const pick = (next: number | "new" | null) => {
     if (next === picked && next !== "new") return
-    discard(() => { setPicked(next); setRound((n) => n + 1); setEdited(false); setAsk(null); setError("") })
+    discard(() => { setPicked(next); setRound((n) => n + 1); setEdited(false); setAsk(null); setError("") }, false)
   }
   const { linked } = view
   const use = linked && linkedUse(linked)
@@ -181,8 +187,8 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
         <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={() => discard(onClose)}><X /></Button>
       </header>
       {view.status !== "ready" ? <Middle>{view.status === "loading"
-        ? <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />템플릿을 불러오는 중…</p>
-        : <><p role="alert">{view.message || "템플릿을 불러오지 못했습니다."}</p><Button variant="outline" onClick={source.reload}><RefreshCw />다시 불러오기</Button></>}</Middle>
+        ? <Loading>템플릿을 불러오는 중…</Loading>
+        : <LoadFailed reload={source.reload}>{view.message || "템플릿을 불러오지 못했습니다."}</LoadFailed>}</Middle>
       : <div className="flex min-h-0 flex-1">
         <nav aria-label="템플릿 고르기" className="face-panel flex w-60 shrink-0 flex-col bg-background">
           <div className="p-3 pb-2"><Input type="search" className="w-full" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
@@ -198,18 +204,18 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
             <p className="font-medium">{NONE}</p>
             <p className="break-keep text-muted-foreground">{use ? `연결된 쇼핑몰 상품 ${use.total}개 모두 머리말·꼬리말을 쓰지 않습니다.` : "이 상품은 머리말·꼬리말을 쓰지 않습니다."}<br />{rows.length ? "왼쪽에서 템플릿을 고르세요." : "‘새 템플릿’을 눌러 만드세요."}</p>
           </> : <p className="break-keep text-muted-foreground">{use ? `쇼핑몰 상품 ${use.total}개 중 ${use.applied}개가 템플릿을 씁니다. 왼쪽에서 고르면 모두 같은 템플릿으로 바꿀 수 있습니다.` : "적용하면 이 상품에서 머리말·꼬리말을 뺍니다. 템플릿은 지우지 않습니다."}</p>}</Middle>
-          : picked !== "new" && !template ? <Middle><p role="alert">삭제된 템플릿입니다. 왼쪽에서 다시 골라 주세요.</p></Middle>
+          : picked !== "new" && !template ? <Middle><LoadFailed>삭제된 템플릿입니다. 왼쪽에서 다시 고르세요.</LoadFailed></Middle>
           : <Opened key={round} source={source} no={template?.no ?? null}>{(start) => <Editor start={start} mount={mount} send={send} library={library} context={place} disabled={saving} read={read}
               onEdited={() => { setEdited(true); setAsk(null) }} onUploading={setUploading} onError={setError} onOpen={() => setOpened(round)} onLibrary={(insert) => onLibrary(place, insert)} />}</Opened>}
       </div>}
-      {view.status === "ready" && <footer className="flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-2 border-t border-table-line px-5 py-3">
+      {view.status === "ready" && <DialogFooter panels notice={ask ? <Alert variant="warning" role="alert"><AlertTitle>{ask.title}</AlertTitle><AlertDescription>{ask.text}</AlertDescription></Alert>
+        : error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
         {ask ? <>
-          <Alert variant="warning" role="alert"><TriangleAlert aria-hidden /><AlertTitle>{ask.title}</AlertTitle><AlertDescription>{ask.text}</AlertDescription></Alert>
           <Button variant="outline" onClick={() => setAsk(null)}>돌아가기</Button>
           <Button {...confirmFocus} onClick={ask.run}>{ask.action}</Button>
         </> : <>
-          <p role={error ? "alert" : "status"} className={cn("min-w-0 flex-1 break-keep", error ? "text-destructive" : "text-muted-foreground")}>
-            {error || (saving ? linked ? "템플릿을 적용하는 중입니다. 창을 닫지 마세요." : "템플릿을 저장하는 중입니다." : uploading ? "이미지를 올리는 중입니다." : edited ? "고친 내용은 저장해야 남습니다." : linked ? "적용하면 상품을 저장하지 않아도 연결된 쇼핑몰 상품이 바로 바뀝니다." : "고른 템플릿은 상품을 저장해야 반영됩니다.")}</p>
+          <p role="status" className="min-w-0 flex-1 break-keep text-muted-foreground">
+            {saving ? linked ? "템플릿을 적용하는 중입니다. 창을 닫지 마세요." : "템플릿을 저장하는 중입니다." : uploading ? "이미지를 올리는 중입니다." : edited ? "고친 내용은 저장해야 남습니다." : linked ? "적용하면 상품을 저장하지 않아도 연결된 쇼핑몰 상품이 바로 바뀝니다." : "고른 템플릿은 상품을 저장해야 반영됩니다."}</p>
           <Button variant="outline" disabled={busy} onClick={() => discard(onClose)}>취소</Button>
           {edited && template && <Button variant="outline" disabled={busy} title="지금 템플릿과 다른 상품은 그대로 두고, 고친 내용으로 새 템플릿을 만듭니다." onClick={() => submit(true)}>새 템플릿으로 저장</Button>}
           {picked === "new" || edited ? <Button disabled={busy} aria-busy={saving || undefined} onClick={() => submit(false)}>{saving && <Loader2 className="motion-safe:animate-spin" />}저장하고 적용</Button>
@@ -217,8 +223,9 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
               {saving && <Loader2 className="motion-safe:animate-spin" />}{picked === null ? "모두 빼기" : changing ? `쇼핑몰 상품 ${changing}개에 적용` : "모두 적용됨"}</Button>
             : (picked !== null || view.chosen !== null) && <Button disabled={busy || picked === view.chosen || (picked !== null && !template)} onClick={() => void finish(picked)}>{picked === null ? "이 상품에서 빼기" : "이 상품에 적용"}</Button>}
         </>}
-      </footer>}
+      </DialogFooter>}
     </div>
+    {leaving && <LeaveDialog closing={leaving.closing} onStay={() => setLeaving(null)} onLeave={() => { setLeaving(null); leaving.run() }} />}
     {preview && <DetailPreview template={preview} body={body.html()} onClose={() => setPreview(null)} />}
   </LayerFrame>
 }
@@ -247,8 +254,8 @@ function Opened({ source, no, children }: { source: TemplateSource; no: number |
       (err) => { if (live) setState({ error: err instanceof Error ? err.message : "템플릿을 불러오지 못했습니다." }) })
     return () => { live = false }
   }, [source, no, round])
-  if (!state) return <Middle><p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />불러오는 중입니다.</p></Middle>
-  if ("error" in state) return <Middle><p role="alert">{state.error}</p><Button variant="outline" onClick={() => { setState(null); setRound((n) => n + 1) }}><RefreshCw />다시 불러오기</Button></Middle>
+  if (!state) return <Middle><Loading>템플릿을 불러오는 중…</Loading></Middle>
+  if ("error" in state) return <Middle><LoadFailed reload={() => { setState(null); setRound((n) => n + 1) }}>{state.error}</LoadFailed></Middle>
   return children(state.start)
 }
 

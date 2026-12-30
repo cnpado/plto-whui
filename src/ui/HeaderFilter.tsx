@@ -121,7 +121,7 @@ function FilterPanel({ filter, counts: source, onApply, onClose }: { filter: Hea
       <div className="flex items-center justify-between px-3 py-2 text-label text-muted-foreground" role="status">
         {loaded?.source === source && !counts ? <>
           건수를 불러오지 못했습니다.
-          <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 시도</Button>
+          <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 불러오기</Button>
         </> : "전체 주문 집계 중…"}
       </div>
     )}

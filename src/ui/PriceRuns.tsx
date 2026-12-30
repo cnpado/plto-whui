@@ -2,7 +2,7 @@
  * 가격 일괄 조정 창의 「진행 중」과 「지난 기록」. 왼쪽에서 조정을 고르고 오른쪽에서 상품별 가격과 이력을 보고 원복한다.
  */
 import { useEffect, useRef, useState } from "react"
-import { Loader2, RefreshCw, RotateCcw } from "@/components/icons"
+import { RefreshCw } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils"
 import { GroupTable } from "./GroupTable"
 import { RestoreDate } from "./RestoreDate"
 import { StatusBadge } from "./StatusBadge"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 export interface PriceBook {
   list: () => Promise<PriceRun[]>
@@ -56,10 +58,9 @@ export function PriceRuns({ book, runs, failed, done, onRuns, onBusy }: {
   const lock = (on: boolean) => { setBusy(on); onBusy(on) }
 
   if (failed && !runs) return <div className="face-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-background">
-    <p role="alert" className="text-danger-fg">{failed}</p>
-    <Button variant="outline" size="sm" onClick={() => void onRuns()}><RotateCcw />다시 불러오기</Button>
+    <LoadFailed reload={() => void onRuns()}>{failed}</LoadFailed>
   </div>
-  if (!runs) return <p role="status" className="m-auto flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />기록을 불러오는 중…</p>
+  if (!runs) return <Loading className="m-auto">기록을 불러오는 중…</Loading>
   if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
     <EmptyMessage>{done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
   </div>
@@ -175,7 +176,7 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
     </section>
 
     <div className="-mr-3 min-h-0 flex-1 overflow-y-auto pr-3">
-      {!items ? <p role="status" className="flex h-full items-center justify-center gap-2 p-4 text-muted-foreground">{error ? <Button variant="outline" size="sm" onClick={() => void read()}><RotateCcw />다시 불러오기</Button> : <><Loader2 className="size-4 motion-safe:animate-spin" />상품을 불러오는 중…</>}</p>
+      {!items ? error ? <LoadFailed className="h-full justify-center p-4" reload={() => void read()}>{error}</LoadFailed> : <Loading className="h-full p-4">상품을 불러오는 중…</Loading>
       : <GroupTable label="조정한 상품"
           columns={[{ key: "name", title: `상품 ${won(products ?? 0)}개` }, { key: "before", title: "조정 전", className: "w-20", align: "right" }, { key: "after", title: "조정가", className: "w-20", align: "right" },
             { key: "now", className: "w-28", align: "right", title: <span className="inline-flex items-center gap-1">지금 가격
@@ -216,7 +217,7 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
         <AlertDescription>상품 목록에서 수정대기인 상품을 골라 상품전송하세요. 보낸 뒤 ‘상품전송 완료’를 누르면 확인 목록에서 빠집니다.</AlertDescription></Alert>}
       {live && !stuck && !run.busy && movedCount > 0 && <Alert variant="warning"><AlertTitle>조정한 뒤 가격이 다시 바뀐 상품이 {won(movedCount)}개 있습니다.</AlertTitle>
         <AlertDescription>이 상품은 원복해도 지금 가격을 그대로 둡니다.</AlertDescription></Alert>}
-      {error && <p role="alert" className="text-danger-fg">{error}</p>}
+      {error && items && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     </div>
     {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
       <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{

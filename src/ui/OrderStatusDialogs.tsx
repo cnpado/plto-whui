@@ -3,7 +3,7 @@
  * ERP 창 대신 뜬다(bridge/modal-takeover). 처리 중에는 닫거나 다시 누를 수 없고, 실패하면 적은 내용을 두고 이유를 보인다.
  */
 import { useState, type ReactNode } from "react"
-import { Loader2, X } from "@/components/icons"
+import { Loader2 } from "@/components/icons"
 
 import type { InstructChoice, InstructRequest } from "@/bridge/modal-takeover"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,9 @@ import { Textarea } from "@/components/ui/input"
 import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 /** 실행 함수는 실패하면 보일 글을 담은 notice를 던진다. notice가 null이면 창을 닫는다. */
 function useSubmit(run: () => Promise<void>, close: () => void) {
@@ -26,7 +29,7 @@ function useSubmit(run: () => Promise<void>, close: () => void) {
     } catch (e) {
       const notice = (e as { notice?: string | null }).notice
       if (notice === null) return close()
-      setError(notice ?? "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인해 주세요.")
+      setError(notice ?? "처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인하세요.")
       setBusy(false)
     }
   }
@@ -53,24 +56,18 @@ function StatusDialog({ title, action, busy, error, submit, close, footer, focus
           submit()
         }}
       >
-        <header className="flex items-center justify-between py-3 pr-3 pl-5">
-          <h2 className="text-title font-semibold">{title}</h2>
-          <Button variant="ghost" size="icon" aria-label="닫기" disabled={busy} onClick={close}>
-            <X />
-          </Button>
-        </header>
+        <DialogTitle title={title} onClose={close} disabled={busy} />
         <div className="flex flex-col gap-4 px-5 pb-5">
           {children}
-          {error && <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-danger-fg">{error}</p>}
         </div>
-        <footer className="flex flex-wrap items-center justify-end gap-2 px-5 pb-5">
+        <DialogFooter notice={error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
           {footer && <div className="mr-auto">{footer}</div>}
           <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
           <Button type="submit" disabled={busy} {...(focusAction ? confirmFocus : {})}>
             {busy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
             {action}
           </Button>
-        </footer>
+        </DialogFooter>
       </form>
     </DialogFrame>
   )
@@ -125,7 +122,7 @@ export function InstructDialog({ request, run, close }: {
         <p className="text-body">
           {request.all ? "출고할 수 있는 전체 주문" : "선택한 주문"} <b className="font-semibold tabular-nums">{count(request.count)}건</b>을 출고대기로 바꿉니다.
         </p>
-        {request.all && <p className="text-warning-fg">일부만 처리하려면 취소한 뒤 주문을 선택하세요.</p>}
+        {request.all && <p className="text-muted-foreground">일부만 처리하려면 취소한 뒤 주문을 선택하세요.</p>}
       </div>
       {request.canBundle && (
         <div className="flex flex-col gap-2">
@@ -134,7 +131,7 @@ export function InstructDialog({ request, run, close }: {
             <RadioItem checked={!choice.bundle} onSelect={() => pick(false)}>묶지 않습니다</RadioItem>
             <RadioItem checked={choice.bundle} onSelect={() => pick(true)}>한 묶음으로 합칩니다</RadioItem>
           </RadioGroup>
-          {choice.bundle && <p className="text-label text-warning-fg">출고지시하는 주문의 묶음번호가 바뀝니다.</p>}
+          {choice.bundle && <Alert variant="warning"><AlertDescription>출고지시하는 주문의 묶음번호가 바뀝니다.</AlertDescription></Alert>}
         </div>
       )}
       {request.stock && <p className="text-label text-muted-foreground">SKU상품을 매칭하지 않은 주문은 재고가 관리되지 않습니다. 출고 후에도 매칭할 수 있습니다.</p>}

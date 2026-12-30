@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { request, type Session } from "@/bridge/team-memos"
 import { memoIdentity } from "@/bridge/erp-shell"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loading } from "@/components/ui/loading"
 
 const states = {
   off:"사용 중지", connecting:"연결 중", online:"연결됨", retry:"재연결 대기",
@@ -72,10 +74,10 @@ export function PhoneSettings({session,staff}:{session:Session;staff:Staff[]}) {
   }
   return <section className="space-y-4">
     <h3 className="panel-heading">센트릭스 전화 연동</h3>
-    {error && <p role="alert" className="text-danger-fg">{error}</p>}
-    {notice && <p role="status" className="text-muted-foreground">{notice}</p>}
-    {!data ? !error && <p>회선 확인 중…</p> : <>
-      {!data.ready && <p className="rounded-md bg-warning-bg p-3 text-warning-fg">서버 PC에서 LG 전화 모듈 설치와 서버 버전을 확인하세요.</p>}
+    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    {notice && <Alert variant="success"><AlertDescription>{notice}</AlertDescription></Alert>}
+    {!data ? !error && <Loading className="justify-start">회선을 불러오는 중…</Loading> : <>
+      {!data.ready && <Alert variant="warning"><AlertDescription>서버 PC에서 LG 전화 모듈 설치와 서버 버전을 확인하세요.</AlertDescription></Alert>}
       {draft ? <div className="space-y-4">
         <label className="block space-y-1">전화기 {draft.slot} 이름
           <Input value={draft.name} maxLength={32} onChange={e=>setDraft({...draft,name:e.target.value})}/>

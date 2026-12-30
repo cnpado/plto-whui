@@ -16,6 +16,7 @@ import { OrderTable } from "./OrderTable"
 import { Memos } from "./DetailPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 type Props = ComponentProps<typeof OrderTable>
 
@@ -64,7 +65,8 @@ export function ProductSheet(props: Props) {
       return next
     })
   }
-  const [messages, setMessages] = useState<string[]>([])
+  /** 저장한 결과. done은 확인한 상품 수, issues는 저장하지 못했거나 확인할 이유 */
+  const [outcome, setOutcome] = useState<{ done: number; issues: string[] } | null>(null)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
@@ -85,7 +87,7 @@ export function ProductSheet(props: Props) {
 
   useEffect(() => {
     setOpen(false)
-    setMessages([])
+    setOutcome(null)
   }, [scope])
 
   const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
@@ -98,7 +100,7 @@ export function ProductSheet(props: Props) {
       original, value: item?.value ?? original,
       validate: text => validateField(key, text),
       commit: text => {
-        setMessages([])
+        setOutcome(null)
         setDrafts(prev => changeProduct(prev, e, ctx, key, text))
       },
     }
@@ -111,10 +113,10 @@ export function ProductSheet(props: Props) {
     try {
       const { verified, issues } = await grid.saveProductDrafts(drafts)
       setDrafts(prev => new Map([...prev].filter(([, c]) => !verified.has(c.id))))
-      setMessages([verified.size + "개 상품의 저장을 확인했습니다.", ...issues])
+      setOutcome({ done: verified.size, issues })
     } catch (error) {
-      setMessages([error instanceof Error ? error.message : "저장 결과를 확인할 수 없습니다.",
-        "초안을 유지했습니다. 다시 저장하기 전에 현재 상품 정보를 확인하세요."])
+      setOutcome({ done: 0, issues: [error instanceof Error ? error.message : "저장 결과를 확인할 수 없습니다.",
+        "초안을 유지했습니다. 다시 저장하기 전에 현재 상품 정보를 확인하세요."] })
     } finally {
       busy.current = false
       setSaving(false)
@@ -140,17 +142,19 @@ export function ProductSheet(props: Props) {
       </div>
       {panelRow && <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow} close={() => setPanelRow(undefined)}/>}
     </div>
-    {messages.length > 0 && <div role="status" className="flex max-h-32 items-start justify-between face-panel gap-3 overflow-auto rounded-lg bg-background px-3 py-2">
-      <div>{messages.map((text, i) => <p key={i} className={i ? "text-danger-fg" : ""}>{text}</p>)}</div>
-      <Button size="sm" variant="ghost" onClick={() => setMessages([])}>닫기</Button>
+    {outcome && <div className="flex shrink-0 items-start gap-2 pt-2">
+      <div className="flex max-h-32 min-w-0 flex-1 flex-col gap-2 overflow-auto">
+        {outcome.done > 0 && <Alert variant="success"><AlertTitle>상품 {formatCount(outcome.done)}개의 저장을 확인했습니다</AlertTitle></Alert>}
+        {outcome.issues.length > 0 && <Alert variant="destructive"><AlertTitle>저장하지 못했거나 확인할 상품이 있습니다</AlertTitle>
+          <AlertDescription>{outcome.issues.map((text, i) => <p key={i}>{text}</p>)}</AlertDescription></Alert>}
+      </div>
+      <Button size="sm" variant="ghost" onClick={() => setOutcome(null)}>닫기</Button>
     </div>}
-    {byScope.size > 0 && !drafts.size && <p role="status" className="rounded-lg bg-warning-bg px-3 py-2 text-center text-warning-fg">
-      다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인해 주세요.
-    </p>}
+    {byScope.size > 0 && !drafts.size && <Alert variant="warning"><AlertDescription>다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요.</AlertDescription></Alert>}
     {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-warning-bg px-3 py-2 text-warning-fg">
       <span>수정 {formatCount(drafts.size)}칸 · 상품 {formatCount(groups.length)}개</span>
       <Button variant="ghost" size="sm" disabled={saving} onClick={async () => {
-        if (await ask({ title: `수정한 ${formatCount(drafts.size)}칸을 모두 되돌릴까요?`, body: "지금 탭에서 저장하지 않은 상품 수정이 지워집니다.", action: "모두 되돌리기", destructive: true })) { setDrafts(new Map()); setMessages([]) }
+        if (await ask({ title: `수정한 ${formatCount(drafts.size)}칸을 모두 되돌릴까요?`, body: "지금 탭에서 저장하지 않은 상품 수정이 지워집니다.", action: "모두 되돌리기", destructive: true })) { setDrafts(new Map()); setOutcome(null) }
       }}>모두 되돌리기</Button>
       <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장 <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
     </div>}

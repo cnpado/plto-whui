@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
-import { TriangleAlert } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { DispatchTabs, type DispatchTab } from "./DispatchTabs"
 import { classify, readSettings, type Settings, type Template } from "@/lib/dispatch"
@@ -12,6 +11,8 @@ import { PageHeader } from "./shell/PageHeader"
 import type { ErpSearch } from "@/bridge/erp-search"
 import { dispatchTitle } from "./dispatch-mode"
 import { stages, isDispatchOrder } from "@/lib/dispatch-job"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { formatCount } from "@/lib/utils"
 
 // 그룹을 쓰던 설정(:1)은 지우지 않고 남겨 둔다.
 function load(account: string): Settings {
@@ -56,7 +57,7 @@ export function Dispatch({ account, source, search, children }: {
     setError("")
     if (busy) return
     if (!query) {
-      setError("주문 검색 조건을 확인하지 못했습니다. 위에서 다시 검색해 주세요.")
+      setError("주문 검색 조건을 확인하지 못했습니다. 위에서 다시 검색하세요.")
       setLoading(false)
       return
     }
@@ -108,11 +109,13 @@ export function Dispatch({ account, source, search, children }: {
       {children(grid, <div className="shrink-0">
         <DispatchTabs tabs={tabs} value={tab} pending={pending} select={open} add={()=>setEdit({})}
           edit={current && (()=>setEdit({template:current}))} remove={current && (()=>setEdit({template:current,removing:true}))}/>
-        {warning && <p role="alert" className="px-3 py-2 text-warning-fg">{warning}</p>}
-        {!!(overlap || mixed) && <div role="status" className="mt-2 flex flex-wrap items-center gap-3 rounded-md bg-warning-bg px-3 py-2 text-table text-warning-fg">
-          <TriangleAlert className="size-4"/>
-          {!!overlap && <>주문 {overlap}건이 여러 탭에 표시됩니다.<Button variant="outline" size="xs" onClick={() => open("overlap")}>중복 보기</Button></>}
-          {!!mixed && <Button variant="outline" size="xs" onClick={() => open("mixed")}>분류가 다른 묶음 확인 · {mixed}행</Button>}
+        {warning && <Alert variant="warning" className="mt-2"><AlertDescription>{warning}</AlertDescription></Alert>}
+        {!!(overlap || mixed) && <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Alert variant="warning" className="w-auto min-w-60 flex-1 py-2"><AlertDescription>
+            {[overlap && `주문 ${formatCount(overlap)}건이 여러 탭에 표시됩니다.`, mixed && `한 묶음인데 분류가 다른 주문이 ${formatCount(mixed)}건 있습니다.`].filter(Boolean).join(" ")}
+          </AlertDescription></Alert>
+          {!!overlap && <Button variant="outline" size="sm" onClick={() => open("overlap")}>중복 보기</Button>}
+          {!!mixed && <Button variant="outline" size="sm" onClick={() => open("mixed")}>묶음 확인</Button>}
         </div>}
       </div>)}
     </DispatchToolbarActions.Provider>

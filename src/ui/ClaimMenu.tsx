@@ -15,6 +15,9 @@ import { cn } from "@/lib/utils"
 import { RecheckRow } from "./Recheck"
 import { StatusBadge } from "./StatusBadge"
 import { FreshMark, WorkCount, workLabel } from "./WorkCount"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
 
 /** 새 클레임 알림이 떠 있는 시간 */
 export const NOTICE_MS = 8000
@@ -57,11 +60,9 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
     </PopoverTrigger>
     <PopoverContent align="end" sideOffset={0} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-56px))] w-[360px] flex-col p-0 text-table">
       <p className="panel-heading shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims && (count || !rechecks?.length) ? count : ""}</span></p>
-      {failed && <p role="status" className="mx-4 mb-2 shrink-0 rounded-md bg-warning-bg px-3 py-2 break-keep text-warning-fg">
-        {claims ? "최근 상태를 확인하지 못해 이전 목록을 보여 줍니다." : "클레임을 조회하지 못했습니다. 잠시 뒤 다시 확인합니다."}
-      </p>}
+      {failed && claims && <div className="shrink-0 px-4 pb-2"><Alert variant="warning"><AlertTitle>최근 상태를 확인하지 못했습니다</AlertTitle><AlertDescription>이전 목록을 보여 줍니다.</AlertDescription></Alert></div>}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3">
-        {!claims && !failed && <EmptyMessage>클레임을 불러오는 중…</EmptyMessage>}
+        {!claims && (failed ? <LoadFailed className="px-2 py-3">클레임을 불러오지 못했습니다. 잠시 뒤 다시 확인합니다.</LoadFailed> : <Loading className="py-3">클레임을 불러오는 중…</Loading>)}
         {claims && !count && !rechecks?.length && <EmptyMessage>처리할 클레임이 없습니다.</EmptyMessage>}
         {!!rechecks?.length && <section aria-label="주문재확인 처리">
           <p className="flex items-baseline gap-2 px-2 py-1 text-label font-medium">주문재확인 <span className="text-muted-foreground tabular-nums">{rechecks.length}</span>
