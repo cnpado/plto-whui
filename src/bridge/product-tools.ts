@@ -35,7 +35,7 @@ export function rebuildBatch(content: string, doc = document.implementation.crea
   const shown = ({ model, when }: (typeof picked)[number]) => when ? `(${when}) && ${model}` : model
   const none = doc.createElement("span")
   none.setAttribute("ng-if", `!(${picked.map(shown).map((s) => `(${s})`).join(" || ")})`)
-  none.textContent = "수정할 항목을 골라 주세요."
+  none.textContent = "수정할 항목을 고르세요."
   summary.append(none)
   for (const p of picked) {
     const name = doc.createElement("b")

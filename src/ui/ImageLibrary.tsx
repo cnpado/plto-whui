@@ -32,7 +32,7 @@ const PLACE = { detail: "상세설명에 넣기", slot: "상품 이미지에 넣
 const PURPOSE_OPTIONS = [{ value: "", label: "용도 없음" }, ...PURPOSES.map((p) => ({ value: p.id as string, label: p.label }))]
 const target = (image: LibraryImage) => image.product || image.brand || "전체 공용"
 const day = (at: number) => dayText(at)
-const reason = (err: unknown) => err instanceof Error && err.message ? err.message : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."
+const reason = (err: unknown) => err instanceof Error && err.message ? err.message : "저장하지 못했습니다. 잠시 후 다시 시도하세요."
 
 type Where = LibraryFilter | { set: string }
 
@@ -103,7 +103,7 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
       {upload ? <UploadStatus upload={upload} /> : (
         <div className="shrink-0 px-5 pb-3"><Alert>
           <AlertTitle>새 이미지는 올릴 수 없습니다</AlertTitle>
-          <AlertDescription>이미지 저장소가 연결되지 않았습니다. 이미 보관한 이미지는 그대로 쓸 수 있습니다. 연결은 관리자에게 요청해 주세요.</AlertDescription>
+          <AlertDescription>이미지 저장소가 연결되지 않았습니다. 이미 보관한 이미지는 그대로 쓸 수 있습니다. 연결은 관리자에게 요청하세요.</AlertDescription>
         </Alert></div>
       )}
       {view.status === "ready" ? (
@@ -225,7 +225,7 @@ function Card({ image, order, active, manage, fresh, disabled, onPress }: { imag
 }
 
 function Nothing({ where, query, total, onAll }: { where: Where; query: string; total: number; onAll: () => void }) {
-  if (!total) return <EmptyMessage className="py-16">아직 보관한 이미지가 없습니다. 위의 ‘새 이미지 올리기’로 시작해 주세요.</EmptyMessage>
+  if (!total) return <EmptyMessage className="py-16">아직 보관한 이미지가 없습니다. 위의 ‘새 이미지 올리기’로 시작하세요.</EmptyMessage>
   const text = query.trim() ? "맞는 이미지가 없습니다."
     : where === "suggested" ? "이 상품에 맞는 이미지가 아직 없습니다."
     : where === "untagged" ? "모든 이미지에 용도가 있습니다."
@@ -288,7 +288,7 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
     {image.shared && <section className="face-card grid gap-2 rounded-lg bg-background p-3">
-      <h3 className="flex items-center gap-2 font-semibold">공용 이미지<Badge variant="secondary">{image.shared.version}판</Badge></h3>
+      <h3 className="panel-heading flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
       <p className="text-muted-foreground">교체하면 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
       {canReplace ? <FileButton label="새 버전으로 올릴 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />새 이미지로 교체</FileButton>
         : <p className="text-muted-foreground">교체는 관리자만 할 수 있습니다.</p>}
@@ -349,7 +349,7 @@ function Bulk({ images, update, onClear }: { images: LibraryImage[]; update: (id
     try { await update(images.map((i) => i.id), patch); onClear() } catch (err) { setError(reason(err)) } finally { setBusy(false) }
   }
   return <div className="grid gap-4">
-    <div className="flex items-center justify-between"><h3 className="text-body font-semibold">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
+    <div className="flex items-center justify-between"><h3 className="panel-heading">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
     <div className="grid gap-1"><span className="text-label font-medium text-muted-foreground">용도</span>
       <SimpleSelect aria-label="선택한 이미지의 용도" className="w-full" value={purpose} options={[{ value: "", label: "바꾸지 않음" }, ...PURPOSE_OPTIONS.slice(1)]} onChange={setPurpose} />
     </div>

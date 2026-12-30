@@ -84,7 +84,7 @@ export function SystemSettings({session,close}:{session:Session;close:()=>void})
     } finally { locked.current=false; wait(false) }
   }
   async function saveImages(store: ImageStoreInput) {
-    if (locked.current || !matches(session)) throw Error("진행 중인 작업이 끝난 뒤 다시 저장해 주세요.")
+    if (locked.current || !matches(session)) throw Error("진행 중인 작업이 끝난 뒤 다시 저장하세요.")
     locked.current = true
     wait(true)
     tell("")

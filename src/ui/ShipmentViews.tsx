@@ -85,9 +85,9 @@ export function ShipmentNotice({ tone, title, message, children }: {
 }) {
   const Icon = icons[tone]
   return <div className="flex gap-3" role={tone === "warning" ? "alert" : "status"}>
-    <Icon aria-hidden className={cn("mt-1 size-5 shrink-0", iconTone[tone])} />
+    <Icon aria-hidden className={cn("mt-1 size-4 shrink-0", iconTone[tone])} />
     <div className="min-w-0 flex-1">
-      <h3 className="text-title font-semibold">{title}</h3>
+      <h3 className="panel-heading">{title}</h3>
       <p className="mt-1 text-muted-foreground">{message}</p>
       {children && <div className="mt-4 space-y-4 empty:hidden">{children}</div>}
     </div>

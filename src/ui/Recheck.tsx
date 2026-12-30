@@ -33,7 +33,7 @@ export function RecheckNotice({ items, busy, onTake }: {
   return <Notice icon={TriangleAlert} tone="warning" title={first.released ? "담당이 풀린 주문재확인" : `주문재확인 ${rest.length + 1}건`}
     actions={<Button disabled={busy} onClick={() => onTake(first)}>{busy && <Loader2 aria-hidden className="motion-safe:animate-spin" />}처리하기</Button>}>
     <Product item={first} />
-    <span className="mt-2 block text-foreground">쇼핑몰에서 직접 주문 상태를 확인해 주세요.</span>
+    <span className="mt-2 block text-foreground">쇼핑몰에서 직접 주문 상태를 확인하세요.</span>
   </Notice>
 }
 
@@ -73,7 +73,7 @@ export function RecheckRow({ item, onPick }: { item: Recheck; onPick: () => void
 
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return <section aria-label={title} className="flex flex-col gap-2">
-    <h3 className="text-body font-semibold"><span className="mr-2 text-muted-foreground tabular-nums">{number}</span>{title}</h3>
+    <h3 className="panel-heading"><span className="mr-2 text-muted-foreground tabular-nums">{number}</span>{title}</h3>
     {children}
   </section>
 }
@@ -139,7 +139,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
       await apply(status)
       setView("done")
     } catch (e) {
-      setError(e instanceof Error ? e.message : "플토 상태를 확인하지 못했습니다. 다시 시도해 주세요.")
+      setError(e instanceof Error ? e.message : "플토 상태를 확인하지 못했습니다. 다시 시도하세요.")
       setView("check")
     }
   }
@@ -148,7 +148,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
     setFailure("")
     setSaving(true)
     try { await work() } catch (e) {
-      setFailure(e instanceof Error ? e.message : "메모 서버에 저장하지 못했습니다. 다시 시도해 주세요.")
+      setFailure(e instanceof Error ? e.message : "메모 서버에 저장하지 못했습니다. 다시 시도하세요.")
       setSaving(false)
     }
   }
@@ -169,7 +169,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
                 </div>
                 : <div className="flex flex-col items-start gap-3">
                   <Alert><AlertTitle>연결된 판매자센터 계정을 찾지 못했습니다</AlertTitle>
-                    <AlertDescription>상단 판매자센터에서 계정을 골라 확인해 주세요.</AlertDescription></Alert>
+                    <AlertDescription>상단 판매자센터에서 계정을 골라 확인하세요.</AlertDescription></Alert>
                   {!seen && <Button onClick={() => setSeen(true)}>쇼핑몰에서 확인했습니다</Button>}
                 </div>}
             </Step>
@@ -198,7 +198,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
             <AlertDescription>동기화 뒤 다시 주문재확인이 되면 이전 기록과 함께 알립니다.</AlertDescription></Alert>}
 
           {view === "later" && <div className="flex flex-col gap-2">
-            <p id="recheck-later" className="text-body font-semibold">지금 처리할 수 없는 이유</p>
+            <p id="recheck-later" className="panel-heading">지금 처리할 수 없는 이유</p>
             <RadioGroup aria-labelledby="recheck-later" className="-mx-2">
               {LATER_REASONS.map(r => <RadioItem key={r} checked={reason === r} onSelect={() => setReason(r)}>{r}</RadioItem>)}
             </RadioGroup>
@@ -206,7 +206,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
           </div>}
 
           {view === "hand" && <div className="flex flex-col gap-2">
-            <p className="text-body font-semibold">담당을 넘길 직원</p>
+            <p className="panel-heading">담당을 넘길 직원</p>
             <SimpleSelect aria-label="담당을 넘길 직원" className="w-60" value={name} onChange={setName}
               options={[{ label: "직원 선택", value: "" }, ...staff.map(s => ({ label: s, value: s }))]} />
             <p className="text-label text-muted-foreground">받는 직원에게 알리고, 넘긴 기록을 남깁니다.</p>
@@ -216,7 +216,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
         {/* 누르기 전에 읽어야 하는 안내는 본문과 함께 밀려나지 않게 버튼 바로 위에 둔다. */}
         {!busy && <DialogFooter panels notice={<>
           {view === "check" && repeat && <Alert variant="warning"><AlertTitle>지난번에 바꾼 상태와 같습니다</AlertTitle>
-            <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기고 플토에 문의해 주세요.</AlertDescription></Alert>}
+            <AlertDescription>다시 바꿔도 동기화 뒤 되돌아올 수 있습니다. 반복 건으로 남기고 플토에 문의하세요.</AlertDescription></Alert>}
           {view === "confirm" && effect && <Alert variant="warning"><AlertTitle>{effect}</AlertTitle></Alert>}
           {failure && <Alert variant="destructive"><AlertTitle>저장하지 못했습니다</AlertTitle><AlertDescription>{failure}</AlertDescription></Alert>}
           {view === "check" && error && <Alert variant="destructive"><AlertTitle>상태가 바뀐 것을 확인하지 못했습니다</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}

@@ -79,9 +79,9 @@ function ConnectionStatus() {
     async function check(slow:boolean) {
       const permission = await localNetworkPermission()
       if (!live) return
-      if (permission === "denied") setMessage("플토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
-      else if (permission === "prompt" && !slow) setMessage("브라우저에 로컬 네트워크 접근 요청이 뜨면 허용해 주세요.")
-      else if (slow) setMessage("사내 메모 서버 응답을 기다리고 있습니다. 사내망 연결과 서버 실행 상태를 확인해 주세요.")
+      if (permission === "denied") setMessage("플토 사이트 설정에서 로컬 네트워크 접근을 허용하세요.")
+      else if (permission === "prompt" && !slow) setMessage("브라우저에 로컬 네트워크 접근 요청이 뜨면 허용하세요.")
+      else if (slow) setMessage("사내 메모 서버 응답을 기다리고 있습니다. 사내망 연결과 서버 실행 상태를 확인하세요.")
     }
     void check(false)
     const timer = window.setTimeout(()=>void check(true),5000)
@@ -410,7 +410,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
     wait(true)
     error("")
     try { await action(); return true }
-    catch (err) { error(err instanceof Error ? err.message : "연결을 확인해 주세요."); return false }
+    catch (err) { error(err instanceof Error ? err.message : "연결을 확인하세요."); return false }
     finally {
       lock.current = false
       wait(false)
@@ -437,7 +437,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       const isPrivate = op === "create" ? personal : !!note?.privateOwner
       const settings = {...form, compare:!isPrivate && !!form.phone.trim(), auto:!isPrivate && form.auto}
       if ((op === "create" || op === "settings") && settings.auto && !settings.compare)
-        throw Error("자동 접수를 사용하려면 연락처를 입력해 주세요.")
+        throw Error("자동 접수를 사용하려면 연락처를 입력하세요.")
       const data = op === "create" ? {...settings, important:kind==="progress", notice:!isPrivate && kind==="notice"} : op === "notice" ? {notice:!note?.notice} : op === "settings" ? settings : op === "important" ? {important:!note?.important} : {}
       const payload = { ...data, text, id, version: note?.version, through: note?.messages.at(-1)?.seq }
       const saved = op === "create" || op === "reply"
@@ -759,7 +759,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
         </> : note && <>
           <p className="text-muted-foreground">{title(note)} · <PhoneLink value={note.phone}/></p>
           {!chosen && <Input placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={query} onChange={e => search(e.target.value)}/>}
-          {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결해 주세요.</p>}
+          {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결하세요.</p>}
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)
             .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} picked={chosen === o} className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", chosen !== o && "bg-panel")} onClick={() => choose(chosen ? undefined : o)}>

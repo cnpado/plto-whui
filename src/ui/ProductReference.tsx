@@ -25,7 +25,7 @@ function Thumb({ src }: { src: string }) {
 }
 
 function Heading({ id, children }: { id: string; children: string }) {
-  return <h3 id={id} className="min-w-0 flex-1 text-table font-semibold">{children}</h3>
+  return <h3 id={id} className="min-w-0 flex-1 panel-heading">{children}</h3>
 }
 
 function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (item: ReferenceItem) => void; onBack?: () => void }) {
@@ -119,10 +119,10 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
     try {
       const filled = await source.fill(reference, ids)
       if (filled) done(ids, text, filled.undo)
-      else done([], "값을 넣지 못했습니다. 입력칸에서 직접 골라 주세요.")
-    } catch { done([], "값을 넣지 못했습니다. 입력칸에서 직접 골라 주세요.") } finally { setWorking(false) }
+      else done([], "값을 넣지 못했습니다. 입력칸에서 직접 고르세요.")
+    } catch { done([], "값을 넣지 못했습니다. 입력칸에서 직접 고르세요.") } finally { setWorking(false) }
   }
-  const rename = (name: string) => done([NAME], "상품명을 넣었습니다. 다른 부분만 고쳐 주세요.", source.rename(name).undo)
+  const rename = (name: string) => done([NAME], "상품명을 넣었습니다. 다른 부분만 고치세요.", source.rename(name).undo)
   const undoable = result?.undo && !blocked && Object.entries(result.after).every(([key, value]) => source.view()[key] === value)
 
   const row = (field: ReferenceField) => {

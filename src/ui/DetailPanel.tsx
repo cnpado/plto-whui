@@ -42,6 +42,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { FieldError } from "@/components/ui/field-error"
+import { Badge } from "@/components/ui/badge"
 
 // 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
 const BADGES = ["ord_status", "map_yn", "ship_unable_reason"]
@@ -108,7 +109,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
           value={
             e.set_no ? (
               <>
-                <span className="mr-1 inline-flex h-5 items-center rounded bg-success-fill px-1 text-caption text-success-fg">세트</span>
+                <Badge tone="success" className="mr-1">세트</Badge>
                 {sku}
               </>
             ) : (
@@ -311,7 +312,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
       setAction(undefined)
       for (const refresh of memoUpdates) refresh(targetKey)
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : "메모 변경에 실패했습니다. 새로고침 후 확인해 주세요.")
+      setFailure(err instanceof Error ? err.message : "메모 변경에 실패했습니다. 새로고침 후 확인하세요.")
     } finally {
       writing.current = false
       setPending(false)
@@ -360,7 +361,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         const snap = grid.snapshot()
         const action = grid.templateButton(row, "widget", "메모")
         if (snap.loading || !snap.rows.includes(row) || row.entity[code] !== uniq || !action || action.disabled)
-          throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택해 주세요.")
+          throw Error("상품 목록이 변경되었습니다. 상품을 다시 선택하세요.")
       }
       await grid.addMemo(uniq, draft, code)
       for (const refresh of memoUpdates) refresh(targetKey)
@@ -374,7 +375,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           if (!added) throw Error()
           await setImportant(latestFlags.current, added, code, uniq, true)
           update({ text: "" })
-        } catch { update({ text: "", error: "메모는 등록했지만 고정하지 못했습니다. 메모에서 핀을 눌러 주세요." }) }
+        } catch { update({ text: "", error: "메모는 등록했지만 고정하지 못했습니다. 메모에서 핀을 누르세요." }) }
       }
     } catch (e) {
       update({ text: draft, important, error: e instanceof Error ? e.message : String(e) })

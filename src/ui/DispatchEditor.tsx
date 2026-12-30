@@ -116,7 +116,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
         <section aria-label="조건" className="flex flex-col gap-2">
           {/* 안내를 줄마다 넣으면 값을 고를 때 아래 칸이 밀리므로 제목 옆에 늘 둔다. */}
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h3 className="text-body font-semibold">조건</h3>
+            <h3 className="panel-heading">조건</h3>
             <span className="text-label text-muted-foreground">모든 조건에 맞는 주문을 모읍니다. 한 조건에 값이 여러 개면 하나만 맞아도 포함하거나 제외합니다.</span>
           </div>
           {entries.map((e,i) => {
@@ -146,7 +146,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
 
         <section aria-label="이 탭에 들어갈 주문" className="flex flex-col gap-2">
           <div role="status" className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-body font-semibold">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
+            <h3 className="panel-heading">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
             {!pending && !incomplete && <span className="text-label text-muted-foreground tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
             {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
           </div>

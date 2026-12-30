@@ -93,12 +93,12 @@ function nextStep({ selected, ready, shops, saveCount, products, busy, opening }
   // 불러오는 동안에는 이전 템플릿의 값이 남아 있으므로 준비됐다고 알리지 않는다.
   if (busy === "template" || opening !== null) return "쇼핑몰 카테고리를 불러오는 중…"
   if (busy === "search") return "카테고리를 찾는 중입니다."
-  if (selected === null) return "카테고리 템플릿을 선택해 주세요."
+  if (selected === null) return "카테고리 템플릿을 선택하세요."
   const empty = shops.filter((s) => s.status === "none").length
   const check = shops.filter((s) => s.status === "check").length
   if (!ready || empty || check) {
     const left = [empty && `카테고리가 없는 쇼핑몰 ${empty}곳`, check && `확인이 필요한 쇼핑몰 ${check}곳`].filter(Boolean).join(", ")
-    return left ? `${left}이 남았습니다.` : "쇼핑몰별 카테고리를 확인해 주세요."
+    return left ? `${left}이 남았습니다.` : "쇼핑몰별 카테고리를 확인하세요."
   }
   if (selected === "new") return "템플릿을 저장하면 상품에 설정할 수 있습니다."
   if (saveCount) return `저장 예정인 쇼핑몰이 ${saveCount}곳 있습니다. ‘설정’을 누르면 템플릿에도 저장할지 묻습니다.`
@@ -226,7 +226,7 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
               {expand}
               <div className="mr-auto min-w-0">
                 {group && <p className="truncate text-label text-muted-foreground">{group}</p>}
-                <h3 className="text-body font-semibold break-words">{title}</h3>
+                <h3 className="panel-heading break-words">{title}</h3>
               </div>
               <Button variant={selected === "new" ? "default" : "outline"} disabled={!view.saveCount || working} onClick={source.save}>
                 {busy === "save" && <Loader2 aria-hidden className="motion-safe:animate-spin" />}
@@ -298,11 +298,11 @@ export function ShopList({ view, source, working, onPin }: { view: CategoryDialo
   )
 }
 
-const STATUS: Record<ShopStatus, { label: string; tone: string } | null> = {
+const STATUS: Record<ShopStatus, { label: string; tone: "success" | "danger" } | null> = {
   none: null,
   saved: null,
-  pending: { label: "저장 예정", tone: "bg-success-bg text-success-fg" },
-  check: { label: "확인 필요", tone: "bg-danger-bg text-danger-fg" },
+  pending: { label: "저장 예정", tone: "success" },
+  check: { label: "확인 필요", tone: "danger" },
 }
 
 /** 카테고리 칸에 값이 없을 때의 안내 */
@@ -342,7 +342,7 @@ function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose, 
       ) : (
         <span className={cn("min-w-0 break-words", !shop.category && "text-muted-foreground")}>{shop.category || emptyText(shop, searched)}</span>
       )}
-      {status ? <Badge className={status.tone}>{status.label}</Badge> : <span />}
+      {status ? <Badge tone={status.tone}>{status.label}</Badge> : <span />}
     </div>
   )
 }

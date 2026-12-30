@@ -94,7 +94,7 @@ export function editBlockReason(entity: Entity): string | null {
   const s = String(entity.ord_status ?? "")
   if (!EDITABLE_STATUS.includes(s)) return `${s || "이"} 상태는 수정할 수 없습니다. (수정 가능: ${EDITABLE_STATUS.join(", ")})`
   if (!entity.uniq || PAYLOAD_KEYS.some(k => k !== "editCol" && !(k in entity)))
-    return "저장에 필요한 주문 정보가 부족합니다. 주문 상세에서 확인해 주세요."
+    return "저장에 필요한 주문 정보가 부족합니다. 주문 상세에서 확인하세요."
   return null
 }
 
@@ -247,7 +247,7 @@ export class EditStore {
       const e = current.get(d.uniq)
       if (e && (d.solution !== undefined && raw(e, "sol_no") !== d.solution ||
           d.bundle_no !== raw(e, "bundle_no") || d.title !== (raw(e, "shop_ord_no") || d.uniq))) {
-        out.push({ uniq: d.uniq, title: d.title, key: null, message: "편집 후 업체, 주문번호 또는 묶음이 변경되었습니다. 주문을 다시 확인해 주세요." })
+        out.push({ uniq: d.uniq, title: d.title, key: null, message: "편집 후 업체, 주문번호 또는 묶음이 변경되었습니다. 주문을 다시 확인하세요." })
         return
       }
       const block = e ? editBlockReason(e) : null
@@ -262,7 +262,7 @@ export class EditStore {
               uniq: d.uniq,
               title: d.title,
               key: k,
-              message: `고친 뒤 플토에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고쳐 주세요.`,
+              message: `고친 뒤 플토에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고치세요.`,
             })
         }
       }
@@ -282,7 +282,7 @@ export class EditStore {
     const heldBundles = new Set<string>()
     const onPage = drafts.filter((d) => {
       if (current.has(d.uniq)) return true
-      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장해 주세요." })
+      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장하세요." })
       if (d.bundle_no && hasBundleChange(d)) heldBundles.add(d.bundle_no)
       return false
     })

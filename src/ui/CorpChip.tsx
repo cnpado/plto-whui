@@ -2,6 +2,7 @@
  * 쇼핑몰을 적는 곳에서는 맨 앞에 둔다. 이름 뒤에 두면 이름 길이만큼 밀려 줄마다 자리가 달라진다. */
 import { cn } from "@/lib/utils"
 import { corpTone, knownCorps } from "@/lib/corp"
+import { Badge } from "@/components/ui/badge"
 
 // Tailwind가 찾을 수 있게 클래스 이름을 통째로 적는다.
 const TONE = [
@@ -14,15 +15,15 @@ const TONE = [
 
 export function CorpChip({ corp, className }: { corp: string; className?: string }) {
   return (
-    <span
+    <Badge
       title={`법인 ${corp}`}
       className={cn(
-        "inline-flex h-5 max-w-40 min-w-8 shrink-0 items-center justify-center truncate rounded px-2 align-[1px] text-caption font-medium",
+        "max-w-40 min-w-8 align-[1px]",
         TONE[corpTone(corp, knownCorps())],
         className,
       )}
     >
-      {corp}
-    </span>
+      <span className="truncate">{corp}</span>
+    </Badge>
   )
 }

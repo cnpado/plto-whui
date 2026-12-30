@@ -23,7 +23,7 @@ export function createTemplates(scenario,images) {
   return {
     ...(linked&&{async apply(no){
       await wait(scenario==="t-master-applying"?1e9:500)
-      if(scenario==="t-master-failed") throw Error("플토가 적용하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+      if(scenario==="t-master-failed") throw Error("플토가 적용하지 못했습니다. 잠시 후 다시 시도하세요.")
       set({linked:view.linked.map(p=>({...p,template:no})),chosen:no,saved:no})
     }}),
     subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},view:()=>view,
@@ -36,8 +36,8 @@ export function createTemplates(scenario,images) {
     choose:chosen=>set({chosen}),
     async save(no,draft){
       await wait(scenario==="t-saving"?1e9:500)
-      if(scenario==="t-conflict") throw Error("편집하는 동안 다른 곳에서 이 템플릿을 고쳤습니다. 새 템플릿으로 저장하거나, 취소하고 다시 열어 주세요.")
-      if(scenario==="t-failed") throw Error("플토가 템플릿을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+      if(scenario==="t-conflict") throw Error("편집하는 동안 다른 곳에서 이 템플릿을 고쳤습니다. 새 템플릿으로 저장하거나, 취소하고 다시 여세요.")
+      if(scenario==="t-failed") throw Error("플토가 템플릿을 저장하지 못했습니다. 잠시 후 다시 시도하세요.")
       const saved=no??Math.max(...view.list.map(t=>t.no))+1
       set({list:no===null?[...view.list,{...draft,no:saved,applied:0}]:view.list.map(t=>t.no===no?{...t,...draft}:t)})
       return saved

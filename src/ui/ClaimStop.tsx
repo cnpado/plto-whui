@@ -9,8 +9,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Notice } from "@/components/ui/notice"
 import type { Claim, StopMark } from "@/lib/claims"
-import { cn } from "@/lib/utils"
-import { toneBadge } from "./tone"
 
 const NONE: Claim[] = []
 let stops = NONE
@@ -30,14 +28,14 @@ function subscribe(l: () => void) {
 export const useClaimStops = () => useSyncExternalStore(subscribe, () => stops)
 
 const TEXT = {
-  self: ["취소요청", "취소요청이 들어온 주문입니다", "출고하지 말고 클레임주문 관리에서 먼저 처리해 주세요."],
-  mate: ["묶음 취소", "같은 묶음에 취소요청이 있습니다", "함께 포장하기 전에 취소할 상품을 빼 주세요."],
+  self: ["취소요청", "취소요청이 들어온 주문입니다", "출고하지 말고 클레임주문 관리에서 먼저 처리하세요."],
+  mate: ["묶음 취소", "같은 묶음에 취소요청이 있습니다", "함께 포장하기 전에 취소할 상품을 빼세요."],
 } as const
 
 /** 주문상태 칸. 조회한 뒤 들어온 취소요청이므로 표에 남은 이전 상태 대신 보이고, 이전 상태는 올려서 본다. */
 export function StopBadge({ mark, status }: { mark: StopMark; status: string }) {
   const [label, title] = TEXT[mark]
-  return <Badge className={cn("align-middle", toneBadge.danger)} title={`${title}\n조회할 때 상태: ${status}`}>{label}</Badge>
+  return <Badge tone="danger" className="align-middle" title={`${title}\n조회할 때 상태: ${status}`}>{label}</Badge>
 }
 
 export function StopAlert({ mark }: { mark: StopMark }) {
@@ -53,6 +51,6 @@ export function StopNotice({ claims, onOpen, onConfirm }: { claims: Claim[]; onO
     title={`출고 전 취소요청 ${claims.length}건`}
     actions={<><Button onClick={onOpen}>목록 보기</Button><Button variant="outline" onClick={onConfirm}>확인했습니다</Button></>}>
     <span className="line-clamp-2 text-foreground">{first.product}{claims.length > 1 && ` 외 ${claims.length - 1}건`}</span>
-    출고하지 말고 먼저 확인해 주세요.
+    출고하지 말고 먼저 확인하세요.
   </Notice>
 }

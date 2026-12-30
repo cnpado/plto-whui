@@ -182,7 +182,7 @@ export async function loadLog(account: string, start: number) {
   if (identity?.account !== account) throw Error("계정이 변경되었습니다.")
   const services = injector()
   const api = services?.get("settings")?.pa20ApiUrl
-  if (!api) throw Error("메모관리 서비스를 확인해 주세요.")
+  if (!api) throw Error("메모관리 서비스를 확인하세요.")
   const edate = new Date(Date.now()+9*3600000).toISOString().slice(0,10)
   const query = { start, length:100, orderby:"wdate desc", search_key:"all", search_word:"", search_type:"partial",
     date_type:"wdate", sdate:"2001-01-01", edate, memo_type:"total", multi_search_word:"", multi_type:"c_sale_cd" }

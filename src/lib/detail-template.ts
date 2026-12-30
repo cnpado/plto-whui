@@ -77,10 +77,10 @@ const bytes = (text: string) => [...text].reduce((sum, c) => sum + (c.charCodeAt
 
 /** 플토가 저장을 받아 주는지 미리 확인한다. */
 export function templateProblem(draft: TemplateDraft) {
-  if (!draft.name.trim()) return "템플릿 이름을 입력해 주세요."
+  if (!draft.name.trim()) return "템플릿 이름을 입력하세요."
   if (bytes(draft.name.trim()) > NAME_BYTES) return "템플릿 이름은 한글 30자까지 쓸 수 있습니다."
-  if (!draft.type) return "유형을 골라 주세요."
-  if (!templateParts(draft)) return "머리말이나 꼬리말을 입력해 주세요."
+  if (!draft.type) return "유형을 고르세요."
+  if (!templateParts(draft)) return "머리말이나 꼬리말을 입력하세요."
   return ""
 }
 

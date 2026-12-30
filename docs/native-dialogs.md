@@ -23,6 +23,7 @@
 | 출고지시 | OrderShipmentOrderUnstoringCtrl | 묶음 처리 여부 | `shipmentModel.deliveryInstruction` | 적용 |
 | 마스터상품 저장 | EditMasterProdCtrl | 저장 범위, 함께 저장할 항목과 쇼핑몰 | 창은 고른 값만 돌려주고 저장은 상품 수정 창이 `onlineProductModel.edit`로 한다 | 적용 |
 | 템플릿 설정 | SetTemplateCtrl | 쇼핑몰(계정)별 템플릿 | `templateModel.set`(바뀌는 상품만). 저장 뒤 다시 조회해 확인한다 | 적용 |
+| 상품 분류 추가·이름·순서·삭제 | OnlineCategoryCtrl(관리) | 이름, 순서 | `onlineProductModel.olCateAdd`, `olCateNameEdit`, `olCateSort`, `olCateDelete`. 보내기 전과 뒤에 `olCateList`로 다시 읽는다. 상품을 분류에 넣는 창(설정)은 플토 창을 그대로 쓴다 | 적용 |
 | 주문복사 | OrderShipmentOrderCopy | 판매처 코드 유지, 묶음 여부 | `shipmentModel.copy` | 남음 |
 | 주문삭제 | OrderShipmentOrderDelete | 재고 복구 여부 | `shipmentModel.delete` | 남음 |
 | 주문 선택분할 | DivideBundleCtrl | 나눌 주문 | `shipmentModel.divideBundle` | 남음 |

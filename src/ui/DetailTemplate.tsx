@@ -138,7 +138,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     setError("")
     setSaving(true)
     try { await source.apply(no); onClose() } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "템플릿을 적용하지 못했습니다. 다시 시도해 주세요.")
+      setError(err instanceof Error && err.message ? err.message : "템플릿을 적용하지 못했습니다. 다시 시도하세요.")
       setSaving(false)
     }
   }
@@ -156,7 +156,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     setSaving(true)
     let saved: number
     try { saved = await source.save(no, draft, base) } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 다시 시도해 주세요.")
+      setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 다시 시도하세요.")
       setSaving(false)
       return
     }
@@ -323,7 +323,7 @@ function Editor({ start: base, mount, send, library, context, disabled, read, on
         </Select>
       </div>
       <div className="flex min-h-0 flex-1 gap-3">{SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-w-0 flex-1 flex-col">
-        <h3 className="flex shrink-0 items-center gap-2 pb-1 font-medium">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
+        <h3 className="panel-heading flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
         <div ref={(node) => { hosts.current[slot] = node }} onFocusCapture={() => setActive(slot)} onPointerDownCapture={() => setActive(slot)}
           className={cn("relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
       </section>)}</div>

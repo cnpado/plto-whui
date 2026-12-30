@@ -68,7 +68,7 @@ export function PhoneDesk({session,feed,history,setHistory,hideMemo,refresh}:Pro
   const visible=offline?[]:calls.filter(c=>!c.taken && c.kind!=="end" && hidden[c.slot]!==c.id)
   async function enter(c:Incoming) {
     if(pending.current) return
-    if(active && active.id!==c.id && dirty.current) {warn("작성 중인 상담을 먼저 저장하거나 닫아 주세요.");return}
+    if(active && active.id!==c.id && dirty.current) {warn("작성 중인 상담을 먼저 저장하거나 닫으세요.");return}
     pending.current=true;claim(true);warn("")
     try {
       checkAccount(session)

@@ -73,7 +73,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
       await source.save(picks)
       saved(sum.changed)
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+      setError(err instanceof Error && err.message ? err.message : "템플릿을 저장하지 못했습니다. 잠시 후 다시 시도하세요.")
       setSaving(false)
     }
   }
@@ -85,7 +85,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
       </DialogTitle>
       {shops === "loading" && <Loading className="h-40">쇼핑몰별 템플릿을 불러오는 중…</Loading>}
       {shops === "failed" && <LoadFailed className="h-40 justify-center" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰별 템플릿을 불러오지 못했습니다.</LoadFailed>}
-      {Array.isArray(shops) && !list.length && <EmptyMessage className="py-12">쇼핑몰 상품을 선택한 뒤 다시 열어 주세요.</EmptyMessage>}
+      {Array.isArray(shops) && !list.length && <EmptyMessage className="py-12">쇼핑몰 상품을 선택한 뒤 다시 여세요.</EmptyMessage>}
       {list.length > 0 && <>
         <div className="flex shrink-0 items-center gap-2 px-5 pb-3">
           <References source={source} shops={list} disabled={saving} onPick={bring} />
@@ -113,7 +113,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
             {sum.selling > 0 && `판매중인 상품 ${formatCount(sum.selling)}개는 수정대기로 바뀝니다.`}
           </AlertDescription></Alert>}>
           <p className="mr-auto min-w-0 text-label text-muted-foreground">{!list.length ? "" : saving ? "저장하고 결과를 확인하는 중…"
-            : !picked ? "바꿀 템플릿을 골라 주세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
+            : !picked ? "바꿀 템플릿을 고르세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
             : "플토에만 저장합니다. 쇼핑몰에는 상품전송을 해야 반영됩니다."}</p>
           <Button variant="outline" disabled={saving} onClick={leave}>취소</Button>
           <Button disabled={!sum.changed || saving} aria-busy={saving || undefined} onClick={save}>
@@ -142,7 +142,7 @@ function TemplateName({ name }: { name: string }) {
   if (!read) return name
   const label = `${read.brand}>${read.items.join("/")}`
   return <>
-    <Badge title={label} className="mr-2 max-w-full bg-neutral-fill align-[1px] text-neutral-fg"><span className="truncate">{label}</span></Badge>
+    <Badge title={label} className="mr-2 max-w-full align-[1px]"><span className="truncate">{label}</span></Badge>
     {read.rest}
   </>
 }

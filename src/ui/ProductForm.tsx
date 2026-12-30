@@ -24,7 +24,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
     <div className="min-w-0">
       <h1 className="truncate text-title font-semibold" title={view.name}>{view.name || "이름 없는 상품"}</h1>
       <p className="flex min-w-0 items-center gap-2 text-table text-muted-foreground">
-        <Badge variant="secondary">{view.kind}</Badge>
+        <Badge>{view.kind}</Badge>
         {view.status && <span className="flex shrink-0 items-center gap-1 text-foreground">
           <span aria-hidden className={cn("size-2 rounded-full", toneDot[view.tone ?? "muted"])} />{view.status}
         </span>}
@@ -90,7 +90,7 @@ export function SkuGapAlert({ gaps }: { gaps: readonly SkuGap[] }) {
         </li>)}
       </ul>
       {rest > 0 && <p>외 {rest}개 옵션도 다릅니다.</p>}
-      <p>주문이 들어오면 지금 연결된 상품이 출고됩니다. 일부러 다르게 둔 것이 아니면 SKU코드 옆 돋보기로 다시 연결해 주세요.</p>
+      <p>주문이 들어오면 지금 연결된 상품이 출고됩니다. 일부러 다르게 둔 것이 아니면 SKU코드 옆 돋보기로 다시 연결하세요.</p>
     </AlertDescription>
   </Alert>
 }

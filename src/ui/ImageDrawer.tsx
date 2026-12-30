@@ -47,7 +47,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
 
   const run = (text: string, act: () => void) => {
     try { act(); setMessage({ text }) } catch (err) {
-      setMessage({ text: err instanceof Error && err.message ? err.message : `${name}을 바꾸지 못했습니다. 다시 시도해 주세요.`, failed: true })
+      setMessage({ text: err instanceof Error && err.message ? err.message : `${name}을 바꾸지 못했습니다. 다시 시도하세요.`, failed: true })
     }
   }
   const insert = (picked: LibraryImage[], name: string) => {

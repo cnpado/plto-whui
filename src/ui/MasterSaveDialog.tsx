@@ -68,7 +68,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
   const restCount = rest.reduce((n, g) => n + g.items.length, 0)
   const list = Array.isArray(shops) ? shops : []
   const chosen = list.filter((s) => picked.has(s.id))
-  const missing = !together ? "" : !items.size ? "함께 저장할 항목을 골라 주세요." : Array.isArray(shops) && !chosen.length ? "저장할 쇼핑몰을 골라 주세요." : ""
+  const missing = !together ? "" : !items.size ? "함께 저장할 항목을 고르세요." : Array.isArray(shops) && !chosen.length ? "저장할 쇼핑몰을 고르세요." : ""
   const ready = !together || (chosen.length > 0 && items.size > 0)
   const toggleItem = (value: string) => setItems((prev) => toggled(prev, value))
   const optionByCategory = items.has("opt") && chosen.some((s) => s.categoryOption)
@@ -88,14 +88,14 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
 
         {together && <>
           <section aria-labelledby={id + "items"} className="flex flex-col gap-2">
-            <h3 id={id + "items"} className="font-semibold">함께 저장할 항목</h3>
+            <h3 id={id + "items"} className="panel-heading">함께 저장할 항목</h3>
             {mine.length > 0 && <>
               <p className="text-label text-muted-foreground">이번에 수정한 항목</p>
               <ItemList items={mine} picked={items} toggle={toggleItem} />
             </>}
             {changes.unsure
-              ? <p className="text-label text-muted-foreground">버튼으로 바꾼 내용은 자동으로 고르지 못합니다. 아래에서 수정한 항목을 확인해 주세요.</p>
-              : !mine.length && <p className="text-label text-muted-foreground">골라 둔 항목이 없습니다. 쇼핑몰 상품에도 저장할 항목을 골라 주세요.</p>}
+              ? <p className="text-label text-muted-foreground">버튼으로 바꾼 내용은 자동으로 고르지 못합니다. 아래에서 수정한 항목을 확인하세요.</p>
+              : !mine.length && <p className="text-label text-muted-foreground">골라 둔 항목이 없습니다. 쇼핑몰 상품에도 저장할 항목을 고르세요.</p>}
             {changes.other.length > 0 && <p className="text-label text-muted-foreground">고를 수 없는 수정 항목: {changes.other.join(", ")}</p>}
             {more ? rest.map((g) => <div key={g.title}>
               <p className="text-label text-muted-foreground">{g.title}</p>
@@ -104,7 +104,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
           </section>
 
           <section aria-labelledby={id + "shops"} className="flex flex-col gap-2">
-            <h3 id={id + "shops"} className="font-semibold">쇼핑몰 상품</h3>
+            <h3 id={id + "shops"} className="panel-heading">쇼핑몰 상품</h3>
             {shops === "loading" && <Loading className="h-8 justify-start">쇼핑몰 상품을 불러오는 중…</Loading>}
             {shops === "failed" && <LoadFailed className="py-3" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰 상품을 불러오지 못했습니다.</LoadFailed>}
             {Array.isArray(shops) && !list.length && <p className="text-muted-foreground">연결된 쇼핑몰 상품이 없습니다.</p>}
@@ -138,7 +138,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
           「옵션 제외」로 표시한 {formatCount(optionSkipped)}개는 옵션이 바뀌지 않습니다. 스마트스토어 간편옵션과 해외 상품의 옵션도 바뀌지 않습니다.
         </p>}
         {together && optionByCategory && <p className="text-label text-muted-foreground">
-          옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인해 주세요.
+          옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인하세요.
         </p>}
         {changes.category && <p className="text-label text-muted-foreground">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
       </>}>

@@ -13,7 +13,7 @@ import { mine, toRechecks, type Recheck, type RecheckChange, type RecheckRecord 
 import { RecheckDialog, RecheckMineNotice, RecheckNotice, RecheckTakenNotice } from "../Recheck"
 import { setRecheckRecords, useRecheckFeed } from "../recheck-feed"
 
-const text = (e: unknown) => e instanceof Error ? e.message : "메모 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요."
+const text = (e: unknown) => e instanceof Error ? e.message : "메모 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요."
 
 function sellerOf(claim?: Claim) {
   const found = claim ? readSellers().filter(s => s.key === sellerKey(claim.shopCode, claim.account)) : []

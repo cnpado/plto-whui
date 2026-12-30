@@ -42,13 +42,13 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
   } catch (err) {
     if (!signal.aborted && !(err instanceof TypeError) && !(err instanceof DOMException && err.name === "TimeoutError")) throw err
     const cause = err instanceof TypeError && !signal.aborted ? "서버에 연결하지 못했습니다." : "서버 응답 시간이 초과됐습니다."
-    if (op === "sms.status") throw new Error(cause+" 문자 전송 결과를 다시 조회해 주세요.")
+    if (op === "sms.status") throw new Error(cause+" 문자 전송 결과를 다시 조회하세요.")
     if (op === "sms.send") throw new Error(cause+" 중복 발송을 피하려면 최근 전송 결과의 요청 시각을 확인하세요.")
     if (op !== "list" && op !== "admin.status" && !op.startsWith("image.")) throw new Error(cause + " 다시 실행하기 전에 처리 결과를 확인하세요.")
     const permission = await localNetworkPermission()
-    if (permission === "denied") throw new Error("플토 사이트 설정에서 로컬 네트워크 접근을 허용해 주세요.")
-    throw new Error(cause + " 사내망 연결과 메모 서버(" + url.host + ")의 실행 상태를 확인해 주세요." +
-      (permission === "prompt" ? " 권한 요청이 뜨면 허용해 주세요." : ""))
+    if (permission === "denied") throw new Error("플토 사이트 설정에서 로컬 네트워크 접근을 허용하세요.")
+    throw new Error(cause + " 사내망 연결과 메모 서버(" + url.host + ")의 실행 상태를 확인하세요." +
+      (permission === "prompt" ? " 권한 요청이 뜨면 허용하세요." : ""))
   }
 }
 
@@ -67,11 +67,11 @@ export async function connectTeamServer(session: Session) {
 export async function saveMessage<T = Note>(session: Session, me: string, op: "create"|"createPrivate"|"reply"|"editMessage"|"deleteMessage", data: object,
   current: () => boolean, send = request) {
   const login = session.profile?.login
-  if (!login || !current()) throw Error("플토 로그인 정보를 다시 확인해 주세요.")
+  if (!login || !current()) throw Error("플토 로그인 정보를 다시 확인하세요.")
   const feed = await send<Feed>(session, "list")
   if (!current() || feed.me !== me || feed.logins?.[me] !== login)
     throw Error("로그인 계정과 메모 작성자가 일치하지 않아 저장을 중단했습니다.")
-  if (op === "createPrivate" && !feed.privateNotes) throw Error("비공개 메모를 사용하려면 사내 메모 서버를 업데이트해 주세요.")
+  if (op === "createPrivate" && !feed.privateNotes) throw Error("비공개 메모를 사용하려면 사내 메모 서버를 업데이트하세요.")
   return send<T>(session, op, data)
 }
 
@@ -104,7 +104,7 @@ export async function register(session: Session, grid: Pick<ErpGrid,"memoOrders"
     const orders = grid.memoOrders(session.account)
     if (!active() || !orders.includes(order) || String(order.uniq) !== uniq || String(order.shop_ord_no ?? "") !== number ||
         (auto && (grid.screenStatus !== "신규주문" || automaticOrder(note, orders) !== order)))
-      throw new Error("주문 화면이 바뀌었습니다. 다시 확인해 주세요.")
+      throw new Error("주문 화면이 바뀌었습니다. 다시 확인하세요.")
   }
   current()
   const key = { id: note.id, version: note.version, uniq }

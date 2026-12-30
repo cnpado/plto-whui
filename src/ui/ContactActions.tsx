@@ -113,7 +113,7 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
         again=!!lookup?.receipt && !!delay
         fail(!again && !errorText(e).startsWith("최근 30분 내"))
         show(undefined)
-        notify(again?"":lookup?.receipt?"결과 조회가 지연되고 있습니다. ‘결과 다시 확인’을 눌러 주세요.":errorText(e))
+        notify(again?"":lookup?.receipt?"결과 조회가 지연되고 있습니다. ‘결과 다시 확인’을 누르세요.":errorText(e))
       }
       if(again) timer=window.setTimeout(()=>void query(attempt+1),delay)
       else check(false)

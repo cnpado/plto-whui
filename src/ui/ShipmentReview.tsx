@@ -171,7 +171,7 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
   return <div className="flex min-h-0 flex-col px-5 pb-4">
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h3 className="text-title font-semibold">{review ? "송장 "+rows.length+"건 중 "+review+"건을 확인하세요" : "송장 "+rows.length+"건을 모두 연결했습니다"}</h3>
+        <h3 className="panel-heading">{review ? "송장 "+rows.length+"건 중 "+review+"건을 확인하세요" : "송장 "+rows.length+"건을 모두 연결했습니다"}</h3>
         {round && <p className="truncate text-table text-muted-foreground tabular-nums" title={round.file}>{[round.number+"차",round.time+" 출력",round.file].filter(Boolean).join(", ")}</p>}
       </div>
       <Button variant="outline" size="sm" disabled={busy} onClick={reset}>{round ? "차수 변경" : "결과 파일 변경"}</Button>

@@ -40,7 +40,7 @@ export const file=name=>new File(["x"],name,{type:"image/jpeg"})
 const read=file=>new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>fail(Error("이미지를 읽지 못했습니다."));r.readAsDataURL(file)})
 /** 실제 보관함과 같은 모양의 가상 보관함. add는 고른 파일을 이 화면에서만 읽어 보관함에 넣는다. */
 export function createLibrary({context,unsaved=false,...start}) {
-  let view={status:"ready",message:"메모 서버에 연결하지 못했습니다. 계속되면 관리자에게 알려 주세요.",images:[],sets:[],fresh:[],canReplace:true,...start}
+  let view={status:"ready",message:"메모 서버에 연결하지 못했습니다. 계속되면 관리자에게 알리세요.",images:[],sets:[],fresh:[],canReplace:true,...start}
   const listeners=new Set()
   const set=next=>{view={...view,...next};listeners.forEach(l=>l())}
   const edit=(ids,change)=>set({images:view.images.map(i=>ids.includes(i.id)?{...i,...change(i)}:i)})
@@ -49,7 +49,7 @@ export function createLibrary({context,unsaved=false,...start}) {
     subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},
     view:()=>view,
     reload:()=>{set({status:"loading"});setTimeout(()=>set({status:"ready"}),700)},
-    async update(ids,patch){await wait(200);if(unsaved)throw Error("메모 서버에 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");edit(ids,()=>patch)},
+    async update(ids,patch){await wait(200);if(unsaved)throw Error("메모 서버에 저장하지 못했습니다. 잠시 후 다시 시도하세요.");edit(ids,()=>patch)},
     async saveSet(name,images){await wait(300);set({sets:[...view.sets,{id:"s"+Date.now(),name,images}]})},
     async removeSet(id){await wait(200);set({sets:view.sets.filter(s=>s.id!==id)})},
     async replace(id,file){const url=await read(file);await wait(500);edit([id],i=>next(i,url))},

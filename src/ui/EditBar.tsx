@@ -15,13 +15,15 @@ import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
-import { cn, formatCount } from "@/lib/utils"
+import { formatCount } from "@/lib/utils"
 import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { saveDrafts, type SavePhase } from "@/bridge/order-save"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { DialogFooter } from "./DialogFooter"
+import { Badge } from "@/components/ui/badge"
+import type { ToneKey } from "./tone"
 
 type Result =
   | { kind: "report"; outcomes: SaveOutcome[] }
@@ -155,11 +157,11 @@ export function EditBar({
   )
 }
 
-const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof CircleCheck; className: string }> = {
-  saved: { label: "저장 확인", icon: CircleCheck, className: "bg-success-fill text-success-fg" },
-  mismatch: { label: "반영 안 됨", icon: CircleX, className: "bg-danger-fill text-danger-fg" },
-  unverified: { label: "확인 못 함", icon: CircleHelp, className: "bg-warning-fill text-warning-fg" },
-  held: { label: "이번에 빠짐", icon: CircleMinus, className: "bg-neutral-fill text-muted-foreground" },
+const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof CircleCheck; tone: ToneKey }> = {
+  saved: { label: "저장 확인", icon: CircleCheck, tone: "success" },
+  mismatch: { label: "반영 안 됨", icon: CircleX, tone: "danger" },
+  unverified: { label: "확인 못 함", icon: CircleHelp, tone: "warning" },
+  held: { label: "이번에 빠짐", icon: CircleMinus, tone: "muted" },
 }
 const OUTCOME_ORDER: SaveOutcome["status"][] = ["mismatch", "unverified", "held", "saved"]
 
@@ -176,9 +178,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
           </p>
           <p className="mt-2 flex flex-wrap gap-2">
             {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
-              <span key={s} className={cn("inline-flex h-5 items-center rounded px-2 text-caption font-medium", OUTCOME_STYLE[s].className)}>
-                {OUTCOME_STYLE[s].label} {count(s)}
-              </span>
+              <Badge key={s} tone={OUTCOME_STYLE[s].tone} className="tabular-nums">{OUTCOME_STYLE[s].label} {count(s)}</Badge>
             ))}
           </p>
         </DialogTitle>
@@ -189,9 +189,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
             return (
               <ReviewItem key={o.uniq} warning={o.status === "mismatch"}>
                 <div className="flex items-center gap-2">
-                  <span className={cn("inline-flex h-5 items-center gap-1 rounded px-2 text-caption font-medium", st.className)}>
-                    <Icon className="size-3" /> {st.label}
-                  </span>
+                  <Badge tone={st.tone}><Icon aria-hidden /> {st.label}</Badge>
                   <span className="font-medium">{o.title}</span>
                 </div>
                 {o.status === "mismatch" && (

@@ -43,7 +43,7 @@ export function MemoIcon({ level, label, className }: { level: MemoLevel; label?
 
 /** 상태 글자 배지. 색은 점과 같은 단계를 따른다. 본문의 @이름(tag)은 다른 직원에게 보낸 것도 있어 주황을 쓴다. */
 export function MemoBadge({ level, children, className, tag=false }: { level: MemoLevel; children: ReactNode; className?: string; tag?:boolean }) {
-  return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[tag && level === "mention" ? "open" : level], className)}>
+  return <Badge className={cn(BADGE[tag && level === "mention" ? "open" : level], className)}>
     {(tag || level === "mention") && <AtSign className="size-3"/>}{children}
   </Badge>
 }

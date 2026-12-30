@@ -41,7 +41,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
  */
 export async function applyCategory(services: Any, request: AssignRequest, quiet: (on: boolean) => void): Promise<boolean> {
   const stack = services.get("$uibModalStack")
-  if (stack.getTop()) throw new Error("먼저 열려 있는 창을 닫아 주세요.")
+  if (stack.getTop()) throw new Error("먼저 열려 있는 창을 닫으세요.")
   let top: Any
   quiet(true)
   try {
@@ -75,7 +75,7 @@ async function drive(services: Any, stack: Any, { button, methods, masters, path
 
   // 분류 값은 상위부터 이은 번호다. 숫자로 넣으면 앞서 고른 폴더가 남으므로 늘 글자로 넣는다.
   const value = path.join("_")
-  if (!scope.olCateSearchList.some((c: Any) => String(c.value) === value)) throw cancel("분류가 바뀌었습니다. 새로고침한 뒤 다시 넣어 주세요.")
+  if (!scope.olCateSearchList.some((c: Any) => String(c.value) === value)) throw cancel("분류가 바뀌었습니다. 새로고침한 뒤 다시 넣으세요.")
   services.get("$rootScope").$apply(() => {
     scope.olCateSearchValue = value
     scope.olCateSearchSelect()
@@ -151,7 +151,7 @@ async function run(grid: ErpGrid, search: ErpSearch, masters: Any[], id: number)
     const button = assignButton(search.view)
     if (!button) throw new Error("이 계정에서는 분류를 바꿀 수 없습니다.")
     const path = categoryPath(search.categories()?.categories ?? [], id).map((c) => c.id)
-    if (!path.length) throw new Error("분류를 찾지 못했습니다. 새로고침한 뒤 다시 넣어 주세요.")
+    if (!path.length) throw new Error("분류를 찾지 못했습니다. 새로고침한 뒤 다시 넣으세요.")
     await applyCategory(services, { button, methods: grid.screenMethods, masters, path }, quietModal)
     // 창이 어떻게 닫혔든 실제 건수를 다시 읽는다.
     search.reload(true)

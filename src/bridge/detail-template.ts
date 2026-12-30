@@ -21,9 +21,9 @@ const same = (a: TemplateDraft, b: TemplateDraft) => a.name === b.name && a.type
 
 /** 플토가 거절한 이유를 직원이 다음에 할 일로 바꾼다. */
 function saveError(err: Any) {
-  if (err?.data?.error === "addWorkFailed") return Error("템플릿은 저장했지만 쓰고 있는 상품에는 적용하지 못했습니다. 플토의 머리말/꼬리말 템플릿에서 확인해 주세요.")
-  if (err?.status > 0) return Error("플토가 템플릿을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
-  return Error("저장되었는지 확인하지 못했습니다. 다시 저장하기 전에 창을 닫고 템플릿을 열어 확인해 주세요.")
+  if (err?.data?.error === "addWorkFailed") return Error("템플릿은 저장했지만 쓰고 있는 상품에는 적용하지 못했습니다. 플토의 머리말/꼬리말 템플릿에서 확인하세요.")
+  if (err?.status > 0) return Error("플토가 템플릿을 저장하지 못했습니다. 잠시 후 다시 시도하세요.")
+  return Error("저장되었는지 확인하지 못했습니다. 다시 저장하기 전에 창을 닫고 템플릿을 열어 확인하세요.")
 }
 
 type Linked = LinkedProduct & { row: Any }
@@ -134,12 +134,12 @@ export function templateSource(scope: Any, services: Any): TemplateSource {
 
   async function apply(no: number | null) {
     let linked: Linked[]
-    try { linked = await fetchLinked() } catch { throw Error("연결된 쇼핑몰 상품을 다시 확인하지 못해 적용하지 않았습니다. 잠시 후 다시 시도해 주세요.") }
+    try { linked = await fetchLinked() } catch { throw Error("연결된 쇼핑몰 상품을 다시 확인하지 못해 적용하지 않았습니다. 잠시 후 다시 시도하세요.") }
     const key = (list: LinkedProduct[]) => list.map((p) => `${p.id}:${p.template}`).sort().join()
     const moved = key(linked) !== key(products)
     products = linked
     set({ linked: listed(linked), ...marks() })
-    if (moved) throw Error("그사이 연결된 쇼핑몰 상품이나 적용된 템플릿이 바뀌었습니다. 다시 확인하고 적용해 주세요.")
+    if (moved) throw Error("그사이 연결된 쇼핑몰 상품이나 적용된 템플릿이 바뀌었습니다. 다시 확인하고 적용하세요.")
     let targets = linked.filter((p) => p.template !== no)
     if (!targets.length) return
     // 플토와 같이 옥션과 지마켓에 함께 등록한 상품은 짝을 같이 보낸다.
@@ -154,17 +154,17 @@ export function templateSource(scope: Any, services: Any): TemplateSource {
           shop_sale_name_addcontent_no: row.shop_sale_name_addcontent_no, std_ol_yn: row.std_ol_yn })) }))
       if (res?.status !== 200) throw res
     } catch (err: Any) {
-      if (err?.data?.error !== "addWorkFailed") throw Error(err?.status > 0 ? "플토가 적용하지 못했습니다. 잠시 후 다시 시도해 주세요."
-        : "적용되었는지 확인하지 못했습니다. 창을 닫고 상품을 다시 열어 확인해 주세요.")
+      if (err?.data?.error !== "addWorkFailed") throw Error(err?.status > 0 ? "플토가 적용하지 못했습니다. 잠시 후 다시 시도하세요."
+        : "적용되었는지 확인하지 못했습니다. 창을 닫고 상품을 다시 열어 확인하세요.")
     }
     // 요청이 받아들여져도 상품마다 결과가 다를 수 있어 다시 읽어 확인한다.
     try {
       const [list, now] = await Promise.all([fetchList(), fetchLinked()])
       products = now
       set({ status: "ready", list, linked: listed(now), ...marks() })
-    } catch { throw Error("적용을 요청했지만 결과를 확인하지 못했습니다. 창을 닫고 상품을 다시 열어 확인해 주세요.") }
+    } catch { throw Error("적용을 요청했지만 결과를 확인하지 못했습니다. 창을 닫고 상품을 다시 열어 확인하세요.") }
     const left = products.filter((p) => p.template !== no).length
-    if (left) throw Error(`쇼핑몰 상품 ${left}개는 바뀌지 않았습니다. 잠시 후 다시 적용해 주세요.`)
+    if (left) throw Error(`쇼핑몰 상품 ${left}개는 바뀌지 않았습니다. 잠시 후 다시 적용하세요.`)
   }
 
   return {
@@ -198,18 +198,18 @@ export function templateSource(scope: Any, services: Any): TemplateSource {
       const content = { target: TARGET, type: draft.type, name: draft.name, headerContent: draft.header, footerContent: draft.footer, editYn: false }
       if (no !== null) {
         let now: Any
-        try { now = await detail(no) } catch { throw Error("저장하기 전에 템플릿을 다시 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.") }
+        try { now = await detail(no) } catch { throw Error("저장하기 전에 템플릿을 다시 확인하지 못했습니다. 잠시 후 다시 시도하세요.") }
         const current = draftOf(now)
-        if (!base || !same(current, base)) throw Error("편집하는 동안 다른 곳에서 이 템플릿을 고쳤습니다. 새 템플릿으로 저장하거나, 취소하고 다시 열어 주세요.")
+        if (!base || !same(current, base)) throw Error("편집하는 동안 다른 곳에서 이 템플릿을 고쳤습니다. 새 템플릿으로 저장하거나, 취소하고 다시 여세요.")
         const changed = current.header !== draft.header || current.footer !== draft.footer
         // 플토의 수정 창과 같다. 내용이 바뀌면 쓰고 있는 상품에 모두 적용하고(1), 쇼핑몰 전송은 하지 않는다(editYn).
         await send(() => model().addcontentEdit({ ...content, no, applyYn: now.aply_yn, applyTargetType: changed ? 1 : undefined }))
         set({ list: view.list.map((t) => t.no === no ? { ...t, ...draft } : t) })
         return no
       }
-      const lost = "템플릿은 저장했지만 번호를 확인하지 못했습니다. 다시 저장하지 말고, 창을 닫았다가 열어 목록에서 골라 주세요."
+      const lost = "템플릿은 저장했지만 번호를 확인하지 못했습니다. 다시 저장하지 말고, 창을 닫았다가 열어 목록에서 고르세요."
       let before: DetailTemplate[]
-      try { before = await fetchList() } catch { throw Error("플토에서 템플릿 목록을 불러오지 못해 저장하지 않았습니다. 잠시 후 다시 시도해 주세요.") }
+      try { before = await fetchList() } catch { throw Error("플토에서 템플릿 목록을 불러오지 못해 저장하지 않았습니다. 잠시 후 다시 시도하세요.") }
       await send(() => model().addcontentAdd(content))
       // 플토는 새 번호를 알려 주지 않는다. 저장 전에 없던 같은 이름의 템플릿을 찾는다.
       let list: DetailTemplate[]

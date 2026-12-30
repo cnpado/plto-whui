@@ -39,7 +39,7 @@ function NativePane({ view, section }: { view: Element; section: Section }) {
       if (side && view.isConnected) sidebar(view, "tabAction(0)")?.click()
     }
   }, [view, section, name])
-  return <slot ref={slot} name={name}>{missing && <p className="p-4 text-muted-foreground">원래 표에서 상세 내용을 확인해 주세요.</p>}</slot>
+  return <slot ref={slot} name={name}>{missing && <p className="p-4 text-muted-foreground">원래 표에서 상세 내용을 확인하세요.</p>}</slot>
 }
 
 export function ServiceSheet({ grid, store, search, onShowOriginal }: {

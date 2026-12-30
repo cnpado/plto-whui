@@ -78,7 +78,7 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
                 <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 text-table"
                   title={label + " 판매자센터 열기"} onClick={() => {
                     if (openSeller(item)) setOpen(false)
-                    else setNotice("계정을 확인할 수 없습니다. 목록을 다시 열어 주세요.")
+                    else setNotice("계정을 확인할 수 없습니다. 목록을 다시 여세요.")
                   }}>
                   <img className="h-5 w-12 shrink-0 object-contain" src={item.logo} alt="" />
                   <span className="min-w-0 flex-1 text-left">

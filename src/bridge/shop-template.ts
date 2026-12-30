@@ -9,7 +9,7 @@ import { templateChanges, type ShopTemplateSource, type TemplateReference, type 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
 
-const UNSURE = "저장되었는지 확인하지 못했습니다. 창을 닫고 상품 목록의 ‘적용 템플릿’을 확인해 주세요."
+const UNSURE = "저장되었는지 확인하지 못했습니다. 창을 닫고 상품 목록의 ‘적용 템플릿’을 확인하세요."
 const PAGE = 100
 const REFERENCES = 50
 const AT_ONCE = 6

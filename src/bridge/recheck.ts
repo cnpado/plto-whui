@@ -20,11 +20,11 @@ export interface RecheckIO {
 export async function applyRecheck(io: RecheckIO, api: PriceRequest, me: string, target: Target, status: string): Promise<RecheckRecord[] | null> {
   // 창을 오래 열어 두었으면 그사이 담당이 풀렸을 수 있다. 바꾸기 전에 담당부터 다시 확인한다.
   const { rechecks } = await api<{ rechecks: RecheckRecord[] }>("recheck.take", { id: target.id })
-  if (rechecks.find(r => r.id === target.id)?.owner?.by !== me) throw new Error("다른 직원이 이 주문을 확인하고 있습니다. 창을 닫고 클레임 목록에서 확인해 주세요.")
+  if (rechecks.find(r => r.id === target.id)?.owner?.by !== me) throw new Error("다른 직원이 이 주문을 확인하고 있습니다. 창을 닫고 클레임 목록에서 확인하세요.")
   const before = await io.find(target)
-  if (!before) throw new Error("플토에서 주문을 찾지 못했습니다. 클레임주문 관리에서 직접 확인해 주세요.")
+  if (!before) throw new Error("플토에서 주문을 찾지 못했습니다. 클레임주문 관리에서 직접 확인하세요.")
   if (before.status !== status) {
-    if (before.status !== RECHECK) throw new Error(`플토에서 이미 ${before.status} 상태로 바뀐 주문입니다. 클레임주문 관리에서 확인해 주세요.`)
+    if (before.status !== RECHECK) throw new Error(`플토에서 이미 ${before.status} 상태로 바뀐 주문입니다. 클레임주문 관리에서 확인하세요.`)
     let refused = ""
     try { await io.send(target.id, before.bundle, status) } catch (e) { refused = e instanceof Error ? e.message : "" }
     for (let i = 0; ; i++) {
@@ -32,8 +32,8 @@ export async function applyRecheck(io: RecheckIO, api: PriceRequest, me: string,
       const now = await io.find(target).catch(() => null)
       if (now?.status === status) break
       if (i === 2) throw new Error(now
-        ? `플토에 아직 ${now.status}${/[가-힣]$/.test(now.status) && (now.status.charCodeAt(now.status.length - 1) - 44032) % 28 ? "으로" : "로"} 남아 있습니다. ${refused || "잠시 뒤 다시 시도하거나 클레임주문 관리에서 직접 바꿔 주세요."}`
-        : "바꾼 뒤의 상태를 조회하지 못했습니다. 다시 바꾸기 전에 클레임주문 관리에서 상태를 확인해 주세요.")
+        ? `플토에 아직 ${now.status}${/[가-힣]$/.test(now.status) && (now.status.charCodeAt(now.status.length - 1) - 44032) % 28 ? "으로" : "로"} 남아 있습니다. ${refused || "잠시 뒤 다시 시도하거나 클레임주문 관리에서 직접 바꾸세요."}`
+        : "바꾼 뒤의 상태를 조회하지 못했습니다. 다시 바꾸기 전에 클레임주문 관리에서 상태를 확인하세요.")
       await io.wait()
     }
   }
@@ -61,12 +61,12 @@ export function recheckIO(account: string): RecheckIO {
       return row ? { status: String(row.entity.ord_status ?? "").replace(/\s+/g, ""), bundle: String(row.entity.bundle_no ?? "") } : null
     },
     send: (id, bundle, status) => new Promise<void>((resolve, reject) => {
-      if (account !== workTabKey() || !canRecheck()) return reject(new Error("로그인 계정이 바뀌었습니다. 새로고침해 주세요."))
+      if (account !== workTabKey() || !canRecheck()) return reject(new Error("로그인 계정이 바뀌었습니다. 새로고침하세요."))
       const timer = window.setTimeout(() => reject(new Error("플토의 응답이 없습니다.")), 30000)
       injector().get("shipmentModel").setStatus({ status, uniqList: [id], bundle_codes: [bundle] }, (state: string, result: unknown) => {
         window.clearTimeout(timer)
         if (state === "success" && result === "success") resolve()
-        else reject(new Error("플토가 상태 변경을 받지 않았습니다. 클레임주문 관리에서 직접 바꿔 주세요."))
+        else reject(new Error("플토가 상태 변경을 받지 않았습니다. 클레임주문 관리에서 직접 바꾸세요."))
       })
     }),
   }

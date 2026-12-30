@@ -83,9 +83,9 @@ async function listAll(io: PriceIO, filter: Entity): Promise<Entity[]> {
     total = page.total
     for (const e of page.rows) if (isMaster(e)) masters.add(e.sale_no)
     rows.push(...page.rows)
-    if (start + PAGE >= total && masters.size !== total) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도해 주세요.")
+    if (start + PAGE >= total && masters.size !== total) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도하세요.")
   }
-  if (new Set(rows.map(e => e.ol_shop_no)).size !== rows.length) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도해 주세요.")
+  if (new Set(rows.map(e => e.ol_shop_no)).size !== rows.length) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도하세요.")
   return rows
 }
 

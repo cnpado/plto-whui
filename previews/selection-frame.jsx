@@ -14,7 +14,6 @@ import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {CategoryPanel} from "@/ui/CategoryPanel"
 import {DataTable} from "@/ui/DataTable"
-import {toneBadge} from "@/ui/tone"
 import {RowContextMenuContent} from "@/ui/RowContextMenu"
 
 const state=location.hash.slice(1)
@@ -32,7 +31,7 @@ const folders=[
 ]
 function Folder() {
   const [value,change]=useState(2)
-  return <div className="w-64" style={{height:256}}><CategoryPanel categories={folders} total={1284} value={value} onChange={change} onCollapse={()=>{}} onManage={()=>{}}/></div>
+  return <div className="w-64" style={{height:256}}><CategoryPanel categories={folders} total={1284} value={value} onChange={change} onCollapse={()=>{}}/></div>
 }
 function Chips() {
   const [picked,pick]=useState("판매중")
@@ -80,7 +79,7 @@ function Radios({manual}) {
     <p role="status" className="mt-2 px-2 text-label text-muted-foreground">고른 값: {picked}</p></div>
 }
 function Badges() {
-  return <div className="flex flex-wrap gap-2">{[["완료","success"],["취소요청","danger"],["확인 필요","warning"],["진행 중","info"],["종료","muted"]].map(([name,tone])=><Badge key={name} className={toneBadge[tone]}>{name}</Badge>)}<Badge variant="secondary">마스터상품</Badge></div>
+  return <div className="flex flex-wrap gap-2">{[["완료","success"],["취소요청","danger"],["확인 필요","warning"],["진행 중","info"],["종료","muted"]].map(([name,tone])=><Badge key={name} tone={tone}>{name}</Badge>)}<Badge>마스터상품</Badge></div>
 }
 // 행을 우클릭한 메뉴. 열린 상태로 시작하고, 닫으면 다시 우클릭해 연다.
 function RowMenu({detail,selected=1,link=true}) {

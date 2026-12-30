@@ -83,7 +83,7 @@ function Actions({ footer, uploading, primaryLast, later }: Pick<Parts, "footer"
 export function Activity({ target, log }: { target: DetailTarget; log: boolean }) {
   const { grid, row, code } = target
   if (!currentDetail(target)) return <p role="status" className="py-4 text-muted-foreground">
-    목록이 변경되었습니다. 상세 창을 닫고 해당 행을 다시 열어 주세요.
+    목록이 변경되었습니다. 상세 창을 닫고 해당 행을 다시 여세요.
   </p>
   // 창의 최대 높이에서 머리말·하단(200px)과 본문 여백·탭(96px)을 뺀 만큼 채운다.
   return <div className="h-[calc(100vh-296px)] min-h-80 overflow-hidden rounded-lg border"

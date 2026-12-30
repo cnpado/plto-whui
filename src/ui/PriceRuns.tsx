@@ -169,7 +169,7 @@ function RunDetail({ book, run, onRuns, onBusy }: { book: PriceBook; run: PriceR
   return <div role="group" aria-label="고른 가격 조정" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
     <section className="shrink-0 space-y-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-body font-semibold">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
+        <h3 className="panel-heading">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
         {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="text-label text-muted-foreground">{daysLeft(run.due)}일 남음</span>}
       </div>

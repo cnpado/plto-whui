@@ -1369,7 +1369,7 @@ export function OrderTable({
       }
       e.preventDefault()
       noticeRef.current = scrollRef.current
-      setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신해 주세요.", key: "refresh" })
+      setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신하세요.", key: "refresh" })
     }
     view.addEventListener(beforeRefresh, guard)
     return () => view.removeEventListener(beforeRefresh, guard)

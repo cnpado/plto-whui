@@ -109,7 +109,7 @@ export function loadErpLogs(service: Any, code: MemoCode, number: unknown, sol_n
 }
 
 export function memoTarget(uniq: unknown, memo_code: MemoCode) {
-  if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인해 주세요.")
+  if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인하세요.")
   return { uniq, memo_code, memo_type: memo_code === "uniq" ? "ord" : memo_code === "prod_no" ? "prod" : "ol_shop" }
 }
 export interface ErpMemo {
@@ -138,7 +138,7 @@ export function memoActions(m: ErpMemo, user?: {user_grade?:string; m_no?:unknow
 
 export function memoContent(text:string) {
   const content = text.trim().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>")
-  if (!content) throw Error("내용을 적어 주세요.")
+  if (!content) throw Error("내용을 적으세요.")
   return content
 }
 
@@ -182,18 +182,18 @@ export function loadErpMemos(services:Any, uniq:unknown, code:MemoCode): Promise
 export async function changeErpMemo(model:Any, original:ErpMemo, change:MemoChange,
   load:()=>Promise<ErpMemo[]>, permissions:(m:ErpMemo)=>ReturnType<typeof memoActions>, active:()=>boolean) {
   const method = change.type === "toggle" ? "end" : change.type
-  if (!active() || typeof model?.[method] !== "function") throw Error("메모 화면을 다시 확인해 주세요.")
+  if (!active() || typeof model?.[method] !== "function") throw Error("메모 화면을 다시 확인하세요.")
   const rows = await load()
   const m = rows.find(item=>item.no === original.no)
   if (!active() || !m || m.writer !== original.writer || m.status !== original.status ||
       m.content !== original.content || m.modified !== original.modified)
-    throw Error("메모가 변경되었습니다. 새로고침 후 다시 확인해 주세요.")
+    throw Error("메모가 변경되었습니다. 새로고침 후 다시 확인하세요.")
   if (!permissions(m)[change.type]) throw Error("이 메모를 변경할 권한이 없습니다.")
   const status = m.status === "완료" ? "등록" : "완료"
   const memo_no = m.no
   if (change.type === "delete") {
     await new Promise<void>((resolve,reject)=>{
-      const timer = setTimeout(()=>reject(Error("삭제 응답이 없습니다. 새로고침해 결과를 확인해 주세요.")),15000)
+      const timer = setTimeout(()=>reject(Error("삭제 응답이 없습니다. 새로고침해 결과를 확인하세요.")),15000)
       const fail = () => { clearTimeout(timer); reject(Error("메모 삭제 결과를 확인하지 못했습니다.")) }
       try {
         model.delete({memo_no:[memo_no]}, (_state:unknown,data:Any)=>{
@@ -207,7 +207,7 @@ export async function changeErpMemo(model:Any, original:ErpMemo, change:MemoChan
     const res = change.type === "edit"
       ? await model.edit({memo_no, content:memoContent(change.text)})
       : await model.end({memo_no:[memo_no], memo_status:status})
-    if (!res || res.data?.error || (res.status && res.status !== 200)) throw Error("메모 변경 결과를 확인해 주세요.")
+    if (!res || res.data?.error || (res.status && res.status !== 200)) throw Error("메모 변경 결과를 확인하세요.")
   }
   return {rows,m,status}
 }
@@ -1079,7 +1079,7 @@ export class ErpGrid {
     const permission = info?.permission?.[kind === "order" ? "order" : "online"]
     if (!this.stillAttached() || !this.containsRow(row) || !info?.user?.sol_no ||
         permission?.use_yn !== true || (row.entity.sol_no && row.entity.sol_no !== info.user.sol_no))
-      throw new Error("조회 권한과 현재 계정을 확인해 주세요.")
+      throw new Error("조회 권한과 현재 계정을 확인하세요.")
     return info.user.sol_no + ":" + info.user.user_m_no
   }
 
@@ -1095,7 +1095,7 @@ export class ErpGrid {
     try {
       const response = await Promise.race([request, new Promise((_, reject) => {
         timer = window.setTimeout(() => reject(new Error()), 15000)
-      })]).catch(() => { throw new Error("조회에 실패했습니다. 다시 시도해 주세요.") })
+      })]).catch(() => { throw new Error("조회에 실패했습니다. 다시 시도하세요.") })
       const data = response?.data
       if (owner !== this.relatedAccess(row, kind) || !Array.isArray(data?.results))
         throw new Error("조회 결과를 확인할 수 없습니다.")
@@ -1144,7 +1144,7 @@ export class ErpGrid {
       return "주문 정보를 다시 확인할 수 없는 목록입니다."
     const info = this.service("userInfo")
     if (!info?.user?.sol_no || !info.user.user_m_no || info.permission?.order?.use_yn !== true ||
-        info.permission.order.roles?.editColumn !== true) return "주문 정보 수정 권한을 확인해 주세요."
+        info.permission.order.roles?.editColumn !== true) return "주문 정보 수정 권한을 확인하세요."
     const fn = this.service("shipmentModel")?.updateOrder
     if (typeof fn !== "function") return "플토 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
