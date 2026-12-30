@@ -26,7 +26,10 @@ function fixture({ fail = false, stale = false } = {}) {
         queries.push(q)
         const sales = q.multi_search_word ? q.multi_search_word.split("\n").map(Number) : null
         return { data: { results: [{ ...row(100, 20, "Z000", null), shop_sale_name: "예시 상품", c_sale_cd: "demo-20" }, ...server.values()].filter((r) => !sales || sales.includes(r.sale_no)) } }
-      } },
+      },
+      olCateList: async () => ({ data: [{ ol_cate_no: 1, pa_ol_cate_no: null, ol_cate_name: "예시" }, { ol_cate_no: 2, pa_ol_cate_no: 1, ol_cate_name: "프린터" }] }),
+      // 10번 상품은 상세를 받지 못한다.
+      detail: async (_shop: string, _account: string, id: number) => { if (id !== 2) throw new Error("거절"); return { data: { results: { brand: "예시 ", ol_cate_no: 2 } } } } },
       commonSVC: { showToaster: (...a: unknown[]) => toasts.push(a) },
     } as any)[name],
   }
@@ -44,7 +47,9 @@ test("쇼핑몰 계정별로 묶고 즐겨찾기를 먼저 보인다", async () 
   const [a, b] = await fixture().source.load()
   assert.deepEqual([a.key, a.nick, a.products.length, b.products.length], ["A|demo", "#가상 메인", 2, 1])
   assert.deepEqual(a.templates.map((t) => t.no), [6, 5])
-  assert.deepEqual(a.products[1], { id: "2", selling: true, template: { no: 5, name: "예시 5" }, match: { name: "예시 프린터", category: "프린터", free: true, others: [] } })
+  assert.deepEqual(a.products[1], { id: "2", selling: true, template: { no: 5, name: "예시 5" }, match: { name: "예시 프린터", brand: "예시", path: ["예시", "프린터"], category: "프린터", free: true, others: [] } })
+  // 상세를 받지 못해도 창은 그대로 쓴다.
+  assert.deepEqual([a.products[0].match.brand, a.products[0].match.path], ["", []])
   // 같은 상품이 다른 쇼핑몰에서 쓰는 템플릿
   assert.deepEqual(a.products[0].match.others, ["예시 7"])
   assert.deepEqual(b.products[0].match.others, [])

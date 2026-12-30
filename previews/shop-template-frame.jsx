@@ -25,7 +25,7 @@ const shops=malls.map(([shop,nick,list],i)=>{
   const templates=list.map((name,n)=>({no:9000001+i*10+n,name})),t=n=>templates[list===names?n+2:1-n]??null
   const now={replace:[t(0),t(0),t(1),null],mixed:[t(0),t(1),t(1),null],same:[t(0),t(0),t(0),t(0)]}[state==="mixed"&&i>1?"none":state]??[null,null,null,null]
   return {key:"shop"+i,shop,nick,templates,products:now.map((template,p)=>({id:i+"-"+p,template,selling:state==="replace"&&p<2,
-    match:{name:state==="picker-other"&&p?"예시 토너 T10":"예시 프린터 P500",category:"",free:true,others:[]}}))}
+    match:{name:state==="picker-other"&&p?"예시 토너 T10":"예시 프린터 P500",brand:"예시",path:[],category:"",free:true,others:[]}}))}
 })
 const first=Object.fromEntries(shops.filter(s=>s.templates.length).map(s=>[s.key,(s.templates[2]??s.templates[1]).no]))
 const references=[

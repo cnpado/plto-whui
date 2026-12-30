@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { parseTemplateName, recommendTemplates, type MatchProduct } from "./template-match"
 
-const product = (name: string, more: Partial<MatchProduct> = {}): MatchProduct => ({ name, category: "", free: null, others: [], ...more })
+const product = (name: string, more: Partial<MatchProduct> = {}): MatchProduct => ({ name, brand: "", path: [], category: "", free: null, others: [], ...more })
 const names = (list: string[], products: MatchProduct[], picked?: string[]) => recommendTemplates(list.map((name) => ({ name })), products, picked).map((t) => t.name)
 
 test("새 이름과 예전 이름에서 같은 정보를 읽는다", () => {
@@ -30,6 +30,25 @@ test("브랜드와 품목이 모두 맞는 것만 추천한다", () => {
 test("상품명에 품목이 없으면 분류의 마지막 단계에서 찾고, 같은 뜻의 말을 안다", () => {
   assert.deepEqual(names(["/HP/프린터 무료배송", "/HP/토너 무료배송"], [product("HP CF217A", { category: "주변기기>프린터소모품>토너" })]), ["/HP/토너 무료배송"])
   assert.deepEqual(names(["/MS/윈도우 오피스 무료배송"], [product("Microsoft Windows 11 Home")]), ["/MS/윈도우 오피스 무료배송"])
+})
+
+test("사용자 분류와 브랜드 칸을 상품명보다 먼저 본다", () => {
+  const list = ["[HP>프린터/복합기] 무료배송", "[HP>토너/잉크] 무료배송"], printer = [list[0]], toner = [list[1]]
+  // 상품명에 브랜드가 없거나 딸린 토너가 먼저 나온다.
+  assert.deepEqual(names(list, [product("M100 컬러레이저프린터", { brand: "HP" })]), printer)
+  assert.deepEqual(names(list, [product("HP M100 + 10A 토너", { path: ["HP", "H/W", "프린터/복합기", "컨슈머"] })]), printer)
+  // 끝 단계로 알 수 없으면 위 단계를 보고, 영문 분류도 안다.
+  assert.deepEqual(names(list, [product("10A 검정", { path: ["HP", "Toner", "HPS"] })]), toner)
+  assert.deepEqual(names(list, [product("10 검정", { path: ["HP", "INK", "플로터잉크 UK"] })]), toner)
+  assert.deepEqual(names(list, [product("HP 프린터", { path: ["HP", "H/W", "플로터/라텍스", "라텍스"] })]), [])
+  // 분류에 품목이 여럿이면 상품명으로 좁힌다.
+  assert.deepEqual(names(["[HP>프린터] 무료배송", "[HP>복합기] 무료배송"], [product("HP 복합기", { path: ["HP", "프린터/복합기"] })]), ["[HP>복합기] 무료배송"])
+  // 분류에서 품목을 알 수 없으면 상품명을 본다.
+  assert.deepEqual(names(list, [product("HP 토너", { path: ["HP", "기타"] })]), toner)
+  // 다른 회사의 호환 상품
+  assert.deepEqual(names(list, [product("HP 호환 토너", { brand: "가상상사" })]), [])
+  assert.deepEqual(names(["[HP>잉크] 무료배송"], [product("HP LINK 케이블")]), [])
+  assert.deepEqual(names(list, [product("HP 프린터헤드")]), [])
 })
 
 test("종류가 다른 상품을 함께 고르면 모두에 맞는 것만 추천한다", () => {

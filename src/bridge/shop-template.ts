@@ -12,6 +12,7 @@ type Any = any
 const UNSURE = "저장되었는지 확인하지 못했습니다. 창을 닫고 상품 목록의 ‘적용 템플릿’을 확인해 주세요."
 const PAGE = 100
 const REFERENCES = 50
+const AT_ONCE = 6
 const keyOf = (row: Any) => `${row.shop_cd}|${row.shop_id}`
 const isMaster = (row: Any) => row.shop_cd === "Z000"
 
@@ -50,6 +51,23 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
     for (let i = 0; i < products.length; i += PAGE) found.push(...await list({ multi_type: "sale_no", multi_search_word: products.slice(i, i + PAGE).join("\n") }))
     return found
   }
+  /** 상품번호별 브랜드와 사용자 분류. 목록 조회에는 브랜드가 없고 분류도 끝 단계 이름뿐이라 상세를 본다. */
+  const facts = async () => {
+    const first = [...new Map(rows.map((r) => [Number(r.sale_no), r])).entries()]
+    const cates = await send(() => services.get("onlineProductModel").olCateList()).then((r) => r?.data, () => [])
+    const byNo = new Map<number, Any>((Array.isArray(cates) ? cates : []).map((c: Any) => [Number(c.ol_cate_no), c]))
+    const path = (no: unknown) => {
+      const names: string[] = []
+      for (let c = byNo.get(Number(no)); c && names.length < 10; c = byNo.get(Number(c.pa_ol_cate_no))) names.unshift(String(c.ol_cate_name ?? ""))
+      return names
+    }
+    const known = new Map<number, { brand: string; path: string[] }>()
+    for (let i = 0; i < first.length; i += AT_ONCE) await Promise.all(first.slice(i, i + AT_ONCE).map(async ([sale, r]) => {
+      const detail = await send(() => services.get("onlineProductModel").detail(r.shop_cd, r.shop_id, r.ol_shop_no)).then((d) => d?.data?.results, () => null)
+      if (detail) known.set(sale, { brand: String(detail.brand ?? "").trim(), path: path(detail.ol_cate_no) })
+    }))
+    return known
+  }
   let attempted = false
 
   return {
@@ -57,6 +75,7 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
     async load() {
       // 추천에만 쓰므로 조회하지 못해도 창은 그대로 쓴다.
       const family = byProduct([...selected]).catch((): Any[] => [])
+      const info = facts().catch(() => new Map<number, { brand: string; path: string[] }>())
       const loaded = await Promise.all([...groups].map(async ([key, items]) => {
         const { shop_cd, shop_id, shop_name } = items[0]
         const res = await send(() => services.get("templateModel").templateOnlineProduct({ shop_cd, shop_id, bookmark: "all" }))
@@ -69,15 +88,18 @@ export function shopTemplateSource(services: Any, rows: Any[], send: (call: () =
             .map((t) => ({ no: Number(t.template_no), name: String(t.template_name ?? "") })),
           products: items.map((r) => ({
             id: String(r.ol_shop_no), selling: r.sale_status === "판매중",
-            match: { name: String(r.shop_sale_name ?? ""), category: String(r.sol_cate_name ?? ""), free: r.ship_price_type ? r.ship_price_type === "무료" : null, others: [] as string[] },
+            match: { name: String(r.shop_sale_name ?? ""), brand: "", path: [] as string[], category: String(r.sol_cate_name ?? ""), free: r.ship_price_type ? r.ship_price_type === "무료" : null, others: [] as string[] },
             template: r.template_no ? { no: Number(r.template_no), name: String(r.template_name || r.template_no) } : null,
           })),
         }
       }))
       const used = (await family).filter((r) => r.template_no && r.template_name)
       const saleOf = new Map(rows.map((r) => [String(r.ol_shop_no), Number(r.sale_no)]))
-      for (const shop of loaded) for (const p of shop.products)
+      const known = await info
+      for (const shop of loaded) for (const p of shop.products) {
+        Object.assign(p.match, known.get(saleOf.get(p.id)!))
         p.match.others = used.filter((r) => Number(r.sale_no) === saleOf.get(p.id) && keyOf(r) !== shop.key).map((r) => String(r.template_name))
+      }
       shops = loaded
       return shops
     },

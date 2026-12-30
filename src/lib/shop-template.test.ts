@@ -5,7 +5,7 @@ import { currentTemplates, findShopTemplates, fromReference, sameName, summarize
 
 const A = { no: 1, name: "무료배송 예약판매" }, B = { no: 2, name: "무료배송 오늘출발" }
 const shop = (key: string, templates = [A, B], now: (typeof A | null)[] = [null], selling = false): TemplateShop =>
-  ({ key, shop: "가상스토어", nick: "#가상 메인", templates, products: now.map((template, i) => ({ id: key + i, template, selling, match: { name: "", category: "", free: null, others: [] } })) })
+  ({ key, shop: "가상스토어", nick: "#가상 메인", templates, products: now.map((template, i) => ({ id: key + i, template, selling, match: { name: "", brand: "", path: [], category: "", free: null, others: [] } })) })
 
 test("지금 템플릿은 많은 순으로 세고 미지정은 마지막에 둔다", () => {
   assert.deepEqual(currentTemplates(shop("a", [A, B], [null, null, null, A, B, B])),

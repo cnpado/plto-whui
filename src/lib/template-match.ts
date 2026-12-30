@@ -14,6 +14,10 @@ export interface TemplateName {
 
 export interface MatchProduct {
   name: string
+  /** 상품 정보의 브랜드 */
+  brand: string
+  /** 사용자 분류를 맨 위 단계부터. 예: HP, H/W, 프린터/복합기, 컨슈머 */
+  path: string[]
   /** 표준분류 */
   category: string
   /** 상품 정보의 배송비가 무료인지. 모르면 null */
@@ -52,20 +56,20 @@ export function parseTemplateName(name: string): TemplateName | null {
 /** 같은 뜻으로 쓰는 말. 첫 말이 대표다. */
 const BRANDS = [["HP"], ["MS", "Microsoft", "마이크로소프트"], ["로지텍", "Logitech"], ["펄사", "Pulsar"], ["한컴", "한글과컴퓨터"], ["삼성", "삼성전자"]]
 const ITEMS = [
-  ["프린터"], ["복합기"], ["토너"], ["잉크"], ["드럼"], ["플로터"], ["스캐너"], ["마우스패드", "마우스 패드", "장패드"], ["마우스"], ["키보드"],
+  ["프린터"], ["복합기"], ["토너", "Toner"], ["잉크", "INK"], ["드럼"], ["플로터"], ["스캐너"], ["마우스패드", "마우스 패드", "장패드"], ["마우스"], ["키보드"],
   ["콤보세트", "콤보"], ["헤드셋", "헤드폰"], ["웹캠"], ["스피커"], ["윈도우", "Windows", "운영체제"], ["오피스", "Office"],
 ]
 const low = (s: string) => s.toLowerCase()
 const wordsOf = (groups: string[][], word: string) => (groups.find((g) => g.some((w) => low(w) === low(word))) ?? [word]).map(low)
 
-/** 영문 브랜드는 다른 낱말의 일부(예: 「MSI」의 「MS」)로 읽지 않는다. */
-function hasBrand(name: string, brand: string) {
-  const text = low(name)
-  return wordsOf(BRANDS, brand).some((w) => /^[a-z]+$/.test(w) ? new RegExp(`(^|[^a-z])${w}([^a-z]|$)`).test(text) : text.includes(w))
+/** 영문은 다른 낱말의 일부(예: 「MSI」의 「MS」, 「LINK」의 「INK」)로 읽지 않는다. */
+function indexOfWord(text: string, word: string) {
+  return /^[a-z]+$/.test(word) ? text.search(new RegExp(`(?<![a-z])${word}(?![a-z])`)) : text.indexOf(word)
 }
+const hasBrand = (text: string, brand: string) => wordsOf(BRANDS, brand).some((w) => indexOfWord(low(text), w) >= 0)
 
-/** 품목이 아닌 말. 「잉크젯복합기」는 잉크가 아니고, 「토너포함」은 딸려 오는 것이다. */
-const NOT_ITEM = /잉크젯|(토너|잉크)\s*포함/g
+/** 품목이 아닌 말. 「잉크젯복합기」는 잉크가 아니고, 「토너포함」은 딸려 오는 것이며, 「플로터잉크」는 잉크다. */
+const NOT_ITEM = /플로터(?=\s*잉크(?!젯))|잉크젯|프린터(?=\s*헤드)|(토너|잉크)\s*포함/g
 const PLOTTER = /플로터|디자인젯|라텍스/
 
 /** 맨 앞에 나온 품목이 그 상품이다. 「마우스패드」는 마우스가 아니다. */
@@ -73,7 +77,7 @@ function firstItem(text: string, extra: string[]): string | null {
   const source = low(text).replace(NOT_ITEM, " ")
   let found: { at: number; word: string } | null = null
   for (const word of [...ITEMS.flat(), ...extra].map(low)) {
-    const at = source.indexOf(word)
+    const at = indexOfWord(source, word)
     if (at >= 0 && (!found || at < found.at || (at === found.at && word.length > found.word.length))) found = { at, word }
   }
   const item = found && wordsOf(ITEMS, found.word)[0]
@@ -81,11 +85,25 @@ function firstItem(text: string, extra: string[]): string | null {
   return (item === "프린터" || item === "복합기") && PLOTTER.test(source) ? "플로터" : item
 }
 
+/** 직원이 정한 분류를 가장 믿는다. 「HP > Toner > HPS」처럼 끝 단계로 알 수 없으면 위 단계를 본다. */
+function itemsOfPath(path: string[], extra: string[]): string[] {
+  for (const step of path.slice(1).reverse()) {
+    const found = step.split("/").flatMap((part) => firstItem(part, extra) ?? [])
+    if (found.length) return found
+  }
+  return []
+}
+
 function fits(product: MatchProduct, name: TemplateName) {
-  if (!hasBrand(product.name, name.brand)) return false
+  // 상품명에는 브랜드가 빠지거나 다른 브랜드의 이름이 섞인다. 분류와 브랜드 칸이 모두 비었을 때만 본다.
+  const brands = [product.path[0], product.brand].filter(Boolean)
+  if (!(brands.length ? brands : [product.name]).some((b) => hasBrand(b, name.brand))) return false
   // 분류는 「프린터소모품>토너」처럼 앞 단계에 다른 품목이 있어 마지막 단계만 본다.
   const item = firstItem(product.name, name.items) ?? firstItem(product.category.split(">").at(-1) ?? "", name.items)
-  return item !== null && name.items.some((i) => wordsOf(ITEMS, i)[0] === item)
+  const set = itemsOfPath(product.path, name.items)
+  // 「프린터/복합기」 분류처럼 품목이 여럿이면 상품명으로 좁힌다.
+  const items = set.length && !(item && set.includes(item)) ? set : item ? [item] : []
+  return name.items.some((i) => items.includes(wordsOf(ITEMS, i)[0]))
 }
 
 /**
