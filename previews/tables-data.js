@@ -74,6 +74,17 @@ export const search={
 
 grid.notes.set("1001",[{no:1,writer:"7",author:"예시 담당자",created:"2026-12-30 10:00:00",modified:"",status:"등록",content:"색상을 확인한 후 포장해 주세요."}])
 if(mode==="memo-failed")grid.addMemo=async()=>{throw new RequestError("메모 등록 권한이 없습니다.","rejected")}
+if(mode==="memo-missing"||mode==="memo-reload-failed"){
+  const load=grid.loadMemos.bind(grid)
+  grid.addMemo=async()=>{
+    if(mode==="memo-reload-failed")grid.loadMemos=async()=>{
+      grid.loadMemos=load
+      throw Error("연결이 잠시 끊겼습니다.")
+    }
+    grid.addMemo=ErpGrid.prototype.addMemo
+    throw new RequestError("메모 등록 결과를 확인하지 못했습니다.")
+  }
+}
 if(mode==="memo-pin-failed")setMemoFlags({ready:true,flag:async()=>{throw Error("고정하지 못했습니다.")}})
 
 export const ctx={account:"1:2",tab:0,stock:1,prices:mode!=="product-limited",sku}

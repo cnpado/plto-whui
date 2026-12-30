@@ -1,6 +1,7 @@
 import {useState} from "react"
 import {ctx,grid,mode,product,search} from "./tables-data"
 import {renderPreview,shadow,steps,type} from "./preview-root"
+import {notify} from "@/lib/ask"
 import {EditStore} from "@/bridge/order-edit"
 import {AskHost} from "@/ui/AskHost"
 import {CategoryFrame} from "@/ui/CategoryFrame"
@@ -14,7 +15,7 @@ function Example(){
   return <div className="bg-background px-4 py-2 text-foreground" style={{height:720}}>
     <CategoryFrame enabled={product} search={search} tabs={null}>
       <Workspace grid={grid} editStore={store} framed frameSearch={search} active={active} setActive={setActive}
-        onShowOriginal={grid.serviceKind?()=>window.alert("예시에서는 원래 표로 이동하지 않습니다."):undefined}/>
+        onShowOriginal={grid.serviceKind?()=>notify("예시에서는 원래 표로 이동하지 않습니다."):undefined}/>
     </CategoryFrame>
   </div>
 }

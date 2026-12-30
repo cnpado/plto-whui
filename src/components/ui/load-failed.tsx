@@ -23,10 +23,8 @@ export function LoadFailed({ children, reload, reading, action, className }: {
 
 /** 직전 목록을 남긴 채 갱신 실패를 안내한다. 목록과 같은 흰 작업 면에 둔다. */
 export function ReloadWarning({ children, reload, reading }: { children: ReactNode; reload: () => void; reading: boolean }) {
-  return <Alert variant="warning" className="shrink-0">
-    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-      <span className="min-w-0 flex-1 basis-60">{children}</span>
-      <Button size="sm" variant="link" loading={reading} onClick={reload}>다시 불러오기</Button>
-    </AlertDescription>
-  </Alert>
+  return <div className="flex shrink-0 flex-col items-end gap-2">
+    <Alert variant="warning"><AlertDescription>{children}</AlertDescription></Alert>
+    <Button size="sm" variant="outline" loading={reading} onClick={reload}>다시 불러오기</Button>
+  </div>
 }

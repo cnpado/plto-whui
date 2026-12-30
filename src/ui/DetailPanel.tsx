@@ -7,7 +7,7 @@
  *   그다음 주문 한 번 값(주문자·수령자·주소·금액·택배). 주문금액은 ERP와 같은 권한 조건으로만 보인다. 상태 배지는 표 셀 렌더러로 그린다.
  * - 메모 조회와 등록은 ERP 메모 서비스를 사용한다.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
 import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
@@ -286,6 +286,8 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
   entry?: MemoDraft
   update: (value: MemoDraft) => void
 }) {
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const postMessage = useId()
   const uniq = row.entity[code]
   const isProduct = code !== "uniq"
   const label = isProduct ? "상품 메모" : "주문 메모"
@@ -516,18 +518,16 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
           <span className="truncate tabular-nums">주문 {order}</span>
           {draft && !posting && !review && <span className="ml-auto shrink-0 text-info-fg">작성 중</span>}
         </div>}
-        {postError && <Alert variant={review || pinFailed ? "warning" : "destructive"} className="mb-2 max-h-36 overflow-auto">
+        {postError && <Alert id={postMessage} variant={review || pinFailed ? "warning" : "destructive"} className="mb-2 max-h-36 overflow-auto">
           <AlertDescription>{postError}{review && (state.status === "done"
-            ? " 위 목록과 입력한 내용을 비교하세요. 미등록을 확인하면 다시 작성할 수 있습니다."
+            ? " 목록에 같은 메모가 있는지 확인하세요."
             : " 메모를 다시 불러와 등록 여부를 확인하세요.")}</AlertDescription>
-          {review && state.status === "done" && <div className="col-start-2 mt-1 flex flex-wrap gap-2">
-            <Button size="xs" variant="outline" onClick={() => update({ text: draft, important })}>미등록 확인</Button>
-            <Button size="xs" onClick={() => update({ text: "" })}>등록 확인</Button>
-          </div>}
         </Alert>}
         <div className="flex items-end justify-end gap-1 @max-[224px]:flex-wrap">
           <Textarea
+            ref={editor}
             aria-label={"새 " + label}
+            aria-describedby={postError ? postMessage : undefined}
             value={draft}
             onChange={(e) => update({ text: e.target.value, important })}
             onKeyDown={(e) => {
@@ -553,6 +553,17 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
             {posting ? <Loader2 className="motion-safe:animate-spin" /> : <Send />}<span className="hidden @[320px]:inline">등록</span>
           </Button>
         </div>
+        {review && state.status === "done" &&
+          <div role="group" aria-label="메모 등록 여부" aria-describedby={postMessage} className="mt-2 flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => {
+              update({ text: draft, important })
+              editor.current?.focus()
+            }}>미등록 · 다시 편집</Button>
+            <Button size="sm" variant="outline" onClick={() => {
+              update({ text: "" })
+              editor.current?.focus()
+            }}>등록됨 · 입력 비우기</Button>
+          </div>}
       </form>}
     </section>
   )

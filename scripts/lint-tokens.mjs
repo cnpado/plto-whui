@@ -123,6 +123,15 @@ for (const d of dirs) {
     if (f.endsWith(".tsx") && /<\s*button\b/.test(source)) {
       checkButtons(relative(root, f).replaceAll("\\", "/"), source)
     }
+    if (f.endsWith(".tsx")) {
+      // AlertDescription 같은 하위 슬롯을 포함해 줄을 나눠 쓴 버튼도 찾는다.
+      for (const box of source.matchAll(/<Alert\b[\s\S]*?<\/Alert>/g)) {
+        const button = box[0].search(/<(?:Button|button)\b/)
+        if (button < 0) continue
+        count++
+        console.log(`${relative(root, f)}:${source.slice(0, box.index + button).split("\n").length}  Alert 안의 버튼은 안내 아래에 분리`)
+      }
+    }
     // 셀 편집기는 표의 높이·배경을 물려받는 전용 입력이다. 일반 폼 컨트롤은 공통 부품을 사용한다.
     if (d === "src/ui" && f.endsWith(".tsx")) {
       for (const m of source.matchAll(/<(?:select|textarea)\b|<input\b[^>]*?\btype\s*=\s*["']checkbox["']/g)) {
