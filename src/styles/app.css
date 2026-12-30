@@ -343,6 +343,10 @@
     --field: var(--card); --field-hover: var(--row-selected-strong); --accent: var(--row-selected-strong); --neutral-fill: var(--row-selected-strong);
   }
 }
+/* 색 면은 회색 면에 올리지 않는다(docs/design-tokens.md 「면 중심 설계」). 회색 면 안의 안내는 면 없이 아이콘과 글로, 틀린 입력칸은 붉은 선으로 보인다.
+   흰 카드(face-card) 안은 그대로 둔다. 컴포넌트가 준 면을 이기도록 레이어 밖에 둔다. */
+.face-panel [data-slot="alert"]:not(.face-card *) { padding: 0; background-color: transparent; }
+.face-panel [aria-invalid="true"]:is([data-slot="input"], [data-slot="textarea"]):not(.face-card *) { background-color: var(--field); }
 
 @layer base {
   * {

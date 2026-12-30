@@ -289,7 +289,12 @@ function Dialogs({before}){
     <Group title="버튼 줄 두 가지" note="창 안에 회색 패널이 있으면 흰 바탕과 선, 없으면 회색 면입니다. 위아래 여백은 늘 12px입니다.">
       <Shell from="DialogFooter · 패널이 없는 창"><DialogTitle title="주문 정보 저장" onClose={()=>{}}/><Body/><DialogFooter><Ends/></DialogFooter></Shell>
       <Shell from="DialogFooter panels · 패널이 있는 창"><DialogTitle title="주문재확인 처리" onClose={()=>{}}/><Body/><DialogFooter panels><Ends action="플토에 반영"/></DialogFooter></Shell>
-      <Shell from="notice · 안내는 버튼 바로 위"><DialogTitle title="출고보류" onClose={()=>{}}/><Body/><DialogFooter notice={<Alert variant="destructive"><AlertDescription>처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인하세요.</AlertDescription></Alert>}><Ends action="출고보류"/></DialogFooter></Shell>
+      <Shell from="notice · 안내는 버튼 바로 위 흰 바탕"><DialogTitle title="출고보류" onClose={()=>{}}/><Body/><DialogFooter notice={<Alert variant="destructive"><AlertDescription>처리 결과를 확인하지 못했습니다. 목록에서 상태를 확인하세요.</AlertDescription></Alert>}><Ends action="출고보류"/></DialogFooter></Shell>
+    </Group>
+    <Group title="회색 면 위의 안내" note="색 면은 흰 바탕에만 둡니다. 회색 패널 안에서는 같은 Alert가 면 없이 아이콘과 글로 보입니다.">
+      <Sample from="Alert · 흰 바탕"><Alert variant="warning"><AlertTitle>다시 돌아온 주문</AlertTitle><AlertDescription>신규주문에서 출고대기로 바꾼 적이 있습니다.</AlertDescription></Alert></Sample>
+      <Sample from="Alert · 회색 패널 안"><div className="face-panel flex flex-col gap-4 rounded-lg bg-background p-4"><Alert variant="warning"><AlertTitle>다시 돌아온 주문</AlertTitle><AlertDescription>신규주문에서 출고대기로 바꾼 적이 있습니다.</AlertDescription></Alert><Alert variant="destructive"><AlertDescription>이름을 저장하지 못했습니다. 다시 시도하세요.</AlertDescription></Alert></div></Sample>
+      <Sample from="Input · 회색 패널 안의 오류"><div className="face-panel rounded-lg bg-background p-4"><Input aria-label="할인율" aria-invalid defaultValue="120"/></div></Sample>
     </Group>
     <Group title="저장하지 않고 나갈 때" note="어느 화면에서나 같은 확인 창(LeaveDialog)이 뜹니다. 실제 창은 확인 창 미리보기에서 봅니다.">
       <Shell from="상품 수정, 템플릿, 출고 탭"><div className="p-5 text-body"><h3 className="text-title font-semibold">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
