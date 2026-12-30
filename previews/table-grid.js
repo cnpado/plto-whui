@@ -102,8 +102,12 @@ export class ErpGrid {
   reloadData(){this.rows=[...this.rows];this.refreshedAt=Date.now();this.schedule()}
   async reloadAndWait(){this.reloadData()}
   async saveOrderEdits(rows){
-    for(const row of rows)Object.assign(this.orderEntities().get(String(row.uniq)),row)
-    if(scenario==="order-unknown")throw new RequestError("주문 저장 응답이 없습니다.")
+    for(const row of rows){
+      if(scenario==="order-partial"&&row.uniq==="1002")continue
+      Object.assign(this.orderEntities().get(String(row.uniq)),row)
+    }
+    if(["order-unknown","order-recheck","order-checked","order-mixed"].includes(scenario))
+      throw new RequestError("주문 저장 응답이 없습니다.")
   }
   finishEdit(){}
   async bundleProducts(){return []}

@@ -13,13 +13,13 @@ type EditActions = {
   review: RefObject<HTMLButtonElement | null>
   open: () => void
   revert: () => void
-  check?: { count: number; reload: () => void }
+  check?: { count: number; busy: boolean; reload: () => void }
 }
 
 type Props = BarPosition & {
   kind: "주문" | "상품"
   actions?: EditActions
-  result?: { done: number; issues: string[]; close?: () => void } | null
+  result?: { done: number; issues: string[]; details?: () => void; close?: () => void } | null
   children?: ReactNode
 }
 
@@ -41,12 +41,13 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
             {result.issues.map((message, i) => <p key={i}>{message}</p>)}
           </div>}
         </div>
+        {result.details && <Button variant="ghost" size="sm" className="text-current" onClick={result.details}>결과 보기</Button>}
         {result.close && <Button variant="ghost" size="sm" className="text-current" onClick={result.close}>닫기</Button>}
       </div>}
       {actions?.check && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span>{kind} {formatCount(actions.check.count)}{unit}의 반영 여부를 먼저 확인하세요. 초안은 남아 있습니다.</span>
-        <Button ref={actions.items ? undefined : actions.review} size="sm" loading={actions.busy} className="ml-auto"
-          disabled={actions.blocked} onClick={actions.check.reload}>저장 결과 확인</Button>
+        <span>저장 미확인 · {kind} <b className="font-semibold">{formatCount(actions.check.count)}</b>{unit}</span>
+        <Button ref={actions.items ? undefined : actions.review} size="sm" loading={actions.check.busy} className="ml-auto"
+          variant={actions.items ? "outline" : "default"} disabled={actions.blocked || actions.busy} onClick={actions.check.reload}>저장 결과 확인</Button>
       </div>}
       {actions && actions.items > 0 && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="size-2 shrink-0 rounded-full bg-warning" />
@@ -58,7 +59,8 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
             onClick={async () => {
               if (await ask({
                 title: `수정한 ${formatCount(actions.cells)}칸을 모두 되돌릴까요?`,
-                body: kind === "상품" ? "지금 탭에서 저장하지 않은 상품 수정이 지워집니다." : "저장 결과를 확인 중인 주문을 제외하고 초안을 지웁니다.",
+                body: `${kind === "상품" ? "지금 탭의 " : ""}${kind} ${formatCount(actions.items)}${unit}의 초안을 지웁니다.`
+                  + (actions.check ? ` 저장 미확인 ${formatCount(actions.check.count)}${unit}${kind === "주문" ? "은" : "는"} 그대로 둡니다.` : ""),
                 action: "모두 되돌리기", destructive: true,
               })) actions.revert()
             }}>

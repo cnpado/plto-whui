@@ -30,6 +30,9 @@ const field=find("tbody td input:not([type=checkbox])")
 const review=[find('button[aria-keyshortcuts="Control+s"]')]
 const edit=(id,col,text)=>[[cell(id,col)],[table,key("F2")],[field,el=>type(el,text)],[field,key("Enter")]]
 const order=edit(1001,"shop_opt_name","화이트")
+const orderSave=[...order,review,["주문 1건 저장"]]
+const closeResult=[find('dialog[aria-label="주문 정보 저장 결과"] header [aria-label="닫기"]')]
+const second=edit(1002,"shop_opt_name","그레이")
 const price=edit(11,"sale_price","42000")
 const select=[find('tbody [role="checkbox"]')]
 const memo=find('textarea[aria-label="새 주문 메모"]')
@@ -49,7 +52,13 @@ const scenarios={
   "order-bundle":edit(1002,"to_name","예시 수령자"),
   "order-bundle-edit":edit(1002,"to_name","예시 수령자").slice(0,3),
   "order-review":[...order,review],
-  "order-unknown":[...order,review,["주문 1건 저장"],[find('dialog[aria-label="주문 정보 저장 결과"] footer button')]],
+  "order-saved":orderSave,
+  "order-report":[...orderSave,["결과 보기"]],
+  "order-recheck":orderSave,
+  "order-checked":[...orderSave,[find('dialog[aria-label="주문 정보 저장 결과"] footer button[data-variant="default"]')]],
+  "order-unknown":[...orderSave,closeResult],
+  "order-partial":[...order,...second,review,["주문 2건 저장"]],
+  "order-mixed":[...orderSave,closeResult,...second],
   "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],
   "product-selected":[select],
   "product-edit":price.slice(0,3),

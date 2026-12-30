@@ -302,7 +302,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | 목록이나 내용을 불러오지 못함 | 그 목록 자리에 `LoadFailed` |
 | 목록이나 내용을 기다림 | 그 목록 자리에 `Loading` |
 | 창에서 누르기 전에 읽을 경고, 저장 실패 | `DialogFooter`의 `notice`. 버튼 바로 위 `Alert` |
-| 처리 결과 | 본문 맨 위 `Alert`. 성공과 실패가 섞이면 둘로 나눈다 |
+| 처리 결과 | 창에서 계속 일하면 본문 맨 위 `Alert`에 성공과 실패를 나눠 둔다. 주문·상품 표로 돌아가면 아래 `SheetEditBar`에 확인한 수와 남은 수정을 구분한다 |
 | 표에서 고친 값과 그 결과 | 표에 뜨는 안내 줄 |
 | 다른 화면에서 일어난 일, 나에게 온 일 | 오른쪽 아래 `Notice` |
 | 버튼 하나의 진행 | 글자 버튼에 `loading={처리중}`을 준다. 버튼 안에 회전 아이콘을 보이고 이름과 폭은 유지한다 |
@@ -517,7 +517,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `Loading` / `LoadFailed` / `EmptyMessage` | 최초 대기 / 조회 실패 / 성공한 빈 목록 |
 | `FieldError` / `Alert` / `Notice` | 칸의 입력 오류 / 작업의 경고·실패 / 다른 화면의 알림 |
 | `DataTable` / `GroupTable` / `OrderTable` | 작은 목록 / 묶음이 있는 목록 / 업무 표. 특수한 펼침 행도 공통 머리칸과 여백을 쓴다 |
-| `FloatingBar` | 표 편집·저장 결과를 알리고 마지막 행 아래 공간을 확보한다 |
+| `FloatingBar` / `SheetEditBar` | 표 아래 마지막 행을 가리지 않게 둔다. 저장 전에는 수정한 칸과 대상을 세고, 전부 반영됐으면 결과 창을 거치지 않고 확인한 수를 보여 준다. 주문별 내역은 ‘결과 보기’로 연다. 일부만 반영되면 남은 항목을 먼저 보여 주고, 미확인 건은 그 자리에서 다시 조회한다 |
 | `ListButton` | 메뉴 및 목록의 좌측 정렬 동작. 어두운 메뉴에는 sidebar 사용 |
 | `CellIconButton`, `MemoButton`, `ExpandButton`, `CellLink` | 표 안의 24px·20px 아이콘, 메모, 펼치기, 점선 밑줄 링크 |
 | `FieldTrigger` | 입력칸 형태의 기간 선택 |

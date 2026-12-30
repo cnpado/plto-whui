@@ -3,7 +3,7 @@
  * 고친 칸이 있으면 표 아래쪽 가운데에 떠 있는 줄로 「수정 N칸 · 주문 M건 [모두 되돌리기] [저장]」을 보이고(표를 밀지 않고 겹친다),
  * 저장 전에 주문별 「항목: 전 → 후」 목록과 검사 결과를 보여 준 뒤 ERP 저장 함수로 보낸다.
  * 저장은 order-save.ts가 한다: 저장 직전 다시 불러와 확인하고, 저장 뒤 다시 불러와 주문별로 확인한 주문의 초안만 지운다.
- * 결과는 주문별로 「저장 확인 / 반영 안 됨 / 확인 못 함 / 이번에 빠짐」으로 보인다.
+ * 전부 반영되면 표에서 바로 이어 간다. 결과가 섞이면 주문별로 보여 주고 그 자리에서 다시 확인한다.
  */
 import { useRef, useState, useSyncExternalStore } from "react"
 import { CircleCheck, CircleHelp, CircleMinus, Undo2, CircleX } from "@/components/icons"
@@ -14,6 +14,7 @@ import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
+import { orderReport } from "./order-review"
 import { formatCount } from "@/lib/utils"
 import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
@@ -25,7 +26,7 @@ import { Badge } from "@/components/ui/badge"
 import type { ToneKey } from "./tone"
 
 type Result =
-  | { kind: "report"; outcomes: SaveOutcome[] }
+  | { kind: "report"; outcomes: SaveOutcome[]; version: number }
   | { kind: "blocked" }
   | { kind: "error"; message: string }
   | null
@@ -52,7 +53,7 @@ export function EditBar({
   bottom: number
   onSpace: (px: number) => void
 }) {
-  useSyncExternalStore(store.subscribe, store.getVersion)
+  const version = useSyncExternalStore(store.subscribe, store.getVersion)
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<SavePhase | null>(null)
   const [result, setResult] = useState<Result>(null)
@@ -67,28 +68,28 @@ export function EditBar({
   const close = () => {
     if (saving) return
     setOpen(false)
-    // 결과를 본 뒤 닫으면 결과는 지운다. 모두 저장됐으면 아래 성공 줄로 남긴다.
-    if (result?.kind !== "report" || store.size) setResult(null)
+    setResult(null)
   }
 
-  if (!store.size && !open) {
-    if (result?.kind === "report")
-      return (
-        <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace}
-          result={{ done: result.outcomes.length, issues: [], close: () => setResult(null) }}/>
-      )
-    return null
+  const showReport = (rows: SaveOutcome[], previous?: SaveOutcome[]) => {
+    const { outcomes, complete } = orderReport(rows, previous)
+    setResult({ kind: "report", outcomes, version: store.getVersion() })
+    setOpen(!complete)
   }
+
+  // 새로 편집한 뒤 되돌려도 이전 저장 완료 안내가 다시 나타나지 않게 한다.
+  const confirmed = !open && result?.kind === "report" && result.version === version
+    ? { done: result.outcomes.length, issues: [], details: () => setOpen(true), close }
+    : null
 
   const check = async () => {
-    if (!pending || busy.current) return
+    if (!pending || busy.current || unsupported) return
     busy.current = true
     try {
       const outcomes = await recheckDrafts(store, {
         reload: () => grid.reloadAndWait(), current: () => grid.orderEntities(), onPhase: setPhase,
       })
-      setResult({ kind: "report", outcomes })
-      setOpen(true)
+      showReport(outcomes, open && result?.kind === "report" ? result.outcomes : undefined)
     } finally {
       grid.finishEdit()
       busy.current = false
@@ -107,7 +108,8 @@ export function EditBar({
         send: (rows) => grid.saveOrderEdits(rows),
         onPhase: setPhase,
       })
-      setResult(report.kind === "blocked" ? { kind: "blocked" } : { kind: "report", outcomes: report.outcomes })
+      if (report.kind === "blocked") setResult({ kind: "blocked" })
+      else showReport(report.outcomes)
     } catch (e) {
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {
@@ -119,16 +121,17 @@ export function EditBar({
 
   return (
     <>
-      {store.size > 0 && <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace} actions={{
+      {(store.size > 0 || confirmed) && <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace} result={confirmed} actions={store.size ? {
         cells: store.cellCount(editable), items: editable.length, busy: saving, blocked: !!unsupported, review,
-        check: pending ? { count: pending, reload: () => void check() } : undefined,
+        check: pending ? { count: pending, busy: saving && !open, reload: () => void check() } : undefined,
         revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
-      }}>
+      } : undefined}>
         {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
       </SheetEditBar>}
       {open &&
         (result?.kind === "report" ? (
-          <ResultDialog outcomes={result.outcomes} remaining={editable.length} pending={pending} onClose={close} />
+          <ResultDialog outcomes={result.outcomes} remaining={editable.length} pending={pending}
+            checking={saving} unsupported={unsupported} onCheck={check} onClose={close} />
         ) : (
           <SaveDialog
             store={store}
@@ -158,19 +161,28 @@ const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof
 const OUTCOME_ORDER: SaveOutcome["status"][] = ["mismatch", "unverified", "held", "saved"]
 
 /** 저장 결과: 주문별로 확인한 결과. 반영되지 않았거나 확인하지 못한 주문의 수정 내역은 남아 있다. */
-function ResultDialog({ outcomes, remaining, pending, onClose }: { outcomes: SaveOutcome[]; remaining: number; pending: number; onClose: () => void }) {
+function ResultDialog({ outcomes, remaining, pending, checking, unsupported, onCheck, onClose }: {
+  outcomes: SaveOutcome[]
+  remaining: number
+  pending: number
+  checking: boolean
+  unsupported: string | null
+  onCheck: () => void
+  onClose: () => void
+}) {
+  const canCheck = pending > 0 && !unsupported
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <DialogFrame label="주문 정보 저장 결과" onClose={onClose} outside className="w-[600px]">
+    <DialogFrame label="주문 정보 저장 결과" onClose={checking ? undefined : onClose} outside className="w-[600px]">
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
-        <DialogTitle title="주문 정보 저장 결과" onClose={onClose}>
+        <DialogTitle title="주문 정보 저장 결과" onClose={onClose} disabled={checking}>
           <p className="text-label text-muted-foreground">
-            {pending || remaining ? "확인되지 않은 주문은 수정 내역이 남아 있습니다." : "보낸 내용과 현재 주문 정보가 일치합니다."}
+            {outcomes.some(o => o.status !== "saved") ? "저장이 확인된 주문만 초안에서 뺐습니다." : "보낸 내용과 현재 주문 정보가 일치합니다."}
           </p>
           <p className="mt-2 flex flex-wrap gap-2">
             {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
-              <Badge key={s} tone={OUTCOME_STYLE[s].tone} className="tabular-nums">{OUTCOME_STYLE[s].label} {count(s)}</Badge>
+              <Badge key={s} tone={OUTCOME_STYLE[s].tone} className="tabular-nums">{OUTCOME_STYLE[s].label} {formatCount(count(s))}건</Badge>
             ))}
           </p>
         </DialogTitle>
@@ -203,12 +215,11 @@ function ResultDialog({ outcomes, remaining, pending, onClose }: { outcomes: Sav
           })}
         </ReviewList>
         <DialogFooter>
-          {pending > 0 ? <span className="mr-auto text-label text-muted-foreground">
-            미확인 {formatCount(pending)}건은 창을 닫고 표 아래의 ‘저장 결과 확인’을 누르세요.
-          </span> : remaining > 0 && <span className="mr-auto text-label text-muted-foreground">남은 주문 {formatCount(remaining)}건은 초안을 검토한 뒤 다시 저장하거나 되돌릴 수 있습니다.</span>}
-          <Button {...confirmFocus} onClick={onClose}>
-            닫기
-          </Button>
+          {pending > 0 ? <span className="mr-auto min-w-0 flex-1 text-label text-muted-foreground">
+            {unsupported || (checking ? "주문을 다시 불러오는 중…" : `미확인 ${formatCount(pending)}건의 반영 여부만 조회합니다.`)}
+          </span> : remaining > 0 && <span className="mr-auto text-label text-muted-foreground">초안에 남은 주문 {formatCount(remaining)}건을 검토하세요.</span>}
+          <Button {...(!canCheck && confirmFocus)} variant={canCheck ? "outline" : "default"} disabled={checking} onClick={onClose}>닫기</Button>
+          {canCheck && <Button loading={checking} onClick={onCheck}>저장 결과 확인</Button>}
         </DialogFooter>
       </div>
     </DialogFrame>

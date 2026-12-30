@@ -157,7 +157,7 @@ export function ProductSheet(props: Props) {
             result={outcome && { ...outcome, close: pending ? undefined : () => setOutcome(null) }}
             actions={drafts.size ? {
               cells: drafts.size, items: pending ? 0 : groups.length, busy: saving, blocked: !ctx, review,
-              check: pending ? { count: pending.size, reload: () => void submit(true) } : undefined,
+              check: pending ? { count: pending.size, busy: saving, reload: () => void submit(true) } : undefined,
               revert: () => { setDrafts(new Map()); setOutcome(null) }, open: () => setOpen(true),
             } : undefined}>
             {other && <p className="text-table">다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요.</p>}

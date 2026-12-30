@@ -65,13 +65,13 @@ export async function saveDrafts(store: EditStore, deps: SaveDeps): Promise<Save
 
 function unknownResults(sent: Draft[], reason: string): SaveOutcome[] {
   return sent.map(({uniq, title}) => ({
-    uniq, title, status: "unverified", reason: reason + " 표 아래에서 저장 결과를 확인하세요.",
+    uniq, title, status: "unverified", reason,
   }))
 }
 
 type OrderReader = Pick<SaveDeps, "reload" | "current" | "onPhase">
 
-/** 결과 창을 닫고 다시 확인할 때는 저장 함수를 받지 않는다. */
+/** 결과 창이나 표에서 다시 확인할 때는 저장 함수를 받지 않는다. */
 export function recheckDrafts(store: EditStore, deps: OrderReader) {
   return checkOrders(store, store.list().filter(d => d.pending), deps)
 }
