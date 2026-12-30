@@ -8,7 +8,7 @@ import { MemoDot } from "@/ui/MemoImportant"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
 import { PanelRightOpen, TriangleAlert } from "@/components/icons"
 import { Button } from "@/components/ui/button"
-import { ChangeSummary, ProductHeader, ProductNav, ProductSteps, SkuGapAlert, type NavItem } from "@/ui/ProductForm"
+import { ChangeSummary, OptionLimits, ProductHeader, ProductNav, ProductSteps, SkuGapAlert, type NavItem } from "@/ui/ProductForm"
 import { ProductReference } from "@/ui/ProductReference"
 import { Activity, useReplacement } from "./detail-dialog"
 
@@ -195,7 +195,7 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
         disabled: !!view.locked && tab !== view.tab })), extra].filter((items) => items.length > 0)} />}
     {aside && form.reference && createPortal(<ProductReference source={form.reference} tab={view.tab} disabled={!!view.busy} onJump={jump}
       onOpen={() => refer(true)} onCollapse={() => refer(false)} />, aside.container)}
-    {skuGaps && createPortal(<SkuGapAlert gaps={gaps} />, skuGaps)}
+    {skuGaps && createPortal(<><OptionLimits limits={view.limits ?? []} /><SkuGapAlert gaps={gaps} /></>, skuGaps)}
     {createPortal(<ProductHeader view={view} image={find(panel, "image")?.querySelector<HTMLImageElement>(".is-added img")?.src ?? ""} />, header)}
     {createPortal(<ChangeSummary note={view.busy ? "상품을 등록하고 있습니다." : view.locked} labels={form.plain ? [] : changes.map((c) => c.label)} />, summary)}
     {target && visited && createPortal(<PortalContainerContext.Provider value={activity.portal}>

@@ -1,3 +1,4 @@
+import {templateQuestion} from "@/lib/template-question"
 import {useEffect,useLayoutEffect,useRef,useState} from "react"
 import {createRoot} from "react-dom/client"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
@@ -55,6 +56,8 @@ const questions={
   "ask-finish":{title:"선택한 12건을 출고완료로 변경할까요?",body:"쇼핑몰 운송장 전송은 별도로 진행하세요.",action:"출고완료로 변경"},
   "ask-send":{title:"선택한 12건의 운송장을 쇼핑몰에 전송할까요?",body:"전송 후에는 수정 전송할 수 없습니다.",action:"운송장 전송"},
   "ask-overlap":{title:"다른 탭과 겹치는 주문을 처리할까요?",body:"선택한 주문 중 다른 출고 탭에도 들어 있는 주문이 있습니다. 이미 처리하고 있는지 확인하세요.",action:"출고완료 계속"},
+  "ask-template":templateQuestion(127),
+  "ask-template-unknown":templateQuestion(null),
   "ask-server":{title:"메모 서버에 1.2.3 버전을 적용할까요?",body:"백업한 뒤 서버를 재시작합니다. 재시작하는 동안 모든 직원이 메모를 쓸 수 없습니다.",action:"백업하고 적용"},
 }
 function Ask({answered}) {

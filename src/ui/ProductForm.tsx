@@ -76,6 +76,11 @@ export function ProductSteps({ steps, tab, invalid, locked, onSelect, children }
 const SHOWN_GAPS = 3
 const skuName = ({ code, name }: { code: string; name: string }) => name ? `${name} (${code})` : code
 /** 옵션·SKU 구역 맨 위의 안내. 마스터상품과 같은 SKU상품을 연결하면 저장 전에도 사라진다. */
+/** 옵션을 고르거나 바꿀 수 없는 이유. 고칠 문제가 아니라 참고할 내용이라 회색 글로 둔다. */
+export function OptionLimits({ limits }: { limits: readonly string[] }) {
+  return limits.map((text) => <p key={text} className="mb-3 break-keep text-table text-muted-foreground">{text}</p>)
+}
+
 export function SkuGapAlert({ gaps }: { gaps: readonly SkuGap[] }) {
   if (!gaps.length) return null
   const rest = gaps.length - SHOWN_GAPS

@@ -50,6 +50,9 @@ export function dismiss(id: number) {
   changed()
 }
 
+/** 물을 창을 그릴 수 있는지. 없으면 ask는 바로 아니라고 답하므로, 다른 방법으로 물어야 할 때 먼저 본다. */
+export const canAsk = () => listeners.size > 0
+
 export const askStore = {
   subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn) } },
   questions: () => questions,

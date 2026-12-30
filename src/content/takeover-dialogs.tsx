@@ -9,6 +9,8 @@ import { installProductAdd } from "@/bridge/product-add"
 import { installProductForm } from "@/bridge/product-form"
 import { installProductTools } from "@/bridge/product-tools"
 import { holdOrders, installTakeover, instructOrders, type Takeover } from "@/bridge/modal-takeover"
+import { installTemplateSave } from "@/bridge/template-save"
+import { ask, canAsk } from "@/lib/ask"
 import { nickOf } from "@/lib/corp"
 import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
@@ -95,6 +97,7 @@ export function setupTakeoverDialogs(enabled: () => boolean, shadowParts: Shadow
   installProductForm(injector(), enabled, (e) => diag(`상품 양식 정리 오류 ${String(e)}`))
   installProductAdd(injector(), enabled, (e) => diag(`상품 등록 양식 정리 오류 ${String(e)}`))
   installProductTools(injector(), enabled, (e) => diag(`상품 작업 창 정리 오류 ${String(e)}`))
+  installTemplateSave(injector(), enabled, { ready: canAsk, ask })
   installTakeover(injector(), enabled, (takeover) => {
     if (!mounted) {
       mounted = true

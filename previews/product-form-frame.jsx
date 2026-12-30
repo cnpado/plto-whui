@@ -89,8 +89,8 @@ const products={
   detail:async()=>({data:{results:{ol_shop_no:70,opt_sub_table:saved}}}),
 }
 const scope={
-  tabActive:master?2:1,prodOpt:{matchStockList:many?[]:linked,options_table:many?linked:[]},modal_title:"가상스토어 - demo_store",modal_title_sub:"",
-  data:{sale_no:7,opt_type:many?"조합형":"옵션없음",pa_shop_cd:"DEMO",shop_cd:master?"Z000":"DEMO",shop_sale_name:bare?"":"예시 무선 마우스 저소음 블루투스",c_sale_cd:"demo-mouse-01",shop_sale_no:master?"":"1234567890",sale_status:master?"":bare?"판매중지":"판매중"},
+  disabled:{esm_opt:scenario==="limit-category"},tabActive:master?2:1,prodOpt:{matchStockList:many?[]:linked,options_table:many?linked:[]},modal_title:"가상스토어 - demo_store",modal_title_sub:"",
+  data:{sale_no:7,opt_type:many?"조합형":"옵션없음",pa_shop_cd:scenario==="limit-category"?"A001":scenario==="limit-master"?"B378":"DEMO",std_ol_yn:scenario.startsWith("limit")?1:0,shop_cd:master?"Z000":"DEMO",shop_sale_name:bare?"":"예시 무선 마우스 저소음 블루투스",c_sale_cd:"demo-mouse-01",shop_sale_no:master?"":"1234567890",sale_status:master?"":bare?"판매중지":"판매중"},
   $watch:(get,run)=>watchers.push({get,run,last:get()}),$apply:fn=>{fn();digest()},
   changeTab:n=>{scope.tabActive=n},validTab:n=>failed&&n===2,submitListner(){},
 }
@@ -132,7 +132,7 @@ const save=()=>{
 modal.querySelector(".modal-footer .btn-primary").addEventListener("click",save)
 setTimeout(()=>{
   if(scenario==="notice") modal.querySelector(".whui-note").open=true
-  if(scenario==="options"||skuDiff||wide) inNav("옵션")
+  if(scenario==="options"||skuDiff||wide||scenario.startsWith("limit")) inNav("옵션")
   if(scenario==="memo"||scenario==="log") inNav(scenario==="memo"?"메모":"로그")
   if(scenario==="changed"||scenario==="leave") {
     const price=modal.querySelector('[data-whui-section="price"] input')

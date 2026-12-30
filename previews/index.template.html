@@ -70,7 +70,7 @@ addEventListener("message",e=>{
   fit(frame.parentElement)
 })
 for(const status of [...new Set(survey.map(s=>s.status))]) {
-  add(aside,"h3",{개선:"개선한 화면",확인만:"조사하고 그대로 둔 화면","다음 후보":"다음에 개선할 후보"}[status]??status)
+  add(aside,"h3",{개선:"개선한 화면","일부 개선":"일부만 개선한 화면",확인만:"조사하고 그대로 둔 화면","다음 후보":"다음에 개선할 후보"}[status]??status)
   for(const s of survey.filter(s=>s.status===status)) entry(s.title,s.views.length?String(s.views.length):"",()=>{
     add(article,"h2",s.title);add(article,"p",s.when,{class:"when"})
     const facts=add(article,"div","",{class:"facts"})

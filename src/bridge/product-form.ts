@@ -6,6 +6,7 @@
  * 양식이 예상과 다르면 플토 창을 원래대로 연다. 머리말과 구역 목록은 ui/ProductForm이 그린다.
  */
 
+import { optionLimits } from "./option-limits"
 import type { ReferenceSource } from "@/lib/product-reference"
 import type { TemplateSource } from "@/lib/detail-template"
 import { templateSource } from "./detail-template"
@@ -236,6 +237,8 @@ export type ProductView = {
   title?: string
   /** 첫 단계를 마치기 전에 나머지 구역을 열 수 없는 이유 */
   locked?: string
+  /** 옵션을 고르거나 바꿀 수 없는 이유 */
+  limits?: string[]
   /** 플토가 등록하는 중 */
   busy?: boolean
 }
@@ -296,6 +299,7 @@ export function productFormSource(scope: Any): ProductFormSource {
     tone: saleStatus(str(scope.data.sale_status))?.tone,
     invalid: [1, 2, 3, 4, 5].filter((tab) => scope.validTab(tab)),
     tab: scope.tabActive,
+    limits: optionLimits(scope),
   })
   const { view, subscribe } = watchView(scope, read)
   const original = scope.changeTab
