@@ -51,6 +51,7 @@ import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
+import type { BarPosition } from "@/components/ui/floating-bar"
 import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
 import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
@@ -797,6 +798,7 @@ export function OrderTable({
   revealOrder,
   store,
   pendingEdits = false,
+  renderBar,
   detailCollapsed = false,
   onOpenDetail,
   search = null,
@@ -815,8 +817,10 @@ export function OrderTable({
   revealOrder?: ErpRow
   /** 표에서 고친 값(저장 전) */
   store: EditStore
-  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
   pendingEdits?: boolean
+  /** 표 하단의 편집·결과 안내를 가로 스크롤 막대 위에 놓는다. */
+  renderBar?: (position: BarPosition) => ReactNode
+  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
   detailCollapsed?: boolean
   onOpenDetail?: () => void
 }) {
@@ -1781,7 +1785,8 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {grid.isOrderList && !cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
+      {renderBar ? renderBar({ bottom: scrollbarH + 12, onSpace: setBarSpace }) : grid.isOrderList && !cellDraft &&
+        <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}

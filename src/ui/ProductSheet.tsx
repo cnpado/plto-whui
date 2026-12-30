@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
-import { ask } from "@/lib/ask"
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { SheetEditBar } from "./SheetEditBar"
 import { formatCount } from "@/lib/utils"
 import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
@@ -16,7 +16,6 @@ import { OrderTable } from "./OrderTable"
 import { Memos } from "./DetailPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 type Props = ComponentProps<typeof OrderTable>
 
@@ -126,8 +125,12 @@ export function ProductSheet(props: Props) {
 
   // 가격 조정은 저장한 뒤 표를 다시 불러온다. 표에서 고치던 초안이 있으면 먼저 정리하게 한다.
   const editing = byScope.size > 0 || saving
-  const priceTools = ctx && !ctx.sku && ctx.prices && <Button variant="outline" size="sm" disabled={editing}
-    title={editing ? "표에서 고친 내용을 먼저 저장하거나 되돌리세요." : "상품을 찾아 고르고 판매가를 할인율로 역산해 고칩니다."}
+  const priceHint = useId()
+  const canAdjust = ctx && !ctx.sku && ctx.prices
+  const other = byScope.size > (drafts.size ? 1 : 0)
+  const priceTools = canAdjust && <Button variant="outline" size="sm" disabled={editing}
+    aria-describedby={editing ? priceHint : undefined}
+    title="상품을 찾아 고르고 판매가를 할인율로 역산해 고칩니다."
     onClick={() => setAdjust({ picked: grid.priceSelection(), book: prices.ready ? priceBook(() => grid.reloadData()) : null })}>가격 일괄 조정
     {prices.alert > 0 ? <span className="text-danger-fg tabular-nums">확인 {prices.alert}</span> : prices.active > 0 && <span className="text-muted-foreground tabular-nums">{prices.active}</span>}</Button>
   const categories = adjust ? search?.categories() : null
@@ -135,29 +138,23 @@ export function ProductSheet(props: Props) {
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
     <div className="flex min-h-0 flex-1">
       <div className="min-w-0 flex-1">
-        <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={!!byScope.size || saving} cellDraft={cellDraft} onActivate={(row, section) => {
-          if (section === "memo") setLog(false)
-          if (section === "memo" || panelRow) setPanelRow(row)
-        }}/>
+        <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
+          renderBar={position => (editing || outcome) && <SheetEditBar {...position} kind="상품"
+            result={outcome && { ...outcome, close: () => setOutcome(null) }}
+            actions={drafts.size ? {
+              cells: drafts.size, items: groups.length, busy: saving, blocked: !ctx, review,
+              revert: () => { setDrafts(new Map()); setOutcome(null) }, open: () => setOpen(true),
+            } : undefined}>
+            {other && <p className="text-table">다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요.</p>}
+            {canAdjust && editing && <p className="text-table" id={priceHint}>가격 일괄 조정은 표에서 고친 내용을 모두 저장하거나 되돌린 뒤 사용할 수 있습니다.</p>}
+          </SheetEditBar>}
+          onActivate={(row, section) => {
+            if (section === "memo") setLog(false)
+            if (section === "memo" || panelRow) setPanelRow(row)
+          }}/>
       </div>
       {panelRow && <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow} close={() => setPanelRow(undefined)}/>}
     </div>
-    {outcome && <div className="flex shrink-0 items-start gap-2 pt-2">
-      <div className="flex max-h-32 min-w-0 flex-1 flex-col gap-2 overflow-auto">
-        {outcome.done > 0 && <Alert variant="success"><AlertTitle>상품 {formatCount(outcome.done)}개의 저장을 확인했습니다</AlertTitle></Alert>}
-        {outcome.issues.length > 0 && <Alert variant="destructive"><AlertTitle>저장하지 못했거나 확인할 상품이 있습니다</AlertTitle>
-          <AlertDescription>{outcome.issues.map((text, i) => <p key={i}>{text}</p>)}</AlertDescription></Alert>}
-      </div>
-      <Button size="sm" variant="ghost" onClick={() => setOutcome(null)}>닫기</Button>
-    </div>}
-    {byScope.size > 0 && !drafts.size && <Alert variant="warning"><AlertDescription>다른 상품 탭에 저장하지 않은 수정이 있습니다. 편집한 탭에서 확인하세요.</AlertDescription></Alert>}
-    {drafts.size > 0 && <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-warning-bg px-3 py-2 text-warning-fg">
-      <span>수정 {formatCount(drafts.size)}칸 · 상품 {formatCount(groups.length)}개</span>
-      <Button variant="ghost" size="sm" disabled={saving} onClick={async () => {
-        if (await ask({ title: `수정한 ${formatCount(drafts.size)}칸을 모두 되돌릴까요?`, body: "지금 탭에서 저장하지 않은 상품 수정이 지워집니다.", action: "모두 되돌리기", destructive: true })) { setDrafts(new Map()); setOutcome(null) }
-      }}>모두 되돌리기</Button>
-      <Button ref={review} size="sm" disabled={!ctx || saving} aria-keyshortcuts="Control+s" onClick={() => setOpen(true)}>저장 <kbd className="text-caption opacity-75">Ctrl+S</kbd></Button>
-    </div>}
     {adjust && <PriceAdjustDialog selection={adjust.picked} book={adjust.book} categories={categories?.categories ?? []} category={categories?.picked ?? null}
       load={picked => loadPriceProducts(priceIO, picked)}
       find={query => findPriceProducts(priceIO, query)}

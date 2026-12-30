@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { Loader2 } from "@/components/icons"
 import { Checkbox } from "@/components/ui/checkbox"
 import { formatCount } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -60,8 +59,8 @@ export function ProductSaveDialog({ groups, sku, enabled, saving, revert, close,
         </label>}
       </>}>
           <Button {...(!enabled && confirmFocus)} variant="outline" disabled={saving} onClick={close}>취소</Button>
-          <Button {...(canSave && confirmFocus)} disabled={!canSave} aria-busy={saving || undefined} onClick={() => { if (canSave) save() }}>
-            {saving && <Loader2 className="motion-safe:animate-spin" />}상품 {formatCount(groups.length)}개 저장
+          <Button {...(canSave && confirmFocus)} disabled={!canSave} loading={saving} onClick={() => { if (canSave) save() }}>
+            상품 {formatCount(groups.length)}개 저장
           </Button>
       </DialogFooter>
     </div>

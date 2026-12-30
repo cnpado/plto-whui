@@ -6,11 +6,10 @@
  * 결과는 주문별로 「저장 확인 / 반영 안 됨 / 확인 못 함 / 이번에 빠짐」으로 보인다.
  */
 import { useRef, useState, useSyncExternalStore } from "react"
-import { ask } from "@/lib/ask"
-import { CircleCheck, CircleHelp, Loader2, CircleMinus, Undo2, CircleX } from "@/components/icons"
+import { CircleCheck, CircleHelp, CircleMinus, Undo2, CircleX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
-import { FloatingBar } from "@/components/ui/floating-bar"
+import { SheetEditBar } from "./SheetEditBar"
 import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
@@ -72,12 +71,8 @@ export function EditBar({
   if (!store.size && !open) {
     if (result?.kind === "report")
       return (
-        <FloatingBar bottom={bottom} onSpace={onSpace} className="border-success-line bg-success-bg text-success-fg">
-          <CircleCheck className="size-4" /> 주문 {result.outcomes.length}건이 플토에 반영된 것을 확인했습니다.
-          <Button variant="ghost" size="sm" onClick={() => setResult(null)}>
-            닫기
-          </Button>
-        </FloatingBar>
+        <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace}
+          result={{ done: result.outcomes.length, issues: [], close: () => setResult(null) }}/>
       )
     return null
   }
@@ -103,37 +98,12 @@ export function EditBar({
 
   return (
     <>
-      {store.size > 0 && (
-        <FloatingBar bottom={bottom} onSpace={onSpace} className="border-warning-line bg-warning-bg text-warning-fg">
-          <span className="size-2 rounded-full bg-warning" />
-          <span>
-            저장하지 않은 수정 <b className="font-semibold">{store.cellCount()}</b>칸 · 주문 <b className="font-semibold">{store.size}</b>건
-          </span>
-          {unsupported && <span className="text-danger-fg">· 저장할 수 없음: {unsupported}</span>}
-          <div className="ml-2 flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-warning-fg hover:bg-warning-bg-hover"
-              disabled={saving}
-              onClick={async () => {
-                if (await ask({ title: `수정한 ${formatCount(store.cellCount())}칸을 모두 되돌릴까요?`, body: "저장하지 않은 수정이 지워집니다.", action: "모두 되돌리기", destructive: true })) store.clear()
-              }}
-            >
-              <Undo2 /> 모두 되돌리기
-            </Button>
-            <Button size="sm" ref={review} disabled={!!unsupported || saving}
-              aria-keyshortcuts="Control+s" title="저장 내용 확인 (Ctrl+S)"
-              onClick={() => {
-                setResult(null)
-                setOpen(true)
-              }}
-            >
-              저장 <kbd className="text-caption opacity-75">Ctrl+S</kbd>
-            </Button>
-          </div>
-        </FloatingBar>
-      )}
+      {store.size > 0 && <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace} actions={{
+        cells: store.cellCount(), items: store.size, busy: saving, blocked: !!unsupported, review,
+        revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
+      }}>
+        {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
+      </SheetEditBar>}
       {open &&
         (result?.kind === "report" ? (
           <ResultDialog outcomes={result.outcomes} remaining={store.size} onClose={close} />
@@ -284,9 +254,8 @@ function SaveDialog({
           <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
             취소
           </Button>
-          <Button {...(!saveBlocked && !saving && confirmFocus)} disabled={saving || saveBlocked} onClick={onSave}>
-            {saving && <Loader2 className="motion-safe:animate-spin" />}
-            주문 {drafts.length - offPage}건 저장
+          <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked} onClick={onSave}>
+            주문 {formatCount(drafts.length - offPage)}건 저장
           </Button>
         </DialogFooter>
       </div>
