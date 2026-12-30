@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { createPortal } from "react-dom"
 import type { ProductFormSource } from "@/bridge/product-form"
 import type { DetailTarget } from "@/bridge/detail-target"
+import type { SkuGap, SkuSource } from "@/bridge/sku-check"
 import { PortalContainerContext } from "@/lib/portal"
 import { MemoDot } from "@/ui/MemoImportant"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
-import { PanelRightOpen } from "@/components/icons"
+import { PanelRightOpen, TriangleAlert } from "@/components/icons"
 import { Button } from "@/components/ui/button"
-import { ChangeSummary, ProductHeader, ProductNav, ProductSteps, type NavItem } from "@/ui/ProductForm"
+import { ChangeSummary, ProductHeader, ProductNav, ProductSteps, SkuGapAlert, type NavItem } from "@/ui/ProductForm"
 import { ProductReference } from "@/ui/ProductReference"
 import { Activity, useReplacement } from "./detail-dialog"
 
@@ -57,6 +58,9 @@ function focusField(el: HTMLElement) {
   own.find((node) => node.matches("input, select, textarea, button") && !node.matches(":disabled, [data-whui-proxied]") && shown(node))?.focus({ preventScroll: true })
 }
 
+const noGaps: readonly SkuGap[] = []
+const noSkus: SkuSource = { subscribe: () => () => {}, view: () => noGaps }
+
 const OPEN_KEY = "whui:product-reference-open"
 const savedOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== "0" } catch { return true } }
 
@@ -68,14 +72,18 @@ type Props = {
   header: HTMLElement
   activity: { container: HTMLElement; portal: HTMLElement }
   summary: HTMLElement
+  /** 마스터상품과 다른 SKU상품 안내를 두는 자리. 옵션·SKU 구역의 맨 위다. */
+  skuGaps?: HTMLElement
   /** 참고 상품을 두는 자리. 등록 화면에만 있다. */
   aside?: { container: HTMLElement; portal: HTMLElement }
   target?: DetailTarget
   changes: Change[]
 }
 
-export function ProductDialog({ form, modal, nav, panel, header, activity, summary, aside, target, changes }: Props) {
+export function ProductDialog({ form, modal, nav, panel, header, activity, summary, skuGaps, aside, target, changes }: Props) {
   const view = useSyncExternalStore(form.subscribe, form.view)
+  const skus = form.skus ?? noSkus
+  const gaps = useSyncExternalStore(skus.subscribe, skus.view)
   const flags = useMemoFlags()
   const [page, setPage] = useState<"form" | "memo" | "log">("form")
   const [visited, setVisited] = useState(false)
@@ -183,9 +191,11 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
       {aside && !referring && <Button variant="outline" size="sm" onClick={() => refer(true)}><PanelRightOpen />참고 상품</Button>}
     </ProductSteps> : <ProductNav current={selected} onSelect={(id) => id === "memo" || id === "log" ? open(id) : go(id)}
       groups={[sections.map(({ id, title, tab }) => ({ id, label: title, problem: problems.has(id), changed: !form.plain && changed.has(id),
+        mark: id === "option" && gaps.length > 0 ? <TriangleAlert role="img" aria-label="마스터상품과 SKU상품이 다름" className="text-warning-fg" /> : undefined,
         disabled: !!view.locked && tab !== view.tab })), extra].filter((items) => items.length > 0)} />}
     {aside && form.reference && createPortal(<ProductReference source={form.reference} tab={view.tab} disabled={!!view.busy} onJump={jump}
       onOpen={() => refer(true)} onCollapse={() => refer(false)} />, aside.container)}
+    {skuGaps && createPortal(<SkuGapAlert gaps={gaps} />, skuGaps)}
     {createPortal(<ProductHeader view={view} image={find(panel, "image")?.querySelector<HTMLImageElement>(".is-added img")?.src ?? ""} />, header)}
     {createPortal(<ChangeSummary note={view.busy ? "상품을 등록하고 있습니다." : view.locked} labels={form.plain ? [] : changes.map((c) => c.label)} />, summary)}
     {target && visited && createPortal(<PortalContainerContext.Provider value={activity.portal}>

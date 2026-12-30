@@ -1,7 +1,9 @@
 /** 상품 수정 창의 머리말, 구역 목록, 바뀐 항목 안내. 입력칸은 플토 양식이 그린다(bridge/product-form.ts). */
-import { CircleAlert } from "@/components/icons"
+import { CircleAlert, TriangleAlert } from "@/components/icons"
 import { type ReactNode } from "react"
 import type { ProductView } from "@/bridge/product-form"
+import type { SkuGap } from "@/bridge/sku-check"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { ListButton } from "@/components/ui/list-button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -69,6 +71,29 @@ export function ProductSteps({ steps, tab, invalid, locked, onSelect, children }
     </ToggleGroup>
     {children}
   </div>
+}
+
+const SHOWN_GAPS = 3
+const skuName = ({ code, name }: { code: string; name: string }) => name ? `${name} (${code})` : code
+/** 옵션·SKU 구역 맨 위의 안내. 마스터상품과 같은 SKU상품을 연결하면 저장 전에도 사라진다. */
+export function SkuGapAlert({ gaps }: { gaps: readonly SkuGap[] }) {
+  if (!gaps.length) return null
+  const rest = gaps.length - SHOWN_GAPS
+  return <Alert variant="warning" className="mb-4 gap-y-2">
+    <TriangleAlert />
+    <AlertTitle>마스터상품과 다른 SKU상품이 연결되어 있습니다</AlertTitle>
+    <AlertDescription className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
+        {gaps.slice(0, SHOWN_GAPS).map((gap) => <li key={gap.option + gap.code}>
+          {gap.option && <p className="font-medium">{gap.option}</p>}
+          <p>지금 연결: {skuName(gap)}</p>
+          <p>마스터상품: {gap.master ? skuName(gap.master) : "이 SKU상품이 없습니다."}</p>
+        </li>)}
+      </ul>
+      {rest > 0 && <p>외 {rest}개 옵션도 다릅니다.</p>}
+      <p>주문이 들어오면 지금 연결된 상품이 출고됩니다. 일부러 다르게 둔 것이 아니면 SKU코드 옆 돋보기로 다시 연결해 주세요.</p>
+    </AlertDescription>
+  </Alert>
 }
 
 const SHOWN_LABELS = 3

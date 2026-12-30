@@ -10,6 +10,7 @@ import type { ReferenceSource } from "@/lib/product-reference"
 import type { TemplateSource } from "@/lib/detail-template"
 import { templateSource } from "./detail-template"
 import { keepSku } from "./keep-sku"
+import { skuSource, type SkuSource } from "./sku-check"
 import { rememberSkuRow } from "./sku-search"
 import { saleStatus } from "./sale-status"
 import type { Tone } from "./template"
@@ -245,6 +246,8 @@ export type ProductFormSource = {
   steps?: readonly { tab: number; label: string }[]
   /** 옆에 두고 보는 참고 상품 */
   reference?: ReferenceSource
+  /** 마스터상품과 다르게 연결된 SKU상품. 마스터상품과 새로 등록하는 양식에는 없다. */
+  skus?: SkuSource
   /** 메모와 로그가 없는 양식(새로 등록) */
   plain?: boolean
   subscribe(listener: () => void): () => void
@@ -334,7 +337,7 @@ export function installProductForm(services: Any, enabled: () => boolean, failed
     const result = original.call(this, instance, { ...options, content })
     const modal: HTMLElement | undefined = stack.getTop()?.value.modalDomEl?.[0]
     if (modal) {
-      sources.set(modal, productFormSource(options.scope))
+      sources.set(modal, { ...productFormSource(options.scope), skus: skuSource(options.scope, services) })
       keepSku(options.scope)
       rememberSkuRow(options.scope)
       try { templates.set(modal, templateSource(options.scope, services)) } catch (e) { failed(e) }

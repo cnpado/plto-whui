@@ -4,7 +4,7 @@ import {overlayCss} from "@/content/overlays"
 import {after,button,field,help,money,nativeBase,radios,row,select,shadowParts} from "./product-form-kit"
 
 const scenario=location.hash.slice(1)
-const master=scenario==="master",bare=scenario==="bare",many=scenario==="options"
+const master=scenario==="master",bare=scenario==="bare",many=scenario==="options"||scenario==="sku-diff-many",skuDiff=scenario.startsWith("sku-diff")
 const image="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#dfe7ee"/><rect x="20" y="16" width="40" height="48" rx="4" fill="#5b7f9c"/></svg>')
 const upload="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><path d="M40 20v40M20 40h40" stroke="#777" stroke-width="8"/></svg>')
 
@@ -76,9 +76,16 @@ const render=()=>{
 }
 const digest=()=>{watchers.forEach(w=>{const v=w.get();if(v!==w.last){w.last=v;w.run(v)}});render()}
 let failed=false
+const linked=skus.map(([code,option])=>({prod_no:1,sku_cd:code,prod_name:"예시 무선 마우스"+(many?" "+option:""),attr1:many?option:""}))
+// 마스터상품에 연결된 SKU상품. 다른 상태에서는 지금 연결과 같다.
+const saved=linked.map((r,i)=>({prod_no:1,sku_cd:skuDiff?(many?linked[(i+1)%linked.length].sku_cd:"DEMO-SKU-07"):r.sku_cd,prod_name:skuDiff?(many?linked[(i+1)%linked.length].prod_name:"예시 무선 마우스 저소음"):r.prod_name,opt_name1:r.attr1}))
+const products={
+  onlineProductList:async()=>({data:{results:[{shop_cd:"Z000",sale_no:7,ol_shop_no:70}]}}),
+  detail:async()=>({data:{results:{ol_shop_no:70,opt_sub_table:saved}}}),
+}
 const scope={
-  tabActive:master?2:1,prodOpt:{},modal_title:"가상스토어 - demo_store",modal_title_sub:"",
-  data:{pa_shop_cd:"DEMO",shop_cd:master?"Z000":"DEMO",shop_sale_name:bare?"":"예시 무선 마우스 저소음 블루투스",c_sale_cd:"demo-mouse-01",shop_sale_no:master?"":"1234567890",sale_status:master?"":bare?"판매중지":"판매중"},
+  tabActive:master?2:1,prodOpt:{matchStockList:many?[]:linked,options_table:many?linked:[]},modal_title:"가상스토어 - demo_store",modal_title_sub:"",
+  data:{sale_no:7,opt_type:many?"조합형":"옵션없음",pa_shop_cd:"DEMO",shop_cd:master?"Z000":"DEMO",shop_sale_name:bare?"":"예시 무선 마우스 저소음 블루투스",c_sale_cd:"demo-mouse-01",shop_sale_no:master?"":"1234567890",sale_status:master?"":bare?"판매중지":"판매중"},
   $watch:(get,run)=>watchers.push({get,run,last:get()}),$apply:fn=>{fn();digest()},
   changeTab:n=>{scope.tabActive=n},validTab:n=>failed&&n===2,submitListner(){},
 }
@@ -93,7 +100,7 @@ const stack={
   },
   getTop:()=>({value:{modalDomEl:[modal]}}),
 }
-installProductForm({get:()=>stack},()=>true,e=>{throw e})
+installProductForm({get:name=>name==="onlineProductModel"?products:stack},()=>true,e=>{throw e})
 stack.open({}, {content:template,scope})
 if(master) modal.querySelectorAll('[data-whui-section="category"],[data-whui-section="shop"]').forEach(el=>el.parentElement.remove())
 render()
@@ -120,7 +127,7 @@ const save=()=>{
 modal.querySelector(".modal-footer .btn-primary").addEventListener("click",save)
 setTimeout(()=>{
   if(scenario==="notice") modal.querySelector(".whui-note").open=true
-  if(scenario==="options") inNav("옵션")
+  if(scenario==="options"||skuDiff) inNav("옵션")
   if(scenario==="memo"||scenario==="log") inNav(scenario==="memo"?"메모":"로그")
   if(scenario==="changed"||scenario==="leave") {
     const price=modal.querySelector('[data-whui-section="price"] input')

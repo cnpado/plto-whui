@@ -178,6 +178,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const summaryHost = document.createElement("div")
   const laterHost = document.createElement("div")
   const asideHost = document.createElement("div")
+  const skuHost = document.createElement("div")
   tabsHost.setAttribute(form?.steps ? "data-whui-product-steps" : form ? "data-whui-product-nav" : "data-whui-detail-tabs", "")
   // 단계 탭은 제목 바로 아래에 두어 본문과 함께 스크롤되지 않게 한다.
   if (form?.steps) nav.parentElement!.before(tabsHost)
@@ -187,6 +188,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
     footer.before(asideHost)
   }
   if (form) {
+    if (form.skus) panel.querySelector('[data-whui-section="option"] > h2')?.after(skuHost)
     headerHost.style.cssText = "flex: 1; min-width: 0"
     close.before(headerHost)
     activityHost.setAttribute("data-whui-product-activity", "")
@@ -203,7 +205,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
   const actions = shadowParts(actionsHost)
   const dismiss = shadowParts(closeHost)
   const frame = form && { form, header: shadowParts(headerHost).container, activity: shadowParts(activityHost), summary: shadowParts(summaryHost).container,
-    aside: form.reference && shadowParts(asideHost) }
+    skuGaps: form.skus && shadowParts(skuHost).container, aside: form.reference && shadowParts(asideHost) }
   const later = form && shadowParts(laterHost).container
   const root = createRoot(container)
   const product = panel.querySelector(".prodform_add") ? productControls(panel, container, () => update()) : undefined
@@ -277,7 +279,7 @@ function mount(modal: HTMLElement, parts: Parts, target: DetailTarget | undefine
       root.unmount()
       product?.dispose()
       images?.dispose()
-      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost, laterHost, asideHost]) host.remove()
+      for (const host of [tabsHost, actionsHost, closeHost, popupHost, headerHost, activityHost, summaryHost, laterHost, asideHost, skuHost]) host.remove()
     },
   }
 }
