@@ -1,3 +1,4 @@
+import {type} from "./preview-input"
 import {createRoot} from "react-dom/client"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
@@ -32,7 +33,7 @@ const never=()=>new Promise(()=>{})
 const load=async()=>products.filter(p=>p.product<3)
 // 전체에서는 두 상품씩 이어 받고, 분류에서는 하위까지 모두 받는다.
 const find=async({word,categories:ids,start})=>{
-  if(state==="loading") return never()
+  if(state==="loading"||(state==="search-wait"&&word)) return never()
   if(state==="failed") throw Error("상품 조회에 실패했습니다. 다시 시도해 주세요.")
   const matched=products.filter(p=>(!word||[p.title,p.masterCode,p.code].some(v=>v.includes(word)))&&(!ids.length||ids.includes(p.category))
     &&(state!=="noshop"||!["A001","A006"].includes(p.shopCode)))
@@ -100,14 +101,10 @@ createRoot(container).render(<PortalContainerContext.Provider value={portal}>
 
 // 고르기, 검색, 할인율 입력과 저장은 실제 입력칸과 버튼으로 만든다.
 const rate={picked:"7",category:"12.5",chosen:"7",preset:"7",raise:"7",lower:"7",zero:"99.99",allzero:"99.99",unchanged:"0.01",warning:"40",invalid:"120",saving:"7",stopping:"7",saved:"7",partial:"7",date:"7",dated:"7",shops:"7",held:"7",noserver:"7",leave:"7",heldfailed:"7"}[state]
-const word={search:"키보드",empty:"없는 상품"}[state]
+const word={search:"키보드","search-wait":"키보드",empty:"없는 상품"}[state]
 const later=(find,act)=>{const el=find();if(el) act(el);else requestAnimationFrame(()=>later(find,act))}
 const button=text=>[...shadow.querySelectorAll("button")].find(b=>!b.disabled&&b.textContent.includes(text))
-const type=(field,text)=>{
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(field,text)
-  field.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
-}
-if(word) later(()=>shadow.querySelector("input[type=search]"),field=>type(field,word))
+if(word) later(()=>shadow.querySelector('input[aria-label="상품 찾기"]'),field=>type(field,word))
 if(["runsstale","runsstaleempty"].includes(state)) later(()=>button("기록 새로고침"),b=>b.click())
 if(state==="none") later(()=>button("고른 상품"),tab=>tab.click())
 if(rate) later(()=>shadow.querySelector("tbody [role=checkbox]"),()=>{

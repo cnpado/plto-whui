@@ -5,13 +5,13 @@
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
 import { useEffect, useId, useRef, useState } from "react"
-import { RefreshCw, Search } from "@/components/icons"
+import { RefreshCw } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { SimpleSelect } from "@/components/ui/select"
 import { FilterChip } from "@/components/ui/filter-chip"
 import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
@@ -82,7 +82,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
   const [presetState, setPresetState] = useState<"loading" | "ready" | { failed: string }>(preset ? "loading" : "ready")
   const [cate, setCate] = useState(category)
   const [word, setWord] = useState("")
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useState<string | null>("")
   const [attempt, setAttempt] = useState(0)
   const [found, setFound] = useState<PriceFound>({ products: [], total: 0, next: null })
   const [searching, setSearching] = useState<"new" | "more" | null>("new")
@@ -156,13 +156,22 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 입력을 잠시 멈추면 찾는다. Enter는 바로 찾는다.
+  // 입력 중에는 이전 목록과 더 보기를 바로 치운다. 고른 상품은 별도로 유지한다.
+  const changeWord = (value: string) => {
+    setWord(value)
+    if (value.trim() === word.trim()) return
+    setSearching("new")
+    setQuery(value.trim() ? null : "")
+  }
+  // 입력을 잠시 멈추면 찾는다. Enter와 검색어 지우기는 바로 찾는다.
   useEffect(() => {
+    if (query !== null) return
     const timer = window.setTimeout(() => setQuery(word.trim()), 500)
     return () => window.clearTimeout(timer)
-  }, [word])
+  }, [word, query])
 
   const search = async (start: number) => {
+    if (query === null) return
     const ticket = ++latest.current
     setSearching(start ? "more" : "new")
     setFailed("")
@@ -383,16 +392,16 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
               <FilterChip pressed={!finding} disabled={saving} onPressedChange={() => setView("chosen")}>고른 상품 <span className="font-normal tabular-nums">{targetProducts}</span></FilterChip>
             </div>
             {finding ? <>
-              {categories.length > 0 && <SimpleSelect aria-label="상품 분류" className="w-52" value={cate == null ? "" : String(cate)}
+              {categories.length > 0 && <SimpleSelect aria-label="상품 분류" disabled={saving} className="w-52" value={cate == null ? "" : String(cate)}
                 options={[{ value: "", label: "전체 분류" },
                   ...categories.map(c => ({ value: String(c.id), label: categoryPath(categories, c.id).map(p => p.name).join(" > ") }))]}
-                onChange={v => { if (!saving) setCate(v ? Number(v) : null) }} />}
-              <div className="relative min-w-48 flex-1">
-                <Search aria-hidden className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
-                <Input type="search" aria-label="상품 찾기" placeholder="상품명, 판매자관리코드, 쇼핑몰 상품코드" className="pl-8" disabled={saving} value={word}
-                  onChange={e => setWord(e.target.value)}
-                  onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) setQuery(word.trim()) }} />
-              </div>
+                onChange={v => {
+                  const next = v ? Number(v) : null
+                  if (cate !== next) { setSearching("new"); setCate(next) }
+                }} />}
+              <SearchInput withIcon containerClassName="min-w-48 flex-1" aria-label="상품 찾기" placeholder="상품명, 판매자관리코드, 쇼핑몰 상품코드"
+                disabled={saving} value={word} onValueChange={changeWord}
+                onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) setQuery(word.trim()) }} />
             </> : chosen.size > 0 && <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => pick([...chosen.values()], false)}>모두 빼기</Button>}
           </div>
           <div className="flex min-h-0 flex-1 flex-col">

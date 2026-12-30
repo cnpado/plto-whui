@@ -248,4 +248,8 @@ export const survey=[
     found:["이미지를 찾을 때와 참고 상품을 찾을 때 검색어를 지우는 위치와 표시가 달랐습니다."],
     changed:["검색칸 안에서 같은 방식으로 검색어를 지우고 다시 입력합니다. 보관함에서 고른 이미지와 순서, 편집 중인 템플릿은 유지합니다."],
     views:[["고른 뒤 검색","image-library.html","search-picked"],["본문을 보고 돌아옴","image-drawer.html","search-return"],["템플릿","image-drawer.html","t-search"],["참고 상품","product-add.html","register-search"]]},
+  {title:"가격 조정에서 다른 상품 찾기",when:"여러 상품을 검색해 가격 조정 대상을 모을 때",status:"개선",at:"12-31 08:46",check:"가격 조정에서 상품을 고르고 다른 이름을 입력하세요. 바로 전 목록의 선택과 더 보기가 사라지는지, ‘고른 상품’에는 이미 고른 상품만 남는지 확인하세요. 저장하지 않고 취소해도 됩니다.",
+    found:["새 이름을 입력한 직후에도 이전 검색 결과를 체크할 수 있어 다른 상품의 가격을 함께 바꿀 위험이 있었습니다."],
+    changed:["검색어와 분류를 바꾸면 이전 결과를 즉시 치웁니다. 이미 고른 상품과 입력한 조정률은 유지합니다.","입력을 마치고 기다리거나 Enter로 바로 찾습니다. ×를 누르면 검색어만 지우고 현재 분류를 바로 다시 보여 줍니다."],
+    views:[["입력 후 대기","price-adjust.html","search-wait"],["검색 결과","price-adjust.html","search"],["결과 없음","price-adjust.html","empty"],["고른 상품","price-adjust.html","chosen"]]},
 ]

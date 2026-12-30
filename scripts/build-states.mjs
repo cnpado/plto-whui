@@ -513,6 +513,7 @@ export async function buildStates({root,css,globalCss,content}) {
   await buildGallery({root,css,globalCss,priceAdjust:true,states:[
     ["고르기","처음 상태 · 아직 고르지 않음","default"],
     ["고르기","창에서 상품을 고름","picked"],
+    ["고르기","검색어 변경 · 이전 결과 선택 차단","search-wait"],
     ["고르기","상품 검색","search"],
     ["고르기","분류 전체 고르기","category"],
     ["고르기","고른 상품만 보기","chosen"],
