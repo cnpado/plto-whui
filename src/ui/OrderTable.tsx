@@ -625,7 +625,11 @@ const OrderRow = memo(function OrderRow({
                   aria-label="행 선택"
                   checked={partial ? "indeterminate" : selected}
                   tabIndex={-1}
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    // Shift+클릭은 칸이 받아 범위를 고른다.
+                    if (e.shiftKey && api.current.hasAnchor()) e.preventDefault()
+                    else e.stopPropagation()
+                  }}
                   onCheckedChange={onSelectRow}
                 />}
               </div>
@@ -875,18 +879,22 @@ export function OrderTable({
   const requests = useRef(new Map<string, symbol>())
   const resultKey = useMemo(() => ({}), [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
   const previousResult = useRef(resultKey)
+  const productSearch = productQuery ? JSON.stringify([productQuery, word, field, exact]) : ""
+  const previousSearch = useRef(productSearch)
   useLayoutEffect(() => {
     // Activity 복귀로 효과가 다시 연결되어도 같은 조회 결과의 접힘 상태를 보존한다.
     if (previousResult.current !== resultKey) {
       previousResult.current = resultKey
-      setCollapsedGroups(prev => prev.size ? new Set() : prev)
+      // 상품을 저장하면 같은 조건으로 다시 조회한다. 접어 둔 묶음을 그대로 둔다.
+      if (!productSearch || previousSearch.current !== productSearch) setCollapsedGroups(prev => prev.size ? new Set() : prev)
+      previousSearch.current = productSearch
       setExpanded(prev => prev.size ? new Map() : prev)
     } else {
       setExpanded(prev => [...prev.values()].includes("loading")
         ? new Map([...prev].filter(([, value]) => value !== "loading")) : prev)
     }
     return () => requests.current.clear()
-  }, [resultKey])
+  }, [resultKey, productSearch])
   function toggleBundle(id: string, retry = false) {
     if (!retry && expanded.has(id)) {
       requests.current.delete(id)

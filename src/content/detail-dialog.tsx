@@ -152,6 +152,11 @@ function Close({ close, onClose }: Pick<Parts, "close"> & { onClose?: () => void
 }
 
 const edits = new WeakMap<Element, ReturnType<typeof trackEdits>>()
+/** 상품 수정 창에서 달라진 항목. unsure: 버튼으로 바꾼 것이 있어 모두 알 수 없음 */
+export function modalChanges(modal?: Element): { changes: Change[]; unsure: boolean } {
+  const tracked = modal && edits.get(modal)
+  return tracked ? { changes: describeChanges(tracked.changed()), unsure: tracked.acted() } : { changes: [], unsure: true }
+}
 /** 열려 있는 목록·달력. 이때 바깥을 누르면 그것만 닫는다. */
 const POPUP = "[data-radix-popper-content-wrapper], [role=listbox], [role=menu]"
 const NATIVE_POPUP = ".select2-container--open, .bootstrap-select.open, .dropdown.open, .btn-group.open, .daterangepicker, .ui-datepicker, .datepicker-dropdown, .cke_dialog, .cke_panel"

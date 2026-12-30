@@ -112,6 +112,8 @@ export function TableToolbar({
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
   const headerTools = shell && view && !dispatch ? readToolButtons(view) : []
   const model = buildActionModel(headerTools, tb, gridNoun(grid).noun)
+  // 합포장은 주문에만 있다. 상품 화면에도 플토가 0건으로 보낸다.
+  const bundle = model.noun === "상품" ? null : tb.bundle
   // ERP 머리말의 처리 버튼 중 선택 없이도 쓰는 것(출고지시·발주서 발송·중복의심 주문…)은 늘 보이게 오른쪽 묶음 맨 앞에 둔다.
   // 선택이 꼭 필요한 것은 선택 처리 메뉴에만 있다.
   const stageTools = headerTools.filter((t) => rowActionNeed(t.label) !== "required")
@@ -131,19 +133,22 @@ export function TableToolbar({
   return (
     <div ref={rowRef} className={cn("flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 py-1", !shell && "px-3")}>
       <p ref={firstRef} className="mr-2 flex items-center gap-1 whitespace-nowrap text-table text-muted-foreground tabular-nums">
-        선택 <span><b className={cn("font-semibold", count > 0 ? "text-foreground" : "text-muted-foreground")}>{count.toLocaleString()}</b>{(masters > 0 || tb.bundle) && "건"}</span>
+        선택 <span><b className={cn("font-semibold", count > 0 ? "text-foreground" : "text-muted-foreground")}>{count.toLocaleString()}</b>{(masters > 0 || bundle) && "건"}</span>
         {masters > 0 ? (
           <span>(마스터 {masters} · 쇼핑몰 {count - masters})</span>
-        ) : !tb.bundle && (
+        ) : !bundle && (
           <>
             <span className="text-subtle-foreground">/</span>
             <span><b className="font-semibold text-foreground">{snap.totalItems.toLocaleString()}</b>건</span>
           </>
         )}
         {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
-        {tb.bundle && (
+        {masters > 0 && count > masters && (
+          <Button variant="ghost" size="xs" className="ml-1" title="마스터상품만 선택에서 빼고 쇼핑몰 상품은 그대로 둡니다" onClick={() => grid.deselectMasters()}>마스터 제외</Button>
+        )}
+        {bundle && (
           <span className="ml-2 inline-flex items-center gap-1">
-            합포장 <span><b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-foreground" : "text-muted-foreground")}>{formatCount(tb.bundle.selected)}</b>건</span>
+            합포장 <span><b className={cn("font-semibold", bundle.selected !== "0" ? "text-foreground" : "text-muted-foreground")}>{formatCount(bundle.selected)}</b>건</span>
           </span>
         )}
         {snap.loading && <Loader2 className="ml-1 size-4 motion-safe:animate-spin" aria-label="불러오는 중" />}

@@ -102,5 +102,5 @@ export function trackEdits(modal: HTMLElement, panel: HTMLElement) {
       try { if (editor.getData() !== data) return true } catch { /* 닫힌 편집기 */ }
     }
     return false
-  }, { changed })
+  }, { changed, acted: () => acted })
 }

@@ -21,9 +21,12 @@
 | 주소·우편번호 검색 | ptguiZipcodeCtrl | 검색어 | `GET /app/common/address` | 적용 |
 | 주문보류, 출고보류 | orderHoldCtrl | 보류 사유 | `shipmentModel.orderHold` | 적용 |
 | 출고지시 | OrderShipmentOrderUnstoringCtrl | 묶음 처리 여부 | `shipmentModel.deliveryInstruction` | 적용 |
+| 마스터상품 저장 | EditMasterProdCtrl | 저장 범위, 함께 저장할 항목과 쇼핑몰 | 창은 고른 값만 돌려주고 저장은 상품 수정 창이 `onlineProductModel.edit`로 한다 | 적용 |
 | 주문복사 | OrderShipmentOrderCopy | 판매처 코드 유지, 묶음 여부 | `shipmentModel.copy` | 남음 |
 | 주문삭제 | OrderShipmentOrderDelete | 재고 복구 여부 | `shipmentModel.delete` | 남음 |
 | 주문 선택분할 | DivideBundleCtrl | 나눌 주문 | `shipmentModel.divideBundle` | 남음 |
+
+마스터상품 저장(`ui/MasterSaveDialog.tsx`, `bridge/master-save.ts`)은 이번에 수정한 항목만 골라 둔다. 플토 창은 공통 수정을 고르면 모든 항목이 선택되어, 손대지 않은 쇼핑몰별 상품명까지 마스터 상품명으로 덮였다. 일괄 수정, 옵션만 수정, 쿠팡 카탈로그에 매칭된 상품이 있을 때는 플토 창을 그대로 연다. (2026-12-30 사용자 요청)
 
 보류 해제와 판매금액 복구는 작업 창 없이 플토 확인 팝업만 거친다.
 
@@ -39,6 +42,10 @@
 
 다른 항목을 고치려고 플토 창을 다시 열어야 하면 보기용 새 창을 따로 만들지 않는다. 플토 창을 유지하고 스타일을 입힌다(2026-12-24 사용자 요청). 주문 상세는 수량·금액·배송 정보까지 고치므로 여기에 해당한다. 상품명, 옵션, 배송메세지, 수령자명·연락처·주소는 표와 오른쪽 패널에서 창 없이 고친다.
 
+### 옵션 유형을 바꿀 때 (2026-12-30 사용자 요청)
+
+플토는 「옵션 없음」을 조합형으로 바꾸는 순간 연결된 SKU상품을 비운다. 옵션을 하나만 만들면 `bridge/keep-sku.ts`가 원래 SKU상품과 판매수량을 새 줄에 다시 채운다. 옵션이 둘 이상이면 어느 줄의 SKU인지 알 수 없어 비워 둔다.
+
 ## 닫을 때
 
 플토는 창을 애니메이션 없이 열고, 닫을 때 가림막을 먼저 지운 뒤 창을 나중에 지운다. 입력칸이 많을수록 창만 오래 남으므로 `bridge/modal-close.ts`가 닫기가 확정된 순간 창을 숨긴다.
@@ -50,6 +57,7 @@
 | 쇼핑몰 상품 수정 | 위 표 참고. 창을 만들기 직전에 `bridge/product-form.ts`가 탭 다섯 개를 구역 열 개로 묶어 한 화면에 이어 놓는다. 줄을 통째로 옮기기만 하므로 값, 검증, 저장은 플토가 한다. 머리말, 구역 목록, 수정한 항목은 `content/product-dialog.tsx`, 배치는 `content/product-form-css.ts`가 맡는다. 플토에 새 항목이 생기면 「모델·식별 정보」 끝에 나오므로 `ROWS`에 자리를 정한다. 양식의 뼈대가 달라졌거나 옵션만 고치는 창이면 플토 창을 원래대로 연다(2026-12-28 사용자 요청) 전체 폭 줄의 칸은 `ROWS`의 배치 이름(`data-whui-cell`)에 따라 `product-form-css.ts`의 공통 열에 놓는다. 미리보기는 이 코드를 그대로 쓰므로, `previews/product-form-frame.jsx`의 가상 양식은 플토 구조가 바뀌거나 상태를 추가할 때만 고친다. |
 | 쇼핑몰 상품 등록, SKU상품 등록·상세, 쇼핑몰 상품(일반·단일) 추가 | 상품 수정 창과 같은 구역과 배치를 쓴다(2026-12-30 사용자 요청). 업무 탭과 창이 같은 양식 파일을 쓰므로 창을 열 때가 아니라 양식 파일을 받을 때(`$http` 응답) `bridge/product-add.ts`가 바꾼다. 쇼핑몰 상품 등록은 업무 탭 안에 최대 1440px 창으로 띄운다. 탭을 옮길 때 플토가 다음 단계를 준비하므로 한 화면으로 잇지 않고, 제목 아래 단계 탭이 플토 탭을 옮긴다. 오른쪽에는 참고 상품(`ui/ProductReference.tsx`)을 둔다. 찾기, 읽기, 넣기는 `lib/product-reference.ts`의 `ReferenceSource` 모양을 따르고 플토 연결은 `bridge/product-reference.ts`가 한다. 비교할 상품명을 고르는 방법은 `referenceSource`의 `names` 인자라, 추천으로 바꿀 때 화면과 넣기는 그대로 둔다. 넣기는 양식의 값만 바꾸고 저장은 플토의 「등록하기」가 한다. SKU상품은 한 화면에 잇는다. 추가 창은 단계마다 구역 제목을 달고 유의사항만 접는다. 업무 탭에 그린 양식은 `data-whui-page`로 창과 같은 틀을 쓴다. 이 양식에만 있는 배치는 `content/product-add-css.ts`, 미리보기는 `previews/product-add-frame.jsx`에 있다. 플토가 양식 파일을 이미 받아 둔 뒤 확장이 켜지면 원래 모양이 나온다. |
 | 카테고리 템플릿 설정 | 쇼핑몰 100여 곳의 상세 양식과 저장이 창 안에 있다. 플토 창과 컨트롤러는 두고 양식만 새 화면(`ui/CategoryTemplateDialog.tsx`)으로 바꿨다. `bridge/category-dialog.ts`가 창을 만들 때 양식을 바꿔 끼우고, 쇼핑몰 상세만 플토 것을 `<slot>`으로 보여 준다(2026-12-28 사용자 요청) |
-| SKU상품매칭 | 창 안에서 목록을 조회하고 매칭 상태를 관리한다 |
+| SKU상품 매칭 | 창 안에서 목록을 조회하고 매칭 상태를 관리한다. `bridge/product-tools.ts`가 표시를 붙이고 `content/product-tools-css.ts`가 겹친 상자를 뺀 배치만 맡는다(2026-12-30 사용자 요청) |
+| 쇼핑몰·마스터 상품 정보 일괄 수정 | 항목마다 입력 방식과 검증이 다르다. 위와 같은 파일이 고르지 않은 항목을 한 줄로 접고, 고른 항목을 버튼 줄에 모아 보인다(2026-12-30 사용자 요청) |
 | 통합 엑셀 다운로드 | 양식 목록, 비밀번호, 메일 전송을 창이 관리한다. 송장 기능도 이 창의 다운로드 버튼에 연결되어 있다 |
 | 운송장 출력, 주문서 인쇄 | 양식 편집과 바코드 그리기, 인쇄가 창 안에 있다 |

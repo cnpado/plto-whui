@@ -29,7 +29,15 @@ export interface InstructRequest {
 export interface AddressRequest {
   kind: "address"
 }
-export type TakeoverRequest = HoldRequest | InstructRequest | AddressRequest
+/** 마스터상품 저장. 연결된 쇼핑몰 상품에도 저장할지 고른다(bridge/master-save). */
+export interface MasterRequest {
+  kind: "master"
+  /** 배송처도 고를 수 있는지(재고를 관리하지 않는 솔루션) */
+  depot: boolean
+  /** 연결된 쇼핑몰 상품 */
+  load(): Promise<Any[]>
+}
+export type TakeoverRequest = HoldRequest | InstructRequest | AddressRequest | MasterRequest
 
 export interface InstructChoice {
   bundle: boolean
@@ -67,6 +75,18 @@ export function readRequest(ctrl: unknown, resolve: Any, services: Any): Takeove
     const status = data.changeStatus || "출고보류"
     if (!Array.isArray(orders) || !orders.length || orders.some((o) => o?.uniq == null) || !["주문보류", "출고보류"].includes(status)) return null
     return { kind: "hold", status, orders }
+  }
+  if (ctrl === "EditMasterProdCtrl") {
+    // 일괄 수정, 옵션만 수정, 쿠팡 카탈로그에 매칭된 상품은 묻는 내용이 달라 ERP 창을 쓴다.
+    if (data.edit_single_prod !== true || data.forceOptionOnly || data.catalogSlaves?.length || typeof resolve.slaveProdList !== "function") return null
+    return {
+      kind: "master", depot: Number(services.get("$rootScope").user_profile?.sol_stock) < 1,
+      load: async () => {
+        const res = await send(services, () => resolve.slaveProdList())
+        if (!Array.isArray(res?.data?.results)) throw new RequestError(UNKNOWN)
+        return res.data.results
+      },
+    }
   }
   if (ctrl === "OrderShipmentOrderUnstoringCtrl") {
     const count = Number(data.count)

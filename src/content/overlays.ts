@@ -25,6 +25,7 @@ import type { IconShapes } from "@/components/icons"
 import { categoryDialogCss } from "./category-dialog-css"
 import { nativeTableCss } from "./native-tables"
 import { productAddCss } from "./product-add-css"
+import { productToolsCss } from "./product-tools-css"
 import { productFormCss } from "./product-form-css"
 
 const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
@@ -104,7 +105,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}${productAddCss(sh, FONT)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}${productAddCss(sh, FONT)}${productToolsCss(sh, FONT)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -542,6 +543,8 @@ ${product} span.defalut-btn { box-sizing: border-box; height: 32px; padding: 4px
 ${product} .btn[style*="background: url"] { border-radius: ${R.control} !important; }
 ${product} .table-gmp .thumbnail { border-radius: ${R.control} !important; }
 ${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child)) { display: none; }
+/* 옵션명이 하나면 옵션값 칸을 넓혀 긴 값도 읽을 수 있게 한다. */
+${optionTable}[data-whui-names="230px"] > colgroup > col[ng-if="attr1"] { width: 360px; }
 /* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙는다. 고정 폭이 표 폭의 절반을 넘으면
    (두 개는 좁은 화면, 세 개부터는 항상) 대신 SKU코드를 고정한다. */
 ${optionTable} > * > tr > :is(th,td):first-child { position: sticky; z-index: 5; left: 1px; box-shadow: -1px 0 ${C.border}, 1px 0 ${C.border}; }

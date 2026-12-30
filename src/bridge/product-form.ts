@@ -9,6 +9,7 @@
 import type { ReferenceSource } from "@/lib/product-reference"
 import type { TemplateSource } from "@/lib/detail-template"
 import { templateSource } from "./detail-template"
+import { keepSku } from "./keep-sku"
 import { saleStatus } from "./sale-status"
 import type { Tone } from "./template"
 
@@ -333,6 +334,7 @@ export function installProductForm(services: Any, enabled: () => boolean, failed
     const modal: HTMLElement | undefined = stack.getTop()?.value.modalDomEl?.[0]
     if (modal) {
       sources.set(modal, productFormSource(options.scope))
+      keepSku(options.scope)
       try { templates.set(modal, templateSource(options.scope, services)) } catch (e) { failed(e) }
     }
     return result

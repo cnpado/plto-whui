@@ -3,19 +3,30 @@ import { createRoot } from "react-dom/client"
 import { findAddresses } from "@/bridge/address-search"
 import { installCategoryDialog, type CategoryDialogSource } from "@/bridge/category-dialog"
 import { injector } from "@/bridge/erp-shell"
+import { masterChanges, masterResult, masterShops } from "@/bridge/master-save"
 import { installModalClose } from "@/bridge/modal-close"
 import { installProductAdd } from "@/bridge/product-add"
 import { installProductForm } from "@/bridge/product-form"
+import { installProductTools } from "@/bridge/product-tools"
 import { holdOrders, installTakeover, instructOrders, type Takeover } from "@/bridge/modal-takeover"
+import { nickOf } from "@/lib/corp"
 import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
 import { AddressSearch } from "@/ui/AddressSearch"
 import { CategoryTemplateDialog } from "@/ui/CategoryTemplateDialog"
 import { DialogFrame } from "@/ui/DialogFrame"
+import { MasterSaveDialog } from "@/ui/MasterSaveDialog"
 import { HoldDialog, InstructDialog } from "@/ui/OrderStatusDialogs"
 
+import { modalChanges } from "./detail-dialog"
+
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
-type Entry = { id: number; takeover: Takeover }
+type Entry = {
+  id: number
+  takeover: Takeover
+  /** 아래에 열려 있는 ERP 창 */
+  modal?: { el: Element; scope: { data?: { shop_sale_name?: unknown } } }
+}
 
 let entries: Entry[] = []
 let seq = 0
@@ -29,7 +40,7 @@ const subscribe = (l: () => void) => {
   return () => { listeners.delete(l) }
 }
 
-function View({ id, takeover }: Entry) {
+function View({ id, takeover, modal }: Entry) {
   const { request, services } = takeover
   const leave = () => set(entries.filter((e) => e.id !== id))
   // 창을 먼저 내린 뒤 ERP에 결과를 알린다. ERP가 이어서 띄우는 안내가 가려지지 않는다.
@@ -46,6 +57,12 @@ function View({ id, takeover }: Entry) {
     case "instruct":
       return <InstructDialog request={request} close={cancel}
         run={async (choice) => { await instructOrders(services, request, choice); finish("success") }} />
+    case "master": {
+      const { changes, unsure } = modalChanges(modal?.el)
+      return <MasterSaveDialog name={String(modal?.scope.data?.shop_sale_name ?? "")} changes={masterChanges(changes, unsure, request.depot)}
+        depot={request.depot} close={cancel} load={async () => masterShops(await request.load(), nickOf)}
+        finish={(choice) => finish(choice ? masterResult(choice.shops, choice.items, request.depot) : true)} />
+    }
   }
 }
 
@@ -73,6 +90,7 @@ export function setupTakeoverDialogs(enabled: () => boolean, shadowParts: Shadow
   installCategoryDialog(injector(), enabled, (host, source) => mountCategory(host, source, shadowParts))
   installProductForm(injector(), enabled, (e) => diag(`상품 양식 정리 오류 ${String(e)}`))
   installProductAdd(injector(), enabled, (e) => diag(`상품 등록 양식 정리 오류 ${String(e)}`))
+  installProductTools(injector(), enabled, (e) => diag(`상품 작업 창 정리 오류 ${String(e)}`))
   installTakeover(injector(), enabled, (takeover) => {
     if (!mounted) {
       mounted = true
@@ -93,6 +111,7 @@ export function setupTakeoverDialogs(enabled: () => boolean, shadowParts: Shadow
         },
       }).render(<PortalContainerContext.Provider value={portal}><Views /></PortalContainerContext.Provider>)
     }
-    set([...entries, { id: ++seq, takeover }])
+    const top = injector()?.get("$uibModalStack").getTop()?.value
+    set([...entries, { id: ++seq, takeover, modal: top?.modalDomEl?.[0] && { el: top.modalDomEl[0], scope: top.modalScope ?? {} } }])
   })
 }

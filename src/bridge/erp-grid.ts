@@ -774,6 +774,15 @@ export class ErpGrid {
     })
   }
 
+  /** 마스터상품만 선택에서 뺀다. 하위 쇼핑몰 상품의 선택은 그대로 둔다. */
+  deselectMasters() {
+    this.apply(() => {
+      for (const r of this.businessRows()) {
+        if (r.isSelected && r.entity.shop_cd === "Z000") this.grid.api.selection.toggleRowSelection(r.entity, null)
+      }
+    })
+  }
+
   /** 다른 선택을 풀고 이 행만 선택한다. 마스터상품이어도 하위 상품은 넣지 않는다. */
   selectOnly(row: ErpRow) {
     this.apply(() => {

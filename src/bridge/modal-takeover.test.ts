@@ -51,6 +51,23 @@ test("맡은 창만 새 화면으로 열고 선택과 취소를 ERP 창과 같�
   assert.equal(opened.length, 2)
 })
 
+test("마스터상품 저장은 한 상품을 고칠 때만 맡고 연결된 상품을 읽는다", async () => {
+  const { services } = fixture()
+  const read = (data: object, results: unknown = [{ ol_shop_no: 1 }]) =>
+    readRequest("EditMasterProdCtrl", { slaveProdList: () => Promise.resolve({ data: { results } }), data }, services)
+  assert.equal(read({ edit_single_prod: false }), null)
+  assert.equal(read({ edit_single_prod: true, forceOptionOnly: true }), null)
+  assert.equal(read({ edit_single_prod: true, catalogSlaves: [{}] }), null)
+  assert.equal(readRequest("EditMasterProdCtrl", { data: { edit_single_prod: true } }, services), null)
+  const request = read({ edit_single_prod: true, catalogSlaves: [] })
+  if (request?.kind !== "master") return assert.fail("맡아야 한다")
+  assert.equal(request.depot, false)
+  assert.deepEqual(await request.load(), [{ ol_shop_no: 1 }])
+  const empty = readRequest("EditMasterProdCtrl", { slaveProdList: () => Promise.resolve({}), data: { edit_single_prod: true } }, services)
+  if (empty?.kind !== "master") return assert.fail("맡아야 한다")
+  await failure(empty.load())
+})
+
 test("보류는 ERP 창과 같은 값을 보내고 success가 아니면 실패로 본다", async () => {
   const request: HoldRequest = { kind: "hold", status: "주문보류", orders }
   const ok = fixture()

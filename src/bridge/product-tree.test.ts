@@ -36,6 +36,21 @@ test("마스터를 켜고 끌 때 접힌 하위 상품을 포함하고 다른 �
   grid.selectRows([head, rows[0]])
   assert.deepEqual(selected(), ["a", "m", "b", "c"])
 })
+test("마스터만 빼도 하위 상품의 선택은 남는다", () => {
+  const rows = [row("m", 1, "Z000"), row("a", 1, "A"), row("n", 2, "Z000"), row("b", 2, "B")]
+  rows.slice(0, 2).forEach(r => { r.isSelected = true })
+  const selection = { toggleRowSelection(entity: ErpRow["entity"]) {
+    const target = rows.find(r => r.entity === entity)!
+    target.isSelected = !target.isSelected
+  } }
+  const grid: ErpGrid = Object.create(ErpGrid.prototype, {
+    grid: { value: { api: { selection } } },
+    businessRows: { value: () => rows },
+    apply: { value: (fn: () => void) => fn() },
+  })
+  grid.deselectMasters()
+  assert.deepEqual(rows.filter(r => r.isSelected).map(r => r.uid), ["a"])
+})
 test("이 행만 선택과 우클릭은 마스터상품의 하위 상품을 넣지 않는다", () => {
   const rows = [row("m", 1, "Z000"), row("a", 1, "A"), row("b", 1, "B")]
   const find = (entity: ErpRow["entity"]) => rows.find(r => r.entity === entity)!
