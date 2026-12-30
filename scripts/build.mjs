@@ -44,8 +44,9 @@ css = css.replace(/@property\s+[\w-]+\s*\{[^}]*\}/g, (m) => {
 
 // 4) JS 묶기
 const virtual = { "virtual:app-css": css, "virtual:property-css": properties.join("\n") }
-await esbuild.build({
+const content = await esbuild.build({
   entryPoints: [join(root, "src/content/main.tsx")],
+  metafile: process.argv.includes("--states"),
   outfile: join(out, "content.js"),
   bundle: true,
   format: "iife",
@@ -116,7 +117,7 @@ if (process.argv.includes("--states")) {
   const {buildStates}=await import("./build-states.mjs")
   const fonts=fontCss.replace(/chrome-extension:\/\/[^)]+\/fonts\/([^)]+)/g, (_,file)=>
     "data:font/woff2;base64,"+readFileSync(join(fontOut,file)).toString("base64"))
-  await buildStates({root,css,globalCss:fonts+properties.join("")})
+  await buildStates({root,css,globalCss:fonts+properties.join(""),content:content.metafile})
 }
 if (!check) syncDir(out, join(root, "dist"))
 console.log(`CSS ${(css.length / 1024).toFixed(1)} KB, @property ${properties.length}개 → ${check ? "확인만 함" : "dist/"}`)

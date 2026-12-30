@@ -1,14 +1,39 @@
 import * as esbuild from "esbuild"
 import {readFileSync,writeFileSync} from "node:fs"
-import {join} from "node:path"
+import {join,relative,resolve} from "node:path"
 import {memoStates} from "../previews/memo-states.mjs"
 import {states} from "../previews/states.mjs"
 import {survey} from "../previews/survey.mjs"
 import {tableModule,tablePreview} from "../previews/table-preview.mjs"
 
-const built=[]
+/** 빌드에서 사라진 타입이나 쓰지 않는 import는 미리보기에 포함된 것으로 세지 않는다. */
+function emitted(root,metafile) {
+  const files=new Set()
+  for(const output of Object.values(metafile.outputs)){
+    for(const [path,info] of Object.entries(output.inputs)){
+      if(info.bytesInOutput>0)files.add(relative(root,resolve(path)).replaceAll("\\","/"))
+    }
+  }
+  return files
+}
 
-export async function buildStates({root,css,globalCss}) {
+function checkScreens(root,content,shown){
+  const output=emitted(root,content)
+  const missing=[]
+  for(const dir of ["ui","components"]){
+    const files=[...output].filter(p=>p.startsWith("src/"+dir+"/") && p.endsWith(".tsx"))
+    if(!files.length)throw Error("배포 파일에서 src/"+dir+" 화면을 확인할 수 없습니다.")
+    const absent=files.filter(p=>!shown.has(p))
+    console.log("미리보기 포함 · src/"+dir+" TSX "+(files.length-absent.length)+"/"+files.length)
+    missing.push(...absent)
+  }
+  if(missing.length)throw Error("배포 화면을 쓰는 상태별 미리보기를 추가하세요. "+missing.join(", "))
+}
+
+export async function buildStates({root,css,globalCss,content}) {
+  const built=[]
+  const shown=new Set()
+  const buildGallery=options=>renderGallery(options,built,shown)
   await buildGallery({root,css,globalCss,confirmations:true,states:[
     ["저장","주문 정보 저장 · 2건","order"],
     ["저장","주문 저장 결과","result"],
@@ -672,20 +697,21 @@ export async function buildStates({root,css,globalCss}) {
     ["불러오기","가져올 상품 조회 실패","reference-failed"],
     ["불러오기","선택한 쇼핑몰 상품 없음","empty"],
   ]})
-  buildIndex(root)
+  checkScreens(root,content,shown)
+  buildIndex(root,built)
 }
 
 /** 조사하고 개선한 화면과 모든 미리보기를 한곳에서 여는 previews/index.html */
-function buildIndex(root) {
+function buildIndex(root,built) {
   for(const [,file,id] of survey.flatMap(s=>s.views)) if(!built.find(g=>g.file===file)?.ids.includes(id)) throw Error("없는 미리보기 상태: "+file+" "+id)
   for(const s of survey) if(s.status.includes("개선")&&(!/^\d\d-\d\d \d\d:\d\d$/.test(s.at)||(s.views.length&&!s.check?.trim()))) throw Error("개선한 시각(at)과 확인할 점(check)을 적으세요. "+s.title)
   const data=JSON.stringify({survey,galleries:built.map(({ids,...g})=>g)}).replaceAll("<","\\u003c")
   const file=join(root,"previews","index.html")
   writeFileSync(file,readFileSync(join(root,"previews","index.template.html"),"utf8").replace("/*INDEX_DATA*/",()=>data))
-  console.log(file+" · 화면 "+survey.length+"개")
+  console.log(file+" · 화면 "+survey.length+"개 · 미리보기 "+built.length+"개 · 상태 "+built.reduce((n,g)=>n+g.count,0)+"개")
 }
 
-async function buildGallery({root,css,globalCss,screen,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,shopTemplate=false,states}) {
+async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,shipments=false,address=false,addressSearch=false,orderStatus=false,statusColors=false,confirmations=false,category=false,selection=false,categoryTemplate=false,dispatch=false,detailImage=false,imageStore=false,imageLibrary=false,productForm=false,productAdd=false,productTools=false,imageDrawer=false,menu=false,priceAdjust=false,claims=false,icons=false,recheck=false,panels=false,shopTemplate=false,states},built,shown) {
   const path=file=>join(root,"previews",file)
   const file=screen?screen.name+".html":shopTemplate?"shop-template.html":panels?"panel-rules.html":recheck?"recheck.html":icons?"icons.html":claims?"claims.html":priceAdjust?"price-adjust.html":menu?"menu.html":imageDrawer?"image-drawer.html":productTools?"product-tools.html":productAdd?"product-add.html":productForm?"product-form.html":imageLibrary?"image-library.html":imageStore?"image-store.html":detailImage?"detail-images.html":dispatch?"dispatch.html":categoryTemplate?"category-template.html":selection?"selection.html":category?"categories.html":statusColors?"status-colors.html":confirmations?"confirmations.html":orderStatus?"order-status.html":addressSearch?"address-search.html":address?"address.html":shipments?"shipments.html":tabs?"tabs.html":memo?"memos.html":"states.html"
   const app=await esbuild.build({
@@ -712,14 +738,16 @@ async function buildGallery({root,css,globalCss,screen,memo=false,tabs=false,shi
     alias:screen?{}:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
+  const rendered=emitted(root,app.metafile)
+  for(const name of rendered)shown.add(name)
   if(dispatch || screen?.tables) for(const name of ["Workspace","OrderTable","TableToolbar","DetailPanel"]) {
-    if(!inputs.some(p=>p.endsWith("src/ui/"+name+".tsx"))) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
+    if(!rendered.has("src/ui/"+name+".tsx")) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
   }
   if(screen) for(const name of screen.components) {
-    if(!inputs.some(p=>p.endsWith("src/ui/"+name+".tsx"))) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
+    if(!rendered.has("src/ui/"+name+".tsx")) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
   }
   const component=screen?"ui/"+screen.components[0]+".tsx":shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!inputs.some(p=>p.endsWith(component)) || inputs.some(p=>p.includes("src/bridge/") && !((dispatch||screen?.tables) && tableModule(p)) && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|option-limits|sku-search|sku-check|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && p.endsWith("/template.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  if(!rendered.has("src/"+component) || inputs.some(p=>p.includes("src/bridge/") && !((dispatch||screen?.tables) && tableModule(p)) && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|option-limits|sku-search|sku-check|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && p.endsWith("/template.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
