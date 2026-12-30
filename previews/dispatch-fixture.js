@@ -1,4 +1,5 @@
 // 통합 출고 관리 미리보기의 가상 주문과 연결부. 실제 조회·접수·전송은 하지 않는다.
+import {ErpGrid} from "./table-grid"
 export const mode=location.hash.slice(1)
 
 // 상품·받는 사람·법인은 모두 지어낸 것이다. [법인, 상품명, 주문상태, 묶음번호 끝자리]
@@ -10,7 +11,7 @@ const sample=[
 ]
 const orders=sample.map(([corp,product,status,bundle],i)=>({
   id:String(1001+i),bundle:String(2026122800000000+bundle),corp,product,
-  entity:{uniq:String(1001+i),bundle_no:String(2026122800000000+bundle),ord_status:status,shop_sale_name:product,corp},
+  entity:{uniq:String(1001+i),bundle_no:String(2026122800000000+bundle),ord_status:status,shop_sale_name:product,corp,to_name:["정솔","이바다","김새봄","최하늘"][i%4],sale_cnt:1,shop_name:corp+" 예시몰",shop_ord_no:"DEMO-"+(i+1),shop_opt_name:i%2?"블랙":"기본",wdate:"2026-12-28",sol_no:1},
 }))
 
 const tab=(id,name,corp,words=[],more={})=>({id,name,corps:[],phrases:[],mode:"include",...more,
@@ -28,7 +29,7 @@ const templates=mode==="start"?[]
   :[tab("cj-kh","CJ KH","KH"),tab("logen-ip","로젠 IP","IP")]
 const store=new Map([["demo:dispatch:2",JSON.stringify({templates,tab:{selected:"cj-kh",edit:"cj-kh",conditions:"cj-kh","edit-overlap":"cj-kh",bundle:"printer",leave:"cj-kh",delete:"cj-kh",zero:"cj-kh"}[mode]??""})]])
 const storage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem:(k,v)=>{
-  if(mode==="unsaved") throw Error("저장 제한 예시")
+  if(mode==="unsaved"&&k==="demo:dispatch:2") throw Error("저장 제한 예시")
   store.set(k,v)
 }}
 for(const name of ["localStorage","sessionStorage"]) Object.defineProperty(window,name,{value:storage,configurable:true})
@@ -40,20 +41,6 @@ export async function dispatchOrders(_account,_query,signal) {
   if(mode==="failed") throw Error("주문을 조회할 수 없습니다.")
   return mode==="zero"?[]:orders
 }
-export class DispatchGrid {
-  listeners=new Set(); version=0
-  constructor(_source,rows,loading,selected=[],_edits,failure) {
-    this.failure=failure; this.rows=rows; this.loading=loading; this.selected=new Set(selected)
-  }
-  subscribe=fn=>{this.listeners.add(fn);return()=>this.listeners.delete(fn)}
-  getVersion=()=>this.version
-  snapshot(){return {totalItems:this.rows.length,loading:this.loading}}
-  contextOnly(){return false}
-  selectedIds(){return [...this.selected]}
-  selectedEntities(){return this.rows.filter(r=>this.selected.has(r.uniq))}
-  toggle(id){this.selected.has(id)?this.selected.delete(id):this.selected.add(id);this.version++;this.listeners.forEach(fn=>fn())}
-  attach(){} detach(){}
-}
 export const readJob=async(_account,targets)=>orders.filter(o=>targets.some(t=>t.id===o.id))
 export const runAction=async(_account,_grid,rows,action)=>`${action} ${rows.length}건 · 예시 주문이라 실제로 처리하지 않습니다.`
 
@@ -61,17 +48,14 @@ export const runAction=async(_account,_grid,rows,action)=>`${action} ${rows.leng
 const form={date_type:"wdate",sdate:"2026-12-21",edate:"2026-12-28",selectDate:"WEEK",search_key:"all",search_type:"partial",search_word:""}
 const noop=()=>{}
 const view=document.createElement("div")
-export const source={subscribe:()=>noop,getVersion:()=>0,resultData:[],orderQuery:{},snapshot:()=>({loading:false})}
+view.setAttribute("ui-view","main.order_list")
+document.body.append(view)
+export const source=new ErpGrid({kind:"order",rows:orders.map(o=>o.entity)},view)
 const shot={hasDate:true,hasWord:true,form,total:0,tabs:[],states:[],
   actions:["주문수집","직접입력","동기화"].map(label=>({label,disabled:false,el:document.createElement("button")})),
   keyItems:[{label:"전체",value:"all"}],dateTypes:[{label:"주문 수집일",value:"wdate"}]}
 export const search={view,typeTabLabel:null,isOnlineProductList:false,inquiryStatus:null,subscribe:()=>noop,getVersion:()=>0,
-  snapshot:()=>shot,initializePeriod:noop,set:noop,search:noop,reset:noop,preset:noop,setRange:noop,showSearchTab:noop,setInquiryStatus:noop}
-export const DATE_PRESETS=[["TODAY","오늘"],["PREDAY","어제"],["WEEK","1주"],["1MONTH","1개월"],["3MONTH","3개월"],["1YEARS","1년"],["ALL","전체"]].map(([key,label])=>({key,label}))
-export const activeView=()=>null
-export const openDrawer=noop
-export const isRefreshKey=()=>false
-export const manualRefresh=(_view,run)=>run()
+  snapshot:()=>shot,filters:()=>[],categories:()=>null,reload:()=>source.reloadData(),initializePeriod:noop,set:noop,search:noop,reset:noop,preset:noop,setRange:noop,showSearchTab:noop,setInquiryStatus:noop}
 // 파일로 연 미리보기는 보안 연결이 아니라 crypto.randomUUID가 없다. 실제 플토(HTTPS)에는 있다.
 let made=0
 crypto.randomUUID??=()=>"demo-"+(++made)
