@@ -264,4 +264,8 @@ export const survey=[
     found:["남은 수량은 하단에 표시되지만 해당 쇼핑몰을 찾으려면 전체 목록을 훑어야 했습니다.","관리 시안은 ‘카테고리 없음’만 따로 거르고 줄 번호를 다시 계산했습니다."],
     changed:["설정 창과 관리 시안이 같은 목록과 상태 칩을 씁니다. ‘확인 필요’와 ‘카테고리 없음’에서 처리할 계정만 볼 수 있습니다.","목록을 걸러도 원래 계정에 연결합니다. 확인할 곳이 없어지면 전체로 돌아갈 수 있고 새로 검색하면 전체 결과를 보여 줍니다."],
     views:[["확인 필요","category-template.html","filter-check"],["마지막 확인 뒤","category-template.html","checked"],["카테고리 없음","category-template.html","filter-none"],["관리 화면 시안","category-template.html","screen-missing"]]},
+  {title:"카테고리 검색어를 바꿀 때 이전 후보 구별",when:"쇼핑몰별로 카테고리를 정한 뒤 새 단어로 다시 찾거나 직전 후보를 계속 비교할 때",status:"개선",at:"12-31 08:56",check:"검색 후 새 단어를 입력하되 아직 검색하지 마세요. 정한 카테고리와 저장 수는 유지되고 ‘이전 후보 보기’로 직전 단어와 후보가 돌아오는지 확인하세요.",
+    found:["다른 검색어를 입력해도 직전 검색 후보를 새로 찾은 결과처럼 고를 수 있었습니다."],
+    changed:["검색어를 고치면 정한 카테고리만 남깁니다. 직전 검색의 후보는 ‘이전 후보 보기’에서 다시 조회하지 않고 복원합니다."],
+    views:[["새 검색어","category-template.html","search-edited"],["검색어 지움","category-template.html","search-cleared"],["직전 결과","category-template.html","search"]]},
 ]

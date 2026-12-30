@@ -29,7 +29,7 @@ const words=["디지털 > 주변기기 > 마우스","디지털 > 게임 > 게이
 const found=(m,i)=>i===2?shop(m,i,{category:"",status:"none"}):i===4?shop(m,i,{category:"",status:"none",searchable:false})
   :shop(m,i,{category:words[0],status:i===1?"check":"pending",candidates:i===3?Array.from({length:240},(_,n)=>words[n%4]+" "+(n+1)):words,chosen:0})
 const none=scenario==="empty"||scenario==="notes"||scenario==="notemplate"
-const searched=["search","candidates","candidate-search","searching","filter-check","filter-none","checked"].includes(scenario)
+const searched=["search","candidates","candidate-search","searching","search-edited","search-cleared","filter-check","filter-none","checked"].includes(scenario)
 let view={
   products:3,templates:{all,recently:all.slice(0,3),bookmark:[]},
   selected:none?null:scenario==="new"?"new":900003,
@@ -47,7 +47,15 @@ const source={
   view:()=>view,
   select:t=>set({selected:t.id,open:null,searched:"",...recount(MALLS.map((m,i)=>shop(m,i)))}),
   create:()=>set({selected:"new",open:null,searched:"",...recount(MALLS.map((m,i)=>shop(m,i,{category:"",status:"none"})))}),
-  search:word=>set({searched:word,...recount(MALLS.map(found))}),
+  search:word=>{
+    const shops=MALLS.map((m,i)=>{
+      const item=found(m,i)
+      if(word==="마우스"||!item.candidates.length) return item
+      const candidates=["사무용품 > "+word,"생활용품 > "+word]
+      return {...item,category:candidates[0],candidates}
+    })
+    set({searched:word,...recount(shops)})
+  },
   choose:(at,c)=>set(recount(view.shops.map((s,i)=>i!==at?s:c===null?{...s,category:"",status:"none",chosen:-1}:{...s,category:s.candidates[c],status:"pending",chosen:c}))),
   toggle:i=>set({open:view.open===i?null:i}),
   save:()=>set({saveCount:0,ready:true,selected:view.selected==="new"?900001:view.selected,shops:view.shops.map(s=>({...s,status:"saved"}))}),
@@ -129,5 +137,15 @@ if(["filter-check","filter-none","checked"].includes(scenario)){
       const row=await waitFor(()=>find('[data-slot=popover-content] [data-row][aria-pressed="false"]'))
       row.click()
     }
+  })()
+}
+
+if(scenario==="search-edited"||scenario==="search-cleared"){
+  const find=()=>container.querySelector('input[aria-label="쇼핑몰 카테고리 검색"]')
+  void (async()=>{
+    for(let n=0;n<120&&!find();n++) await new Promise(requestAnimationFrame)
+    const field=find()
+    if(scenario==="search-cleared") field.parentElement.querySelector("button").click()
+    else type(field,"복사용지")
   })()
 }

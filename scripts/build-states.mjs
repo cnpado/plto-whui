@@ -358,6 +358,8 @@ export async function buildStates({root,css,globalCss,content}) {
     ["쇼핑몰","확인이 필요한 쇼핑몰만 보기","filter-check"],
     ["쇼핑몰","마지막 확인을 마친 뒤","checked"],
     ["쇼핑몰","카테고리 없는 쇼핑몰만 보기","filter-none"],
+    ["쇼핑몰","검색어 변경 · 선택 유지","search-edited"],
+    ["쇼핑몰","검색어 지운 뒤 · 이전 후보 복원","search-cleared"],
     ["쇼핑몰","검색 중","searching"],
     ["쇼핑몰","카테고리 후보 고르기","candidates"],
     ["쇼핑몰","240개 후보에서 다시 찾기","candidate-search"],

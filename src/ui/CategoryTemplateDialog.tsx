@@ -242,6 +242,8 @@ export function ShopList({ view, source, working, onPin }: {
   const [word, setWord] = useState(view.searched)
   const [filter, setFilter] = useState<ShopFilter>("all")
   const counts = shopCounts(shops)
+  // 쇼핑몰별로 정한 값은 초안이다. 새 검색어를 쓸 때는 이전 추천만 숨긴다.
+  const stale = !!view.searched && word.trim() !== view.searched
   const visible = (shop: CategoryShop) => filter === "all" || shop.status === filter
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [filter, view.searched])
@@ -278,7 +280,7 @@ export function ShopList({ view, source, working, onPin }: {
           setFilter("all")
           source.search(word.trim())
         }}>
-          <SearchInput containerClassName="flex-1" value={word} onValueChange={setWord}
+          <SearchInput containerClassName="flex-1" value={word} onValueChange={setWord} readOnly={working}
             placeholder="쇼핑몰 카테고리 검색 (예: 생활용품)" aria-label="쇼핑몰 카테고리 검색" autoComplete="off" spellCheck={false} />
           <Button type="submit" variant="outline" disabled={!word.trim() || working} loading={busy === "search"}>검색</Button>
         </form>
@@ -289,6 +291,10 @@ export function ShopList({ view, source, working, onPin }: {
             {label} <span className="font-normal tabular-nums">{counts[key]}</span>
           </FilterChip>)}
         </div>
+        {stale && !working && <div className="flex w-full min-w-0 items-center gap-2 text-label">
+          <span className="truncate text-muted-foreground" title={view.searched}>‘{view.searched}’ 검색 후 정한 카테고리는 그대로입니다.</span>
+          <Button variant="link" size="sm" className="px-0" onClick={() => setWord(view.searched)}>이전 후보 보기</Button>
+        </div>}
       </div>
       <div aria-hidden className="shrink-0 px-5">
         <div className={cn(COLUMNS, "h-8 rounded-md bg-muted text-label font-medium text-muted-foreground")}>
@@ -301,7 +307,7 @@ export function ShopList({ view, source, working, onPin }: {
           {/* 원래 줄 번호로 쇼핑몰과 상세 양식을 연결한다. */}
           {shops.map((shop, i) => visible(shop) && (
             <li key={shop.key} data-shop={i} className="border-b border-table-line">
-              <ShopRow shop={shop} searched={view.searched} open={open === i} loading={opening === i} disabled={working}
+              <ShopRow shop={stale ? { ...shop, candidates: [] } : shop} searched={stale ? "" : view.searched} open={open === i} loading={opening === i} disabled={working}
                 onToggle={() => source.toggle(i)} onChoose={(c) => source.choose(i, c)} onPin={onPin && (() => onPin(i))} />
               {open === i && <div className="mb-3 overflow-x-auto rounded-lg bg-muted"><slot name="detail" /></div>}
             </li>
@@ -350,7 +356,7 @@ function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose, 
       <span className="flex min-w-0 items-center gap-1">
         <span className="min-w-0 break-words">{shop.name}</span>
         {onPin ? (
-          <Button variant="ghost" size="icon-xs" aria-pressed={shop.pinned} aria-label={`${shop.name} ${shop.account} 고정`} title={shop.pinned ? "고정 해제" : "고정하면 검색해도 바뀌지 않습니다"}
+          <Button variant="ghost" size="icon-xs" disabled={disabled} aria-pressed={shop.pinned} aria-label={`${shop.name} ${shop.account} 고정`} title={shop.pinned ? "고정 해제" : "고정하면 검색해도 바뀌지 않습니다"}
             className={cn(!shop.pinned && "text-subtle-foreground")} onClick={(e) => { e.stopPropagation(); onPin() }}>
             <Pin className={cn(shop.pinned && "fill-current")} />
           </Button>
