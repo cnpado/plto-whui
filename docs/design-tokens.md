@@ -537,6 +537,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 | `Select` / `SimpleSelect` | 검색 항목, 일치 방식, 날짜 종류, 페이지당 행 수 |
 | `ToggleGroup` (segmented·line) | 값 고르기(segmented: 기간 프리셋, 인상·인하), 내용을 바꾸는 탭(line: 유형 탭, 출고 탭, 창의 탭) |
 | `FilterChip` | 상태 줄의 상태 칩, 창과 패널 안 목록 거르기 |
+| `SearchPopover` | 쇼핑몰 템플릿·참고 상품·카테고리 후보를 고르는 목록. 검색어만 지우면 목록 처음으로 돌아간다. 목록을 다시 열 때는 전체에서 찾는다. 작업 창의 좌측 목록을 접어 공간만 넓히는 경우에는 현재 검색어와 범위를 유지한다 |
 | `Popover` + `Calendar` (react-day-picker) | 기간 고르기(두 달, 시작·끝 두 번 누르면 검색) |
 | `DropdownMenu`, `ContextMenu` | 동작 고르기(직접입력 ▾), 행 우클릭 메뉴 |
 | `Table`, `Checkbox`, `Badge` | 주문 표, 공용 표(`ui/DataTable`) |

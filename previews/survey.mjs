@@ -256,4 +256,8 @@ export const survey=[
     found:["새로 찾은 상품만 보여도 먼저 고른 상품까지 저장됩니다. 현재 목록에서 보이지 않는 저장 대상이 몇 개인지 알기 어려웠습니다."],
     changed:["버튼 바로 위에서 저장할 쇼핑몰 상품 수와 현재 목록 밖 수를 비교합니다. 0원이 되거나 가격이 그대로라서 저장하지 않는 상품은 양쪽에서 뺍니다.","‘고른 상품 보기’로 이동해 전체를 확인한 뒤 ‘전체 상품’으로 돌아오면 검색어와 선택이 유지됩니다."],
     views:[["8개 중 4개가 목록 밖","price-adjust.html","outside"],["0원 제외 후 4개 중 2개","price-adjust.html","outside-zero"],["고른 상품 확인","price-adjust.html","chosen"]]},
+  {title:"템플릿 목록을 접고 다시 찾기",when:"카테고리 템플릿을 찾은 뒤 목록을 접어 쇼핑몰별 내용을 넓게 보고, 후보를 좁혀 고를 때",status:"개선",at:"12-31 08:51",check:"카테고리 템플릿 설정에서 ‘최근 사용’에 검색어를 넣고 목록을 접었다가 펼치세요. 같은 조건이 남고, 후보 목록 안의 ×는 후보 검색어만 지우는지 확인하세요.",
+    found:["목록을 접고 다시 열면 검색어와 선택한 범위가 사라졌습니다.","쇼핑몰 템플릿과 카테고리 후보는 같은 검색 동작을 서로 다른 코드로 처리했습니다."],
+    changed:["좌측 목록을 펼치면 접기 전의 검색어와 범위로 이어집니다. 후보 찾기는 공용 검색 목록에서 지우고 바로 다시 찾습니다. 이미 정한 값은 유지합니다."],
+    views:[["접힌 목록","category-template.html","list-folded"],["펼친 뒤","category-template.html","list-return"],["240개 후보","category-template.html","candidate-search"],["맞는 템플릿 없음","shop-template.html","picker-none"],["가져올 상품","shop-template.html","reference"]]},
 ]

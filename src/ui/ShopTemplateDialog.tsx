@@ -3,7 +3,7 @@
  * 고르지 않은 쇼핑몰은 그대로 둔다. 플토에만 저장하고 쇼핑몰에는 전송하지 않는다.
  * 조회와 저장은 bridge/shop-template. 상태는 previews/shop-template.html에서 본다.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { ArrowRight, ChevronDown, Copy } from "@/components/icons"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -11,9 +11,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { FieldTrigger } from "@/components/ui/field-trigger"
-import { Input } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { SearchPopover } from "@/components/ui/search-popover"
 import { parseNick } from "@/lib/corp"
 import { currentTemplates, findShopTemplates, fromReference, sameName, summarize, type ShopTemplate, type ShopTemplateSource, type TemplatePicks, type TemplateReference, type TemplateShop } from "@/lib/shop-template"
 import { parseTemplateName, recommendTemplates } from "@/lib/template-match"
@@ -166,44 +165,11 @@ function ShopRow({ shop, picked, others, disabled, onPick }: RowProps) {
   </li>
 }
 
-/** ↑↓로 찾기 칸과 목록을 옮겨 다닌다. */
-function moveRow(e: KeyboardEvent<HTMLElement>) {
-  if (e.nativeEvent.isComposing || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return
-  const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("input,[data-row]")]
-  const next = stops[stops.indexOf(e.target as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1)]
-  e.preventDefault()
-  next?.focus()
-}
-
-function SearchPopover({ trigger, search, placeholder, disabled, className, children }: {
-  trigger: ReactNode
-  /** 찾기 칸의 이름 */
-  search: string
-  placeholder: string
-  disabled?: boolean
-  className: string
-  children: (query: string, close: () => void) => ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
-  const input = useRef<HTMLInputElement>(null)
-  return <Popover open={open} onOpenChange={(next) => { setOpen(next); setQuery("") }}>
-    <PopoverTrigger asChild disabled={disabled}>{trigger}</PopoverTrigger>
-    <PopoverContent className={cn("flex max-h-80 flex-col p-0", className)} onKeyDown={moveRow}
-      onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus() }}>
-      <div className="shrink-0 p-2">
-        <Input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={placeholder} aria-label={search} autoComplete="off" spellCheck={false} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{children(query, () => setOpen(false))}</div>
-    </PopoverContent>
-  </Popover>
-}
-
 function TemplatePicker({ label, shop, picked, others, disabled, onPick }: RowProps & { label: string }) {
   const chosen = shop.templates.find((t) => t.no === picked)
   const same = chosen && shop.products.every((p) => p.template?.no === chosen.no)
   return <div className="min-w-0">
-    <SearchPopover search="템플릿 찾기" placeholder="템플릿 이름이나 코드" disabled={disabled} className="w-[max(320px,var(--radix-popover-trigger-width))]"
+    <SearchPopover search="템플릿 찾기" placeholder="템플릿 이름이나 코드" disabled={disabled}
       trigger={<FieldTrigger data-edited={chosen && !same ? true : undefined} aria-label={`${label} 바꿀 템플릿`} className="h-auto min-h-8 w-full py-1 text-left text-table">
         <span className={cn("min-w-0 flex-1 break-words", !chosen && "text-muted-foreground")}>{chosen ? <TemplateName name={chosen.name} /> : "그대로 두기"}</span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />

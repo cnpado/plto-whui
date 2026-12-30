@@ -3,7 +3,7 @@
  * 왼쪽에서 템플릿을 고르고 오른쪽에서 쇼핑몰별 카테고리를 확인한다. 두 목록은 따로 스크롤한다.
  * 펼친 쇼핑몰의 상세 양식은 플토 것이라 <slot name="detail">로 그 줄 아래에 보인다.
  */
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus, Search } from "@/components/icons"
 
 import type { CategoryDialogSource, CategoryDialogView, CategoryShop, CategoryTemplate, ShopStatus, TemplateTab } from "@/bridge/category-dialog"
@@ -11,9 +11,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { FieldTrigger } from "@/components/ui/field-trigger"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { moveSearchRow, SearchPopover } from "@/components/ui/search-popover"
 import { FilterChip } from "@/components/ui/filter-chip"
 import { cn } from "@/lib/utils"
 import { DialogTitle } from "./DialogTitle"
@@ -36,19 +36,6 @@ const savedNotes = () => {
 
 const includes = (text: string, query: string) => text.toLowerCase().includes(query.trim().toLowerCase())
 
-/** ↑↓로 목록의 줄을 옮겨 다닌다. 첫 줄에서 ↑를 누르면 찾기 칸으로 돌아간다. */
-function moveRow(e: KeyboardEvent<HTMLElement>) {
-  if (e.nativeEvent.isComposing || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return
-  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-row]")]
-  const input = e.currentTarget.querySelector<HTMLElement>("input")
-  const at = rows.indexOf(e.target as HTMLElement)
-  if (at < 0 && (e.target !== input || e.key === "ArrowUp")) return
-  e.preventDefault()
-  const next = at + (e.key === "ArrowDown" ? 1 : -1)
-  if (next < 0) input?.focus()
-  else rows[next]?.focus()
-}
-
 export function CategoryTemplateDialog({ source }: { source: CategoryDialogSource }) {
   const view = useSyncExternalStore(source.subscribe, source.view)
   const [list, setList] = useState(true)
@@ -68,7 +55,7 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
       <DialogTitle title="카테고리 템플릿 설정" onClose={source.close} />
       <Notes products={view.products} />
       <div className="flex min-h-0 flex-1 border-t border-table-line">
-        {listOpen && <Templates view={view} source={source} onCollapse={view.selected === null ? undefined : () => setList(false)} />}
+        <Templates open={listOpen} view={view} source={source} onCollapse={view.selected === null ? undefined : () => setList(false)} />
         <Shops view={view} source={source} expand={listOpen ? null : (
           <Button variant="outline" size="icon" title="템플릿 목록 펼치기" aria-label="템플릿 목록 펼치기" onClick={() => setList(true)}>
             <PanelLeftOpen />
@@ -140,19 +127,19 @@ function splitName(name: string) {
   return at < 0 ? { group: "", title: name } : { group: name.slice(0, at), title: name.slice(at + 3) }
 }
 
-function Templates({ view, source, onCollapse }: { view: CategoryDialogView; source: CategoryDialogSource; onCollapse?: () => void }) {
+function Templates({ view, source, open, onCollapse }: { open: boolean; view: CategoryDialogView; source: CategoryDialogSource; onCollapse?: () => void }) {
   const [tab, setTab] = useState<TemplateTab>("all")
   const [query, setQuery] = useState("")
   const input = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  useEffect(() => { input.current?.focus() }, [])
+  useEffect(() => { if (open) input.current?.focus() }, [open])
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [tab, query])
   const templates = view.templates[tab]
   const rows = useMemo(() => templates.filter((t) => includes(`${t.name} ${t.id}`, query)), [templates, query])
   const busy = !!view.busy || view.opening !== null
 
   return (
-    <aside aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col bg-background" onKeyDown={moveRow}>
+    <aside hidden={!open} aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col bg-background" onKeyDown={moveSearchRow}>
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-1">
           <h3 className="mr-auto pl-1 text-body font-semibold">템플릿</h3>
@@ -165,7 +152,7 @@ function Templates({ view, source, onCollapse }: { view: CategoryDialogView; sou
             </Button>
           )}
         </div>
-        <Input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false}
+        <SearchInput ref={input} value={query} onValueChange={setQuery} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false}
           onKeyDown={(e) => {
             // 찾는 말이 있으면 첫 Esc는 그것만 지운다.
             if (e.key === "Escape" && query && !e.nativeEvent.isComposing) {
@@ -349,34 +336,19 @@ function ShopRow({ shop, searched, open, loading, disabled, onToggle, onChoose, 
 const SHOWN = 100
 
 function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled: boolean; onChoose: (candidate: number | null) => void }) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
-  const found = useMemo(() => shop.candidates.map((name, index) => ({ name, index })).filter((c) => includes(c.name, query)), [shop.candidates, query])
-  const input = useRef<HTMLInputElement>(null)
-  const pick = (candidate: number | null) => {
-    setOpen(false)
-    onChoose(candidate)
-  }
   return (
     // 줄 전체가 펼치기 버튼이라 후보를 고르는 클릭은 여기서 멈춘다.
     <div className="min-w-0" onClick={(e) => e.stopPropagation()}>
-      <Popover open={open} onOpenChange={(next) => { setOpen(next); setQuery("") }}>
-        <PopoverTrigger asChild>
-          <FieldTrigger className="h-auto min-h-8 w-full py-1 text-left text-table" disabled={disabled} aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
-            <span className={cn("min-w-0 flex-1 break-words", !shop.category && "text-muted-foreground")}>{shop.category || "카테고리 선택"}</span>
-            <span className="shrink-0 text-label text-muted-foreground tabular-nums">후보 {shop.candidates.length}</span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-          </FieldTrigger>
-        </PopoverTrigger>
-        <PopoverContent className="flex max-h-80 w-[max(320px,var(--radix-popover-trigger-width))] flex-col p-0" onKeyDown={moveRow}
-          onOpenAutoFocus={(e) => {
-            e.preventDefault()
-            input.current?.focus()
-          }}>
-          <div className="shrink-0 p-2">
-            <Input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="후보에서 찾기" aria-label="후보에서 찾기" autoComplete="off" spellCheck={false} />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <SearchPopover search="후보에서 찾기" placeholder="후보에서 찾기" disabled={disabled}
+        trigger={<FieldTrigger className="h-auto min-h-8 w-full py-1 text-left text-table" aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
+          <span className={cn("min-w-0 flex-1 break-words", !shop.category && "text-muted-foreground")}>{shop.category || "카테고리 선택"}</span>
+          <span className="shrink-0 text-label text-muted-foreground tabular-nums">후보 {shop.candidates.length}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+        </FieldTrigger>}>
+        {(query, close) => {
+          const found = shop.candidates.map((name, index) => ({ name, index })).filter((c) => includes(c.name, query))
+          const pick = (candidate: number | null) => { close(); onChoose(candidate) }
+          return <>
             {!query.trim() && <ListButton data-row="" className="w-full text-muted-foreground" onClick={() => pick(null)}>카테고리 비우기</ListButton>}
             {found.slice(0, SHOWN).map((c) => (
               <ListButton key={c.index} data-row="" picked={c.index === shop.chosen} aria-pressed={c.index === shop.chosen} className="w-full whitespace-normal" onClick={() => pick(c.index)}>
@@ -385,9 +357,9 @@ function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled
             ))}
             {found.length > SHOWN && <p className="px-2 py-2 text-label text-muted-foreground">{(found.length - SHOWN).toLocaleString("ko-KR")}개가 더 있습니다. 찾기로 줄여 보세요.</p>}
             {!found.length && <EmptyMessage>맞는 카테고리가 없습니다.</EmptyMessage>}
-          </div>
-        </PopoverContent>
-      </Popover>
+          </>
+        }}
+      </SearchPopover>
     </div>
   )
 }

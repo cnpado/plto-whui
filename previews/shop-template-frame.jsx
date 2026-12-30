@@ -1,3 +1,4 @@
+import {type} from "./preview-input"
 import {createRoot} from "react-dom/client"
 import {useState} from "react"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
@@ -72,8 +73,6 @@ const timer=setInterval(()=>{
   const found=[...shadow.querySelectorAll(selector)].filter(el=>match(el)&&!el.disabled),el=found[typeof value==="number"?value:0]
   if(!el) return
   at++
-  if(typeof value==="string") {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,value)
-    el.dispatchEvent(new Event("input",{bubbles:true}))
-  } else el.click()
+  if(typeof value==="string") type(el,value)
+  else el.click()
 },100)

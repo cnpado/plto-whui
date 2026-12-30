@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { FilterChip } from "@/components/ui/filter-chip"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ShopList } from "@/ui/CategoryTemplateDialog"
@@ -80,7 +80,7 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
   return (
     <aside aria-label="템플릿 목록" className="face-panel flex w-72 shrink-0 flex-col rounded-lg bg-background">
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} />
+        <SearchInput value={query} onValueChange={setQuery} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} />
         <div role="group" aria-label="템플릿 범위" className="flex flex-wrap gap-1">
           <FilterChip pressed={scope === "all"} onPressedChange={() => setScope("all")}>전체</FilterChip>
           <FilterChip pressed={scope === "starred"} onPressedChange={() => setScope("starred")}>즐겨찾기</FilterChip>

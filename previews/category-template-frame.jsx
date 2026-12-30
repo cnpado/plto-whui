@@ -1,4 +1,5 @@
 import {createRoot} from "react-dom/client"
+import {type} from "./preview-input"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {CategoryTemplateDialog} from "@/ui/CategoryTemplateDialog"
@@ -28,7 +29,7 @@ const words=["디지털 > 주변기기 > 마우스","디지털 > 게임 > 게이
 const found=(m,i)=>i===2?shop(m,i,{category:"",status:"none"}):i===4?shop(m,i,{category:"",status:"none",searchable:false})
   :shop(m,i,{category:words[0],status:i===1?"check":"pending",candidates:i===3?Array.from({length:240},(_,n)=>words[n%4]+" "+(n+1)):words,chosen:0})
 const none=scenario==="empty"||scenario==="notes"||scenario==="notemplate"
-const searched=["search","candidates","searching"].includes(scenario)
+const searched=["search","candidates","candidate-search","searching"].includes(scenario)
 let view={
   products:3,templates:{all,recently:all.slice(0,3),bookmark:[]},
   selected:none?null:scenario==="new"?"new":900003,
@@ -72,7 +73,7 @@ const screen={...source,
 }
 root.render(<PortalContainerContext.Provider value={portal}>{managing?<CategoryTemplateScreen source={screen}/>:<CategoryTemplateDialog source={source}/>}</PortalContainerContext.Provider>)
 parent.postMessage({type:"preview-size",height:800},"*")
-const target={candidates:'[aria-label="시험쇼핑 test_shop 카테고리 후보"]',notes:"[aria-controls=category-notes]"}[scenario]
+const target={"candidate-search":'[aria-label="시험쇼핑 test_shop 카테고리 후보"]',candidates:'[aria-label="시험쇼핑 test_shop 카테고리 후보"]',notes:"[aria-controls=category-notes]"}[scenario]
 if(target) {
   const observer=new MutationObserver(press)
   function press() {
@@ -83,4 +84,24 @@ if(target) {
   }
   observer.observe(container,{childList:true,subtree:true})
   press()
+}
+
+if(scenario==="candidate-search"||scenario==="list-return"||scenario==="list-folded"){
+  const next=()=>new Promise(requestAnimationFrame)
+  void (async()=>{
+    if(scenario==="candidate-search"){
+      const find=()=>shadow.querySelector('input[aria-label="후보에서 찾기"]')
+      for(let n=0;n<120&&!find();n++) await next()
+      type(find(),"무선 마우스")
+      return
+    }
+    await next()
+    const panel=container.querySelector('aside')
+    ;[...panel.querySelectorAll("button")].find(b=>b.textContent==="최근 사용").click()
+    type(panel.querySelector('input[aria-label="템플릿 찾기"]'),"마우스")
+    await next()
+    panel.querySelector('[aria-label="템플릿 목록 접기"]').click()
+    await next()
+    if(scenario==="list-return") container.querySelector('[aria-label="템플릿 목록 펼치기"]').click()
+  })()
 }
