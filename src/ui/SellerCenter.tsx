@@ -57,7 +57,7 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
         <Store />판매자센터<ChevronDown />
       </Button>
     </PopoverTrigger>
-    <PopoverContent align="end" sideOffset={7} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
+    <PopoverContent align="end" sideOffset={8} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
       <Input aria-label="판매자센터 검색" placeholder="쇼핑몰, 계정 ID, 별칭 검색" value={query}
         onChange={event => setQuery(event.target.value)} className="shrink-0" />
       {notice && <p role="status" className="text-label text-warning-fg">{notice}</p>}

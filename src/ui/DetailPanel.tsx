@@ -685,7 +685,7 @@ export function DetailPanel({
             </div>
           </ResizablePanel>
           <ResizableHandle className={tabs ? "hidden!" : undefined} />
-          <ResizablePanel id="memo" defaultSize={mode === "compact" ? "50" : "40"} minSize={mode === "compact" ? 210 : 180}>
+          <ResizablePanel id="memo" defaultSize={mode === "compact" ? "50" : "40"} minSize={mode === "compact" ? 212 : 180}>
             <div className="face-card mx-2 h-[calc(100%-8px)] overflow-hidden rounded-lg bg-background">
               <Memos log={section === "log"} setLog={tabs ? undefined : value => onSection(value ? "log" : "memo")} key={grid.gridEl.id} grid={grid} row={row} />
             </div>

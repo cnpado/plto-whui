@@ -277,9 +277,9 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 py-2 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
     >
-      <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
+      <img src={logoUrl} width={16} height={16} alt="" /> 새 화면으로 보기
     </Button>
   )
 }

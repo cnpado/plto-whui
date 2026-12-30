@@ -200,4 +200,8 @@ export const survey=[
     found:["이유를 고르자마자 전환됐고, 의견을 적은 뒤 건너뛰거나 닫아도 그 내용이 기록됐습니다."],
     changed:["라디오로 이유를 선택하고 전환 방법을 따로 고릅니다. 닫기, Esc는 원래 작업에 남습니다. 의견을 남기지 않고 전환하면 고른 사유와 입력 내용은 기록하지 않습니다."],
     views:[["전환 창","shell.html","reason"],["이유 선택","shell.html","reason-picked"],["의견 입력","shell.html","reason-note"],["작성 후 닫기","shell.html","reason-close"],["의견 없이 전환","shell.html","reason-skip"]]},
+  {title:"상세 패널과 보조 창의 간격",when:"상세 정보나 연결한 계정을 확인하고 표로 돌아올 때",status:"개선",at:"12-30 17:56",check:"문의 상세를 펼치고 주문 상세의 메모 영역을 줄여 보세요. 관련 상품과 판매자센터의 창이 연 버튼에서 같은 간격으로 열리는지도 확인하세요.",
+    found:["문의와 메모 패널 기본값, 작은 창이 열리는 거리, 새 화면 복귀 버튼의 로고 크기가 4px 기준에서 조금씩 벗어났습니다."],
+    changed:["패널 크기를 4px 단위로 맞추고 버튼에서 뜨는 두 창은 8px을 띄웁니다. 새 화면 복귀 버튼의 로고는 16px입니다."],
+    views:[["주문 상세","tables.html","detail"],["문의","tables.html","inquiry-detail"],["관련 상품","tables.html","related"],["판매자센터","shell.html","seller"],["새 화면 복귀","shell.html","off"]]},
 ]

@@ -79,14 +79,25 @@ function checkButtons(file, source) {
 // 글자 크기·모서리·그림자·컨테이너 쿼리 기준 폭은 검사하지 않는다.
 const offGrid = (v) => Number(v) > 3 && Number(v) % 4 !== 0
 const SIZE = "p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|gap-x|gap-y|h|w|size|min-h|min-w|max-h|max-w|top|right|bottom|left|inset|leading"
-const halfStep = new RegExp(`(?<![\\w-])-?(?:${SIZE})-(?:0\\.5|1\\.5|2\\.5|3\\.5|4\\.5)(?![\\w.\\[/])`, "g")
+const halfStep = new RegExp(`(?<![\\w-])-?(?:${SIZE})-\\d+\\.5(?![\\w.\\[/])`, "g")
 const classPx = new RegExp(`(?<![\\w@-])-?(?:${SIZE})-\\[[^\\]\\s]*?\\]`, "g")
 const cssDecl = /(?<![-\w@[])(?:padding|margin|gap|row-gap|column-gap|width|height|min-width|min-height|max-width|max-height|top|right|bottom|left|inset|line-height)(?:-(?:top|right|bottom|left))?\s*:[^;{}"`]*/g
+
+// Radix의 간격, 그림 크기와 패널의 숫자 크기는 px이다. 패널 크기를 문자열로 주면 %일 수 있다.
+const jsxSize = /(?<![\w-])(?:sideOffset|alignOffset|collisionPadding|width|height|minWidth|maxWidth|minHeight|maxHeight|minSize|maxSize|defaultSize|size|iconSize|gap|padding|margin|top|left|right|bottom)\s*=\s*\{([^}]+)\}/g
+const numberOrChoice = /^\s*(?:[^?{}]+\?\s*(-?\d+(?:\.\d+)?)\s*:\s*)?(-?\d+(?:\.\d+)?)\s*$/
+const styleSize = /(?<![\w-])(?:width|height|minWidth|maxWidth|minHeight|maxHeight|gap|rowGap|columnGap|inset|top|right|bottom|left|(?:margin|padding)(?:Top|Right|Bottom|Left)?)\s*:\s*(-?\d+(?:\.\d+)?)\s*(?=[,}])/g
 
 function checkGrid(file, source) {
   source.split("\n").forEach((line, i) => {
     if (line.includes("grid4-ok:") || /^\s*(\/\/|\*|\/\*)/.test(line)) return
     const found = [...line.matchAll(halfStep)].map((m) => m[0]).filter((c) => c !== "w-0.5" && c !== "h-0.5")
+    for (const [text, value] of line.matchAll(jsxSize)) {
+      if (value.match(numberOrChoice)?.slice(1).some((n) => offGrid(Math.abs(n)))) found.push(text)
+    }
+    for (const [text, value] of line.matchAll(styleSize)) {
+      if (offGrid(Math.abs(value))) found.push(text)
+    }
     for (const re of [classPx, cssDecl]) {
       for (const [text] of line.matchAll(re)) {
         if ([...text.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)px/g)].some((m) => offGrid(m[1]))) found.push(text.trim())
