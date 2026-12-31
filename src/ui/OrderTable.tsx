@@ -30,10 +30,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { cellValue } from "@/bridge/grid-cell"
+import { cellValue, emphasized } from "@/bridge/grid-cell"
 import { CellContent, highlight } from "./Cell"
 import { RelatedPopover } from "./RelatedPopover"
-import { relatedNumber } from "@/bridge/related"
+import { rowReferences } from "@/bridge/grid-lookup"
 import { EmptyState } from "./EmptyState"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
@@ -61,7 +61,7 @@ import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
 import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
 import { Emphasis } from "./TableSettings"
-import { emphasized, useTableSettings, type TableSettings } from "@/lib/table-settings"
+import { useTableSettings, type TableSettings } from "@/lib/table-settings"
 import { Loading } from "@/components/ui/loading"
 
 const ROW_H = TABLE.rowHeight
@@ -525,9 +525,7 @@ interface OrderRowProps {
   editing: boolean
   product: boolean
   productTable: boolean
-  productLinks: boolean
   productQuery: boolean
-  inquiry: boolean
   editUnsupported: string | null
   cellDraft: CellDraftOf | undefined
   settings: TableSettings
@@ -538,9 +536,10 @@ interface OrderRowProps {
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
   rowNumber, loading, activeCell, editingOrders, api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
-  branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
+  branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productQuery,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
+  const referenceFor = useMemo(() => rowReferences(grid, erpRow), [grid, erpRow])
   return (
     <>
     <TableRow role="row" aria-rowindex={rowNumber} aria-selected={selected}
@@ -573,6 +572,7 @@ const OrderRow = memo(function OrderRow({
         // 머리칸이 실제 너비를 정한다. 화면 밖의 연속된 열은 빈 칸 하나로 자리를 유지한다.
         if ("span" in cell) return <td key={`gap-${cell.index}`} colSpan={cell.span} aria-hidden className="p-0" />
         const { erp, lastPinned } = cell.column
+        const reference = erp && referenceFor(erp.key)
         const isSelect = cell.column.id === SELECT_ID
         const isBundle = cell.column.id === BUNDLE_ID
         const isMemo = cell.column.id === MEMO_ID
@@ -681,18 +681,14 @@ const OrderRow = memo(function OrderRow({
               >
                 {stop && erp.key === "ord_status" ? (
                   <StopBadge mark={stop} status={String(erpRow.entity.ord_status ?? "")} />
-                ) : inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
-                  <RelatedPopover grid={grid} row={erpRow} kind="order">
-                    {highlight(relatedNumber(erpRow.entity, "order"), match)}
+                ) : reference?.inline ? (
+                  <RelatedPopover source={reference.source}>
+                    {highlight(reference.source.number, match)}
                   </RelatedPopover>
-                ) : productLinks && erp.key === "shop_sale_no" && relatedNumber(erpRow.entity, "product") ? (
-                  <RelatedPopover grid={grid} row={erpRow} kind="product">
-                    {highlight(relatedNumber(erpRow.entity, "product"), match)}
-                  </RelatedPopover>
-                ) : productLinks && erp.key === "shop_sale_name" && relatedNumber(erpRow.entity, "product") ? (
+                ) : reference ? (
                   <span className="flex items-center gap-1">
                     <span className="min-w-0 truncate"><CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} /></span>
-                    <RelatedPopover grid={grid} row={erpRow} kind="product" />
+                    <RelatedPopover source={reference.source} />
                   </span>
                 ) : branch && erp.key === "shop_sale_name" ? (
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
@@ -858,10 +854,8 @@ export function OrderTable({
 
   const query = grid.orderQuery
   const productQuery = grid.productQuery
-  const inquiry = grid.serviceKind === "inquiry"
   const dispatch = grid instanceof DispatchGrid
   const toolbar = useMemo(() => toolbarSource(grid, dispatch), [grid, dispatch])
-  const productLinks = inquiry || grid.isOrderList
   const [sellers, setSellers] = useState(new Map<string, Seller>())
   const showSellers = grid.isOrderList || !!productQuery
   useEffect(() => {
@@ -1814,7 +1808,7 @@ export function OrderTable({
                   target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
                   editing={inlineEditing && focus?.uid === erpRow.uid} editingOrders={focusIndex === index ? editingOrders : 0}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
-                  product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}
+                  product={product} productTable={!!products} productQuery={!!productQuery}
                   editUnsupported={blockedFor(erpRow)} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
                 />
               )

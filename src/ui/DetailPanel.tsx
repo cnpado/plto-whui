@@ -9,14 +9,13 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
-import { bundleKey } from "@/lib/order-bundle"
+import { summaryEditor, summaryRows, summaryStatuses, productSummary, deliverySummary } from "@/bridge/grid-summary"
 import { SupportPanel } from "@/components/ui/panel"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
-import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
+import { Check, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, X } from "@/components/icons"
 import { MemoActions } from "./MemoActions"
 import { notify } from "@/lib/ask"
-import { CopyButton } from "./CopyButton"
 
 import { StatusBadge } from "./StatusBadge"
 import { StopAlert, useClaimStops } from "./ClaimStop"
@@ -29,159 +28,23 @@ import { cn } from "@/lib/utils"
 import { submissionFailure } from "@/lib/submission"
 import { erpTimeText } from "@/lib/date"
 import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/erp-grid"
-import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
-import { cellValue } from "@/bridge/grid-cell"
+import { htmlToText } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
 import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, discardable, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
 import { confirmFocus } from "./confirm-focus"
-import { COLUMN_EDITS, type EditStore } from "@/bridge/order-edit"
+import type { EditStore } from "@/bridge/order-edit"
 import { CellEditor } from "./CellEditor"
-import { applyEdit, makeEditRequest } from "@/bridge/grid-edit"
+import { applyEdit } from "@/bridge/grid-edit"
 import type { EditRequest } from "@/lib/editor"
-import { SumRow, type EditCtx } from "./EditRow"
-import { Emphasis } from "./TableSettings"
-import { emphasized, useTableSettings } from "@/lib/table-settings"
-import { nickOf, parseNick } from "@/lib/corp"
-import { fallbackPhone } from "@/lib/orderer-phone"
-import { FallbackPhone } from "./FallbackPhone"
-import { CorpChip } from "@/ui/CorpChip"
+import { Summary, SummaryRows } from "./EditRow"
+import { useTableSettings } from "@/lib/table-settings"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
-import { Badge } from "@/components/ui/badge"
-
-// 짧은 상태·매칭 동작을 먼저 두고 긴 출고 사유는 그 아래로 흐르게 한다.
-const BADGES = ["ord_status", "map_yn", "ship_unable_reason"]
-
-/** 값이 비었는지: 템플릿이 있으면 그 글자, 없으면 cellFilter를 적용한 값. 주소 템플릿에 우편번호가 들어 있어 우편번호 줄은 따로 두지 않는다. */
-function isEmpty(grid: ErpGrid, row: ErpRow, key: string): boolean {
-  const tpl = grid.cellTemplate(row, key)
-  const text = tpl !== null ? grid.interpolate(textOf(parseTemplate(tpl)), row) : grid.plainValue(row, grid.fieldColumn(key))
-  const s = cleanText(text).trim()
-  // 할인금액·배송비처럼 0이면 볼 게 없는 값도 비운 것으로 본다.
-  return s === "" || s === "-" || /^0+(\.0+)?$/.test(s.replace(/,/g, ""))
-}
 
 const txt = (v: unknown) => (v == null ? "" : String(v)).trim()
-/** ERP가 사진 없는 상품에 넣는 그림(회색 X). 이 그림이거나 사진을 못 불러오면 아이콘 자리표시를 그린다. */
-const NO_IMAGE = /no[-_]?image|noimg/i
-
-export function ProductImage({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [src])
-  if (!src || NO_IMAGE.test(src) || failed) {
-    return (
-      <div className="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-subtle-foreground" title="상품 사진 없음">
-        <ImageOff className="size-5" aria-label="상품 사진 없음" />
-      </div>
-    )
-  }
-  return <img src={src} alt="" className="size-12 shrink-0 rounded-md bg-muted object-cover" onError={() => setFailed(true)} />
-}
-
-/** ERP 요약 탭의 상품 한 건: 이미지·상품명과 상품별 값. */
-function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; current: boolean }) {
-  const e = row.entity
-  const cnt = Number(e.sale_cnt)
-  const settings = useTableSettings()
-  const sku = e.set_no
-    ? `${txt(e.set_name)}${e.set_cd ? ` (${txt(e.set_cd)})` : ""}`
-    : `${txt(e.prod_name_pack)}${e.sku_pack ? ` (${txt(e.sku_pack)})` : ""}`
-  const addOpt = `${txt(e.shop_add_opt_name)}${e.shop_add_opt_sales ? `: ${txt(e.shop_add_opt_sales)}원` : ""}`
-  return (
-    <div className={cn("pb-3 last:pb-0", !current && "border-t border-table-line pt-3")}>
-      <div className="mb-2 flex items-center gap-3">
-        <ProductImage src={txt(e.sale_img)} />
-        <dl className="min-w-0 flex-1">
-          {!current && <div className="text-caption text-muted-foreground">같은 묶음</div>}
-          <SumRow value={txt(e.shop_sale_name)} strong edit={{ ctx, row, colKey: "shop_sale_name" }} />
-        </dl>
-      </div>
-      <dl>
-        <SumRow label="옵션명" value={txt(e.shop_opt_name)} edit={{ ctx, row, colKey: "shop_opt_name" }} />
-        <SumRow label="추가구매옵션" value={addOpt} />
-        <SumRow
-          label="수량"
-          value={
-            emphasized("sale_cnt", e, settings) ? (
-              <Emphasis>{cnt}</Emphasis>
-            ) : (
-              txt(e.sale_cnt)
-            )
-          }
-        />
-        <SumRow
-          label="매칭상품(SKU)"
-          value={
-            e.set_no ? (
-              <>
-                <Badge tone="success" className="mr-1">세트</Badge>
-                {sku}
-              </>
-            ) : (
-              sku
-            )
-          }
-        />
-        <SumRow label="사은품" value={txt(e.gift_name)} />
-        <SumRow label="쇼핑몰(계정)" value={<ShopAccount e={e} />} />
-        <SumRow label="쇼핑몰주문번호" value={txt(e.shop_ord_no)} copy={txt(e.shop_ord_no) || undefined} />
-        <SumRow label="판매자관리코드" value={txt(e.c_sale_cd)} />
-        <SumRow label="주문수집일" value={txt(e.wdate) && <time title={txt(e.wdate)}>{erpTimeText(txt(e.wdate))}</time>} />
-        <SumRow label="기타메세지" value={txt(e.notice_msg)} />
-      </dl>
-    </div>
-  )
-}
-
-/** ERP 요약 탭의 주문 한 번 값: 주문자·수령자·금액·주소·배송. */
-function OrderSummary({ grid, row, ctx }: { grid: ErpGrid; row: ErpRow; ctx: EditCtx }) {
-  const e = row.entity
-  const ordererMobile = fallbackPhone(e.order_tel, e.order_htel)
-  const krw = (txt(e.ord_curr_cd) || "KRW") === "KRW"
-  const sales = Number(e.sales)
-  const price = Number.isFinite(sales)
-    ? krw
-      ? `${sales.toLocaleString("ko-KR", { maximumFractionDigits: 0 })}원`
-      : `${sales.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${txt(e.ord_curr_cd)}`
-    : ""
-  const settings = useTableSettings()
-  const zip = txt(e.to_zipcd)
-  const addr = `${zip ? `[${zip}]` : ""}${txt(e.to_addr1)}${e.to_addr2 ? ` ${txt(e.to_addr2)}` : ""}`
-  const track = (no: string) =>
-    e.carr_no && no ? (
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="shrink-0 text-muted-foreground hover:text-foreground"
-        aria-label="배송 조회" title="배송 조회"
-        onClick={(ev) => grid.run(`$root.shipmentTrackingView(row.entity.carr_no, ${no === txt(e.invoice_no) ? "row.entity.invoice_no" : "row.entity.return_invoice_no"})`, row, ev.nativeEvent)}
-      >
-        <Truck />
-      </Button>
-    ) : null
-  return (
-    <dl>
-      <SumRow label="주문자명" value={txt(e.order_name)} />
-      <SumRow label="주문자 휴대폰" value={txt(e.order_htel)} />
-      {ordererMobile
-        ? <SumRow label="주문자 전화" value={<FallbackPhone value={ordererMobile} />} />
-        : txt(e.order_tel) !== txt(e.order_htel) && <SumRow label="주문자 전화" value={txt(e.order_tel)} />}
-      <SumRow label="수령자명" value={txt(e.to_name)} edit={{ ctx, row, colKey: "to_name" }} />
-      <SumRow label="수령자 휴대폰" value={txt(e.to_htel)} edit={{ ctx, row, colKey: "to_htel" }} />
-      {txt(e.to_tel) && txt(e.to_tel)!==txt(e.to_htel) && <SumRow label="수령자 전화" value={txt(e.to_tel)} edit={{ctx,row,colKey:"to_tel"}}/>}
-      <SumRow label="주소" value={addr} edit={{ ctx, row, colKey: "to_addr1" }} />
-      <SumRow label="배송메세지" value={txt(e.ship_msg)} edit={{ ctx, row, colKey: "ship_msg" }} />
-      {grid.canSeePrice() && <SumRow label="주문금액" value={price} />}
-      <SumRow label="배송방법" value={emphasized("ship_method", e, settings) ? <Emphasis>{txt(e.ship_method)}</Emphasis> : txt(e.ship_method)} />
-      <SumRow label="택배사" value={txt(e.carr_name)} />
-      <SumRow label="운송장 번호" value={txt(e.invoice_no)} copy={txt(e.invoice_no) || undefined} after={track(txt(e.invoice_no))} />
-      <SumRow label="반송장번호" value={txt(e.return_invoice_no)} after={track(txt(e.return_invoice_no))} />
-    </dl>
-  )
-}
 
 function SectionBlock({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -616,15 +479,7 @@ export function DetailPanel({
   const hasOrder = uniq !== null || !!fallback
   useSyncExternalStore(hasOrder ? store.subscribe : noSubscription, hasOrder ? store.getVersion : emptyVersion)
   const [editing, setEditing] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
-  const editCtx: EditCtx = {
-    store,
-    unsupported: hasOrder ? grid.orderEditUnsupported() : null,
-    open: (r, key, el) => {
-      const keys = COLUMN_EDITS[key]
-      if (!keys) return
-      setEditing({ req: makeEditRequest(store, grid.snapshot().rows.map((x) => x.entity), r.entity, keys, el), row: r })
-    },
-  }
+  const edit = summaryEditor(grid, store, hasOrder ? grid.orderEditUnsupported() : null, setEditing)
   // 주문을 처음 누르기 전에는 빈 패널에서 표 전체를 다시 읽지 않는다.
   useSyncExternalStore(hasOrder ? grid.subscribe : noSubscription, hasOrder ? grid.getVersion : emptyVersion)
   const mode = useSyncExternalStore(observeHeight, detailMode)
@@ -632,18 +487,12 @@ export function DetailPanel({
   const split = useDefaultLayout({ id: "whui:detail-split", storage: localStorage })
 
   const rows = hasOrder ? grid.snapshot().rows : []
-  const { badgeImgOn } = useTableSettings()
-  const fresh = uniq != null ? rows.find((r) => String(r.entity.uniq) === uniq) : undefined
-  const row = fresh ?? fallback
-  // 페이지를 넘기거나 다시 검색해 이 주문이 표에 없으면, 마지막으로 본 값을 그대로 두고 표시만 한다.
-  const stale = !!row && !fresh
+  const settings = useTableSettings()
+  const { row, bundle, stale } = summaryRows(rows, uniq, fallback)
   const flags = useMemoFlags()
   const memoLevel = row && targetLevel(flags, "uniq", row.entity.uniq, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
   const stops = useClaimStops()
   const stop = row && stopMark(row.entity, stops)
-  // ERP 요약 탭처럼 이 주문을 먼저, 같은 묶음(bundle_no)의 다른 주문을 뒤에 둔다(이 페이지에 있는 것만).
-  const bundleNo = row ? bundleKey(row.entity.bundle_no) : ""
-  const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => bundleKey(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
     <SupportPanel layout="list" className="flex h-full min-h-0 flex-col" aria-label="주문 상세" data-whui-area="주문 상세">
@@ -673,22 +522,20 @@ export function DetailPanel({
               {stop && <div className="px-4 pb-3"><StopAlert mark={stop} /></div>}
               {/* 처리 상태 배지(상태·출고불가 사유·매칭) */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2 empty:hidden">
-                {BADGES.map((k) =>
-                  isEmpty(grid, row, k) ? null : (
-                    <span key={k} className={cn("inline-flex min-w-0 items-center gap-1 text-label", k === "ship_unable_reason" && "text-muted-foreground [overflow-wrap:anywhere]")} title={grid.fieldColumn(k).title}>
-                      <CellContent value={cellValue(grid, row, grid.fieldColumn(k), badgeImgOn)} />
-                    </span>
-                  ),
+                {summaryStatuses(grid, row, settings.badgeImgOn).map(({ title, long, value }, index) =>
+                  <span key={index} className={cn("inline-flex min-w-0 items-center gap-1 text-label", long && "text-muted-foreground [overflow-wrap:anywhere]")} title={title}>
+                    <CellContent value={value} />
+                  </span>
                 )}
               </div>
               {/* ERP 요약 탭과 같은 구성: 이 주문과 같은 묶음 상품, 그다음 주문 한 번 값 */}
               <SectionBlock title={bundle.length > 1 ? `상품 · 묶음 ${bundle.length}건` : "상품"}>
-                {bundle.map((r, i) => (
-                  <ProductSummary key={r.uid} row={r} ctx={editCtx} current={i === 0} />
-                ))}
+                <div className="divide-y divide-table-line">
+                  {bundle.map((r, i) => <Summary key={r.uid} block={productSummary(r, settings, edit, i === 0)} />)}
+                </div>
               </SectionBlock>
               <SectionBlock title="주문·배송">
-                <OrderSummary grid={grid} row={row} ctx={editCtx} />
+                <SummaryRows fields={deliverySummary(grid, row, settings, edit)} />
               </SectionBlock>
             </div>
           </ResizablePanel>
@@ -712,20 +559,5 @@ export function DetailPanel({
         />
       )}
     </SupportPanel>
-  )
-}
-
-/** 쇼핑몰(계정): 「[법인] 쇼핑몰 별칭 (ID)」 — 별칭과 법인은 계정 별칭(#법인 …)에서 읽는다. */
-export function ShopAccount({ e }: { e: Record<string, unknown> }) {
-  const { corp, alias } = parseNick(nickOf(e))
-  const name = e.shop_name == null ? "" : String(e.shop_name)
-  const id = e.shop_id == null ? "" : String(e.shop_id)
-  return (
-    <>
-      {corp && <CorpChip corp={corp} className="mr-2" />}
-      {name}
-      {alias && <span className="font-medium"> {alias}</span>}
-      {id && <span className="text-muted-foreground"> ({id})</span>}
-    </>
   )
 }

@@ -1,91 +1,99 @@
-/* 주문 값 한 줄. 표의 수정과 같은 항목은 여기서도 고친다. 오른쪽 상세 패널과 관련 주문 창이 함께 쓴다. */
-import type { ReactNode } from "react"
-import { Lock, Pencil } from "@/components/icons"
-
-import type { ErpRow } from "@/bridge/erp-grid"
-import { COLUMN_EDITS, EDIT_FIELDS, editBlockReason, type EditStore } from "@/bridge/order-edit"
+import { useEffect, useState } from "react"
+import { ImageOff, Lock, Pencil, Truck } from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import type { SummaryBlock, SummaryField } from "@/lib/details"
 import { cn } from "@/lib/utils"
-import { editedText } from "@/bridge/grid-edit"
-import { PhoneLink } from "./ContactActions"
+import { CellContent } from "./Cell"
 import { CopyButton } from "./CopyButton"
+import { StatusBadge } from "./StatusBadge"
+import { Emphasis } from "./TableSettings"
 
-export interface EditCtx {
-  store: EditStore
-  unsupported: string | null
-  open: (row: ErpRow, keys: string, el: Element) => void
+function ProductImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  if (!src || failed) {
+    return (
+      <div className="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-subtle-foreground" title="상품 사진 없음">
+        <ImageOff className="size-5" aria-label="상품 사진 없음" />
+      </div>
+    )
+  }
+  return <img src={src} alt="" className="size-12 shrink-0 rounded-md bg-muted object-cover" onError={() => setFailed(true)} />
 }
 
-/**
- * 요약 한 줄(라벨 · 값). 고칠 수 있는 값(COLUMN_EDITS)이면 더블클릭·연필로 칸 아래 편집 창을 연다.
- * 비어 있으면 숨긴다(고칠 수 있는 값은 채워 넣을 수 있게 「-」로 남긴다).
- */
-export function SumRow({
-  label,
-  value,
-  copy,
-  edit,
-  after,
-  strong,
-}: {
-  label?: string
-  value: ReactNode
-  copy?: string
-  edit?: { ctx: EditCtx; row: ErpRow; colKey: string }
-  after?: ReactNode
-  strong?: boolean
-}) {
-  const keys = edit ? COLUMN_EDITS[edit.colKey] : undefined
-  const dirty = !!keys && keys.some((k) => edit!.ctx.store.changed(String(edit!.row.entity.uniq), k))
+const icons = { truck: Truck }
+
+/** 비어 있는 읽기 값은 숨기고, 입력 가능한 항목은 남긴다. */
+function SumRow({ label, value, copy, edit, action, strong, emphasis, prefix }: SummaryField) {
   const empty = value === "" || value == null
-  if (empty && !keys) return null
-  const block = keys ? (edit!.ctx.unsupported ?? edit!.ctx.store.pendingReason(edit!.row.entity) ?? editBlockReason(edit!.row.entity)) : null
+  if (empty && !edit && !prefix) return null
+  const Icon = action && icons[action.icon]
+  const change = edit?.change
+  const block = edit?.blocked
+  const body = <CellContent value={value} />
   return (
     <div
       className={cn(
         "group/field -mx-2 grid items-start gap-x-2 rounded px-2 py-1",
         label ? "grid-cols-[88px_1fr] @max-[236px]/summary:grid-cols-1" : "grid-cols-1",
-        keys && !block && "hover:bg-field focus-within:bg-field",
-        dirty && "bg-edited hover:bg-edited focus-within:bg-edited",
+        edit && !block && "hover:bg-field focus-within:bg-field",
+        change && "bg-edited hover:bg-edited focus-within:bg-edited",
       )}
-      onDoubleClick={(e) => keys && !block && edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget)}
+      onDoubleClick={e => { if (!block) edit?.open(e.currentTarget) }}
     >
       {label && <dt className="text-label leading-5 text-muted-foreground">{label}</dt>}
       <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
         <span className={cn("min-w-0 flex-1", strong && "font-medium")}>
-          {dirty ? (
-            <span
-              className="text-edited-foreground"
-              title={`원래: ${keys!.map((k) => edit!.ctx.store.original(edit!.row.entity, k)).filter(Boolean).join(" ") || "(비어 있음)"}`}
-            >
-              {editedText(edit!.ctx.store, edit!.row.entity, edit!.colKey) || "(비어 있음)"}
+          {change ? (
+            <span className="text-edited-foreground" title={`원래: ${change.original || "(비어 있음)"}`}>
+              {change.value || "(비어 있음)"}
             </span>
-          ) : empty ? (
-            <span className="text-subtle-foreground">-</span>
-          ) : (
-            typeof value==="string" && label && /^(주문자|수령자) (휴대폰|전화)$/.test(label)?<PhoneLink value={value}/>:value
-          )}
+          ) : empty && !prefix ? <span className="text-subtle-foreground">-</span> : <>
+            {prefix && <Badge tone={prefix.tone} className="mr-1">{prefix.text}</Badge>}
+            {emphasis ? <Emphasis>{body}</Emphasis> : body}
+          </>}
         </span>
-        {after}
+        {action && Icon && <Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={action.label} title={action.label} onClick={event => action.run(event.nativeEvent)}><Icon /></Button>}
         {copy && <CopyButton text={copy} />}
-        {keys &&
+        {edit &&
           (block ? (
             <span className="invisible inline-flex size-5 shrink-0 items-center justify-center text-subtle-foreground group-hover/field:visible" title={block}>
               <Lock className="size-4" />
             </span>
           ) : (
-            <Button
-              variant="ghost"
-              size="icon-xs"
+            <Button variant="ghost" size="icon-xs"
               className="shrink-0 text-muted-foreground opacity-0 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100"
-              title="고치기 (더블클릭)"
-              aria-label={`${EDIT_FIELDS[keys.find((k) => k !== "to_zipcd")!].label} 고치기`}
-              onClick={(e) => edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget.closest(".group\\/field")!)}
-            >
+              title="고치기 (더블클릭)" aria-label={edit.label + " 고치기"}
+              onClick={e => edit.open(e.currentTarget.closest(".group\\/field")!)}>
               <Pencil />
             </Button>
           ))}
       </dd>
     </div>
   )
+}
+
+export function SummaryRows({ fields, className }: { fields: SummaryField[]; className?: string }) {
+  return <dl className={className}>{fields.map((field, index) => <SumRow key={index} {...field} />)}</dl>
+}
+
+/** 표 옆 패널과 번호로 펼친 창이 같은 사진·제목·상태·항목을 쓴다. */
+export function Summary({ block }: { block: SummaryBlock }) {
+  const { image, caption, status, title, fields } = block
+  return <section className="py-3 first:pt-0 last:pb-0">
+    {image !== undefined ? <div className="mb-2 flex items-center gap-3">
+      <ProductImage src={image} />
+      <div className="min-w-0 flex-1">
+        {caption && <div className="type-help">{caption}</div>}
+        {status && <StatusBadge {...status} />}
+        {title && <dl><SumRow {...title} /></dl>}
+      </div>
+    </div> : (status || caption) && <div className="mb-1 flex items-center gap-related">
+      {status && <StatusBadge {...status} />}
+      {caption && <span className="type-help tabular-nums">{caption}</span>}
+    </div>}
+    <SummaryRows fields={fields} />
+  </section>
 }

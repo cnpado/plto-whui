@@ -1,4 +1,5 @@
 import type { ErpColumn, ErpGrid, ErpRow } from "./erp-grid"
+import type { TableSettings } from "@/lib/table-settings"
 import type { CellValue } from "@/lib/cell"
 import type { Tone } from "@/lib/display"
 import { nickOf, parseNick } from "@/lib/corp"
@@ -167,4 +168,14 @@ export function cellValue(grid: ErpGrid, row: ErpRow, col: ErpColumn, badgeImgOn
     }
   }
   return tpl === null ? cleanText(grid.plainValue(row, col)) : values(parseTemplate(tpl), ctx)
+}
+
+/** 이 열·값을 강조할지. */
+export function emphasized(colKey: string, entity: Record<string, unknown>, s: TableSettings): boolean {
+  if (colKey === "sale_cnt") return s.qtyOn && Number(entity.sale_cnt) > s.qtyOver
+  if (colKey === "ship_method") {
+    const v = String(entity.ship_method ?? "").replace(/\s+/g, "")
+    return s.shipOn && !!v && s.shipMethods.some((m) => v.includes(m.replace(/\s+/g, "")))
+  }
+  return false
 }

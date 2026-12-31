@@ -70,13 +70,3 @@ const subscribe = (l: () => void) => {
 }
 
 export const useTableSettings = (): TableSettings => useSyncExternalStore(subscribe, () => current)
-
-/** 이 열·값을 강조할지. */
-export function emphasized(colKey: string, entity: Record<string, unknown>, s: TableSettings): boolean {
-  if (colKey === "sale_cnt") return s.qtyOn && Number(entity.sale_cnt) > s.qtyOver
-  if (colKey === "ship_method") {
-    const v = String(entity.ship_method ?? "").replace(/\s+/g, "")
-    return s.shipOn && !!v && s.shipMethods.some((m) => v.includes(m.replace(/\s+/g, "")))
-  }
-  return false
-}

@@ -13,7 +13,7 @@ export type CellHint = {
 
 export type CellValue = string | null | CellValue[] | (
   { title?: string } & (
-    | { kind: "plain" | "subtle" | "note"; text: string }
+    | { kind: "plain" | "subtle" | "note" | "time" | "medium"; text: string }
     | { kind: "phone"; text: string; fallback?: boolean }
     | { kind: "chip"; text: string }
     | { kind: "logo"; src: string }

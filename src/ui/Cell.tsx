@@ -58,6 +58,8 @@ function render(v: CellValue, match?: RegExp): ReactNode {
   let body: ReactNode
   switch (v.kind) {
     case "plain": return v.text
+    case "medium": return <span className="font-medium">{v.text}</span>
+    case "time": return <time title={v.title}>{v.text}</time>
     case "subtle": return <span className="text-subtle-foreground">{v.text}</span>
     case "note": return <span className="type-help">{v.text}</span>
     case "phone": {
