@@ -6,7 +6,7 @@ import { tabFocus } from "./toggle-group"
 
 /*
  * 목록을 거르는 상태 칩(28px). 기간 프리셋(ToggleGroup)과 달리 하나씩 떨어진 알약 모양의 옅은 면이고, 고르면 진한 면(primary).
- * 색은 손이 가야 하는 상태의 점과 건수에만 쓴다.
+ * 손이 가야 하는 상태는 건수 색으로만 구분한다.
  * 하나만 고르는 상태와 여럿을 고르는 상태가 같은 모양을 쓴다. 고를 때 폭이 바뀌지 않게 체크 표시나 굵기 변화를 넣지 않는다.
  */
 function FilterChip({ className, ...props }: React.ComponentProps<typeof TogglePrimitive.Root>) {

@@ -239,6 +239,7 @@ export async function buildStates({root,css,globalCss,content}) {
   ]})
   await buildGallery({root,css,globalCss,statusColors:true,states:[
     ["주문","주문 상태","order-all"],
+    ["주문","주문 상태 · 주문보류 선택","order-held"],
     ["주문","주문 상태 · 모두 0건","order-empty"],
     ["클레임","클레임 상태","claim-all"],
     ["상품","쇼핑몰 상품 판매 상태","sale-all"],

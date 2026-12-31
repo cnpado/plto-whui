@@ -59,8 +59,8 @@ export function StatusRow({ label, options, multiple, inline, disabled }: {
           >
             {o.label}
             {counted && (
-              <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold group-data-[state=on]/chip:text-primary-foreground", toneText[o.tone])
-                : cn("font-normal group-data-[state=on]/chip:text-primary-foreground", empty ? "text-subtle-foreground" : "text-muted-foreground"))}>
+              <span className={cn("tabular-nums font-normal group-data-[state=on]/chip:text-primary-foreground",
+                urgent && o.tone ? toneText[o.tone] : empty ? "text-subtle-foreground" : "text-muted-foreground")}>
                 {formatCount(o.count!)}
               </span>
             )}

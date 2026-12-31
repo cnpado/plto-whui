@@ -21,7 +21,7 @@ const meaningOf=name=>service?service[name]:sale?SALE_STATUS[name]:orderStatus(n
 const counts=names.map((_,i)=>state==="empty"?0:(i*37+12)%140+1)
 
 function Preview() {
-  const [picked,pick]=useState(sale?[]:["전체"])
+  const [picked,pick]=useState(sale?[]:[state==="held"?"주문보류":"전체"])
   const option=(label,count)=>{
     const m=label==="전체"?null:meaningOf(label)
     return {label,count:kind==="inquiry"?undefined:String(count),active:picked.includes(label),tone:m?.tone,hint:m?.meaning,
