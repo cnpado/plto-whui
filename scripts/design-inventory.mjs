@@ -77,7 +77,7 @@ function actions() {
 }
 
 function tables() {
-  const defs = read("src/content/table-connections.ts")
+  const defs = read("src/bridge/table-connections.ts")
   const entries = [...defs.matchAll(/\{ (id|match): "([^"]+)", label: "([^"]+)"/g)]
   requireMap(entries.length && entries.length === (defs.match(/label: "/g) || []).length, "표 연결")
   return entries.map(([, type, key, title]) => [title, type === "id" ? "그리드" : "HTML", key, "훑기 고르기", "창 안 표"])
