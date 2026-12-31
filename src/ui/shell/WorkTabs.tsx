@@ -200,6 +200,8 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
   }, [current, tabs.pins])
   const regular = ids.filter(id => items.has(id) && !pins.includes(id))
   const fallback = !current && !!title
+  const first = pins[0] ?? regular[0]
+  const flush = first ? shown === first : fallback
   const order = JSON.stringify([pins, regular])
   function dismiss(remove: string[]) {
     const remaining = [...pins, ...regular.filter(id => !remove.includes(id))]
@@ -282,7 +284,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
               e.preventDefault()
               if (!fixed) dismiss([id])
             }}
-            className={cn("flex h-9 w-40 shrink-0 scroll-mx-2 items-center rounded-lg", fixed ? "pr-2" : "pr-1",
+            className={cn("flex h-9 w-40 shrink-0 scroll-mr-2 scroll-ml-6 items-center rounded-lg", fixed ? "pr-2" : "pr-1", id === first && "tab-first pl-1",
               id === shown ? active : "face-bar hover:bg-accent hover:text-foreground", drag === id && "opacity-50", target === id && "ring-2 ring-ring")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
@@ -306,15 +308,15 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       </ContextMenu>
     })
   }
-  const scrollClass = "flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar pr-3 pl-4 text-table text-sidebar-foreground [container-type:inline-size]">
-    <span aria-hidden className="work-corner" />
+  const scrollClass = "flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden pr-2 [scrollbar-width:none]"
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar pr-3 text-table text-sidebar-foreground [container-type:inline-size]">
+    {!flush && <span aria-hidden className="work-corner" />}
     <div className="relative flex h-full min-w-0 items-center gap-1">
-    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
+    {pins.length > 0 && <div ref={strip} className={cn(scrollClass, "pl-0", regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
     {regular.length > 0 && <div className="flex h-full min-w-0 items-center">
-      <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
+      <div ref={regularStrip} className={cn(scrollClass, pins.length ? "pl-2" : "pl-0")}>{renderTabs(regular, false)}</div>
       {overflow && <>
         <Button variant="ghost" size="icon-xs" title="이전 탭 보기" className={cn(icon, "rounded")}
           onClick={() => regularStrip.current?.scrollBy({ left: -164 })}><ChevronLeft className="size-4" /></Button>
@@ -322,10 +324,10 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
           onClick={() => regularStrip.current?.scrollBy({ left: 164 })}><ChevronRight className="size-4" /></Button>
       </>}
     </div>}
-    {fallback && <span className={cn("mx-2 flex h-9 max-w-[30vw] items-center px-3", active)}><span className="truncate">{title}</span></span>}
+    {fallback && <span className={cn("mr-2 flex h-9 max-w-[30vw] items-center px-4", first ? "ml-2" : "tab-first", active)}><span className="truncate">{title}</span></span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
-    {panel && <div className="enter-pop origin-top absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
+    {panel && <div className="enter-pop origin-top absolute top-full left-[max(8px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}

@@ -363,7 +363,9 @@
       radial-gradient(circle at 0 0, transparent 7.5px, var(--card) 8px) left / 8px 8px no-repeat,
       radial-gradient(circle at 100% 0, transparent 7.5px, var(--card) 8px) right / 8px 8px no-repeat;
   }
-  /* 작업 영역의 왼쪽 위 모서리. 플토 원본과 새 화면이 똑같이 깎여 보이도록 화면을 자르지 않고 줄 쪽에서 덮는다. */
+  /* 맨 앞 탭은 작업 영역의 왼쪽 끝에 붙는다. 탭의 둥근 위쪽이 작업 영역의 모서리를 겸하므로 왼쪽 곡선을 두지 않는다. */
+  .tab-joined.tab-first::after { left: 0; background: radial-gradient(circle at 100% 0, transparent 7.5px, var(--card) 8px) right / 8px 8px no-repeat; }
+  /* 작업 영역의 왼쪽 위 모서리. 맨 앞 탭을 보고 있을 때는 그리지 않는다. 플토 원본과 새 화면이 똑같이 깎여 보이도록 화면을 자르지 않고 줄 쪽에서 덮는다. */
   .work-corner {
     position: absolute; top: 100%; left: 0; width: 16px; height: 16px; pointer-events: none;
     background: radial-gradient(circle at 100% 100%, transparent 15.5px, var(--sidebar) 16px);
