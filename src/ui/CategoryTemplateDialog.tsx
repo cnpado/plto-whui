@@ -141,7 +141,7 @@ function Templates({ view, source, open, onCollapse }: { open: boolean; view: Ca
     <aside hidden={!open} aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col bg-background" onKeyDown={moveSearchRow}>
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-1">
-          <h3 className="mr-auto pl-1 text-body font-semibold">템플릿</h3>
+          <h3 className="type-section mr-auto pl-1">템플릿</h3>
           <Button variant="outline" size="sm" aria-pressed={view.selected === "new"} disabled={busy} onClick={source.create}>
             <Plus /> 새 템플릿
           </Button>
@@ -179,7 +179,7 @@ function TemplateRow({ template, selected, disabled, onSelect }: { template: Cat
     <li>
       <ListButton data-row="" picked={selected} aria-current={selected || undefined} aria-disabled={disabled || undefined}
         className="w-full flex-col items-stretch gap-0 whitespace-normal" onClick={() => { if (!disabled && !selected) onSelect(template) }}>
-        <span className="flex gap-2 text-label text-muted-foreground">
+        <span className="flex gap-2 type-help">
           <span className="min-w-0 flex-1 truncate">{group}</span>
           <span className="tabular-nums">{template.id}</span>
         </span>
@@ -207,8 +207,8 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
             <div className="flex items-center gap-3">
               {expand}
               <div className="mr-auto min-w-0">
-                {group && <p className="truncate text-label text-muted-foreground">{group}</p>}
-                <h3 className="panel-heading break-words">{title}</h3>
+                {group && <p className="truncate type-help">{group}</p>}
+                <h3 className="type-section break-words">{title}</h3>
               </div>
               <Button variant={selected === "new" ? "default" : "outline"} disabled={!view.saveCount || working} onClick={source.save} loading={busy === "save"}>
                 템플릿 저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}
@@ -297,7 +297,7 @@ export function ShopList({ view, source, working, onPin }: {
         </div>}
       </div>
       <div aria-hidden className="shrink-0 px-5">
-        <div className={cn(COLUMNS, "h-8 rounded-md bg-muted text-label font-medium text-muted-foreground")}>
+        <div className={cn(COLUMNS, "h-8 rounded-md bg-muted type-label")}>
           <span /><span>쇼핑몰</span><span>아이디</span><span>카테고리</span><span />
         </div>
       </div>
@@ -383,7 +383,7 @@ function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled
       <SearchPopover search="후보에서 찾기" placeholder="후보에서 찾기" disabled={disabled}
         trigger={<FieldTrigger className="h-auto min-h-8 w-full py-1 text-left text-table" aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
           <span className={cn("min-w-0 flex-1 break-words", !shop.category && "text-muted-foreground")}>{shop.category || "카테고리 선택"}</span>
-          <span className="shrink-0 text-label text-muted-foreground tabular-nums">후보 {shop.candidates.length}</span>
+          <span className="shrink-0 type-help tabular-nums">후보 {shop.candidates.length}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </FieldTrigger>}>
         {(query, close) => {
@@ -396,7 +396,7 @@ function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled
                 <span className="min-w-0 break-words">{c.name}</span>
               </ListButton>
             ))}
-            {found.length > SHOWN && <p className="px-2 py-2 text-label text-muted-foreground">{(found.length - SHOWN).toLocaleString("ko-KR")}개가 더 있습니다. 찾기로 줄여 보세요.</p>}
+            {found.length > SHOWN && <p className="px-2 py-2 type-help">{(found.length - SHOWN).toLocaleString("ko-KR")}개가 더 있습니다. 찾기로 줄여 보세요.</p>}
             {!found.length && <EmptyMessage>맞는 카테고리가 없습니다.</EmptyMessage>}
           </>
         }}

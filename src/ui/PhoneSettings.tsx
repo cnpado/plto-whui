@@ -107,7 +107,7 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
   }
   const reload=()=>void read()
   return <section hidden={!visible} className="space-y-4">
-    <h3 className="panel-heading">센트릭스 전화 연동</h3>
+    <h3 className="type-section">센트릭스 전화 연동</h3>
     {uncertain && <ReloadWarning reading={reading} reload={reload}>전화기 {uncertain}의 저장 결과를 확인하지 못했습니다. {loadError?"다시 조회할 수 없습니다. 연결을 확인하세요.":"이전 목록입니다. 회선을 다시 불러와 확인하세요."}</ReloadWarning>}
     {!uncertain && data && loadError && <ReloadWarning reading={reading} reload={reload}>회선 상태를 갱신하지 못해 이전 목록을 표시합니다. 다시 불러온 뒤 설정할 수 있습니다.</ReloadWarning>}
     {notice && <Alert variant="success"><AlertDescription>{notice}</AlertDescription></Alert>}
@@ -147,7 +147,7 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
         </fieldset>
         <label className="flex items-center gap-2"><Checkbox disabled={!data.ready && !draft.enabled}
           checked={draft.enabled} onCheckedChange={v=>setDraft({...draft,enabled:v===true})}/>상시 연결</label>
-        <p className="text-label text-muted-foreground">로그인 정보는 서버 PC에 암호화해 저장합니다. 교체하면 이 회선만 다시 연결합니다.</p>
+        <p className="type-help">로그인 정보는 서버 PC에 암호화해 저장합니다. 교체하면 이 회선만 다시 연결합니다.</p>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={()=>{if(changed() || sensitive()) setLeaving("cancel");else cancel()}}>취소</Button>
@@ -168,7 +168,7 @@ export function PhoneSettings({session,staff,visible,onBusy,ref}:{
           }}>{line.configured ? "설정" : "등록"}</Button>
         </div>
         <p className="text-table">{employees.filter(u=>line.accounts.includes(u.account)).map(u=>"@"+u.id).join(", ") || "담당 직원 미배정"}</p>
-        {line.last && <details className="text-label text-muted-foreground">
+        {line.last && <details className="type-help">
           <summary className="cursor-pointer">최근 신호 · {events[line.last.kind]} · {timeText(line.last.at)}</summary>
           {line.history?.slice(1).map((e,i)=><p key={i}>{events[e.kind]} · {timeText(e.at)}</p>)}
         </details>}

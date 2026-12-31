@@ -76,11 +76,11 @@ export function HoldDialog({ status, total, run, close }: {
     <StatusDialog title={status} action={`주문 ${count(total)}건 보류`} {...state} close={leave}>
       <p className="text-body">선택한 주문 <b className="font-semibold tabular-nums">{count(total)}건</b>을 {status} 상태로 바꿉니다.</p>
       <label className="flex flex-col gap-1">
-        <span className="text-label text-muted-foreground">보류 사유</span>
+        <span className="type-help">보류 사유</span>
         <Textarea autoFocus rows={4} value={reason} readOnly={state.locked} onChange={(e) => { setReason(e.target.value); state.clearError() }} />
-        <span className="text-label text-muted-foreground">적은 사유는 주문 메모로 저장됩니다.</span>
+        <span className="type-help">적은 사유는 주문 메모로 저장됩니다.</span>
       </label>
-      <p className="text-label text-muted-foreground">묶음 주문을 나눠 보내려면 묶음을 먼저 분리하세요.</p>
+      <p className="type-help">묶음 주문을 나눠 보내려면 묶음을 먼저 분리하세요.</p>
     </StatusDialog>
     {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}
   </>
@@ -128,7 +128,7 @@ export function InstructDialog({ request, run, close }: {
           </RadioGroup>
         </div>
       )}
-      {request.stock && <p className="text-label text-muted-foreground">SKU상품을 매칭하지 않은 주문은 재고가 관리되지 않습니다. 출고 후에도 매칭할 수 있습니다.</p>}
+      {request.stock && <p className="type-help">SKU상품을 매칭하지 않은 주문은 재고가 관리되지 않습니다. 출고 후에도 매칭할 수 있습니다.</p>}
     </StatusDialog>
   )
 }

@@ -26,7 +26,7 @@ function OrderInfo({ item }: { item: RecordData }) {
   return <section className="space-y-1 py-3 last:pb-0">
     <div className="flex items-center gap-2">
       {status && <OrderStatus status={status} />}
-      <span className="text-label text-muted-foreground tabular-nums">{text(item.ord_time)}</span>
+      <span className="type-help tabular-nums">{text(item.ord_time)}</span>
     </div>
     <dl>
       <SumRow value={text(item.shop_sale_name)} strong />
@@ -54,7 +54,7 @@ function ProductInfo({ item, grid, row }: { item: RecordData; grid: ErpGrid; row
       <ProductImage src={/^https:\/\//i.test(src) ? src : ""} />
       <div className="min-w-0">
         {status && <StatusBadge tone={saleStatus(status)?.tone ?? null}>{status}</StatusBadge>}
-        <p className="panel-heading mt-1">{name}</p>
+        <p className="type-section mt-1">{name}</p>
       </div>
     </div>
     <dl>
@@ -93,8 +93,8 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
   }, [grid, row, kind, extended, attempt])
   return <>
     <header className="flex shrink-0 items-center gap-2 px-4 py-3">
-      <strong className="panel-heading">{order ? "주문 정보" : "상품 정보"}</strong>
-      {order && <span className="text-label text-muted-foreground">수집일 기준 최근 {extended ? "1년" : "90일"}</span>}
+      <strong className="type-section">{order ? "주문 정보" : "상품 정보"}</strong>
+      {order && <span className="type-help">수집일 기준 최근 {extended ? "1년" : "90일"}</span>}
       <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label="닫기" onClick={close}><X /></Button>
     </header>
     <div className="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-3 [overflow-wrap:anywhere]">
@@ -107,7 +107,7 @@ function Lookup({ grid, row, kind, close, navigate }: Props & { close: () => voi
         !result.rows.length ? <p className="py-3 text-muted-foreground">해당 계정과 번호가 일치하는 {order ? "주문을" : "상품을"} 찾지 못했습니다.</p> :
         <div className="divide-y divide-table-line">{result.rows.map((item, index) => order ? <OrderInfo key={index} item={item} /> :
           <ProductInfo key={index} item={item} row={row} grid={grid} />)}</div>}
-      {result?.partial && <p className="text-label text-muted-foreground">검색 결과 중 처음 100건에서 확인했습니다.</p>}
+      {result?.partial && <p className="type-help">검색 결과 중 처음 100건에서 확인했습니다.</p>}
     </div>
     <PopoverFooter className="flex-wrap px-3">
       {order && !extended && result && !result.rows.length &&

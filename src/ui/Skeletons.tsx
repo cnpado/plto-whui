@@ -29,7 +29,7 @@ export function HeaderSkeleton({ title, statuses = false }: { title: string; sta
           <Button variant="ghost" size="icon" aria-label="메뉴 열기" className="-ml-2" onClick={openDrawer}>
             <Menu className="size-5" />
           </Button>
-          <h1 className="text-title font-semibold whitespace-nowrap">{title}</h1>
+          <h1 className="type-title whitespace-nowrap">{title}</h1>
         </div>
         <div className="flex items-center gap-2">
           <Ctl w={88} />

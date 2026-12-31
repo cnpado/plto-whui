@@ -171,8 +171,8 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
     <PopoverTrigger asChild><Button variant="outline" size="sm" disabled={!/^010\d{8}$/.test(phone)} title="010 휴대전화로 문자 작성">{label}</Button></PopoverTrigger>
     <PopoverContent aria-label="문자 작성" align="end" collisionPadding={12} className="w-80 max-h-[var(--radix-popover-content-available-height)] space-y-4 overflow-y-auto p-4" onKeyDown={e=>e.stopPropagation()}>
       <div className="flex items-center gap-2">
-        <span className="text-label text-muted-foreground">받는 번호</span>
-        <strong className="panel-heading tabular-nums">{number(phone)}</strong>
+        <span className="type-help">받는 번호</span>
+        <strong className="type-section tabular-nums">{number(phone)}</strong>
         <Button className="ml-auto" variant="ghost" size="icon-xs" aria-label="문자 창 닫기" disabled={busy} onClick={()=>toggle(false)}><X/></Button>
       </div>
       {!!senders.length && <div className="space-y-3">
@@ -195,7 +195,7 @@ export function Sms({phone,session,label="문자"}:{phone:string,session:Session
           </div>
           {sent ? <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3">{text.trim()}</p> :
             <Textarea className="block h-28 w-full" aria-label="문자 내용" placeholder="보낼 내용을 입력하세요" value={text} maxLength={1000} readOnly={busy} onChange={e=>edit(e.target.value)}/>}
-          {!sent && <p className="pt-1 text-label text-muted-foreground">SMS·RCS 전송 시 요금이 발생할 수 있습니다.</p>}
+          {!sent && <p className="pt-1 type-help">SMS·RCS 전송 시 요금이 발생할 수 있습니다.</p>}
         </div>
       </div>}
       {busy || sending ? <Alert icon={<Loader2 aria-hidden className="motion-safe:animate-spin"/>}>
@@ -247,7 +247,7 @@ export function Dialer({session,target,setTarget}:{session:Session,target:string
     finally {setBusy(false)}
   }
   return <div className={setTarget?"space-y-2 px-4 pb-4":"space-y-2"}>
-    {!setTarget && <strong className="panel-heading tabular-nums">{number(phone)}</strong>}
+    {!setTarget && <strong className="type-section tabular-nums">{number(phone)}</strong>}
     <div className="flex items-center gap-2">
       {setTarget && <Input type="tel" aria-label="고객 전화번호" placeholder="고객 전화번호" className="min-w-0 flex-1" maxLength={20} value={target} disabled={busy} onChange={e=>setTarget(e.target.value)}/>}
       <Button size="sm" variant="outline" disabled={busy||!phone} onClick={choose}>{setTarget?"전화":"전화하기"}</Button>
@@ -258,6 +258,6 @@ export function Dialer({session,target,setTarget}:{session:Session,target:string
       {lines.map(l=><Button key={l.slot} size="sm" className="w-full" disabled={busy||!l.available} onClick={()=>dial(l)}>{l.name} · {l.available?"발신":"사용 불가"}</Button>)}
       <Button size="xs" variant="ghost" onClick={()=>setLines(undefined)}>취소</Button>
     </div>}
-    {notice && <p role="status" className="text-label text-muted-foreground">{notice}</p>}
+    {notice && <p role="status" className="type-help">{notice}</p>}
   </div>
 }

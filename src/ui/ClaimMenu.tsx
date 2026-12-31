@@ -59,7 +59,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
       </Button>
     </PopoverTrigger>
     <PopoverContent align="end" sideOffset={0} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-56px))] w-[360px] flex-col p-0 text-table">
-      <p className="panel-heading shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims && (count || !rechecks?.length) ? count : ""}</span></p>
+      <p className="type-section shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims && (count || !rechecks?.length) ? count : ""}</span></p>
       {failed && claims && <div className="shrink-0 px-4 pb-2"><Alert variant="warning"><AlertTitle>최근 상태를 확인하지 못했습니다</AlertTitle><AlertDescription>이전 목록을 보여 줍니다.</AlertDescription></Alert></div>}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3">
         {!claims && (failed ? <LoadFailed className="px-2 py-3">클레임을 불러오지 못했습니다. 잠시 뒤 다시 확인합니다.</LoadFailed> : <Loading className="py-3">클레임을 불러오는 중…</Loading>)}
@@ -80,7 +80,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
                 <span className="truncate font-medium">{c.product}</span>
                 {isFresh(c, seen) && <FreshMark urgent={c.urgent} />}
               </span>
-              <span className="flex items-center gap-2 text-label text-muted-foreground">
+              <span className="flex items-center gap-2 type-help">
                 <StatusBadge tone={c.urgent ? "danger" : c.kind === "재확인" ? null : "warning"}>{c.status}</StatusBadge>
                 <span className="truncate">{c.shop}</span>
               </span>

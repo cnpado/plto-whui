@@ -43,7 +43,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
     group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
   return (
     <div className="flex flex-col gap-1">
-      {(rows.length !== 1 || rows[0].label !== title) && <p className="text-label font-medium text-muted-foreground">{title}</p>}
+      {(rows.length !== 1 || rows[0].label !== title) && <p className="type-label">{title}</p>}
       {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
         <ListButton
@@ -90,7 +90,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
         layoutSettings ? "w-[680px]" : "w-80",
       )} {...popoverStop}>
         <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-card pr-2 pl-4">
-          <p className="panel-heading">표 설정</p>
+          <p className="type-section">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
             {layoutSettings ? "강조·배지 초기화" : "기본값"}
           </Button>
@@ -168,13 +168,13 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
               <Checkbox checked={s.badgeImgOn} onCheckedChange={(v) => setTableSettings({ badgeImgOn: v === true })} />
               <span>상품명 앞에 배송 배지 표시</span>
             </label>
-            <p className="-mt-3 ml-6 text-label text-muted-foreground">슈팅배송, 오늘출발 등</p>
+            <p className="-mt-3 ml-6 type-help">슈팅배송, 오늘출발 등</p>
             {layoutSettings && <section>
               <label className="flex items-center gap-2">
                 <Checkbox checked={s.logenQuantity} onCheckedChange={v => setTableSettings({ logenQuantity: v === true })} />
                 <span>로젠택배 합포장 수량 자동 보정</span>
               </label>
-              <p className="mt-1 ml-6 text-label text-muted-foreground">선택 주문과 대조해 엑셀에서 빠진 동일 상품 수량을 채웁니다.</p>
+              <p className="mt-1 ml-6 type-help">선택 주문과 대조해 엑셀에서 빠진 동일 상품 수량을 채웁니다.</p>
             </section>}
           </div>
         </div>

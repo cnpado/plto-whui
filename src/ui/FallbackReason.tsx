@@ -55,7 +55,7 @@ function ReasonDialog({ table, onDone, onCancel }: {
     <DialogFrame label={title} onClose={leaving ? undefined : close} className="w-[480px]">
       <div className="flex max-h-[calc(100dvh-32px)] flex-col" data-whui-area="화면 전환">
         <DialogTitle title={title} onClose={close}>
-          <p className="text-label text-muted-foreground">전환 이유를 알려 주시면 새 화면을 개선하는 데 참고합니다.</p>
+          <p className="type-help">전환 이유를 알려 주시면 새 화면을 개선하는 데 참고합니다.</p>
         </DialogTitle>
         <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">
           <RadioGroup aria-label="전환 이유" className="flex flex-col gap-1">
@@ -64,10 +64,10 @@ function ReasonDialog({ table, onDone, onCancel }: {
             ))}
           </RadioGroup>
           <label className="block text-table">
-            추가 의견 <span className="text-label text-muted-foreground">(선택)</span>
+            추가 의견 <span className="type-help">(선택)</span>
             <Input aria-describedby={help} className="mt-2" maxLength={100} value={note} onChange={e => setNote(e.target.value)} />
           </label>
-          <p id={help} className="-mt-2 flex flex-wrap justify-between gap-1 text-label text-muted-foreground">
+          <p id={help} className="-mt-2 flex flex-wrap justify-between gap-1 type-help">
             <span>고객 정보는 적지 마세요.</span><span className="tabular-nums">{note.length} / 100자</span>
           </p>
         </div>

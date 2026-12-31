@@ -53,7 +53,7 @@ export function Deployments({data,version,available}:{data?:Deployment;version:s
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone={b.api==="연결됨"?"success":"muted"}>API · {b.api}</StatusBadge>
         <StatusBadge tone={b.messages==="연결됨"?"success":"muted"}>Google Messages · {b.messages}</StatusBadge>
-        <span className="text-label text-muted-foreground">마지막 API 응답 {b.seen?timeText(+new Date(b.seen)):"–"}</span>
+        <span className="type-help">마지막 API 응답 {b.seen?timeText(+new Date(b.seen)):"–"}</span>
       </div>
       {b.alert && <Alert variant="destructive"><AlertDescription>{b.alert}</AlertDescription></Alert>}
       {b.update && <p className="text-label">서버 PC에서 Beeper를 업데이트하세요. 재실행 후 연결 상태를 자동 확인합니다.</p>}
@@ -65,7 +65,7 @@ export function Deployments({data,version,available}:{data?:Deployment;version:s
       {key:"status",title:"상태",width:120},
       {key:"seen",title:"마지막 연결",width:132},
     ]}/>
-    <p className="text-label text-muted-foreground">{!data?"서버 업데이트 후 직원별 상태를 확인할 수 있습니다.":
+    <p className="type-help">{!data?"서버 업데이트 후 직원별 상태를 확인할 수 있습니다.":
       !data.devices.length?"업데이트 후 플토에 연결한 브라우저부터 표시됩니다.":
       "이름 아래 코드는 브라우저 프로필 구분용입니다. 2분간 응답이 없으면 오프라인으로 표시합니다."}</p>
   </section>

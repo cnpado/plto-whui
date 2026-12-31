@@ -292,4 +292,8 @@ export const survey=[
     found:["테두리·면·글자의 같은 색을 다른 이름과 원본 상수에 반복해서 적었습니다."],
     changed:["원본도 같은 색, 글꼴과 표 치수를 읽습니다. 팝오버는 흰 카드, 새로고침은 보조 버튼을 씁니다."],
     views:[["선택","selection.html","contrast"],["표","tables.html","selected"],["주문","tables.html","detail"],["상품","product-form.html","shop"]]},
+  {title:"화면 제목과 본문·라벨·보조 글자",when:"주문·상품·가격·메모·설정에서 제목과 설명을 읽을 때",status:"개선",at:"12-31 10:22",check:"같은 창에서 구역 이름과 필드 설명이 구별되는지, 표와 상세 본문 크기와 한 화면에 보이는 행 수가 전과 같은지 확인합니다.",
+    found:["화면별로 크기·굵기·색을 조합해 같은 구역용 제목도 크기가 달랐습니다."],
+    changed:["여섯 역할의 글자 조합을 적용하고 관련 항목, 묶음, 구역, 패널과 창의 여백 기준을 고정했습니다."],
+    views:[["주문","tables.html","detail"],["가격","price-adjust.html","picked"],["메모","memos.html","detail"],["설정","settings.html","roles"]]},
 ]

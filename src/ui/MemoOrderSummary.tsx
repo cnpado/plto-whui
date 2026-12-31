@@ -19,7 +19,7 @@ export function MemoOrderSummary({ order, expanded }: { order: Order; expanded?:
     </span>
     <span className={expanded === false ? "line-clamp-2" : "block"} title={item}>{item}</span>
     <span className="block break-all font-medium">{[text(order.shop_ord_no), ...new Set(account)].filter(Boolean).join(" · ")}</span>
-    <span className="block text-label text-muted-foreground tabular-nums">
+    <span className="block type-help tabular-nums">
       <time title={text(order.wdate)}>{erpTimeText(text(order.wdate))}</time> · 관리번호 {text(order.uniq)}
     </span>
   </span>

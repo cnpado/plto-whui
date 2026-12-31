@@ -195,7 +195,7 @@ function ContextMenuLabel({
       data-slot="context-menu-label"
       data-inset={inset}
       className={cn(
-        "flex h-7 items-center px-2 text-label font-medium text-muted-foreground data-[inset]:pl-8",
+        "flex h-7 items-center px-2 type-label data-[inset]:pl-8",
         className
       )}
       {...props}

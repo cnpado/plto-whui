@@ -135,7 +135,7 @@ function ConsultationReceipt({note,open}:{note:Note;open:()=>void}) {
     <Link2 className="size-4 shrink-0 text-muted-foreground"/>
     <span className="min-w-0 flex-1">
       <strong className="block truncate font-semibold">{note.name || note.phone} · 주문 메모로 접수됨</strong>
-      <span className="block truncate text-label text-muted-foreground">{link.number || link.uniq} · {date(link.at)}</span>
+      <span className="block truncate type-help">{link.number || link.uniq} · {date(link.at)}</span>
       <span className="block truncate text-table">{note.messages.at(-1)?.text}</span>
     </span>
     <ChevronRight className="size-4 shrink-0"/>
@@ -568,7 +568,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       <MemoHeader>
         {screen !== "list" && <Button variant="ghost" size="icon-sm" aria-label="뒤로" disabled={busy}
           onClick={() => go(screen === "settings" || screen === "link" ? "detail" : "list")}><ArrowLeft/></Button>}
-        <strong className="panel-heading flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
+        <strong className="type-section flex-1 truncate">{{list:"메모",new:"새 메모",detail:selectedLog?.title ?? (note ? title(note) : "메모"),link:"주문 연결",settings:"연락처 및 접수 설정"}[screen]}</strong>
         {feed?.phoneAssigned && feed.consultation && <Button ref={historyButton} variant="ghost" size="icon-sm" aria-label="최근 통화" title="최근 통화" onClick={()=>setPhoneOpen(true)}><Phone/></Button>}
         {session && <Button variant="ghost" size="icon-sm" aria-label="새로고침" onClick={() => {refresh(n => n+1);refreshLog(n=>n+1)}}><RefreshCw/></Button>}
         <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={() => show(false)}><X/></Button>
@@ -599,7 +599,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               <strong className="max-w-[45%] shrink-0 truncate">{name}</strong>
               {n && freshNote(n,news.marks) && <FreshMark urgent/>}
-              {product && <span className="min-w-0 flex-1 truncate text-label text-muted-foreground" title={product}>{product}</span>}
+              {product && <span className="min-w-0 flex-1 truncate type-help" title={product}>{product}</span>}
               {n && !notice && matches(n,feed?.me ?? "") && <MemoBadge level="mention" className="ml-auto">확인 요청</MemoBadge>}
             </span>
             <span className="block truncate pl-6 text-table text-muted-foreground">{log?.text ?? n?.messages.at(-1)?.text}</span>
@@ -685,7 +685,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               </div>
               <Facts rows={facts}/>
             </section>
-            <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">
+            <h3 className="type-label flex items-center gap-1 pt-1">
               {selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span>
               {open > 0 && <span className="ml-auto text-caption font-normal">미완료 {open}건</span>}
             </h3>
@@ -791,7 +791,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               await register(session,grid,note,order,false,current)
             })}>주문에서 접수 기록 확인</Button>}
           </section>}
-          <h3 className="flex items-center gap-1 pt-1 text-label font-semibold text-muted-foreground">대화 <span className="tabular-nums">{note.messages.length}</span></h3>
+          <h3 className="type-label flex items-center gap-1 pt-1">대화 <span className="tabular-nums">{note.messages.length}</span></h3>
           <div className="divide-y divide-table-line">
             {note.messages.map(m => <article key={m.seq} className="space-y-2 py-3 first:pt-0">
               <EditableMessage key={note.id+":"+m.seq} busy={busy} body={m.text} display={mentionText(m.text,feed,m)}

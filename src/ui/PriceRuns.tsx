@@ -77,7 +77,7 @@ export function PriceRuns({ book, runs, failed, reading, done, onRuns, onBusy }:
             <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
           </span>
           <span className="truncate text-muted-foreground" title={r.title}>{r.title}</span>
-          <span className="truncate text-label text-muted-foreground">{r.shops.join(", ")} · {dayText(r.at)} {r.by}</span>
+          <span className="truncate type-help">{r.shops.join(", ")} · {dayText(r.at)} {r.by}</span>
         </ListButton></li>
       })}
     </ul>
@@ -191,9 +191,9 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
   return <div role="group" aria-label="고른 가격 조정" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
     <section className="shrink-0 space-y-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="panel-heading">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
+        <h3 className="type-section">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
-        {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="text-label text-muted-foreground">{daysLeft(run.due)}일 남음</span>}
+        {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="type-help">{daysLeft(run.due)}일 남음</span>}
       </div>
     </section>
 
@@ -220,7 +220,7 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
     </div>
 
     <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
-    <h4 className="text-label font-semibold">처리 이력</h4>
+    <h4 className="type-section">처리 이력</h4>
     <ol aria-label="처리 이력" className="max-h-20 space-y-1 [@media(max-height:720px)]:max-h-9 overflow-y-auto text-label">
       {[...run.log].reverse().map((entry, i) => <li key={i} className="flex gap-3">
         <time className="w-36 shrink-0 text-muted-foreground tabular-nums">{timeText(entry.at)}</time>
@@ -245,7 +245,7 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
       {error && items && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     </div>
     {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
-      <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{
+      <p role="status" className="min-w-0 flex-1 type-help">{
         working === "restore" ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : `원복하는 중 ${sent} / ${open}`
         : run.busy ? "다른 화면에서 처리하고 있습니다. 끝나면 결과가 보입니다."
         : ask === "restore" ? `조정한 가격 그대로인 상품을 조정 전 가격으로 플토에 저장합니다. 대상 ${won(open)}개.`

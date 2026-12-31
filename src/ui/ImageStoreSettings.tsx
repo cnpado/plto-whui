@@ -22,7 +22,7 @@ function Field({ label, hint, ...props }: { label: string; hint?: string } & Rea
   return <label className="grid content-start gap-1">
     <span className="font-medium">{label}</span>
     <Input autoComplete="off" spellCheck={false} {...props}/>
-    {hint && <span className="text-label text-muted-foreground">{hint}</span>}
+    {hint && <span className="type-help">{hint}</span>}
   </label>
 }
 
@@ -96,7 +96,7 @@ export function ImageStoreSettings({ store, busy, save, reload, ref }: {
         <strong className="font-semibold">버킷 CORS 정책</strong>
         <CopyButton text={CORS}/>
       </div>
-      <p className="text-label text-muted-foreground">Cloudflare의 버킷 설정에 한 번 추가하세요. 이미 정책이 있으면 배열에 덧붙입니다.</p>
+      <p className="type-help">Cloudflare의 버킷 설정에 한 번 추가하세요. 이미 정책이 있으면 배열에 덧붙입니다.</p>
       <pre className="max-h-40 overflow-auto face-panel rounded-md bg-background p-3 text-label">{CORS}</pre>
     </section>
     {error && <Alert variant="destructive"><AlertTitle>{store.configured ? "저장하지 않고 기존 설정을 유지했습니다" : "저장하지 않았습니다"}</AlertTitle>
@@ -104,7 +104,7 @@ export function ImageStoreSettings({ store, busy, save, reload, ref }: {
     {saved && <Alert variant="success"><AlertDescription>시험 이미지를 올려 확인하고 저장했습니다. 상품 상세 창을 다시 열면 적용됩니다.</AlertDescription></Alert>}
     {uncertain ? <ReloadWarning reading={busy} reload={reload}>저장 결과를 확인하지 못했습니다. 설정을 다시 불러와 버킷 이름과 키 끝자리를 확인하세요.</ReloadWarning>
       : <div className="flex flex-wrap items-center justify-end gap-3">
-      <span className="mr-auto text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
+      <span className="mr-auto type-help">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
       <Button type="submit" disabled={off} loading={checking}>{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
     </div>}
   </form>

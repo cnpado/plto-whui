@@ -190,7 +190,7 @@ export function RowContextMenuContent({
         const item = (e.target as Element).closest("[role=menuitem]")
         if (item && !item.matches("[data-disabled],[aria-haspopup],[data-row-only]")) onAction()
       }}>
-      <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
+      <div className="px-2 pt-2 pb-1 type-help">
         {menu.temporary ? "우클릭한 행에만 적용" : <>선택 <b className="font-semibold text-foreground">{formatCount(menu.selected)}</b>{menu.unit}에 적용</>}
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {formatCount(menu.offscreen)}{menu.unit} 포함</span>}
       </div>

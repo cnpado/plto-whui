@@ -63,7 +63,7 @@ export function CategoryDialog({ categories, initial, edit, onClose }: {
   return <DialogFrame label="분류 관리" onClose={busy ? undefined : onClose} className="w-[840px]">
     <div className="flex h-[min(640px,calc(100vh-64px))] flex-col">
       <DialogTitle title="분류 관리" onClose={onClose} disabled={busy}>
-        <p className="text-label text-muted-foreground">고치면 바로 저장되고 다른 직원에게도 똑같이 보입니다. 끌면 같은 단계 안에서 순서가 바뀝니다.</p>
+        <p className="type-help">고치면 바로 저장되고 다른 직원에게도 똑같이 보입니다. 끌면 같은 단계 안에서 순서가 바뀝니다.</p>
       </DialogTitle>
       <div ref={body} className="grid min-h-0 flex-1 grid-cols-4 px-3 pb-3">
         {CATEGORY_LEVELS.map((level, depth) => {
@@ -73,8 +73,8 @@ export function CategoryDialog({ categories, initial, edit, onClose }: {
           const adding = naming?.type === "add" && parent !== undefined && naming.parent === (parent?.id ?? null)
           return <section key={level} aria-label={parent ? `‘${parent.name}’의 ${level}` : level} className={cn("flex min-h-0 min-w-0 flex-col px-2", depth > 0 && "border-l border-table-line")}>
             <header className="flex h-9 shrink-0 items-center gap-1 pl-2">
-              <h3 className="text-label font-semibold">{level}</h3>
-              {list.length > 0 && <span className="text-label text-muted-foreground tabular-nums">{list.length}</span>}
+              <h3 className="type-section">{level}</h3>
+              {list.length > 0 && <span className="type-help tabular-nums">{list.length}</span>}
               {parent !== undefined && <Button variant="ghost" size="xs" className="ml-auto" disabled={busy} aria-label={`${level} 추가`} onClick={() => setNaming({ type: "add", parent: parent?.id ?? null })}><Plus />추가</Button>}
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto" onDragOver={(e) => { if (e.target === e.currentTarget) drag.over(e, null) }}>

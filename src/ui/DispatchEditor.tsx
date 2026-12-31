@@ -107,7 +107,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
       <DialogTitle title={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave}/>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
         <label className="flex flex-col gap-1">
-          <span className="text-label text-muted-foreground">탭 이름</span>
+          <span className="type-help">탭 이름</span>
           <Input autoFocus maxLength={48} value={name} placeholder="예: CJ KH" onChange={e => setName(e.target.value)}
             aria-invalid={!!nameError && (tried || !!draft.name)}/>
           {nameError && (tried || !!draft.name) && <FieldError>{nameError}</FieldError>}
@@ -116,8 +116,8 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
         <section aria-label="조건" className="flex flex-col gap-2">
           {/* 안내를 줄마다 넣으면 값을 고를 때 아래 칸이 밀리므로 제목 옆에 늘 둔다. */}
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h3 className="panel-heading">조건</h3>
-            <span className="text-label text-muted-foreground">모든 조건에 맞는 주문을 모읍니다. 한 조건에 값이 여러 개면 하나만 맞아도 포함하거나 제외합니다.</span>
+            <h3 className="type-section">조건</h3>
+            <span className="type-help">모든 조건에 맞는 주문을 모읍니다. 한 조건에 값이 여러 개면 하나만 맞아도 포함하거나 제외합니다.</span>
           </div>
           {entries.map((e,i) => {
             const wrong = tried && missing(e)
@@ -146,8 +146,8 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
 
         <section aria-label="이 탭에 들어갈 주문" className="flex flex-col gap-2">
           <div role="status" className="flex flex-wrap items-baseline gap-2">
-            <h3 className="panel-heading">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
-            {!pending && !incomplete && <span className="text-label text-muted-foreground tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
+            <h3 className="type-section">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
+            {!pending && !incomplete && <span className="type-help tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
             {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
           </div>
           {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
@@ -161,11 +161,11 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
                   <span className="w-24 shrink-0"><OrderStatus status={String(row.entity?.ord_status ?? "")}/></span>
                   <span className="w-20 shrink-0 truncate text-muted-foreground" title={row.corp}>{row.corp || "—"}</span>
                   <span className="min-w-0 flex-1 truncate" title={row.product}>{row.product}</span>
-                  {joined.has(id) && <span className="shrink-0 text-label text-muted-foreground">합포장으로 포함</span>}
+                  {joined.has(id) && <span className="shrink-0 type-help">합포장으로 포함</span>}
                   {others && <span className="max-w-40 shrink-0 truncate text-warning-fg" title={others}>{others}에도 있음</span>}
                 </li>
               })}
-              {matched.length > SHOWN && <li className="px-2 py-1 text-label text-muted-foreground">외 {(matched.length - SHOWN).toLocaleString()}건</li>}
+              {matched.length > SHOWN && <li className="px-2 py-1 type-help">외 {(matched.length - SHOWN).toLocaleString()}건</li>}
             </ul>}
           </div>
         </section>
@@ -184,7 +184,7 @@ function Option({ checked, onChange, label, hint }: { checked: boolean; onChange
     <Checkbox className="mt-1" checked={checked} onCheckedChange={v => onChange(v === true)}/>
     <span className="flex flex-col">
       <span className="text-body">{label}</span>
-      <span className="text-label text-muted-foreground">{hint}</span>
+      <span className="type-help">{hint}</span>
     </span>
   </label>
 }

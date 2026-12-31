@@ -87,7 +87,7 @@ export function ShipmentNotice({ tone, title, message, children }: {
   return <div className="flex gap-3" role={tone === "warning" ? "alert" : "status"}>
     <Icon aria-hidden className={cn("mt-1 size-4 shrink-0", iconTone[tone])} />
     <div className="min-w-0 flex-1">
-      <h3 className="panel-heading">{title}</h3>
+      <h3 className="type-section">{title}</h3>
       <p className="mt-1 text-muted-foreground">{message}</p>
       {children && <div className="mt-4 space-y-4 empty:hidden">{children}</div>}
     </div>
@@ -97,7 +97,7 @@ export function ShipmentNotice({ tone, title, message, children }: {
 /** 이름과 내용을 두 열로 맞춘 목록. */
 export function ShipmentItems({ title, items }: { title?: string; items: ShipmentIssue["items"] }) {
   return <section>
-    {title && <h4 className="mb-1 font-medium">{title}</h4>}
+    {title && <h4 className="type-label mb-1">{title}</h4>}
     <ul className="max-h-64 divide-y divide-table-line overflow-auto border-y border-table-line text-table">
       {items.map((item, i) => <li key={i} className="flex gap-4 py-2 tabular-nums">
         <span className="w-44 shrink-0 break-words font-medium">{item.name}</span>

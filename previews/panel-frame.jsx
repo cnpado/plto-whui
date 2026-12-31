@@ -59,8 +59,8 @@ function Page({rules,children}){
   </div>
 }
 const Window=({label,className="",children})=><section aria-label={label} className={cn("w-full max-w-[840px] overflow-hidden rounded-lg bg-background shadow-elev-3",className)}>{children}</section>
-const Title=({children,mark})=><header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5"><h2 className="flex items-center gap-2 text-title font-semibold">{children}{mark}</h2><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></header>
-const Info=({label,children})=><div className="flex flex-col gap-1"><dt className="text-label text-muted-foreground">{label}</dt><dd>{children}</dd></div>
+const Title=({children,mark})=><header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5"><h2 className="flex items-center gap-2 type-title">{children}{mark}</h2><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></header>
+const Info=({label,children})=><div className="flex flex-col gap-1"><dt className="type-help">{label}</dt><dd>{children}</dd></div>
 const Done=({text,onReset})=><Alert variant="success"><AlertTitle>{text}</AlertTitle><AlertDescription><button type="button" className="underline" onClick={onReset}>처음부터 보기</button></AlertDescription></Alert>
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 
@@ -153,7 +153,7 @@ function Stock(){
         <div role="group" aria-label="상품" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           <h3 className="flex items-center gap-2 font-semibold">조정할 상품을 고르세요 {mark("main")}</h3>
           <div className="min-h-0 flex-1 overflow-y-auto"><Table className="text-table"><TableHeader><TableRow><TableHead className="w-10"><Checkbox aria-label="모두 선택" checked={all||on.length>0&&"indeterminate"} onCheckedChange={()=>setOn(all?[]:GOODS.map(g=>g[1]))}/></TableHead><TableHead>상품</TableHead><TableHead className="text-right">지금</TableHead><TableHead className="text-right">조정 후</TableHead></TableRow></TableHeader>
-            <TableBody>{GOODS.map(([name,code,v])=>{const picked=on.includes(code),after=next(v);return <TableRow key={code}><TableCell><Checkbox aria-label={name+" 선택"} checked={picked} onCheckedChange={x=>setOn(l=>x?[...l,code]:l.filter(c=>c!==code))}/></TableCell><TableCell>{name} <span className="text-label text-muted-foreground">{code}</span></TableCell><TableCell className="text-right tabular-nums">{v}</TableCell><TableCell className={"text-right tabular-nums "+(picked&&after<0?"font-semibold text-danger-fg":picked?"font-semibold":"text-muted-foreground")}>{picked&&after!=null?after:"-"}</TableCell></TableRow>})}</TableBody></Table></div>
+            <TableBody>{GOODS.map(([name,code,v])=>{const picked=on.includes(code),after=next(v);return <TableRow key={code}><TableCell><Checkbox aria-label={name+" 선택"} checked={picked} onCheckedChange={x=>setOn(l=>x?[...l,code]:l.filter(c=>c!==code))}/></TableCell><TableCell>{name} <span className="type-help">{code}</span></TableCell><TableCell className="text-right tabular-nums">{v}</TableCell><TableCell className={"text-right tabular-nums "+(picked&&after<0?"font-semibold text-danger-fg":picked?"font-semibold":"text-muted-foreground")}>{picked&&after!=null?after:"-"}</TableCell></TableRow>})}</TableBody></Table></div>
         </div>
       </div>}
       {!done&&<footer className="flex shrink-0 flex-col gap-3 border-t border-table-line px-5 py-4">
@@ -203,7 +203,7 @@ function Choices({before}){
 }
 
 // 전수조사(docs/consistency-audit-2026-12-30.md)의 이전과 지금. 「이전」은 고치기 전 화면의 클래스를 그대로 옮긴 것이고, 「지금」은 실제 화면이 쓰는 컴포넌트다.
-const Sample=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="text-label text-muted-foreground">{from}</span><div className="flex min-h-24 flex-1 flex-col justify-center rounded-md border border-table-line p-3">{children}</div></li>
+const Sample=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="type-help">{from}</span><div className="flex min-h-24 flex-1 flex-col justify-center rounded-md border border-table-line p-3">{children}</div></li>
 const Group=({title,note,children})=><section className="flex flex-col gap-3"><div><h3 className="text-body font-semibold">{title}</h3><p className="text-muted-foreground">{note}</p></div><ul className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</ul></section>
 const Retry=({variant="outline",size="sm",icon,children="다시 불러오기"})=><Button variant={variant} size={size}>{icon&&<RefreshCw/>}{children}</Button>
 function Messages({before}){
@@ -236,7 +236,7 @@ function Messages({before}){
     </Group>
   </>:<>
     <Group title="입력칸 하나가 틀림" note="그 칸 바로 아래 붉은 작은 글자. 글자만 붉게 쓰는 것은 여기뿐입니다.">
-      <Sample from="FieldError"><label className="flex flex-col gap-1"><span className="text-label text-muted-foreground">탭 이름</span><Input aria-invalid defaultValue=""/></label><FieldError className="mt-1">탭 이름을 입력하세요.</FieldError></Sample>
+      <Sample from="FieldError"><label className="flex flex-col gap-1"><span className="type-help">탭 이름</span><Input aria-invalid defaultValue=""/></label><FieldError className="mt-1">탭 이름을 입력하세요.</FieldError></Sample>
     </Group>
     <Group title="불러오지 못함" note="목록이 들어올 자리 가운데에 붉은 아이콘, 검은 글자, 다시 불러오기 버튼. 빈 목록 문구는 함께 보이지 않습니다.">
       <Sample from="LoadFailed · 가격 일괄 조정"><LoadFailed reload={()=>{}}>상품을 불러오지 못했습니다.</LoadFailed></Sample>
@@ -255,16 +255,16 @@ function Messages({before}){
     <Group title="진행, 성공, 참고" note="할 일이 없는 안내에는 색을 쓰지 않습니다.">
       <Sample from="Loading · 불러오는 중"><Loading>상품을 불러오는 중…</Loading></Sample>
       <Sample from="Alert success · 창이 끝난 결과"><Alert variant="success"><AlertTitle>쇼핑몰 상품 8개의 가격을 저장했습니다</AlertTitle><AlertDescription>쇼핑몰에는 상품전송을 해야 반영됩니다.</AlertDescription></Alert></Sample>
-      <Sample from="참고 글"><p className="text-label text-muted-foreground">적은 사유는 주문 메모로 저장됩니다.</p></Sample>
+      <Sample from="참고 글"><p className="type-help">적은 사유는 주문 메모로 저장됩니다.</p></Sample>
     </Group>
   </>}</div></div>
 }
 
 // 창의 제목, 버튼 줄, 배지. 창 대신 같은 폭의 상자에 담아 나란히 견준다.
-const Shell=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="text-label text-muted-foreground">{from}</span><div className="flex flex-1 flex-col justify-between overflow-hidden rounded-lg border border-table-line">{children}</div></li>
+const Shell=({from,children})=><li className="flex min-w-0 flex-col gap-2"><span className="type-help">{from}</span><div className="flex flex-1 flex-col justify-between overflow-hidden rounded-lg border border-table-line">{children}</div></li>
 const Body=({children="창의 내용"})=><p className="px-5 pt-1 pb-5 text-muted-foreground">{children}</p>
 const Ends=({action="저장"})=><><Button variant="outline">취소</Button><Button>{action}</Button></>
-const OldTitle=({children})=><header className="flex items-center justify-between py-3 pr-3 pl-5"><h2 className="text-title font-semibold">{children}</h2><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></header>
+const OldTitle=({children})=><header className="flex items-center justify-between py-3 pr-3 pl-5"><h2 className="type-title">{children}</h2><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></header>
 const oldBadge="inline-flex h-5 items-center rounded px-2 font-medium"
 function Dialogs({before}){
   return <div className="min-h-screen bg-muted p-4 text-table text-foreground"><div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 rounded-lg bg-background p-5">{before?<>
@@ -277,12 +277,12 @@ function Dialogs({before}){
       <Shell from="카테고리 템플릿 설정 · 진한 선"><OldTitle>카테고리 템플릿 설정</OldTitle><Body/><footer className="flex justify-end gap-2 border-t border-border px-5 py-3"><Ends action="설정"/></footer></Shell>
     </Group>
     <Group title="저장하지 않고 나갈 때" note="되돌릴 수 없는 같은 선택인데 버튼 색과 자리가 다릅니다.">
-      <Shell from="상품 수정 · 가운데 창"><div className="p-6 text-body"><h3 className="text-title font-semibold">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
+      <Shell from="상품 수정 · 가운데 창"><div className="p-6 text-body"><h3 className="type-title">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
       <Shell from="머리말·꼬리말 템플릿 · 버튼 줄 안"><OldTitle>머리말·꼬리말 템플릿</OldTitle><Body/><footer className="flex flex-wrap items-center justify-end gap-2 border-t border-table-line px-5 py-3"><p className="mr-auto min-w-0"><b className="font-medium">저장하지 않은 내용이 있습니다.</b> 버리고 넘어가면 사라집니다.</p><Button variant="outline">돌아가기</Button><Button>버리기</Button></footer></Shell>
     </Group>
     <Group title="구역 제목과 배지" note="제목이 13px, 14px, 16px, 배지 글자가 11px과 12px로 나뉘었습니다.">
       <Sample from="마스터상품 저장 · 13px"><h4 className="font-semibold">함께 저장할 항목</h4></Sample>
-      <Sample from="송장 등록 · 창 제목과 같은 16px"><h4 className="text-title font-semibold">송장 3건을 모두 연결했습니다</h4></Sample>
+      <Sample from="송장 등록 · 창 제목과 같은 16px"><h4 className="type-title">송장 3건을 모두 연결했습니다</h4></Sample>
       <Sample from="메모·법인 11px, 분류 12px, 옅은 면"><p className="flex flex-wrap items-center gap-2"><span className={cn(oldBadge,"bg-success-fill text-caption text-success-fg")}>세트</span><span className={cn(oldBadge,"bg-muted text-label text-foreground")}>마스터상품</span><span className={cn(oldBadge,"bg-success-bg text-label text-success-fg")}>저장 예정</span></p></Sample>
     </Group>
   </>:<>
@@ -297,11 +297,11 @@ function Dialogs({before}){
       <Sample from="Input · 회색 패널 안의 오류"><div className="face-panel rounded-lg bg-background p-4"><Input aria-label="할인율" aria-invalid defaultValue="120"/></div></Sample>
     </Group>
     <Group title="저장하지 않고 나갈 때" note="어느 화면에서나 같은 확인 창(LeaveDialog)이 뜹니다. 실제 창은 확인 창 미리보기에서 봅니다.">
-      <Shell from="상품 수정, 템플릿, 출고 탭"><div className="p-5 text-body"><h3 className="text-title font-semibold">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
+      <Shell from="상품 수정, 템플릿, 출고 탭"><div className="p-5 text-body"><h3 className="type-title">저장하지 않고 닫을까요?</h3><p className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p><div className="mt-5 flex justify-end gap-2"><Button variant="outline">계속 수정</Button><Button variant="destructive">저장하지 않고 닫기</Button></div></div></Shell>
     </Group>
     <Group title="구역 제목과 배지" note="창 안 구역 제목은 14px 하나, 배지 글자는 11px 하나이고 색은 tone으로만 정합니다.">
-      <Sample from="panel-heading"><h4 className="panel-heading">함께 저장할 항목</h4></Sample>
-      <Sample from="panel-heading · 송장 등록"><h4 className="panel-heading">송장 3건을 모두 연결했습니다</h4></Sample>
+      <Sample from="type-section"><h4 className="type-section">함께 저장할 항목</h4></Sample>
+      <Sample from="type-section · 송장 등록"><h4 className="type-section">송장 3건을 모두 연결했습니다</h4></Sample>
       <Sample from="Badge tone, 법인 배지"><p className="flex flex-wrap items-center gap-2"><Badge tone="success">세트</Badge><Badge>마스터상품</Badge><Badge tone="success">저장 예정</Badge><Badge tone="danger">취소요청</Badge><CorpChip corp="예시"/></p></Sample>
     </Group>
   </>}</div></div>

@@ -7,6 +7,8 @@ import { extendTailwindMerge } from "tailwind-merge"
  */
 const twMerge = extendTailwindMerge({
   extend: {
+    theme: { spacing: ["related", "group", "section", "panel", "window", "control", "compact", "cell",
+      "dialog-short", "dialog-review", "dialog-task", "dialog-table", "dialog-editor"] },
     classGroups: {
       "font-size": [{ text: ["caption", "label", "table", "body", "title"] }],
     },

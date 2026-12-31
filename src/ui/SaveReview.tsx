@@ -16,7 +16,7 @@ export function ChangeRow({ label, before, after, warning, error }: {
   label: string; before: string; after: string; warning?: string; error?: string
 }) {
   return <div className="grid grid-cols-[96px_1fr] items-baseline gap-2 py-1 max-sm:grid-cols-1 max-sm:gap-1">
-    <dt className="text-label text-muted-foreground">{label}</dt>
+    <dt className="type-help">{label}</dt>
     <dd className="min-w-0">
       <div className="grid grid-cols-[1fr_16px_1fr] items-start gap-2 tabular-nums">
         <span className="min-w-0 text-muted-foreground line-through"><span className="sr-only">변경 전 </span>{before}</span>

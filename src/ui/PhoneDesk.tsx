@@ -104,15 +104,15 @@ export function PhoneDesk({session,feed,open,setOpen,hideMemo,refresh}:Props) {
       {active ? <Consult key={active.id} call={current??active} initial={cache.current.get(active.id)}
         offline={offline || !current} session={session} feed={feed} close={close} refresh={refresh} dirty={dirty} /> : <>
         <MemoHeader>
-          <strong className="panel-heading flex-1">전화 · 최근 통화</strong>
+          <strong className="type-section flex-1">전화 · 최근 통화</strong>
           <Button variant="ghost" size="icon-sm" aria-label="최근 통화 닫기" autoFocus onClick={close}><X/></Button>
         </MemoHeader>
         <Dialer session={session} target={target} setTarget={setTarget}/>
         <div className="min-h-0 overflow-auto overscroll-contain px-4 pb-4">
-          <p className="mb-2 text-label text-muted-foreground">{offline?"회선 확인 중입니다.":"최근 2시간 · 회선별 최대 20건"}</p>
+          <p className="mb-2 type-help">{offline?"회선 확인 중입니다.":"최근 2시간 · 회선별 최대 20건"}</p>
           {!calls.length && !offline && <p>최근 통화가 없습니다.</p>}
           {calls.map(c=><div key={c.id} className="flex items-center gap-1"><ListButton className="min-w-0 flex-1 hover:bg-row-hover focus-visible:bg-row-hover" disabled={claiming || c.kind!=="end" && !c.mine} onClick={()=>void enter(c)}>
-            <span className="min-w-0 flex-1 truncate text-left tabular-nums">{number(c.phone)}<span className="block truncate text-label text-muted-foreground">{stamp(c.started)} · {c.name}</span></span>
+            <span className="min-w-0 flex-1 truncate text-left tabular-nums">{number(c.phone)}<span className="block truncate type-help">{stamp(c.started)} · {c.name}</span></span>
             <span>{c.mine?"내 통화":c.taken?"다른 직원":c.connected?"연결":c.kind==="end"?"연결 미확인":"수신 중"}</span>
           </ListButton>{c.phone && <Button size="xs" variant="ghost" onClick={()=>setTarget(c.phone)}>번호 가져오기</Button>}</div>)}
         </div>
@@ -217,17 +217,17 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
   const disabled=busy||stored
   return <>
     <MemoHeader>
-      <Phone className="size-4"/><strong className="panel-heading min-w-0 flex-1 truncate tabular-nums">{number(call.phone)}</strong>
-      <span className="text-label text-muted-foreground tabular-nums">{offline?"연결 확인 중":ended?"수신 종료":"통화 중"} {call.connected && Math.floor(duration/60)+":"+String(duration%60).padStart(2,"0")}</span>
+      <Phone className="size-4"/><strong className="type-section min-w-0 flex-1 truncate tabular-nums">{number(call.phone)}</strong>
+      <span className="type-help tabular-nums">{offline?"연결 확인 중":ended?"수신 종료":"통화 중"} {call.connected && Math.floor(duration/60)+":"+String(duration%60).padStart(2,"0")}</span>
       <Sms key={session.account+call.id} phone={call.phone} session={session}/>
       <Button variant="ghost" size="icon-sm" aria-label="상담 닫기" disabled={busy} onClick={dismiss}><X/></Button>
     </MemoHeader>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4">
       {(!!recent.length || !!past.length) && <section aria-label="같은 번호의 최근 메모" className="space-y-1 text-table">
-        <p className="text-label text-muted-foreground">같은 번호의 최근 메모</p>
+        <p className="type-help">같은 번호의 최근 메모</p>
         {recent.map(n=><ListButton key={n.id} picked={reply===n.id} className="block w-full whitespace-normal" disabled={disabled} aria-pressed={reply===n.id}
           onClick={()=>{setReply(reply===n.id?"":n.id);choose(undefined);toggle(false)}}>
-          <span className="block truncate text-label text-muted-foreground">{stamp(n.updated)} · {n.name || n.messages.at(-1)?.author} · {reply===n.id?"답글 선택됨":"답글 쓰기"}</span>
+          <span className="block truncate type-help">{stamp(n.updated)} · {n.name || n.messages.at(-1)?.author} · {reply===n.id?"답글 선택됨":"답글 쓰기"}</span>
           <span className="line-clamp-2">{n.messages.at(-1)?.text}</span>
         </ListButton>)}
         {!!past.length && <details className="text-muted-foreground">
@@ -239,7 +239,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
         </details>}
       </section>}
       <div className="flex items-center justify-between">
-        <strong className="panel-heading">관련 주문 <span className="text-muted-foreground tabular-nums">{result?.orders.length??""}</span></strong>
+        <strong className="type-section">관련 주문 <span className="text-muted-foreground tabular-nums">{result?.orders.length??""}</span></strong>
         <Button variant="ghost" size="xs" disabled={disabled} onClick={()=>{
           search(!manual)
           if(manual) void load(find(session,call.phone))
@@ -265,7 +265,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           <MemoOrderSummary order={o} expanded={expanded===o}/>
         </ListButton>
         {expanded===o && <div className="space-y-2 px-3 pb-3 text-table">
-          <p className="text-label text-muted-foreground">{o.invoice_no ? "송장 "+value(o.invoice_no) : "송장 미등록"}</p>
+          <p className="type-help">{o.invoice_no ? "송장 "+value(o.invoice_no) : "송장 미등록"}</p>
           {logs.map((line,i)=><p key={i} className="line-clamp-2 text-muted-foreground">{line}</p>)}
           <Button variant={isTarget(o)?"outline":"default"} size="sm" disabled={disabled||!o.shop_ord_no}
             onClick={()=>{choose(isTarget(o)?undefined:o);setReply("");toggle(false)}}>{isTarget(o)?"주문 연결 해제":selected?"이 주문으로 변경":"이 주문에 메모"}</Button>

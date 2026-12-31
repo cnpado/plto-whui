@@ -194,6 +194,23 @@
 }
 
 @theme {
+  /* 화면의 관계와 용도. 같은 값이라도 판 안쪽과 묶음 간격은 용도가 다르다. */
+  --spacing-related: 8px;
+  --spacing-group: 16px;
+  --spacing-section: 24px;
+  --spacing-panel: 16px;
+  --spacing-window: 20px;
+
+  --spacing-control: 32px;
+  --spacing-compact: 28px;
+  --spacing-cell: 24px;
+
+  --spacing-dialog-short: 480px;
+  --spacing-dialog-review: 600px;
+  --spacing-dialog-task: 840px;
+  --spacing-dialog-table: 1280px;
+  --spacing-dialog-editor: 1440px;
+
   /* 글꼴: Asta Sans(문서에 등록, fonts.css). 없으면 시스템 한글 글꼴. */
   --font-sans: "Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
 
@@ -377,10 +394,13 @@
   box-shadow: none;
 }
 
-/* 상품 메모와 같은 패널 제목. 색은 패널 배경과 탭 선택 상태에 따른다. */
-@utility panel-heading {
-  @apply text-body font-semibold;
-}
+/* 제목부터 보조 글자까지 한 역할에 한 조합. 상태·선택을 나타내는 색만 해당 부품이 덮는다. */
+@utility type-title { @apply text-title font-semibold text-foreground; }
+@utility type-section { @apply text-body font-semibold text-foreground; }
+@utility type-label { @apply text-label font-medium text-muted-foreground; }
+@utility type-body { @apply text-body font-normal text-foreground; }
+@utility type-table { @apply text-table font-normal text-foreground; }
+@utility type-help { @apply text-label font-normal text-muted-foreground; }
 
 /*
  * 나타나는 효과. 규칙은 docs/design-tokens.md 「움직임」.

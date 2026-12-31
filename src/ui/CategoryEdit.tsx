@@ -139,7 +139,7 @@ export function CategoryActions({ category, categories, edit, open, onOpenChange
   const item = (label: string, icon: ReactNode, run: (() => void) | null, keys = "", danger = false) => (
     <DropdownMenuItem disabled={!run} className={cn("text-table", danger && "text-danger-fg focus:text-danger-fg")} onSelect={() => { pending.current = run }}>
       {icon}<span className="flex-1">{label}</span>
-      {keys && <span aria-hidden className="pl-4 text-label text-muted-foreground">{keys}</span>}
+      {keys && <span aria-hidden className="pl-4 type-help">{keys}</span>}
     </DropdownMenuItem>
   )
   return (

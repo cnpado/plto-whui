@@ -43,7 +43,7 @@ export function ScreenSearch({ sections, onPick, onClose, initialQuery = "" }: {
               }
             }} />
           <div className="flex h-80 min-h-0 flex-col gap-2">
-            {rows.length ? <div className="flex items-center justify-between px-2 text-label text-muted-foreground">
+            {rows.length ? <div className="flex items-center justify-between px-2 type-help">
               <span role="status">화면 {rows.length}개</span>
               <span>↑↓ 이동 · Enter 열기</span>
             </div> : <EmptyMessage>일치하는 화면이 없습니다.</EmptyMessage>}

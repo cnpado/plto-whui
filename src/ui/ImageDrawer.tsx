@@ -71,7 +71,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
         ? <Insert query={query} setQuery={setQuery} name={name} source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
             swap={target && <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
               <img src={target.url} alt="" className="size-10 shrink-0 rounded-sm object-cover object-top" />
-              <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block text-label text-muted-foreground">바꿀 이미지를 누르세요.</span></p>
+              <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block type-help">바꿀 이미지를 누르세요.</span></p>
               <Button variant="outline" size="xs" onClick={() => go("body")}>취소</Button>
             </div>} />
         : <>{top}<Body name={name} images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
@@ -164,7 +164,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
       {!swap && sets.length > 0 && <Group label="세트"><ul>
         {sets.map((set) => <li key={set.id}>
           <ListButton className="h-8 w-full py-0" disabled={locked} title={set.rows.map((i) => i.name).join("\n")} onClick={() => onInsert(set.rows, set.name)}>
-            <Layers className="text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{set.name}</span><span className="text-label text-muted-foreground tabular-nums">{set.rows.length}장</span>
+            <Layers className="text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{set.name}</span><span className="type-help tabular-nums">{set.rows.length}장</span>
           </ListButton>
         </li>)}
       </ul></Group>}
@@ -182,7 +182,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <section aria-label={label}><h3 className="px-1 pb-1 text-label font-medium text-muted-foreground">{label}</h3>{children}</section>
+  return <section aria-label={label}><h3 className="px-1 pb-1 type-label">{label}</h3>{children}</section>
 }
 function Center({ children }: { children: ReactNode }) {
   return <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 p-4 text-center">{children}</div>
@@ -246,7 +246,7 @@ function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRem
             <img src={image.url} alt="" draggable={false} className="size-10 shrink-0 rounded-sm bg-muted object-cover object-top" />
             <span className="ml-1 grid min-w-0 flex-1">
               <span className="truncate font-medium">{name}</span>
-              <span className="truncate text-label text-muted-foreground tabular-nums">{i + 1}번째{image.width > 0 && ` · ${image.width}×${image.height}`}</span>
+              <span className="truncate type-help tabular-nums">{i + 1}번째{image.width > 0 && ` · ${image.width}×${image.height}`}</span>
             </span>
           </ListButton>
           {!locked && <>

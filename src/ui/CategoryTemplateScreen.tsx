@@ -50,7 +50,7 @@ export function CategoryTemplateScreen({ source }: { source: CategoryScreenSourc
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-table text-foreground">
       <header className="flex min-h-12 shrink-0 items-center gap-2 px-4">
-        <h1 className="mr-auto text-title font-semibold">카테고리 템플릿 관리</h1>
+        <h1 className="mr-auto type-title">카테고리 템플릿 관리</h1>
         <Button variant="outline">엑셀 다운로드</Button>
         <Button onClick={source.create}><Plus /> 새 템플릿</Button>
       </header>
@@ -185,7 +185,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
             </DropdownMenu>
           )}
         </div>
-        <p className="text-label text-muted-foreground tabular-nums">
+        <p className="type-help tabular-nums">
           {selected === "new" ? "저장하면 카테고리 코드가 만들어집니다." : `카테고리 코드 ${selected} · 표준 카테고리 코드 ${view.standardCode || "-"}`}
         </p>
       </div>

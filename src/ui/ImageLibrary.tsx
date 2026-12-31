@@ -203,7 +203,7 @@ function Nav({ images, sets, context, query, where, onGo }: { images: LibraryIma
 }
 
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
-  return <section aria-label={label}><h3 className="px-2 pb-1 text-label font-medium text-muted-foreground">{label}</h3>{children}</section>
+  return <section aria-label={label}><h3 className="px-2 pb-1 type-label">{label}</h3>{children}</section>
 }
 
 function Card({ image, order, active, manage, fresh, disabled, onPress }: { image: LibraryImage; order: number; active: boolean; manage: boolean; fresh: boolean; disabled: boolean; onPress: () => void }) {
@@ -217,7 +217,7 @@ function Card({ image, order, active, manage, fresh, disabled, onPress }: { imag
         {picked && <span className="absolute top-3 left-3 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 text-label font-semibold text-primary-foreground tabular-nums">{manage ? <Check className="size-3" /> : order + 1}</span>}
         <span className="grid min-w-0">
           <span className="truncate font-medium">{image.name}</span>
-          <span className="truncate text-label text-muted-foreground">{fresh ? "방금 올림 · " : ""}{target(image)}</span>
+          <span className="truncate type-help">{fresh ? "방금 올림 · " : ""}{target(image)}</span>
         </span>
       </ListButton>
     </li>
@@ -247,7 +247,7 @@ function SetBar({ set, ids, manage, remove, onPick }: { set: ImageSet; ids: stri
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="grid gap-1"><span className="text-label font-medium text-muted-foreground">{label}</span>{children}</label>
+  return <label className="grid gap-1"><span className="type-label">{label}</span>{children}</label>
 }
 
 /** 칸을 벗어나거나 Enter를 누르면 저장한다. 실패하면 이유를 보이고 적은 값은 남긴다. */
@@ -274,7 +274,7 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
     <div className="max-h-56 overflow-y-auto rounded-md"><img src={image.url} alt={image.name} className="w-full" /></div>
     <div className="grid gap-3">
       <TextField label="이름" value={image.name} required save={(name) => save({ name })} />
-      <div className="grid gap-1"><span className="text-label font-medium text-muted-foreground">용도</span>
+      <div className="grid gap-1"><span className="type-label">용도</span>
         <SimpleSelect aria-label="용도" className="w-full" value={image.purpose ?? ""} options={PURPOSE_OPTIONS} onChange={(v) => save({ purpose: (v || null) as Purpose | null })} />
       </div>
       <TextField label="브랜드" value={image.brand} placeholder="비우면 전체 공용" save={(brand) => save({ brand })} />
@@ -288,7 +288,7 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
     {image.shared && <section className="mt-2 grid gap-2">
-      <h3 className="panel-heading flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
+      <h3 className="type-section flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
       <p className="text-muted-foreground">교체하면 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
       {canReplace ? <FileButton label="새 버전으로 올릴 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />새 이미지로 교체</FileButton>
         : <p className="text-muted-foreground">교체는 관리자만 할 수 있습니다.</p>}
@@ -349,8 +349,8 @@ function Bulk({ images, update, onClear }: { images: LibraryImage[]; update: (id
     try { await update(images.map((i) => i.id), patch); onClear() } catch (err) { setError(reason(err)) } finally { setBusy(false) }
   }
   return <div className="grid gap-4">
-    <div className="flex items-center justify-between"><h3 className="panel-heading">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
-    <div className="grid gap-1"><span className="text-label font-medium text-muted-foreground">용도</span>
+    <div className="flex items-center justify-between"><h3 className="type-section">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
+    <div className="grid gap-1"><span className="type-label">용도</span>
       <SimpleSelect aria-label="선택한 이미지의 용도" className="w-full" value={purpose} options={[{ value: "", label: "바꾸지 않음" }, ...PURPOSE_OPTIONS.slice(1)]} onChange={setPurpose} />
     </div>
     <Row label="브랜드"><Input value={brand} placeholder="바꾸지 않음" autoComplete="off" onChange={(e) => setBrand(e.target.value)} /></Row>

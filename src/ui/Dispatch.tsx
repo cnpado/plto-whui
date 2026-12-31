@@ -121,7 +121,7 @@ export function Dispatch({ account, source, search, children }: {
       {children(grid, <div className="shrink-0">
         <DispatchTabs tabs={tabs} value={tab} pending={pending} select={open} add={()=>setEdit({})}
           edit={current && (()=>setEdit({template:current}))} remove={current && (()=>setEdit({template:current,removing:true}))}/>
-        {excluded > 0 && !pending && <p role="status" className="mt-1 flex flex-wrap items-center gap-x-2 text-label text-muted-foreground">
+        {excluded > 0 && !pending && <p role="status" className="mt-1 flex flex-wrap items-center gap-x-2 type-help">
           이 탭에서 선택한 {formatCount(excluded)}건은 현재 조건과 달라 처리에서 제외됩니다.
           {status && <Button variant="link" size="xs" onClick={() => filterStage("")}>전체 상태 보기</Button>}
         </p>}

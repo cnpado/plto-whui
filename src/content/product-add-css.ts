@@ -62,7 +62,7 @@ ${section} > .row.p-10.grey .input-group > .col-xs-4 { float: none; width: 240px
 ${section} .panel-group { margin: 8px 0 0 !important; }
 ${row} > td > .row + .row:has(.panel-group) > div { flex: 1; min-width: 0; }
 ${section} .panel-group > .panel { border: 1px solid ${C.border} !important; border-radius: 8px !important; box-shadow: none !important; overflow: hidden; }
-${section} .panel-group .panel-heading { padding: 4px 12px !important; background: transparent !important; }
+${section} .panel-group .type-section { padding: 4px 12px !important; background: transparent !important; }
 ${section} .panel-group .panel-title, ${section} .panel-group .panel-title > a { color: ${C.text} !important; font: 500 13px/24px ${font} !important; }
 ${section} .panel-group .panel-body { padding: 12px !important; border: 0 !important; background: ${C.panel} !important; }
 ${section} .panel-group .panel-body .form-control { padding-right: 12px !important; }

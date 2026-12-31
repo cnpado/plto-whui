@@ -199,7 +199,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
           <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-44 flex-1">
             <strong className="block font-semibold break-all">@{u.id} · {u.login ?? u.account}{u.account===session.account && " (나)"}</strong>
-            <span className="text-label text-muted-foreground">{u.name} · 최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
+            <span className="type-help">{u.name} · 최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
           </div>
           {u.admin && <strong className="font-semibold text-primary">관리자</strong>}
           {u.legacy && <span>기존 키 사용</span>}
@@ -235,7 +235,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
               {data.deployment.beeper.configured?"확인 후 교체":"확인 후 저장"}
             </Button>
           </div>
-          <p className="text-label text-muted-foreground">서버 PC에서 발급한 키를 입력하세요. Google Messages 연결 확인에 실패하면 기존 키를 유지합니다.</p>
+          <p className="type-help">서버 PC에서 발급한 키를 입력하세요. Google Messages 연결 확인에 실패하면 기존 키를 유지합니다.</p>
         </section>}
         <p>{data.update?.state ?? "서버 관리 프로그램으로 실행해야 업데이트할 수 있습니다."}</p>
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
@@ -298,7 +298,7 @@ function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}
     <p className="text-muted-foreground">최근 30일 · 이유는 같은 화면에서 하루 한 번만 묻습니다. 직원은 별칭으로만 구분합니다.</p>
     <div className="divide-y divide-table-line">{[...byScreen.values()].sort((a,b)=>b.count-a.count).map(r=><div key={r.title} className="py-2">
       <strong className="block font-semibold">{r.title} · {r.count}회 · {r.people.size}명</strong>
-      <span className="text-label text-muted-foreground">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
+      <span className="type-help">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
     </div>)}</div>
     <strong className="block pt-2 font-semibold">최근 기록</strong>
     <div className="divide-y divide-table-line">{events.slice(0,30).map((e,i)=><div key={e.at+":"+i} className="py-2">
@@ -306,7 +306,7 @@ function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}
         ? (KIND_LABEL[e.from ?? ""] ?? "")+" 새 화면으로 돌아옴 · 원래 화면에서 "+seconds(e.backMs)
         : KIND_LABEL[e.kind]+(e.reason ? " · "+REASON_LABEL[e.reason] : "")+" · 화면에 들어온 뒤 "+seconds(e.screenMs)}</span>
       {e.note && <span className="block">“{e.note}”</span>}
-      {e.kind !== "return" && e.actions.length > 0 && <span className="block text-label text-muted-foreground">{e.actions.join(" → ")}</span>}
+      {e.kind !== "return" && e.actions.length > 0 && <span className="block type-help">{e.actions.join(" → ")}</span>}
     </div>)}</div>
   </>
 }

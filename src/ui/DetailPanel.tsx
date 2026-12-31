@@ -181,7 +181,7 @@ function SectionBlock({ title, children, aside }: { title: string; children: Rea
   return (
     <section className="face-card @container/summary mx-2 mb-2 rounded-lg bg-background p-3">
       <div className="mb-2 flex items-center gap-2">
-        <h3 className="panel-heading">{title}</h3>
+        <h3 className="type-section">{title}</h3>
         {aside && <div className="ml-auto flex items-center gap-1">{aside}</div>}
       </div>
       {children}
@@ -252,7 +252,7 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
 
   return <section className="flex h-full min-h-0 flex-col bg-background" aria-label={label}>
     <div className="flex h-10 shrink-0 items-center gap-2 px-4">
-      {setLog ? <ActivityTabs {...{ log, setLog, label }}/> : <h3 className="panel-heading">{label}</h3>}
+      {setLog ? <ActivityTabs {...{ log, setLog, label }}/> : <h3 className="type-section">{label}</h3>}
       <Button variant="ghost" size="icon-xs" className="ml-auto text-muted-foreground" title="로그 새로고침" aria-label="로그 새로고침"
         disabled={logs === undefined} onClick={() => setNonce(n => n + 1)}>
         <RefreshCw className={cn(logs === undefined && "motion-safe:animate-spin")} />
@@ -262,7 +262,7 @@ function RowLogs({ grid, row, code = "uniq", close, log, setLog }: MemoProps) {
     <div className="shrink-0 truncate px-4 pb-2 text-label">
       {txt(number)} · {txt(row.entity.shop_sale_name || row.entity.prod_name)}
     </div>
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 text-label text-muted-foreground" aria-live="polite">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 type-help" aria-live="polite">
       {logs === undefined && <Loading className="py-3">로그를 불러오는 중…</Loading>}
       {logs === null && <LoadFailed className="py-3" reload={() => setNonce(n => n + 1)}>로그를 불러오지 못했습니다.</LoadFailed>}
       {logs?.length === 0 && <p className="py-3">기록된 로그가 없습니다.</p>}
@@ -420,7 +420,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
   return (
     <section className="flex h-full min-h-0 flex-col overflow-y-auto bg-background" aria-label={label}>
       <div className="flex h-10 shrink-0 items-center gap-2 px-4">
-        {setLog ? <ActivityTabs {...{ log, setLog, label }} count={state.status === "done" ? state.memos.length : undefined}/> : <h3 className="panel-heading">
+        {setLog ? <ActivityTabs {...{ log, setLog, label }} count={state.status === "done" ? state.memos.length : undefined}/> : <h3 className="type-section">
           {label} {state.status === "done" && <span className="text-muted-foreground">{state.memos.length}</span>}
         </h3>}
         {open > 0 && <MemoBadge level="open">미완료 {open}</MemoBadge>}
@@ -438,7 +438,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         </div>
       </div>
       {isProduct && <div className="shrink-0 px-4 pb-2">
-        <strong className="panel-heading block truncate" title={product}>{product}</strong>
+        <strong className="type-section block truncate" title={product}>{product}</strong>
         <div className="truncate text-caption text-muted-foreground">{[row.entity.shop_name, row.entity.sku_cd, txt(uniq)].filter(Boolean).join(" · ")}</div>
       </div>}
       <div className="min-h-12 flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
@@ -446,7 +446,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
         {state.status === "loading" && <Loading className="py-3">메모를 불러오는 중…</Loading>}
         {state.status === "error" && <LoadFailed className="py-3" reload={() => setNonce((n) => n + 1)}>메모를 불러오지 못했습니다. ({state.message})</LoadFailed>}
         {state.status === "done" && (state.memos.length === 0 ? (
-          <p className="grid h-full place-items-center text-label text-muted-foreground">등록된 메모가 없습니다.</p>
+          <p className="grid h-full place-items-center type-help">등록된 메모가 없습니다.</p>
         ) : (
           <ol className="divide-y divide-table-line">
             {[...state.memos].sort((a, b) => Number(pinnedMemo(flags, b)) - Number(pinnedMemo(flags, a))).map((m) => {

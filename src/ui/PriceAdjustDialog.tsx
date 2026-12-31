@@ -312,7 +312,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         tools={book && tab !== "new" && !!runs && !records.error && <Button variant="ghost" size="sm" disabled={records.reading || running} onClick={reload}>
           <RefreshCw className={records.reading ? "motion-safe:animate-spin" : undefined} />기록 새로고침
         </Button>}>
-        <p className="text-label text-muted-foreground [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
+        <p className="type-help [@media(max-height:720px)]:hidden">할인율을 역산해 고른 상품의 판매가를 고치고, 정한 날이나 원할 때 되돌립니다. 플토에만 저장하므로 쇼핑몰에는 상품전송을 해야 반영됩니다.</p>
         {book && <ToggleGroup type="single" variant="line" aria-label="가격 조정" className="-mx-3 mt-2 w-auto" value={tab} disabled={saving || running} onValueChange={v => { if (v) setTab(v as Tab) }}>
           <ToggleGroupItem value="new">새 조정</ToggleGroupItem>
           <ToggleGroupItem value="active">진행 중{runs && <span className="font-medium text-muted-foreground tabular-nums">{runs.filter(going).length}</span>}</ToggleGroupItem>
@@ -332,7 +332,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         <fieldset disabled={saving} aria-label="조정 조건" className="flex w-80 shrink-0 flex-col gap-2 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
           <div className="face-panel flex shrink-0 flex-col gap-6 rounded-lg bg-background p-3">
           <section className="space-y-2">
-            <h3 className="text-label font-semibold">조정</h3>
+            <h3 className="type-section">조정</h3>
             <div className="flex items-center gap-2">
               <ToggleGroup type="single" variant="segmented" aria-label="조정 방향" value={direction} disabled={saving} onValueChange={v => { if (v) { setConfirmed(false); setDirection(v as PriceDirection) } }}>
                 <ToggleGroupItem value="raise">인상</ToggleGroupItem>
@@ -347,27 +347,27 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
             </div>
             {rateText.trim() && rate == null
               ? <FieldError id={rateHint}>0보다 크고 100보다 작은 값을 소수 둘째 자리까지 입력하세요.</FieldError>
-              : <p id={rateHint} className="text-label text-muted-foreground">{direction === "raise"
+              : <p id={rateHint} className="type-help">{direction === "raise"
                 ? "쿠폰이 적용되면 지금 판매가가 되도록 올립니다."
                 : "지금 판매가에서 할인율만큼 내립니다."}</p>}
           </section>
           <section className="space-y-2">
-            <h3 className="text-label font-semibold">원복</h3>
+            <h3 className="type-section">원복</h3>
             {book ? <>
               <RadioGroup aria-label="원복 방법" className="-mx-2 grid grid-cols-2">
                 <RadioItem checked={until === "hand"} onSelect={() => setUntil("hand")}>직접 원복</RadioItem>
                 <RadioItem checked={until === "date"} onSelect={() => setUntil("date")}>날짜에 자동 원복</RadioItem>
               </RadioGroup>
               {until === "date" && <RestoreDate field due={due} label="원복일을 고르세요" disabled={saving} onChange={setDue} />}
-              <p className="text-label text-muted-foreground">{until === "hand" ? "‘진행 중’에서 원복을 누를 때까지 바꾼 가격을 유지합니다."
+              <p className="type-help">{until === "hand" ? "‘진행 중’에서 원복을 누를 때까지 바꾼 가격을 유지합니다."
                 : "이날 0시 이후 플토가 열려 있는 화면에서 원복합니다."}</p>
             </> : <Alert variant="warning"><AlertTitle>기록과 원복을 쓸 수 없습니다.</AlertTitle>
               <AlertDescription>메모 서버에 연결되지 않았거나 이전 버전입니다. 지금 저장하면 원래 가격이 남지 않습니다.</AlertDescription></Alert>}
           </section>
           </div>
           <section className="face-panel flex min-h-0 flex-1 flex-col gap-2 rounded-lg bg-background p-3 max-md:flex-none">
-            <h3 className="shrink-0 text-label font-semibold">쇼핑몰{shopList.length > 0 && <span className="font-normal text-muted-foreground"> {shopList.filter(s => s.on).length} / {shopList.length}</span>}</h3>
-            {!shopList.length ? <p className="text-label text-muted-foreground">찾은 상품이 있는 쇼핑몰이 여기에 나옵니다.</p>
+            <h3 className="shrink-0 type-section">쇼핑몰{shopList.length > 0 && <span className="font-normal text-muted-foreground"> {shopList.filter(s => s.on).length} / {shopList.length}</span>}</h3>
+            {!shopList.length ? <p className="type-help">찾은 상품이 있는 쇼핑몰이 여기에 나옵니다.</p>
             : <ul aria-label="쇼핑몰" className="-mr-2 -ml-1 min-h-0 flex-1 space-y-1 overflow-y-auto pr-2 pl-1 max-md:flex-none">
               {shopList.map((s, i) => <li key={s.key} className="flex min-h-8 items-center gap-2">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
@@ -427,7 +427,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                           <p className="truncate" title={p.name}>{p.shop} <span className="text-muted-foreground">{p.account} · {p.code}</span></p>,
                           <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge>,
                           won(p.price),
-                          taken ? <span className="text-label text-muted-foreground" title="진행 중인 조정에 들어 있습니다. 먼저 원복하거나 끝내면 다시 고를 수 있습니다.">{until == null ? "조정 중" : `${new Date(until).getMonth() + 1}/${new Date(until).getDate()} 원복 예정`}</span>
+                          taken ? <span className="type-help" title="진행 중인 조정에 들어 있습니다. 먼저 원복하거나 끝내면 다시 고를 수 있습니다.">{until == null ? "조정 중" : `${new Date(until).getMonth() + 1}/${new Date(until).getDate()} 원복 예정`}</span>
                             : !on || price == null ? <span className="text-subtle-foreground">-</span> : !price ? "0원 · 제외" : price === p.price ? "변동 없음"
                             : <span className={needsPriceCheck(p.price, price) ? "font-semibold text-danger-fg" : "font-semibold"} title={(price > p.price ? "+" : "-") + won(Math.abs(price - p.price))}>{won(price)}</span>,
                         ],
@@ -442,7 +442,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 </div>}
               </div>}
           </div>
-          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 text-label text-muted-foreground">켜 둔 쇼핑몰에 없는 상품 {won(hidden)}개는 숨겼습니다.</p>}
+          {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 type-help">켜 둔 쇼핑몰에 없는 상품 {won(hidden)}개는 숨겼습니다.</p>}
         </div>
       </div>
       <DialogFooter panels notice={(blocked || warnings > 0 || outside > 0) && <>
@@ -460,7 +460,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           판매가가 50% 이상 바뀌는 쇼핑몰 상품 {won(warnings)}개를 확인했습니다.
         </label>}
       </>}>
-          <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{saving
+          <p role="status" className="min-w-0 flex-1 type-help">{saving
             ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : sent === items.length ? "저장된 가격을 확인하는 중…" : `저장하는 중 ${won(sent)} / ${won(items.length)}`
             : [targets.length > 0 && `상품 ${won(targetProducts)}개 · 쇼핑몰 상품 ${won(targets.length)}개 선택`,
                 zero > 0 && `0원 ${won(zero)}개 제외`,

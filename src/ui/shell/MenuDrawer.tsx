@@ -39,7 +39,7 @@ export function MenuDrawer({ title, groups, state, pins, onPick, onClose, onSear
         </ListButton>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6">
-        <p className="panel-heading text-sidebar-active-foreground">{title}</p>
+        <p className="type-section text-sidebar-active-foreground">{title}</p>
         <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
           {lead}
           {groups.map(group => (

@@ -164,7 +164,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
   return (
     <aside className="face-panel flex h-full flex-col rounded-lg bg-background" aria-label="상품 분류">
       <header className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-4">
-        <span className="panel-heading mr-auto">분류</span>
+        <span className="type-section mr-auto">분류</span>
         {edit && status === "ready" && <>
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="대분류 추가" aria-label="대분류 추가" disabled={edit.busy != null} onClick={() => name({ type: "add", parent: null })}>
             <Plus />

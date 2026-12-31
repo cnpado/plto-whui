@@ -25,7 +25,7 @@ function Thumb({ src }: { src: string }) {
 }
 
 function Heading({ id, children }: { id: string; children: string }) {
-  return <h3 id={id} className="min-w-0 flex-1 panel-heading">{children}</h3>
+  return <h3 id={id} className="min-w-0 flex-1 type-section">{children}</h3>
 }
 
 function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (item: ReferenceItem) => void; onBack?: () => void }) {
@@ -62,7 +62,7 @@ function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (
               <Thumb src={item.image} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-table font-medium">{item.name}</span>
-                <span className="block truncate text-label text-muted-foreground">{[item.shop, item.code].filter(Boolean).join(" · ")}</span>
+                <span className="block truncate type-help">{[item.shop, item.code].filter(Boolean).join(" · ")}</span>
               </span>
             </ListButton>)}
           </div>}
@@ -132,7 +132,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
       </ListButton>
       {!field.fixed && (!mine
         ? <Button variant="outline" size="xs" disabled={blocked} aria-label={`${field.label} 넣기`} onClick={() => fill([field.id], `${field.label} 항목을 넣었습니다.`)}>넣기</Button>
-        : <span className="flex w-10 shrink-0 justify-center text-label text-muted-foreground">{mine === field.value ? <Check role="img" aria-label="참고 상품과 같음" className="size-4" /> : "다름"}</span>)}
+        : <span className="flex w-10 shrink-0 justify-center type-help">{mine === field.value ? <Check role="img" aria-label="참고 상품과 같음" className="size-4" /> : "다름"}</span>)}
     </li>
   }
   const group = (key: string, title: string, items: ReferenceField[], note?: string) => items.length > 0 &&
@@ -142,7 +142,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
         {key === "blank" && items.length > 1 && <Button variant="outline" size="xs" disabled={blocked}
           onClick={() => fill(items.map((f) => f.id), `빈 항목 ${items.length}개를 넣었습니다.`)}>빈 항목 {items.length}개 넣기</Button>}
       </div>
-      {note && <p className="mb-2 text-label text-muted-foreground">{note}</p>}
+      {note && <p className="mb-2 type-help">{note}</p>}
       <ul className="-mx-2 flex flex-col">{items.map(row)}</ul>
     </section>
 
@@ -164,7 +164,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
         <div className="mb-2 flex"><Heading id={id + "images"}>{`이미지 ${reference.images.length}장`}</Heading></div>
         <ol className="grid grid-cols-2 gap-2">{reference.images.map((src, i) => <li key={src + i}>
           <img src={src} alt={`참고 상품 이미지 ${i + 1}`} loading="lazy" className="w-full rounded-sm" />
-          <p className="mt-1 text-label text-muted-foreground">{i ? `추가 이미지 ${i}` : "대표 이미지"}</p>
+          <p className="mt-1 type-help">{i ? `추가 이미지 ${i}` : "대표 이미지"}</p>
         </li>)}</ol>
       </section> : <EmptyMessage>등록한 이미지가 없습니다.</EmptyMessage>)}
       {tab === DETAIL && (reference.detail ? <section aria-labelledby={id + "detail"}>
@@ -181,7 +181,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
 
   return <aside aria-label="참고 상품" className="face-panel flex h-full min-h-0 flex-col bg-background text-table text-foreground">
     <header className="flex shrink-0 items-center gap-2 py-3 pr-3 pl-4">
-      <h2 className="flex-1 text-body font-semibold">참고 상품</h2>
+      <h2 className="type-section flex-1">참고 상품</h2>
       <Button variant="ghost" size="icon-sm" aria-label="참고 상품 접기" title="참고 상품 접기" onClick={onCollapse}><PanelRightClose /></Button>
     </header>
     {finding || !reference && !picked
@@ -191,7 +191,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
           <Thumb src={(picked?.item ?? reference!).image} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium" title={(picked?.item ?? reference!).name}>{(picked?.item ?? reference!).name}</p>
-            <p className="truncate text-label text-muted-foreground">{[(picked?.item ?? reference!).shop, (picked?.item ?? reference!).code].filter(Boolean).join(" · ")}</p>
+            <p className="truncate type-help">{[(picked?.item ?? reference!).shop, (picked?.item ?? reference!).code].filter(Boolean).join(" · ")}</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => setFinding(true)}>바꾸기</Button>
         </div>

@@ -36,7 +36,7 @@ export function UpdateDialog() {
         <ul className="space-y-4 overflow-y-auto overscroll-contain break-keep px-5 pb-4">
           {unreadChanges(notice.seen).map(change => (
             <li key={change.id}>
-              <h3 className="font-semibold">{change.title}</h3>
+              <h3 className="type-section">{change.title}</h3>
               <p className="mt-1 text-body text-muted-foreground">{change.body}</p>
             </li>
           ))}

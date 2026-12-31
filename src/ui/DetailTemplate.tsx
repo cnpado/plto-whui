@@ -38,7 +38,7 @@ const summary = (t: DetailTemplate) => `${templateParts(t) || "내용 없음"} �
 function Thumb({ template }: { template?: DetailTemplate }) {
   const part = template && (templatePart(template.header) ?? templatePart(template.footer))
   if (part?.image) return <img src={part.image} alt="" loading="lazy" draggable={false} className="size-10 shrink-0 rounded-sm bg-muted object-cover object-top" />
-  return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted text-label text-muted-foreground">{part ? "글" : "–"}</span>
+  return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted type-help">{part ? "글" : "–"}</span>
 }
 
 const NONE = "적용된 템플릿 없음"
@@ -66,12 +66,12 @@ export function TemplateField({ source, locked, onOpen }: { source: TemplateSour
     : template ? [template.name, summary(template)]
     : status === "loading" ? ["불러오는 중", ""] : status === "error" ? ["불러오지 못함", "눌러서 다시 불러오기"] : ["삭제된 템플릿", "눌러서 다시 고르기"]
   return <section aria-label="머리말·꼬리말 템플릿" className="shrink-0 border-b border-table-line p-2">
-    <h3 className="px-1 pb-1 text-label font-medium text-muted-foreground">머리말·꼬리말 템플릿</h3>
+    <h3 className="px-1 pb-1 type-label">머리말·꼬리말 템플릿</h3>
     <ListButton className="w-full gap-2 px-1 py-1" disabled={locked || !!shops && !linked!.length} aria-haspopup="dialog" title={locked || shops && !linked!.length ? name : `${name}\n누르면 템플릿을 고르거나 고칩니다.`} onClick={onOpen}>
       <Thumb template={template} />
       <span className="grid min-w-0 flex-1">
         <span className={cn("truncate font-medium", missing && status === "ready" && "text-danger-fg")}>{name}</span>
-        {(note && !(locked && !linked && chosen === null)) && <span className="truncate text-label text-muted-foreground tabular-nums">{note}</span>}
+        {(note && !(locked && !linked && chosen === null)) && <span className="truncate type-help tabular-nums">{note}</span>}
       </span>
       {!locked && <ChevronRight className="text-muted-foreground" />}
     </ListButton>
@@ -233,7 +233,7 @@ const count = (n: number) => n > 0 && `${n}개 적용`
 function Row({ template, name, note, current, picked, onClick }: { template?: DetailTemplate; name: string; note: string; /** 지금 쓰고 있다는 표시 */ current?: string | false; picked: boolean; onClick: () => void }) {
   return <ListButton picked={picked} aria-current={picked || undefined} className="w-full gap-2 px-1 py-1" title={name} onClick={onClick}>
     <Thumb template={template} />
-    <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{name}</span><span className="truncate text-label text-muted-foreground tabular-nums">{note}</span></span>
+    <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{name}</span><span className="truncate type-help tabular-nums">{note}</span></span>
     {current && <span className="shrink-0 pr-1 text-label font-medium tabular-nums">{current}</span>}
   </ListButton>
 }
@@ -323,7 +323,7 @@ function Editor({ start: base, mount, send, library, context, disabled, read, on
         </Select>
       </div>
       <div className="flex min-h-0 flex-1 gap-3">{SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-w-0 flex-1 flex-col">
-        <h3 className="panel-heading flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
+        <h3 className="type-section flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
         <div ref={(node) => { hosts.current[slot] = node }} onFocusCapture={() => setActive(slot)} onPointerDownCapture={() => setActive(slot)}
           className={cn("relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
       </section>)}</div>
@@ -352,11 +352,11 @@ function DetailPreview({ template, body, onClose }: { template: TemplateDraft; b
   const parts = [["머리말", template.header], ["본문", body], ["꼬리말", template.footer]] as const
   return <DialogFrame label="본문과 이어서 보기" className="w-[984px]" outside onClose={onClose}>
     <div className="flex h-[calc(100vh-64px)] flex-col">
-      <DialogTitle title="본문과 이어서 보기" onClose={onClose}><p className="truncate text-label text-muted-foreground">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p></DialogTitle>
+      <DialogTitle title="본문과 이어서 보기" onClose={onClose}><p className="truncate type-help">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p></DialogTitle>
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted px-5 py-4">
         {parts.map(([label, html]) => <section key={label} aria-label={label} className="flex gap-3">
-          <h3 className="w-12 shrink-0 pt-1 text-right text-label font-medium text-muted-foreground">{label}</h3>
-          {templatePart(html) ? <HtmlFrame html={html} title={label} /> : <p className="py-1 text-label text-muted-foreground">없음</p>}
+          <h3 className="w-12 shrink-0 pt-1 text-right type-label">{label}</h3>
+          {templatePart(html) ? <HtmlFrame html={html} title={label} /> : <p className="py-1 type-help">없음</p>}
         </section>)}
       </div>
     </div>

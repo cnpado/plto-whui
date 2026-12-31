@@ -32,7 +32,7 @@ export function PanelTabs<T extends string>({ title, tabs, value, onChange }: Ta
       {tabs.map(({ id, label, indicator }) => (
         <ToggleGroupItem key={id} value={id} role="tab" aria-checked={undefined} aria-selected={current === id}
           tabIndex={current === id ? 0 : -1} aria-label={label}
-          className={cn("min-w-max flex-1 px-1", current === id ? "panel-heading text-foreground" : "font-medium text-muted-foreground")}>
+          className={cn("min-w-max flex-1 px-1", current === id ? "type-section text-foreground" : "font-medium text-muted-foreground")}>
           {label}{indicator}
         </ToggleGroupItem>
       ))}
@@ -47,7 +47,7 @@ export function PanelHeader<T extends string>({ onCollapse, children, ...props }
 }) {
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 pr-3 pl-4">
-      {props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="panel-heading">{props.title}</span>}
+      {props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="type-section">{props.title}</span>}
       {children}
       <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" title="패널 접기" aria-label="패널 접기" onClick={onCollapse}>
         <PanelRightClose />

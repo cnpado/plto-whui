@@ -23,12 +23,12 @@ function RecipientCells({ item }: {item: Recipient}) {
   return <>
     <td className="px-(--table-cell-x) py-2">
       <p className="truncate font-medium" title={item.name}>{item.name || "이름 없음"}</p>
-      <p className="text-label text-muted-foreground tabular-nums">{item.phone?<PhoneLink value={item.phone}/>:"연락처 없음"}</p>
+      <p className="type-help tabular-nums">{item.phone?<PhoneLink value={item.phone}/>:"연락처 없음"}</p>
     </td>
     <td className="px-(--table-cell-x) py-2"><p className="line-clamp-2 break-words" title={item.address}>{item.address || "주소 없음"}</p></td>
     <td className="px-(--table-cell-x) py-2">
       <p className="line-clamp-2 break-words" title={item.product}>{item.product || "상품명 없음"}</p>
-      {item.shop && <p className="truncate text-label text-muted-foreground">{item.shop}</p>}
+      {item.shop && <p className="truncate type-help">{item.shop}</p>}
     </td>
   </>
 }
@@ -39,7 +39,7 @@ function Comparison({ row, group }: { row:Label; group:Bundle }) {
   const lines = [["수령자",row.name,group.name],["전화번호",row.phone,group.phone],["주소",row.address,group.address],["상품",row.product,group.product],
     ...(row.itemCount && group.cjItem ? [["수량",row.itemCount+"개",group.cjItem.count+"개"]] : [])]
   return <table className="w-full table-fixed text-left">
-    <thead><tr className="text-label text-muted-foreground">
+    <thead><tr className="type-help">
       <th className="w-20 py-1 font-medium"><span className="sr-only">항목</span></th>
       <th className="py-1 pr-4 font-medium">택배사 송장</th><th className="py-1 font-medium">플토 묶음 {group.id}</th>
     </tr></thead>
@@ -76,7 +76,7 @@ function Candidates({ pending, row, choose, busy, packages, filter, update }: {
           <p><span className="font-medium">{g.name}</span> <span className="text-muted-foreground tabular-nums">{g.phone}</span></p>
           <p>{g.address}</p>
           <p>{g.product}{g.cjItem && ", "+g.cjItem.count+"개"}{g.addOn && ", 추가구매 "+g.addOn}</p>
-          <p className="text-label text-muted-foreground tabular-nums">{g.shop} {g.id}</p>
+          <p className="type-help tabular-nums">{g.shop} {g.id}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <Button size="sm" variant="outline" disabled={busy} aria-label={`${g.name} · ${g.id} ${packages.has(g.id) ? "분할 포장으로 추가" : "연결"}`} onClick={()=>choose(g.id)}>{packages.has(g.id) ? "분할 포장으로 추가" : "연결"}</Button>
@@ -181,7 +181,7 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
   return <div className="flex min-h-0 flex-col px-5 pb-4">
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h3 className="panel-heading">{review ? `송장 ${formatCount(rows.length)}건 중 ${formatCount(review)}건을 확인하세요` : `송장 ${formatCount(rows.length)}건을 모두 연결했습니다`}</h3>
+        <h3 className="type-section">{review ? `송장 ${formatCount(rows.length)}건 중 ${formatCount(review)}건을 확인하세요` : `송장 ${formatCount(rows.length)}건을 모두 연결했습니다`}</h3>
         {round && <p className="truncate text-table text-muted-foreground tabular-nums" title={round.file}>{[round.number+"차",round.time+" 출력",round.file].filter(Boolean).join(", ")}</p>}
       </div>
       <Button variant="outline" size="sm" disabled={busy} onClick={reset}>{round ? "차수 변경" : "결과 파일 변경"}</Button>

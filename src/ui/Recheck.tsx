@@ -62,24 +62,24 @@ export function RecheckRow({ item, onPick }: { item: Recheck; onPick: () => void
         <span className="truncate font-medium">{item.product}</span>
         {returned(item) && <span className="shrink-0 text-label font-semibold text-warning-fg">다시 돌아옴</span>}
       </span>
-      <span className="flex items-center gap-2 text-label text-muted-foreground">
+      <span className="flex items-center gap-2 type-help">
         <StatusBadge tone={item.owner || item.later ? null : "warning"}>{state}</StatusBadge>
         <span className="truncate">{item.shop}</span>
       </span>
     </span>
-    <span className="shrink-0 text-label text-muted-foreground tabular-nums">{daysLabel(item.days)}</span>
+    <span className="shrink-0 type-help tabular-nums">{daysLabel(item.days)}</span>
   </ListButton>
 }
 
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return <section aria-label={title} className="flex flex-col gap-2">
-    <h3 className="panel-heading"><span className="mr-2 text-muted-foreground tabular-nums">{number}</span>{title}</h3>
+    <h3 className="type-section"><span className="mr-2 text-muted-foreground tabular-nums">{number}</span>{title}</h3>
     {children}
   </section>
 }
 
 function Info({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-1"><dt className="text-label text-muted-foreground">{label}</dt><dd className="min-w-0 break-words">{children}</dd></div>
+  return <div className="flex min-w-0 flex-col gap-1"><dt className="type-help">{label}</dt><dd className="min-w-0 break-words">{children}</dd></div>
 }
 
 /** 읽기만 하는 정보. 조작하는 오른쪽 흰 면과 회색 면으로 나눈다. */
@@ -95,7 +95,7 @@ function OrderInfo({ item, status }: { item: Recheck; status: string }) {
     {returned(item) && <Alert variant="warning" aria-label="이전 변경 기록">
       <AlertTitle>다시 돌아온 주문</AlertTitle>
       <AlertDescription><ul className="flex flex-col gap-2">{item.changes.map((c, i) => <li key={i}>
-        <span className="block text-label text-muted-foreground">{c.day} · {c.by}</span>{c.from} → {c.to}</li>)}</ul></AlertDescription>
+        <span className="block type-help">{c.day} · {c.by}</span>{c.from} → {c.to}</li>)}</ul></AlertDescription>
     </Alert>}
   </aside>
 }
@@ -177,12 +177,12 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
               {seen
                 ? <RadioGroup aria-label="쇼핑몰에서 본 상태" className="-mx-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {statusChoices(item).map(([group, list]) => <div key={group} role="group" aria-label={group}>
-                    <p className="px-2 py-1 text-label text-muted-foreground">{group}</p>
+                    <p className="px-2 py-1 type-help">{group}</p>
                     {list.map(s => <RadioItem key={s} checked={status === s} onSelect={() => { setStatus(s); setError("") }}>{s}</RadioItem>)}
                   </div>)}
                 </RadioGroup>
                 : <p className="text-muted-foreground">쇼핑몰을 확인하면 고를 수 있습니다.</p>}
-              {seen && <p className="text-label text-muted-foreground">부분취소처럼 맞는 상태가 없으면 「나중에」를 눌러 사유를 남기세요.</p>}
+              {seen && <p className="type-help">부분취소처럼 맞는 상태가 없으면 「나중에」를 눌러 사유를 남기세요.</p>}
             </Step>
           </>}
 
@@ -198,18 +198,18 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
             <AlertDescription>동기화 뒤 다시 주문재확인이 되면 이전 기록과 함께 알립니다.</AlertDescription></Alert>}
 
           {view === "later" && <div className="flex flex-col gap-2">
-            <p id="recheck-later" className="panel-heading">지금 처리할 수 없는 이유</p>
+            <p id="recheck-later" className="type-section">지금 처리할 수 없는 이유</p>
             <RadioGroup aria-labelledby="recheck-later" className="-mx-2">
               {LATER_REASONS.map(r => <RadioItem key={r} checked={reason === r} onSelect={() => setReason(r)}>{r}</RadioItem>)}
             </RadioGroup>
-            <p className="text-label text-muted-foreground">클레임 목록에 사유와 함께 남고, 내일 다시 알립니다.</p>
+            <p className="type-help">클레임 목록에 사유와 함께 남고, 내일 다시 알립니다.</p>
           </div>}
 
           {view === "hand" && <div className="flex flex-col gap-2">
-            <p className="panel-heading">담당을 넘길 직원</p>
+            <p className="type-section">담당을 넘길 직원</p>
             <SimpleSelect aria-label="담당을 넘길 직원" className="w-60" value={name} onChange={setName}
               options={[{ label: "직원 선택", value: "" }, ...staff.map(s => ({ label: s, value: s }))]} />
-            <p className="text-label text-muted-foreground">받는 직원에게 알리고, 넘긴 기록을 남깁니다.</p>
+            <p className="type-help">받는 직원에게 알리고, 넘긴 기록을 남깁니다.</p>
           </div>}
         </div>
 

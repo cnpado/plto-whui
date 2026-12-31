@@ -120,7 +120,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
         ) : (
           <div>
             {data.total > MANY && (
-              <p className="px-2 pb-2 text-label text-muted-foreground">결과가 많습니다. 건물번호나 번지까지 입력하면 줄어듭니다.</p>
+              <p className="px-2 pb-2 type-help">결과가 많습니다. 건물번호나 번지까지 입력하면 줄어듭니다.</p>
             )}
             <ul aria-label="검색 결과">
               {data.rows.map((row, i) => (
@@ -129,7 +129,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
                     <span className="w-12 shrink-0 text-body text-muted-foreground tabular-nums">{row.zipNo}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1 break-words">
                       <span className="text-body">{row.roadAddr}</span>
-                      {row.jibunAddr && <span className="text-label text-muted-foreground">지번 {row.jibunAddr}</span>}
+                      {row.jibunAddr && <span className="type-help">지번 {row.jibunAddr}</span>}
                     </span>
                   </ListButton>
                 </li>

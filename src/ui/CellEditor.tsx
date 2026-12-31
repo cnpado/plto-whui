@@ -110,7 +110,7 @@ export function CellEditor({
               if (k === "to_zipcd")
                 return (
                   <div key={k} className="flex flex-col gap-1">
-                    <span className="text-label text-muted-foreground">{f.label}</span>
+                    <span className="type-help">{f.label}</span>
                     <div className="flex items-center gap-2">
                       <Input value={v} readOnly tabIndex={-1} aria-label={f.label} data-edited={changed} className="w-24" />
                       <Button
@@ -125,7 +125,7 @@ export function CellEditor({
                 )
               return (
                 <label key={k} className="flex flex-col gap-1">
-                  <span className="flex items-center gap-1 text-label text-muted-foreground">
+                  <span className="flex items-center gap-1 type-help">
                     {f.label}
                     {f.required && <span role="img" aria-label="필수" className="size-1 rounded-full bg-danger" />}
                   </span>

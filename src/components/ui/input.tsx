@@ -10,7 +10,7 @@ import { Button } from "./button"
  * data-edited: 저장하지 않은 수정 / aria-invalid: 오류.
  */
 export const fieldClass = cn(
-  "rounded-md bg-field text-body text-foreground outline-none transition-colors",
+  "rounded-md bg-field type-body outline-none transition-colors",
   "placeholder:text-muted-foreground hover:bg-field-hover",
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring-soft",
   "data-[edited=true]:bg-edited",

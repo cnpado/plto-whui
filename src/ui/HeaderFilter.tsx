@@ -118,7 +118,7 @@ function FilterPanel({ filter, counts: source, onApply, onClose }: { filter: Hea
   }
   return <>
     {source && !source.ready && (
-      <div className="flex items-center justify-between px-3 py-2 text-label text-muted-foreground" role="status">
+      <div className="flex items-center justify-between px-3 py-2 type-help" role="status">
         {loaded?.source === source && !counts ? <>
           건수를 불러오지 못했습니다.
           <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 불러오기</Button>
@@ -154,7 +154,7 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
       ))}
     </RadioGroup>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
-    {filter.note && <p className="face-panel bg-background px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
+    {filter.note && <p className="face-panel bg-background px-3 py-2 type-help">{filter.note}</p>}
     </div>
   )
 }
@@ -289,7 +289,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
             }
           />
           <span className="flex-1">{searching ? "검색 결과 전체" : "전체"}</span>
-          {visibleRows != null && <span className="text-label text-muted-foreground tabular-nums">{formatCount(visibleRows)}건</span>}
+          {visibleRows != null && <span className="type-help tabular-nums">{formatCount(visibleRows)}건</span>}
         </label>
       </div>
       <div className="max-h-72 overflow-y-auto overscroll-contain px-2 pb-2">
@@ -303,7 +303,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
-      {picked.size > 0 && <p className="shrink-0 px-3 pb-2 text-label text-muted-foreground tabular-nums">
+      {picked.size > 0 && <p className="shrink-0 px-3 pb-2 type-help tabular-nums">
         계정 {formatCount(picked.size)}개 선택
         {outside > 0 && <span className="text-warning-fg"> · 검색 결과 밖 {formatCount(outside)}개</span>}
       </p>}
@@ -418,7 +418,7 @@ function AddFilter({ filters, counts, onApply }: { filters: HeaderFilter[]; coun
       <PopoverContent align="start" className={filterPanelClass} {...popoverStop}>
         {f ? (
           <>
-            <p className="panel-heading px-3 pt-3 pb-1">{f.label}</p>
+            <p className="type-section px-3 pt-3 pb-1">{f.label}</p>
             <FilterPanel filter={f} counts={counts?.(f)} onApply={(v) => onApply(f.id, v)} onClose={() => setOpen(false)} />
           </>
         ) : (

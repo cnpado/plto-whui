@@ -88,23 +88,23 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
 
         {together && <>
           <section aria-labelledby={id + "items"} className="flex flex-col gap-2">
-            <h3 id={id + "items"} className="panel-heading">함께 저장할 항목</h3>
+            <h3 id={id + "items"} className="type-section">함께 저장할 항목</h3>
             {mine.length > 0 && <>
-              <p className="text-label text-muted-foreground">이번에 수정한 항목</p>
+              <p className="type-help">이번에 수정한 항목</p>
               <ItemList items={mine} picked={items} toggle={toggleItem} />
             </>}
             {changes.unsure
-              ? <p className="text-label text-muted-foreground">버튼으로 바꾼 내용은 자동으로 고르지 못합니다. 아래에서 수정한 항목을 확인하세요.</p>
-              : !mine.length && <p className="text-label text-muted-foreground">골라 둔 항목이 없습니다. 쇼핑몰 상품에도 저장할 항목을 고르세요.</p>}
-            {changes.other.length > 0 && <p className="text-label text-muted-foreground">고를 수 없는 수정 항목: {changes.other.join(", ")}</p>}
+              ? <p className="type-help">버튼으로 바꾼 내용은 자동으로 고르지 못합니다. 아래에서 수정한 항목을 확인하세요.</p>
+              : !mine.length && <p className="type-help">골라 둔 항목이 없습니다. 쇼핑몰 상품에도 저장할 항목을 고르세요.</p>}
+            {changes.other.length > 0 && <p className="type-help">고를 수 없는 수정 항목: {changes.other.join(", ")}</p>}
             {more ? rest.map((g) => <div key={g.title}>
-              <p className="text-label text-muted-foreground">{g.title}</p>
+              <p className="type-help">{g.title}</p>
               <ItemList items={g.items} picked={items} toggle={toggleItem} />
             </div>) : <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setMore(true)}>다른 항목 {restCount}개 보기</Button>}
           </section>
 
           <section aria-labelledby={id + "shops"} className="flex flex-col gap-2">
-            <h3 id={id + "shops"} className="panel-heading">쇼핑몰 상품</h3>
+            <h3 id={id + "shops"} className="type-section">쇼핑몰 상품</h3>
             {shops === "loading" && <Loading className="h-8 justify-start">쇼핑몰 상품을 불러오는 중…</Loading>}
             {shops === "failed" && <LoadFailed className="py-3" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰 상품을 불러오지 못했습니다.</LoadFailed>}
             {Array.isArray(shops) && !list.length && <p className="text-muted-foreground">연결된 쇼핑몰 상품이 없습니다.</p>}
@@ -122,7 +122,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
                     {corp && <CorpChip corp={corp} />}
                     <span className="shrink-0">{s.shop}{s.type && ` ${s.type}`}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground" title={alias}>{alias}</span>
-                    {s.fixedOption && items.has("opt") && <span className="shrink-0 text-label text-muted-foreground">옵션 제외</span>}
+                    {s.fixedOption && items.has("opt") && <span className="shrink-0 type-help">옵션 제외</span>}
                   </label>
                 })}
               </div>
@@ -134,15 +134,15 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
         {together && items.has("shop_sale_name") && <Alert variant="warning"><AlertDescription>
           고른 쇼핑몰의 상품명이 모두 「{name}」(으)로 바뀝니다. 쇼핑몰마다 다르게 적은 상품명은 남지 않습니다.
         </AlertDescription></Alert>}
-        {together && optionSkipped > 0 && <p className="text-label text-muted-foreground">
+        {together && optionSkipped > 0 && <p className="type-help">
           「옵션 제외」로 표시한 {formatCount(optionSkipped)}개는 옵션이 바뀌지 않습니다. 스마트스토어 간편옵션과 해외 상품의 옵션도 바뀌지 않습니다.
         </p>}
-        {together && optionByCategory && <p className="text-label text-muted-foreground">
+        {together && optionByCategory && <p className="type-help">
           옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인하세요.
         </p>}
-        {changes.category && <p className="text-label text-muted-foreground">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
+        {changes.category && <p className="type-help">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
       </>}>
-          {missing && <p className="mr-auto text-label text-muted-foreground">{missing}</p>}
+          {missing && <p className="mr-auto type-help">{missing}</p>}
           <Button type="button" variant="outline" onClick={close}>취소</Button>
           <Button type="submit" disabled={!ready}>{together && chosen.length > 0 ? `쇼핑몰 상품 ${formatCount(chosen.length)}개 함께 저장` : "마스터상품 저장"}</Button>
       </DialogFooter>

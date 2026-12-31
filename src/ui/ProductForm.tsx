@@ -14,7 +14,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
   const facts = [view.shop, view.code, view.shopNo && `상품코드 ${view.shopNo}`].filter(Boolean)
   // 새로 등록할 때는 화면 이름을 제목으로 두고, 적은 상품명은 아래에 보인다.
   if (view.title) return <div className="min-w-0 py-1">
-    <h1 className="truncate text-title font-semibold">{view.title}</h1>
+    <h1 className="truncate type-title">{view.title}</h1>
     <p className="truncate text-table text-muted-foreground">{[view.name, ...facts].filter(Boolean).join(" · ") || "상품명을 아직 적지 않았습니다."}</p>
   </div>
   return <div className="flex min-w-0 items-center gap-3 py-1">
@@ -22,7 +22,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
       ? <img src={image} alt="" className="size-10 shrink-0 rounded-md border object-cover" />
       : <span aria-hidden className="size-10 shrink-0 rounded-md bg-field" />}
     <div className="min-w-0">
-      <h1 className="truncate text-title font-semibold" title={view.name}>{view.name || "이름 없는 상품"}</h1>
+      <h1 className="truncate type-title" title={view.name}>{view.name || "이름 없는 상품"}</h1>
       <p className="flex min-w-0 items-center gap-2 text-table text-muted-foreground">
         <Badge>{view.kind}</Badge>
         {view.status && <span className="flex shrink-0 items-center gap-1 text-foreground">
