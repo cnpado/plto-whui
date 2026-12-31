@@ -328,4 +328,8 @@ export const survey=[
     found:["창 제목과 바깥 클릭·닫기 처리, 본문 높이와 좌우 여백이 창마다 달랐습니다."],
     changed:["창의 제목·도구·입력 양식·본문과 닫기를 한 틀에 모으고, 새 확인은 기존 제출 양식 밖에 엽니다."],
     views:[["보류","order-status.html","hold-order"],["출고 탭","dispatch.html","edit"],["마스터","product-tools.html","master-changed"],["분류","categories.html","manage"],["가격","price-adjust.html","partial"],["설정","settings.html","roles"]]},
+  {title:"송장·카테고리 템플릿·상세설명과 보관함",when:"원본 입력이나 다른 창 위에서 작업할 때",status:"개선",at:"12-31 10:58",check:"송장 창을 최소화했다가 검토 내용으로 돌아가는지, 템플릿의 편집기 도구와 보관함을 열고 닫을 때 원래 입력 위치가 유지되는지 봅니다.",
+    found:["송장의 작업 전환, 원본 모달과 편집기 때문에 창 안쪽 배치도 별도로 만들었습니다."],
+    changed:["창을 띄우는 방식은 그대로 두고 제목과 본문 틀은 공유합니다. 보관함 미리보기도 실제 창을 띄웁니다."],
+    views:[["송장","shipments.html","review"],["카테고리","category-template.html","selected"],["상세설명","image-drawer.html","t-dialog"],["보관함","image-library.html","picked"]]},
 ]

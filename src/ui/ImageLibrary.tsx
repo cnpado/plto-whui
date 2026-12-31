@@ -25,7 +25,7 @@ import { CopyButton } from "./CopyButton"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { ConfirmDialog } from "./ConfirmDialog"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog } from "./DialogFrame"
 import { DialogFooter } from "./DialogFooter"
 
 const PLACE = { detail: "상세설명에 넣기", slot: "상품 이미지에 넣기", template: "머리말·꼬리말에 넣기", manage: "" }
@@ -94,12 +94,11 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
   }
 
   return (
-    <div className="flex h-[min(800px,calc(100vh-64px))] flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
-      <DialogTitle title="이미지 보관함" onClose={onClose} tools={<>
+    <WorkDialog title="이미지 보관함" size="table" height="grid" onClose={onClose} tools={<>
         <p className="mr-auto min-w-0 truncate text-muted-foreground">{!manage && [PLACE[context.place], context.product || context.brand].filter(Boolean).join(" · ")}</p>
         <SearchInput containerClassName="w-72" value={query} onValueChange={setQuery} placeholder="이름, 용도, 브랜드, 상품으로 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} />
         {upload && <UploadButton upload={upload} />}
-      </>} />
+    </>}>
       {upload ? <UploadStatus upload={upload} /> : (
         <div className="shrink-0 px-5 pb-3"><Alert>
           <AlertTitle>새 이미지는 올릴 수 없습니다</AlertTitle>
@@ -135,7 +134,7 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
       )}
       {!manage && <Tray images={chosen} max={max} onMove={(from, to) => setPicked((now) => movePick(now, from, to))} onRemove={(id) => setPicked((now) => now.filter((p) => p !== id))}
         saveSet={(name) => source.saveSet(name, picked)} insertable={insertable} onInsert={() => onInsert(chosen)} />}
-    </div>
+    </WorkDialog>
   )
 }
 

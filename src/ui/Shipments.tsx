@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { notify } from "@/lib/ask"
 import { createRoot } from "react-dom/client"
 import { Loader2 } from "@/components/icons"
-import { dialogWidth, modalSurface } from "./DialogFrame"
+import { DialogContent, dialogWidth, modalSurface } from "./DialogFrame"
 import { cn, formatCount } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
@@ -23,7 +23,6 @@ import { parcels, shipmentPlan, type MemoJob, type Parcel } from "@/lib/split-sh
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { DialogFooter } from "./DialogFooter"
-import { DialogTitle } from "./DialogTitle"
 
 type ReceiptStatus = "waiting" | "unknown" | "checking" | "failed" | number
 type Action = (skip:ReadonlySet<string>) => Promise<void>
@@ -355,15 +354,15 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     </>
   }
 
-  return <div ref={panel} className={cn("flex max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] flex-col type-body", reviewing ? dialogWidth.task : dialogWidth.review)}>
-    <DialogTitle title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}/>
-    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
+  return <DialogContent ref={panel} className={cn("max-w-[calc(100vw-32px)] type-body", reviewing ? dialogWidth.task : dialogWidth.review)}
+    title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}>
+    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-window pt-1 pb-window"}>{body()}</div>
     <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
       {leave()}
       <p className="mr-auto min-w-0 text-table text-muted-foreground" aria-live="polite">{summary}</p>
       {actions()}
     </DialogFooter>
-  </div>
+  </DialogContent>
 }
 
 function sameBundles(order:OrderBatch, expected:string[]) {

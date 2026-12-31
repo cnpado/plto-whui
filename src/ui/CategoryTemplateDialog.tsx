@@ -16,7 +16,7 @@ import { ListButton } from "@/components/ui/list-button"
 import { moveSearchRow, SearchPopover } from "@/components/ui/search-popover"
 import { FilterChip } from "@/components/ui/filter-chip"
 import { cn } from "@/lib/utils"
-import { DialogTitle } from "./DialogTitle"
+import { DialogContent } from "./DialogFrame"
 import { DialogFooter } from "./DialogFooter"
 
 const NOTES = [
@@ -45,14 +45,12 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
   const focus = (name: "first" | "last") => root.current?.querySelector<HTMLElement>(name === "first" ? "header [aria-label=닫기]" : "[data-focus=last]")?.focus()
 
   return (
-    <div
-      ref={root}
-      className="flex h-[min(960px,calc(100vh-64px))] flex-col overflow-hidden rounded-lg bg-background text-table text-foreground"
+    <DialogContent ref={root} title="카테고리 템플릿 설정" onClose={source.close} height="full"
+      beforeTitle={<span tabIndex={0} aria-hidden onFocus={() => focus("last")} />}
+      className="max-h-[960px] overflow-hidden rounded-lg bg-background text-table text-foreground"
       // Esc만 플토에 넘겨 창을 닫는다. 나머지 키가 뒤 화면의 단축키로 새지 않게 한다.
       onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation() }}
     >
-      <span tabIndex={0} aria-hidden onFocus={() => focus("last")} />
-      <DialogTitle title="카테고리 템플릿 설정" onClose={source.close} />
       <Notes products={view.products} />
       <div className="flex min-h-0 flex-1 border-t border-table-line">
         <Templates open={listOpen} view={view} source={source} onCollapse={view.selected === null ? undefined : () => setList(false)} />
@@ -70,7 +68,7 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
         </Button>
       </DialogFooter>
       <span tabIndex={0} aria-hidden onFocus={() => focus("first")} />
-    </div>
+    </DialogContent>
   )
 }
 

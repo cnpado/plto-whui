@@ -21,14 +21,13 @@ import { createImageUpload, type ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
 import { editorTool } from "@/bridge/editor-body"
-import { WorkDialog } from "./DialogFrame"
+import { DialogContent, WorkDialog } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { LayerFrame } from "./LayerFrame"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { DialogFooter } from "./DialogFooter"
 import { LeaveDialog } from "./LeaveDialog"
-import { DialogTitle } from "./DialogTitle"
 
 type Slot = "header" | "footer"
 const SLOTS = ["header", "footer"] as const
@@ -182,9 +181,8 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
   }
 
   return <LayerFrame keepInteractive={editorTool} label="머리말·꼬리말 템플릿" size="editor" onClose={busy ? undefined : () => discard(onClose)}>
-    <div className="flex h-[calc(100vh-64px)] flex-col">
-      <div className="shrink-0 border-b border-table-line"><DialogTitle title="머리말·꼬리말 템플릿" onClose={() => discard(onClose)} disabled={busy} tools={
-        (picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>} /></div>
+    <DialogContent height="full" className="[&>header]:border-b [&>header]:border-table-line" title="머리말·꼬리말 템플릿" onClose={() => discard(onClose)} disabled={busy} tools={
+        (picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>}>
       {view.status !== "ready" ? <Middle>{view.status === "loading"
         ? <Loading>템플릿을 불러오는 중…</Loading>
         : <LoadFailed reload={source.reload}>{view.message || "템플릿을 불러오지 못했습니다."}</LoadFailed>}</Middle>
@@ -223,7 +221,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
             : (picked !== null || view.chosen !== null) && <Button disabled={busy || picked === view.chosen || (picked !== null && !template)} onClick={() => void finish(picked)}>{picked === null ? "이 상품에서 빼기" : "이 상품에 적용"}</Button>}
         </>}
       </DialogFooter>}
-    </div>
+    </DialogContent>
     {leaving && <LeaveDialog closing={leaving.closing} onStay={() => setLeaving(null)} onLeave={() => { setLeaving(null); leaving.run() }} />}
     {preview && <DetailPreview template={preview} body={body.html()} onClose={() => setPreview(null)} />}
   </LayerFrame>

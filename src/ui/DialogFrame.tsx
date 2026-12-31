@@ -108,32 +108,42 @@ export function DialogFrame({ label, onClose, outside, size, anchor, alert, clas
 const heights = {
   auto: "",
   list: "h-[640px]",
-  grid: "h-[760px]",
+  grid: "h-[800px]",
   full: "h-[calc(100dvh-64px)]",
 }
 
-/** 제목, 본문, 하단 조작을 한 열에 둔다. 추가 확인은 양식 밖에서 열어 제출이 겹치지 않게 한다. */
-export function WorkDialog({ title, onClose, disabled, tools, description, size, height = "auto", outside,
-  form, onKeyDown, area, children, overlay }: Omit<ComponentProps<typeof DialogTitle>, "children"> & {
-  size: DialogSize
+type ContentProps = Omit<ComponentProps<typeof DialogTitle>, "children"> & {
   height?: keyof typeof heights
   description?: ReactNode
-  outside?: boolean
   form?: Pick<ComponentProps<"form">, "ref" | "onSubmit" | "noValidate" | "aria-busy">
   onKeyDown?: ComponentProps<"div">["onKeyDown"]
   area?: string
   children: ReactNode
-  overlay?: ReactNode
-}) {
-  const column = cn("flex max-h-[calc(100dvh-32px)] flex-col overflow-y-auto", heights[height])
+}
+
+/** 별도 호스트에 붙어야 하는 창도 같은 열과 제목을 쓴다. */
+export function DialogContent({ title, onClose, disabled, tools, description, height = "auto",
+  form, onKeyDown, area, children, ref, className, beforeTitle }: ContentProps &
+  Pick<ComponentProps<"div">, "ref" | "className"> & { beforeTitle?: ReactNode }) {
+  const column = cn("flex max-h-[calc(100dvh-32px)] flex-col overflow-y-auto", heights[height], className)
   const content = <>
+    {beforeTitle}
     <DialogTitle title={title} onClose={onClose} disabled={disabled} tools={tools}>{description}</DialogTitle>
     {children}
   </>
-  return <DialogFrame label={title} size={size} outside={outside} onClose={disabled ? undefined : onClose}>
-    {form
-      ? <form {...form} className={column}>{content}</form>
-      : <div className={column} data-whui-area={area} onKeyDown={onKeyDown}>{content}</div>}
+  return form
+    ? <form {...form} className={column}>{content}</form>
+    : <div ref={ref} className={column} data-whui-area={area} onKeyDown={onKeyDown}>{content}</div>
+}
+
+/** 추가 확인은 양식 밖에서 열어 제출이 겹치지 않게 한다. */
+export function WorkDialog({ size, outside, overlay, ...props }: ContentProps & {
+  size: DialogSize
+  outside?: boolean
+  overlay?: ReactNode
+}) {
+  return <DialogFrame label={props.title} size={size} outside={outside} onClose={props.disabled ? undefined : props.onClose}>
+    <DialogContent {...props} />
     {overlay}
   </DialogFrame>
 }

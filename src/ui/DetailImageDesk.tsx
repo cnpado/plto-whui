@@ -7,7 +7,6 @@ import type { LibraryContext, LibraryImage, LibrarySource } from "@/lib/image-li
 import type { ImageUpload } from "@/lib/image-upload"
 import { DetailImageBar } from "./DetailImageBar"
 import { TemplateDialog, TemplateField } from "./DetailTemplate"
-import { DialogFrame } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { ImageLibrary } from "./ImageLibrary"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -41,14 +40,12 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   const [error, setError] = useState("")
   const locked = body.view().mode === "readonly"
   useEffect(() => { source?.open?.() }, [library, source])
-  const shelf = source && library && <DialogFrame label="이미지 보관함" size="table" onClose={() => setLibrary(null)}>
-    <ImageLibrary source={source} upload={shelve} context={library.context} onClose={() => setLibrary(null)}
+  const shelf = source && library && <ImageLibrary source={source} upload={shelve} context={library.context} onClose={() => setLibrary(null)}
       insertable={!locked} onInsert={images => {
         // 창이 떠 있는 동안에는 뒤의 편집기에 커서를 둘 수 없다. 먼저 닫는다.
         flushSync(() => { setError(""); setLibrary(null) })
         try { library.insert(images) } catch (err) { setError(err instanceof Error ? err.message : "이미지를 넣지 못했습니다.") }
       }} />
-  </DialogFrame>
   return <>
     {upload ? <DetailImageBar upload={upload} disabled={locked} pick={!source} />
       : <p className="pb-2 text-table text-muted-foreground">이미지 저장소가 연결되지 않아 새 이미지는 올릴 수 없습니다.</p>}
