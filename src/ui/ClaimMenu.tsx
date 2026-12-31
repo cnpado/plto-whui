@@ -56,7 +56,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
         {failed && <TriangleAlert className="size-4 text-warning-fg" />}
       </WorkButton>
     </PopoverTrigger>
-    <PopoverContent align="end" sideOffset={0} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-64px))] w-[360px] flex-col p-0 text-table">
+    <PopoverContent align="end" sideOffset={8} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-64px))] w-[360px] flex-col p-0 text-table">
       <p className="type-section shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims && (count || !rechecks?.length) ? count : ""}</span></p>
       {failed && claims && <div className="shrink-0 px-4 pb-2"><Alert variant="warning"><AlertTitle>최근 상태를 확인하지 못했습니다</AlertTitle><AlertDescription>이전 목록을 보여 줍니다.</AlertDescription></Alert></div>}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3">

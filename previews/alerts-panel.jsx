@@ -196,7 +196,7 @@ export function Alerts({state}){
   const count=empty||state==="button-none"?0:total(seen,calm)
   const mark=on=>on&&<TriangleAlert className="size-4 text-warning-fg"/>
   return <>
-    <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground"><div className="relative h-full">
+    <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground"><div className="relative flex h-full items-center pr-3">
       <WorkButton label="알림" icon={<Bell className="size-4"/>} count={count} urgent={!calm} fresh={!dots&&!open&&(state==="button-new"||popup&&state!=="claim-notice")} aria-expanded={open} onClick={()=>toggle(!open)}>
         {dots && !open && news.length>0 && <NewsDot/>}
         {state==="button-problem" && <WifiOff className="size-4 text-warning-fg"/>}
@@ -228,7 +228,7 @@ function Strip({title,children}){
     <h3 className="type-label">{title}</h3>
     <div className="flex h-12 items-center gap-1 overflow-hidden bg-sidebar pl-4 text-table text-sidebar-foreground">
       <div className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden px-2">{tabs.map((t,i)=><span key={t}
-        className={cn("flex h-9 w-40 shrink-0 items-center px-3",i===0&&"tab-joined font-semibold text-foreground")}>{t}</span>)}</div>
+        className={cn("face-bar flex h-9 w-40 shrink-0 items-center rounded-lg px-3",i===0&&"bg-sidebar-active font-semibold text-foreground")}>{t}</span>)}</div>
       <div className="face-bar flex h-8 shrink-0 items-center overflow-hidden rounded-md bg-field text-foreground">
         {["퀵등록","퀵수집","판매자센터"].map(t=><Button key={t} variant="ghost" size="sm" className="h-full rounded-none">{t}</Button>)}</div>
       {children}
@@ -239,11 +239,11 @@ function Strip({title,children}){
 export function Compare(){
   const noop=()=>{}
   return <div className="space-y-6 bg-background p-4 text-body text-foreground">
-    <Strip title="지금"><div className="ml-2 flex h-full shrink-0 pr-3">
+    <Strip title="지금"><div className="ml-2 flex h-full shrink-0 items-center gap-1 pr-3">
       <ClaimMenu claims={claims} seen={null} fresh={0} failed={false} open={false} onOpenChange={noop} onPick={noop} onScreen={noop} alerts onAlerts={noop} rechecks={rechecks} onRecheck={noop}/>
       <MemoTabButton open={false} count={memosIn(2).length} fresh={false} tagged={0} alert={false} onToggle={noop} onDismiss={noop}/>
     </div></Strip>
-    <Strip title="시안"><div className="ml-2 h-full shrink-0">
+    <Strip title="시안"><div className="ml-2 flex h-full shrink-0 items-center pr-3">
       <WorkButton label="알림" icon={<Bell className="size-4"/>} count={total([],false)} urgent fresh={false}/>
     </div></Strip>
   </div>

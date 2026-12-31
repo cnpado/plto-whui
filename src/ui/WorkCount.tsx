@@ -20,7 +20,7 @@ export function WorkButton({ label, icon, count, urgent, fresh, children, ...pro
   label: string; icon: ReactNode; count: number; urgent: boolean; fresh: boolean
 }) {
   return <Button variant="ghost" size="sm" {...props}
-    className="face-bar h-full rounded-none px-4 text-inherit aria-expanded:rounded-t-lg hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
+    className="face-bar h-9 rounded-lg px-3 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-sidebar-active aria-expanded:text-foreground has-[>svg]:px-3">
     {icon}{label}<WorkCount {...{count, urgent, fresh}} />{children}
   </Button>
 }
