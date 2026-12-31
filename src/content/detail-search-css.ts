@@ -1,9 +1,12 @@
 import { LAYER } from "@/lib/layers"
-import { fonts, nativeColors } from "@/styles/theme"
+import { fonts, nativeColors, radius } from "@/styles/theme"
+import { FIELD, FIELD_FOCUS } from "./native-field-css"
 
 /** PageHeader가 펼친 플토 원본 검색 조건과 미리보기에서 같은 규칙을 쓴다. */
 export function detailSearchCss(view: string) {
   const drawer = `${view}[data-whui-detail="open"] left-content`
+  // 플토 Select2는 선택 칸을 드로어에, 펼친 목록을 body 바로 아래에 둔다.
+  const menu = `body:has(:is(${drawer}) .a-search .select2-container--open) > .select2-container--open > .select2-dropdown`
   return `
 ${drawer} {
   display: block !important; position: fixed !important; z-index: ${LAYER.detailSearch} !important;
@@ -38,6 +41,24 @@ ${drawer} .a-search :is(select.form-control:not(.select2-hidden-accessible), .se
 ${drawer} .a-search .select2-container { display: block !important; }
 ${drawer} .a-search .select2-selection--single { display: flex !important; align-items: center; padding: 0 !important; }
 ${drawer} .a-search .select2-selection__rendered { flex: 1; min-width: 0; }
+${menu} {
+  background: ${nativeColors.background}; color: ${nativeColors.fg}; border: 0 !important;
+  border-radius: ${radius.surface} !important; box-shadow: ${nativeColors.elev2} !important;
+  font: ${fonts.body}; padding: 4px; box-sizing: border-box;
+}
+${menu} .select2-search--dropdown { padding: 4px; }
+${menu} .select2-search--dropdown::after { left: 12px; top: 50%; color: ${nativeColors.muted}; }
+${menu} .select2-search__field { ${FIELD} box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px 0 32px; }
+${menu} .select2-search__field:hover { background-color: ${nativeColors.fieldHover} !important; }
+${menu} .select2-search__field:focus { ${FIELD_FOCUS} }
+${menu} .select2-results__options { padding: 0; }
+${menu} .select2-results__option {
+  font: ${fonts.body}; box-sizing: border-box; min-height: 32px; align-content: center; padding: 4px 8px; border-radius: ${radius.control}; overflow-wrap: anywhere;
+  color: ${nativeColors.fg}; background: transparent;
+}
+${menu} .select2-results__option[aria-disabled=true] { opacity: .5; }
+${menu} .select2-results__option[aria-selected=true] { font-weight: 600; }
+${menu} .select2-results__option--highlighted[aria-selected] { color: ${nativeColors.fg}; background: ${nativeColors.accent}; }
 /* 검색·초기화는 스크롤해도 보이도록 맨 아래에 붙인다. 검색은 공통 주 버튼 모양을 그대로 쓴다. */
 ${drawer} .a-search > .a-row-search-btn-group:not(.ng-hide) {
   display: flex !important; order: 1; gap: 8px; position: sticky; bottom: 0; z-index: 1;

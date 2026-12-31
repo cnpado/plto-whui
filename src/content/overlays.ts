@@ -23,6 +23,7 @@ import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleI
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon"
 import type { IconShapes } from "@/components/icons"
 import { categoryDialogCss } from "./category-dialog-css"
+import { FIELD, FIELD_FOCUS } from "./native-field-css"
 import { nativeTableCss } from "./native-tables"
 import { productAddCss } from "./product-add-css"
 import { productToolsCss } from "./product-tools-css"
@@ -32,7 +33,6 @@ import { dialog, FONT, fonts, nativeColors as C, radius as R, fontSize } from "@
 
 /** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
 const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
-const FIELD_FOCUS = `outline: 2px solid ${C.ring} !important; outline-offset: -2px !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important;`
 
 /** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
 function icon(shapes: IconShapes, color = "black"): string {
@@ -65,8 +65,6 @@ const BUTTON_FACE = `
 const BTN = `${BUTTON_FACE} height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;`
 const PRIMARY = `background: ${C.fg} !important; color: ${C.background} !important; border: 1px solid ${C.fg} !important;`
 const OUTLINE = `background: ${C.field} !important; color: ${C.fg} !important; border: 1px solid transparent !important;`
-const FIELD = `background-color: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
-  box-shadow: none !important; color: ${C.fg} !important; font: ${fonts.body} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
   return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh)}${productFormCss(sh)}${productAddCss(sh)}${productToolsCss(sh)}`

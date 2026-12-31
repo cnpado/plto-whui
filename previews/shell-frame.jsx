@@ -47,11 +47,36 @@ function screen(state){
     search.reset=()=>{form.search_word="";search.setCategory(null)}
     search.reload=()=>grid.reloadData()
     search.showSearchTab=()=>notify("상세 검색은 플토에서 이용할 수 있습니다.")
-    if(scenario==="detail-help" && table.product){
-      // 원본 검색 조건 중 조회 범위 안내만 가상으로 제공한다. 여닫기와 위치는 PageHeader가 맡는다.
+    if((scenario==="detail-help" && table.product) || (scenario==="detail-options" && !views.size)){
+      // 조건은 플토 원본 구조로 제공하고 여닫기와 위치는 실제 PageHeader가 맡는다.
       const view=document.createElement("div")
       view.dataset.whuiView="on"
       view.innerHTML='<left-content hidden><div class="tab-pane"><div class="a-search"><h6>조회 기간</h6><div class="search-help-text">※ 전체 검색 시 예시 기간에 해당하는 상품만 조회됩니다.</div></div></div></left-content>'
+      if(scenario==="detail-options") {
+        view.querySelector(".a-search").innerHTML='<h6>상세검색</h6><span class="select2-container select2-container--open">쇼핑몰</span>'
+        const popup=document.createElement("span")
+        popup.className="select2-container select2-container--default select2-container--open"
+        popup.innerHTML=`<span class="select2-dropdown select2-dropdown--below">
+          <span class="select2-search select2-search--dropdown"><input class="select2-search__field" placeholder="쇼핑몰 찾기"></span>
+          <ul class="select2-results__options">
+            <li class="select2-results__option" aria-selected="true">전체</li>
+            <li class="select2-results__option select2-results__option--highlighted" aria-selected="false">예시 쇼핑몰</li>
+            <li class="select2-results__option" aria-disabled="true">사용 중지</li>
+          </ul></span>`
+        // 플토가 제어하는 위치와 표시 여부만 모사한다.
+        const place=()=>{
+          popup.hidden=!view.hasAttribute("data-whui-detail")
+          if(popup.hidden)return
+          const rect=view.querySelector(".select2-container").getBoundingClientRect()
+          popup.style.cssText=`position:fixed;top:${rect.bottom}px;left:${rect.left}px;width:240px;z-index:1021`
+        }
+        popup.querySelector(".select2-dropdown").style.display="block"
+        popup.querySelector(".select2-search").style.display="block"
+        popup.querySelector("ul").style.cssText="margin:0;list-style:none"
+        new MutationObserver(place).observe(view,{attributes:true})
+        document.body.append(popup)
+        place()
+      }
       const style=document.createElement("style")
       style.textContent=detailSearchCss('html[data-whui-shell="on"] [data-whui-view="on"]')
       document.head.append(style)
@@ -104,6 +129,17 @@ const query=find('[aria-label="화면 이름"]')
 const search=[[find("nav"),()=>window.dispatchEvent(new Event("whui:screen-search"))],[query,el=>type(el,"관리")]]
 const cases={
   menu:[open],search,
+  "detail-options":[["상세검색"],[()=>document.querySelector(".select2-dropdown")?.offsetWidth && document.querySelector(".select2-dropdown"),menu=>{
+    const input=menu.querySelector("input"),row=menu.querySelector(".select2-results__option--highlighted")
+    const trigger=document.querySelector('[data-whui-detail] .select2-container--open')
+    const surface=getComputedStyle(menu).boxShadow
+    trigger.classList.remove("select2-container--open")
+    const closed=getComputedStyle(menu).boxShadow
+    trigger.classList.add("select2-container--open")
+    if(surface==="none" || closed!=="none")throw Error("상세검색을 펼친 동안에만 목록 스타일을 적용하세요.")
+    if(input.offsetHeight!==32 || row.offsetHeight!==32 || getComputedStyle(row).fontSize!=="14px" ||
+       getComputedStyle(row).backgroundColor==="rgba(0, 0, 0, 0)")throw Error("상세검색의 선택 목록과 입력칸 규격을 확인하세요.")
+  }]],
   "detail-help":[[find('nav [title^="쇼핑몰 상품 관리 ·"]')],[()=>[...shadow.querySelectorAll("button")].find(b=>b.offsetWidth && b.textContent.trim()==="상세검색" && shadow.querySelector('[aria-label^="상품 표"]'))],
     [()=>document.querySelector('[data-whui-detail="open"] .search-help-text'),el=>{
       const style=getComputedStyle(el)
