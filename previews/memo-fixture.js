@@ -56,6 +56,9 @@ let notes=[
   note("call2","한지우","마우스 색상 변경 문의입니다.",30,{source:"phone",auto:true}),
   note("linked","정다온","수령지 변경 요청을 접수했습니다.",110,{source:"phone",link:linked}),
 ]
+if(mode.startsWith("alerts"))notes.push(
+  note("notice","연말 배송 안내","12월 31일은 택배 마감이 오후 1시로 당겨집니다.",50,{phone:"",compare:false,notice:{by:"jin",at:ago(50),author:names.jin,seen:["jin"]}}),
+  note("pending","한지우","주문에 등록됐는지 확인하지 못했습니다.",32,{pending:{...stamp,uniq:"502",number:"DEMO-1001"}}))
 if(mode==="multi"){
   const m=notes.find(n=>n.id==="detail").messages[0]
   m.text="출고 전 요청하신 색상으로 교환 가능한지 확인 부탁드립니다. @김하늘 재고 확인 후 @박서윤 고객에게 안내해 주세요."

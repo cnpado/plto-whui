@@ -1,18 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { tabSignal } from "@/lib/activity"
 import { canMark, discardable, markOf, noteLevel, pinnedMemo, targetImportant, targetLevel, type MemoFlags } from "./memo-flags"
 import type { Note } from "@/bridge/team-memos"
-
-test("메모 탭은 고정 여부로 색을, 미확인 멘션으로 고리 여부를 정한다",()=>{
-  for (const open of [false,true]) {
-    assert.equal(tabSignal(true,true,open),"pinnedMention")
-    assert.equal(tabSignal(true,false,open),"pinned")
-    assert.equal(tabSignal(false,true,open),"mention")
-  }
-  assert.equal(tabSignal(false,false,true),"open")
-  assert.equal(tabSignal(false,false,false),undefined)
-})
 
 const id = "d5c24c9d-e3de-4b60-a44d-b9a6a6be8432"
 const note: Note = { id, version:1, created:1, updated:1, name:"", phone:"", auto:false, compare:false, messages:[],

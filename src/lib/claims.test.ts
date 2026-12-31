@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { claimCounts, claimQuery, compareClaims, groupClaims, heldClaims, isFresh, OPEN_CLAIMS, parseSeen, stopMark, toClaim } from "./claims"
+import { claimCounts, claimQuery, compareClaims, groupClaims, heldClaims, isFresh, OPEN_CLAIMS, parseSeen, releaseClaims, stopMark, toClaim } from "./claims"
 
 const now = Date.parse("2026-12-29T10:00:00+09:00")
 const row = (uniq: string, ord_status: string, claim_time = "2026-12-28 23:50:00", more = {}) =>
@@ -27,9 +27,11 @@ test("지난 날은 한국 날짜로 세고 클레임 시각이 없으면 상태
 
 test("출고 전 취소, 지연·보류, 오래된 건이 급하다. 주문재확인은 급한 건에 넣지 않는다", () => {
   const list = claims(row("1", "반품요청"), row("2", "반품요청", "2026-12-22 10:00:00"), row("3", "취소요청"),
-    row("4", "취소요청", undefined, { out_time: "2026-12-27 10:00:00" }), row("5", "반품지연"), row("6", "주문재확인", "2026-12-01 10:00:00"))
+    row("4", "취소요청", undefined, { out_time: "2026-12-27 10:00:00" }), row("5", "반품지연"), row("6", "주문재확인", "2026-12-01 10:00:00"), row("7", "반품접수"))
   const g = groupClaims(list)
-  assert.deepEqual(g.urgent.map(c => c.id), ["3", "2", "5"])
+  assert.deepEqual(g.stop.map(c => c.id), ["3"])
+  assert.deepEqual(g.pinned.map(c => c.id), ["2", "5"])
+  assert.deepEqual(g.waiting.map(c => c.id), ["7"])
   assert.deepEqual(g.open.map(c => c.id), ["4", "1"])
   assert.deepEqual(g.recheck.map(c => c.id), ["6"])
 })
@@ -100,4 +102,10 @@ test("쇼핑몰 주문과 맞춰 볼 정보를 함께 담고, 없는 값과 자�
   assert.equal(order.invoice, "0000123")
   const empty = toClaim(row("2", "주문재확인", undefined, { out_time: "0000-00-00 00:00:00", order_htel: "010-0000-0000" }), now)!.order
   assert.deepEqual([empty.shipped, empty.price, empty.address, empty.orderer.phone], ["", "", "", ""])
+})
+
+test("확인한 취소요청만 알림에서 내린다", () => {
+  const [one, two] = claims(row("1", "취소요청"), row("2", "취소요청"))
+  const { seen } = compareClaims([one, two], { known: [], fresh: [], hold: [] })
+  assert.deepEqual(heldClaims([one, two], releaseClaims(seen, [one])).map(c => c.id), ["2"])
 })

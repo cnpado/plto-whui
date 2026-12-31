@@ -8,6 +8,9 @@ export function dayText(at: number, now = Date.now()) {
 /** 1월 5일(화) 15:10 */
 export const timeText = (at: number) => dayText(at) + " " + new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at)
 
+/** 좁은 줄에서 쓰는 시각. 오늘이면 15:10, 아니면 1월 5일(화) */
+export const shortTime = (at: number, now = Date.now()) => dayText(at) === dayText(now) ? timeText(at).slice(-5) : dayText(at)
+
 /** 플토의 시간대가 생략된 주문·상품 기록은 한국 시각이다. */
 export function erpTime(raw?: string) {
   const time = raw?.trim().replace(" ", "T")

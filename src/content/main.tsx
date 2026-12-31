@@ -20,7 +20,7 @@
  */
 // 옛 저장 키(pa-ux…)를 whui…로 옮긴다. 다른 모듈이 저장소를 읽기 전에 돌도록 맨 먼저 불러온다.
 import "@/lib/migrate-storage"
-import { Activity, memo, StrictMode, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { Activity, memo, StrictMode, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
 import appCss from "virtual:app-css"
@@ -31,6 +31,7 @@ import { orderListStates, orderNavigation } from "@/bridge/order-navigation"
 import { DispatchWorkspace, Workspace } from "@/ui/Workspace"
 import { panelCss } from "@/styles/service-panel"
 import { TeamMemos } from "@/ui/TeamMemos"
+import { useAlerts } from "@/ui/alert-state"
 import { PriceRestorer } from "@/ui/PriceRestorer"
 import { AccessProvider } from "@/ui/SystemSettings"
 import { Button } from "@/components/ui/button"
@@ -496,17 +497,22 @@ function MemoAnchor() {
   return <TeamMemos grid={grid}/>
 }
 
+function Notices({ children }: { children: ReactNode }) {
+  const { open, phone } = useAlerts()
+  return <NoticeProvider beside={open || phone}>{children}</NoticeProvider>
+}
+
 function renderShell() {
   if (!shellMount) return
   shellMount.root.render(
     <StrictMode>
       <PortalContainerContext.Provider value={shellMount.portal}>
         <UpdateDialog />
-        <NoticeProvider>
+        <Notices>
         <AskHost />
         {shellOn ? <AccessProvider><Shell onTurnOff={() => setShell(false)} /><MemoAnchor /><PriceRestorer /></AccessProvider> :
           <ShellOffButton onTurnOn={() => { logReturn("shell"); setShell(true) }} />}
-        </NoticeProvider>
+        </Notices>
       </PortalContainerContext.Provider>
     </StrictMode>,
   )

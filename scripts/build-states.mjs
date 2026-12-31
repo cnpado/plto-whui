@@ -502,39 +502,6 @@ export async function buildStates({root,css,globalCss,content}) {
     ["안내","읽기 전용","readonly"],
     ["안내","HTML 소스 보기","source"],
   ]})
-  // 클레임과 메모를 합친 알림 시안(2026-12-31). 실제 화면에 적용하면 실제 부품으로 바꾸고, 쓰지 않기로 하면 지운다.
-  await buildGallery({root,css,globalCss,screen:{
-    name:"alerts-levels",title:"알림 위계 시안",about:"클레임과 메모를 네 단계로 나눈 기준입니다. 위에서 아래로 갈수록 덜 급하고, 표시도 옅어집니다.",
-    width:1216,height:1200,components:["WorkCount","MemoImportant","Recheck"],bindings:["memo-log"],
-  },states:[["위계","네 단계와 표시 방법","levels"]]})
-  await buildGallery({root,css,globalCss,screen:{
-    name:"alerts",title:"알림 패널 시안",about:"클레임과 메모 탭마다 위쪽에 고정 영역이 있습니다. 출고 전 취소만 붉게 보입니다. 탭과 칩, 고정한 줄의 버튼을 눌러 보세요. 아직 실제 화면에는 적용하지 않았습니다.",
-    width:432,height:712,components:["WorkCount","MemoSheet","PanelHeader","MemoImportant","ClaimStop","ClaimMenu"],bindings:["memo-log"],
-  },states:[
-    ["패널","클레임 · 출고 전 취소 있음","claim"],
-    ["패널","클레임 · 고정만","claim-calm"],
-    ["패널","메모 · 고정과 최근","memo"],
-    ["패널","메모 · 전화상담만","memo-phone"],
-    ["패널","처리할 클레임 없음","empty"],
-    ["패널","클레임 조회 실패","claim-failed"],
-    ["패널","메모 서버 연결 실패","memo-offline"],
-    ["떠오르는 알림","1단계 · 출고 전 취소, 확인할 때까지 남음","stop-notice"],
-    ["떠오르는 알림","2단계 · 새 태그와 공지, 말풍선 한 번","memo-callout"],
-    ["떠오르는 알림","3단계 · 새 클레임, 8초 뒤 사라짐","claim-notice"],
-    ["버튼","즉각 처리할 것 있음 · 빨강","button"],
-    ["버튼","고정만 · 검정","button-calm"],
-    ["버튼","즉각 처리할 것이 새로 들어옴","button-new"],
-    ["버튼","확인할 것 없음","button-none"],
-    ["버튼","메모 서버 연결 문제","button-problem"],
-  ]})
-  await buildGallery({root,css,globalCss,screen:{
-    name:"alerts-news",title:"새 소식 점 시안",about:"점은 새 소식이 있을 때만 보입니다. 알림 버튼을 눌러 열고 닫아 보세요. ‘새 소식 받기’를 누르면 처음 상태로 돌아갑니다.",
-    width:432,height:760,components:["WorkCount","MemoSheet","PanelHeader"],bindings:["memo-log"],
-  },states:[["새 소식","닫혀 있는 동안 새 소식이 옴","news-closed"],["새 소식","패널을 엶 · 메모 탭에도 새 소식","news-open"]]})
-  await buildGallery({root,css,globalCss,screen:{
-    name:"alerts-bar",title:"알림 버튼 시안 · 업무 탭 줄",about:"같은 폭에서 업무 탭이 얼마나 더 보이는지 비교합니다.",
-    width:1216,height:200,components:["WorkCount","ClaimMenu","MemoTabButton"],bindings:["memo-log"],
-  },states:[["비교","지금과 시안","compare"]]})
   await buildGallery({root,css,globalCss,screen:{
     name:"settings",title:"시스템 관리",about:"권한과 전화기, 이미지 저장소는 모두 예시입니다. 입력한 값은 어디로도 전송하지 않습니다.",
     width:684,height:760,components:["SystemSettings","PhoneSettings","ImageStoreSettings","Deployments","UpdateDialog"],
@@ -702,25 +669,27 @@ export async function buildStates({root,css,globalCss,content}) {
     ["결과","바뀐 상태 확인","done"],
     ["결과","바뀐 것을 확인하지 못함","failed"],
     ["결과","사유를 저장하지 못함 · 사유를 고르고 눌러 보기","save-failed"],
-    ["클레임 버튼","주문재확인 따로 세기","menu-button"],
-    ["클레임 버튼","목록 · 미룬 사유와 다시 돌아온 주문","menu-list"],
+    ["알림의 클레임 탭","버튼 · 주문재확인은 세지 않음","menu-button"],
+    ["알림의 클레임 탭","목록 · 미룬 사유와 다시 돌아온 주문","menu-list"],
   ]})
   await buildGallery({root,css,globalCss,claims:true,states:[
-    ["메모 버튼","확인할 메모 없음 · 일반 메모는 세지 않음","memo-none"],
-    ["메모 버튼","확인할 메모","memo-some"],
-    ["메모 버튼","새 공지나 진행 중 메모","memo-new"],
-    ["메모 버튼","나를 태그함","memo-tag"],
-    ["메모 버튼","태그 여러 건","memo-tags"],
-    ["메모 버튼","100건 이상","memo-many"],
-    ["메모 버튼","서버 연결 문제","memo-offline"],
-    ["클레임 버튼","클레임 없음","none"],
-    ["클레임 버튼","처리할 클레임 있음","some"],
-    ["클레임 버튼","새 클레임","new"],
-    ["클레임 버튼","급한 클레임","urgent"],
-    ["클레임 버튼","100건 이상","many"],
-    ["클레임 버튼","조회 실패","failed-button"],
+    ["알림 버튼 · 메모만","확인할 메모 없음 · 일반 메모는 세지 않음","memo-none"],
+    ["알림 버튼 · 메모만","확인할 메모","memo-some"],
+    ["알림 버튼 · 메모만","새 공지나 진행 중 메모","memo-new"],
+    ["알림 버튼 · 메모만","나를 태그함","memo-tag"],
+    ["알림 버튼 · 메모만","태그 여러 건","memo-tags"],
+    ["알림 버튼 · 메모만","100건 이상","memo-many"],
+    ["알림 버튼 · 메모만","서버 연결 문제","memo-offline"],
+    ["알림 버튼 · 클레임만","클레임 없음","none"],
+    ["알림 버튼 · 클레임만","고정한 클레임 있음","some"],
+    ["알림 버튼 · 클레임만","새 클레임","new"],
+    ["알림 버튼 · 클레임만","출고 전 취소요청 있음 · 빨강","urgent"],
+    ["알림 버튼 · 클레임만","100건 이상","many"],
+    ["알림 버튼 · 클레임만","조회 실패","failed-button"],
     ["목록","처리할 클레임","list"],
-    ["목록","급한 건·새 건·주문재확인","list-all"],
+    ["목록","출고 전 취소·고정·새 건·주문재확인·회수 대기","list-all"],
+    ["목록","출고 전 취소 여러 건","list-stops"],
+    ["목록","고정이 많음 · 셋만 보이고 펼치기","list-pins"],
     ["목록","많음","list-many"],
     ["목록","없음","empty"],
     ["목록","주문재확인만 있음","empty-recheck"],
@@ -842,7 +811,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
   if(screen) for(const name of screen.components) {
     if(!rendered.has("src/ui/"+name+".tsx")) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
   }
-  const component=screen?"ui/"+screen.components[0]+".tsx":shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  const component=screen?"ui/"+screen.components[0]+".tsx":shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimPanel.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
   if(!rendered.has("src/"+component) || inputs.some(p=>p.includes("src/bridge/") && !((dispatch||screen?.tables) && tableModule(p)) && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-review|order-save|product-fields|product-review)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/grid-edit.ts")) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|option-limits|sku-search|sku-check|product-add|product-reference|product-content|memo-log|memo-flags|grid-memo|grid-activity|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && /\/(template|grid-cell)\.ts$/.test(p)) && !(memo && /\/(memo-log|memo-flags|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
@@ -919,7 +888,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
   if(recheck) html=html.replace("문자 작성 · PLTO","주문재확인 처리 · PLTO").replace("문자 작성과 전송 결과","주문재확인 처리 흐름")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","첫 카드에서 전체 흐름을 직접 해 볼 수 있습니다. 주문과 직원은 모두 예시이고 실제 주문 상태는 바뀌지 않습니다.")
     .replace("문자 작성 상태","주문재확인 처리 상태").replace("min(348px","min(900px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
-  if(claims) html=html.replace("문자 작성 · PLTO","클레임과 알림 · PLTO").replace("문자 작성과 전송 결과","클레임 버튼과 오른쪽 아래 알림")
+  if(claims) html=html.replace("문자 작성 · PLTO","클레임과 알림 · PLTO").replace("문자 작성과 전송 결과","알림 버튼, 클레임 탭과 오른쪽 아래 알림")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","버튼을 눌러 목록을 열고 알림에 마우스를 올려 볼 수 있습니다. 클레임은 모두 예시이고, 비교할 수 있도록 「8초 뒤 사라짐」을 뺀 알림은 계속 표시합니다.")
     .replace("문자 작성 상태","클레임과 알림 상태").replace("min(348px","min(416px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   if(addressSearch) html=html.replace("문자 작성 · PLTO","주소 검색 · PLTO").replace("문자 작성과 전송 결과","주소 검색 창")

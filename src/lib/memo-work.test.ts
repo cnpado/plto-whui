@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { FlagRecord, Note } from "@/bridge/team-memos"
 import type { LogMemo } from "@/bridge/memo-log"
-import { compareMemos, freshNote, memoWork, parseSeenMemos } from "./memo-work"
+import { compareMemos, freshNote, memoWork, onTop, parseSeenMemos } from "./memo-work"
 
 const message = (seq: number, by: string, to: string[] = [], seen: string[] = []) => ({ seq, by, to, seen, text: "예시", at: seq })
 const note = (id: string, messages = [message(1, "a")], more = {}) => ({ id, messages, version: 1, created: 1, updated: 1, name: "", phone: "", ...more }) as unknown as Note
@@ -22,6 +22,15 @@ test("확인하지 않은 태그와 중요 메모만 세고 일반 메모는 세
 test("중요 표시한 플레이오토 메모를 세고 완료된 것과 보류로 자동 고정된 것은 뺀다", () => {
   const flags = [{ memo: "10" }, { memo: "11" }, { memo: "12", reason: "hold" }] as FlagRecord[]
   assert.equal(memoWork([], flags, [{ id: "erp-11", status: "완료" }] as LogMemo[], "me"), 1)
+})
+
+test("등록을 확인하지 못한 메모는 고정하고, 보류로 자동 고정된 메모는 고정 영역에 두지 않는다", () => {
+  const pending = { pending: { uniq: "1", number: "A" } }
+  assert.equal(memoWork([note("1", undefined, pending)], [], [], "me"), 1)
+  assert.equal(memoWork([note("1", undefined, { ...pending, ...link })], [], [], "me"), 0)
+  const log = { id: "erp-10", status: "등록" } as LogMemo
+  assert.equal(onTop({ log }, [{ memo: "10" }] as FlagRecord[], "me"), true)
+  assert.equal(onTop({ log }, [{ memo: "10", reason: "hold" }] as FlagRecord[], "me"), false)
 })
 
 test("새 메모와 나를 태그한 답글만 새 소식이고, 처음에는 알리지 않는다", () => {

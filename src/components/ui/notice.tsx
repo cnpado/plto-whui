@@ -11,12 +11,12 @@ import { cn } from "@/lib/utils"
 const NoticeStackContext = createContext<HTMLElement | null>(null)
 
 /** 화면에 하나만 둔다. 안쪽의 Notice가 모두 이 자리에 쌓인다. */
-export function NoticeProvider({ children }: { children: ReactNode }) {
+export function NoticeProvider({ children, beside }: { children: ReactNode; /** 오른쪽 패널이 열려 있으면 그 옆에 쌓아 아래쪽 버튼을 가리지 않는다 */ beside?: boolean }) {
   const [stack, setStack] = useState<HTMLElement | null>(null)
   return <NoticeStackContext.Provider value={stack}>
     {children}
     <div ref={setStack} role="region" aria-label="알림" aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-4 z-(--z-toast) flex w-[360px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2 text-body text-foreground" />
+      className={cn("pointer-events-none fixed bottom-4 z-(--z-toast) flex w-[360px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2 text-body text-foreground", beside ? "right-102" : "right-4")} />
   </NoticeStackContext.Provider>
 }
 

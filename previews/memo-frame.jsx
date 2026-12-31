@@ -6,7 +6,9 @@ import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
 import {NoticeProvider} from "@/components/ui/notice"
 import {AskHost} from "@/ui/AskHost"
-import {setMemoLauncher} from "@/ui/memo-launcher"
+import {AlertButton} from "@/ui/AlertPanel"
+import {openAlerts} from "@/ui/alert-state"
+import {ClaimSide,cancel,claim,late,waiting} from "./claim-side"
 import {MemoCell} from "@/ui/MemoImportant"
 import {MEMO_LEVEL_LABEL} from "@/lib/activity"
 import { StatusBadge } from "@/ui/StatusBadge"
@@ -31,8 +33,14 @@ function Cells() {
   </ul>
 }
 const table=mode==="table"||mode==="table-current"
-setMemoLauncher({open:!table})
-createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/><AskHost/></NoticeProvider></PortalContainerContext.Provider>)
+const all=mode.startsWith("alerts")
+if(!table&&mode!=="alerts-closed") openAlerts(mode==="alerts-claim"?"claim":"memo")
+// 미리보기 칸끼리 브라우저 저장소를 나눠 쓰지 않게 칸마다 따로 기억한다. 알림 패널에서는 쌓인 메모를 모두 새 소식으로 친다.
+const saved=new Map(all?[["whui:memos-seen:1:1",'{"known":[],"fresh":[],"call":[]}']]:[])
+Storage.prototype.getItem=key=>saved.get(key)??null
+Storage.prototype.setItem=(key,value)=>{saved.set(key,value)}
+const claims=[cancel,late,claim(3,"반품요청",0,"USB 허브 4포트","11번가"),...waiting]
+createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider>{all&&<nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar px-3 text-table text-sidebar-foreground"><AlertButton/></nav>}<ClaimSide claims={claims} fresh={all?["3"]:[]}/><TeamMemos grid={grid}/><AskHost/></NoticeProvider></PortalContainerContext.Provider>)
 
 // 화면 내부 상태를 주입하지 않고 실제 버튼과 입력 이벤트로 원하는 경로를 연다.
 function until(get) {
@@ -61,7 +69,7 @@ async function input(selector,value) {
   type(el,value)
 }
 async function open() {
-  if(["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
+  if(all||["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="tab-search") {
     await input('input[aria-label="메모 검색"]',"출고")

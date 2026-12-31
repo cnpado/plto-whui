@@ -1,4 +1,4 @@
-/** 업무 탭 줄의 「클레임」 버튼이 쓰는 규칙: 무엇을 세고, 무엇이 급하고, 무엇이 새로 들어왔는지. */
+/** 「알림」의 클레임 탭이 쓰는 규칙: 무엇을 세고, 무엇이 급하고, 무엇이 새로 들어왔는지. */
 import { ORDER_STATUS } from "@/bridge/order-status"
 import { erpTimeText } from "./date"
 import { fallbackPhone } from "./orderer-phone"
@@ -127,15 +127,20 @@ export function stopMark(entity: Record<string, unknown>, stops: Claim[]): StopM
   if (Number(bundle) > 0 && stops.some(c => c.bundle === bundle)) return "mate"
 }
 
-export type ClaimGroups = { urgent: Claim[]; open: Claim[]; recheck: Claim[] }
+/** stop: 지금 멈출 주문, pinned: 고정(지연·보류·7일 이상), open: 순서대로 처리, waiting: 회수를 기다리는 중 */
+export type ClaimGroups = { stop: Claim[]; pinned: Claim[]; open: Claim[]; recheck: Claim[]; waiting: Claim[] }
 
-/** 건수에는 주문재확인을 넣지 않는다. 오래 남는 건이 많아 새 클레임이 묻힌다. */
+/** 숫자에는 stop과 pinned만 센다. 나머지까지 세면 늘 떠 있어 급한 건이 묻힌다(2026-12-31 사용자 요청). */
 export function groupClaims(claims: Claim[]): ClaimGroups {
   const sorted = [...claims].sort((a, b) => Number(b.kind === "취소") - Number(a.kind === "취소") || b.days - a.days)
+  const calm = sorted.filter(c => !c.urgent && c.kind !== "재확인")
+  const waits = (c: Claim) => ORDER_STATUS[c.status]?.level === "progress"
   return {
-    urgent: sorted.filter(c => c.urgent),
-    open: sorted.filter(c => !c.urgent && c.kind !== "재확인"),
+    stop: sorted.filter(c => c.stop),
+    pinned: sorted.filter(c => c.urgent && !c.stop),
+    open: calm.filter(c => !waits(c)),
     recheck: sorted.filter(c => c.kind === "재확인"),
+    waiting: calm.filter(waits),
   }
 }
 
@@ -166,6 +171,8 @@ export function compareClaims(claims: Claim[], seen: SeenClaims | null) {
 }
 
 export const heldClaims = (claims: Claim[], seen: SeenClaims | null) => claims.filter(c => c.stop && !!seen?.hold.includes(keyOf(c)))
+/** 확인한 취소요청의 알림을 내린다. */
+export const releaseClaims = (seen: SeenClaims, claims: Claim[]): SeenClaims => ({ ...seen, hold: seen.hold.filter(k => !claims.some(c => keyOf(c) === k)) })
 export const isFresh = (c: Claim, seen: SeenClaims | null) => !!seen?.fresh.includes(keyOf(c))
 
 export function claimCounts(claims: Claim[]) {

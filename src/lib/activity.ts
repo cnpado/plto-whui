@@ -10,13 +10,6 @@ export const MEMO_LEVEL_LABEL: Record<MemoLevel, string> = {
   notice: "확인할 공지", pinned: "진행 중 · 완료 전까지 고정", mention: "나에게 확인 요청", open: "미완료", done: "완료 또는 확인함",
 }
 
-export function tabSignal(hasPin:boolean, hasRequest:boolean, hasOpen:boolean) {
-  if (hasPin) return hasRequest ? "pinnedMention" : "pinned"
-  if (hasRequest) return "mention"
-  return hasOpen ? "open" : undefined
-}
-
-
 export type MemoCellSource = {
   label: string
   disabled: boolean

@@ -1,11 +1,11 @@
 import { ListButton } from "@/components/ui/list-button"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, Import, Plus } from "@/components/icons"
-import { MemoTabButton } from "../MemoTabButton"
 import { SellerCenter } from "../SellerCenter"
 import { ClaimCenter } from "./ClaimCenter"
 import { PinButton } from "./PinButton"
-import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
+import { AlertButton } from "../AlertPanel"
+import { closeAlerts, useAlerts } from "../alert-state"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { orderNavigation } from "@/bridge/order-navigation"
 import { tabMessages } from "./TabNotice"
@@ -143,7 +143,9 @@ const CLAIM_LIST = "main.order_shipment_claim_list"
 
 export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string; account: string | null }) {
   const [panel, show] = useState<"add" | "list" | null>(null)
-  const closePanel = useCallback(() => show(null), [])
+  // 알림 패널과 업무 탭 목록은 함께 열어 두지 않는다.
+  const { open: alertsOpen } = useAlerts()
+  useEffect(() => { if (alertsOpen) show(null) }, [alertsOpen])
   const [query, search] = useState("")
   const [drag, start] = useState("")
   const [target, over] = useState("")
@@ -326,7 +328,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
     </div>}
     {fallback && <span className={cn("face-bar mr-1 flex h-9 max-w-[30vw] items-center rounded-lg px-4", active, (pins.length > 0 || regular.length > 0) && "ml-1")}><span className="truncate">{title}</span></span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
-      onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
+      onClick={() => { closeAlerts(); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
     {panel && <div className="enter-pop origin-top absolute top-full left-[max(4px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
@@ -367,7 +369,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       </div>}
     </div>}
     </div>
-    {/* 누르면 일을 시작하는 바로가기(짙은 회색 한 상자)와 오른쪽 패널을 여닫는 클레임·메모(탭과 같은 모양)를 모양으로 나눈다. */}
+    {/* 누르면 일을 시작하는 바로가기(짙은 회색 한 상자)와 오른쪽 패널을 여닫는 알림(탭과 같은 모양)을 모양으로 나눈다. */}
     <div className="ml-auto flex h-full shrink-0 items-center gap-3 pl-2">
       <div role="group" aria-label="바로가기" className="face-bar flex h-8 overflow-hidden rounded-md bg-field text-foreground">
         <QuickActions onRun={() => show(null)} />
@@ -375,8 +377,8 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       </div>
       <div className="flex h-full items-center gap-1">
         {/* 클레임 화면을 볼 권한이 없으면 플토 메뉴에도 없으므로 조회하지 않는다. */}
-        {account && items.has(CLAIM_LIST) && <ClaimCenter account={account} onOpen={closePanel} onScreen={() => visit(items.get(CLAIM_LIST)!)} />}
-        <MemoLauncherButton onOpen={() => show(null)} />
+        {account && items.has(CLAIM_LIST) && <ClaimCenter account={account} onScreen={() => visit(items.get(CLAIM_LIST)!)} />}
+        <AlertButton />
       </div>
     </div>
   </nav>
@@ -425,11 +427,4 @@ function QuickActions({ onRun }: { onRun: () => void }) {
       {key && <kbd className="hidden font-sans text-caption text-inherit @[1100px]:inline">{key}</kbd>}
     </Button>
   ))
-}
-
-/** 공동 메모 시트를 여닫는 버튼. 시트(TeamMemos)는 이 줄 바로 아래 오른쪽에 펼쳐진다. */
-function MemoLauncherButton({ onOpen }: { onOpen: () => void }) {
-  const { available, dismiss, ...memo } = useMemoLauncher()
-  if (!available) return null
-  return <MemoTabButton {...memo} onDismiss={dismiss} onToggle={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }} />
 }

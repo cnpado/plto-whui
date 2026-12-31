@@ -4,9 +4,11 @@ import {Button} from "@/components/ui/button"
 import {NoticeProvider} from "@/components/ui/notice"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
-import {ClaimMenu} from "@/ui/ClaimMenu"
+import {AlertButton} from "@/ui/AlertPanel"
+import {openAlerts} from "@/ui/alert-state"
 import {ClaimCenter} from "@/ui/shell/ClaimCenter"
 import {RecheckDialog} from "@/ui/Recheck"
+import {ClaimSide} from "./claim-side"
 
 const state=location.hash.slice(1)
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -52,20 +54,20 @@ function One(){
   return message?<div className="flex items-center gap-3 p-4 text-table"><span>{message}</span><Button variant="outline" onClick={()=>show("")}>다시 열기</Button></div>:
     <Dialog value={value} start={start} {...more} onEnd={show}/>
 }
-// 실제 화면의 클레임 버튼과 알림, 처리 창을 그대로 쓴다. 플토와 메모 서버만 가상이다. 첫 조회까지 5초 걸린다.
+// 실제 화면의 알림 버튼과 패널, 처리 창을 그대로 쓴다. 플토와 메모 서버만 가상이다. 첫 조회까지 5초 걸린다.
 function Flow(){
   return <>
-    <nav aria-label="업무 탭" className="flex h-12 items-center justify-end gap-1 bg-sidebar px-3 text-table text-sidebar-foreground"><ClaimCenter account="whui:tabs:demo" onOpen={()=>{}} onScreen={()=>{}}/></nav>
-    <p className="p-4 text-table">5초 뒤 오른쪽 위 「클레임」에 재확인 건수가 보입니다. 눌러서 주문을 골라 보세요.</p>
+    <nav aria-label="업무 탭" className="flex h-12 items-center justify-end gap-1 bg-sidebar px-3 text-table text-sidebar-foreground"><ClaimCenter account="whui:tabs:demo" onScreen={()=>{}}/><AlertButton/></nav>
+    <p className="p-4 text-table">오른쪽 위 「알림」을 누르면 5초 뒤 주문재확인이 보입니다. 주문을 골라 보세요.</p>
   </>
 }
 function Menu(){
-  const [rechecks,opened=false]=menus[state],[shown,show]=useState(opened)
-  return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end gap-1 bg-sidebar px-3 text-table text-sidebar-foreground">
-    <ClaimMenu claims={[]} seen={null} fresh={0} failed={false} open={shown} onOpenChange={show} onPick={()=>show(false)} onScreen={()=>show(false)}
-      alerts onAlerts={()=>{}} rechecks={rechecks} onRecheck={()=>show(false)}/>
-  </nav>
+  return <>
+    <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end gap-1 bg-sidebar px-3 text-table text-sidebar-foreground"><AlertButton/></nav>
+    <ClaimSide claims={[]} rechecks={menus[state][0]}/>
+  </>
 }
+if(menus[state]?.[1]) openAlerts("claim")
 const content=state==="flow"?<Flow/>:dialogs[state]?<One/>:<Menu/>
 createRoot(root).render(<PortalContainerContext.Provider value={portal}><NoticeProvider>{content}</NoticeProvider></PortalContainerContext.Provider>)
-parent.postMessage({type:"preview-size",height:state==="flow"||dialogs[state]?640:menus[state]?.[1]?480:128},"*")
+parent.postMessage({type:"preview-size",height:state==="flow"||dialogs[state]?640:menus[state]?.[1]?560:128},"*")

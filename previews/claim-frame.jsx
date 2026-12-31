@@ -1,15 +1,16 @@
-import {useState} from "react"
+import {useEffect,useState} from "react"
 import {createRoot} from "react-dom/client"
 import {Phone,TriangleAlert} from "../src/components/icons"
 import {Button} from "@/components/ui/button"
 import {Notice,NoticeProvider} from "@/components/ui/notice"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
-import {compareClaims,toClaim} from "@/lib/claims"
-import {ClaimMenu,ClaimNotice} from "@/ui/ClaimMenu"
+import {AlertButton} from "@/ui/AlertPanel"
+import {openAlerts,setMemoSummary} from "@/ui/alert-state"
+import {ClaimNotice} from "@/ui/ClaimPanel"
 import {StopAlert,StopBadge,StopNotice} from "@/ui/ClaimStop"
-import {MemoTabButton} from "@/ui/MemoTabButton"
 import {StatusBadge} from "@/ui/StatusBadge"
+import {ClaimSide,cancel,claim,delayed,late,waiting} from "./claim-side"
 
 const state=location.hash.slice(1)
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -20,24 +21,20 @@ style.textContent=document.querySelector("#production").textContent
 const root=document.createElement("div"),portal=document.createElement("div")
 shadow.append(style,root,portal)
 
-const day=ago=>new Date(Date.now()+9*36e5-ago*864e5).toISOString().slice(0,10)+" 09:00:00"
-const claim=(uniq,ord_status,ago,shop_sale_name,shop_name,more)=>toClaim({uniq:String(uniq),ord_status,claim_time:day(ago),wdate:day(ago+3),out_time:day(ago+2),shop_sale_name,shop_name,shop_ord_no:"DEMO-"+uniq,...more})
 const open=[claim(1,"반품요청",2,"충전 케이블 2m","지마켓"),claim(2,"교환요청",1,"실리콘 키스킨 투명","스마트스토어")]
 const fresh=claim(3,"반품요청",0,"USB 허브 4포트","11번가")
-const cancel=claim(4,"취소요청",0,"노트북 거치대","옥션",{out_time:""})
-const late=claim(5,"반품요청",9,"저소음 무선 마우스","쿠팡")
 const recheck=[claim(6,"주문재확인",12,"블루투스 스피커","토스 쇼핑"),claim(7,"주문재확인",5,"모니터 받침대","쿠팡")]
 const many=Array.from({length:120},(_,i)=>claim(100+i,["반품요청","교환접수","반품진행"][i%3],i%6,["기계식 키보드 저소음 적축 텐키리스 한영 각인 화이트","충전 케이블 2m","노트북 파우치"][i%3],["쿠팡","지마켓","스마트스토어"][i%3]))
-const all=[cancel,late,fresh,...open,...recheck]
-const seen={known:[],fresh:compareClaims([fresh,cancel],{known:[],fresh:[]}).seen.fresh}
+const all=[cancel,late,delayed,fresh,...open,...waiting,...recheck]
+const pins=[late,delayed,...[11,12,13].map(i=>claim(i,"교환지연",i-5,"충전 케이블 "+i,"지마켓"))]
 
 // [확인할 수, 새로 들어옴, 말풍선 태그 수, 연결 문제]
 const memos={"memo-none":[0],"memo-some":[2],"memo-new":[3,true],"memo-tag":[1,true,1],"memo-tags":[12,true,2],"memo-many":[120,true],"memo-offline":[2,false,0,true]}
-// [클레임, 새 건수, 열림, 조회 실패, 알림 켬]
+// [클레임, 새로 들어온 주문, 열림, 조회 실패, 알림 켬]
 const menus={
-  none:[[],0],some:[open,0],new:[[fresh,...open],1],urgent:[[cancel,late,...open],1],many:[many,0],"failed-button":[open,0,false,true],
-  list:[open,0,true],"list-all":[all,0,true],"list-many":[many,0,true],empty:[[],0,true],"empty-recheck":[recheck,0,true],
-  loading:[null,0,true],failed:[open,0,true,true],"failed-first":[null,0,true,true],off:[open,0,true,false,false],
+  none:[[]],some:[[late,...open]],new:[[fresh,...open],["3"]],urgent:[[cancel,late,...open],["4"]],many:[Array.from({length:120},(_,i)=>({...late,id:"p"+i}))],"failed-button":[open,[],false,true],
+  list:[open,[],true],"list-all":[all,["3","4"],true],"list-stops":[[cancel,{...cancel,id:"41",product:"블루투스 스피커"},{...cancel,id:"42",product:"모니터 받침대"},...open],[],true],"list-pins":[[...pins,...open],[],true],"list-many":[many,[],true],empty:[[],[],true],"empty-recheck":[recheck,[],true],
+  loading:[null,[],true],failed:[[late,...open],[],true,true],"failed-first":[null,[],true,true],off:[open,[],true,false,false],
 }
 const notices={
   one:<ClaimNotice claims={[fresh]} duration={0}/>,
@@ -54,24 +51,21 @@ function Timed(){
   return shown?<ClaimNotice claims={[fresh]} onOpen={()=>show(false)} onClose={()=>show(false)}/>:
     <div className="grid h-60 place-items-center"><Button variant="outline" onClick={()=>show(true)}>알림 다시 보기</Button></div>
 }
+const summary=memos[state]?{count:memos[state][0],fresh:!!memos[state][1],tagged:memos[state][2]??0,alert:!!memos[state][3]}:menus[state]?.[2]&&{count:2,fresh:false,tagged:0,alert:false}
 function Menu(){
-  const [claims,count,opened=false,failed=false,on=true]=menus[state]??menus.none
-  const [memoCount,isNew=false,tags=0,offline=false]=memos[state]??[2]
-  const [memoOpen,setMemoOpen]=useState(false),[memoNew,setMemoNew]=useState(isNew),[tagged,setTagged]=useState(tags)
-  const [shown,show]=useState(opened),[left,setLeft]=useState(count),[alerts,setAlerts]=useState(on)
+  const [memo,setMemo]=useState(summary)
+  useEffect(()=>{if(memo)setMemoSummary({...memo,dismiss:()=>setMemo({...memo,tagged:0})})},[memo])
   return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end gap-1 bg-sidebar px-3 text-table text-sidebar-foreground">
-    <ClaimMenu claims={claims} seen={seen} fresh={shown?0:left} failed={failed} open={shown} onOpenChange={v=>{show(v);setLeft(0)}}
-      onPick={()=>show(false)} onScreen={()=>show(false)} alerts={alerts} onAlerts={setAlerts}/>
-    <span className="h-full"><MemoTabButton open={memoOpen} count={memoCount} fresh={memoNew} tagged={tagged} alert={offline}
-      onToggle={()=>{setMemoOpen(!memoOpen);setMemoNew(false);setTagged(0)}} onDismiss={()=>setTagged(0)}/></span>
+    <AlertButton/>
   </nav>
 }
+const Claims=()=>{const [claims,left=[],,failed,on]=menus[state]??menus.none;return <ClaimSide claims={claims} fresh={left} failed={failed} on={on}/>}
+if(menus[state]?.[2]) openAlerts("claim")
 const marks={
   badge:<div className="flex gap-6"><StopBadge mark="self" status="출고대기"/><StopBadge mark="mate" status="출고대기"/><StatusBadge tone="info">출고대기</StatusBadge></div>,
   "alert-self":<StopAlert mark="self"/>,
   "alert-mate":<StopAlert mark="mate"/>,
 }
-const content=marks[state]?<div className="p-4 text-table">{marks[state]}</div>:menus[state]||memos[state]?<Menu/>:state==="timed"?<Timed/>:state==="stack"?<>{notices.phone}{notices.cancel}</>:notices[state]
+const content=marks[state]?<div className="p-4 text-table">{marks[state]}</div>:menus[state]||memos[state]?<><Menu/><Claims/></>:state==="timed"?<Timed/>:state==="stack"?<>{notices.phone}{notices.cancel}</>:notices[state]
 createRoot(root).render(<PortalContainerContext.Provider value={portal}><NoticeProvider>{content}</NoticeProvider></PortalContainerContext.Provider>)
-const heights={list:320,"list-all":560,"list-many":680,empty:240,"empty-recheck":360,loading:240,failed:400,"failed-first":280,off:320}
-parent.postMessage({type:"preview-size",height:marks[state]||memos[state]?128:menus[state]?.[2]?heights[state]:menus[state]?128:state==="stack"?400:240},"*")
+parent.postMessage({type:"preview-size",height:marks[state]||memos[state]?128:menus[state]?.[2]?680:menus[state]?128:state==="stack"?400:240},"*")
