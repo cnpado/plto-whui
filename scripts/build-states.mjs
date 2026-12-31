@@ -490,6 +490,27 @@ export async function buildStates({root,css,globalCss,content}) {
     ["안내","읽기 전용","readonly"],
     ["안내","HTML 소스 보기","source"],
   ]})
+  // 클레임과 메모를 합친 알림 시안(2026-12-31). 실제 화면에 적용하면 실제 부품으로 바꾸고, 쓰지 않기로 하면 지운다.
+  await buildGallery({root,css,globalCss,screen:{
+    name:"alerts",title:"알림 패널 시안",about:"클레임과 메모를 한 버튼으로 합친 시안입니다. 탭과 칩, ‘확인했습니다’를 눌러 보세요. 아직 실제 화면에는 적용하지 않았습니다.",
+    width:432,height:712,components:["WorkCount","MemoSheet","PanelHeader","MemoImportant"],bindings:["memo-log"],
+  },states:[
+    ["패널","확인할 것 · 클레임과 메모를 함께","todo"],
+    ["패널","클레임","claim"],
+    ["패널","메모","memo"],
+    ["패널","메모 · 전화상담만","memo-phone"],
+    ["패널","확인할 것 없음","empty"],
+    ["패널","클레임 조회 실패","claim-failed"],
+    ["패널","메모 서버 연결 실패","memo-offline"],
+    ["버튼","확인할 것 있음","button"],
+    ["버튼","새로 들어옴","button-new"],
+    ["버튼","확인할 것 없음","button-none"],
+    ["버튼","메모 서버 연결 문제","button-problem"],
+  ]})
+  await buildGallery({root,css,globalCss,screen:{
+    name:"alerts-bar",title:"알림 버튼 시안 · 업무 탭 줄",about:"같은 폭에서 업무 탭이 얼마나 더 보이는지 비교합니다.",
+    width:1216,height:200,components:["WorkCount","ClaimMenu","MemoTabButton"],bindings:["memo-log"],
+  },states:[["비교","지금과 시안","compare"]]})
   await buildGallery({root,css,globalCss,screen:{
     name:"settings",title:"시스템 관리",about:"권한과 전화기, 이미지 저장소는 모두 예시입니다. 입력한 값은 어디로도 전송하지 않습니다.",
     width:684,height:760,components:["SystemSettings","PhoneSettings","ImageStoreSettings","Deployments","UpdateDialog"],
