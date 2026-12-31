@@ -1,5 +1,5 @@
 /*
- * 주소 검색 창의 안쪽 화면. 창(DialogFrame)은 띄우는 쪽이 만든다: 주소 수정 창(CellEditor), ERP 화면의 우편번호 검색(content/takeover-dialogs).
+ * 표의 주소 입력과 원본의 우편번호 찾기에서 같은 창을 연다. 조회와 선택 결과 전달만 다르다.
  * Enter로 검색하고 ↓로 결과에 내려가 Enter로 고른다. 결과 자리의 높이는 상태가 바뀌어도 그대로 둔다.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 import { TablePager } from "./TablePager"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog } from "./DialogFrame"
 
 type Result = { keyword: string; page: number; data: AddressPage }
 
@@ -82,10 +82,9 @@ export function AddressSearch({ source }: { source: AddressSource }) {
 
   const data = result?.data
   return (
-    <div className="flex max-h-[calc(100vh-64px)] flex-col" onKeyDown={onKeyDown}>
-      <DialogTitle title="주소 검색" onClose={() => source.close()} />
+    <WorkDialog title="주소 검색" size="review" onClose={() => source.close()} onKeyDown={onKeyDown}>
       <form
-        className="flex shrink-0 gap-2 px-5 pb-3"
+        className="flex shrink-0 gap-related px-window pb-3"
         onSubmit={(e) => {
           e.preventDefault()
           void run(keyword.trim(), 1)
@@ -148,6 +147,6 @@ export function AddressSearch({ source }: { source: AddressSource }) {
           </TablePager>
         )}
       </footer>
-    </div>
+    </WorkDialog>
   )
 }

@@ -25,13 +25,11 @@ const source={
 }
 function Preview(){
   const [message,show]=useState("")
-  return <div className="rounded-lg bg-background shadow-elev-2">
-    {message?<p className="p-5 text-body">{message}</p>:<AddressSearch source={{
+  return message?<p className="p-5 text-body">{message}</p>:<AddressSearch source={{
       ...source,
       pick:row=>show("선택: ["+row.zipNo+"] "+row.roadAddr),
       close:()=>show("창을 닫았습니다."),
-    }}/>}
-  </div>
+    }}/>
 }
 renderPreview(<Preview/>,560)
 

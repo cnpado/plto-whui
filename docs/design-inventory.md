@@ -4,7 +4,7 @@
 
 ## 범위와 세는 법
 
-직원의 동작 12가지에 화면·패널·팝오버 등 94개 단위를 연결했다. 메뉴 경로 48개와 등록 경로 1개, 선택 처리·버튼 91종(유형별 패턴 포함), 식별한 원본 컨트롤러 19종, 창 안 표 39개, UI와 연결부의 TSX 파일 110개를 역대조했다. 한 창을 여러 곳에서 열거나 여러 동작을 한 창에서 하므로 이 수들은 더하지 않는다.
+직원의 동작 12가지에 화면·패널·팝오버 등 95개 단위를 연결했다. 메뉴 경로 48개와 등록 경로 1개, 선택 처리·버튼 91종(유형별 패턴 포함), 식별한 원본 컨트롤러 19종, 창 안 표 39개, UI와 연결부의 TSX 파일 110개를 역대조했다. 한 창을 여러 곳에서 열거나 여러 동작을 한 창에서 하므로 이 수들은 더하지 않는다.
 
 실행 경로는 `erp-shell` → 메뉴·업무 탭, `content/main` → 검색과 표, `row-actions` → 도구 줄·우클릭, `modal-takeover`·`takeover-dialogs` → 작업 창, `detail-dialog` → 원본 양식, `table-connections` → 창 안 표다. 대장은 [정의](../scripts/design-map.mjs)와 이 경로에서 다시 만든다. `node scripts/design-inventory.mjs --write`로 갱신하고 `npm run preview:states`로 예시와 배포 모듈을 대조한다.
 
@@ -94,7 +94,8 @@
 | 현재 탭·세션·전환 실패 안내 | 탭 다시 선택·전환 | 결과 | 알림 | shell/TabNotice | [current](../previews/tabs.html#only-current) [session](../previews/tabs.html#only-session) [failed](../previews/tabs.html#only-failed) | 공통 |
 | 홈·공지·잠금·로그아웃·이용료 결제 | 레일·계정·설정 | 이동 실행 | 원본 | shell/Shell | 원본 전용 | 로그인 세션과 결제·공지는 외부 페이지 또는 원본이 담당한다. |
 | 도움말·영상·채팅·입점·전화·문의·AI | 레일 아래 도움말 | 고르기 이동 | 메뉴 | shell/Shell | 원본 전용 | 표시 가능한 외부 링크와 읽지 않은 수는 플토가 정한다. |
-| 퀵수집·퀵등록 | 바로가기 | 고르기 실행 | 원본 창 | shell/WorkTabs | 원본 전용 | 원본 버튼의 권한·대상 선택과 실행 단계를 그대로 사용한다. |
+| 퀵수집·퀵등록 | 바로가기 | 고르기 실행 | 원본 창 | shell/WorkTabs | [quick](../previews/shell.html#only-quick) [quick-off](../previews/shell.html#only-quick-off) | 원본 버튼의 권한·대상 선택과 실행 단계를 그대로 사용한다. |
+| 퀵수집 설정 | 퀵수집 옆 톱니바퀴 | 고르기 고치기 | 원본 창 | shell/WorkTabs | [quick](../previews/shell.html#only-quick) [quick-disabled](../previews/shell.html#only-quick-disabled) [quick-hidden](../previews/shell.html#only-quick-hidden) | 계정별 설정 저장과 창 열기는 플토가 맡는다. |
 | 판매자센터·계정 즐겨찾기 | 바로가기·주문재확인 | 찾기 거르기 고르기 이동 | 팝오버 | SellerCenter | [seller](../previews/shell.html#only-seller) [seller-star](../previews/shell.html#only-seller-star) [seller-no-match](../previews/shell.html#only-seller-no-match) | 공통 |
 | 원래 화면·원래 표 전환과 의견 | 레일·표 도구·우클릭 | 고르기 고치기 실행 | 입력 창 | FallbackReason FallbackPhone | [reason](../previews/shell.html#only-reason) [reason-close](../previews/shell.html#only-reason-close) [off](../previews/shell.html#only-off) | 의견 없이 전환과 작성 취소는 다른 결정이다. |
 | 버전·업데이트 안내 | 레일·새로고침 | 읽기 실행 결과 | 결과 창 | UpdateDialog | [update](../previews/shell.html#only-update) [update](../previews/settings.html#only-update) | 공통 |

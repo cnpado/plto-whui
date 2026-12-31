@@ -161,9 +161,7 @@ export function CellEditor({
       </DialogFrame>
       {leaving && <LeaveDialog applying onStay={() => setLeaving(false)} onLeave={onCancel} />}
       {search === "open" && (
-        <DialogFrame label="주소 검색" onClose={() => setSearch("closed")} size="review">
-          <AddressSearch source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
-        </DialogFrame>
+        <AddressSearch source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
       )}
     </>
   )

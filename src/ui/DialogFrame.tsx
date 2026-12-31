@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react"
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type SyntheticEvent } from "react"
 import { PortalContainerContext } from "@/lib/portal"
 import { cn } from "@/lib/utils"
+import { DialogTitle } from "./DialogTitle"
 import { cellPosition, type CellRect } from "./cell-position"
 
 /** 화면은 목적만 고른다. 값은 app.css에서 원본 창과 함께 바뀐다. */
@@ -21,12 +22,14 @@ const stop = (event: SyntheticEvent) => event.stopPropagation()
  * 키 입력은 여기서 멈춘다. ERP 창 위에 떠 있을 때 Esc가 뒤 창까지 닫지 않게 한다.
  * 안에서 여는 팝오버는 창 안쪽 자리에 그린다. 밖에 그리면 창 뒤에 가린다.
  */
-export function DialogFrame({ label, onClose, outside, size, anchor, className, children }: Placement & {
+export function DialogFrame({ label, onClose, outside, size, anchor, alert, className, children }: Placement & {
   label: string
   /** Esc. 처리 중이라 닫을 수 없으면 비워 둔다. */
   onClose?: () => void
   /** 창 바깥을 눌러도 닫는다. 보기 위주의 창에만 쓴다. */
   outside?: boolean
+  /** 닫힘 자체도 답변인 확인 창에서만 쓴다. */
+  alert?: { titleId: string; bodyId?: string; dismiss: () => void }
   className?: string
   children: ReactNode
 }) {
@@ -60,7 +63,14 @@ export function DialogFrame({ label, onClose, outside, size, anchor, className, 
   return (
     <dialog
       ref={ref}
-      aria-label={label}
+      aria-label={alert ? undefined : label}
+      role={alert ? "alertdialog" : undefined}
+      aria-labelledby={alert?.titleId}
+      aria-describedby={alert?.bodyId}
+      onClose={event => {
+        // 강제로 닫혀도 확인을 기다리는 쪽이 남지 않게 한다. 안쪽 창의 닫힘은 무시한다.
+        if (event.currentTarget === event.target && !event.currentTarget.open) alert?.dismiss()
+      }}
       onCancel={(event) => {
         // React에서는 안쪽에 겹쳐 띄운 창의 취소도 여기까지 올라온다.
         if (event.target !== event.currentTarget) return
@@ -93,4 +103,44 @@ export function DialogFrame({ label, onClose, outside, size, anchor, className, 
       <div ref={setPortal} />
     </dialog>
   )
+}
+
+const heights = {
+  auto: "",
+  list: "h-[640px]",
+  grid: "h-[760px]",
+  full: "h-[calc(100dvh-64px)]",
+}
+
+/** 제목, 본문, 하단 조작을 한 열에 둔다. 추가 확인은 양식 밖에서 열어 제출이 겹치지 않게 한다. */
+export function WorkDialog({ title, onClose, disabled, tools, description, size, height = "auto", outside,
+  form, onKeyDown, area, children, overlay }: Omit<ComponentProps<typeof DialogTitle>, "children"> & {
+  size: DialogSize
+  height?: keyof typeof heights
+  description?: ReactNode
+  outside?: boolean
+  form?: Pick<ComponentProps<"form">, "ref" | "onSubmit" | "noValidate" | "aria-busy">
+  onKeyDown?: ComponentProps<"div">["onKeyDown"]
+  area?: string
+  children: ReactNode
+  overlay?: ReactNode
+}) {
+  const column = cn("flex max-h-[calc(100dvh-32px)] flex-col overflow-y-auto", heights[height])
+  const content = <>
+    <DialogTitle title={title} onClose={onClose} disabled={disabled} tools={tools}>{description}</DialogTitle>
+    {children}
+  </>
+  return <DialogFrame label={title} size={size} outside={outside} onClose={disabled ? undefined : onClose}>
+    {form
+      ? <form {...form} className={column}>{content}</form>
+      : <div className={column} data-whui-area={area} onKeyDown={onKeyDown}>{content}</div>}
+    {overlay}
+  </DialogFrame>
+}
+
+/** 양식이나 안내문이 길 때 제목과 버튼 줄은 남겨 놓는다. 표와 목록은 자체 스크롤을 쓴다. */
+export function DialogBody({ sections, children }: { sections?: boolean; children: ReactNode }) {
+  return <div className={cn("flex min-h-0 flex-col overflow-y-auto overscroll-contain px-window pb-window", sections ? "gap-section" : "gap-group")}>
+    {children}
+  </div>
 }
