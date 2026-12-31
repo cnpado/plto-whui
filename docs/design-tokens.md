@@ -111,7 +111,7 @@
 | `SearchPopover` | 검색 후 후보 선택 | 고정된 짧은 값 | `search-popover` |
 | `FieldTrigger` + `Popover` + `Calendar` | 기간 고르기 | 자유 입력 | `ui/shell/PageHeader` |
 | `StatusRow` + `FilterChip` | 상태별로 좁히기 | 업무 전환 | `ui/shell/StatusRow` |
-| `HeaderFilter` | 한 열만 거르기 | 전체 재조회 | `ui/HeaderFilter` |
+| `HeaderFilterButton` / `FilterChips` | 한 열만 거르기 | 전체 재조회 | `ui/HeaderFilter` |
 | `TablePager` | 페이지·행 수 변경 | 열 배치 | `ui/TablePager` |
 
 ### 고르기와 이동

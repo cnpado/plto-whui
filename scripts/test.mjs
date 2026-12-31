@@ -38,7 +38,7 @@ await Promise.all(
 )
 
 try {
-  execFileSync(process.execPath, ["--test", ...outFiles], { stdio: "inherit", cwd: root })
+  execFileSync(process.execPath, ["--test", "scripts/design-check.test.mjs", ...outFiles], { stdio: "inherit", cwd: root })
 } catch {
   process.exit(1)
 }

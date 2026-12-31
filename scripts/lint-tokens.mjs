@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
+import { designErrors } from "./design-check.mjs"
 import { transformSync } from "esbuild"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -182,6 +183,10 @@ for (const [key, remaining] of nativeButtons) {
   if (!remaining) continue
   count++
   console.log(`${key}  사용하지 않는 버튼 예외 ${remaining}건. 승인 목록을 확인하세요.`)
+}
+for (const error of designErrors(root)) {
+  count++
+  console.log(error)
 }
 if (count) {
   console.log(`\n토큰 규칙 위반 ${count}건`)
