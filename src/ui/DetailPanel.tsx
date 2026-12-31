@@ -10,6 +10,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import type { ErpLog } from "@/bridge/erp-grid"
 import { bundleKey } from "@/lib/order-bundle"
+import { SupportPanel } from "@/components/ui/panel"
+import { EmptyMessage } from "@/components/ui/empty-message"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
 import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
 import { MemoActions } from "./MemoActions"
@@ -641,7 +643,7 @@ export function DetailPanel({
   const bundle = row ? [row, ...(bundleNo ? rows.filter((r) => bundleKey(r.entity.bundle_no) === bundleNo && String(r.entity.uniq) !== String(row.entity.uniq)) : [])] : []
 
   return (
-    <aside className="face-panel flex h-full flex-col rounded-lg bg-background" aria-label="주문 상세" data-whui-area="주문 상세">
+    <SupportPanel layout="list" className="flex h-full min-h-0 flex-col" aria-label="주문 상세" data-whui-area="주문 상세">
       <PanelHeader<"info" | "memo" | "log"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
@@ -656,10 +658,7 @@ export function DetailPanel({
       </PanelHeader>
 
       {!row ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center text-muted-foreground">
-          <p>표에서 주문을 누르면</p>
-          <p>처리에 필요한 정보와 메모, 로그가 여기에 나옵니다.</p>
-        </div>
+        <EmptyMessage className="m-auto p-panel">표에서 주문을 누르면 처리에 필요한 정보와 메모, 로그가 여기에 나옵니다.</EmptyMessage>
       ) : (
         // 위: 주문 정보 / 아래: 메모·로그. 사이 선을 끌어 나눈다(나눈 비율은 기억).
         <ResizablePanelGroup orientation="vertical" id="whui-detail-split" defaultLayout={split.defaultLayout} onLayoutChanged={mode === "normal" ? split.onLayoutChanged : undefined} className={cn("min-h-0 flex-1",
@@ -709,7 +708,7 @@ export function DetailPanel({
           }}
         />
       )}
-    </aside>
+    </SupportPanel>
   )
 }
 

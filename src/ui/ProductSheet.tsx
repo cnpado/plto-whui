@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { SupportPanel } from "@/components/ui/panel"
 import { SheetEditBar } from "./SheetEditBar"
 import { formatCount } from "@/lib/utils"
 import { PriceAdjustDialog } from "./PriceAdjustDialog"
@@ -40,11 +41,11 @@ function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (v
   const active = snap.rows.includes(row) && !snap.loading
   useEffect(() => { if (!active) close() }, [active, close])
   if (!active) return null
-  return <aside className="face-panel ml-2 w-96 max-w-[40%] shrink-0 rounded-lg bg-background p-2">
+  return <SupportPanel layout="list" className="ml-2 w-96 max-w-[40%] shrink-0 p-2">
     <div className="face-card h-full overflow-hidden rounded-lg bg-background">
       <Memos log={log} setLog={setLog} grid={grid} row={row} code={code} close={close}/>
     </div>
-  </aside>
+  </SupportPanel>
 }
 
 export function ProductSheet(props: Props) {

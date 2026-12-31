@@ -348,4 +348,8 @@ export const survey=[
     found:["송장의 작업 전환, 원본 모달과 편집기 때문에 창 안쪽 배치도 별도로 만들었습니다."],
     changed:["창을 띄우는 방식은 그대로 두고 제목과 본문 틀은 공유합니다. 보관함 미리보기도 실제 창을 띄웁니다."],
     views:[["송장","shipments.html","review"],["카테고리","category-template.html","selected"],["상세설명","image-drawer.html","t-dialog"],["보관함","image-library.html","picked"]]},
+  {title:"표 옆 상세와 조건·참고 패널",when:"표에서 주문·문의·작업 결과를 읽거나 조건을 보며 처리할 때",status:"개선",at:"12-31 11:10",check:"주문 상세의 저장된 너비, 분류 접기·펼치기, 문의 답변·요약·로그 전환과 원래 표 복귀를 봅니다. 가격 창에서는 조정과 원복이 같은 면에 있어야 합니다.",
+    found:["문의와 주문은 접기·너비·빈 상태를 별도로 만들고, 원본 탭 이름과 DOM을 화면에서 직접 읽었습니다. 조건과 목록 여백도 달랐습니다."],
+    changed:["목록과 상세의 자리, 접기와 너비 조절, 보조 패널을 공유합니다. 플토 연결에서 가능한 탭과 내용만 넘기고 답변 작성기를 원위치합니다."],
+    views:[["주문","tables.html","detail"],["문의","tables.html","inquiry-summary"],["작업","tables.html","work-detail"],["분류","categories.html","closed"],["가격","price-adjust.html","picked"],["정보","image-library.html","picked"]]},
 ]

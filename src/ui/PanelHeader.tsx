@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { PanelRightClose } from "@/components/icons"
+import { PanelLeftClose, PanelRightClose } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { nextTab } from "@/lib/radio-keys"
@@ -41,16 +41,20 @@ export function PanelTabs<T extends string>({ title, tabs, value, onChange }: Ta
 }
 
 /** 표 옆 상세 패널의 현재 보기, 부가 표시와 접기 동작. */
-export function PanelHeader<T extends string>({ onCollapse, children, ...props }: TabProps<T> & {
+export function PanelHeader<T extends string>({ onCollapse, children, side = "right", collapseLabel = "패널 접기", ...props }:
+  (TabProps<T> | { title: string; tabs?: undefined }) & {
+  side?: "left" | "right"
+  collapseLabel?: string
   onCollapse: () => void
   children?: ReactNode
 }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 pr-3 pl-4">
-      {props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="type-section">{props.title}</span>}
+    <header className="flex h-11 shrink-0 items-center gap-related pr-3 pl-panel">
+      {props.tabs && props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="type-section mr-auto">{props.title}</span>}
       {children}
-      <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" title="패널 접기" aria-label="패널 접기" onClick={onCollapse}>
-        <PanelRightClose />
+      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" data-panel-toggle={side}
+        title={collapseLabel} aria-label={collapseLabel} onClick={onCollapse}>
+        {side === "left" ? <PanelLeftClose /> : <PanelRightClose />}
       </Button>
     </header>
   )

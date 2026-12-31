@@ -25,6 +25,7 @@ import { completeShippedHolds, findHoldMemo, watchOrderHold } from "@/bridge/hol
 import { EditableMessage } from "./MemoActions"
 import { canDiscard, consultationReceipt, archived, memoTab, type MemoTab, changeLog, logActions, loadLog, memoThread, memoTimeline, noticePending, orderStatuses, pinned, awaiting as matches, type LogMemo, type TimelineEntry } from "@/bridge/memo-log"
 import { useAdminSession } from "./SystemSettings"
+import { SupportPanel } from "@/components/ui/panel"
 import { PanelTabs } from "./PanelHeader"
 import { EMPTY_LAUNCHER, setMemoLauncher, useMemoLauncher } from "./memo-launcher"
 import { useMemoNews } from "./useMemoNews"
@@ -689,7 +690,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           const open = thread.filter(l => l.status !== "완료").length
           const facts:[string,string|undefined][] = [["주문번호",selectedLog.number],["관리번호",selectedLog.uniq],["쇼핑몰",selectedLog.shop],["상품",selectedLog.product]]
           return <>
-            <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel relative space-y-2 rounded-lg p-3", hasPin ? "memo-pinned bg-danger-bg" : "bg-background")}>
+            <SupportPanel as="section" aria-label={selectedLog.kind + " 정보"} className={cn("relative space-y-related", hasPin ? "memo-pinned bg-danger-bg" : undefined)}>
               <div className="flex min-h-6 flex-wrap items-center gap-2">
                 {selectedLog.kind === "주문" ? <StatusBadge {...orderStatusValue(statusFor(selectedLog.uniq))} />
                   : <strong className="text-label">상품 정보</strong>}
@@ -700,7 +701,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                 </Button>}
               </div>
               <Facts rows={facts}/>
-            </section>
+            </SupportPanel>
             <h3 className="type-label flex items-center gap-1 pt-1">
               {selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span>
               {open > 0 && <span className="ml-auto text-caption font-normal">미완료 {open}건</span>}
@@ -756,7 +757,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </div>
           {screen === "new" ? composer : <>{autoSetting}<Button disabled={busy} onClick={() => save("settings")}>저장</Button></>}
         </> : note && screen === "detail" ? <>
-          {note.link ? <section aria-label="연결한 주문" className={cn("face-panel relative space-y-2 rounded-lg p-3", notePinned ? "memo-pinned bg-danger-bg" : "bg-background")}>
+          {note.link ? <SupportPanel as="section" aria-label="연결한 주문" className={cn("relative space-y-related", notePinned ? "memo-pinned bg-danger-bg" : undefined)}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               <StatusBadge {...orderStatusValue(statusFor(note.link.uniq))} />
               {notePinned && <MemoBadge level="pinned">진행 중</MemoBadge>}
@@ -773,7 +774,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               ["연결",(feed.names[note.link.by] ?? note.link.by) + " · " + date(note.link.at)],
               ["고정",note.important && (note.important.author || feed.names[note.important.by] || note.important.by) + " · " + date(note.important.at)],
             ]}/>
-          </section> : <section aria-label="메모 정보" className={cn("face-panel space-y-3 rounded-lg p-3", notePinned || noteNotice ? "memo-pinned bg-danger-bg" : "bg-background")}>
+          </SupportPanel> : <SupportPanel as="section" aria-label="메모 정보" className={cn("space-y-related", notePinned || noteNotice ? "memo-pinned bg-danger-bg" : undefined)}>
             <div className="flex min-h-6 flex-wrap items-center gap-2">
               {note.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               {notePinned && <MemoBadge level="pinned">진행 중</MemoBadge>}
@@ -809,9 +810,9 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               {!target && !note.privateOwner && !note.notice && <Button variant="outline" size="xs" disabled={busy || !!text} onClick={() => go("link")}><Link2/>
                 주문 연결{note.compare && orders.some(o => samePhone(o,note.phone)) && " · 연락처 일치"}</Button>}
             </div>}
-          </section>}
+          </SupportPanel>}
           {note.link && matches(note,feed.me) && <Button className="w-full" disabled={busy} onClick={() => save("seen")}><Check/>확인했습니다</Button>}
-          {target && !note.link && <section className="face-panel space-y-2 rounded-lg bg-background p-3">
+          {target && !note.link && <SupportPanel as="section" className="space-y-related">
             <strong className="font-semibold">접수 결과 확인 필요</strong>
             <p>{target.number} · 관리번호 {target.uniq}</p><small>{feed.names[target.by] ?? target.by} · {date(target.at)}</small>
             {note.pending && <Button variant="outline" disabled={busy} onClick={() => run(async () => {
@@ -819,7 +820,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               if (!grid || !order) throw new Error("해당 주문이 있는 표에서 다시 확인하세요.")
               await register(session,grid,note,order,false,current)
             })}>주문에서 접수 기록 확인</Button>}
-          </section>}
+          </SupportPanel>}
           {orphan && <Alert><AlertDescription>주문에서 메모가 삭제되어 여기에만 남아 있습니다.</AlertDescription></Alert>}
           <div className="flex min-h-6 items-center gap-1 pt-1">
             <h3 className="type-label mr-auto flex items-center gap-1">{note.source==="phone" ? "전화 메모" : "대화"} <span className="tabular-nums">{note.messages.length}</span></h3>
