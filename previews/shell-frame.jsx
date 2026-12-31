@@ -4,6 +4,7 @@ import {createTable} from "./tables-data"
 import {currentState,workTabKey} from "./shell-fixture"
 import {EditStore} from "@/bridge/order-edit"
 import {Shell,ShellOffButton} from "@/ui/shell/Shell"
+import {detailSearchCss} from "@/content/detail-search-css"
 import {PageHeader} from "@/ui/shell/PageHeader"
 import {AskHost} from "@/ui/AskHost"
 import {CategoryFrame} from "@/ui/CategoryFrame"
@@ -46,6 +47,18 @@ function screen(state){
     search.reset=()=>{form.search_word="";search.setCategory(null)}
     search.reload=()=>grid.reloadData()
     search.showSearchTab=()=>notify("상세 검색은 플토에서 이용할 수 있습니다.")
+    if(scenario==="detail-help" && table.product){
+      // 원본 검색 조건 중 조회 범위 안내만 가상으로 제공한다. 여닫기와 위치는 PageHeader가 맡는다.
+      const view=document.createElement("div")
+      view.dataset.whuiView="on"
+      view.innerHTML='<left-content hidden><div class="tab-pane"><div class="a-search"><h6>조회 기간</h6><div class="search-help-text">※ 전체 검색 시 예시 기간에 해당하는 상품만 조회됩니다.</div></div></div></left-content>'
+      const style=document.createElement("style")
+      style.textContent=detailSearchCss('html[data-whui-shell="on"] [data-whui-view="on"]')
+      document.head.append(style)
+      document.body.append(view)
+      search.view=view
+      search.showSearchTab=()=>{}
+    }
     views.set(state.name,{...table,...state,store:new EditStore("demo:"+state.name)})
   }
   return views.get(state.name)
@@ -91,6 +104,12 @@ const query=find('[aria-label="화면 이름"]')
 const search=[[find("nav"),()=>window.dispatchEvent(new Event("whui:screen-search"))],[query,el=>type(el,"관리")]]
 const cases={
   menu:[open],search,
+  "detail-help":[[find('nav [title^="쇼핑몰 상품 관리 ·"]')],[()=>[...shadow.querySelectorAll("button")].find(b=>b.offsetWidth && b.textContent.trim()==="상세검색" && shadow.querySelector('[aria-label^="상품 표"]'))],
+    [()=>document.querySelector('[data-whui-detail="open"] .search-help-text'),el=>{
+      const style=getComputedStyle(el)
+      if(!el.offsetWidth||style.fontSize!=="12px"||style.fontWeight!=="400"||style.lineHeight!=="16px"||
+        style.color!==getComputedStyle(el.previousElementSibling).color)throw Error("상세검색 조회 범위의 보조 글자와 색을 확인하세요.")
+    }]],
   "search-next":[...search,[query,el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true}))]],
   "search-clear":[...search,[find('dialog [aria-label="검색어 지우기"]')]],
   "tab-return":[[find('input[aria-label="검색어"]'),el=>type(el,"거치대")],
