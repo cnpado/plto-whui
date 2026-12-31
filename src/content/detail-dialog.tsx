@@ -17,7 +17,9 @@ import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-t
 import { PortalContainerContext } from "@/lib/portal"
 import { Memos } from "@/ui/DetailPanel"
 import { MemoDot } from "@/ui/MemoImportant"
-import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
+import { MEMO_LEVEL_LABEL } from "@/lib/activity"
+import { useMemoFlags } from "@/bridge/memo-flags"
+import { rowMemoLevel } from "@/bridge/grid-memo"
 
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
 type Parts = {
@@ -107,8 +109,7 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
   const supported = tabs.some(t => t.selected) && tabs.every(t => t.label && !t.a.matches(".dropdown-toggle")) &&
     new Set(tabs.map(t => t.label)).size === tabs.length
   const shared = !!target && supported && activity !== null && tabs.some(t => !t.blocked && t.label === activity)
-  const level = target && targetLevel(flags, target.code, target.id, Number(target.row.entity.memo_yn) > 0,
-    Number(target.row.entity.memo_complete_yn) > 0)
+  const level = target && rowMemoLevel(flags, target.row, target.code, target.id)
   useReplacement(nav, supported)
   useReplacement(panel, shared)
   if (!supported) return null

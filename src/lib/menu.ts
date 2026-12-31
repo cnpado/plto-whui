@@ -57,3 +57,4 @@ export type ToolbarSource = {
   empty: ReadToolbar
   watch: (update: (read: ReadToolbar) => void) => (() => void) | undefined
 }
+export type RowAction = { label: string; disabled: boolean; click: (event: Event) => void }

@@ -7,7 +7,7 @@ import type { MemoCode } from "@/bridge/erp-grid"
 import type { Note } from "@/bridge/team-memos"
 import { canDiscard, noticePending, requested } from "@/bridge/memo-log"
 
-export type Mark = { by: string; at: number; author?: string }
+import type { Mark, MemoLevel } from "@/lib/activity"
 export type Flag = Mark & { memo: string; code: MemoCode; target: string; reason?: "hold" }
 /** 플레이오토 메모 한 건에서 쓰는 값 */
 export type MemoRef = { no: number; content: string; status: string }
@@ -34,13 +34,15 @@ export function setMemoFlags(next: Partial<MemoFlags>) {
   listeners.forEach(l => l())
 }
 
-function subscribe(l: () => void) {
+export const getMemoFlags = () => state
+
+export function subscribeMemoFlags(l: () => void) {
   listeners.add(l)
   return () => { listeners.delete(l) }
 }
 
 export function useMemoFlags(): MemoFlags {
-  return useSyncExternalStore(subscribe, () => state)
+  return useSyncExternalStore(subscribeMemoFlags, getMemoFlags)
 }
 
 /** 공동 메모를 주문에 접수하면 플레이오토 메모 맨 앞에 이 표식이 붙는다. */
@@ -103,23 +105,6 @@ export function targetImportant(s: MemoFlags, code: MemoCode, target: unknown, a
   const key = String(target)
   return s.flags.some(f => f.code === code && f.target === key) ||
     (code === "uniq" && s.notes.some(n => !!n.important && !n.completed && n.link?.uniq === key))
-}
-
-/**
- * 메모 표시 단계. 모든 화면이 같은 순서로 하나만 보인다.
- * 확인하지 않은 공지(빨간 확성기) > 고정한 진행 중(빨간 핀) > 태그(나에게 확인 요청, 빨간 @) > 미완료(주황) > 완료·확인함(회색).
- * 열어 본 것만으로는 단계가 내려가지 않는다.
- */
-export type MemoLevel = "notice" | "pinned" | "mention" | "open" | "done"
-
-export const MEMO_LEVEL_LABEL: Record<MemoLevel, string> = {
-  notice: "확인할 공지", pinned: "진행 중 · 완료 전까지 고정", mention: "나에게 확인 요청", open: "미완료", done: "완료 또는 확인함",
-}
-
-export function tabSignal(hasPin:boolean, hasRequest:boolean, hasOpen:boolean) {
-  if (hasPin) return hasRequest ? "pinnedMention" : "pinned"
-  if (hasRequest) return "mention"
-  return hasOpen ? "open" : undefined
 }
 
 /** 공동 메모. 공지나 나를 태그한 메모를 확인했으면 완료와 같이 회색으로 둔다. */

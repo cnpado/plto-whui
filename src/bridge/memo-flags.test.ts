@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { tabSignal, canMark, discardable, markOf, noteLevel, pinnedMemo, targetImportant, targetLevel, type MemoFlags } from "./memo-flags"
+import { tabSignal } from "@/lib/activity"
+import { canMark, discardable, markOf, noteLevel, pinnedMemo, targetImportant, targetLevel, type MemoFlags } from "./memo-flags"
 import type { Note } from "@/bridge/team-memos"
 
 test("메모 탭은 고정 여부로 색을, 미확인 멘션으로 고리 여부를 정한다",()=>{

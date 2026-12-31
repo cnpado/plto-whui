@@ -8,9 +8,8 @@ import {
   ContextMenuShortcut,
 } from "@/components/ui/context-menu"
 import { formatCount } from "@/lib/utils"
-import type { MenuEntry, SelectionMenu } from "@/lib/menu"
+import type { MenuEntry, SelectionMenu, RowAction } from "@/lib/menu"
 import { CategoryMenu, type CategoryMenuProps } from "./CategoryMenu"
-import type { RowAction } from "./RowActions"
 import { MenuItems } from "./SelectionActions"
 
 export interface RowMenuContent {

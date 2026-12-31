@@ -1,7 +1,7 @@
 // 외부 표와 검색 조건만 흉내 낸다. 각 카드에 격리된 예시 행과 초안을 사용한다.
 import {PAYLOAD_KEYS} from "@/bridge/order-edit"
 import {RequestError} from "@/lib/submission"
-import {setMemoFlags} from "@/ui/memo-flags"
+import {setMemoFlags} from "@/bridge/memo-flags"
 import {ErpGrid,priceIO} from "./table-fixture"
 
 export const mode=location.hash.slice(1)

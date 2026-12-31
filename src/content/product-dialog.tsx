@@ -5,7 +5,9 @@ import type { DetailTarget } from "@/bridge/detail-target"
 import type { SkuGap, SkuSource } from "@/bridge/sku-check"
 import { PortalContainerContext } from "@/lib/portal"
 import { MemoDot } from "@/ui/MemoImportant"
-import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
+import { MEMO_LEVEL_LABEL } from "@/lib/activity"
+import { useMemoFlags } from "@/bridge/memo-flags"
+import { rowMemoLevel } from "@/bridge/grid-memo"
 import { PanelRightOpen, TriangleAlert } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ChangeSummary, OptionLimits, ProductHeader, ProductNav, ProductSteps, SkuGapAlert, type NavItem } from "@/ui/ProductForm"
@@ -179,8 +181,7 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
     if (el && row && tab) open("form", () => { reveal(body, row, true); focusField(el) }, tab)
   }
 
-  const level = target && targetLevel(flags, target.code, target.id, Number(target.row.entity.memo_yn) > 0,
-    Number(target.row.entity.memo_complete_yn) > 0)
+  const level = target && rowMemoLevel(flags, target.row, target.code, target.id)
   const extra: NavItem[] = form.plain ? [] : [
     { id: "memo", label: "메모", mark: level ? <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]} /> : undefined },
     { id: "log", label: "로그" },

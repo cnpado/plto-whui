@@ -31,7 +31,9 @@ import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/er
 import { htmlToText } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
-import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, discardable, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
+import { MEMO_LEVEL_LABEL } from "@/lib/activity"
+import { rowMemoLevel } from "@/bridge/grid-memo"
+import { canMark, clearAfterComplete, discardable, erpMemoLevel, markOf, pinnedMemo, setImportant, useMemoFlags } from "@/bridge/memo-flags"
 import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
 import { confirmFocus } from "./confirm-focus"
 import type { EditStore } from "@/bridge/order-edit"
@@ -490,7 +492,7 @@ export function DetailPanel({
   const settings = useTableSettings()
   const { row, bundle, stale } = summaryRows(rows, uniq, fallback)
   const flags = useMemoFlags()
-  const memoLevel = row && targetLevel(flags, "uniq", row.entity.uniq, Number(row.entity.memo_yn) > 0, Number(row.entity.memo_complete_yn) > 0)
+  const memoLevel = row && rowMemoLevel(flags, row)
   const stops = useClaimStops()
   const stop = row && stopMark(row.entity, stops)
 

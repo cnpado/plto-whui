@@ -37,7 +37,7 @@ export const areas = [
     ["화면 제목·검색어·상세검색·원본 조건", "목록 위", "찾기 거르기 실행", "검색 줄", "shell/PageHeader", "shell#search shell#search-clear", "원본 상세검색은 조건과 조회 결합을 유지한다."],
     ["기간·프리셋·시작과 끝 날짜", "머리말 기간", "거르기 고르기", "팝오버", "shell/PageHeader", "selection#date"],
     ["유형 탭·상태와 건수·쇼핑몰", "목록 위", "거르기 훑기", "목록", "shell/TypeTabs shell/StatusRow WorkCount", "tables#orders tables#inquiry dispatch#status"],
-    ["업무 표·고정 열·열 이동과 폭·쪽 이동", "메뉴·업무 탭", "훑기 고르기 읽기", "업무 목록", "Workspace OrderTable TablePager Cell RowActions CopyButton", "tables#orders tables#products tables#inquiry tables#work-detail", "가상 스크롤과 저장한 열 배치·폭을 유지한다."],
+    ["업무 표·고정 열·열 이동과 폭·쪽 이동", "메뉴·업무 탭", "훑기 고르기 읽기", "업무 목록", "Workspace OrderTable TablePager Cell MemoImportant CopyButton", "tables#orders tables#products tables#inquiry tables#work-detail", "가상 스크롤과 저장한 열 배치·폭을 유지한다."],
     ["도구 줄·추가 작업·엑셀·관리·메시지·더보기", "표 위", "고르기 실행", "메뉴", "TableToolbar SelectionActions", "tables#action-menu tables#selected tables#product-selected"],
     ["선택 처리·행 우클릭·하위 메뉴·이 행만", "표 도구·행 우클릭", "고르기 검토 실행", "메뉴", "RowContextMenu SelectionActions", "tables#action-context selection#menu-many selection#menu-product tables#order-pages-menu"],
     ["열 필터·숨긴 열·법인·검색 결과 밖 선택", "열 제목·필터 추가", "찾기 거르기 고르기", "팝오버", "HeaderFilter CorpChip", "tables#order-filter tables#order-filter-search tables#order-filter-empty"],

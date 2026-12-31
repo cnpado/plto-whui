@@ -15,6 +15,7 @@ import type { PriceBook } from "./PriceRuns"
 import { usePriceFeed } from "./price-feed"
 import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
+import { productMemoCode } from "@/bridge/grid-memo"
 import { Memos } from "./DetailPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
@@ -36,7 +37,7 @@ const priceBook = (reload: () => void): PriceBook => ({
 
 function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (value: boolean) => void; grid: ErpGrid; row: ErpRow; close: () => void}) {
   useSyncExternalStore(grid.subscribe, grid.getVersion)
-  const code = grid.skuProduct ? "prod_no" : "ol_shop_no"
+  const code = productMemoCode(grid)
   const snap = grid.snapshot()
   const active = snap.rows.includes(row) && !snap.loading
   useEffect(() => { if (!active) close() }, [active, close])

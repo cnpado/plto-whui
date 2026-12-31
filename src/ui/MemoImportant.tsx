@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
+import { useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react"
 import { timeText } from "@/lib/date"
 import { AtSign, Check, Megaphone, Pin, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
@@ -8,12 +8,20 @@ import { confirmFocus } from "./confirm-focus"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
+import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel, type MemoCellSource } from "@/lib/activity"
 
 /** 표의 메모 칸. 메모가 있으면 상태 아이콘(mark)을, 없으면 마우스를 올렸을 때만 옅은 메모 아이콘을 보인다. */
-export function MemoButton({ mark, ...props }: ComponentProps<"button"> & { mark?: ReactNode }) {
-  return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
-    {mark ?? <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
+const noSubscription = () => () => {}
+const noLevel = () => undefined
+
+export function MemoCell({ source }: { source: MemoCellSource | null }) {
+  const level = useSyncExternalStore(source?.subscribe ?? noSubscription, source?.level ?? noLevel)
+  if (!source) return null
+  const label = source.label + (level ? " · " + MEMO_LEVEL_LABEL[level] : " 열기")
+  return <CellIconButton className="group/memo mx-auto flex" disabled={source.disabled}
+    title={label} aria-label={label} onKeyDown={e => e.stopPropagation()} onClick={source.open}>
+    {level ? <MemoIcon level={level} label={label} /> :
+      <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
   </CellIconButton>
 }
 

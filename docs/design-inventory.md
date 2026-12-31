@@ -4,7 +4,7 @@
 
 ## 범위와 세는 법
 
-직원의 동작 12가지에 화면·패널·팝오버 등 95개 단위를 연결했다. 메뉴 경로 48개와 등록 경로 1개, 선택 처리·버튼 91종(유형별 패턴 포함), 식별한 원본 컨트롤러 19종, 창 안 표 39개, UI와 연결부의 TSX 파일 110개를 역대조했다. 한 창을 여러 곳에서 열거나 여러 동작을 한 창에서 하므로 이 수들은 더하지 않는다.
+직원의 동작 12가지에 화면·패널·팝오버 등 95개 단위를 연결했다. 메뉴 경로 48개와 등록 경로 1개, 선택 처리·버튼 91종(유형별 패턴 포함), 식별한 원본 컨트롤러 19종, 창 안 표 39개, UI와 연결부의 TSX 파일 109개를 역대조했다. 한 창을 여러 곳에서 열거나 여러 동작을 한 창에서 하므로 이 수들은 더하지 않는다.
 
 실행 경로는 `erp-shell` → 메뉴·업무 탭, `content/main` → 검색과 표, `row-actions` → 도구 줄·우클릭, `modal-takeover`·`takeover-dialogs` → 작업 창, `detail-dialog` → 원본 양식, `table-connections` → 창 안 표다. 대장은 [정의](../scripts/design-map.mjs)와 이 경로에서 다시 만든다. `node scripts/design-inventory.mjs --write`로 갱신하고 `npm run preview:states`로 예시와 배포 모듈을 대조한다.
 
@@ -107,7 +107,7 @@
 | 화면 제목·검색어·상세검색·원본 조건 | 목록 위 | 찾기 거르기 실행 | 검색 줄 | shell/PageHeader | [search](../previews/shell.html#only-search) [search-clear](../previews/shell.html#only-search-clear) | 원본 상세검색은 조건과 조회 결합을 유지한다. |
 | 기간·프리셋·시작과 끝 날짜 | 머리말 기간 | 거르기 고르기 | 팝오버 | shell/PageHeader | [date](../previews/selection.html#only-date) | 공통 |
 | 유형 탭·상태와 건수·쇼핑몰 | 목록 위 | 거르기 훑기 | 목록 | shell/TypeTabs shell/StatusRow WorkCount | [orders](../previews/tables.html#only-orders) [inquiry](../previews/tables.html#only-inquiry) [status](../previews/dispatch.html#only-status) | 공통 |
-| 업무 표·고정 열·열 이동과 폭·쪽 이동 | 메뉴·업무 탭 | 훑기 고르기 읽기 | 업무 목록 | Workspace OrderTable TablePager Cell RowActions CopyButton | [orders](../previews/tables.html#only-orders) [products](../previews/tables.html#only-products) [inquiry](../previews/tables.html#only-inquiry) [work-detail](../previews/tables.html#only-work-detail) | 가상 스크롤과 저장한 열 배치·폭을 유지한다. |
+| 업무 표·고정 열·열 이동과 폭·쪽 이동 | 메뉴·업무 탭 | 훑기 고르기 읽기 | 업무 목록 | Workspace OrderTable TablePager Cell MemoImportant CopyButton | [orders](../previews/tables.html#only-orders) [products](../previews/tables.html#only-products) [inquiry](../previews/tables.html#only-inquiry) [work-detail](../previews/tables.html#only-work-detail) | 가상 스크롤과 저장한 열 배치·폭을 유지한다. |
 | 도구 줄·추가 작업·엑셀·관리·메시지·더보기 | 표 위 | 고르기 실행 | 메뉴 | TableToolbar SelectionActions | [action-menu](../previews/tables.html#only-action-menu) [selected](../previews/tables.html#only-selected) [product-selected](../previews/tables.html#only-product-selected) | 공통 |
 | 선택 처리·행 우클릭·하위 메뉴·이 행만 | 표 도구·행 우클릭 | 고르기 검토 실행 | 메뉴 | RowContextMenu SelectionActions | [action-context](../previews/tables.html#only-action-context) [menu-many](../previews/selection.html#only-menu-many) [menu-product](../previews/selection.html#only-menu-product) [order-pages-menu](../previews/tables.html#only-order-pages-menu) | 공통 |
 | 열 필터·숨긴 열·법인·검색 결과 밖 선택 | 열 제목·필터 추가 | 찾기 거르기 고르기 | 팝오버 | HeaderFilter CorpChip | [order-filter](../previews/tables.html#only-order-filter) [order-filter-search](../previews/tables.html#only-order-filter-search) [order-filter-empty](../previews/tables.html#only-order-filter-empty) | 공통 |

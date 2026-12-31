@@ -7,8 +7,8 @@ import {TeamMemos} from "@/ui/TeamMemos"
 import {NoticeProvider} from "@/components/ui/notice"
 import {AskHost} from "@/ui/AskHost"
 import {setMemoLauncher} from "@/ui/memo-launcher"
-import {MemoButton,MemoIcon} from "@/ui/MemoImportant"
-import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
+import {MemoCell} from "@/ui/MemoImportant"
+import {MEMO_LEVEL_LABEL} from "@/lib/activity"
 import { StatusBadge } from "@/ui/StatusBadge"
 import {grid,mode,nextOrderPage} from "./memo-fixture.js"
 
@@ -24,7 +24,7 @@ const rows=[["pinned","주문보류"],["mention","신규주문"],["open","신규
 function Cells() {
   return <ul className="bg-background text-table text-foreground">
     {rows.map(([level,status],i)=><li key={i} className={"flex h-9 items-center gap-2 px-4 "+(mode==="table-current"?"face-picked bg-row-selected-hover":"")}>
-      <span className="w-7"><MemoButton aria-label="주문 메모 보기" mark={level && <MemoIcon level={level}/>}/></span>
+      <span className="w-7"><MemoCell source={{label:"메모",disabled:false,subscribe:()=>()=>{},level:()=>level,open:()=>{}}}/></span>
       <span className="w-24"><StatusBadge {...orderStatusValue(status)} /></span>
       <span className="text-muted-foreground">{level?MEMO_LEVEL_LABEL[level]:"메모 없음"}</span>
     </li>)}

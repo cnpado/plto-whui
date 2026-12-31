@@ -40,12 +40,13 @@ import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
 import { watchDetailOpen } from "@/bridge/detail-target"
-import { rowActions, ProductMemo } from "./RowActions"
+import { rowActions } from "@/bridge/grid-actions"
 import { StopBadge, useClaimStops } from "./ClaimStop"
 import { stopMark, type StopMark } from "@/lib/claims"
-import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
-import { MemoButton, MemoIcon } from "./MemoImportant"
-import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
+import { useMemoFlags } from "@/bridge/memo-flags"
+import { memoCell, rowMemoRank } from "@/bridge/grid-memo"
+import { MemoCell } from "./MemoImportant"
+import { segments, sortGroups } from "@/bridge/memo-sort"
 import { RowContextMenuContent, type RowMenuContent } from "./RowContextMenu"
 import { gridNoun, readActionModel, toolbarSource, selectionSummary } from "@/bridge/action-model"
 import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
@@ -76,13 +77,6 @@ const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
 const MEMO_ID = "__memo"
 
-function OrderMemo({ row, open }: { row: ErpRow; open: () => void }) {
-  const flags = useMemoFlags()
-  if (!(Number(row.entity.memo_yn) > 0)) return null
-  const level = targetLevel(flags, "uniq", row.entity.uniq, true, Number(row.entity.memo_complete_yn) > 0)!
-  const label = "주문 메모 보기 · " + MEMO_LEVEL_LABEL[level]
-  return <MemoButton mark={<MemoIcon level={level} label={label}/>} title={label} aria-label={label} onClick={open} />
-}
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
  * ERP 표에는 그대로 남아 있어 템플릿(주문분할 버튼 등)은 계속 쓸 수 있다.
@@ -626,14 +620,8 @@ const OrderRow = memo(function OrderRow({
               api.current.startEdit(f)
             }}
           >
-            {isMemo && product ? (
-              <ProductMemo grid={grid} row={erpRow} open={() => {
-                api.current.openMemo(erpRow, false)
-              }} />
-            ) : isMemo ? (
-              <OrderMemo row={erpRow} open={() => {
-                api.current.openMemo(erpRow, true)
-              }} />
+            {isMemo ? (
+              <MemoCell source={memoCell(grid, erpRow, product, expand => api.current.openMemo(erpRow, expand))} />
             ) : isBundle && productTable ? (
               branch && <ProductToggle branch={branch} closed={closed} toggle={() => api.current.toggleGroup(branch.id)} />
             ) : isBundle && link && link.part !== "head" ? (
@@ -904,11 +892,7 @@ export function OrderTable({
     if (!memoFlags) return products ? visibleProducts(products, collapsedGroups) : grouped
       ? visibleOrders(grouped.ordered, collapsedGroups)
       : snap.rows
-    const code = grid.isOrderList ? "uniq" : grid.skuProduct ? "prod_no" : "ol_shop_no"
-    const rank = (row: ErpRow) => {
-      const done = Number(row.entity.memo_complete_yn) > 0
-      return memoRank(row.entity, targetImportant(memoFlags, code, row.entity[code], done))
-    }
+    const rank = (row: ErpRow) => rowMemoRank(grid, row, memoFlags)
     if (products) return visibleProducts({ ...products,
       ordered: sortGroups(segments(products.ordered, r => products.branches.get(r.uid)?.id), rank).flat() }, collapsedGroups)
     if (grouped) return visibleOrders(sortGroups(grouped.ordered, rank), collapsedGroups)
