@@ -13,12 +13,11 @@ import { SimpleSelect } from "@/components/ui/select"
 import { fields, operators, conditionsOf, valueOf, type Condition, type Field, classify, splitValues, type DispatchRow, type Template } from "@/lib/dispatch"
 import { knownCorps } from "@/lib/corp"
 import { cn } from "@/lib/utils"
-import { DialogFrame } from "./DialogFrame"
+import { WorkDialog, DialogBody } from "./DialogFrame"
 import { LeaveDialog } from "./LeaveDialog"
 import { StatusBadge } from "./StatusBadge"
 import { FieldError } from "@/components/ui/field-error"
 import { ConfirmDialog } from "./ConfirmDialog"
-import { DialogTitle } from "./DialogTitle"
 import { DialogFooter } from "./DialogFooter"
 
 type Entry = Condition & { key:string }
@@ -103,81 +102,79 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
     requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus())
   }
 
-  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} size="task">
-    <form ref={form} noValidate className="flex max-h-[calc(100vh-64px)] flex-col" onSubmit={e => { e.preventDefault(); submit() }}>
-      <DialogTitle title={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave}/>
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
-        <label className="flex flex-col gap-1">
-          <span className="type-help">탭 이름</span>
-          <Input autoFocus maxLength={48} value={name} placeholder="예: CJ KH" onChange={e => setName(e.target.value)}
-            aria-invalid={!!nameError && (tried || !!draft.name)}/>
-          {nameError && (tried || !!draft.name) && <FieldError>{nameError}</FieldError>}
-        </label>
+  return <WorkDialog title={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} size="task"
+    form={{ ref: form, noValidate: true, onSubmit: e => { e.preventDefault(); submit() } }}
+    overlay={leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close}/>}>
+    <DialogBody sections>
+      <label className="flex flex-col gap-1">
+        <span className="type-help">탭 이름</span>
+        <Input autoFocus maxLength={48} value={name} placeholder="예: CJ KH" onChange={e => setName(e.target.value)}
+          aria-invalid={!!nameError && (tried || !!draft.name)}/>
+        {nameError && (tried || !!draft.name) && <FieldError>{nameError}</FieldError>}
+      </label>
 
-        <section aria-label="조건" className="flex flex-col gap-2">
-          {/* 안내를 줄마다 넣으면 값을 고를 때 아래 칸이 밀리므로 제목 옆에 늘 둔다. */}
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <h3 className="type-section">조건</h3>
-            <span className="type-help">모든 조건에 맞는 주문을 모읍니다. 한 조건에 값이 여러 개면 하나만 맞아도 포함하거나 제외합니다.</span>
-          </div>
-          {entries.map((e,i) => {
-            const wrong = tried && missing(e)
-            return <div key={e.key} data-condition={e.key} role="group" aria-label={`조건 ${i+1}`} className="flex flex-wrap items-start gap-2">
-              <SimpleSelect aria-label={`조건 ${i+1} 항목`} options={fieldOptions} value={e.field} className="w-36"
-                onChange={v => patch(e.key,blank(v as Field))}/>
-              <SimpleSelect aria-label={`조건 ${i+1} 방식`} options={opOptions} value={e.op} className="w-24"
-                onChange={v => patch(e.key,{op:v as Condition["op"]})}/>
-              <div className="min-w-60 flex-1">
-                {!noInput(e.op) && <ValueField label={`조건 ${i+1} ${fields[e.field]} 값`} values={e.values} known={known.get(e.field) ?? []}
-                  invalid={wrong} onChange={values => patch(e.key,{values})}
-                  placeholder={e.field === "product" ? "예: 로지텍, 펄사" : "값 입력"}/>}
-                {wrong && <FieldError className="mt-1">값을 고르거나 입력하세요.</FieldError>}
-              </div>
-              <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label={`조건 ${i+1} 삭제`} title="조건 삭제"
-                onClick={() => setEntries(prev => prev.filter(v => v.key !== e.key))}><X/></Button>
+      <section aria-label="조건" className="flex flex-col gap-2">
+        {/* 안내를 줄마다 넣으면 값을 고를 때 아래 칸이 밀리므로 제목 옆에 늘 둔다. */}
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h3 className="type-section">조건</h3>
+          <span className="type-help">모든 조건에 맞는 주문을 모읍니다. 한 조건에 값이 여러 개면 하나만 맞아도 포함하거나 제외합니다.</span>
+        </div>
+        {entries.map((e,i) => {
+          const wrong = tried && missing(e)
+          return <div key={e.key} data-condition={e.key} role="group" aria-label={`조건 ${i+1}`} className="flex flex-wrap items-start gap-2">
+            <SimpleSelect aria-label={`조건 ${i+1} 항목`} options={fieldOptions} value={e.field} className="w-36"
+              onChange={v => patch(e.key,blank(v as Field))}/>
+            <SimpleSelect aria-label={`조건 ${i+1} 방식`} options={opOptions} value={e.op} className="w-24"
+              onChange={v => patch(e.key,{op:v as Condition["op"]})}/>
+            <div className="min-w-60 flex-1">
+              {!noInput(e.op) && <ValueField label={`조건 ${i+1} ${fields[e.field]} 값`} values={e.values} known={known.get(e.field) ?? []}
+                invalid={wrong} onChange={values => patch(e.key,{values})}
+                placeholder={e.field === "product" ? "예: 로지텍, 펄사" : "값 입력"}/>}
+              {wrong && <FieldError className="mt-1">값을 고르거나 입력하세요.</FieldError>}
             </div>
-          })}
-          {tried && !rest && !entries.length && <FieldError>조건을 하나 이상 추가하세요.</FieldError>}
-          <div><Button type="button" variant="outline" size="sm" onClick={add}><Plus/>조건 추가</Button></div>
-          <Option checked={bundle} onChange={setBundle} label="조건이 포함된 합포장 주문도 포함"
-            hint="같은 묶음에서 하나라도 조건에 맞으면 나머지 주문도 이 탭에 넣습니다."/>
-          <Option checked={rest} onChange={setRest} label="다른 탭에 없는 주문만"
-            hint="위 조건에 맞아도 다른 탭에 들어간 주문은 뺍니다."/>
-        </section>
+            <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label={`조건 ${i+1} 삭제`} title="조건 삭제"
+              onClick={() => setEntries(prev => prev.filter(v => v.key !== e.key))}><X/></Button>
+          </div>
+        })}
+        {tried && !rest && !entries.length && <FieldError>조건을 하나 이상 추가하세요.</FieldError>}
+        <div><Button type="button" variant="outline" size="sm" onClick={add}><Plus/>조건 추가</Button></div>
+        <Option checked={bundle} onChange={setBundle} label="조건이 포함된 합포장 주문도 포함"
+          hint="같은 묶음에서 하나라도 조건에 맞으면 나머지 주문도 이 탭에 넣습니다."/>
+        <Option checked={rest} onChange={setRest} label="다른 탭에 없는 주문만"
+          hint="위 조건에 맞아도 다른 탭에 들어간 주문은 뺍니다."/>
+      </section>
 
-        <section aria-label="이 탭에 들어갈 주문" className="flex flex-col gap-2">
-          <div role="status" className="flex flex-wrap items-baseline gap-2">
-            <h3 className="type-section">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
-            {!pending && !incomplete && <span className="type-help tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
-            {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
-          </div>
-          {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
-          <div className="h-44 overflow-y-auto face-panel rounded-lg bg-background p-2 text-table">
-            {pending || incomplete || !matched.length ? <p className="flex h-full items-center justify-center text-muted-foreground">
-              {pending ? "주문을 불러온 뒤 확인할 수 있습니다." : incomplete ? "조건을 채우면 해당하는 주문이 보입니다." : "조건에 맞는 주문이 없습니다."}
-            </p> : <ul>
-              {matched.slice(0,SHOWN).map(({row,matches,joined}) => {
-                const others = matches.filter(m => m.id !== id).map(m => m.name).join(", ")
-                return <li key={row.id} className="flex h-8 items-center gap-3 px-2">
-                  <span className="w-24 shrink-0"><StatusBadge {...orderStatusValue(String(row.entity?.ord_status ?? ""))} /></span>
-                  <span className="w-20 shrink-0 truncate text-muted-foreground" title={row.corp}>{row.corp || "—"}</span>
-                  <span className="min-w-0 flex-1 truncate" title={row.product}>{row.product}</span>
-                  {joined.has(id) && <span className="shrink-0 type-help">합포장으로 포함</span>}
-                  {others && <span className="max-w-40 shrink-0 truncate text-warning-fg" title={others}>{others}에도 있음</span>}
-                </li>
-              })}
-              {matched.length > SHOWN && <li className="px-2 py-1 type-help">외 {(matched.length - SHOWN).toLocaleString()}건</li>}
-            </ul>}
-          </div>
-        </section>
-      </div>
-      <DialogFooter panels>
-        <Button type="button" variant="outline" onClick={leave}>취소</Button>
-        <Button type="submit">{t ? "저장" : "추가"}</Button>
-      </DialogFooter>
-    </form>
-    {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close}/>}
-  </DialogFrame>
+      <section aria-label="이 탭에 들어갈 주문" className="flex flex-col gap-2">
+        <div role="status" className="flex flex-wrap items-baseline gap-2">
+          <h3 className="type-section">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
+          {!pending && !incomplete && <span className="type-help tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
+          {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
+        </div>
+        {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
+        <div className="h-44 overflow-y-auto face-panel rounded-lg bg-background p-2 text-table">
+          {pending || incomplete || !matched.length ? <p className="flex h-full items-center justify-center text-muted-foreground">
+            {pending ? "주문을 불러온 뒤 확인할 수 있습니다." : incomplete ? "조건을 채우면 해당하는 주문이 보입니다." : "조건에 맞는 주문이 없습니다."}
+          </p> : <ul>
+            {matched.slice(0,SHOWN).map(({row,matches,joined}) => {
+              const others = matches.filter(m => m.id !== id).map(m => m.name).join(", ")
+              return <li key={row.id} className="flex h-8 items-center gap-3 px-2">
+                <span className="w-24 shrink-0"><StatusBadge {...orderStatusValue(String(row.entity?.ord_status ?? ""))} /></span>
+                <span className="w-20 shrink-0 truncate text-muted-foreground" title={row.corp}>{row.corp || "—"}</span>
+                <span className="min-w-0 flex-1 truncate" title={row.product}>{row.product}</span>
+                {joined.has(id) && <span className="shrink-0 type-help">합포장으로 포함</span>}
+                {others && <span className="max-w-40 shrink-0 truncate text-warning-fg" title={others}>{others}에도 있음</span>}
+              </li>
+            })}
+            {matched.length > SHOWN && <li className="px-2 py-1 type-help">외 {(matched.length - SHOWN).toLocaleString()}건</li>}
+          </ul>}
+        </div>
+      </section>
+    </DialogBody>
+    <DialogFooter panels>
+      <Button type="button" variant="outline" onClick={leave}>취소</Button>
+      <Button type="submit">{t ? "저장" : "추가"}</Button>
+    </DialogFooter>
+  </WorkDialog>
 }
 
 function Option({ checked, onChange, label, hint }: { checked: boolean; onChange: (on: boolean) => void; label: string; hint: string }) {

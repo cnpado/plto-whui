@@ -20,8 +20,7 @@ import { settingsLeave, type SettingsEdit } from "@/lib/settings-edit"
 import { LeaveDialog } from "./LeaveDialog"
 import { ConfirmDialog } from "./ConfirmDialog"
 import { Loading } from "@/components/ui/loading"
-import { DialogFrame } from "./DialogFrame"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog } from "./DialogFrame"
 
 type System = {
   deployment?:Deployment
@@ -159,15 +158,30 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
     },10000)
     return ()=>{live=false;clearInterval(timer)}
   },[page,session,!!data,data?.rolesOnly,unknown])
-  return <DialogFrame label="시스템 관리" onClose={busy ? undefined : leave} size="review" className="text-body">
-    <div className="flex max-h-[calc(100vh-32px)] flex-col">
-    <DialogTitle title="시스템 관리" onClose={leave} disabled={busy}
-      tools={data && !loadError && !unknown && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}/>
+  return <WorkDialog title="시스템 관리" onClose={leave} disabled={busy} size="review"
+    tools={data && !loadError && !unknown && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
+    overlay={<>
+      {(pending==="close" || pending==="name") && <LeaveDialog onStay={()=>setPending(undefined)} onLeave={()=>{
+        setPending(undefined)
+        if (pending==="close") close()
+        else account("")
+      }}/>}
+      {typeof pending==="number" && <ConfirmDialog title="인증 정보를 지우고 이동할까요?"
+        body="입력한 로그인 정보와 키만 지웁니다. 이름, 담당자 등 다른 수정 내용은 이 창에 남습니다."
+        action="지우고 이동" cancel="계속 수정" destructive onAnswer={yes=>{
+          setPending(undefined)
+          if (!yes || busy) return
+          if (beeperKey.current) beeperKey.current.value=""
+          phone.current?.clearSensitive()
+          images.current?.clearSensitive()
+          changePage(pending)
+        }}/>}
+    </>}>
     {data && !data.rolesOnly && <ToggleGroup type="single" variant="line" aria-label="시스템 관리 화면" className="px-2" disabled={busy}
       value={String(page)} onValueChange={v=>{if(v) navigate(Number(v))}}>
       {labels.map((label,i)=><ToggleGroupItem className="px-2" key={label} value={String(i)}>{label}</ToggleGroupItem>)}
     </ToggleGroup>}
-    <div className="min-h-0 max-h-[68vh] space-y-4 overflow-auto p-5">
+    <div className="min-h-0 space-y-group overflow-auto p-window text-body">
       {data && unknown && <ReloadWarning reading={busy} reload={()=>void run()}>변경 결과를 확인하지 못했습니다. 설정을 다시 불러와 확인하세요.</ReloadWarning>}
       {data && !unknown && loadError && <ReloadWarning reading={busy} reload={()=>void run()}>설정을 갱신하지 못해 이전 정보를 표시합니다. 다시 불러온 뒤 변경할 수 있습니다.</ReloadWarning>}
       {message && <Alert variant={message.variant}><AlertDescription>{message.text}</AlertDescription></Alert>}
@@ -256,23 +270,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
       </>}
       </fieldset>}
     </div>
-    </div>
-    {(pending==="close" || pending==="name") && <LeaveDialog onStay={()=>setPending(undefined)} onLeave={()=>{
-      setPending(undefined)
-      if (pending==="close") close()
-      else account("")
-    }}/>}
-    {typeof pending==="number" && <ConfirmDialog title="인증 정보를 지우고 이동할까요?"
-      body="입력한 로그인 정보와 키만 지웁니다. 이름, 담당자 등 다른 수정 내용은 이 창에 남습니다."
-      action="지우고 이동" cancel="계속 수정" destructive onAnswer={yes=>{
-        setPending(undefined)
-        if (!yes || busy) return
-        if (beeperKey.current) beeperKey.current.value=""
-        phone.current?.clearSensitive()
-        images.current?.clearSensitive()
-        changePage(pending)
-      }}/>}
-  </DialogFrame>
+  </WorkDialog>
 }
 
 const REASON_LABEL: Record<string,string> = { missing:"기능 없음", hard:"찾기 어려움", error:"오류", habit:"원래 화면이 편함", skip:"건너뜀" }

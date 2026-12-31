@@ -324,4 +324,8 @@ export const survey=[
     found:["수정 목록의 제목·되돌리기·변경 값과 빈 값 문구를 주문과 상품에서 따로 배치했습니다."],
     changed:["대상·범위·변경 전후·경고와 되돌리기를 같은 검토 줄에 놓습니다. 결과도 같은 창에서 목록만 스크롤합니다."],
     views:[["묶음","tables.html","order-bundle-review"],["판매가","tables.html","product-prices"],["저장 결과","confirmations.html","mismatch"]]},
+  {title:"짧은 입력·찾기·관리·검토 창의 공통 틀",when:"업무 중 보류, 분류, 템플릿, 가격, 출고 조건, 설정 창을 열 때",status:"개선",at:"12-31 10:56",check:"창 높이를 줄인 상태에서 제목·닫기와 아래 조작 줄을 확인합니다. 처리 중 닫기가 막히고 입력을 바꾼 후 취소할 때만 기존 확인이 뜨는지 봅니다.",
+    found:["창 제목과 바깥 클릭·닫기 처리, 본문 높이와 좌우 여백이 창마다 달랐습니다."],
+    changed:["창의 제목·도구·입력 양식·본문과 닫기를 한 틀에 모으고, 새 확인은 기존 제출 양식 밖에 엽니다."],
+    views:[["보류","order-status.html","hold-order"],["출고 탭","dispatch.html","edit"],["마스터","product-tools.html","master-changed"],["분류","categories.html","manage"],["가격","price-adjust.html","partial"],["설정","settings.html","roles"]]},
 ]

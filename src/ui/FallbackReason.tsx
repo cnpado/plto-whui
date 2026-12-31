@@ -4,8 +4,7 @@ import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { ConfirmDialog } from "./ConfirmDialog"
 import { logFallback, markAsked, needsReason, type FallbackKind, type FallbackReason } from "@/lib/fallback-log"
-import { DialogFrame } from "./DialogFrame"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog, DialogBody } from "./DialogFrame"
 import { DialogFooter } from "./DialogFooter"
 
 const REASONS: { id: Exclude<FallbackReason, "skip">; label: string }[] = [
@@ -52,32 +51,28 @@ function ReasonDialog({ table, onDone, onCancel }: {
   const title = table ? "원래 표로 전환" : "원래 플토 화면으로 전환"
   const close = () => note.trim() ? setLeaving(true) : onCancel()
   return (
-    <DialogFrame label={title} onClose={leaving ? undefined : close} size="short">
-      <div className="flex max-h-[calc(100dvh-32px)] flex-col" data-whui-area="화면 전환">
-        <DialogTitle title={title} onClose={close}>
-          <p className="type-help">전환 이유를 알려 주시면 새 화면을 개선하는 데 참고합니다.</p>
-        </DialogTitle>
-        <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">
-          <RadioGroup aria-label="전환 이유" className="flex flex-col gap-1">
-            {REASONS.map(r => (
-              <RadioItem key={r.id} checked={reason === r.id} onSelect={() => choose(r.id)}>{r.label}</RadioItem>
-            ))}
-          </RadioGroup>
-          <label className="block text-table">
-            추가 의견 <span className="type-help">(선택)</span>
-            <Input aria-describedby={help} className="mt-2" maxLength={100} value={note} onChange={e => setNote(e.target.value)} />
-          </label>
-          <p id={help} className="-mt-2 flex flex-wrap justify-between gap-1 type-help">
-            <span>고객 정보는 적지 마세요.</span><span className="tabular-nums">{note.length} / 100자</span>
-          </p>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onDone("skip")}>의견 없이 전환</Button>
-          <Button disabled={!reason} onClick={() => reason && onDone(reason, note)}>의견 남기고 전환</Button>
-        </DialogFooter>
-      </div>
-      {leaving && <ConfirmDialog title="작성한 의견을 지울까요?" body="의견을 보내지 않고 현재 화면에 남습니다."
-        action="지우고 닫기" cancel="계속 수정" destructive onAnswer={discard => discard ? onCancel() : setLeaving(false)} />}
-    </DialogFrame>
+    <WorkDialog title={title} onClose={close} size="short" area="화면 전환" disabled={leaving}
+      description={<p className="type-help">전환 이유를 알려 주시면 새 화면을 개선하는 데 참고합니다.</p>}
+      overlay={leaving && <ConfirmDialog title="작성한 의견을 지울까요?" body="의견을 보내지 않고 현재 화면에 남습니다."
+        action="지우고 닫기" cancel="계속 수정" destructive onAnswer={discard => discard ? onCancel() : setLeaving(false)} />}>
+      <DialogBody>
+        <RadioGroup aria-label="전환 이유" className="flex flex-col gap-1">
+          {REASONS.map(r => (
+            <RadioItem key={r.id} checked={reason === r.id} onSelect={() => choose(r.id)}>{r.label}</RadioItem>
+          ))}
+        </RadioGroup>
+        <label className="block text-table">
+          추가 의견 <span className="type-help">(선택)</span>
+          <Input aria-describedby={help} className="mt-2" maxLength={100} value={note} onChange={e => setNote(e.target.value)} />
+        </label>
+        <p id={help} className="-mt-2 flex flex-wrap justify-between gap-1 type-help">
+          <span>고객 정보는 적지 마세요.</span><span className="tabular-nums">{note.length} / 100자</span>
+        </p>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="outline" onClick={() => onDone("skip")}>의견 없이 전환</Button>
+        <Button disabled={!reason} onClick={() => reason && onDone(reason, note)}>의견 남기고 전환</Button>
+      </DialogFooter>
+    </WorkDialog>
   )
 }

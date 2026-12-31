@@ -10,9 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/input"
 import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { confirmFocus } from "./confirm-focus"
-import { DialogFrame } from "./DialogFrame"
+import { WorkDialog, DialogBody } from "./DialogFrame"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { DialogTitle } from "./DialogTitle"
 import { DialogFooter } from "./DialogFooter"
 import { LeaveDialog } from "./LeaveDialog"
 import { useSubmission } from "./use-submission"
@@ -34,29 +33,24 @@ function StatusDialog({ title, action, busy, error, uncertain, retry, submit, cl
   children: ReactNode
 }) {
   return (
-    <DialogFrame label={title} onClose={busy ? undefined : close} size="short">
-      <form className="flex max-h-[calc(100vh-32px)] flex-col"
-        aria-busy={busy}
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!uncertain) submit()
-        }}
-      >
-        <DialogTitle title={title} onClose={close} disabled={busy} />
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
-          {children}
-        </div>
-        <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert> : warning}>
-          {uncertain ? <Button onClick={close} {...confirmFocus}>목록으로 돌아가기</Button> : <>
-            {footer && <div className="mr-auto">{footer}</div>}
-            <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
-            <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
-              {retry ? "다시 시도" : action}
-            </Button>
-          </>}
-        </DialogFooter>
-      </form>
-    </DialogFrame>
+    <WorkDialog title={title} onClose={close} disabled={busy} size="short"
+      form={{ "aria-busy": busy, onSubmit: (e) => {
+        e.preventDefault()
+        if (!uncertain) submit()
+      } }}>
+      <DialogBody>
+        {children}
+      </DialogBody>
+      <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert> : warning}>
+        {uncertain ? <Button onClick={close} {...confirmFocus}>목록으로 돌아가기</Button> : <>
+          {footer && <div className="mr-auto">{footer}</div>}
+          <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
+          <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
+            {retry ? "다시 시도" : action}
+          </Button>
+        </>}
+      </DialogFooter>
+    </WorkDialog>
   )
 }
 

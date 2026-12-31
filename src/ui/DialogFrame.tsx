@@ -140,7 +140,7 @@ export function WorkDialog({ title, onClose, disabled, tools, description, size,
 
 /** 양식이나 안내문이 길 때 제목과 버튼 줄은 남겨 놓는다. 표와 목록은 자체 스크롤을 쓴다. */
 export function DialogBody({ sections, children }: { sections?: boolean; children: ReactNode }) {
-  return <div className={cn("flex min-h-0 flex-col overflow-y-auto overscroll-contain px-window pb-window", sections ? "gap-section" : "gap-group")}>
+  return <div className={cn("flex min-h-0 flex-col overflow-y-auto overscroll-contain px-window pb-window [&>*]:shrink-0", sections ? "gap-section" : "gap-group")}>
     {children}
   </div>
 }
