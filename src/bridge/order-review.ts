@@ -1,4 +1,5 @@
-import { draftGroups, raw, type Draft, type DraftError, type SaveHold, type SaveOutcome } from "@/bridge/order-edit"
+import { formatCount } from "@/lib/utils"
+import { EDIT_FIELDS, draftGroups, raw, type Draft, type DraftError, type SaveHold, type SaveOutcome } from "@/bridge/order-edit"
 
 /** 미확인 주문을 다시 조회해도 먼저 확인한 주문과 이번에 빠진 내역은 결과에 남긴다. */
 export function orderReport(latest: SaveOutcome[], previous: SaveOutcome[] = []) {
@@ -31,7 +32,7 @@ export function orderReview(drafts: Draft[], errors: DraftError[], held: SaveHol
         title: draft.title,
         blocked: issues?.find(e => !e.key)?.message,
         fields: keys.map(key => ({
-          key, before: raw(draft.base, key), after: draft.changes[key]!,
+          key, label: EDIT_FIELDS[key].label, before: raw(draft.base, key), after: draft.changes[key]!,
           error: issues?.find(e => e.key === key)?.message,
         })),
       }
@@ -47,9 +48,15 @@ export function orderReview(drafts: Draft[], errors: DraftError[], held: SaveHol
     const excluded = causes.includes("pending") ? "합포장 저장 미확인"
       : causes.includes("bundle") ? "합포장 일부가 페이지 밖에 있음"
       : causes.includes("page") ? "현재 페이지 밖" : causes.includes("review") ? "이번 저장 제외" : null
+    const titles = parts.map(p => p.title)
+    const bundle = scope === "bundle"
     return {
-      scope, uniq: rows[0].draft.uniq, titles: parts.map(p => p.title),
-      parts: same ? [first] : parts, warning, excluded,
+      scope, uniq: rows[0].draft.uniq, titles, warning, excluded,
+      title: bundle ? `합포장 ${formatCount(titles.length)}건 · 수령 정보` : titles[0],
+      undoLabel: bundle ? "수령 정보 되돌리기" : undefined,
+      parts: (same ? [first] : parts).map(({ title, ...part }) => ({
+        ...part, caption: bundle ? (same ? titles.join(" · ") : title) : undefined,
+      })),
     }
   }).sort((a, b) => Number(b.warning) - Number(a.warning) || Number(!!b.excluded) - Number(!!a.excluded))
 }

@@ -1,5 +1,5 @@
 import type { ProductChange, ProductGroup } from "@/bridge/product-edits"
-import { amount, priceWarning } from "@/bridge/product-fields"
+import { amount, fields as labels, priceWarning } from "@/bridge/product-fields"
 
 function changeReason({ key, original, value }: ProductChange) {
   if (!priceWarning(key, original, value)) return ""
@@ -15,11 +15,16 @@ export function productReview(groups: ProductGroup[]) {
   const rows = groups.map(({id, items}) => {
     cells += items.length
     if (["판매중", "종료대기"].includes(items[0].status)) pending++
-    const fields = items.map(item => ({ item, warning: changeReason(item) }))
+    const fields = items.map(item => ({
+      key: item.key, label: labels.get(item.key) ?? item.key,
+      before: item.original, after: item.value, warning: changeReason(item),
+    }))
       .sort((a, b) => Number(!!b.warning) - Number(!!a.warning))
     const warning = !!fields[0].warning
     if (warning) warnings++
-    return { id, first: items[0], fields, warning }
+    const first = items[0]
+    const caption = `${first.code} · 상품 ID ${id} ${first.status}`
+    return { id, title: `${first.account} · ${first.name}`, parts: [{ caption, fields }], warning }
   }).sort((a, b) => Number(b.warning) - Number(a.warning))
   // 확인한 뒤 상품·원래 값·새 값이 바뀌면 앞선 확인을 재사용하지 않는다.
   const review = warnings ? JSON.stringify(groups.map(({id, items}) =>

@@ -320,4 +320,8 @@ export const survey=[
     found:["주소 검색은 호출한 화면이 창을 만들고 확인 창은 닫기와 키를 따로 처리했습니다."],
     changed:["같은 검색 창에 조회와 선택 동작만 전달합니다. 확인 창도 겹침과 닫기 처리를 공유합니다."],
     views:[["원본에서 검색","address-search.html","many"],["표에서 검색","address.html","open"],["취소","confirmations.html","delete"]]},
+  {title:"주문·상품 수정 검토와 결과",when:"표에서 여러 칸을 고친 뒤 저장하기 전에",status:"개선",at:"12-31 10:54",check:"합포장 수령 정보와 개별 옵션이 구분되는지, 가격 경고가 먼저 보이고 되돌리면 이전 확인이 해제되는지 확인합니다.",
+    found:["수정 목록의 제목·되돌리기·변경 값과 빈 값 문구를 주문과 상품에서 따로 배치했습니다."],
+    changed:["대상·범위·변경 전후·경고와 되돌리기를 같은 검토 줄에 놓습니다. 결과도 같은 창에서 목록만 스크롤합니다."],
+    views:[["묶음","tables.html","order-bundle-review"],["판매가","tables.html","product-prices"],["저장 결과","confirmations.html","mismatch"]]},
 ]
