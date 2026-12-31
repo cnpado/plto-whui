@@ -4,7 +4,7 @@
  *
  * 중요도는 「이 상품에 지금 손이 가야 하는가」다.
  * 색의 뜻은 주문상태(order-status.ts)와 같다.
- * - 낮음(neutral): 정리되어 할 일이 없는 상태. 눈에 띄지 않게 회색.
+ * - 낮음(muted, 회색): 아직 팔기 시작하지 않았거나 판매를 정리한 상태. 눈에 띄지 않게 둔다.
  * - 대기(warning): 상품전송을 해야 쇼핑몰에 반영되는 상태. 급하지 않아 상태 줄 건수는 강조하지 않는다.
  * - 진행 중(info, 회색): 쇼핑몰이 심사하는 상태. 아직 팔리지 않으므로 초록에 두지 않는다.
  * - 정상(success): 지금 팔리는 중. 할 일은 없지만 바로 알아보게 한다.
@@ -34,7 +34,7 @@ const LEVEL_TONE: Record<SaleStatusLevel, Exclude<Tone, null>> = {
 const define = (level: SaleStatusLevel, meaning: string): SaleStatusMeaning => ({ level, tone: LEVEL_TONE[level], meaning })
 
 export const SALE_STATUS: Record<string, SaleStatusMeaning> = {
-  판매대기: define("pending", "등록했지만 아직 쇼핑몰에 보내지 않은 상품. 보낼 준비가 되면 상품전송."),
+  판매대기: define("low", "등록했지만 아직 쇼핑몰에 보내지 않은 상품. 보낼 준비가 되면 상품전송."),
   판매중: define("normal", "쇼핑몰에서 정상 판매 중. 할 일은 없지만 팔리는 상품임을 바로 알아보게 표기."),
   수정대기: define("pending", "고친 내용이 아직 쇼핑몰에 반영되지 않음. 상품전송(부분수정)으로 반영."),
   승인대기: define("progress", "쇼핑몰 승인 심사 중. 기다리면 되고, 오래 머물 때만 쇼핑몰에서 확인."),
