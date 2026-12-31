@@ -236,7 +236,7 @@ npm run build
 
 `chrome://extensions` → 개발자 모드 → **압축해제된 확장 프로그램을 로드합니다** → `dist` 폴더를 고릅니다. 플토 탭을 새로고침합니다. Chrome 116 이상이 필요합니다.
 
-`npm run build`는 작업 폴더가 아니라 최신 커밋을 빌드합니다. `node scripts/branch-policy.mjs install`로 훅을 설치하면 `dev`에 커밋할 때마다 `dist`가 자동으로 갱신됩니다. 커밋 전 내용이 빌드되는지는 `npm run build:check`로 확인합니다(`dist`는 바뀌지 않음).
+`npm run build`는 작업 폴더가 아니라 최신 커밋을 빌드합니다. 새 복제본에서는 `node scripts/branch-policy.mjs install`로 훅을 설치합니다. `main` 직접 커밋·푸시를 막고, `dev`에 커밋할 때마다 `dist`를 자동으로 갱신합니다. 커밋 전 내용이 빌드되는지는 `npm run build:check`로 확인합니다(`dist`는 바뀌지 않음).
 
 이전 확장(플토 가독성)은 끄고 쓰세요. 같은 그리드를 건드립니다.
 
