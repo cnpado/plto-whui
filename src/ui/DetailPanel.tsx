@@ -123,7 +123,7 @@ function ProductSummary({ row, ctx, current }: { row: ErpRow; ctx: EditCtx; curr
         <SumRow label="쇼핑몰(계정)" value={<ShopAccount e={e} />} />
         <SumRow label="쇼핑몰주문번호" value={txt(e.shop_ord_no)} copy={txt(e.shop_ord_no) || undefined} />
         <SumRow label="판매자관리코드" value={txt(e.c_sale_cd)} />
-        <SumRow label="주문수집일" value={txt(e.wdate)} />
+        <SumRow label="주문수집일" value={txt(e.wdate) && <time title={txt(e.wdate)}>{erpTimeText(txt(e.wdate))}</time>} />
         <SumRow label="기타메세지" value={txt(e.notice_msg)} />
       </dl>
     </div>

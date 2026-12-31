@@ -9,8 +9,11 @@ const stamp={by:me,at:ago(14),author:names[me]}
 const orders=["무선 키보드 세트","저소음 마우스","노트북 거치대"].map((shop_sale_name,i)=>({
   uniq:String(501+i),shop_ord_no:"DEMO-100"+i,shop_id:["온라인몰","브랜드몰","온라인몰"][i],
   order_name:["정다온","한지우","김가람"][i],to_name:["정다온","한지우","김가람"][i],order_htel:i?("0100000000"+i):phone,
-  shop_sale_name,shop_opt_name:i?"실버":"블랙",sale_cnt:1,wdate:new Date(ago(120+i*600)).toLocaleDateString("ko-KR")
+  shop_sale_name,shop_opt_name:i?"실버":"블랙",sale_cnt:1,ord_status:i?"출고대기":"신규주문",wdate:new Date(ago(120+i*600)).toISOString()
 }))
+if(["consult-lines","consult-line-picked","link-lines"].includes(mode)){
+  orders.push({...orders[1],uniq:"509",shop_sale_name:"노트북 거치대",shop_opt_name:"접이식",sale_cnt:2})
+}
 export const grid={memoOrders:()=>orders,screenStatus:"배송관리"}
 export const memoIdentity=()=>identity, injector=()=>null, useAdminSession=()=>{}, useDeployment=()=>{}
 export const localNetworkPermission=async()=>"granted",findHoldMemo=()=>undefined,watchOrderHold=()=>()=>{},completeShippedHolds=async()=>[]

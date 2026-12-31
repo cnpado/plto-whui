@@ -6,11 +6,12 @@ import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { erpTimeText, timeText } from "@/lib/date"
+import { timeText } from "@/lib/date"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { OrderStatus } from "./StatusBadge"
+import { MemoOrderSummary } from "./MemoOrderSummary"
 import { Input, SearchInput } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { memoIdentity } from "@/bridge/erp-shell"
@@ -776,10 +777,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
             .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)
             .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} picked={chosen === o} className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", chosen !== o && "bg-panel")} onClick={() => choose(chosen ? undefined : o)}>
-              <strong className="font-semibold">{String(o.shop_ord_no)} · {String(o.shop_id)}</strong>
-              <p>{[o.shop_sale_name,o.shop_opt_name,o.sale_cnt+"개"].join(" ")}</p>
-              <p>{String(o.order_name)} → {String(o.to_name)}</p>
-              <small>{erpTimeText(String(o.wdate ?? ""))} · 관리번호 {String(o.uniq)}</small>
+              <MemoOrderSummary order={o} />
               {note.compare && samePhone(o,note.phone) && <p className="text-info-fg">연락처 일치</p>}
             </ListButton>)}
           {chosen && <>

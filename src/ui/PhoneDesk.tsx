@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react"
 import { timeText } from "@/lib/date"
 import { ask } from "@/lib/ask"
 import { discardConsultation } from "@/lib/confirmation-questions"
-import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "@/components/icons"
+import {Phone,TriangleAlert,X} from "@/components/icons"
 import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
 import {Input,SearchInput} from "@/components/ui/input"
@@ -13,7 +13,7 @@ import {canDismiss,checkAccount,connectOrder,lookup,recentHistory,recentNotes,ty
 import {request,saveMessage,type Feed,type Order,type Session} from "@/bridge/team-memos"
 import {loadErpMemos} from "@/bridge/erp-grid"
 import {injector} from "@/bridge/erp-shell"
-import {OrderStatus} from "./StatusBadge"
+import {MemoOrderSummary} from "./MemoOrderSummary"
 import {MemoFooter, MemoHeader, MemoSheet} from "./MemoSheet"
 import {cn} from "@/lib/utils"
 import {MemoComposer} from "./MemoComposer"
@@ -262,17 +262,10 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>)}
       {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", isTarget(o) ? "face-picked bg-row-selected" : "bg-background")}>
         <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", isTarget(o) ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
-          <span className="flex items-center gap-2">
-            <strong className="flex-1 truncate">{[...new Set([o.order_name,o.to_name].map(value).filter(Boolean))].join(" / ")}</strong>
-            <OrderStatus status={value(o.ord_status)}/>
-            {expanded===o?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}
-          </span>
-          <span className="block truncate">{value(o.shop_sale_name)}</span>
-          <span className="text-label text-muted-foreground">{value(o.shop_name)||value(o.shop_id)} · {value(o.wdate).slice(0,10)} · {value(o.shop_ord_no)}</span>
+          <MemoOrderSummary order={o} expanded={expanded===o}/>
         </ListButton>
         {expanded===o && <div className="space-y-2 px-3 pb-3 text-table">
-          <p>{value(o.shop_opt_name)} · {value(o.invoice_no)||"송장 미등록"}</p>
-          <p className="text-label text-muted-foreground">관리번호 {value(o.uniq)}</p>
+          <p className="text-label text-muted-foreground">{o.invoice_no ? "송장 "+value(o.invoice_no) : "송장 미등록"}</p>
           {logs.map((line,i)=><p key={i} className="line-clamp-2 text-muted-foreground">{line}</p>)}
           <Button variant={isTarget(o)?"outline":"default"} size="sm" disabled={disabled||!o.shop_ord_no}
             onClick={()=>{choose(isTarget(o)?undefined:o);setReply("");toggle(false)}}>{isTarget(o)?"주문 연결 해제":selected?"이 주문으로 변경":"이 주문에 메모"}</Button>
@@ -290,7 +283,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       {saved?<p role="status">{selected?"주문 메모를 접수했습니다.":reply?"상담에 답글을 남겼습니다.":"메모를 저장했습니다."}</p>:!stored && <>
         <div className="flex items-center justify-between gap-2 text-table">
           {selected ? <span className={cn("min-w-0 break-all font-medium", outside && "text-warning-fg")}>
-            메모 대상 · {value(selected.shop_name)||value(selected.shop_id)} · {value(selected.shop_ord_no)}{outside && " (현재 목록 밖)"}
+            메모 대상 · {value(selected.shop_name)||value(selected.shop_id)} · {value(selected.shop_ord_no)} · 관리번호 {value(selected.uniq)}{outside && " (현재 목록 밖)"}
           </span> : <span>{reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>}
           {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
         </div>
