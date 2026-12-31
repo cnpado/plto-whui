@@ -2,6 +2,7 @@ import * as React from "react"
 import { Select as SelectPrimitive } from "radix-ui"
 import { Check, ChevronDown } from "@/components/icons"
 
+import { menuSurface } from "./menu-parts"
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
 import { fieldClass } from "./input"
@@ -63,7 +64,7 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         position={position}
         sideOffset={4}
         className={cn(
-          "relative z-(--z-popover) enter-pop origin-(--radix-select-content-transform-origin) max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-card p-1 shadow-elev-2 text-foreground",
+          menuSurface, "relative z-(--z-popover) origin-(--radix-select-content-transform-origin) max-h-(--radix-select-content-available-height)",
           position === "popper" && "w-full min-w-(--radix-select-trigger-width)",
           className,
         )}

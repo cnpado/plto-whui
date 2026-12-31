@@ -185,16 +185,16 @@ function CtxItem({ item: i }: { item: ActionItem }) {
   if (i.sub)
     return (
       <ContextMenuSub>
-        <ContextMenuSubTrigger className="text-table" disabled={i.disabled}>{i.label}</ContextMenuSubTrigger>
+        <ContextMenuSubTrigger disabled={i.disabled}>{i.label}</ContextMenuSubTrigger>
         <ContextMenuSubContent className="min-w-48">
           {i.sub.map((s) => (
-            <ContextMenuItem key={s.label} className="text-table" disabled={s.disabled} onSelect={() => runAction(s.el)}>{s.label}</ContextMenuItem>
+            <ContextMenuItem key={s.label} disabled={s.disabled} onSelect={() => runAction(s.el)}>{s.label}</ContextMenuItem>
           ))}
         </ContextMenuSubContent>
       </ContextMenuSub>
     )
   return (
-    <ContextMenuItem className="text-table" disabled={i.disabled} title={hintOf(i, 1)}
+    <ContextMenuItem disabled={i.disabled} title={hintOf(i, 1)}
       onSelect={() => i.el && runAction(i.el)}>
       {i.label}
     </ContextMenuItem>
@@ -208,7 +208,7 @@ export function SelectionContextItems({ model }: { model: ActionModel }) {
     const items = model.selection[k]
     if (!items.length) continue
     blocks.push(<ContextMenuSeparator key={k + "-sep"} />)
-    blocks.push(<ContextMenuLabel key={k + "-label"} className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">{KIND_LABEL[k]}</ContextMenuLabel>)
+    blocks.push(<ContextMenuLabel key={k + "-label"}>{KIND_LABEL[k]}</ContextMenuLabel>)
     items.forEach((i) => blocks.push(<CtxItem key={i.label} item={i} />))
   }
   const subs = SUB_KINDS.filter((k) => model.selection[k].length)
@@ -216,7 +216,7 @@ export function SelectionContextItems({ model }: { model: ActionModel }) {
   for (const k of subs)
     blocks.push(
       <ContextMenuSub key={k}>
-        <ContextMenuSubTrigger className="text-table">{subLabel(k, model.noun)}</ContextMenuSubTrigger>
+        <ContextMenuSubTrigger>{subLabel(k, model.noun)}</ContextMenuSubTrigger>
         <ContextMenuSubContent className="max-h-[min(520px,var(--radix-context-menu-content-available-height))] min-w-56">
           {subGroups(k, model.selection[k]).map((g, gi) => [
             gi > 0 && <ContextMenuSeparator key={"sep" + gi} />,

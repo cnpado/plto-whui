@@ -296,4 +296,8 @@ export const survey=[
     found:["화면별로 크기·굵기·색을 조합해 같은 구역용 제목도 크기가 달랐습니다."],
     changed:["여섯 역할의 글자 조합을 적용하고 관련 항목, 묶음, 구역, 패널과 창의 여백 기준을 고정했습니다."],
     views:[["주문","tables.html","detail"],["가격","price-adjust.html","picked"],["메모","memos.html","detail"],["설정","settings.html","roles"]]},
+  {title:"작업 메뉴와 우클릭의 항목·하위 메뉴",when:"같은 작업을 도구 줄의 버튼이나 우클릭으로 고를 때",status:"개선",at:"12-31 10:23",check:"표와 업무 탭을 우클릭하고 도구 줄에서 처리 메뉴를 엽니다. 항목 높이와 제목이 같고 긴 하위 메뉴를 끝까지 볼 수 있는지 확인합니다.",
+    found:["같은 메뉴 줄에 진입점마다 높이·글자·하위 메뉴 여백을 따로 적었습니다."],
+    changed:["두 메뉴의 항목·제목·구분선·하위 메뉴를 같은 부품으로 만들었습니다. 클릭 지점과 원본 작업은 유지합니다."],
+    views:[["주문","selection.html","menu-order"],["상품","selection.html","menu-product"],["여러 페이지","tables.html","order-pages-menu"]]},
 ]

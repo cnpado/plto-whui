@@ -19,12 +19,12 @@ export interface CategoryMenuProps {
 function CategoryItem({ node, run }: { node: CategoryNode; run: (id: number) => void }) {
   const pick = (name: ReactNode) => (
     // 창을 여는 동작이므로 메뉴가 닫히고 포커스가 정리된 뒤 실행한다.
-    <ContextMenuItem data-row-only className="text-table" onSelect={() => window.setTimeout(() => run(node.id), 0)}>{name}</ContextMenuItem>
+    <ContextMenuItem data-row-only onSelect={() => window.setTimeout(() => run(node.id), 0)}>{name}</ContextMenuItem>
   )
   if (!node.children.length) return pick(<span className="truncate">{node.name}</span>)
   return (
     <ContextMenuSub>
-      <ContextMenuSubTrigger className="text-table"><span className="truncate">{node.name}</span></ContextMenuSubTrigger>
+      <ContextMenuSubTrigger><span className="truncate">{node.name}</span></ContextMenuSubTrigger>
       <ContextMenuSubContent className={MENU}>
         {pick(<span className="truncate">「{node.name}」에 넣기</span>)}
         <ContextMenuSeparator />
@@ -38,9 +38,9 @@ export function CategoryMenu({ count, categories, run }: CategoryMenuProps) {
   return <>
     <ContextMenuSeparator />
     <ContextMenuSub>
-      <ContextMenuSubTrigger className="text-table" disabled={!count || !categories.length}>분류에 넣기</ContextMenuSubTrigger>
+      <ContextMenuSubTrigger disabled={!count || !categories.length}>분류에 넣기</ContextMenuSubTrigger>
       <ContextMenuSubContent className={MENU}>
-        <ContextMenuLabel className="text-label font-normal text-muted-foreground">마스터상품 {count.toLocaleString()}개</ContextMenuLabel>
+        <ContextMenuLabel>마스터상품 {count.toLocaleString()}개</ContextMenuLabel>
         {categoryTree(categories).map((c) => <CategoryItem key={c.id} node={c} run={run} />)}
       </ContextMenuSubContent>
     </ContextMenuSub>

@@ -106,14 +106,14 @@ function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
         return <ContextMenuSeparator key={key} />
       case "label":
         return (
-          <ContextMenuLabel key={key} className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">
+          <ContextMenuLabel key={key}>
             {e.text}
           </ContextMenuLabel>
         )
       case "sub":
         return (
           <ContextMenuSub key={key}>
-            <ContextMenuSubTrigger className="text-table">{e.text}</ContextMenuSubTrigger>
+            <ContextMenuSubTrigger>{e.text}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-48">{renderEntries(e.children, `${key}.`)}</ContextMenuSubContent>
           </ContextMenuSub>
         )
@@ -123,7 +123,6 @@ function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
             key={key}
             disabled={!e.enabled}
             title={e.tooltip}
-            className="text-table"
             onSelect={(ev) => {
               const native = ev as unknown as Event
               // 메뉴가 닫히고 포커스가 정리된 뒤 ERP 동작(대개 확인 창·모달)을 연다.
@@ -194,32 +193,31 @@ export function RowContextMenuContent({
         {menu.temporary ? "우클릭한 행에만 적용" : <>선택 <b className="font-semibold text-foreground">{formatCount(menu.selected)}</b>{menu.unit}에 적용</>}
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {formatCount(menu.offscreen)}{menu.unit} 포함</span>}
       </div>
-      {menu.detail && <ContextMenuItem ref={detailRef} data-row-only className="text-table" disabled={disabled}
+      {menu.detail && <ContextMenuItem ref={detailRef} data-row-only disabled={disabled}
         aria-keyshortcuts="E" onSelect={event => {
           if (!disabled) window.setTimeout(() => menu.detail?.click(event), 0)
         }}>
         {menu.detail.label}
         <ContextMenuShortcut>E</ContextMenuShortcut>
       </ContextMenuItem>}
-      {sendEl && <ContextMenuItem ref={sendRef} className="text-table" disabled={sendDisabled}
+      {sendEl && <ContextMenuItem ref={sendRef} disabled={sendDisabled}
         aria-keyshortcuts="Q" onSelect={() => {
           if (!sendDisabled) runAction(sendEl)
         }}>
         상품전송
         <ContextMenuShortcut>Q</ContextMenuShortcut>
       </ContextMenuItem>}
-      {menu.shop && <ContextMenuItem ref={shopRef} data-row-only className="text-table" disabled={menu.shop.disabled}
+      {menu.shop && <ContextMenuItem ref={shopRef} data-row-only disabled={menu.shop.disabled}
         aria-keyshortcuts="V" onSelect={event => window.setTimeout(() => menu.shop?.click(event), 0)}>
         {menu.shop.label}
         <ContextMenuShortcut>V</ContextMenuShortcut>
       </ContextMenuItem>}
-      {menu.add && <ContextMenuItem data-row-only className="text-table" disabled={menu.add.disabled || menu.selected > 1}
+      {menu.add && <ContextMenuItem data-row-only disabled={menu.add.disabled || menu.selected > 1}
         onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}
-      {menu.reference && <ContextMenuItem data-row-only className="text-table" disabled={menu.reference.disabled}
+      {menu.reference && <ContextMenuItem data-row-only disabled={menu.reference.disabled}
         onSelect={event => window.setTimeout(() => menu.reference?.click(event), 0)}>{menu.reference.label}</ContextMenuItem>}
       {menu.selected > 1 && (
         <ContextMenuItem
-          className="text-table"
           onSelect={(ev) => {
             // 메뉴를 닫지 않고, 이 행만 선택한 상태로 다시 구성한다.
             ev.preventDefault()
@@ -236,12 +234,12 @@ export function RowContextMenuContent({
         entries.length ? (
           renderEntries(entries)
         ) : hasTools ? null : (
-          <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
+          <ContextMenuLabel>쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
       ) : (
         <>
-          <ContextMenuLabel className="text-label font-normal text-muted-foreground">플토 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
-          {onShowOriginal && <ContextMenuItem className="text-table" onSelect={onShowOriginal}>
+          <ContextMenuLabel>플토 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
+          {onShowOriginal && <ContextMenuItem onSelect={onShowOriginal}>
             원래 표 보기
           </ContextMenuItem>}
         </>
