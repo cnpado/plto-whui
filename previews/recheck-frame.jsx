@@ -55,13 +55,13 @@ function One(){
 // 실제 화면의 클레임 버튼과 알림, 처리 창을 그대로 쓴다. 플토와 메모 서버만 가상이다. 첫 조회까지 5초 걸린다.
 function Flow(){
   return <>
-    <nav aria-label="업무 탭" className="flex h-10 items-center justify-end bg-muted text-table text-muted-foreground"><ClaimCenter account="whui:tabs:demo" onOpen={()=>{}} onScreen={()=>{}}/></nav>
+    <nav aria-label="업무 탭" className="flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground"><ClaimCenter account="whui:tabs:demo" onOpen={()=>{}} onScreen={()=>{}}/></nav>
     <p className="p-4 text-table">5초 뒤 오른쪽 위 「클레임」에 재확인 건수가 보입니다. 눌러서 주문을 골라 보세요.</p>
   </>
 }
 function Menu(){
   const [rechecks,opened=false]=menus[state],[shown,show]=useState(opened)
-  return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-10 items-center justify-end bg-muted text-table text-muted-foreground">
+  return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground">
     <ClaimMenu claims={[]} seen={null} fresh={0} failed={false} open={shown} onOpenChange={show} onPick={()=>show(false)} onScreen={()=>show(false)}
       alerts onAlerts={()=>{}} rechecks={rechecks} onRecheck={()=>show(false)}/>
   </nav>

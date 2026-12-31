@@ -175,6 +175,7 @@
   --sidebar-panel-active: var(--sidebar);
   --sidebar-border: var(--info); /* zinc-700 */
   --sidebar-muted-foreground: #8e8e98; /* 어두운 면에서 4.5:1을 넘는 보조 글자 */
+  --sidebar-danger-fg: #f87171; /* red-400: 어두운 면 위의 급한 숫자 */
 
   /* 움직임. 나타날 때만 쓴다 */
   --motion-fast: 120ms; /* 층 2: 메뉴·팝오버·도움말 */
@@ -345,6 +346,27 @@
     --foreground: var(--primary-foreground); --muted-foreground: var(--selected-foreground-muted); --subtle-foreground: var(--selected-foreground-muted);
     --accent: var(--selected-hover); --field: var(--selected-hover); --field-hover: var(--selected-hover); --ring: var(--field-base);
     background-color: var(--primary); color: var(--foreground);
+  }
+  /* 업무 탭 줄(레일과 같은 어두운 면) 위의 것. 패널을 열어 흰 면이 된 버튼에서는 원래 값으로 돌아간다. */
+  .face-bar:not([aria-expanded="true"]) {
+    --foreground: var(--sidebar-active-foreground); --muted-foreground: var(--sidebar-foreground);
+    --accent: var(--sidebar-panel); --field: var(--sidebar-panel); --field-hover: var(--sidebar-panel); --ring: var(--field-base);
+    --primary: var(--card); --primary-foreground: var(--sidebar); --danger-fg: var(--sidebar-danger-fg); --warning-fg: var(--warning);
+  }
+  /* 지금 보는 업무 탭. 36px 탭의 흰 면을 48px 줄 끝까지 내리고, 아래 양옆 8px을 오목하게 채워 작업 영역과 잇는다. */
+  .tab-joined { position: relative; z-index: 1; isolation: isolate; }
+  .tab-joined::before, .tab-joined::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+  .tab-joined::before { inset: 0 0 -6px; border-radius: var(--radius) var(--radius) 0 0; background: var(--card); } /* grid4-ok: (줄 48 - 탭 36) / 2 */
+  .tab-joined::after {
+    inset: auto -8px -6px; height: 8px; /* grid4-ok: (줄 48 - 탭 36) / 2 */
+    background:
+      radial-gradient(circle at 0 0, transparent 7.5px, var(--card) 8px) left / 8px 8px no-repeat,
+      radial-gradient(circle at 100% 0, transparent 7.5px, var(--card) 8px) right / 8px 8px no-repeat;
+  }
+  /* 작업 영역의 왼쪽 위 모서리. 플토 원본과 새 화면이 똑같이 깎여 보이도록 화면을 자르지 않고 줄 쪽에서 덮는다. */
+  .work-corner {
+    position: absolute; top: 100%; left: 0; width: 16px; height: 16px; pointer-events: none;
+    background: radial-gradient(circle at 100% 100%, transparent 15.5px, var(--sidebar) 16px);
   }
   /* 여러 개를 고르는 표의 행, 내용이 긴 카드: 짙은 회색 면. 버튼은 희게 띄운다. 면 색은 쓰는 곳에서 row-selected로 준다. */
   .face-picked {

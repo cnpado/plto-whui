@@ -59,7 +59,7 @@ function Menu(){
   const [memoCount,isNew=false,tags=0,offline=false]=memos[state]??[2]
   const [memoOpen,setMemoOpen]=useState(false),[memoNew,setMemoNew]=useState(isNew),[tagged,setTagged]=useState(tags)
   const [shown,show]=useState(opened),[left,setLeft]=useState(count),[alerts,setAlerts]=useState(on)
-  return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-10 items-center justify-end bg-muted text-table text-muted-foreground">
+  return <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground">
     <ClaimMenu claims={claims} seen={seen} fresh={shown?0:left} failed={failed} open={shown} onOpenChange={v=>{show(v);setLeft(0)}}
       onPick={()=>show(false)} onScreen={()=>show(false)} alerts={alerts} onAlerts={setAlerts}/>
     <span className="mr-3 h-full"><MemoTabButton open={memoOpen} count={memoCount} fresh={memoNew} tagged={tagged} alert={offline}

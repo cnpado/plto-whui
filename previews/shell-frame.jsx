@@ -75,7 +75,7 @@ function Example(){
   if(!on)return <ShellOffButton onTurnOn={()=>setOn(true)}/>
   return <>
     <Shell onTurnOff={()=>setOn(false)}/>
-    <div className="fixed top-10 right-0 bottom-0 left-16 text-foreground">
+    <div className="fixed top-12 right-0 bottom-0 left-16 text-foreground">
       {[...views.values()].map(data=><Activity key={data.name} mode={current===data?"visible":"hidden"}><Content data={data}/></Activity>)}
     </div>
     <PriceRestorer/>

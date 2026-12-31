@@ -185,7 +185,7 @@ export function Alerts({state}){
   const count=empty||state==="button-none"?0:total(seen,calm)
   const mark=on=>on&&<TriangleAlert className="size-4 text-warning-fg"/>
   return <>
-    <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-10 items-center justify-end bg-muted text-table text-muted-foreground"><div className="relative h-full">
+    <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground"><div className="relative h-full">
       <WorkButton label="알림" icon={<Bell className="size-4"/>} count={count} urgent={!calm} fresh={!open&&(state==="button-new"||popup&&state!=="claim-notice")} aria-expanded={open} onClick={()=>show(!open)}>
         {state==="button-problem" && <WifiOff className="size-4 text-warning-fg"/>}
       </WorkButton>
@@ -214,10 +214,10 @@ const tabs=["신규주문","출고관리","쇼핑몰 상품 관리","문의","�
 function Strip({title,children}){
   return <section className="space-y-2">
     <h3 className="type-label">{title}</h3>
-    <div className="flex h-10 items-center gap-1 overflow-hidden bg-muted pl-3 text-table text-muted-foreground">
-      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">{tabs.map((t,i)=><span key={t}
-        className={cn("flex h-8 w-36 shrink-0 items-center rounded-md px-3",i===0&&"bg-background font-semibold text-foreground")}>{t}</span>)}</div>
-      <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-md bg-background text-foreground">
+    <div className="flex h-12 items-center gap-1 overflow-hidden bg-sidebar pl-4 text-table text-sidebar-foreground">
+      <div className="flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden px-2">{tabs.map((t,i)=><span key={t}
+        className={cn("flex h-9 w-40 shrink-0 items-center px-3",i===0&&"tab-joined font-semibold text-foreground")}>{t}</span>)}</div>
+      <div className="face-bar flex h-8 shrink-0 items-center overflow-hidden rounded-md bg-field text-foreground">
         {["퀵등록","퀵수집","판매자센터"].map(t=><Button key={t} variant="ghost" size="sm" className="h-full rounded-none">{t}</Button>)}</div>
       {children}
     </div>

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * 업무 탭 줄의 할 일 숫자(메모·클레임 공용, 2026-12-29 사용자 요청).
- * 색은 급한 정도(평소 검정, 급하면 빨강. 주황은 빨강과 비슷해 뺐다), 채운 원은 새로 들어온 것이 있음을 뜻한다. 숫자는 처리해야 할 전체 건수다.
+ * 색은 급한 정도(평소 글자색, 급하면 빨강. 주황은 빨강과 비슷해 뺐다), 채운 원은 새로 들어온 것이 있음을 뜻한다. 숫자는 처리해야 할 전체 건수다.
  * 채워도 크기와 자리가 같아 옆 글자가 움직이지 않는다.
  */
 export function WorkCount({ count, urgent, fresh }: { count: number; urgent: boolean; fresh: boolean }) {
@@ -20,7 +20,7 @@ export function WorkButton({ label, icon, count, urgent, fresh, children, ...pro
   label: string; icon: ReactNode; count: number; urgent: boolean; fresh: boolean
 }) {
   return <Button variant="ghost" size="sm" {...props}
-    className="h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
+    className="face-bar h-full rounded-none px-4 text-inherit aria-expanded:rounded-t-lg hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
     {icon}{label}<WorkCount {...{count, urgent, fresh}} />{children}
   </Button>
 }
