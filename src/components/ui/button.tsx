@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 /*
- * 버튼 (docs/design-tokens.md 「컴포넌트 모양」)
+ * 버튼 (docs/design-tokens.md 「버튼」)
  * - default: 주 버튼(검은 면). 한 구역에 하나.
  * - outline: 보조 버튼(옅은 면, 선 없음).
  * - ghost: 낮은 버튼(글자·아이콘만). aria-pressed="true"면 눌린 면.

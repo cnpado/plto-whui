@@ -32,7 +32,7 @@ const rules = [
   // 안내와 창은 공용 컴포넌트로만 그린다(docs/design-tokens.md 「상태를 알리는 자리」, 「창」). only는 검사하지 않을 파일이다.
   { re: /(?<!<Alert\b[^>]*)\brole="alert"/g, only: /[\\/]components[\\/]/, why: "직접 만들지 않고 LoadFailed(불러오지 못함), Alert(저장 실패와 경고), FieldError(입력칸 오류)" },
   { re: /\btext-destructive\b(?!-)/g, only: /[\\/]components[\\/]/, why: "글자는 text-danger-fg. 문장이면 LoadFailed·Alert·FieldError" },
-  { re: /<dialog\b/g, only: /[\\/](?:DialogFrame|ConfirmDialog)\.tsx$/, why: "작업 창은 DialogFrame, 한 번 더 묻는 창은 ConfirmDialog" },
+  { re: /<dialog\b/g, only: /[\\/](?:DialogFrame|ConfirmDialog)\.tsx$/, why: "작업 창은 WorkDialog, 한 번 더 묻는 창은 ConfirmDialog(docs/design-tokens.md 「창」, 「한 번 더 묻기」)" },
   { re: /불러오는 중입니다/g, why: "Loading과 「○○을 불러오는 중…」" },
   { re: />다시 시도</g, only: /[\\/](?:DetailImageBar|ImageLibrary)\.tsx$/, why: "조회는 「다시 불러오기」(LoadFailed의 reload). 「다시 시도」는 저장, 전송, 올리기에만" },
   { re: polite, why: "「하세요」로 맺는다(docs/design-tokens.md 「문구와 표기」)" },

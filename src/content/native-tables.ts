@@ -2,7 +2,7 @@ import { TABLE as T } from "@/lib/table-tokens"
 import { nativeColors as C } from "@/styles/theme"
 
 /*
- * 플토 원본 표를 공용 표 모양 하나로 맞춘다(docs/design-tokens.md 「플토 표」).
+ * 플토 원본 표를 공용 표 모양 하나로 맞춘다(docs/design-tokens.md 「플토 원본 표」).
  * 플토는 같은 역할의 표에 화면마다 다른 클래스를 쓰므로, 이름 대신 제목칸(th)의 놓임새로 역할을 가린다.
  * 내용과 입력칸, 정렬, 선택은 원본 그대로다. 모양만 바꾸므로 값이나 저장에 영향을 주지 않는다.
  */
