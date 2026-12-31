@@ -3,6 +3,7 @@
  * 같은 브랜드의 상품명 형식과, 참고 상품에서 값을 채운 항목을 지금 단계에 맞춰 보여 준다.
  * 상품을 찾고 양식에 넣는 일은 ReferenceSource(bridge/product-reference.ts)가 한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { ArrowLeft, Check, PanelRightClose } from "@/components/icons"
 import { Button } from "@/components/ui/button"
@@ -179,7 +180,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
     </>
   }
 
-  return <aside aria-label="참고 상품" className="face-panel flex h-full min-h-0 flex-col bg-background text-table text-foreground">
+  return <SupportPanel layout="edge" aria-label="참고 상품" className="flex h-full min-h-0 flex-col text-table text-foreground">
     <header className="flex shrink-0 items-center gap-2 py-3 pr-3 pl-4">
       <h2 className="type-section flex-1">참고 상품</h2>
       <Button variant="ghost" size="icon-sm" aria-label="참고 상품 접기" title="참고 상품 접기" onClick={onCollapse}><PanelRightClose /></Button>
@@ -202,5 +203,5 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
           {undoable && <Button variant="outline" size="sm" onClick={() => { result.undo!(); setResult(null) }}>되돌리기</Button>}
         </footer>}
       </>}
-  </aside>
+  </SupportPanel>
 }

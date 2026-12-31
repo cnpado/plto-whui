@@ -1,4 +1,5 @@
 /** 상품 수정 창의 머리말, 구역 목록, 바뀐 항목 안내. 입력칸은 플토 양식이 그린다(bridge/product-form.ts). */
+import { SupportPanel } from "@/components/ui/panel"
 import { CircleAlert } from "@/components/icons"
 import { type ReactNode } from "react"
 import type { ProductView } from "@/bridge/product-form"
@@ -37,7 +38,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
 export type NavItem = { id: string; label: string; problem?: boolean; changed?: boolean; mark?: ReactNode; disabled?: boolean }
 
 export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][]; current: string; onSelect(id: string): void }) {
-  return <nav aria-label="상품 정보 구역" className="face-panel flex flex-col gap-1">
+  return <SupportPanel as="nav" layout="edge" aria-label="상품 정보 구역" className="flex flex-col gap-1">
     {groups.map((items, i) => <div key={i} className={cn("flex flex-col gap-1", i > 0 && "mt-2 border-t pt-3")}>
       {items.map(({ id, label, problem, changed, mark, disabled }) =>
         <ListButton key={id} disabled={disabled} selected={id === current} picked={id === current}
@@ -49,7 +50,7 @@ export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][];
             : changed && <span className="text-label font-normal text-muted-foreground">수정</span>}
         </ListButton>)}
     </div>)}
-  </nav>
+  </SupportPanel>
 }
 
 /** 새 상품을 등록하는 단계. 앞 단계를 마치기 전에는 다음 단계를 열 수 없다. */

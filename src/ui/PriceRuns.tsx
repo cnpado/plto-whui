@@ -1,6 +1,7 @@
 /*
  * 가격 일괄 조정 창의 「진행 중」과 「지난 기록」. 왼쪽에서 조정을 고르고 오른쪽에서 상품별 가격과 이력을 보고 원복한다.
  */
+import { SupportPanel, TaskColumns } from "@/components/ui/panel"
 import { useEffect, useRef, useState } from "react"
 import { RefreshCw } from "@/components/icons"
 
@@ -58,17 +59,17 @@ export function PriceRuns({ book, runs, failed, reading, done, onRuns, onBusy }:
   const run = runs?.find(r => r.id === picked) ?? runs?.[0]
   const lock = (on: boolean) => { setBusy(on); onBusy(on) }
 
-  if (failed && !runs) return <div className="face-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-background">
+  if (failed && !runs) return <SupportPanel as="div" layout="list" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
     <LoadFailed reading={reading} reload={() => void onRuns()}>{failed}</LoadFailed>
-  </div>
+  </SupportPanel>
   if (!runs) return <Loading className="m-auto">기록을 불러오는 중…</Loading>
-  if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
+  if (!run) return <SupportPanel as="div" layout="list" className="flex min-h-0 flex-1 items-center justify-center">
     <EmptyMessage>{failed
       ? done ? "마지막 조회 때 끝난 가격 조정은 없었습니다." : "마지막 조회 때 진행 중인 가격 조정은 없었습니다."
       : done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
-  </div>
-  return <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col">
-    <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="face-panel w-80 shrink-0 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
+  </SupportPanel>
+  return <TaskColumns>
+    <SupportPanel as="ul" layout="list" aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="w-80 shrink-0 space-y-1 overflow-y-auto p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
       {runs.map(r => {
         const status = runStatus(r), on = r.id === run.id
         return <li key={r.id}><ListButton picked={on} aria-pressed={on} disabled={busy && !on} className="w-full flex-col items-stretch gap-1 px-3" onClick={() => setPicked(r.id)}>
@@ -80,9 +81,9 @@ export function PriceRuns({ book, runs, failed, reading, done, onRuns, onBusy }:
           <span className="truncate type-help">{r.shops.join(", ")} · {dayText(r.at)} {r.by}</span>
         </ListButton></li>
       })}
-    </ul>
+    </SupportPanel>
     <RunDetail key={run.id} stale={!!failed} book={book} run={run} onRuns={onRuns} onBusy={lock} />
-  </div>
+  </TaskColumns>
 }
 
 function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book: PriceBook; run: PriceRun; onRuns: () => Promise<void>; onBusy: (busy: boolean) => void }) {
@@ -219,7 +220,7 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
           }))} />}
     </div>
 
-    <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
+    <SupportPanel as="section" className="shrink-0 space-y-related">
     <h4 className="type-section">처리 이력</h4>
     <ol aria-label="처리 이력" className="max-h-20 space-y-1 [@media(max-height:720px)]:max-h-9 overflow-y-auto text-label">
       {[...run.log].reverse().map((entry, i) => <li key={i} className="flex gap-3">
@@ -227,7 +228,7 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
         <span className="min-w-0 break-words">{logText(entry)}{entry.by && <span className="text-muted-foreground"> · {entry.by}</span>}{entry.error && <span className="text-danger-fg"> · {entry.error}</span>}</span>
       </li>)}
     </ol>
-    </section>
+    </SupportPanel>
 
     {/* 원복할지 정하기 전에 읽을 것이라 버튼 바로 위에 둔다. */}
     <div className="shrink-0 space-y-2 empty:hidden">

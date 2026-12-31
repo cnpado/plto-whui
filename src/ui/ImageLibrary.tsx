@@ -2,6 +2,7 @@
  * 이미지 보관함. 상세설명, 상품 이미지 칸, 머리말·꼬리말에서 열어 이미지를 골라 넣고, 관리 화면에서는 정리만 한다.
  * 왼쪽은 용도, 가운데는 이미지, 오른쪽은 마지막에 누른 이미지의 정보, 아래는 넣을 순서다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { dayText } from "@/lib/date"
 import { ArrowRight, Check, EyeOff, ImagePlus, Images, Layers, Loader2, RefreshCw, Trash2, X } from "@/components/icons"
@@ -121,11 +122,11 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
               {!shown.length && <Nothing where={where} query={query} total={view.images.length} onAll={() => go("all")} />}
             </div>
           </section>
-          <aside aria-label="이미지 정보" className="face-panel w-72 shrink-0 overflow-y-auto bg-background p-4">
+          <SupportPanel layout="info" aria-label="이미지 정보" className="w-72 shrink-0 overflow-y-auto">
             {manage && chosen.length > 1 ? <Bulk key="bulk" images={chosen} update={update} onClear={() => setPicked([])} />
               : current ? <Info key={current.id} image={current} source={source} update={update} canReplace={view.canReplace && !!upload} />
               : <EmptyMessage className="py-12">이미지를 누르면 용도와 이름을 볼 수 있습니다.</EmptyMessage>}
-          </aside>
+          </SupportPanel>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 border-t border-table-line p-8 text-center">
@@ -184,7 +185,7 @@ function Nav({ images, sets, context, query, where, onGo }: { images: LibraryIma
   )
   const filter = (id: LibraryFilter, label: string, hint?: string) => row(id, label, count(id), where === id, id, hint)
   return (
-    <nav aria-label="이미지 분류" className="face-panel flex w-52 shrink-0 flex-col gap-4 overflow-y-auto bg-background p-2">
+    <SupportPanel as="nav" layout="edge" aria-label="이미지 분류" className="flex w-52 shrink-0 flex-col gap-group overflow-y-auto p-2">
       <ul>
         {context.place !== "manage" && filter("suggested", "추천", "이 자리에 맞는 용도에서 이 상품, 같은 브랜드, 전체 공용 순")}
         {filter("all", "전체")}
@@ -197,7 +198,7 @@ function Nav({ images, sets, context, query, where, onGo }: { images: LibraryIma
         {filter("untagged", "정리 필요", "용도를 정하지 않은 이미지")}
         {filter("hidden", "숨긴 이미지", "목록에서만 숨깁니다. 상품에 넣은 이미지는 그대로 보입니다.")}
       </ul></NavGroup>
-    </nav>
+    </SupportPanel>
   )
 }
 

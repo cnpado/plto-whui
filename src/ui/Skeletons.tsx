@@ -2,6 +2,7 @@
  * 데이터를 기다리는 동안의 자리표시. 고정 틀(frame)이 화면을 바꿀 때와 표가 데이터를 불러올 때 쓴다.
  * 자리·크기는 실제 머리말(PageHeader)·표(OrderTable)와 같게 둬서, 데이터가 오면 칸만 바뀌어 보이게 한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { memo, useId } from "react"
 import { Menu } from "@/components/icons"
 
@@ -139,7 +140,7 @@ export const WorkspaceSkeleton = memo(function WorkspaceSkeleton({ detail }: { d
         <TableSkeleton />
       </div>
       <div className="min-w-80 max-w-[720px]" style={{ width: saved ? `calc((100% - 8px) * ${saved / 100})` : 380 }}>
-        <div className="flex h-full flex-col gap-3 rounded-lg face-panel bg-background p-4">
+        <SupportPanel as="div" className="flex h-full flex-col gap-related">
           <Bar w={120} className="h-5" />
           <div className="flex gap-3">
             <Bar w={48} className="h-12 rounded-md" />
@@ -154,7 +155,7 @@ export const WorkspaceSkeleton = memo(function WorkspaceSkeleton({ detail }: { d
               <Bar className={i % 2 ? "w-1/2" : "w-2/3"} />
             </div>
           ))}
-        </div>
+        </SupportPanel>
       </div>
     </div>
   )

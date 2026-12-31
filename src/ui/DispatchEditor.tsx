@@ -1,3 +1,4 @@
+import { SupportPanel } from "@/components/ui/panel"
 import { orderStatusValue } from "@/bridge/order-status"
 /*
  * 출고 탭 추가·수정·삭제 창. 조건마다 한 줄(항목 · 방식 · 값)이고, 아래에서 이 탭에 들어갈 주문을 바로 확인한다.
@@ -151,7 +152,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
           {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
         </div>
         {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
-        <div className="h-44 overflow-y-auto face-panel rounded-lg bg-background p-2 text-table">
+        <SupportPanel as="div" layout="list" className="h-44 overflow-y-auto p-2 text-table">
           {pending || incomplete || !matched.length ? <p className="flex h-full items-center justify-center text-muted-foreground">
             {pending ? "주문을 불러온 뒤 확인할 수 있습니다." : incomplete ? "조건을 채우면 해당하는 주문이 보입니다." : "조건에 맞는 주문이 없습니다."}
           </p> : <ul>
@@ -167,7 +168,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
             })}
             {matched.length > SHOWN && <li className="px-2 py-1 type-help">외 {(matched.length - SHOWN).toLocaleString()}건</li>}
           </ul>}
-        </div>
+        </SupportPanel>
       </section>
     </DialogBody>
     <DialogFooter panels>

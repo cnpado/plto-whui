@@ -3,6 +3,7 @@
  * 넣기는 보관함에서 바로 꺼내 커서 자리에 넣고, 본문은 이미 들어 있는 이미지의 순서를 보며 정리한다.
  * 이름, 용도, 세트를 고치는 일은 이미지 보관함(ImageLibrary)에서 한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, Replace, Trash2, Undo2 } from "@/components/icons"
 
@@ -62,7 +63,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
   const go = (next: Tab) => { setTab(next); setSwap(null) }
 
   return (
-    <aside aria-label="상세설명 이미지" className="face-panel flex h-full w-64 flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
+    <SupportPanel layout="list" aria-label="상세설명 이미지" className="flex h-full w-64 flex-col overflow-hidden text-table text-foreground">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
         <PanelTabs title="상세설명 이미지" value={tab} onChange={go}
           tabs={[{ id: "body", label: mode === "source" ? name : `${name} ${images.length}` }, { id: "insert", label: "넣기" }]} />
@@ -87,7 +88,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
         {upload && <Upload upload={upload} disabled={mode === "readonly"} />}
         {library.status !== "off" && <Button variant="outline" size="sm" className="flex-1" onClick={onLibrary}><Images />전체 보기</Button>}
       </footer>}
-    </aside>
+    </SupportPanel>
   )
 }
 

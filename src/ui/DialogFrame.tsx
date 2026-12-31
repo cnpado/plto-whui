@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type SyntheticEvent } from "react"
 import { PortalContainerContext } from "@/lib/portal"
 import { cn } from "@/lib/utils"
+import { TaskColumns } from "@/components/ui/panel"
 import { DialogTitle } from "./DialogTitle"
 import { cellPosition, type CellRect } from "./cell-position"
 
@@ -133,24 +134,29 @@ export function DialogContent({ title, onClose, disabled, tools, description, he
   </>
   return form
     ? <form {...form} className={column}>{content}</form>
-    : <div ref={ref} className={column} data-whui-area={area} onKeyDown={onKeyDown}>{content}</div>
+    : <div ref={ref} aria-busy={disabled} className={column} data-whui-area={area} onKeyDown={onKeyDown}>{content}</div>
 }
 
 /** 추가 확인은 양식 밖에서 열어 제출이 겹치지 않게 한다. */
-export function WorkDialog({ size, outside, overlay, ...props }: ContentProps & {
+export function WorkDialog({ size, outside, overlay, side, ...props }: ContentProps & {
   size: DialogSize
   outside?: boolean
   overlay?: ReactNode
+  /** 제목과 버튼 줄 옆까지 이어지는 참고 정보. */
+  side?: ReactNode
 }) {
   return <DialogFrame label={props.title} size={size} outside={outside} onClose={props.disabled ? undefined : props.onClose}>
-    <DialogContent {...props} />
+    {side ? <TaskColumns layout="split">
+      {side}
+      <DialogContent {...props} className="min-w-0 flex-1 max-sm:flex-auto max-sm:max-h-none" />
+    </TaskColumns> : <DialogContent {...props} />}
     {overlay}
   </DialogFrame>
 }
 
 /** 양식이나 안내문이 길 때 제목과 버튼 줄은 남겨 놓는다. 표와 목록은 자체 스크롤을 쓴다. */
 export function DialogBody({ sections, children }: { sections?: boolean; children: ReactNode }) {
-  return <div className={cn("flex min-h-0 flex-col overflow-y-auto overscroll-contain px-window pb-window [&>*]:shrink-0", sections ? "gap-section" : "gap-group")}>
+  return <div className={cn("flex min-h-0 flex-auto flex-col overflow-y-auto overscroll-contain px-window pb-window [&>*]:shrink-0", sections ? "gap-section" : "gap-group")}>
     {children}
   </div>
 }

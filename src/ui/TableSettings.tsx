@@ -1,3 +1,4 @@
+import { SupportPanel } from "@/components/ui/panel"
 import { ListButton } from "@/components/ui/list-button"
 /*
  * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 데이터 정렬(ERP 「데이터 정렬」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
@@ -104,7 +105,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
             {sortTools.length > 0 && (
               <ErpToolRows title="데이터 정렬" icon={ArrowUpDown} groups={sortTools} onDone={() => setOpen(false)} />
             )}
-            <section aria-label="강조 규칙" className="face-panel flex flex-col gap-3 rounded-lg bg-background p-3">
+            <SupportPanel as="section" aria-label="강조 규칙" className="flex flex-col gap-related">
               <p className="flex items-center justify-between gap-2 font-semibold">강조 규칙 <Emphasis>빨간 칩</Emphasis></p>
               <label className="flex items-center gap-2">
                 <Checkbox checked={s.qtyOn} onCheckedChange={(v) => setTableSettings({ qtyOn: v === true })} />
@@ -163,7 +164,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                   </span>
                 </div>
               </div>
-            </section>
+            </SupportPanel>
             <label className="flex items-center gap-2">
               <Checkbox checked={s.badgeImgOn} onCheckedChange={(v) => setTableSettings({ badgeImgOn: v === true })} />
               <span>상품명 앞에 배송 배지 표시</span>

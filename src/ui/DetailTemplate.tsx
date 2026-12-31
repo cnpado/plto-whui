@@ -4,6 +4,7 @@
  * 마스터 상품에서는 연결된 쇼핑몰 상품에 한꺼번에 적용한다. 상품 저장과 별개로 바로 바뀌므로 적용하기 전에 확인한다.
  * 템플릿은 여러 상품이 함께 쓰므로 저장하기 전에 함께 바뀌는 상품 수를 확인한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ChevronRight, Loader2, Plus, Undo2 } from "@/components/icons"
 
@@ -187,7 +188,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
         ? <Loading>템플릿을 불러오는 중…</Loading>
         : <LoadFailed reload={source.reload}>{view.message || "템플릿을 불러오지 못했습니다."}</LoadFailed>}</Middle>
       : <div className="flex min-h-0 flex-1">
-        <nav aria-label="템플릿 고르기" className="face-panel flex w-60 shrink-0 flex-col bg-background">
+        <SupportPanel as="nav" layout="edge" aria-label="템플릿 고르기" className="flex w-60 shrink-0 flex-col">
           <div className="p-3 pb-2"><SearchInput value={query} onValueChange={setQuery} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {!query.trim() && <li><Row name="없음" note="머리말·꼬리말을 쓰지 않음" current={use ? use.total > use.applied && `${use.total - use.applied}개` : view.chosen === null && "사용 중"} picked={picked === null} onClick={() => pick(null)} /></li>}
@@ -196,7 +197,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
             {!rows.length && <EmptyMessage>{query.trim() ? "맞는 템플릿이 없습니다." : "아직 만든 템플릿이 없습니다."}</EmptyMessage>}
           </ul>
           <div className="p-3 pt-2"><Button variant="outline" size="sm" className="w-full" disabled={busy} onClick={() => pick("new")}><Plus />새 템플릿</Button></div>
-        </nav>
+        </SupportPanel>
         {picked === null ? <Middle>{!(use ? use.applied : view.chosen !== null) ? <>
             <p className="font-medium">{NONE}</p>
             <p className="break-keep text-muted-foreground">{use ? `연결된 쇼핑몰 상품 ${use.total}개 모두 머리말·꼬리말을 쓰지 않습니다.` : "이 상품은 머리말·꼬리말을 쓰지 않습니다."}<br />{rows.length ? "왼쪽에서 템플릿을 고르세요." : "‘새 템플릿’을 눌러 만드세요."}</p>

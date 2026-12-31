@@ -1,3 +1,4 @@
+import { SupportPanel } from "@/components/ui/panel"
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { timeText } from "@/lib/date"
 import { ask } from "@/lib/ask"
@@ -193,12 +194,12 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
         {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>navigate(5)}>
           전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
         </Button>}
-        <dl className="grid grid-cols-2 gap-3 face-panel rounded-lg bg-background p-4 tabular-nums [&_dt]:text-muted-foreground">
+        <SupportPanel as="dl" className="grid grid-cols-2 gap-related tabular-nums [&_dt]:text-muted-foreground">
           <dt>실행 버전</dt><dd>{data.version}</dd>
           <dt>가동 시간</dt><dd>{Math.floor(data.uptime/3600)}시간 {Math.floor(data.uptime/60)%60}분</dd>
           <dt>사용 가능 계정</dt><dd>{data.staff.filter(u=>!u.disabled).length}명</dd>
           <dt>주문 접수 확인 필요</dt><dd>{data.pending}건</dd>
-        </dl>
+        </SupportPanel>
       </> : page===1 ? <>
         {data.rolesOnly && <strong className="font-semibold">직원 및 권한</strong>}
         <p className="text-muted-foreground">{data.local
@@ -228,11 +229,11 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
             <Button size="sm" variant="ghost" disabled={busy} onClick={()=>setConfirm({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
           </>}
           </div>
-          {confirm?.target===u.account && <div className="face-panel flex items-center gap-2 rounded-lg bg-background p-3">
+          {confirm?.target===u.account && <SupportPanel as="div" className="flex items-center gap-related">
             <span className="flex-1">{confirm.text}</span>
             <Button variant="outline" onClick={()=>setConfirm(undefined)}>취소</Button>
             <Button key={confirm.op} {...confirmFocus} disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>{CONFIRM[confirm.op]}</Button>
-          </div>}
+          </SupportPanel>}
         </div>)}</fieldset>
       </> : page===2 ? <>
         <p>최근 백업　{data.backup ? time(Number(data.backup.slice(5,18))) : "아직 없음"}</p>

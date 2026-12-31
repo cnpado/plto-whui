@@ -3,6 +3,7 @@
  * 쇼핑몰별 카테고리 목록은 설정 창(CategoryTemplateDialog)의 것을 그대로 쓰고,
  * 화면에만 있는 일(분류 묶음·즐겨찾기·이름과 분류 수정·고정·일괄 적용·내역·삭제)을 더한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { ChevronRight, Ellipsis, EyeOff, Folder, FolderOpen, Plus, Star, Trash2 } from "@/components/icons"
 
@@ -78,7 +79,7 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
   })
 
   return (
-    <aside aria-label="템플릿 목록" className="face-panel flex w-72 shrink-0 flex-col rounded-lg bg-background">
+    <SupportPanel layout="list" aria-label="템플릿 목록" className="flex w-72 shrink-0 flex-col">
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <SearchInput value={query} onValueChange={setQuery} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} />
         <div role="group" aria-label="템플릿 범위" className="flex flex-wrap gap-1">
@@ -122,7 +123,7 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
       <Button variant="ghost" size="sm" className="m-2 shrink-0 justify-start text-muted-foreground" onClick={source.hidden}>
         <EyeOff /> 숨긴 카테고리 보기
       </Button>
-    </aside>
+    </SupportPanel>
   )
 }
 

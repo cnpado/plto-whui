@@ -4,6 +4,7 @@
  * 저장하기 전에 원래 가격을 사내 메모 서버에 남기고, 「진행 중」에서 원복하거나 정한 날에 자동으로 원복한다.
  * 쇼핑몰에는 전송하지 않는다. 계산은 lib/price-adjust.ts, 조회와 저장은 bridge/price-products.ts, 기록과 원복은 bridge/price-runs.ts.
  */
+import { SupportPanel, TaskColumns } from "@/components/ui/panel"
 import { useEffect, useId, useRef, useState } from "react"
 import { RefreshCw } from "@/components/icons"
 
@@ -326,10 +327,10 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         <PriceRuns key={tab} book={book} runs={shownRuns} failed={records.error} reading={records.reading} done={tab === "done"} onRuns={readRuns} onBusy={lockRun} />
       </div>
     </> : <>
-    <div className="flex min-h-0 flex-1 gap-4 px-window max-md:flex-col">
+    <TaskColumns layout="window">
       {/* 고른 상품에 함께 적용하는 조정과 원복은 한 패널, 대상을 거르는 쇼핑몰은 다른 패널이다. 상품 표는 흰 바탕에 바로 놓는다. */}
       <fieldset disabled={saving} aria-label="조정 조건" className="flex w-80 shrink-0 flex-col gap-2 max-md:max-h-60 max-md:w-full max-md:overflow-y-auto">
-        <div className="face-panel flex shrink-0 flex-col gap-6 rounded-lg bg-background p-3">
+        <SupportPanel as="div" className="flex shrink-0 flex-col gap-section">
         <section className="space-y-2">
           <h3 className="type-section">조정</h3>
           <div className="flex items-center gap-2">
@@ -363,8 +364,8 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
           </> : <Alert variant="warning"><AlertTitle>기록과 원복을 쓸 수 없습니다.</AlertTitle>
             <AlertDescription>메모 서버에 연결되지 않았거나 이전 버전입니다. 지금 저장하면 원래 가격이 남지 않습니다.</AlertDescription></Alert>}
         </section>
-        </div>
-        <section className="face-panel flex min-h-0 flex-1 flex-col gap-2 rounded-lg bg-background p-3 max-md:flex-none">
+        </SupportPanel>
+        <SupportPanel as="section" className="flex min-h-0 flex-1 flex-col gap-related max-md:flex-none">
           <h3 className="shrink-0 type-section">쇼핑몰{shopList.length > 0 && <span className="font-normal text-muted-foreground"> {shopList.filter(s => s.on).length} / {shopList.length}</span>}</h3>
           {!shopList.length ? <p className="type-help">찾은 상품이 있는 쇼핑몰이 여기에 나옵니다.</p>
           : <ul aria-label="쇼핑몰" className="-mr-2 -ml-1 min-h-0 flex-1 space-y-1 overflow-y-auto pr-2 pl-1 max-md:flex-none">
@@ -384,7 +385,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 : <span className="w-20 shrink-0" />}
             </li>)}
           </ul>}
-        </section>
+        </SupportPanel>
       </fieldset>
       <div role="group" aria-label="상품" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -443,7 +444,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
         </div>
         {!loading && hidden > 0 && groups.length > 0 && <p className="shrink-0 type-help">켜 둔 쇼핑몰에 없는 상품 {won(hidden)}개는 숨겼습니다.</p>}
       </div>
-    </div>
+    </TaskColumns>
     <DialogFooter panels notice={(blocked || warnings > 0 || outside > 0) && <>
       {blocked && (records.error
         ? <ReloadWarning reading={records.reading} reload={reload}>

@@ -3,6 +3,7 @@
  * 왼쪽에서 템플릿을 고르고 오른쪽에서 쇼핑몰별 카테고리를 확인한다. 두 목록은 따로 스크롤한다.
  * 펼친 쇼핑몰의 상세 양식은 플토 것이라 <slot name="detail">로 그 줄 아래에 보인다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus } from "@/components/icons"
 
@@ -136,7 +137,7 @@ function Templates({ view, source, open, onCollapse }: { open: boolean; view: Ca
   const busy = !!view.busy || view.opening !== null
 
   return (
-    <aside hidden={!open} aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col bg-background" onKeyDown={moveSearchRow}>
+    <SupportPanel layout="edge" hidden={!open} aria-label="카테고리 템플릿" className="flex w-80 shrink-0 flex-col" onKeyDown={moveSearchRow}>
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-1">
           <h3 className="type-section mr-auto pl-1">템플릿</h3>
@@ -167,7 +168,7 @@ function Templates({ view, source, open, onCollapse }: { open: boolean; view: Ca
         </ul>
         {!rows.length && <EmptyMessage className="py-12">{query.trim() ? "맞는 템플릿이 없습니다." : TABS.find((t) => t.key === tab)!.empty}</EmptyMessage>}
       </div>
-    </aside>
+    </SupportPanel>
   )
 }
 
