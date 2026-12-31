@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { TABLE } from "@/lib/table-tokens"
-import { nativeColors, overlayCss } from "./overlays"
+import { nativeColors } from "@/styles/theme"
+import { overlayCss } from "./overlays"
 
 const app = readFileSync("src/styles/app.css", "utf8")
 const token = (name: string) => app.match(new RegExp(`^\\s*--${name}:\\s*([^;]+);`, "m"))?.[1].trim()

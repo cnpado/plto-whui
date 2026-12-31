@@ -11,3 +11,7 @@ declare module "*.svg" {
   const url: string
   export default url
 }
+declare module "virtual:theme" {
+  const values: Readonly<Record<string, string>>
+  export default values
+}

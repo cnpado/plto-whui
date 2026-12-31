@@ -1,5 +1,5 @@
 import { TABLE as T } from "@/lib/table-tokens"
-import { nativeColors as C } from "./overlays"
+import { nativeColors as C } from "@/styles/theme"
 
 /*
  * 플토 원본 표를 공용 표 모양 하나로 맞춘다(docs/design-tokens.md 「플토 표」).

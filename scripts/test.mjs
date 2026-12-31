@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, rmSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
+import { themePlugin } from "./theme.mjs"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const out = join(root, "node_modules", ".cache", "whui-test")
@@ -26,6 +27,7 @@ await Promise.all(
       entryPoints: [f],
       outfile: outFiles[i],
       bundle: true,
+      plugins: [themePlugin],
       platform: "node",
       format: "esm",
       target: "node22",

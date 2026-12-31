@@ -2,7 +2,7 @@
  * 「카테고리 템플릿 설정」 창에서 플토가 그리는 쇼핑몰 상세의 모양.
  * 창의 나머지는 새 화면(ui/CategoryTemplateDialog)이다. 상세는 쇼핑몰마다 양식이 달라 공통 틀과 단계별 목록만 맞춘다.
  */
-import { nativeColors as C } from "./overlays"
+import { nativeColors as C } from "@/styles/theme"
 
 export function categoryDialogCss(sh: string, font: string): string {
   // 공통 입력칸·버튼 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.

@@ -1,4 +1,5 @@
 import * as esbuild from "esbuild"
+import { themePlugin } from "./theme.mjs"
 import {readFileSync,writeFileSync} from "node:fs"
 import {join,relative,resolve} from "node:path"
 import {memoStates} from "../previews/memo-states.mjs"
@@ -769,7 +770,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     loader:screen?.shell?{".svg":"dataurl"}:{},
-    plugins:dispatch||screen?.tables?[tablePreview(root,dispatch,screen?.shell)]:screen?[{name:"demo-"+screen.name,setup(b){
+    plugins:[themePlugin,...(dispatch||screen?.tables?[tablePreview(root,dispatch,screen?.shell)]:screen?[{name:"demo-"+screen.name,setup(b){
       // 화면과 공용 부품은 그대로 묶는다. 허용한 외부 연결만 미리보기 응답으로 바꾼다.
       b.onResolve({filter:/^@\/bridge\//},a=>screen.bindings.includes(a.path.slice("@/bridge/".length))?{path:path(screen.name+"-fixture.js")}:undefined)
     }}]:productForm?[{name:"demo-product",setup(b){
@@ -784,7 +785,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
       b.onResolve({filter:/^@\/bridge\/erp-search$/},()=>({path:path("row-menu-fixture.js")}))
     }}]:recheck?[{name:"demo-recheck",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|memo-nav|price-io|recheck|seller-center|shipment-orders)$/},()=>({path:path("recheck-fixture.js")}))
-    }}]:[],
+    }}]:[])],
     alias:screen?{}:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))

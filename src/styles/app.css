@@ -51,6 +51,7 @@
  * - Shadow DOM 안에서 쓰므로 변수는 :host에 둔다.
  */
 :host {
+  --radius-tag: 4px;
   --radius: 0.75rem; /* 12px: 카드·창. 컨트롤은 rounded-md(8px) */
 
   /* 바탕·글자 (zinc) */

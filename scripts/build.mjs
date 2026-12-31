@@ -7,6 +7,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as esbuild from "esbuild"
+import { themePlugin } from "./theme.mjs"
 import { syncDir } from "./sync-dir.mjs"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -58,6 +59,7 @@ const content = await esbuild.build({
   tsconfig: join(root, "tsconfig.json"),
   loader: { ".svg": "dataurl" },
   plugins: [
+    themePlugin,
     {
       name: "virtual-css",
       setup(b) {

@@ -1,5 +1,7 @@
-/*
- * 공용 표의 치수. 값은 app.css의 --table-* 와 같다(content/overlays.test.ts가 비교한다).
- * 새 표(ui/OrderTable, ui/DataTable)와 플토 원본 표(content/native-tables)가 함께 쓴다.
- */
-export const TABLE = { headHeight: 36, rowHeight: 36, groupGap: 4, cellX: 8, cellY: 4, formX: 16, formY: 12 } as const
+import { pixels } from "@/styles/theme"
+
+/** shadcn 표·가상 행과 원본 표의 공통 치수. 값은 app.css에서 한 번만 정한다. */
+export const TABLE = {
+  headHeight: pixels("table-head-height"), rowHeight: pixels("table-row-height"), groupGap: pixels("table-group-gap"),
+  cellX: pixels("table-cell-x"), cellY: pixels("table-cell-y"), formX: pixels("table-form-x"), formY: pixels("table-form-y"),
+} as const

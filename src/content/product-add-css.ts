@@ -2,7 +2,7 @@
  * 상품 등록 화면, SKU상품 등록·상세 창, 쇼핑몰 상품(일반·단일) 추가 창(bridge/product-add.ts)의 배치.
  * 구역 목록과 이름·입력칸 두 칸 배치는 상품 수정 창(product-form-css.ts)과 같고, 여기에는 그 양식에만 있는 항목을 둔다.
  */
-import { nativeColors as C } from "./overlays"
+import { nativeColors as C } from "@/styles/theme"
 
 export function productAddCss(sh: string, font: string): string {
   const up = ":not(#whui-none):not(#whui-none)"

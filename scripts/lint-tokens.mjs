@@ -153,8 +153,8 @@ for (const d of dirs) {
     source
       .split("\n")
       .forEach((line, i) => {
-        // 문서 쪽 색 상수는 overlays.ts의 nativeColors 한곳에만 둔다(app.css와 같은지는 테스트가 검사).
-        if (!/\.test\.|overlays\.ts$/.test(f) && !/^\s*(\/\/|\*|\/\*)/.test(line) && /#(?:[a-f\d]{6}|[a-f\d]{3})\b(?=["'`;\s])|\brgba?\(\s*\d/i.test(line)) {
+        // 원본 창·표도 빌드할 때 app.css에서 읽는다.
+        if (!/\.test\./.test(f) && !/^\s*(\/\/|\*|\/\*)/.test(line) && /#(?:[a-f\d]{6}|[a-f\d]{3})\b(?=["'`;\s])|\brgba?\(\s*\d/i.test(line)) {
           count++
           console.log(`${relative(root, f)}:${i + 1}  직접 지정한 색 대신 역할 토큰`)
         }

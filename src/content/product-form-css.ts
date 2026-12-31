@@ -2,7 +2,7 @@
  * 구역으로 묶은 상품 수정 창(bridge/product-form.ts)의 배치.
  * 입력칸, 버튼, 옵션 표의 모양은 overlays.ts의 상세 창 규칙을 그대로 쓰고, 여기서는 표 모양 양식을 이름과 입력칸 두 칸으로 푼다.
  */
-import { nativeColors as C } from "./overlays"
+import { nativeColors as C } from "@/styles/theme"
 
 export function productFormCss(sh: string, font: string): string {
   // 상세 창 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.

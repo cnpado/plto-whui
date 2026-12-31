@@ -1,5 +1,5 @@
 /* 상품 정보 일괄 수정 창과 SKU상품 매칭 창의 배치. 표시는 bridge/product-tools.ts가 붙인다. */
-import { nativeColors as C } from "./overlays"
+import { nativeColors as C } from "@/styles/theme"
 
 export function productToolsCss(sh: string, font: string): string {
   const up = ":not(#whui-none):not(#whui-none)"
