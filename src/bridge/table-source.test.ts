@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { GRIDS, LISTS } from "@/content/table-connections"
+import { GRIDS, LISTS } from "./table-connections"
+import { embeddedList, embeddedSupport } from "./embedded-table"
+import type { ErpGrid } from "./erp-grid"
 import { buttonsWidth, drawable } from "./table-source"
 import type { TNode } from "./template"
 
@@ -32,4 +34,32 @@ test("연결 목록에 같은 원본을 두 번 적지 않는다", () => {
   assert.equal(new Set(GRIDS.map(g => g.id)).size, GRIDS.length)
   assert.equal(new Set(LISTS.map(l => l.match + l.heads.join())).size, LISTS.length)
   assert.equal(LISTS.every(l => l.heads.length > 0), true)
+})
+
+test("원본 표는 열이 준비된 뒤 같은 ID의 구별 열과 원본 입력 조건을 확인한다", () => {
+  const link = { id: "test", label: "예시", column: "title" }
+  const support = (keys: string[], template = "") =>
+    embeddedSupport({ columnKeys: () => keys, embeddedTemplates: () => [template] } as unknown as ErpGrid, link)
+  assert.equal(support(["selectionRowHeaderCol"]), "waiting")
+  assert.equal(support(["another"]), "native")
+  assert.equal(support(["title"], "<input>"), "native")
+  assert.equal(support(["title"]), "connected")
+})
+
+test("원본 목록의 표시와 버튼을 열 순서대로 넘기고 원래 대상을 한 번만 누른다", () => {
+  let calls = 0
+  const { rows, columns } = embeddedList({
+    columns: [{ title: "수량", width: "20%" }, { title: "동작" }],
+    rows: [{ marked: true, cells: [[{ kind: "text", text: "1000", tone: null }],
+      [{ kind: "button", text: "열기", pressed: true, disabled: false, click: () => { calls++ } }]] }],
+  }, { label: "예시", match: "", heads: ["수량"], kinds: { 수량: "number" } })
+  assert.equal(columns[0].width, "20%")
+  assert.equal(columns[0].align, "right")
+  assert.equal(rows[0].selected, true)
+  assert.deepEqual(rows[0].cells[0], { kind: "number", value: "1000" })
+  const cell = rows[0].cells[1]
+  if (cell.kind !== "actions") throw new Error("실행 버튼이 없습니다.")
+  assert.equal(cell.actions[0].pressed, true)
+  cell.actions[0].onClick()
+  assert.equal(calls, 1)
 })

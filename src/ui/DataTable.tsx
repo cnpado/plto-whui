@@ -1,6 +1,6 @@
 import type { KeyboardEventHandler, MouseEvent, ReactNode } from "react"
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "@/components/icons"
-import type { Tone } from "@/bridge/template"
+import type { TableColumn, TableRecord, TableValue } from "@/lib/table-values"
 import { Button } from "@/components/ui/button"
 import { CellLink } from "@/components/ui/cell-button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -14,46 +14,7 @@ import { TablePager, type PageState } from "./TablePager"
 import { toneText } from "./tone"
 import { Loading } from "@/components/ui/loading"
 
-/*
- * 공용 표. 화면은 열과 값만 넘기고, 칸의 모양은 종류(kind)가 정한다.
- * 새 모양이 필요하면 화면에서 꾸미지 말고 여기에 종류를 더한다(docs/design-tokens.md 「공용 표」).
- */
-export type TableValue =
-  | { kind: "text"; text: string; tone?: Tone }
-  /** 수량·건수. 숫자가 아니면 받은 글자를 그대로 보인다. */
-  | { kind: "number"; value: string | number }
-  | { kind: "money"; value: string | number }
-  | { kind: "date"; text: string }
-  | { kind: "status"; text: string; tone: Tone }
-  | { kind: "link"; text: string; onClick: () => void }
-  | { kind: "actions"; actions: { label: string; onClick: () => void; disabled?: boolean; /** 고른 항목 */ pressed?: boolean }[] }
-  | { kind: "image"; src: string; alt: string }
-  | { kind: "check"; label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
-  | { kind: "input"; label: string; value: string; onChange: (value: string) => void; disabled?: boolean; invalid?: boolean }
-  | { kind: "select"; label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean }
-  /** 플토 셀 템플릿처럼 이미 공용 컴포넌트로 그린 내용. wrap은 버튼이 여럿일 때 자르지 않고 줄을 바꾼다. */
-  | { kind: "node"; node: ReactNode; wrap?: boolean }
-  /** 이미지와 이름, 배지와 이름, 버튼 여럿처럼 한 칸에 나란히 놓는 내용 */
-  | { kind: "group"; items: TableValue[] }
-
-export interface TableColumn {
-  key: string
-  title: string
-  /** 제목에 마우스를 올리면 보이는 도움말 */
-  hint?: string
-  /** px 또는 원본의 비율("8%") */
-  width?: number | string
-  align?: "left" | "center" | "right"
-  sort?: "asc" | "desc" | null
-  onSort?: () => void
-}
-
-export interface TableRecord {
-  key: string
-  cells: TableValue[]
-  selected?: boolean
-  onSelect?: () => void
-}
+export type { TableColumn, TableRecord, TableValue } from "@/lib/table-values"
 
 const count = (value: string | number) => {
   const plain = String(value).replace(/,/g, "").trim()
@@ -76,9 +37,9 @@ export function TableValueView({ value: v }: { value: TableValue }) {
     </span>
     case "image": return <img src={v.src} alt={v.alt} className="inline-block size-7 shrink-0 rounded object-contain" onError={e => { e.currentTarget.style.visibility = "hidden" }}/>
     case "check": return <Checkbox className="block" aria-label={v.label} checked={v.checked} disabled={v.disabled} onCheckedChange={next => v.onChange(next === true)}/>
-    case "input": return <Input className="h-7 text-table" aria-label={v.label} aria-invalid={v.invalid || undefined} value={v.value} disabled={v.disabled} onChange={e => v.onChange(e.target.value)}/>
+    case "input": return <Input compact aria-label={v.label} aria-invalid={v.invalid || undefined} value={v.value} disabled={v.disabled} onChange={e => v.onChange(e.target.value)}/>
     case "select": return <Select value={v.value} disabled={v.disabled} onValueChange={v.onChange}>
-      <SelectTrigger className="h-7 w-full" aria-label={v.label}><SelectValue placeholder="선택"/></SelectTrigger>
+      <SelectTrigger compact className="w-full" aria-label={v.label}><SelectValue placeholder="선택"/></SelectTrigger>
       <SelectContent>{v.options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
     </Select>
     case "node": return <div className={v.wrap ? "flex flex-wrap items-center gap-1" : "truncate"}>{v.node}</div>

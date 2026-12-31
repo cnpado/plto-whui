@@ -25,7 +25,7 @@ export function DetailImageBar({ upload, disabled = false, pick = true }: {
           event.currentTarget.value = ""
           void upload.add(files)
         }}/>
-      <span role="status" className="text-table text-muted-foreground tabular-nums">
+      <span role="status" className="type-table text-muted-foreground tabular-nums">
         {busy ? `이미지 올리는 중 ${done}/${total}` :
           added ? `${added}장을 넣었습니다. 상품을 저장해야 반영됩니다.` :
           disabled ? "읽기 전용이라 이미지를 넣을 수 없습니다." : "편집기에 끌어 놓거나 붙여넣어도 됩니다."}

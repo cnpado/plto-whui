@@ -10,7 +10,7 @@ import { Button } from "./button"
  * data-edited: 저장하지 않은 수정 / aria-invalid: 오류.
  */
 export const fieldClass = cn(
-  "rounded-md bg-field text-body text-foreground outline-none transition-colors",
+  "rounded-md bg-field type-body outline-none transition-colors",
   "placeholder:text-muted-foreground hover:bg-field-hover",
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:ring-3 focus-visible:ring-ring-soft",
   "data-[edited=true]:bg-edited",
@@ -18,8 +18,13 @@ export const fieldClass = cn(
   "disabled:pointer-events-none disabled:opacity-50",
 )
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return <input type={type} data-slot="input" className={cn(fieldClass, "h-8 w-full min-w-0 px-3", className)} {...props} />
+/** 표·팝오버의 짧은 입력과 선택은 28px, 일반 양식은 32px이다. */
+export function fieldControl(compact = false) {
+  return cn(fieldClass, compact ? "h-compact px-2 type-table" : "h-control px-3")
+}
+
+function Input({ className, type, compact, ...props }: React.ComponentProps<"input"> & { compact?: boolean }) {
+  return <input type={type} data-slot="input" className={cn(fieldControl(compact), "w-full min-w-0", className)} {...props} />
 }
 
 type SearchProps = Omit<React.ComponentProps<"input">, "type" | "onChange" | "defaultValue" | "value"> & {
@@ -36,8 +41,8 @@ function SearchInput({ value, onValueChange, containerClassName, compact, withIc
   React.useImperativeHandle(ref, () => input.current!, [])
   return <div className={cn("relative min-w-0", containerClassName)}>
     {withIcon && <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />}
-    <Input {...props} ref={input} value={value} onChange={e => onValueChange(e.target.value)}
-      className={cn(compact && "h-7 pl-2 text-table", className, withIcon && "pl-8", compact ? "pr-8" : "pr-9")} />
+    <Input {...props} compact={compact} ref={input} value={value} onChange={e => onValueChange(e.target.value)}
+      className={cn(className, withIcon && "pl-8", compact ? "pr-8" : "pr-9")} />
     {value && !props.readOnly && !props.disabled &&
       <Button type="button" variant="ghost" size={compact ? "icon-sm" : "icon"} aria-label="검색어 지우기" title="검색어 지우기"
         className="absolute inset-y-0 right-0 text-muted-foreground hover:text-foreground focus-visible:ring-inset"

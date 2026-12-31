@@ -3,6 +3,7 @@
  * 넣기는 보관함에서 바로 꺼내 커서 자리에 넣고, 본문은 이미 들어 있는 이미지의 순서를 보며 정리한다.
  * 이름, 용도, 세트를 고치는 일은 이미지 보관함(ImageLibrary)에서 한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Check, GripVertical, ImagePlus, Images, Layers, Loader2, Replace, Trash2, Undo2 } from "@/components/icons"
 
@@ -12,7 +13,7 @@ import { SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { fileName, type BodyImage, type DetailBody } from "@/lib/detail-body"
 import { IMAGE_TYPES, imageTag } from "@/lib/detail-image"
-import { drawerImages, visibleImages, type LibraryContext, type LibraryImage, type LibrarySource } from "@/lib/image-library"
+import { drawerImages, imageSrc, visibleImages, type LibraryContext, type LibraryImage, type LibrarySource } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
 import { PanelTabs } from "./PanelHeader"
@@ -62,7 +63,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
   const go = (next: Tab) => { setTab(next); setSwap(null) }
 
   return (
-    <aside aria-label="상세설명 이미지" className="face-panel flex h-full w-64 flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
+    <SupportPanel layout="list" aria-label="상세설명 이미지" className="flex h-full w-64 flex-col overflow-hidden type-table">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
         <PanelTabs title="상세설명 이미지" value={tab} onChange={go}
           tabs={[{ id: "body", label: mode === "source" ? name : `${name} ${images.length}` }, { id: "insert", label: "넣기" }]} />
@@ -71,7 +72,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
         ? <Insert query={query} setQuery={setQuery} name={name} source={source} context={context} used={new Set(images.map((i) => i.url))} body={body} locked={mode === "readonly"} onInsert={insert} onLibrary={onLibrary}
             swap={target && <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
               <img src={target.url} alt="" className="size-10 shrink-0 rounded-sm object-cover object-top" />
-              <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block text-label text-muted-foreground">바꿀 이미지를 누르세요.</span></p>
+              <p className="min-w-0 flex-1"><span className="block truncate font-medium">{nameOf(target)}</span><span className="block type-help">바꿀 이미지를 누르세요.</span></p>
               <Button variant="outline" size="xs" onClick={() => go("body")}>취소</Button>
             </div>} />
         : <>{top}<Body name={name} images={images} mode={mode} nameOf={nameOf} onShow={body.show} onInsert={() => go("insert")}
@@ -87,7 +88,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
         {upload && <Upload upload={upload} disabled={mode === "readonly"} />}
         {library.status !== "off" && <Button variant="outline" size="sm" className="flex-1" onClick={onLibrary}><Images />전체 보기</Button>}
       </footer>}
-    </aside>
+    </SupportPanel>
   )
 }
 
@@ -146,7 +147,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
             e.dataTransfer.setData("text/html", imageTag(image.url, Math.min(image.width, body.width)))
           }}
           className="relative w-full flex-col items-stretch gap-1 p-1 whitespace-normal">
-          <img src={image.url} alt="" loading="lazy" draggable={false} className="h-20 w-full rounded-sm bg-muted object-cover object-top" />
+          <img src={imageSrc(image)} alt="" loading="lazy" draggable={false} className="h-20 w-full rounded-sm bg-muted object-cover object-top" />
           {used.has(image.url) && <span title={`${name}에 있음`} className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /><span className="sr-only">{name}에 있음</span></span>}
           <span className="truncate text-label">{image.name}</span>
         </ListButton>
@@ -164,7 +165,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
       {!swap && sets.length > 0 && <Group label="세트"><ul>
         {sets.map((set) => <li key={set.id}>
           <ListButton className="h-8 w-full py-0" disabled={locked} title={set.rows.map((i) => i.name).join("\n")} onClick={() => onInsert(set.rows, set.name)}>
-            <Layers className="text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{set.name}</span><span className="text-label text-muted-foreground tabular-nums">{set.rows.length}장</span>
+            <Layers className="text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{set.name}</span><span className="type-help tabular-nums">{set.rows.length}장</span>
           </ListButton>
         </li>)}
       </ul></Group>}
@@ -182,7 +183,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
-  return <section aria-label={label}><h3 className="px-1 pb-1 text-label font-medium text-muted-foreground">{label}</h3>{children}</section>
+  return <section aria-label={label}><h3 className="px-1 pb-1 type-label">{label}</h3>{children}</section>
 }
 function Center({ children }: { children: ReactNode }) {
   return <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 p-4 text-center">{children}</div>
@@ -225,7 +226,7 @@ function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRem
   </Center>
   const locked = mode === "readonly"
   return <div className="min-h-0 flex-1 overflow-y-auto p-2">
-    <p className="px-1 pb-2 text-label break-keep text-muted-foreground">{locked ? "누르면 그 자리로 갑니다." : "누르면 그 자리로 가고, 끌면 이미지 순서만 바뀝니다."}</p>
+    <p className="px-1 pb-2 type-help break-keep">{locked ? "누르면 그 자리로 갑니다." : "누르면 그 자리로 가고, 끌면 이미지 순서만 바뀝니다."}</p>
     <ul ref={list} aria-label={`${place} 이미지 순서`}>
       {images.map((image, i) => {
         const name = nameOf(image)
@@ -246,7 +247,7 @@ function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRem
             <img src={image.url} alt="" draggable={false} className="size-10 shrink-0 rounded-sm bg-muted object-cover object-top" />
             <span className="ml-1 grid min-w-0 flex-1">
               <span className="truncate font-medium">{name}</span>
-              <span className="truncate text-label text-muted-foreground tabular-nums">{i + 1}번째{image.width > 0 && ` · ${image.width}×${image.height}`}</span>
+              <span className="truncate type-help tabular-nums">{i + 1}번째{image.width > 0 && ` · ${image.width}×${image.height}`}</span>
             </span>
           </ListButton>
           {!locked && <>

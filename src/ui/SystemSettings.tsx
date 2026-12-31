@@ -1,3 +1,4 @@
+import { SupportPanel } from "@/components/ui/panel"
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { timeText } from "@/lib/date"
 import { ask } from "@/lib/ask"
@@ -20,8 +21,7 @@ import { settingsLeave, type SettingsEdit } from "@/lib/settings-edit"
 import { LeaveDialog } from "./LeaveDialog"
 import { ConfirmDialog } from "./ConfirmDialog"
 import { Loading } from "@/components/ui/loading"
-import { DialogFrame } from "./DialogFrame"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog } from "./DialogFrame"
 
 type System = {
   deployment?:Deployment
@@ -159,15 +159,30 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
     },10000)
     return ()=>{live=false;clearInterval(timer)}
   },[page,session,!!data,data?.rolesOnly,unknown])
-  return <DialogFrame label="시스템 관리" onClose={busy ? undefined : leave} className="w-[600px] text-body">
-    <div className="flex max-h-[calc(100vh-32px)] flex-col">
-    <DialogTitle title="시스템 관리" onClose={leave} disabled={busy}
-      tools={data && !loadError && !unknown && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}/>
+  return <WorkDialog title="시스템 관리" onClose={leave} disabled={busy} size="review"
+    tools={data && !loadError && !unknown && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}
+    overlay={<>
+      {(pending==="close" || pending==="name") && <LeaveDialog onStay={()=>setPending(undefined)} onLeave={()=>{
+        setPending(undefined)
+        if (pending==="close") close()
+        else account("")
+      }}/>}
+      {typeof pending==="number" && <ConfirmDialog title="인증 정보를 지우고 이동할까요?"
+        body="입력한 로그인 정보와 키만 지웁니다. 이름, 담당자 등 다른 수정 내용은 이 창에 남습니다."
+        action="지우고 이동" cancel="계속 수정" destructive onAnswer={yes=>{
+          setPending(undefined)
+          if (!yes || busy) return
+          if (beeperKey.current) beeperKey.current.value=""
+          phone.current?.clearSensitive()
+          images.current?.clearSensitive()
+          changePage(pending)
+        }}/>}
+    </>}>
     {data && !data.rolesOnly && <ToggleGroup type="single" variant="line" aria-label="시스템 관리 화면" className="px-2" disabled={busy}
       value={String(page)} onValueChange={v=>{if(v) navigate(Number(v))}}>
       {labels.map((label,i)=><ToggleGroupItem className="px-2" key={label} value={String(i)}>{label}</ToggleGroupItem>)}
     </ToggleGroup>}
-    <div className="min-h-0 max-h-[68vh] space-y-4 overflow-auto p-5">
+    <div className="min-h-0 space-y-group overflow-auto p-window text-body">
       {data && unknown && <ReloadWarning reading={busy} reload={()=>void run()}>변경 결과를 확인하지 못했습니다. 설정을 다시 불러와 확인하세요.</ReloadWarning>}
       {data && !unknown && loadError && <ReloadWarning reading={busy} reload={()=>void run()}>설정을 갱신하지 못해 이전 정보를 표시합니다. 다시 불러온 뒤 변경할 수 있습니다.</ReloadWarning>}
       {message && <Alert variant={message.variant}><AlertDescription>{message.text}</AlertDescription></Alert>}
@@ -179,12 +194,12 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
         {!!data.phoneAlerts?.length && <Button variant="outline" className="text-danger-fg" onClick={()=>navigate(5)}>
           전화기 {data.phoneAlerts.join(", ")} 연결 확인 필요 · 전화 연동 열기
         </Button>}
-        <dl className="grid grid-cols-2 gap-3 face-panel rounded-lg bg-background p-4 tabular-nums [&_dt]:text-muted-foreground">
+        <SupportPanel as="dl" className="grid grid-cols-2 gap-related tabular-nums [&_dt]:text-muted-foreground">
           <dt>실행 버전</dt><dd>{data.version}</dd>
           <dt>가동 시간</dt><dd>{Math.floor(data.uptime/3600)}시간 {Math.floor(data.uptime/60)%60}분</dd>
           <dt>사용 가능 계정</dt><dd>{data.staff.filter(u=>!u.disabled).length}명</dd>
           <dt>주문 접수 확인 필요</dt><dd>{data.pending}건</dd>
-        </dl>
+        </SupportPanel>
       </> : page===1 ? <>
         {data.rolesOnly && <strong className="font-semibold">직원 및 권한</strong>}
         <p className="text-muted-foreground">{data.local
@@ -199,7 +214,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
           <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-44 flex-1">
             <strong className="block font-semibold break-all">@{u.id} · {u.login ?? u.account}{u.account===session.account && " (나)"}</strong>
-            <span className="text-label text-muted-foreground">{u.name} · 최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
+            <span className="type-help">{u.name} · 최근 접속 {u.last ? time(u.last) : "기록 없음"}</span>
           </div>
           {u.admin && <strong className="font-semibold text-primary">관리자</strong>}
           {u.legacy && <span>기존 키 사용</span>}
@@ -214,11 +229,11 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
             <Button size="sm" variant="ghost" disabled={busy} onClick={()=>setConfirm({op:u.disabled?"enable":"disable",target:u.account,text:"@"+u.id+"의 접근을 "+(u.disabled?"허용":"중지")+"할까요?"})}>{u.disabled?"중지됨 · 허용":"접근 중지"}</Button>
           </>}
           </div>
-          {confirm?.target===u.account && <div className="face-panel flex items-center gap-2 rounded-lg bg-background p-3">
+          {confirm?.target===u.account && <SupportPanel as="div" className="flex items-center gap-related">
             <span className="flex-1">{confirm.text}</span>
             <Button variant="outline" onClick={()=>setConfirm(undefined)}>취소</Button>
             <Button key={confirm.op} {...confirmFocus} disabled={busy} onClick={()=>run(confirm.op,confirm.target)}>{CONFIRM[confirm.op]}</Button>
-          </div>}
+          </SupportPanel>}
         </div>)}</fieldset>
       </> : page===2 ? <>
         <p>최근 백업　{data.backup ? time(Number(data.backup.slice(5,18))) : "아직 없음"}</p>
@@ -235,7 +250,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
               {data.deployment.beeper.configured?"확인 후 교체":"확인 후 저장"}
             </Button>
           </div>
-          <p className="text-label text-muted-foreground">서버 PC에서 발급한 키를 입력하세요. Google Messages 연결 확인에 실패하면 기존 키를 유지합니다.</p>
+          <p className="type-help">서버 PC에서 발급한 키를 입력하세요. Google Messages 연결 확인에 실패하면 기존 키를 유지합니다.</p>
         </section>}
         <p>{data.update?.state ?? "서버 관리 프로그램으로 실행해야 업데이트할 수 있습니다."}</p>
         {data.update?.checked && <p>마지막 확인　{time(data.update.checked)}</p>}
@@ -256,23 +271,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
       </>}
       </fieldset>}
     </div>
-    </div>
-    {(pending==="close" || pending==="name") && <LeaveDialog onStay={()=>setPending(undefined)} onLeave={()=>{
-      setPending(undefined)
-      if (pending==="close") close()
-      else account("")
-    }}/>}
-    {typeof pending==="number" && <ConfirmDialog title="인증 정보를 지우고 이동할까요?"
-      body="입력한 로그인 정보와 키만 지웁니다. 이름, 담당자 등 다른 수정 내용은 이 창에 남습니다."
-      action="지우고 이동" cancel="계속 수정" destructive onAnswer={yes=>{
-        setPending(undefined)
-        if (!yes || busy) return
-        if (beeperKey.current) beeperKey.current.value=""
-        phone.current?.clearSensitive()
-        images.current?.clearSensitive()
-        changePage(pending)
-      }}/>}
-  </DialogFrame>
+  </WorkDialog>
 }
 
 const REASON_LABEL: Record<string,string> = { missing:"기능 없음", hard:"찾기 어려움", error:"오류", habit:"원래 화면이 편함", skip:"건너뜀" }
@@ -298,7 +297,7 @@ function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}
     <p className="text-muted-foreground">최근 30일 · 이유는 같은 화면에서 하루 한 번만 묻습니다. 직원은 별칭으로만 구분합니다.</p>
     <div className="divide-y divide-table-line">{[...byScreen.values()].sort((a,b)=>b.count-a.count).map(r=><div key={r.title} className="py-2">
       <strong className="block font-semibold">{r.title} · {r.count}회 · {r.people.size}명</strong>
-      <span className="text-label text-muted-foreground">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
+      <span className="type-help">{Object.entries(r.reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=>label(k)+" "+n).join(" · ")}</span>
     </div>)}</div>
     <strong className="block pt-2 font-semibold">최근 기록</strong>
     <div className="divide-y divide-table-line">{events.slice(0,30).map((e,i)=><div key={e.at+":"+i} className="py-2">
@@ -306,7 +305,7 @@ function Fallbacks({events}:{events:(FallbackEvent & {at:number; who:string})[]}
         ? (KIND_LABEL[e.from ?? ""] ?? "")+" 새 화면으로 돌아옴 · 원래 화면에서 "+seconds(e.backMs)
         : KIND_LABEL[e.kind]+(e.reason ? " · "+REASON_LABEL[e.reason] : "")+" · 화면에 들어온 뒤 "+seconds(e.screenMs)}</span>
       {e.note && <span className="block">“{e.note}”</span>}
-      {e.kind !== "return" && e.actions.length > 0 && <span className="block text-label text-muted-foreground">{e.actions.join(" → ")}</span>}
+      {e.kind !== "return" && e.actions.length > 0 && <span className="block type-help">{e.actions.join(" → ")}</span>}
     </div>)}</div>
   </>
 }

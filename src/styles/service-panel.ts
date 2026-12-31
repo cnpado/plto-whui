@@ -7,7 +7,7 @@ export const panelCss = `
 }
 #whui-frame > [slot], #whui-frame > [slot] * { box-sizing:border-box; }
 #whui-frame > #work-detail-box[slot] { white-space:normal; overflow:auto; }
-#whui-frame > #work-detail-box[slot] > p { margin-bottom:12px; font-size:14px !important; }
+#whui-frame > #work-detail-box[slot] > p { margin-bottom:12px; font-size:var(--text-body) !important; }
 #whui-frame > #inquiry-box[slot] { height:100% !important; min-height:460px !important; }
 #whui-frame > #inquiry-box[slot] > .row {
   display:flex !important; flex-direction:column; gap:16px; margin:0;

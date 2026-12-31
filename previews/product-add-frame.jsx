@@ -16,7 +16,7 @@ const col=(n,html)=>`<div class="col-xs-${n} no-padding">${html}</div>`
 const line=html=>`<div class="row">${html}</div>`
 const unit=(name,value="",last="")=>`<div class="input-group"><span class="input-group-addon">${name}</span>${field(value)}${last&&`<span class="input-group-addon">${last}</span>`}</div>`
 const error=(label,when)=>`<span class="validation-error-label" ng-show="${when}">${label}</span>`
-const each=name=>`<div class="panel-group mt-5"><div class="panel panel-white"><div class="panel-heading"><div class="panel-title"><a class="collapsed">${name} 개별입력</a></div></div></div></div>`
+const each=name=>`<div class="panel-group mt-5"><div class="panel panel-white"><div class="type-section"><div class="panel-title"><a class="collapsed">${name} 개별입력</a></div></div></div></div>`
 const bind=path=>`ng-model="data.${path}"`
 const price=(name,path,must)=>`<th>${must?'<div class="ast"></div>':""}${name}</th><td>${line(`<div class="no-padding"><div class="input-group full-width">${field("",bind(path))}</div></div>`)}${line(`<div class="no-padding">${each(name)}</div>`)}</td>`
 const search=label=>`<div class="row mb-10 p-10 grey"><div class="col-xs-10" style="line-height:36px">${label}</div><div class="col-xs-2"><div class="input-group"><span class="input-group-addon no-border no-bg">쇼핑몰 검색</span>${select("전체","가상스토어")}</div></div></div>`

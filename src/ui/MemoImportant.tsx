@@ -1,32 +1,35 @@
-import { useState, type ReactElement, type ReactNode } from "react"
+import { useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react"
 import { timeText } from "@/lib/date"
 import { AtSign, Check, Megaphone, Pin, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
+import { CellIconButton } from "@/components/ui/cell-button"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
+import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel, type MemoCellSource } from "@/lib/activity"
+
+/** 표의 메모 칸. 메모가 있으면 상태 아이콘(mark)을, 없으면 마우스를 올렸을 때만 옅은 메모 아이콘을 보인다. */
+const noSubscription = () => () => {}
+const noLevel = () => undefined
+
+export function MemoCell({ source }: { source: MemoCellSource | null }) {
+  const level = useSyncExternalStore(source?.subscribe ?? noSubscription, source?.level ?? noLevel)
+  if (!source) return null
+  const label = source.label + (level ? " · " + MEMO_LEVEL_LABEL[level] : " 열기")
+  return <CellIconButton className="group/memo mx-auto flex" disabled={source.disabled}
+    title={label} aria-label={label} onKeyDown={e => e.stopPropagation()} onClick={source.open}>
+    {level ? <MemoIcon level={level} label={label} /> :
+      <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
+  </CellIconButton>
+}
 
 const date = timeText
 
-const DOT: Record<MemoLevel, string> = { notice: "bg-danger", pinned: "bg-danger", mention: "", open: "bg-memo-open", done: "bg-subtle-foreground" }
 const BADGE: Record<MemoLevel, string> = {
   notice: "bg-danger-fill text-danger-fg", pinned: "bg-danger-fill text-danger-fg", mention: "bg-danger-fill text-danger-fg",
   open: "bg-memo-open-fill text-memo-open-fg", done: "bg-muted text-muted-foreground",
-}
-
-/**
- * 메모 알림 점. 메모 창과 상세의 탭, 업무 탭 줄의 메모 버튼처럼 「메모」라는 이름 옆에서만 쓴다.
- * 주문·상품 상태 점과 함께 놓이는 표와 메모 목록에는 MemoIcon을 쓴다.
- * 고정은 빨강, 미완료는 주황, 태그는 속이 빈 빨간 고리(점과 같은 크기), 완료·확인함은 회색이다.
- */
-export function MemoDot({ level, label, className }: { level: MemoLevel | "pinnedMention"; label?: string; className?: string }) {
-  const text = label ?? (level === "pinnedMention" ? "고정 메모와 미확인 멘션 있음" : MEMO_LEVEL_LABEL[level])
-  return <span role="img" aria-label={text} title={text}
-    className={cn("size-2 shrink-0 rounded-full",
-      level === "pinnedMention" || level === "mention" ? "border-2 border-danger" : DOT[level], className)}/>
 }
 
 const ICON: Record<MemoLevel, [Icon, string]> = {
@@ -34,14 +37,14 @@ const ICON: Record<MemoLevel, [Icon, string]> = {
   open: [StickyNote, "text-memo-open-fg"], done: [StickyNote, "text-neutral-fg"],
 }
 
-/** 메모 상태 아이콘. 상태 점과 나란히 놓이는 표와 메모 목록에서 모양만으로 메모임을 알아보게 한다. */
+/** 메모 단계 아이콘. 표, 메모 목록, 탭 이름 옆에서 모두 같은 모양을 쓴다. 점은 새 소식(NewsDot)에만 쓴다. */
 export function MemoIcon({ level, label, className }: { level: MemoLevel; label?: string; className?: string }) {
   const [Icon, tone] = ICON[level]
   const text = label ?? MEMO_LEVEL_LABEL[level]
   return <Icon role="img" aria-label={text} className={cn("size-4 shrink-0", tone, className)}><title>{text}</title></Icon>
 }
 
-/** 상태 글자 배지. 색은 점과 같은 단계를 따른다. 본문의 @이름(tag)은 다른 직원에게 보낸 것도 있어 주황을 쓴다. */
+/** 상태 글자 배지. 색은 아이콘과 같은 단계를 따른다. 본문의 @이름(tag)은 다른 직원에게 보낸 것도 있어 주황을 쓴다. */
 export function MemoBadge({ level, children, className, tag=false }: { level: MemoLevel; children: ReactNode; className?: string; tag?:boolean }) {
   return <Badge className={cn(BADGE[tag && level === "mention" ? "open" : level], className)}>
     {(tag || level === "mention") && <AtSign className="size-3"/>}{children}

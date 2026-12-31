@@ -2,6 +2,7 @@
  * 이미지 보관함. 상세설명, 상품 이미지 칸, 머리말·꼬리말에서 열어 이미지를 골라 넣고, 관리 화면에서는 정리만 한다.
  * 왼쪽은 용도, 가운데는 이미지, 오른쪽은 마지막에 누른 이미지의 정보, 아래는 넣을 순서다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { dayText } from "@/lib/date"
 import { ArrowRight, Check, EyeOff, ImagePlus, Images, Layers, Loader2, RefreshCw, Trash2, X } from "@/components/icons"
@@ -16,8 +17,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SimpleSelect } from "@/components/ui/select"
 import { IMAGE_TYPES } from "@/lib/detail-image"
 import {
-  inFilter, matchesQuery, movePick, PURPOSES, purposeLabel, togglePick, visibleImages,
-  type ImageSet, type LibraryContext, type LibraryFilter, type LibraryImage, type LibraryPatch, type LibrarySource, type Purpose,
+  imageSrc, inFilter, matchesQuery, movePick, PURPOSES, purposeLabel, togglePick, visibleImages,
+  type ImageSet, type LibraryContext, type LibraryFilter, type LibraryImage, type LibraryPatch, type LibrarySource, type Purpose, type Reach,
 } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn, formatCount } from "@/lib/utils"
@@ -25,7 +26,7 @@ import { CopyButton } from "./CopyButton"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { ConfirmDialog } from "./ConfirmDialog"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog } from "./DialogFrame"
 import { DialogFooter } from "./DialogFooter"
 
 const PLACE = { detail: "상세설명에 넣기", slot: "상품 이미지에 넣기", template: "머리말·꼬리말에 넣기", manage: "" }
@@ -94,12 +95,11 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
   }
 
   return (
-    <div className="flex h-[min(800px,calc(100vh-64px))] flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
-      <DialogTitle title="이미지 보관함" onClose={onClose} tools={<>
+    <WorkDialog title="이미지 보관함" size="table" height="grid" onClose={onClose} tools={<>
         <p className="mr-auto min-w-0 truncate text-muted-foreground">{!manage && [PLACE[context.place], context.product || context.brand].filter(Boolean).join(" · ")}</p>
         <SearchInput containerClassName="w-72" value={query} onValueChange={setQuery} placeholder="이름, 용도, 브랜드, 상품으로 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} />
         {upload && <UploadButton upload={upload} />}
-      </>} />
+    </>}>
       {upload ? <UploadStatus upload={upload} /> : (
         <div className="shrink-0 px-5 pb-3"><Alert>
           <AlertTitle>새 이미지는 올릴 수 없습니다</AlertTitle>
@@ -122,11 +122,11 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
               {!shown.length && <Nothing where={where} query={query} total={view.images.length} onAll={() => go("all")} />}
             </div>
           </section>
-          <aside aria-label="이미지 정보" className="face-panel w-72 shrink-0 overflow-y-auto bg-background p-4">
+          <SupportPanel layout="info" aria-label="이미지 정보" className="w-72 shrink-0 overflow-y-auto">
             {manage && chosen.length > 1 ? <Bulk key="bulk" images={chosen} update={update} onClear={() => setPicked([])} />
-              : current ? <Info key={current.id} image={current} source={source} update={update} canReplace={view.canReplace && !!upload} />
+              : current ? <Info key={current.id} image={current} source={source} update={update} canReplace={!!view.canReplace && !!upload} />
               : <EmptyMessage className="py-12">이미지를 누르면 용도와 이름을 볼 수 있습니다.</EmptyMessage>}
-          </aside>
+          </SupportPanel>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 border-t border-table-line p-8 text-center">
@@ -135,7 +135,7 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
       )}
       {!manage && <Tray images={chosen} max={max} onMove={(from, to) => setPicked((now) => movePick(now, from, to))} onRemove={(id) => setPicked((now) => now.filter((p) => p !== id))}
         saveSet={(name) => source.saveSet(name, picked)} insertable={insertable} onInsert={() => onInsert(chosen)} />}
-    </div>
+    </WorkDialog>
   )
 }
 
@@ -179,13 +179,13 @@ function Nav({ images, sets, context, query, where, onGo }: { images: LibraryIma
     <li key={key}>
       <ListButton title={hint} aria-current={selected || undefined} className={cn("h-8 w-full py-0", selected && "face-selected font-semibold hover:bg-primary hover:text-primary-foreground")} onClick={() => onGo(next)}>
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="text-label font-normal text-muted-foreground tabular-nums">{formatCount(n)}</span>
+        <span className="type-help tabular-nums">{formatCount(n)}</span>
       </ListButton>
     </li>
   )
   const filter = (id: LibraryFilter, label: string, hint?: string) => row(id, label, count(id), where === id, id, hint)
   return (
-    <nav aria-label="이미지 분류" className="face-panel flex w-52 shrink-0 flex-col gap-4 overflow-y-auto bg-background p-2">
+    <SupportPanel as="nav" layout="edge" aria-label="이미지 분류" className="flex w-52 shrink-0 flex-col gap-group overflow-y-auto p-2">
       <ul>
         {context.place !== "manage" && filter("suggested", "추천", "이 자리에 맞는 용도에서 이 상품, 같은 브랜드, 전체 공용 순")}
         {filter("all", "전체")}
@@ -198,12 +198,12 @@ function Nav({ images, sets, context, query, where, onGo }: { images: LibraryIma
         {filter("untagged", "정리 필요", "용도를 정하지 않은 이미지")}
         {filter("hidden", "숨긴 이미지", "목록에서만 숨깁니다. 상품에 넣은 이미지는 그대로 보입니다.")}
       </ul></NavGroup>
-    </nav>
+    </SupportPanel>
   )
 }
 
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
-  return <section aria-label={label}><h3 className="px-2 pb-1 text-label font-medium text-muted-foreground">{label}</h3>{children}</section>
+  return <section aria-label={label}><h3 className="px-2 pb-1 type-label">{label}</h3>{children}</section>
 }
 
 function Card({ image, order, active, manage, fresh, disabled, onPress }: { image: LibraryImage; order: number; active: boolean; manage: boolean; fresh: boolean; disabled: boolean; onPress: () => void }) {
@@ -213,11 +213,11 @@ function Card({ image, order, active, manage, fresh, disabled, onPress }: { imag
       <ListButton picked={picked} aria-pressed={picked} disabled={disabled} title={image.name} onClick={onPress}
         className={cn("relative w-full flex-col items-stretch gap-2 p-2 whitespace-normal", active && !picked && "bg-accent")}>
         {/* 긴 상세 이미지는 윗부분을 보이고 전체는 오른쪽 정보에서 본다. */}
-        <img src={image.url} alt="" loading="lazy" className="h-32 w-full rounded-sm bg-muted object-cover object-top" />
-        {picked && <span className="absolute top-3 left-3 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 text-label font-semibold text-primary-foreground tabular-nums">{manage ? <Check className="size-3" /> : order + 1}</span>}
+        <img src={imageSrc(image)} alt="" loading="lazy" className="h-32 w-full rounded-sm bg-muted object-cover object-top" />
+        {picked && <span className="absolute top-3 left-3 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 type-item text-primary-foreground tabular-nums">{manage ? <Check className="size-3" /> : order + 1}</span>}
         <span className="grid min-w-0">
           <span className="truncate font-medium">{image.name}</span>
-          <span className="truncate text-label text-muted-foreground">{fresh ? "방금 올림 · " : ""}{target(image)}</span>
+          <span className="truncate type-help">{fresh ? "방금 올림 · " : ""}{target(image)}</span>
         </span>
       </ListButton>
     </li>
@@ -247,7 +247,7 @@ function SetBar({ set, ids, manage, remove, onPick }: { set: ImageSet; ids: stri
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="grid gap-1"><span className="text-label font-medium text-muted-foreground">{label}</span>{children}</label>
+  return <label className="grid gap-1"><span className="type-label">{label}</span>{children}</label>
 }
 
 /** 칸을 벗어나거나 Enter를 누르면 저장한다. 실패하면 이유를 보이고 적은 값은 남긴다. */
@@ -266,15 +266,16 @@ function TextField({ label, value, placeholder, required, save }: { label: strin
 function Info({ image, source, update, canReplace }: { image: LibraryImage; source: LibrarySource; update: (ids: string[], patch: LibraryPatch) => Promise<void>; canReplace: boolean }) {
   const [error, setError] = useState("")
   const [change, setChange] = useState<Change | null>(null)
+  const [reach, setReach] = useState<Reach | null>(null)
   const save = (patch: LibraryPatch) => {
     setError("")
     update([image.id], patch).catch((err) => setError(reason(err)))
   }
   return <div className="grid gap-4">
-    <div className="max-h-56 overflow-y-auto rounded-md"><img src={image.url} alt={image.name} className="w-full" /></div>
+    <div className="max-h-56 overflow-y-auto rounded-md"><img src={imageSrc(image)} alt={image.name} className="w-full" /></div>
     <div className="grid gap-3">
       <TextField label="이름" value={image.name} required save={(name) => save({ name })} />
-      <div className="grid gap-1"><span className="text-label font-medium text-muted-foreground">용도</span>
+      <div className="grid gap-1"><span className="type-label">용도</span>
         <SimpleSelect aria-label="용도" className="w-full" value={image.purpose ?? ""} options={PURPOSE_OPTIONS} onChange={(v) => save({ purpose: (v || null) as Purpose | null })} />
       </div>
       <TextField label="브랜드" value={image.brand} placeholder="비우면 전체 공용" save={(brand) => save({ brand })} />
@@ -287,31 +288,36 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
       <dt>꺼내 쓴 횟수</dt><dd className="text-right tabular-nums">{formatCount(image.used)}회</dd>
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
-    {image.shared && <section className="mt-2 grid gap-2">
-      <h3 className="panel-heading flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
-      <p className="text-muted-foreground">교체하면 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
-      {canReplace ? <FileButton label="새 버전으로 올릴 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />새 이미지로 교체</FileButton>
-        : <p className="text-muted-foreground">교체는 관리자만 할 수 있습니다.</p>}
-      {image.shared.previous.length > 0 && <ul className="grid gap-1">
+    {(canReplace || image.shared) && <section className="mt-2 grid gap-2">
+      <h3 className="type-section flex items-center gap-2">이미지 덮어쓰기{image.shared && <Badge>{image.shared.version}판</Badge>}</h3>
+      {reach === "soon" && <Alert variant="success"><AlertDescription>덮어썼습니다. 상품에는 몇 분 안에 보입니다.</AlertDescription></Alert>}
+      {reach === "stuck" && <Alert variant="warning"><AlertTitle>상품에 이전 이미지가 보일 수 있습니다</AlertTitle>
+        <AlertDescription>저장소의 이미지는 덮어썼습니다. Cloudflare 도메인의 ‘캐싱 → 구성 → 사용자 지정 제거’에 위 이미지 주소를 넣어 지우세요.</AlertDescription></Alert>}
+      {canReplace && <>
+        <p className="break-keep text-muted-foreground">주소는 그대로 두고 이미지만 바꿉니다. 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
+        <FileButton label="덮어쓸 새 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />다른 이미지로 덮어쓰기</FileButton>
+      </>}
+      {image.shared && image.shared.previous.length > 0 && <ul className="grid gap-1">
         {image.shared.previous.map((v) => <li key={v.version} className="flex items-center gap-2 text-label">
           <span className="mr-auto min-w-0 truncate tabular-nums">{v.version}판 · {day(v.at)} · {v.by}</span>
-          {canReplace && <Button variant="ghost" size="xs" aria-label={`${v.version}판으로 되돌리기`} onClick={() => setChange({ version: v.version })}>되돌리기</Button>}
+          {canReplace && <Button variant="ghost" size="xs" aria-label={`${v.version}판으로 되돌리기`} onClick={() => setChange({ version: v.version, url: v.url, width: v.width })}>되돌리기</Button>}
         </li>)}
       </ul>}
     </section>}
     <Button variant="ghost" size="sm" className="justify-self-start text-muted-foreground" onClick={() => save({ hidden: !image.hidden })}><EyeOff />{image.hidden ? "다시 보이기" : "목록에서 숨기기"}</Button>
     {change && <ReplaceDialog image={image} change={change} onClose={() => setChange(null)}
-      run={() => "file" in change ? source.replace(image.id, change.file) : source.restore(image.id, change.version)} />}
+      run={async () => { setReach(null); setReach(await ("file" in change ? source.replace(image.id, change.file) : source.restore(image.id, change.version))) }} />}
   </div>
 }
 
-type Change = { file: File } | { version: number }
+type Change = { file: File } | { version: number; url?: string; width?: number }
 
 /** 판매 중인 상품이 바로 바뀌므로 바꾸기 전에 한 번 묻는다. */
 function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; change: Change; run: () => Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [preview, setPreview] = useState("")
+  const [preview, setPreview] = useState("url" in change ? change.url ?? "" : "")
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   useEffect(() => {
     if (!("file" in change)) return
     const reader = new FileReader()
@@ -325,14 +331,19 @@ function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; c
     setError("")
     try { await run(); onClose() } catch (err) { setError(reason(err)); setBusy(false) }
   }
-  return <ConfirmDialog title={undo ? `${change.version}판으로 되돌릴까요?` : "새 이미지로 교체할까요?"}
-    body={`${image.name} 이미지를 쓰는 모든 상품에 바로 반영됩니다. 몇 분 걸릴 수 있습니다. 지금 이미지는 이전 판으로 보관합니다.`}
-    action={undo ? "되돌리기" : "교체"} busy={busy} error={error} onAnswer={(yes) => { if (yes) void confirm(); else onClose() }}>
-    {preview && <div className="flex items-center gap-3">
-      <img src={image.url} alt="지금 이미지" className="h-40 min-w-0 flex-1 rounded-md bg-muted object-contain" />
-      <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-      <img src={preview} alt="새 이미지" className="h-40 min-w-0 flex-1 rounded-md bg-muted object-contain" />
+  // 상세설명에는 원래 폭이 적혀 있어 좁은 이미지는 늘어나 보인다.
+  const narrow = !!size && !!image.width && size.width < image.width
+  return <ConfirmDialog title={undo ? `${change.version}판으로 되돌릴까요?` : "이 이미지로 덮어쓸까요?"}
+    body={`${image.name} 이미지를 쓰는 모든 상품이 함께 바뀝니다. 이미지를 따로 복사해 둔 쇼핑몰은 바뀌지 않습니다. 지금 이미지는 이전 판으로 보관합니다.`}
+    action={undo ? "되돌리기" : "덮어쓰기"} busy={busy} error={error} onAnswer={(yes) => { if (yes) void confirm(); else onClose() }}>
+    {preview && <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
+      <img src={imageSrc(image)} alt="지금 이미지" className="h-40 w-full rounded-md bg-muted object-contain" />
+      <ArrowRight className="size-4 text-muted-foreground" />
+      <img src={preview} alt="바꿀 이미지" className="h-40 w-full rounded-md bg-muted object-contain" onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} />
+      <p className="type-help text-center tabular-nums">지금{image.width ? ` · ${image.width} × ${image.height}` : ""}</p>
+      <p className="type-help col-start-3 text-center tabular-nums">{undo ? `${change.version}판` : "새 이미지"}{size && ` · ${size.width} × ${size.height}`}</p>
     </div>}
+    {narrow && <Alert variant="warning" className="mt-4"><AlertDescription>지금 이미지보다 좁습니다. 상품에서는 {image.width}px 폭으로 늘어나 흐리게 보일 수 있습니다.</AlertDescription></Alert>}
   </ConfirmDialog>
 }
 
@@ -349,8 +360,8 @@ function Bulk({ images, update, onClear }: { images: LibraryImage[]; update: (id
     try { await update(images.map((i) => i.id), patch); onClear() } catch (err) { setError(reason(err)) } finally { setBusy(false) }
   }
   return <div className="grid gap-4">
-    <div className="flex items-center justify-between"><h3 className="panel-heading">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
-    <div className="grid gap-1"><span className="text-label font-medium text-muted-foreground">용도</span>
+    <div className="flex items-center justify-between"><h3 className="type-section">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
+    <div className="grid gap-1"><span className="type-label">용도</span>
       <SimpleSelect aria-label="선택한 이미지의 용도" className="w-full" value={purpose} options={[{ value: "", label: "바꾸지 않음" }, ...PURPOSE_OPTIONS.slice(1)]} onChange={setPurpose} />
     </div>
     <Row label="브랜드"><Input value={brand} placeholder="바꾸지 않음" autoComplete="off" onChange={(e) => setBrand(e.target.value)} /></Row>
@@ -384,7 +395,7 @@ function Tray({ images, max, insertable, onMove, onRemove, saveSet, onInsert }: 
           onDragLeave={() => setOver(null)}
           onDragEnd={() => { drag.current = null; setOver(null) }}
           onDrop={(e) => { e.preventDefault(); if (drag.current !== null) onMove(drag.current, i); drag.current = null; setOver(null) }}>
-          <img src={image.url} alt="" draggable={false} className={cn("size-9 rounded-sm object-cover object-top group-hover:opacity-50", over === i && "opacity-50")} />
+          <img src={imageSrc(image)} alt="" draggable={false} className={cn("size-9 rounded-sm object-cover object-top group-hover:opacity-50", over === i && "opacity-50")} />
           <X className="absolute hidden group-hover:block group-focus-visible:block" />
         </Button>
       </li>)}

@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
+import { designErrors } from "./design-check.mjs"
 import { transformSync } from "esbuild"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -18,6 +19,11 @@ const rules = [
   { re: /\b(?:bg|text|border|ring)-(?:white|black)\b/g, why: "white/black 대신 역할 토큰" },
   { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, why: "글자 단계(text-caption·label·table·body·title)" },
   { re: /\btext-\[\d+(?:\.\d+)?px\]/g, why: "임의 글자 크기 대신 글자 단계" },
+  { re: /(?<![-\w])text-caption\b/g, why: "보조 설명은 type-help(12px). 11px는 type-badge(배지·건수)와 type-key(단축키)만" },
+  // 색이나 굵기까지 정하면 역할이다. 크기만 쓰는 것은 둘러싼 면의 색과 굵기를 물려받을 때만 허용한다.
+  { re: /(?<![-\w:])text-(?:label|table|body|title)(?= [^"'`]*(?<![-\w:])(?:font-(?:normal|medium|semibold)|text-(?:muted-)?foreground)(?![-\w]))|(?<![-\w:])(?:font-(?:normal|medium|semibold)|text-(?:muted-)?foreground)(?= [^"'`]*(?<![-\w:])text-(?:label|table|body|title)(?![-\w]))/g, why: "크기·굵기·색 조합 대신 글자 역할(type-*, docs/design-tokens.md 「글자」)" },
+  // DetailTemplate은 별도 문서(iframe)의 본문이라 토큰이 닿지 않는다.
+  { re: /(?<![-\w])font(?:-size)?:\s*(?:\d{3} )?\d+px/g, only: /[\\/]DetailTemplate\.tsx$/, why: "플토 원본의 글자는 styles/theme의 fonts·fontOf·fontSize" },
   { re: /\btracking-(?:\[[^\]]+\]|tight(?:er)?\b)/g, why: "자간은 글자 단계에 포함" },
   { re: /\bleading-(?:none|tight|snug|normal|relaxed|loose)\b/g, why: "배수 줄 높이 대신 글자 단계와 4px 단위" },
   { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[.]|\s*=)/g, why: "그림자는 면 단계 토큰(shadow-elev-2·elev-3)만" },
@@ -32,7 +38,7 @@ const rules = [
   // 안내와 창은 공용 컴포넌트로만 그린다(docs/design-tokens.md 「상태를 알리는 자리」, 「창」). only는 검사하지 않을 파일이다.
   { re: /(?<!<Alert\b[^>]*)\brole="alert"/g, only: /[\\/]components[\\/]/, why: "직접 만들지 않고 LoadFailed(불러오지 못함), Alert(저장 실패와 경고), FieldError(입력칸 오류)" },
   { re: /\btext-destructive\b(?!-)/g, only: /[\\/]components[\\/]/, why: "글자는 text-danger-fg. 문장이면 LoadFailed·Alert·FieldError" },
-  { re: /<dialog\b/g, only: /[\\/](?:DialogFrame|ConfirmDialog)\.tsx$/, why: "작업 창은 DialogFrame, 한 번 더 묻는 창은 ConfirmDialog" },
+  { re: /<dialog\b/g, only: /[\\/](?:DialogFrame|ConfirmDialog)\.tsx$/, why: "작업 창은 WorkDialog, 한 번 더 묻는 창은 ConfirmDialog(docs/design-tokens.md 「창」, 「한 번 더 묻기」)" },
   { re: /불러오는 중입니다/g, why: "Loading과 「○○을 불러오는 중…」" },
   { re: />다시 시도</g, only: /[\\/](?:DetailImageBar|ImageLibrary)\.tsx$/, why: "조회는 「다시 불러오기」(LoadFailed의 reload). 「다시 시도」는 저장, 전송, 올리기에만" },
   { re: polite, why: "「하세요」로 맺는다(docs/design-tokens.md 「문구와 표기」)" },
@@ -153,8 +159,8 @@ for (const d of dirs) {
     source
       .split("\n")
       .forEach((line, i) => {
-        // 문서 쪽 색 상수는 overlays.ts의 nativeColors 한곳에만 둔다(app.css와 같은지는 테스트가 검사).
-        if (!/\.test\.|overlays\.ts$/.test(f) && !/^\s*(\/\/|\*|\/\*)/.test(line) && /#(?:[a-f\d]{6}|[a-f\d]{3})\b(?=["'`;\s])|\brgba?\(\s*\d/i.test(line)) {
+        // 원본 창·표도 빌드할 때 app.css에서 읽는다.
+        if (!/\.test\./.test(f) && !/^\s*(\/\/|\*|\/\*)/.test(line) && /#(?:[a-f\d]{6}|[a-f\d]{3})\b(?=["'`;\s])|\brgba?\(\s*\d/i.test(line)) {
           count++
           console.log(`${relative(root, f)}:${i + 1}  직접 지정한 색 대신 역할 토큰`)
         }
@@ -182,6 +188,10 @@ for (const [key, remaining] of nativeButtons) {
   if (!remaining) continue
   count++
   console.log(`${key}  사용하지 않는 버튼 예외 ${remaining}건. 승인 목록을 확인하세요.`)
+}
+for (const error of designErrors(root)) {
+  count++
+  console.log(error)
 }
 if (count) {
   console.log(`\n토큰 규칙 위반 ${count}건`)

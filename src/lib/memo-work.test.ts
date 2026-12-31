@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { FlagRecord, Note } from "@/bridge/team-memos"
 import type { LogMemo } from "@/bridge/memo-log"
-import { compareMemos, freshNote, loudNews, memoWork, parseSeenMemos } from "./memo-work"
+import { compareMemos, freshNote, memoWork, onTop, parseSeenMemos } from "./memo-work"
 
 const message = (seq: number, by: string, to: string[] = [], seen: string[] = []) => ({ seq, by, to, seen, text: "예시", at: seq })
 const note = (id: string, messages = [message(1, "a")], more = {}) => ({ id, messages, version: 1, created: 1, updated: 1, name: "", phone: "", ...more }) as unknown as Note
@@ -24,11 +24,13 @@ test("중요 표시한 플레이오토 메모를 세고 완료된 것과 보류�
   assert.equal(memoWork([], flags, [{ id: "erp-11", status: "완료" }] as LogMemo[], "me"), 1)
 })
 
-test("일반 메모가 새로 와도 숫자를 강조하지 않는다", () => {
-  const seen = { known: [], fresh: ["n:1", "n:2"], call: [] }
-  assert.equal(loudNews([note("1")], "me", seen), false)
-  assert.equal(loudNews([note("1"), note("2", undefined, important)], "me", seen), true)
-  assert.equal(loudNews([note("3", [message(1, "a", ["me"])])], "me", { ...seen, fresh: ["t:3:1"] }), true)
+test("등록을 확인하지 못한 메모는 고정하고, 보류로 자동 고정된 메모는 고정 영역에 두지 않는다", () => {
+  const pending = { pending: { uniq: "1", number: "A" } }
+  assert.equal(memoWork([note("1", undefined, pending)], [], [], "me"), 1)
+  assert.equal(memoWork([note("1", undefined, { ...pending, ...link })], [], [], "me"), 0)
+  const log = { id: "erp-10", status: "등록" } as LogMemo
+  assert.equal(onTop({ log }, [{ memo: "10" }] as FlagRecord[], "me"), true)
+  assert.equal(onTop({ log }, [{ memo: "10", reason: "hold" }] as FlagRecord[], "me"), false)
 })
 
 test("새 메모와 나를 태그한 답글만 새 소식이고, 처음에는 알리지 않는다", () => {
@@ -65,6 +67,6 @@ test("공지는 내가 확인할 때까지만 세고 말풍선으로 알린다",
   const before = compareMemos([note("1")], "me", { known: ["n:1"], fresh: [], call: [] })
   const posted = compareMemos([notice(["a"])], "me", before)
   assert.deepEqual(posted.call, ["p:1:5"])
-  assert.equal(loudNews([notice(["a"])], "me", posted), true)
+  assert.equal(freshNote(notice(["a"]), posted.fresh), true)
   assert.deepEqual(compareMemos([notice(["a", "me"])], "me", posted).call, [])
 })

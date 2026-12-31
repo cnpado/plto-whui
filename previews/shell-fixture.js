@@ -24,11 +24,12 @@ export const go=item=>{
 }
 export const transitioning=()=>false
 export const isCollectKey=()=>false
-export const readQuick=()=>"disabled"
-export const runQuick=()=>{}
+export const readQuick=()=>mode==="quick-hidden"?null:mode==="quick-off"?"off":mode==="quick-disabled"?"disabled":"ready"
+export const runQuick=action=>notify({add:"퀵등록",collect:"퀵수집",setup:"퀵수집 설정"}[action],"예시에서는 플토의 창을 열거나 수집하지 않습니다.")
 export const readHelp=()=>[{kind:"chat",label:"플토 문의",badge:"1",run:()=>notify("예시에서는 채팅을 시작하지 않습니다.")}]
 export const canRecheck=()=>false
 export const applyRecheck=async()=>{}
+export const saveRecheck=async()=>[]
 export const recheckHistory=async()=>[]
 export const recheckIO={}
 export const readSellers=()=>mode==="seller-empty"?[]:[

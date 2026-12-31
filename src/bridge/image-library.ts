@@ -1,11 +1,16 @@
 /* 메모 서버에 둔 이미지 보관함. 창을 열 때마다 하나 만들고, 드로어나 보관함을 처음 볼 때 불러온다. */
-import { defaultPurpose, type ImageSet, type LibraryContext, type LibraryImage, type LibraryPatch, type LibrarySource, type LibraryView } from "@/lib/image-library"
+import { defaultPurpose, type ImageSet, type LibraryContext, type LibraryImage, type LibraryPatch, type LibrarySource, type LibraryView, type Reach } from "@/lib/image-library"
+import { RequestError } from "@/lib/submission"
 import type { UploadedImage } from "./detail-images"
 
-type Reply = { images?: LibraryImage[]; sets?: ImageSet[] }
+type Reply = { images?: LibraryImage[]; sets?: ImageSet[]; canReplace?: boolean; reach?: Reach }
 export type ImageLibraryServer = {
   request(op: string, data?: object): Promise<Reply>
   measure(url: string): Promise<{ width: number; height: number }>
+  /** 덮어쓸 새 이미지를 올린다. 아직 원래 이미지는 바뀌지 않는다. */
+  upload(file: File, replaces: string): Promise<UploadedImage>
+  /** 이 브라우저에 남은 이전 이미지를 새로 받는다. */
+  refresh(url: string): void
 }
 export type ServerLibrary = LibrarySource & {
   /** 처음 볼 때 한 번 불러온다. */
@@ -26,13 +31,13 @@ export function imageName(file: string) {
 
 /** 서버의 보관함을 쓸 수 없을 때. 드로어의 「넣기」에 이유만 보인다. */
 export function noLibrary(message: string): LibrarySource {
-  const view: LibraryView = { status: "off", message, images: [], sets: [], fresh: [], canReplace: false }
+  const view: LibraryView = { status: "off", message, images: [], sets: [], fresh: [] }
   const off = async () => { throw Error(message) }
   return { subscribe: () => () => {}, view: () => view, reload() {}, update: off, saveSet: off, removeSet: off, replace: off, restore: off }
 }
 
-export function serverLibrary({ request, measure }: ImageLibraryServer, context: () => LibraryContext): ServerLibrary {
-  let view: LibraryView = { status: "loading", images: [], sets: [], fresh: [], canReplace: false }
+export function serverLibrary({ request, measure, upload, refresh }: ImageLibraryServer, context: () => LibraryContext): ServerLibrary {
+  let view: LibraryView = { status: "loading", images: [], sets: [], fresh: [] }
   let started = false
   const listeners = new Set<() => void>()
   const set = (next: Partial<LibraryView>) => { view = { ...view, ...next }; listeners.forEach(l => l()) }
@@ -45,10 +50,10 @@ export function serverLibrary({ request, measure }: ImageLibraryServer, context:
     started = true
     set({ status: "loading", message: undefined })
     try {
-      const { images = [], sets = [] } = await request("image.list")
+      const { images = [], sets = [], canReplace } = await request("image.list")
       // 불러오는 사이에 올린 이미지는 응답에 없을 수 있다.
       const ids = new Set(images.map(i => i.id))
-      set({ status: "ready", images: [...view.images.filter(i => view.fresh.includes(i.id) && !ids.has(i.id)), ...images], sets })
+      set({ status: "ready", images: [...view.images.filter(i => view.fresh.includes(i.id) && !ids.has(i.id)), ...images], sets, canReplace })
       void sizes()
     } catch (err) { set({ status: "error", message: err instanceof Error ? err.message : undefined }) }
   }
@@ -58,7 +63,21 @@ export function serverLibrary({ request, measure }: ImageLibraryServer, context:
       try { apply(await request("image.size", { id, ...await measure(url) })) } catch { /* 크기를 몰라도 쓸 수 있다. */ }
     }
   }
-  const off = async () => { throw Error("아직 지원하지 않습니다.") }
+  const versionOf = (images: LibraryImage[], id: string) => images.find(i => i.id === id)?.shared?.version ?? 1
+  async function overwrite(op: string, id: string, version: number, data: object): Promise<Reach> {
+    let reply: Reply
+    try { reply = await request(op, { ...data, id, version }) } catch (err) {
+      if (!(err instanceof RequestError)) throw err
+      // 응답만 받지 못했을 수 있다. 다시 덮어쓰지 않고 서버의 기록으로 확인한다.
+      const now = await request("image.list").catch(() => { throw Error("덮어쓴 결과를 확인하지 못했습니다. 보관함을 닫았다가 다시 열어 확인하세요.") })
+      if (versionOf(now.images ?? [], id) !== version + 1) throw Error("이미지를 덮어쓰지 못했습니다. 연결을 확인하고 다시 시도하세요.")
+      reply = { images: now.images!.filter(i => i.id === id), reach: "stuck" }
+    }
+    apply(reply)
+    const url = view.images.find(i => i.id === id)?.url
+    if (url) refresh(url)
+    return reply.reach ?? "stuck"
+  }
   return {
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
     view: () => view,
@@ -67,8 +86,14 @@ export function serverLibrary({ request, measure }: ImageLibraryServer, context:
     async update(ids: string[], patch: LibraryPatch) { for (const part of chunks(ids)) apply(await request("image.update", { ids: part, patch })) },
     async saveSet(name, images) { apply(await request("image.set", { name, images })) },
     async removeSet(id) { apply(await request("image.unset", { id })) },
-    replace: off,
-    restore: off,
+    async replace(id, file) {
+      if ((file.type === "image/gif") !== id.endsWith(".gif"))
+        throw Error(id.endsWith(".gif") ? "GIF 이미지는 GIF로만 덮어쓸 수 있습니다." : "GIF는 GIF 이미지에만 덮어쓸 수 있습니다. JPG, PNG, WebP를 고르세요.")
+      const version = versionOf(view.images, id)
+      const { sha256, type, width, height } = await upload(file, id)
+      return overwrite("image.replace", id, version, { sha256, type, width, height })
+    },
+    restore: (id, to) => overwrite("image.restore", id, versionOf(view.images, id), { to }),
     async add(name, { width, height, sha256, type }) {
       const { place, brand = "", product = "", code = "" } = context()
       const purpose = defaultPurpose(place)

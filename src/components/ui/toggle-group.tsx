@@ -27,9 +27,9 @@ const itemVariants = cva(
     variants: {
       variant: {
         segmented:
-          "h-6 rounded-sm px-3 text-table font-medium text-muted-foreground hover:text-foreground data-[state=on]:bg-background data-[state=on]:font-semibold data-[state=on]:text-foreground",
+          "h-6 rounded-sm px-3 type-control-sm text-muted-foreground hover:text-foreground data-[state=on]:bg-background data-[state=on]:font-semibold data-[state=on]:text-foreground",
         line:
-          "h-full border-b-2 border-transparent px-3 text-body font-semibold text-muted-foreground hover:text-foreground data-[state=on]:border-foreground data-[state=on]:text-foreground",
+          "h-full border-b-2 border-transparent px-3 type-section text-muted-foreground hover:text-foreground data-[state=on]:border-foreground data-[state=on]:text-foreground",
       },
     },
   },

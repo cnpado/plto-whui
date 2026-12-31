@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { PanelRightClose } from "@/components/icons"
+import { PanelLeftClose, PanelRightClose } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { nextTab } from "@/lib/radio-keys"
@@ -32,7 +32,7 @@ export function PanelTabs<T extends string>({ title, tabs, value, onChange }: Ta
       {tabs.map(({ id, label, indicator }) => (
         <ToggleGroupItem key={id} value={id} role="tab" aria-checked={undefined} aria-selected={current === id}
           tabIndex={current === id ? 0 : -1} aria-label={label}
-          className={cn("min-w-max flex-1 px-1", current === id ? "panel-heading text-foreground" : "font-medium text-muted-foreground")}>
+          className={cn("min-w-max flex-1 px-1", current === id ? "type-section text-foreground" : "font-medium text-muted-foreground")}>
           {label}{indicator}
         </ToggleGroupItem>
       ))}
@@ -41,17 +41,29 @@ export function PanelTabs<T extends string>({ title, tabs, value, onChange }: Ta
 }
 
 /** 표 옆 상세 패널의 현재 보기, 부가 표시와 접기 동작. */
-export function PanelHeader<T extends string>({ onCollapse, children, ...props }: TabProps<T> & {
+export function PanelHeader<T extends string>({ onCollapse, children, side, collapseLabel, ...props }:
+  (TabProps<T> | { title: string; tabs?: undefined }) & {
+  side?: "left" | "right"
+  collapseLabel?: string
   onCollapse: () => void
   children?: ReactNode
 }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 pr-3 pl-4">
-      {props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="panel-heading">{props.title}</span>}
+    <header className="flex h-11 shrink-0 items-center gap-related pr-3 pl-panel">
+      {props.tabs && props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="type-section mr-auto">{props.title}</span>}
       {children}
-      <Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground" title="패널 접기" aria-label="패널 접기" onClick={onCollapse}>
-        <PanelRightClose />
-      </Button>
+      <PanelCollapse side={side} label={collapseLabel} onCollapse={onCollapse} />
     </header>
   )
+}
+
+export function PanelCollapse({ side = "right", label = "패널 접기", onCollapse }: {
+  side?: "left" | "right"
+  label?: string
+  onCollapse: () => void
+}) {
+  return <Button variant="ghost" size="icon-sm" className="text-muted-foreground" data-panel-toggle={side}
+    title={label} aria-label={label} onClick={onCollapse}>
+    {side === "left" ? <PanelLeftClose /> : <PanelRightClose />}
+  </Button>
 }

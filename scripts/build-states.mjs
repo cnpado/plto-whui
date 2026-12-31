@@ -1,8 +1,10 @@
 import * as esbuild from "esbuild"
+import { themePlugin } from "./theme.mjs"
 import {readFileSync,writeFileSync} from "node:fs"
 import {join,relative,resolve} from "node:path"
 import {memoStates} from "../previews/memo-states.mjs"
 import {states} from "../previews/states.mjs"
+import {checkSamples} from "./design-inventory.mjs"
 import {survey} from "../previews/survey.mjs"
 import {tableModule,tablePreview} from "../previews/table-preview.mjs"
 
@@ -48,7 +50,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["삭제·폐기","주문 수정 모두 되돌리기","ask-revert"],
     ["삭제·폐기","저장 미확인 주문은 남기고 되돌리기","ask-revert-partial"],
     ["삭제·폐기","지금 탭의 상품 수정 되돌리기","ask-revert-product"],
-    ["삭제·폐기","작성 중인 상담 지우기","ask-phone"],
+    ["삭제·폐기","작성 중인 상담 지우기","ask-phone"],["삭제·폐기","주문에 연결한 메모 삭제","ask-receipt"],
     ["실행","주문보류 해제","ask-unhold"],
     ["실행","출고보류 해제","ask-shipping-unhold"],
     ["실행","출고완료로 변경","ask-finish"],
@@ -80,6 +82,10 @@ export async function buildStates({root,css,globalCss,content}) {
     components:["shell/Shell","shell/WorkTabs","shell/PageHeader","shell/MenuDrawer","shell/ScreenSearch","SellerCenter","FallbackReason","PriceRestorer","RestoreNotice"],
   },states:[
     ["화면 이동","업무 탭과 표","home"],
+    ["목록 안내","매칭규칙 · 안내와 주의","rule-info"],
+    ["목록 안내","사은품규칙 · 도움말과 적용 조건","rule-gift"],
+    ["화면 이동","쇼핑몰 상품 상세검색 · 조회 범위","detail-help"],
+    ["화면 이동","상세검색 · 검색 가능한 선택 목록","detail-options"],
     ["화면 이동","고정한 탭 없음","no-pins"],
     ["화면 이동","메뉴 펼침","menu"],
     ["화면 이동","화면 찾기","search"],
@@ -89,6 +95,10 @@ export async function buildStates({root,css,globalCss,content}) {
     ["업무 탭","열려 있는 탭","tabs"],
     ["업무 탭","업무 탭 관리","manage"],
     ["업무 탭","검색 결과 없음","manage-empty"],
+    ["퀵수집","퀵수집과 설정 버튼","quick"],
+    ["퀵수집","플토가 흐리게 표시","quick-off"],
+    ["퀵수집","누를 수 없음","quick-disabled"],
+    ["퀵수집","플토가 숨긴 계정","quick-hidden"],
     ["판매자센터","연결한 계정","seller"],
     ["판매자센터","즐겨찾기","seller-star"],
     ["판매자센터","연결할 계정 없음","seller-empty"],
@@ -108,12 +118,14 @@ export async function buildStates({root,css,globalCss,content}) {
     name:"tables",title:"주문·상품·문의 표",about:"예시 행을 눌러 상세를 보고 표에서 F2로 고쳐 보세요. 변경은 이 카드에만 남습니다.",
     width:1464,height:744,tables:true,
     components:["Workspace","OrderTable","TableToolbar","DetailPanel","ProductSheet","ServiceSheet","SheetEditBar",
-      "InlineEditor","OrderLayoutSettings","RelatedPopover","EmptyState","CategoryFrame","RowActions","Skeletons","RefreshButton"],
+      "InlineEditor","OrderLayoutSettings","RelatedPopover","EmptyState","CategoryFrame","MemoImportant","Skeletons","RefreshButton"],
   },states:[
     ["주문","주문 목록","orders"],
     ["주문","목록 조회 중","loading"],
     ["주문","페이지 이동 중 · 추가 이동과 행 수 변경 잠금","order-pages-loading"],
     ["주문","한 건 선택 후 갱신 중 · 이전 줄의 체크 잠금","order-pages-refresh"],
+    ["주문","선택 처리 · 작업 순서와 건수","action-menu"],
+    ["주문","같은 주문을 우클릭 · 작업 순서와 건수","action-context"],
     ["주문","두 페이지의 주문을 고른 뒤 우클릭","order-pages-menu"],
     ["주문","빈 목록","empty"],
     ["주문","조건 초기화","filtered"],
@@ -165,6 +177,10 @@ export async function buildStates({root,css,globalCss,content}) {
     ["상품","마스터와 하위 상품 우클릭","product-menu"],
     ["상품","마스터와 쇼핑몰 상품 함께 선택","product-all"],
     ["상품","가격 권한 없음","product-limited"],
+    ["상품","가격 초안과 상품 메모","product-memo"],
+    ["상품","로그로 전환","product-log"],
+    ["상품","메모 패널 접기","product-collapsed"],
+    ["상품","SKU 메모","sku-memo"],
     ["상품","SKU 상품명 수정","sku-draft"],
     ["상품 편집","판매가 입력","product-edit"],
     ["상품 편집","입력 오류","product-invalid"],
@@ -227,6 +243,7 @@ export async function buildStates({root,css,globalCss,content}) {
   ]})
   await buildGallery({root,css,globalCss,statusColors:true,states:[
     ["주문","주문 상태","order-all"],
+    ["주문","주문 상태 · 주문보류 선택","order-held"],
     ["주문","주문 상태 · 모두 0건","order-empty"],
     ["클레임","클레임 상태","claim-all"],
     ["상품","쇼핑몰 상품 판매 상태","sale-all"],
@@ -398,8 +415,14 @@ export async function buildStates({root,css,globalCss,content}) {
     ["템플릿","보관함 없이도 템플릿 사용","t-old-server"],
     ["관리","전체 보기","manage"],
     ["관리","정리 필요 · 여러 장 한 번에","bulk"],
-    ["관리","공용 이미지 이전 판으로 되돌리기","replace"],
-    ["관리","교체 권한 없는 계정","staff"],
+    ["덮어쓰기","새 이미지 확인","over"],
+    ["덮어쓰기","지금보다 좁은 이미지","over-narrow"],
+    ["덮어쓰기","덮어쓰는 중","over-busy"],
+    ["덮어쓰기","덮어씀","over-done"],
+    ["덮어쓰기","덮어씀 · Cloudflare 캐시를 지워야 함","over-stuck"],
+    ["덮어쓰기","덮어쓰지 못함","over-failed"],
+    ["덮어쓰기","이전 판으로 되돌리기","replace"],
+    ["덮어쓰기","권한 없는 계정 · 기록만","staff"],
     ["안내","불러오는 중","loading"],
     ["안내","보관한 이미지 없음","empty"],
     ["안내","추천할 이미지가 적은 상품","nomatch"],
@@ -515,11 +538,13 @@ export async function buildStates({root,css,globalCss,content}) {
   await buildGallery({root,css,globalCss,imageStore:true,states:[
     ["설정","연결 전","default"],
     ["설정","연결됨 · 키 교체","connected"],
+    ["설정","캐시 제거까지 연결됨","purge"],
     ["진행","연결 확인 중","checking"],
     ["결과","저장 완료","saved"],
     ["오류","키 거부","denied"],
     ["오류","저장 여부 미확인","unknown"],
     ["오류","CORS 정책 없음 · 기존 설정 유지","cors"],
+    ["오류","캐시 제거 권한 없음","purge-denied"],
     ["오류","구버전 메모 서버","old"],
   ]})
   await buildGallery({root,css,globalCss,priceAdjust:true,states:[
@@ -631,49 +656,45 @@ export async function buildStates({root,css,globalCss,content}) {
     ["창과 배지","지금 · 버튼 줄 두 가지","dialogs"],
   ]})
   await buildGallery({root,css,globalCss,recheck:true,states:[
-    ["전체 흐름","알림부터 완료까지 직접 해 보기","flow"],
-    ["알림","담당 없음 · 맡을 때까지 남음","alone"],
-    ["알림","여러 건 · 오래된 것부터","many"],
-    ["알림","맡는 중","taking"],
-    ["알림","다른 직원이 먼저 맡음","taken"],
-    ["알림","내가 맡고 창을 닫음","mine"],
-    ["알림","담당을 넘겨받음","handed"],
-    ["알림","30분 동안 진행 없음","released"],
+    ["전체 흐름","목록에서 골라 완료까지 직접 해 보기","flow"],
     ["처리 창","처음 · 쇼핑몰 확인 전","open"],
     ["처리 창","판매자센터 계정을 찾지 못함","no-seller"],
     ["처리 창","쇼핑몰 상태 고르기","pick"],
     ["처리 창","상태를 고름","picked"],
-    ["처리 창","긴 상품명","long"],
+    ["처리 창","긴 상품명과 옵션","long"],
+    ["처리 창","출고 전 · 주문자와 수령자가 같음","not-shipped"],
+    ["처리 창","주문 정보 일부가 비어 있음","few-facts"],
     ["처리 창","배송 없는 주문 · 고를 수 있는 상태만","no-ship"],
     ["처리 창","변경 확인","confirm"],
     ["처리 창","변경 확인 · 재고와 동기화에 영향","effect"],
     ["처리 창","나중에","later"],
-    ["처리 창","담당 넘기기","hand"],
     ["다시 돌아온 주문","이전 변경 기록 안내","returned"],
     ["다시 돌아온 주문","같은 상태를 또 고름 · 반복 건","repeat"],
     ["결과","플토에 반영하는 중","applying"],
     ["결과","바뀐 상태 확인","done"],
     ["결과","바뀐 것을 확인하지 못함","failed"],
     ["결과","사유를 저장하지 못함 · 사유를 고르고 눌러 보기","save-failed"],
-    ["클레임 버튼","주문재확인 따로 세기","menu-button"],
-    ["클레임 버튼","담당자와 사유","menu-list"],
+    ["알림의 클레임 탭","버튼 · 주문재확인은 세지 않음","menu-button"],
+    ["알림의 클레임 탭","목록 · 미룬 사유와 다시 돌아온 주문","menu-list"],
   ]})
   await buildGallery({root,css,globalCss,claims:true,states:[
-    ["메모 버튼","확인할 메모 없음 · 일반 메모는 세지 않음","memo-none"],
-    ["메모 버튼","확인할 메모","memo-some"],
-    ["메모 버튼","새 공지나 진행 중 메모","memo-new"],
-    ["메모 버튼","나를 태그함","memo-tag"],
-    ["메모 버튼","태그 여러 건","memo-tags"],
-    ["메모 버튼","100건 이상","memo-many"],
-    ["메모 버튼","서버 연결 문제","memo-offline"],
-    ["클레임 버튼","클레임 없음","none"],
-    ["클레임 버튼","처리할 클레임 있음","some"],
-    ["클레임 버튼","새 클레임","new"],
-    ["클레임 버튼","급한 클레임","urgent"],
-    ["클레임 버튼","100건 이상","many"],
-    ["클레임 버튼","조회 실패","failed-button"],
+    ["알림 버튼 · 메모만","확인할 메모 없음 · 일반 메모는 세지 않음","memo-none"],
+    ["알림 버튼 · 메모만","확인할 메모","memo-some"],
+    ["알림 버튼 · 메모만","새 공지나 진행 중 메모","memo-new"],
+    ["알림 버튼 · 메모만","나를 태그함","memo-tag"],
+    ["알림 버튼 · 메모만","태그 여러 건","memo-tags"],
+    ["알림 버튼 · 메모만","100건 이상","memo-many"],
+    ["알림 버튼 · 메모만","서버 연결 문제","memo-offline"],
+    ["알림 버튼 · 클레임만","클레임 없음","none"],
+    ["알림 버튼 · 클레임만","고정한 클레임 있음","some"],
+    ["알림 버튼 · 클레임만","새 클레임","new"],
+    ["알림 버튼 · 클레임만","출고 전 취소요청 있음 · 빨강","urgent"],
+    ["알림 버튼 · 클레임만","100건 이상","many"],
+    ["알림 버튼 · 클레임만","조회 실패","failed-button"],
     ["목록","처리할 클레임","list"],
-    ["목록","급한 건·새 건·주문재확인","list-all"],
+    ["목록","출고 전 취소·고정·새 건·주문재확인·회수 대기","list-all"],
+    ["목록","출고 전 취소 여러 건","list-stops"],
+    ["목록","고정이 많음 · 셋만 보이고 펼치기","list-pins"],
     ["목록","많음","list-many"],
     ["목록","없음","empty"],
     ["목록","주문재확인만 있음","empty-recheck"],
@@ -745,6 +766,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["불러오기","가져올 상품 조회 실패","reference-failed"],
     ["불러오기","선택한 쇼핑몰 상품 없음","empty"],
   ]})
+  checkSamples(built)
   checkScreens(root,content,shown)
   buildIndex(root,built)
 }
@@ -767,7 +789,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
     format:"iife",target:"chrome116",jsx:"automatic",write:false,metafile:true,
     minify:true,charset:"utf8",legalComments:"inline",define:{"process.env.NODE_ENV":'"production"'},
     loader:screen?.shell?{".svg":"dataurl"}:{},
-    plugins:dispatch||screen?.tables?[tablePreview(root,dispatch,screen?.shell)]:screen?[{name:"demo-"+screen.name,setup(b){
+    plugins:[themePlugin,...(dispatch||screen?.tables?[tablePreview(root,dispatch,screen?.shell)]:screen?[{name:"demo-"+screen.name,setup(b){
       // 화면과 공용 부품은 그대로 묶는다. 허용한 외부 연결만 미리보기 응답으로 바꾼다.
       b.onResolve({filter:/^@\/bridge\//},a=>screen.bindings.includes(a.path.slice("@/bridge/".length))?{path:path(screen.name+"-fixture.js")}:undefined)
     }}]:productForm?[{name:"demo-product",setup(b){
@@ -782,7 +804,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
       b.onResolve({filter:/^@\/bridge\/erp-search$/},()=>({path:path("row-menu-fixture.js")}))
     }}]:recheck?[{name:"demo-recheck",setup(b){
       b.onResolve({filter:/^@\/bridge\/(erp-shell|memo-nav|price-io|recheck|seller-center|shipment-orders)$/},()=>({path:path("recheck-fixture.js")}))
-    }}]:[],
+    }}]:[])],
     alias:screen?{}:confirmations?{"@/bridge/dispatch":path("review-fixture.js")}:memo?{}:{"@/bridge/team-memos":path("sms-fixture.js"),"@/bridge/consultation":path("sms-fixture.js")}
   })
   const inputs=Object.keys(Object.values(app.metafile.outputs)[0].inputs).map(p=>p.replaceAll("\\","/"))
@@ -794,8 +816,8 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
   if(screen) for(const name of screen.components) {
     if(!rendered.has("src/ui/"+name+".tsx")) throw Error(file+"에 실제 "+name+" 화면이 없습니다.")
   }
-  const component=screen?"ui/"+screen.components[0]+".tsx":shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimMenu.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
-  if(!rendered.has("src/"+component) || inputs.some(p=>p.includes("src/bridge/") && !((dispatch||screen?.tables) && tableModule(p)) && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-save|product-fields)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|option-limits|sku-search|sku-check|product-add|product-reference|product-content|memo-log|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && p.endsWith("/template.ts")) && !(memo && /\/(memo-log|mentions|order-status|consultation)\.ts$/.test(p))))
+  const component=screen?"ui/"+screen.components[0]+".tsx":shopTemplate?"ui/ShopTemplateDialog.tsx":panels?"components/ui/alert.tsx":recheck?"ui/Recheck.tsx":icons?"components/icons.tsx":claims?"ui/ClaimPanel.tsx":priceAdjust?"ui/PriceAdjustDialog.tsx":menu?"ui/shell/MenuDrawer.tsx":imageDrawer?"ui/ImageDrawer.tsx":productTools?"ui/MasterSaveDialog.tsx":productForm?"content/product-dialog.tsx":imageLibrary?"ui/ImageLibrary.tsx":imageStore?"ui/ImageStoreSettings.tsx":detailImage?"ui/DetailImageBar.tsx":dispatch?"ui/DispatchTabs.tsx":categoryTemplate?"ui/CategoryTemplateDialog.tsx":selection?"ui/DataTable.tsx":category?"ui/CategoryPanel.tsx":statusColors?"ui/shell/StatusRow.tsx":confirmations?"ui/EditBar.tsx":orderStatus?"ui/OrderStatusDialogs.tsx":addressSearch?"ui/AddressSearch.tsx":address?"ui/CellEditor.tsx":shipments?"ui/ShipmentReview.tsx":tabs?"ui/shell/TabNotice.tsx":memo?"ui/TeamMemos.tsx":"ui/ContactActions.tsx"
+  if(!rendered.has("src/"+component) || inputs.some(p=>p.includes("src/bridge/") && !((dispatch||screen?.tables) && tableModule(p)) && !(selection && p.endsWith("/row-actions.ts")) && !(confirmations && /\/(order-edit|order-review|order-save|product-fields|product-review)\.ts$/.test(p)) && !/\/(order|sale|service)-status\.ts$/.test(p) && !(address && p.endsWith("/grid-edit.ts")) && !((address || priceAdjust) && p.endsWith("/order-edit.ts")) && !(priceAdjust && p.endsWith("/product-fields.ts")) && !(productForm && /\/(product-form|product-tools|master-save|keep-sku|option-limits|sku-search|sku-check|product-add|product-reference|product-content|memo-log|memo-flags|grid-memo|grid-activity|editor-body|image-library|detail-template)\.ts$/.test(p)) && !(productTools && /\/(template|grid-cell)\.ts$/.test(p)) && !(memo && /\/(memo-log|memo-flags|mentions|order-status|consultation)\.ts$/.test(p))))
     throw Error("실제 UI와 가상 데이터 연결을 확인하세요. "+inputs.filter(p=>p.includes("src/bridge/")).join(", "))
   const frame=app.outputFiles[0].text
   if(new Set(states.map(s=>s[2])).size!==states.length) throw Error("중복된 미리보기 상태")
@@ -871,7 +893,7 @@ async function renderGallery({root,css,globalCss,screen,memo=false,tabs=false,sh
   if(recheck) html=html.replace("문자 작성 · PLTO","주문재확인 처리 · PLTO").replace("문자 작성과 전송 결과","주문재확인 처리 흐름")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","첫 카드에서 전체 흐름을 직접 해 볼 수 있습니다. 주문과 직원은 모두 예시이고 실제 주문 상태는 바뀌지 않습니다.")
     .replace("문자 작성 상태","주문재확인 처리 상태").replace("min(348px","min(900px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
-  if(claims) html=html.replace("문자 작성 · PLTO","클레임과 알림 · PLTO").replace("문자 작성과 전송 결과","클레임 버튼과 오른쪽 아래 알림")
+  if(claims) html=html.replace("문자 작성 · PLTO","클레임과 알림 · PLTO").replace("문자 작성과 전송 결과","알림 버튼, 클레임 탭과 오른쪽 아래 알림")
     .replace("가상 번호와 계정으로 동작합니다. 문자를 실제로 보내지 않고 전송 과정을 확인할 수 있습니다.","버튼을 눌러 목록을 열고 알림에 마우스를 올려 볼 수 있습니다. 클레임은 모두 예시이고, 비교할 수 있도록 「8초 뒤 사라짐」을 뺀 알림은 계속 표시합니다.")
     .replace("문자 작성 상태","클레임과 알림 상태").replace("min(348px","min(416px").replace("max-width:320px;margin:12px auto","max-width:none;margin:0")
   if(addressSearch) html=html.replace("문자 작성 · PLTO","주소 검색 · PLTO").replace("문자 작성과 전송 결과","주소 검색 창")

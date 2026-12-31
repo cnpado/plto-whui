@@ -1,20 +1,22 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
+import { DetailLayout, SupportPanel } from "@/components/ui/panel"
 import { SheetEditBar } from "./SheetEditBar"
 import { formatCount } from "@/lib/utils"
 import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
 import { productScope, submitProducts, type ProductAction } from "./product-submission"
 import { Button } from "@/components/ui/button"
-import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
+import { productCell, productGroups, type ProductDrafts } from "@/bridge/product-edits"
 import { priceIO, priceRequest } from "@/bridge/price-io"
 import { findPriceProducts, loadPriceProducts, savePriceProducts, type PriceSelection } from "@/bridge/price-products"
 import { applyPriceRun, restorePriceRun } from "@/bridge/price-runs"
 import type { PriceRun, PriceRunItem } from "@/lib/price-run"
 import type { PriceBook } from "./PriceRuns"
 import { usePriceFeed } from "./price-feed"
-import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
-import { Memos } from "./DetailPanel"
+import { productMemoCode } from "@/bridge/grid-memo"
+import { activitySource } from "@/bridge/grid-activity"
+import { Memos } from "./ActivityPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
 
@@ -33,18 +35,25 @@ const priceBook = (reload: () => void): PriceBook => ({
   sent: run => oneRun("price.sent", run),
 })
 
-function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (value: boolean) => void; grid: ErpGrid; row: ErpRow; close: () => void}) {
+function ProductPanel({ grid, row, log, setLog, onCollapse, onRemoved }: {
+  grid: ErpGrid
+  row: ErpRow
+  log: boolean
+  setLog: (value: boolean) => void
+  onCollapse: () => void
+  onRemoved: () => void
+}) {
   useSyncExternalStore(grid.subscribe, grid.getVersion)
-  const code = grid.skuProduct ? "prod_no" : "ol_shop_no"
+  const code = productMemoCode(grid)
   const snap = grid.snapshot()
   const active = snap.rows.includes(row) && !snap.loading
-  useEffect(() => { if (!active) close() }, [active, close])
+  useEffect(() => { if (!active) onRemoved() }, [active, onRemoved])
   if (!active) return null
-  return <aside className="face-panel ml-2 w-96 max-w-[40%] shrink-0 rounded-lg bg-background p-2">
+  return <SupportPanel layout="list" className="h-full min-h-0 p-2">
     <div className="face-card h-full overflow-hidden rounded-lg bg-background">
-      <Memos log={log} setLog={setLog} grid={grid} row={row} code={code} close={close}/>
+      <Memos log={log} setLog={setLog} source={activitySource(grid, row, code)} onCollapse={onCollapse} />
     </div>
-  </aside>
+  </SupportPanel>
 }
 
 export function ProductSheet(props: Props) {
@@ -109,24 +118,12 @@ export function ProductSheet(props: Props) {
     setReviewing(null)
   }, [scope])
 
-  const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
-    const e = row.entity
-    if (!ctx || saving || !editableProduct(e, ctx, key)) return null
-    const id = productId(e, ctx)
-    if (pending?.has(id)) return null
-    const item = batch.editable.get(id + ":" + key)
-    const original = productText(e, key)
-    if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
-    return {
-      original, value: item?.value ?? original,
-      validate: text => validateField(key, text),
-      commit: text => {
-        if (busy.current || grid.productEditScope() !== scope) return
-        clearResult()
-        setDrafts(prev => changeProduct(prev, e, ctx, key, text))
-      },
-    }
-  }
+  const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => saving ? null :
+    productCell(row, key, ctx, batch.editable, pending, update => {
+      if (busy.current || grid.productEditScope() !== scope) return
+      clearResult()
+      setDrafts(update)
+    })
 
   const submit = async (action: ProductAction) => {
     if (!ctx || !scope || grid.productEditScope() !== scope || busy.current) return
@@ -159,9 +156,9 @@ export function ProductSheet(props: Props) {
   const categories = adjust ? search?.categories() : null
 
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
-    <div className="flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1">
-        <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
+    <DetailLayout
+      list={controls =>
+        <OrderTable key={scope} {...props} {...controls} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
           renderBar={position => (editing || outcome) && <SheetEditBar {...position} kind="상품"
             result={outcome && (outcome.done || outcome.issues.length) ? { ...outcome, close: clearResult } : null}
             actions={drafts.size ? {
@@ -178,11 +175,11 @@ export function ProductSheet(props: Props) {
           </SheetEditBar>}
           onActivate={(row, section) => {
             if (section === "memo") setLog(false)
-            if (section === "memo" || panelRow) setPanelRow(row)
-          }}/>
-      </div>
-      {panelRow && <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow} close={() => setPanelRow(undefined)}/>}
-    </div>
+            // 접은 동안에는 다른 행을 훑어도 메모를 다시 조회하지 않는다.
+            if (section === "memo" || (panelRow && !controls.detailCollapsed)) setPanelRow(row)
+          }} />}
+      detail={panelRow ? collapse => <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow}
+        onCollapse={collapse} onRemoved={() => setPanelRow(undefined)} /> : undefined} />
     {adjust && <PriceAdjustDialog selection={adjust.picked} book={adjust.book} categories={categories?.categories ?? []} category={categories?.picked ?? null}
       load={picked => loadPriceProducts(priceIO, picked)}
       find={query => findPriceProducts(priceIO, query)}

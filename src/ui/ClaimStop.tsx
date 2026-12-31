@@ -35,7 +35,7 @@ const TEXT = {
 /** 주문상태 칸. 조회한 뒤 들어온 취소요청이므로 표에 남은 이전 상태 대신 보이고, 이전 상태는 올려서 본다. */
 export function StopBadge({ mark, status }: { mark: StopMark; status: string }) {
   const [label, title] = TEXT[mark]
-  return <Badge tone="danger" className="align-middle" title={`${title}\n조회할 때 상태: ${status}`}>{label}</Badge>
+  return <Badge tone="danger" className="align-middle type-status" title={`${title}\n조회할 때 상태: ${status}`}>{label}</Badge>
 }
 
 export function StopAlert({ mark }: { mark: StopMark }) {

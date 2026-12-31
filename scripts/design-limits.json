@@ -1,0 +1,118 @@
+{
+  "bridge": {
+    "src/ui/DetailPanel.tsx": {
+      "fields": 0,
+      "branches": 4
+    },
+    "src/ui/Dispatch.tsx": {
+      "fields": 1,
+      "branches": 3
+    },
+    "src/ui/DispatchEditor.tsx": {
+      "fields": 9,
+      "branches": 1
+    },
+    "src/ui/EmptyState.tsx": {
+      "fields": 4,
+      "branches": 0
+    },
+    "src/ui/HeaderFilter.tsx": {
+      "fields": 0,
+      "branches": 1
+    },
+    "src/ui/MasterSaveDialog.tsx": {
+      "fields": 1,
+      "branches": 0
+    },
+    "src/ui/MemoOrderSummary.tsx": {
+      "fields": 10,
+      "branches": 0
+    },
+    "src/ui/OrderTable.tsx": {
+      "fields": 25,
+      "branches": 37
+    },
+    "src/ui/PhoneDesk.tsx": {
+      "fields": 12,
+      "branches": 0
+    },
+    "src/ui/ProductSheet.tsx": {
+      "fields": 0,
+      "branches": 1
+    },
+    "src/ui/TeamMemos.tsx": {
+      "fields": 7,
+      "branches": 1
+    },
+    "src/ui/Workspace.tsx": {
+      "fields": 0,
+      "branches": 1
+    },
+    "src/ui/dispatch-mode.ts": {
+      "fields": 0,
+      "branches": 1
+    },
+    "src/ui/shell/ClaimCenter.tsx": {
+      "fields": 0,
+      "branches": 1
+    },
+    "src/ui/shell/PageHeader.tsx": {
+      "fields": 17,
+      "branches": 4
+    },
+    "src/ui/shell/WorkTabs.tsx": {
+      "fields": 0,
+      "branches": 1
+    },
+    "src/ui/shell/menu-layout.ts": {
+      "fields": 0,
+      "branches": 16
+    }
+  },
+  "exceptions": {
+    "src/ui/ImageLibrary.tsx Button group relative size-10 cursor-grab overflow-hidden rounded-md p-0": {
+      "count": 1,
+      "reason": "넣을 순서를 끌어 바꾸는 40px 사진"
+    },
+    "src/ui/SellerCenter.tsx Button h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 type-control-sm": {
+      "count": 1,
+      "reason": "판매자센터의 계정과 별칭을 함께 보여 주는 목록 행"
+    },
+    "src/ui/ShipmentViews.tsx Button mt-1 h-28 w-full flex-col gap-1 rounded-lg whitespace-normal": {
+      "count": 1,
+      "reason": "파일을 끌어 놓는 112px 영역"
+    },
+    "src/ui/ShipmentViews.tsx Button h-auto w-full justify-start gap-4 px-2 py-2 text-left font-normal": {
+      "count": 1,
+      "reason": "출력 차수의 여러 줄 요약"
+    },
+    "src/ui/Shipments.tsx 창 직접 생성 showModal": {
+      "count": 2,
+      "reason": "송장 호스트 최초 표시와 최소화한 작업 복원"
+    },
+    "src/ui/Shipments.tsx Button h-auto p-0 type-control-sm": {
+      "count": 1,
+      "reason": "안내 문장 안 엑셀 다시 받기 링크"
+    },
+    "src/ui/Shipments.tsx 창 max-w-[calc(100vw-32px)]": {
+      "count": 1,
+      "reason": "별도 호스트에 넣은 송장 검토 본문의 화면 여백"
+    },
+    "src/ui/Shipments.tsx 창 직접 생성 createElement": {
+      "count": 1,
+      "reason": "최소화 중에도 송장 작업과 원본 호스트 유지"
+    },
+    "src/ui/WorkCount.tsx Button face-bar relative h-9 rounded-lg px-3 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-sidebar-active aria-expanded:text-foreground has-[>svg]:px-3": {
+      "count": 1,
+      "reason": "업무 탭 줄의 패널 버튼은 탭과 같은 36px"
+    },
+    "src/ui/shell/WorkTabs.tsx Button h-auto justify-start gap-2 py-1 font-semibold": {
+      "count": 1,
+      "reason": "업무 탭 목록으로 돌아가는 머리 동작"
+    },
+    "src/ui/shell/WorkTabs.tsx Button h-auto w-full justify-start gap-2 py-2 font-normal": {
+      "count": 2,
+      "reason": "탭 목록의 하단 명령"
+    }
+  }
+}

@@ -39,10 +39,25 @@ Chrome 확장(background.js, 1분마다)
 
 ## 업데이트 배포 (매번)
 
-1. 기본 프로젝트 폴더의 `dev`에서 작업 단위로 검증하고 커밋합니다. 커밋하면 훅이 `dist`를 그 커밋으로 다시 빌드하므로, 확장 프로그램을 새로고침해 ASIDE에서 확인합니다. 어긋났으면 `npm run build`로 맞춥니다.
-2. 배포 요청이 오면 `origin/main...dev`의 변경 사항과 업데이트 안내를 검토합니다. `git push -u origin dev` 후 `dev`에서 `main`으로 배포 PR 하나를 열거나 기존 PR을 갱신합니다.
-3. `gh pr view dev --json headRefOid --jq .headRefOid`가 `git rev-parse dev`와 일치하는지 확인합니다. 해당 커밋의 **check**가 통과하고 사용자가 병합을 요청하면 병합합니다. **Release**가 새 릴리스를 만들고 각 PC에 업데이트 알림이 표시됩니다.
-4. 병합 후에도 `dev`를 유지합니다. `git fetch origin --prune` 후 `dev`에서 `git merge origin/main`으로 배포 기준을 반영합니다.
+사용자가 배포를 요청할 때만 진행합니다. 원본은 항상 `dev`, 대상은 `main`입니다. (2026-12-21 사용자 요청)
+
+1. `origin/main...dev` 전체를 검토하고, 아래 「업데이트 안내와 PR 본문」대로 안내를 정리해 `dev`에 커밋합니다.
+2. `git push -u origin dev` 후 `dev`에서 `main`으로 배포 PR 하나를 엽니다. 열린 배포 PR이 있으면 같은 PR을 갱신합니다.
+3. PR을 생성·갱신하거나 병합하기 직전에 PR의 head SHA가 로컬 `dev`의 최신 커밋(`git rev-parse dev`)과 같은지 확인합니다. PR이 있으면 `gh pr view dev --json headRefOid --jq .headRefOid`, 아직 없으면 `git rev-parse origin/dev`로 봅니다. 추가 변경이 있으면 PR 본문과 검사를 갱신합니다.
+4. 최신 커밋의 **check**가 통과하고 사용자가 병합을 요청했을 때만 병합합니다. **Release**가 새 릴리스를 만들고 각 PC에 업데이트 알림이 표시됩니다.
+5. 병합 후에도 `dev`를 유지합니다. `git fetch origin --prune` 후 `dev`에서 `git merge origin/main`으로 다음 배포의 기준을 맞춥니다.
+
+### 업데이트 안내와 PR 본문
+
+`src/lib/changelog.ts`는 배포 뒤 플토를 새로고침하면 뜨는 업데이트 안내 창의 내용입니다. PR을 만들거나 갱신하기 전에 이번 PR 전체에서 사용자가 체감하는 변경을 정리해 같은 PR에 커밋합니다.
+
+- 기능 추가, 동작 변경, 오류 수정을 `changes` 맨 앞에 넣습니다. 기존 배포 항목과 순서는 보존하고, 현재 PR의 설명이 바뀌면 같은 항목을 고칩니다.
+- 항목마다 고유하고 유지할 수 있는 영문 `id`, 짧은 한글 `title`, 무엇이 달라졌고 어떻게 사용하는지 설명하는 한글 `body`를 씁니다.
+- 내부 구현, 테스트 로그, PR 번호, 계정이나 주문 정보는 넣지 않습니다.
+- `npm run changelog --silent`로 새 항목을 확인하고 출력을 PR 본문의 `## 사용자 변경 사항`에 그대로 넣습니다. CLI로 PR을 만들 때도 같습니다.
+- 사용자에게 보이는 변화가 없는 문서, 테스트, 내부 정리 작업은 항목을 추가하지 않고 그 부분에 `없음 - 구체적인 사유`를 씁니다.
+
+### 버전과 릴리스
 
 - 버전: 마지막 릴리스의 마지막 자리 +1을 자동으로 씁니다. 크게 올리려면(예: 0.2.0) PR에서 `src/manifest.json`의 버전을 그 번호로 바꿉니다. 정한 버전은 빌드에만 쓰고 저장소에 다시 커밋하지 않습니다.
 - 문서(`docs/`, `*.md`)만 바꾼 PR은 배포하지 않습니다. `LICENSE.md`는 확장에 같이 들어가므로 배포합니다.

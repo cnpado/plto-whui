@@ -5,15 +5,15 @@
  */
 import { FilterChip } from "@/components/ui/filter-chip"
 import { cn, formatCount } from "@/lib/utils"
-import { toneDot, toneText, type ToneKey } from "@/ui/tone"
+import { toneText, type ToneKey } from "@/ui/tone"
 
 export type StatusOption = {
   label: string
   count?: string
   active: boolean
-  /** 의미 색 점(없으면 점 없음) */
+  /** 의미 색 */
   tone?: ToneKey
-  /** 건이 있으면 점과 색으로 드러낼 상태(주의·경고) */
+  /** 건이 있으면 건수를 색으로 드러낼 상태(주의·경고) */
   urgent?: boolean
   /** 마우스를 올리면 보이는 뜻 */
   hint?: string
@@ -57,11 +57,10 @@ export function StatusRow({ label, options, multiple, inline, disabled }: {
             // 이미 고른 「전체」나 하나만 고르는 상태를 다시 눌러 조건이 풀리거나 다시 조회하지 않게 한다.
             onPressedChange={() => { if (!o.active || (multiple && !isAllStatus(o.label))) o.select() }}
           >
-            {urgent && o.tone && <span className={cn("size-2 shrink-0 rounded-full", toneDot[o.tone])} aria-hidden />}
             {o.label}
             {counted && (
-              <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold group-data-[state=on]/chip:text-primary-foreground", toneText[o.tone])
-                : cn("font-normal group-data-[state=on]/chip:text-primary-foreground", empty ? "text-subtle-foreground" : "text-muted-foreground"))}>
+              <span className={cn("tabular-nums font-normal group-data-[state=on]/chip:text-primary-foreground",
+                urgent && o.tone ? toneText[o.tone] : empty ? "text-subtle-foreground" : "text-muted-foreground")}>
                 {formatCount(o.count!)}
               </span>
             )}

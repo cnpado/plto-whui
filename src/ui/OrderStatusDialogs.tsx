@@ -10,9 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/input"
 import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { confirmFocus } from "./confirm-focus"
-import { DialogFrame } from "./DialogFrame"
+import { WorkDialog, DialogBody } from "./DialogFrame"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { DialogTitle } from "./DialogTitle"
 import { DialogFooter } from "./DialogFooter"
 import { LeaveDialog } from "./LeaveDialog"
 import { useSubmission } from "./use-submission"
@@ -34,29 +33,24 @@ function StatusDialog({ title, action, busy, error, uncertain, retry, submit, cl
   children: ReactNode
 }) {
   return (
-    <DialogFrame label={title} onClose={busy ? undefined : close} className="w-[480px]">
-      <form className="flex max-h-[calc(100vh-32px)] flex-col"
-        aria-busy={busy}
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!uncertain) submit()
-        }}
-      >
-        <DialogTitle title={title} onClose={close} disabled={busy} />
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5">
-          {children}
-        </div>
-        <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert> : warning}>
-          {uncertain ? <Button onClick={close} {...confirmFocus}>목록으로 돌아가기</Button> : <>
-            {footer && <div className="mr-auto">{footer}</div>}
-            <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
-            <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
-              {retry ? "다시 시도" : action}
-            </Button>
-          </>}
-        </DialogFooter>
-      </form>
-    </DialogFrame>
+    <WorkDialog title={title} onClose={close} disabled={busy} size="short"
+      form={{ "aria-busy": busy, onSubmit: (e) => {
+        e.preventDefault()
+        if (!uncertain) submit()
+      } }}>
+      <DialogBody>
+        {children}
+      </DialogBody>
+      <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert> : warning}>
+        {uncertain ? <Button onClick={close} {...confirmFocus}>목록으로 돌아가기</Button> : <>
+          {footer && <div className="mr-auto">{footer}</div>}
+          <Button variant="outline" disabled={busy} onClick={close}>취소</Button>
+          <Button type="submit" loading={busy} {...(focusAction ? confirmFocus : {})}>
+            {retry ? "다시 시도" : action}
+          </Button>
+        </>}
+      </DialogFooter>
+    </WorkDialog>
   )
 }
 
@@ -76,11 +70,11 @@ export function HoldDialog({ status, total, run, close }: {
     <StatusDialog title={status} action={`주문 ${count(total)}건 보류`} {...state} close={leave}>
       <p className="text-body">선택한 주문 <b className="font-semibold tabular-nums">{count(total)}건</b>을 {status} 상태로 바꿉니다.</p>
       <label className="flex flex-col gap-1">
-        <span className="text-label text-muted-foreground">보류 사유</span>
+        <span className="type-help">보류 사유</span>
         <Textarea autoFocus rows={4} value={reason} readOnly={state.locked} onChange={(e) => { setReason(e.target.value); state.clearError() }} />
-        <span className="text-label text-muted-foreground">적은 사유는 주문 메모로 저장됩니다.</span>
+        <span className="type-help">적은 사유는 주문 메모로 저장됩니다.</span>
       </label>
-      <p className="text-label text-muted-foreground">묶음 주문을 나눠 보내려면 묶음을 먼저 분리하세요.</p>
+      <p className="type-help">묶음 주문을 나눠 보내려면 묶음을 먼저 분리하세요.</p>
     </StatusDialog>
     {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}
   </>
@@ -128,7 +122,7 @@ export function InstructDialog({ request, run, close }: {
           </RadioGroup>
         </div>
       )}
-      {request.stock && <p className="text-label text-muted-foreground">SKU상품을 매칭하지 않은 주문은 재고가 관리되지 않습니다. 출고 후에도 매칭할 수 있습니다.</p>}
+      {request.stock && <p className="type-help">SKU상품을 매칭하지 않은 주문은 재고가 관리되지 않습니다. 출고 후에도 매칭할 수 있습니다.</p>}
     </StatusDialog>
   )
 }

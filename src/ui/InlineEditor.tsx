@@ -10,7 +10,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react"
 
 import { createPortal } from "react-dom"
-import { cn, formatCount } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
 import { FieldError } from "@/components/ui/field-error"
 import { cellPosition } from "./cell-position"
@@ -20,14 +20,14 @@ export type EditMove = { dr: number; dc: number } | null
 
 export function InlineEditor({
   label,
-  orders = 0,
+  hint,
   initial,
   validate,
   onCommit,
   onCancel,
 }: {
   label: string
-  orders?: number
+  hint?: string
   initial: string
   validate: (value: string) => string | null
   /** 값을 적용한다. move가 있으면 그 방향 칸으로 옮긴다. */
@@ -39,7 +39,6 @@ export function InlineEditor({
   const done = useRef(false)
   const description = useId()
   const error = validate(value)
-  const hint = orders > 1 ? `합포장 ${formatCount(orders)}건에 함께 적용됩니다.` : null
 
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true })
@@ -106,7 +105,7 @@ export function InlineEditor({
         }}
         className={cn(
           // 고치는 중에도 면은 그대로(흰색으로 바꾸지 않는다). 면 색은 행 바탕에 맞춘 --cell-hover(표 밖에서는 field). 칸 포커스와 같은 2px 포커스 테두리.
-          "h-7 w-full min-w-0 rounded bg-[var(--cell-hover,var(--color-field))] px-1 text-table text-foreground",
+          "h-7 w-full min-w-0 rounded bg-[var(--cell-hover,var(--color-field))] px-1 type-table font-[weight:inherit]",
           "outline-2 -outline-offset-2 outline-ring aria-invalid:outline-destructive",
         )}
       />
@@ -157,8 +156,8 @@ export function CellBubble({ anchor, id, text, tone = "neutral" }: {
     }
   }, [anchor, text, portal])
   const content = <div ref={bubble}
-    className={cn("pointer-events-none fixed z-(--z-modal) max-w-[min(288px,100vw-16px)] rounded-md border bg-popover px-2 py-1 text-label whitespace-normal shadow-elev-2",
-      tone === "danger" ? "border-danger-line" : "text-popover-foreground")}>
+    className={cn("pointer-events-none fixed z-(--z-modal) max-w-[min(288px,100vw-16px)] rounded-md border bg-card px-2 py-1 text-label whitespace-normal shadow-elev-2",
+      tone === "danger" ? "border-danger-line" : "text-foreground")}>
     {tone === "danger" ? <FieldError id={id}>{text}</FieldError> : <span id={id} role="status">{text}</span>}
   </div>
   return portal ? createPortal(content, portal) : content

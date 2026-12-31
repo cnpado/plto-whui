@@ -1,6 +1,7 @@
 /*
  * 가격 일괄 조정 창의 「진행 중」과 「지난 기록」. 왼쪽에서 조정을 고르고 오른쪽에서 상품별 가격과 이력을 보고 원복한다.
  */
+import { SupportPanel, TaskColumns } from "@/components/ui/panel"
 import { useEffect, useRef, useState } from "react"
 import { RefreshCw } from "@/components/icons"
 
@@ -12,7 +13,7 @@ import type { PriceProduct } from "@/bridge/price-products"
 import type { PriceHooks, RestoreReport } from "@/bridge/price-runs"
 import { daysLeft, logText, openOf, runStatus, runTitle, totalOf, type PriceItemState, type PriceRun, type PriceRunItem } from "@/lib/price-run"
 import { dayText, timeText } from "@/lib/date"
-import { saleStatus } from "@/bridge/sale-status"
+import { saleStatusValue } from "@/bridge/sale-status"
 import { cn } from "@/lib/utils"
 import { GroupTable } from "./GroupTable"
 import { RestoreDate } from "./RestoreDate"
@@ -58,17 +59,17 @@ export function PriceRuns({ book, runs, failed, reading, done, onRuns, onBusy }:
   const run = runs?.find(r => r.id === picked) ?? runs?.[0]
   const lock = (on: boolean) => { setBusy(on); onBusy(on) }
 
-  if (failed && !runs) return <div className="face-panel flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-background">
+  if (failed && !runs) return <SupportPanel as="div" layout="list" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
     <LoadFailed reading={reading} reload={() => void onRuns()}>{failed}</LoadFailed>
-  </div>
+  </SupportPanel>
   if (!runs) return <Loading className="m-auto">기록을 불러오는 중…</Loading>
-  if (!run) return <div className="face-panel flex min-h-0 flex-1 items-center justify-center rounded-lg bg-background">
+  if (!run) return <SupportPanel as="div" layout="list" className="flex min-h-0 flex-1 items-center justify-center">
     <EmptyMessage>{failed
       ? done ? "마지막 조회 때 끝난 가격 조정은 없었습니다." : "마지막 조회 때 진행 중인 가격 조정은 없었습니다."
       : done ? "끝난 가격 조정이 없습니다." : "진행 중인 가격 조정이 없습니다. ‘새 조정’에서 시작하세요."}</EmptyMessage>
-  </div>
-  return <div className="flex min-h-0 flex-1 gap-4 max-md:flex-col">
-    <ul aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="face-panel w-80 shrink-0 space-y-1 overflow-y-auto rounded-lg bg-background p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
+  </SupportPanel>
+  return <TaskColumns>
+    <SupportPanel as="ul" layout="list" aria-label={done ? "지난 가격 조정" : "진행 중인 가격 조정"} className="w-80 shrink-0 space-y-1 overflow-y-auto p-2 max-lg:w-64 max-md:max-h-48 max-md:w-full">
       {runs.map(r => {
         const status = runStatus(r), on = r.id === run.id
         return <li key={r.id}><ListButton picked={on} aria-pressed={on} disabled={busy && !on} className="w-full flex-col items-stretch gap-1 px-3" onClick={() => setPicked(r.id)}>
@@ -77,12 +78,12 @@ export function PriceRuns({ book, runs, failed, reading, done, onRuns, onBusy }:
             <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
           </span>
           <span className="truncate text-muted-foreground" title={r.title}>{r.title}</span>
-          <span className="truncate text-label text-muted-foreground">{r.shops.join(", ")} · {dayText(r.at)} {r.by}</span>
+          <span className="truncate type-help">{r.shops.join(", ")} · {dayText(r.at)} {r.by}</span>
         </ListButton></li>
       })}
-    </ul>
+    </SupportPanel>
     <RunDetail key={run.id} stale={!!failed} book={book} run={run} onRuns={onRuns} onBusy={lock} />
-  </div>
+  </TaskColumns>
 }
 
 function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book: PriceBook; run: PriceRun; onRuns: () => Promise<void>; onBusy: (busy: boolean) => void }) {
@@ -191,9 +192,9 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
   return <div role="group" aria-label="고른 가격 조정" className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
     <section className="shrink-0 space-y-2">
       <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="panel-heading">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
+        <h3 className="type-section">{runTitle(run)} · 쇼핑몰 상품 {won(totalOf(run.counts))}개</h3>
         <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
-        {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="text-label text-muted-foreground">{daysLeft(run.due)}일 남음</span>}
+        {live && !working && run.state === "active" && !run.error && run.due != null && run.due > Date.now() && <span className="type-help">{daysLeft(run.due)}일 남음</span>}
       </div>
     </section>
 
@@ -212,22 +213,22 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
                 <p className="truncate" title={[i.shop, i.account, i.code].join(" · ")}>{i.shop} <span className="text-muted-foreground">{i.account} · {i.code}</span></p>,
                 won(i.before), won(i.after),
                 <span className={cn("font-semibold", moved(i) && "text-warning-fg")}>{p ? won(p.price) : now ? "없음" : "-"}</span>,
-                p ? <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge> : "-",
+                p ? <StatusBadge {...saleStatusValue(p.status)} /> : "-",
                 <span className={bad ? "text-danger-fg" : "text-muted-foreground"}>{label}</span>,
               ] }
             }),
           }))} />}
     </div>
 
-    <section className="face-panel shrink-0 space-y-2 rounded-lg bg-background p-3">
-    <h4 className="text-label font-semibold">처리 이력</h4>
+    <SupportPanel as="section" className="shrink-0 space-y-related">
+    <h4 className="type-section">처리 이력</h4>
     <ol aria-label="처리 이력" className="max-h-20 space-y-1 [@media(max-height:720px)]:max-h-9 overflow-y-auto text-label">
       {[...run.log].reverse().map((entry, i) => <li key={i} className="flex gap-3">
         <time className="w-36 shrink-0 text-muted-foreground tabular-nums">{timeText(entry.at)}</time>
         <span className="min-w-0 break-words">{logText(entry)}{entry.by && <span className="text-muted-foreground"> · {entry.by}</span>}{entry.error && <span className="text-danger-fg"> · {entry.error}</span>}</span>
       </li>)}
     </ol>
-    </section>
+    </SupportPanel>
 
     {/* 원복할지 정하기 전에 읽을 것이라 버튼 바로 위에 둔다. */}
     <div className="shrink-0 space-y-2 empty:hidden">
@@ -245,7 +246,7 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
       {error && items && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     </div>
     {(live || run.transfer || working) && <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
-      <p role="status" className="min-w-0 flex-1 text-label text-muted-foreground">{
+      <p role="status" className="min-w-0 flex-1 type-help">{
         working === "restore" ? stopping ? "멈추는 중입니다. 보낸 상품은 저장됐는지 확인합니다." : `원복하는 중 ${sent} / ${open}`
         : run.busy ? "다른 화면에서 처리하고 있습니다. 끝나면 결과가 보입니다."
         : ask === "restore" ? `조정한 가격 그대로인 상품을 조정 전 가격으로 플토에 저장합니다. 대상 ${won(open)}개.`

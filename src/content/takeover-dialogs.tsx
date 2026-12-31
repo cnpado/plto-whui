@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
-import { findAddresses } from "@/bridge/address-search"
+import { addressSource } from "@/bridge/address-search"
 import { installCategoryDialog, type CategoryDialogSource } from "@/bridge/category-dialog"
 import { injector } from "@/bridge/erp-shell"
 import { masterChanges, masterResult, masterShops } from "@/bridge/master-save"
@@ -16,7 +16,6 @@ import { diag } from "@/lib/diag"
 import { PortalContainerContext } from "@/lib/portal"
 import { AddressSearch } from "@/ui/AddressSearch"
 import { CategoryTemplateDialog } from "@/ui/CategoryTemplateDialog"
-import { DialogFrame } from "@/ui/DialogFrame"
 import { MasterSaveDialog } from "@/ui/MasterSaveDialog"
 import { ShopTemplateDialog } from "@/ui/ShopTemplateDialog"
 import { HoldDialog, InstructDialog } from "@/ui/OrderStatusDialogs"
@@ -51,9 +50,7 @@ function View({ id, takeover, modal }: Entry) {
   const cancel = () => { leave(); takeover.cancel() }
   switch (request.kind) {
     case "address":
-      return <DialogFrame label="주소 검색" onClose={cancel} className="w-[600px]">
-        <AddressSearch source={{ search: (keyword, page) => findAddresses(services, keyword, page), pick: finish, close: cancel }} />
-      </DialogFrame>
+      return <AddressSearch source={addressSource(services, finish, cancel)} />
     case "hold":
       return <HoldDialog status={request.status} total={request.orders.length} close={cancel}
         run={async (reason) => { await holdOrders(services, request, reason); finish("success") }} />

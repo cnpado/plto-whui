@@ -54,7 +54,6 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
           variant={actions.items ? "outline" : "default"} disabled={actions.blocked || actions.busy} onClick={actions.check.reload}>저장 결과 확인</Button>
       </div>}
       {actions && actions.items > 0 && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="size-2 shrink-0 rounded-full bg-warning" />
         <span className="tabular-nums">
           저장하지 않은 수정 <b className="font-semibold">{formatCount(actions.cells)}</b>칸 · {kind} <b className="font-semibold">{formatCount(actions.items)}</b>{unit}
           {!!actions.outside && ` · 현재 페이지 밖 ${formatCount(actions.outside)}${unit}`}
@@ -68,7 +67,7 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
           </Button>
           <Button size="sm" ref={actions.review} disabled={actions.blocked || actions.busy}
             aria-keyshortcuts="Control+s" title="저장 내용 확인 (Ctrl+S)" onClick={actions.open}>
-            {actions.reviewOnly ? "수정 내역" : "저장"} <kbd className="text-caption opacity-75">Ctrl+S</kbd>
+            {actions.reviewOnly ? "수정 내역" : "저장"} <kbd className="type-key opacity-75">Ctrl+S</kbd>
           </Button>
         </div>
       </div>}

@@ -2,12 +2,7 @@ import { bundleKey } from "@/lib/order-bundle"
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { selectedMaster } from "@/bridge/product-tree"
 import { openReference, referenceBlocked } from "@/bridge/product-reference"
-import { MemoButton } from "@/components/ui/cell-button"
-import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "./memo-flags"
-import { MemoIcon } from "./MemoImportant"
 import type { ErpGrid, ErpRow, ErpSnapshot } from "@/bridge/erp-grid"
-
-export type RowAction = { label: string; disabled: boolean; click: (event: Event) => void }
 
 /** 상세를 열 행. 여러 건을 골라 대상을 하나로 정할 수 없으면 없다. */
 function detailRow(isOrderList: boolean, row: ErpRow, product: boolean, snapshot: ErpSnapshot): ErpRow | undefined {
@@ -48,16 +43,4 @@ export function rowActions(grid: ErpGrid, row: ErpRow, product: boolean, snapsho
   const reference = product && !grid.skuProduct && entity.ol_shop_no && entity.sale_no
     ? { label: "참고해서 등록", disabled: referenceBlocked(), click: () => openReference(entity) } : null
   return { detail, add: add ? { ...add, label: "상품 추가" } : null, reference, shop }
-}
-
-export function ProductMemo({ grid, row, open }: { grid: ErpGrid; row: ErpRow; open: () => void }) {
-  const flags = useMemoFlags()
-  const memo = grid.templateButton(row, "widget", "메모")
-  if (!memo) return null
-  const exists = Number(row.entity.memo_yn) > 0
-  const code = grid.skuProduct ? "prod_no" : "ol_shop_no"
-  const level = targetLevel(flags, code, row.entity[code], exists, Number(row.entity.memo_complete_yn) > 0)
-  const label = "상품 메모·로그" + (level ? " · " + MEMO_LEVEL_LABEL[level] : " 열기")
-  return <MemoButton mark={level && <MemoIcon level={level} label={label}/>} disabled={memo.disabled} title={label} aria-label={label}
-    onClick={e => { e.stopPropagation(); open() }} />
 }

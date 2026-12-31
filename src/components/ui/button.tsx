@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 /*
- * 버튼 (docs/design-tokens.md 「컴포넌트 모양」)
+ * 버튼 (docs/design-tokens.md 「버튼」)
  * - default: 주 버튼(검은 면). 한 구역에 하나.
  * - outline: 보조 버튼(옅은 면, 선 없음).
  * - ghost: 낮은 버튼(글자·아이콘만). aria-pressed="true"면 눌린 면.
@@ -18,19 +18,21 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+        destructive: "bg-destructive text-primary-foreground hover:bg-destructive-hover focus-visible:ring-offset-1 focus-visible:ring-offset-background",
         outline: "bg-field text-foreground hover:bg-field-hover aria-expanded:bg-field-hover",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-field-hover",
         ghost: "text-foreground hover:bg-accent aria-expanded:bg-accent aria-pressed:bg-accent",
         link: "text-info-fg underline underline-offset-4",
       },
       size: {
-        default: "h-8 px-3 text-body has-[>svg]:px-3",
-        sm: "h-7 px-3 text-table has-[>svg]:px-2",
-        xs: "h-6 gap-1 px-2 text-label has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
-        icon: "size-8",
-        "icon-sm": "size-7",
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-4",
+        default: "h-control px-3 type-control has-[>svg]:px-3",
+        sm: "h-compact px-3 type-control-sm has-[>svg]:px-2",
+        xs: "h-cell gap-1 px-2 type-control-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
+        icon: "size-control",
+        "icon-sm": "size-compact",
+        "icon-xs": "size-cell [&_svg:not([class*='size-'])]:size-4",
+        // 20px 한 줄에 끼울 때만 글줄 높이를 따른다. 표의 행·열을 늘리지 않는다.
+        "icon-inline": "size-5 rounded",
+        inline: "h-5 gap-1 px-0 type-control-sm has-[>svg]:px-0",
       },
     },
     defaultVariants: {

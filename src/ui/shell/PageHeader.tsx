@@ -147,8 +147,8 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
             <Menu className="size-5" />
           </Button>
           <h1 className="flex items-baseline gap-2 whitespace-nowrap">
-            <span className="text-title font-semibold">{title}</span>
-            {(total === undefined ? s.total : total) != null && <span className="text-title font-semibold text-muted-foreground tabular-nums">{(total === undefined ? s.total : total)?.toLocaleString()}</span>}
+            <span className="type-title">{title}</span>
+            {(total === undefined ? s.total : total) != null && <span className="type-title text-muted-foreground tabular-nums">{(total === undefined ? s.total : total)?.toLocaleString()}</span>}
           </h1>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -300,7 +300,7 @@ function DateRangePicker({ sdate, edate, onChange }: { sdate: string; edate: str
             onChange(toStr(a), toStr(b))
           }}
         />
-        <p className="mt-2 text-label text-muted-foreground">{first ? "끝 날짜를 고르세요." : "시작 날짜를 고르세요."}</p>
+        <p className="mt-2 type-help">{first ? "끝 날짜를 고르세요." : "시작 날짜를 고르세요."}</p>
       </PopoverContent>
     </Popover>
   )

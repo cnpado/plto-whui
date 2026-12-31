@@ -10,7 +10,7 @@
  *
  * 단일 확인 버튼의 초기 포커스와 빠진 접근성 이름을 보완한다. 버튼과 단축키 동작은 ERP가 처리한다.
  * ERP가 새 알림·창을 더해도 같은 틀이면 그대로 적용된다. 새 화면 틀을 끄면(html[data-whui-shell] 없음) ERP 원래 모양으로 돌아간다.
- * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 면 단계(docs/design-tokens.md)를 따른다:
+ * 값은 app.css 토큰과 같은 색·크기를 쓴다(문서 쪽이라 CSS 변수를 못 쓴다). 그림자는 docs/design-tokens.md 「면 단계」를 따른다:
  * 알림은 층 2(elev2), 가운데 창은 overlay 가림막 + 층 3(elev3).
  */
 
@@ -23,53 +23,16 @@ import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleI
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon"
 import type { IconShapes } from "@/components/icons"
 import { categoryDialogCss } from "./category-dialog-css"
+import { FIELD, FIELD_FOCUS } from "./native-field-css"
 import { nativeTableCss } from "./native-tables"
 import { productAddCss } from "./product-add-css"
 import { productToolsCss } from "./product-tools-css"
 import { productFormCss } from "./product-form-css"
 
-const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
+import { dialog, FONT, fonts, nativeColors as C, radius as R, fontSize } from "@/styles/theme"
 
-const C = { panel: "#f7f7f8",
-  background: "#fff",
-  fg: "#18181b",
-  muted: "#61616a",
-  subtle: "#a1a1aa",
-  /** app.css --neutral-fg */
-  text: "#4f4f58",
-  border: "#e4e4e7",
-  tableLine: "#efeff1",
-  input: "#d4d4d8",
-  field: "#f4f4f5",
-  fieldHover: "#e4e4e7",
-  accent: "#f4f4f5",
-  rowStripe: "#fafafa",
-  rowSelected: "#dcdce0",
-  ring: "#52525b",
-  ringSoft: "rgb(24 24 27 / 0.2)",
-  /** app.css --primary-hover */
-  primaryHover: "rgb(24 24 27 / 0.9)",
-  overlay: "rgb(0 0 0 / 0.3)",
-  /** app.css --elev-2 / --elev-3와 같은 값 */
-  elev2: "0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.06), 0 4px 10px -2px rgb(24 24 27 / 0.08), 0 16px 32px -8px rgb(24 24 27 / 0.16)",
-  elev3: "0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22)",
-  success: "#10b981",
-  danger: "#ef4444",
-  dangerFg: "#b91c1c",
-  dangerBg: "#fef2f2",
-  warning: "#f59e0b",
-  info: "#3f3f46",
-  infoFg: "#27272a",
-  infoBg: "#f4f4f5",
-  infoLine: "#d4d4d8",
-}
-export { C as nativeColors }
-
-/** 모서리: 창·상자, 입력칸·버튼, 태그 (rounded-lg·rounded-md·rounded) */
-const R = { surface: "12px", control: "8px", tag: "4px" }
 /** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
 const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
-const FIELD_FOCUS = `outline: 2px solid ${C.ring} !important; outline-offset: -2px !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important;`
 
 /** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
 function icon(shapes: IconShapes, color = "black"): string {
@@ -97,16 +60,60 @@ const mask = (url: string) => `-webkit-mask: ${url} center / contain no-repeat; 
 
 /** 버튼 공통 모양(button.tsx default 크기). */
 const BUTTON_FACE = `
-  border-radius: ${R.control} !important; font: 500 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
+  border-radius: ${R.control} !important; font: 500 ${fonts.body} !important; letter-spacing: -0.01em !important;
   box-shadow: none !important; text-shadow: none !important; outline: none !important; cursor: pointer;`
 const BTN = `${BUTTON_FACE} height: 32px !important; min-width: 0 !important; padding: 0 12px !important; margin: 0 !important;`
 const PRIMARY = `background: ${C.fg} !important; color: ${C.background} !important; border: 1px solid ${C.fg} !important;`
 const OUTLINE = `background: ${C.field} !important; color: ${C.fg} !important; border: 1px solid transparent !important;`
-const FIELD = `background-color: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
-  box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
+
+// 표 위의 접이식 안내와 조건 줄. 내부 .a-content-hint는 문장 일부이므로 상자 규칙에서 제외한다.
+export function listNoticeCss(view: string) {
+  const root = `${view} .a-content-nav-tabs-box`
+  const box = `${root} > .alert:is(.a-content-hint,.a-content-warn)`
+  const settings = `${root} > .a-content-hint.alert-primary:not(.alert):has(> .btn-group select)`
+  const toggle = `${box} > div:first-child > button.btn-xxs`
+  const action = `${box} span.cursor-pointer[ng-click]`
+  return `
+${box}, ${settings} {
+  color: ${C.fg} !important; font: 400 ${fonts.table} !important;
+  background: ${C.infoBg} !important; padding: 8px 12px !important; margin: 0 0 8px !important;
+  border: 0 !important; border-radius: ${R.control} !important;
+}
+${box}.a-content-warn { background: ${C.warningBg} !important; }
+${box} > div:first-child { display: flex; align-items: center; gap: 8px; }
+${box} > div:first-child::before {
+  content: ""; flex: none; width: 16px; height: 16px; background: ${C.muted}; ${mask(ICON.info)}
+}
+${box}.a-content-warn > div:first-child::before { background: ${C.warningFg}; ${mask(ICON.notice)} }
+${box} > div > label { font: 600 ${fonts.table} !important; margin: 0 !important; }
+${box} > div > span[style*="font-size"] { font: ${fonts.table} !important; }
+${box} span[style*="font-weight"], ${box} .text-warning, ${box}.a-content-warn span[style*="color:"] {
+  font-weight: 600 !important; color: ${C.fg} !important;
+}
+${box} ul { margin: 0; }
+${box} > div + div::after { content: ""; display: block; clear: both; }
+${toggle}, ${action} {
+  ${BUTTON_FACE} box-sizing: border-box; border: 0 !important; background: ${C.background} !important;
+  color: ${C.fg} !important; height: 28px; padding: 0 8px !important;
+  font: 500 ${fonts.label} !important; letter-spacing: normal !important;
+}
+${toggle} { flex: none; margin-left: auto !important; width: 28px; padding: 0 !important; }
+${action} { display: inline-flex; align-items: center; margin: 0 0 0 8px !important; }
+${action}.label { background: ${C.fg} !important; color: ${C.background} !important; }
+${toggle}:focus-visible { box-shadow: ${FOCUS} !important; }
+${toggle}:hover, ${action}:hover { background: ${C.fieldHover} !important; }
+${action}.label:hover { background: ${C.primaryHover} !important; }
+${settings} .text-size-base { font: ${fonts.table} !important; }
+${settings} select {
+  ${FIELD} background-color: ${C.background} !important; height: 32px !important;
+  margin-left: 8px !important; padding: 0 8px !important;
+}
+${settings} select:focus { ${FIELD_FOCUS} }
+`
+}
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}${productAddCss(sh, FONT)}${productToolsCss(sh, FONT)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${listNoticeCss(`${sh} [data-whui-view="on"]`)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh)}${productFormCss(sh)}${productAddCss(sh)}${productToolsCss(sh)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -128,7 +135,7 @@ function nativeControlsCss(sh: string) {
   return `
 ${button()} { ${BUTTON_FACE} ${OUTLINE} }
 ${button(":hover")} { background: ${C.fieldHover} !important; }
-${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size: 12px !important; line-height: 16px !important; }
+${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size: ${fontSize.label} !important; line-height: 16px !important; }
 ${button(":is(.btn-danger,.a-btn-red,.btn-delete)")} { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
 ${primary()} { ${PRIMARY} }
 ${primary(":hover")} { background: ${C.primaryHover} !important; border-color: transparent !important; }
@@ -151,7 +158,7 @@ ${scope} input[type=radio] { accent-color: ${C.fg}; }
 ${scope} input[type=checkbox] { accent-color: ${C.fg}; }
 ${tabs}:has(> a) { background: transparent !important; border: 0 !important; padding: 0 !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
-  border-radius: 0 !important; font: 600 14px/20px ${FONT} !important; padding: 8px 12px !important; }
+  border-radius: 0 !important; font: 600 ${fonts.body} !important; padding: 8px 12px !important; }
 ${tabs} > a:hover { color: ${C.fg} !important; }
 ${tabs}.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
 ${tabs} > a span { color: ${C.muted} !important; }
@@ -178,13 +185,13 @@ ${box}.brighttheme-error .ui-pnotify-icon::before { background: ${C.danger}; ${m
 ${box}.brighttheme-notice .ui-pnotify-icon::before { background: ${C.warning}; ${mask(ICON.notice)} }
 ${box} .ui-pnotify-title {
   grid-column: 2; margin: 0 !important; padding: 0 !important; color: ${C.fg} !important;
-  font: 600 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;
+  font: 600 ${fonts.body} !important; letter-spacing: -0.01em !important;
 }
 ${box} .ui-pnotify-text {
   grid-column: 2; margin: 0 !important; padding: 0 !important; color: ${C.text} !important;
-  font: 13px/20px ${FONT} !important; overflow-wrap: anywhere;
+  font: ${fonts.table} !important; overflow-wrap: anywhere;
 }
-${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; font-size: 14px !important; line-height: 20px !important; }
+${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; font-size: ${fontSize.body} !important; line-height: 20px !important; }
 ${box} .ui-pnotify-sticker { display: none !important; }
 ${box} .ui-pnotify-closer {
   position: absolute !important; top: 12px; right: 12px; float: none !important; margin: 0 !important; padding: 0 !important;
@@ -205,7 +212,7 @@ function sweetCss(sh: string): string {
 ${sh} .sweet-overlay { background: ${C.overlay} !important; }
 ${s} {
   left: 50% !important; top: 50% !important; margin: 0 !important; transform: translate(-50%, -50%);
-  width: 480px !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
+  width: ${dialog.short} !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
   padding: 24px !important; border: 0 !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
   box-shadow: ${C.elev3} !important; text-align: left !important; font-family: ${FONT} !important;
 }
@@ -215,12 +222,12 @@ ${s}.hideSweetAlert { animation: none !important; }
 ${s} .sa-icon { display: none !important; }
 ${s} h2 {
   margin: 0 0 8px !important; padding: 0 !important; text-align: left !important; color: ${C.fg} !important;
-  font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
+  font: 600 ${fonts.title} !important; letter-spacing: -0.02em !important;
 }
 ${s} h2:empty { display: none !important; }
 ${s} > p, ${s} .lead {
   margin: 0 !important; padding: 0 !important; text-align: left !important; color: ${C.text} !important;
-  font: 14px/20px ${FONT} !important; overflow-wrap: anywhere;
+  font: ${fonts.body} !important; overflow-wrap: anywhere;
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
@@ -229,7 +236,7 @@ ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: ${R.control}; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
 ${s} .sa-error-container .icon { display: none !important; }
-${s} .sa-error-container p { margin: 0 !important; color: ${C.dangerFg} !important; font: 13px/20px ${FONT} !important; }
+${s} .sa-error-container p { margin: 0 !important; color: ${C.dangerFg} !important; font: ${fonts.table} !important; }
 ${s} .sa-button-container { display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 20px !important; }
 ${s} .sa-confirm-button-container { display: inline-flex !important; gap: 8px; margin: 0 !important; }
 ${s} .sa-button-container button, ${s} .divbutton { ${BTN} }
@@ -248,23 +255,23 @@ function swal2Css(sh: string): string {
   return `
 ${sh} .swal2-container.swal2-backdrop-show { background: ${C.overlay} !important; }
 ${p} {
-  width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: ${R.surface} !important;
+  width: ${dialog.short} !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: ${R.surface} !important;
   background: ${C.background} !important; border: 0 !important; box-shadow: ${C.elev3} !important; font-family: ${FONT} !important;
   text-align: left !important; grid-template-columns: minmax(0, 1fr) !important;
 }
 ${p} .swal2-icon { display: none !important; }
 ${p} .swal2-title {
   margin: 0 0 8px !important; padding: 0 !important; text-align: left !important; color: ${C.fg} !important;
-  font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
+  font: 600 ${fonts.title} !important; letter-spacing: -0.02em !important;
 }
 ${p} .swal2-html-container {
   margin: 0 !important; padding: 0 !important; text-align: left !important; color: ${C.text} !important;
-  font: 14px/20px ${FONT} !important; overflow-wrap: anywhere;
+  font: ${fonts.body} !important; overflow-wrap: anywhere;
 }
 ${p} .swal2-input, ${p} .swal2-select, ${p} .swal2-textarea { margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
 ${p} .swal2-input, ${p} .swal2-select { height: 32px !important; }
-${p} .swal2-checkbox { margin: 12px 0 0 !important; justify-content: flex-start !important; background: none !important; font: 14px/20px ${FONT} !important; }
-${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: ${R.control}; font: 13px/20px ${FONT} !important; }
+${p} .swal2-checkbox { margin: 12px 0 0 !important; justify-content: flex-start !important; background: none !important; font: ${fonts.body} !important; }
+${p} .swal2-validation-message { margin: 8px 0 0 !important; background: ${C.dangerBg} !important; color: ${C.dangerFg} !important; border-radius: ${R.control}; font: ${fonts.table} !important; }
 ${p} .swal2-actions { flex-direction: row-reverse !important; justify-content: flex-start !important; gap: 8px; width: 100% !important; margin: 20px 0 0 !important; padding: 0 !important; }
 ${p} .swal2-actions button { ${BTN} }
 ${p} .swal2-confirm { ${PRIMARY} }
@@ -324,7 +331,7 @@ ${sh} .modal-backdrop.in { opacity: 1 !important; }
 /* 작은 작업 창은 원래 폭을 유지하고, 좁은 화면에서도 양쪽에 16px을 남긴다. */
 ${sh} ${workModal} > .modal-dialog {
   box-sizing: border-box; min-width: 0 !important;
-  max-width: min(1280px, calc(100% - 32px)) !important;
+  max-width: min(${dialog.table}, calc(100% - 32px)) !important;
   margin-inline: auto !important;
 }
 ${c} {
@@ -356,7 +363,7 @@ ${c} .modal-header {
 ${c} .modal-header::before, ${c} .modal-header::after { display: none !important; }
 ${c} .modal-header .modal-title {
   order: 0; flex: 1; min-width: 0; margin: 0 !important; color: ${C.fg} !important;
-  font: 600 16px/24px ${FONT} !important; letter-spacing: -0.02em !important;
+  font: 600 ${fonts.title} !important; letter-spacing: -0.02em !important;
 }
 ${c} .modal-header .close {
   order: 1; position: relative; float: none !important; flex: none; width: 24px; height: 24px; margin: 0 0 0 auto !important; padding: 0 !important;
@@ -430,7 +437,7 @@ ${tabs}::before, ${tabs}::after { display: none !important; }
 ${tabs} > li { margin: 0 !important; border: 0 !important; background: transparent !important; }
 ${tabs} > li > a {
   margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: 0 !important; white-space: nowrap;
-  background: transparent !important; color: ${C.muted} !important; font: 600 14px/20px ${FONT} !important;
+  background: transparent !important; color: ${C.muted} !important; font: 600 ${fonts.body} !important;
 }
 ${tabs} > li:not(.disabled) > a:hover { color: ${C.fg} !important; }
 ${tabs} > li.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
@@ -440,17 +447,17 @@ ${panel} > .detail-mode-edit { padding: 0 !important; color: ${C.fg}; }
 ${table} { border-color: ${C.border} !important; }
 ${table} > :is(thead, tbody) > tr > :is(th, td) {
   padding: 12px 16px !important; border-color: ${C.border} !important;
-  font-family: ${FONT}; font-size: 13px; line-height: 20px; overflow-wrap: anywhere;
+  font-family: ${FONT}; font-size: ${fontSize.table}; line-height: 20px; overflow-wrap: anywhere;
 }
 ${table} > :is(thead, tbody) > tr > th {
   background-color: ${C.field} !important; color: ${C.text}; font-weight: 600;
 }
 ${table} .input-group-addon {
   padding: 8px 12px !important; background: ${C.field} !important; border-color: ${C.border} !important;
-  color: ${C.text}; font: 500 13px/20px ${FONT};
+  color: ${C.text}; font: 500 ${fonts.table};
 }
 ${order} h3.text-bold {
-  margin: 0 0 8px !important; color: ${C.fg}; font: 600 16px/24px ${FONT} !important;
+  margin: 0 0 8px !important; color: ${C.fg}; font: 600 ${fonts.title} !important;
 }
 /* 표마다 공용 표 모양(native-tables)의 카드가 있으므로 원본의 바깥 상자는 여백과 선을 비운다. */
 ${order} .alpha-grey.border-on {
@@ -473,11 +480,11 @@ ${orderLocked}::placeholder { color: transparent !important; }
 /* 발송이 끝나 고칠 수 없다는 안내 */
 ${panel} > .detail-mode-edit > p.text-red {
   margin: 0 0 16px !important; padding: 8px 12px; border-radius: ${R.control}; background: ${C.dangerBg}; color: ${C.dangerFg} !important;
-  font: 500 13px/20px ${FONT};
+  font: 500 ${fonts.table};
 }
 ${orderTable}:is(.mt-15,.mt-20) { margin-top: 16px !important; }
 ${order} .btn-link.pt-5 {
-  color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: ${R.control}; font: 500 13px/20px ${FONT};
+  color: ${C.infoFg} !important; padding: 4px 8px !important; border-radius: ${R.control}; font: 500 ${fonts.table};
 }
 ${order} .btn-link.pt-5:hover { background: ${C.infoBg} !important; }
 /* 긴 양식에서도 탭을 유지한다. 메모·로그를 열면 같은 호스트에 본문까지 들어간다. */
@@ -499,7 +506,7 @@ ${product} .table-gmp > :is(thead,tbody) > tr > :is(th,td) {
 }
 ${product} .table-gmp > :is(thead,tbody) > tr > th {
   background: ${C.field} !important; color: ${C.text} !important;
-  font: 600 12px/16px ${FONT} !important; padding: 8px 4px !important;
+  font: 600 ${fonts.label} !important; padding: 8px 4px !important;
 }
 ${product} :is(.icon-help,.pui-sync,.icon-pencil5),
 ${product} :is(.icon-help,.pui-sync,.icon-pencil5)::before { color: ${C.subtle} !important; }
@@ -570,9 +577,9 @@ ${labelled} > td > .radio-list :is(.radio-inline,.checkbox-inline), ${labelled} 
 ${labelled} > td .checkbox.pt-8 { padding-top: 0 !important; margin-top: 0; min-height: 32px; }
 ${product} .border-top.border-top-grey-100 { border: 0 !important; margin-top: 4px !important; padding: 0 !important; }
 /* 기타 상세설명 접이식 상자 */
-${product} .p-10.grey:not(:has(.form-control)) { background: transparent !important; padding: 0 !important; color: ${C.fg}; font: 600 14px/20px ${FONT}; letter-spacing: -0.01em; }
+${product} .p-10.grey:not(:has(.form-control)) { background: transparent !important; padding: 0 !important; color: ${C.fg}; font: 600 ${fonts.body}; letter-spacing: -0.01em; }
 ${product} .box-content > .panel { border: 1px solid ${C.border} !important; border-radius: ${R.surface} !important; margin-bottom: 8px !important; box-shadow: none !important; overflow: hidden; }
-${product} .box-content > .panel > .accordion-control-g > .row { border-color: ${C.border} !important; color: ${C.fg}; font: 500 13px/20px ${FONT}; }
+${product} .box-content > .panel > .accordion-control-g > .row { border-color: ${C.border} !important; color: ${C.fg}; font: 500 ${fonts.table}; }
 ${product} .box-content > .panel > .accordion-control-g:last-child > .row:last-child { border-bottom: 0 !important; }
 ${product} .accordion-control-g[href] .col-xs-8::before {
   content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px;
@@ -589,7 +596,7 @@ ${product} .bootstrap-tagsinput {
 ${product} .bootstrap-tagsinput:focus-within { ${FIELD_FOCUS} }
 ${product} .bootstrap-tagsinput > :is(.tag,input) {
   box-sizing: border-box; margin: 0 4px 3px 0 !important; padding: 2px 8px !important;
-  font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;
+  font: 500 ${fonts.table} !important; color: ${C.fg} !important;
 }
 ${product} .bootstrap-tagsinput > input { height: 24px !important; max-width: calc(100% - 4px); }
 ${product} .bootstrap-tagsinput > .tag {
@@ -633,8 +640,8 @@ ${product} .cke_top { background: ${C.field} !important; border-bottom-color: ${
 ${product} > .alert-info {
   margin: 0 0 16px !important; padding: 12px 16px !important; border-radius: ${R.surface};
   border: 1px solid ${C.infoLine} !important; background: ${C.infoBg} !important;
-  color: ${C.infoFg} !important; font: 400 13px/20px ${FONT};
+  color: ${C.infoFg} !important; font: 400 ${fonts.table};
 }
-${product} > .alert-info > .alert-heading { margin: 0 0 4px; color: inherit; font: 600 14px/20px ${FONT}; }
+${product} > .alert-info > .alert-heading { margin: 0 0 4px; color: inherit; font: 600 ${fonts.body}; }
 `
 }

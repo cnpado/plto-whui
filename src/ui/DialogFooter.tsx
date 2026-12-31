@@ -10,7 +10,7 @@ export function DialogFooter({ panels, notice, children }: {
   children: ReactNode
 }) {
   return <footer className={cn("shrink-0 text-table", panels && "border-t border-table-line")}>
-    {notice && <div className={cn("flex flex-col gap-3 px-5 pt-3 empty:hidden", !panels && "border-t border-table-line pb-3")}>{notice}</div>}
-    <div className={cn("flex flex-wrap items-center justify-end gap-2 px-5 py-3", !panels && "face-panel rounded-b-lg bg-background")}>{children}</div>
+    {notice && <div className={cn("flex flex-col gap-3 px-window pt-3 empty:hidden", !panels && "border-t border-table-line pb-3")}>{notice}</div>}
+    <div className={cn("flex flex-wrap items-center justify-end gap-related px-window py-3", !panels && "face-panel rounded-b-lg bg-background")}>{children}</div>
   </footer>
 }

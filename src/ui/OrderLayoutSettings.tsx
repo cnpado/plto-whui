@@ -70,8 +70,8 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
       </label>
       <Button variant="ghost" size="xs" className="-mr-2 text-muted-foreground" onClick={() => { save(model.base); setQuery("") }}>열 초기화</Button>
     </div>
-    {!active ? <p className="mt-2 text-caption text-muted-foreground">플토의 기존 노출 설정을 사용합니다.</p> : <>
-      <p className="my-2 text-label text-muted-foreground break-keep">열을 끌어 순서를 바꾸고 핀으로 왼쪽에 고정하세요.</p>
+    {!active ? <p className="mt-2 type-help">플토의 기존 노출 설정을 사용합니다.</p> : <>
+      <p className="my-2 type-help break-keep">열을 끌어 순서를 바꾸고 핀으로 왼쪽에 고정하세요.</p>
       <SearchInput value={query} onValueChange={setQuery} placeholder="열 이름 검색" aria-label="열 이름 검색" containerClassName="mb-2" />
       <div className="max-h-[clamp(120px,calc(var(--radix-popover-content-available-height)-176px),360px)] overflow-y-auto overscroll-contain [scroll-padding-top:24px]">
         {(["고정", "미고정", "숨김"] as const).map(label => {
@@ -82,8 +82,8 @@ export function OrderLayoutSettings({ model }: { model: ReturnType<typeof useOrd
           return <section key={label} aria-label={label + " 열"}
             onDragOver={e => { if (drag && !off) e.preventDefault() }}
             onDrop={e => { if (drag && !off) { e.preventDefault(); move(drag, fixed); clear() } }}>
-            <p className="sticky top-0 z-10 rounded-md bg-muted px-2 py-1 text-label font-medium text-muted-foreground tabular-nums">{label} · {list.length}</p>
-            {!list.length && !off && <p className="p-2 text-caption text-muted-foreground">여기에 열을 놓으세요</p>}
+            <p className="sticky top-0 z-10 rounded-md bg-muted px-2 py-1 type-label tabular-nums">{label} · {list.length}</p>
+            {!list.length && !off && <p className="p-2 type-help">여기에 열을 놓으세요</p>}
             {list.map(c => <div key={c.key} draggable className={cn("group/column flex cursor-grab items-center gap-2 rounded-md px-1 focus-within:bg-row-hover hover:bg-row-hover",
               hint === c.key && "ring-1 ring-inset ring-ring", drag === c.key && "opacity-50")}
               onDragStart={e => { e.dataTransfer.setData("text/plain", c.key); setDrag(c.key) }}

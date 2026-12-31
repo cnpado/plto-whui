@@ -32,8 +32,8 @@ export function Hint({ label, children, className }: { label: ReactNode; childre
       }}
     >
       <PopoverPrimitive.Trigger asChild>
-        <Button variant="ghost" size="icon-xs"
-          className={cn("size-5 rounded align-middle text-inherit hover:bg-field-hover", className)}
+        <Button variant="ghost" size="icon-inline"
+          className={cn("align-middle text-inherit hover:bg-field-hover", className)}
           onPointerEnter={show}
           onPointerLeave={hide}
           onPointerDown={stop}
@@ -54,7 +54,7 @@ export function Hint({ label, children, className }: { label: ReactNode; childre
       <PopoverContent
         side="top"
         align="center"
-        className="w-auto max-w-72 px-2 py-1 text-label whitespace-pre-line text-foreground"
+        className="w-auto max-w-72 px-2 py-1 type-help whitespace-pre-line text-foreground"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onPointerDown={stop}

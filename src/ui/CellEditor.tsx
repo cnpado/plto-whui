@@ -10,26 +10,12 @@ import { Search } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { useSheetEditor } from "./sheet-save"
 import { Input } from "@/components/ui/input"
-import type { AddressRow, AddressSource } from "@/bridge/address-search"
+import type { AddressRow, AddressSource, EditRequest } from "@/lib/editor"
 import { AddressSearch } from "./AddressSearch"
 import { DialogFrame } from "./DialogFrame"
 import { LeaveDialog } from "./LeaveDialog"
-import { cn, formatCount } from "@/lib/utils"
-import { EDIT_FIELDS, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { cn } from "@/lib/utils"
 import { FieldError } from "@/components/ui/field-error"
-
-export interface EditRequest {
-  uniq: string
-  keys: EditKey[]
-  /** 창을 붙일 자리(화면 좌표) */
-  rect: { left: number; top: number; bottom: number; width: number }
-  /** 지금 값(고친 값이 있으면 그 값) */
-  values: Record<string, string>
-  /** 고치기 전 값 */
-  originals: Record<string, string>
-  /** 같은 묶음에 함께 쓰일 다른 주문 수 */
-  bundleMates: number
-}
 
 export function CellEditor({
   req,
@@ -64,13 +50,13 @@ export function CellEditor({
   }, [search])
 
   const pickAddress = (row: AddressRow) => {
-    setValues((o) => ({ ...o, to_zipcd: row.zipNo, to_addr1: row.roadAddr }))
+    setValues((o) => ({ ...o, ...req.pick(row) }))
     setSearch("picked")
   }
 
-  const errors = Object.fromEntries(req.keys.map((k) => [k, validate(k, values[k] ?? "")]))
-  const valid = req.keys.every((k) => !errors[k])
-  const dirty = req.keys.some((k) => values[k] !== req.values[k])
+  const errors = Object.fromEntries(req.fields.map(f => [f.id, f.validate(values[f.id] ?? "")]))
+  const valid = req.fields.every(f => !errors[f.id])
+  const dirty = req.fields.some(f => values[f.id] !== req.values[f.id])
 
   const apply = () => {
     if (!valid || leaving || search === "open") return
@@ -87,7 +73,7 @@ export function CellEditor({
   return (
     <>
       <DialogFrame label="값 고치기" anchor={req.rect} onClose={search === "open" || leaving ? undefined : cancel}
-        outside={!dirty} className={cn("face-card w-[340px]", search === "open" && "invisible")}>
+        outside={!dirty} className={cn("face-card", search === "open" && "invisible")}>
         <div ref={boxRef} className="max-h-[calc(100dvh-16px)] overflow-x-hidden overflow-y-auto overscroll-contain p-3" onKeyDown={e => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) {
             if (e.key === "Escape") e.preventDefault()
@@ -100,17 +86,17 @@ export function CellEditor({
           }
         }}>
           <div className="flex flex-col gap-3">
-            {req.bundleMates > 0 && <p id={id + "-scope"} className="text-table text-muted-foreground">
-              이 주문을 포함한 합포장 {formatCount(req.bundleMates + 1)}건에 함께 적용됩니다.
+            {req.scope && <p id={id + "-scope"} className="type-table text-muted-foreground">
+              {req.scope}
             </p>}
-            {req.keys.map((k) => {
-              const f = EDIT_FIELDS[k]
+            {req.fields.map(f => {
+              const k = f.id
               const v = values[k] ?? ""
               const changed = v !== req.originals[k]
-              if (k === "to_zipcd")
+              if (f.lookup)
                 return (
                   <div key={k} className="flex flex-col gap-1">
-                    <span className="text-label text-muted-foreground">{f.label}</span>
+                    <span className="type-help">{f.label}</span>
                     <div className="flex items-center gap-2">
                       <Input value={v} readOnly tabIndex={-1} aria-label={f.label} data-edited={changed} className="w-24" />
                       <Button
@@ -118,22 +104,22 @@ export function CellEditor({
                         variant="outline"
                         onClick={() => setSearch("open")}
                       >
-                        <Search /> 주소 검색
+                        <Search /> {f.lookup}
                       </Button>
                     </div>
                   </div>
                 )
               return (
                 <label key={k} className="flex flex-col gap-1">
-                  <span className="flex items-center gap-1 text-label text-muted-foreground">
+                  <span className="flex items-center gap-1 type-help">
                     {f.label}
                     {f.required && <span role="img" aria-label="필수" className="size-1 rounded-full bg-danger" />}
                   </span>
                   <Input
-                    ref={k === "to_addr2" ? detailRef : k === req.keys.find((key) => key !== "to_zipcd") ? firstRef : undefined}
+                    ref={f.focusAfterPick ? detailRef : f === req.fields.find(field => !field.lookup) ? firstRef : undefined}
                     aria-label={f.label}
                     aria-required={f.required}
-                    aria-describedby={[req.bundleMates > 0 && id + "-scope", errors[k] && id + "-" + k].filter(Boolean).join(" ") || undefined}
+                    aria-describedby={[req.scope && id + "-scope", errors[k] && id + "-" + k].filter(Boolean).join(" ") || undefined}
                     value={v}
                     onChange={(e) => setValues((o) => ({ ...o, [k]: e.target.value }))}
                     aria-invalid={!!errors[k]}
@@ -142,8 +128,8 @@ export function CellEditor({
                   />
                   {errors[k] && <FieldError id={id + "-" + k}>{errors[k]}</FieldError>}
                   {/* 쇼핑몰이 동·호수까지 주소 한 칸에 넣은 주문은 검색 결과로 바꾸면 그 부분이 빠진다. 옮겨 적도록 이전 값을 남긴다. */}
-                  {k === "to_addr1" && search === "picked" && req.values[k] && v !== req.values[k] && (
-                    <span className="text-caption break-words text-muted-foreground">이전 주소: {req.values[k]}</span>
+                  {f.previousLabel && search === "picked" && req.values[k] && v !== req.values[k] && (
+                    <span className="type-help break-words">{f.previousLabel}: {req.values[k]}</span>
                   )}
                 </label>
               )
@@ -161,56 +147,8 @@ export function CellEditor({
       </DialogFrame>
       {leaving && <LeaveDialog applying onStay={() => setLeaving(false)} onLeave={onCancel} />}
       {search === "open" && (
-        <DialogFrame label="주소 검색" onClose={() => setSearch("closed")} className="w-[600px]">
-          <AddressSearch source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
-        </DialogFrame>
+        <AddressSearch source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
       )}
     </>
   )
-}
-
-// ---- 표·패널이 함께 쓰는 도우미 ------------------------------------------------
-
-type Entity = Record<string, unknown>
-
-/** 칸(또는 패널 줄) 요소 아래에 편집 창을 띄울 요청을 만든다. */
-export function makeEditRequest(store: EditStore, rows: Entity[], entity: Entity, keys: EditKey[], el: Element): EditRequest {
-  const r = el.getBoundingClientRect()
-  const values: Record<string, string> = {}
-  const originals: Record<string, string> = {}
-  for (const k of keys) {
-    values[k] = store.value(entity, k)
-    originals[k] = store.original(entity, k)
-  }
-  const bundleKey = keys.find((k) => EDIT_FIELDS[k].bundle)
-  return {
-    uniq: String(entity.uniq),
-    keys,
-    rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width },
-    values,
-    originals,
-    bundleMates: bundleKey ? editTargets(rows, entity, bundleKey).length - 1 : 0,
-  }
-}
-
-/** 편집 창에서 적용한 값을 보관한다. 묶음 동기화 항목은 같은 묶음 주문에도 쓴다. */
-export function applyEdit(store: EditStore, rows: Entity[], entity: Entity, values: Record<string, string>) {
-  const address = store.value(entity, "to_addr1")
-  for (const [k, v] of Object.entries(values) as [EditKey, string][]) {
-    // 주소를 바꾸면 우편번호도 묶음 전체에 함께 맞춘다(이 주문의 우편번호가 그대로여도).
-    const withAddress = k === "to_zipcd" && values.to_addr1 !== undefined && values.to_addr1 !== address
-    if (v === store.value(entity, k) && !withAddress) continue
-    store.set(editTargets(rows, entity, k), k, v)
-  }
-}
-
-/** 고친 값이 있는 칸에 보일 글자. 주소 칸은 ERP처럼 [우편번호]주소 상세주소. */
-export function editedText(store: EditStore, entity: Entity, colKey: string): string {
-  if (colKey === "to_addr1") {
-    const zip = store.value(entity, "to_zipcd")
-    const a1 = store.value(entity, "to_addr1")
-    const a2 = store.value(entity, "to_addr2")
-    return `${zip ? `[${zip}]` : ""}${a1}${a2 ? ` ${a2}` : ""}`
-  }
-  return store.value(entity, colKey as EditKey)
 }

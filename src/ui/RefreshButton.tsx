@@ -28,15 +28,15 @@ export function RefreshButton({ at, search, loading }: { at: number; search: Erp
   if (!age && !loading) return null
   const title = at ? "마지막 갱신 " + timeText(+new Date(at)) : "갱신 중"
   return <Button
-    variant={age?.urgent ? "default" : "secondary"} size="sm"
-    className="rounded-full px-3 text-label" title={title} aria-keyshortcuts="F5"
+    variant={age?.urgent ? "default" : "outline"} size="sm"
+    className="rounded-full px-3 type-control-xs" title={title} aria-keyshortcuts="F5"
     aria-label={loading ? "갱신 중" : age?.text + " · 새로고침 (F5)"}
     disabled={loading} onClick={() => manualRefresh(search.view, () => search.reload())}>
     <RefreshCw className={loading ? "motion-safe:animate-spin" : undefined} />
     {loading ? "갱신 중" : <>
       <span className="hidden @[470px]:inline">{age?.text}</span>
       <span className="hidden @[630px]:inline">새로고침</span>
-      <kbd className="hidden font-sans text-caption opacity-80 @[630px]:inline">F5</kbd>
+      <kbd className="hidden font-sans type-key opacity-80 @[630px]:inline">F5</kbd>
     </>}
   </Button>
 }

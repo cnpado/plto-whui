@@ -14,9 +14,9 @@ export function DialogTitle({ title, onClose, disabled, tools, children }: {
   /** 제목 아래 설명 */
   children?: ReactNode
 }) {
-  return <header className="shrink-0 py-3 pr-3 pl-5">
+  return <header className="shrink-0 py-3 pr-3 pl-window">
     <div className="flex items-center justify-between gap-3">
-      <h2 className={cn("truncate text-title font-semibold", tools ? "shrink-0" : "min-w-0")}>{title}</h2>
+      <h2 className={cn("truncate type-title", tools ? "shrink-0" : "min-w-0")}>{title}</h2>
       {tools && <div className="flex min-w-0 flex-1 items-center justify-end gap-3">{tools}</div>}
       <Button type="button" variant="ghost" size="icon" aria-label="닫기" disabled={disabled} onClick={onClose}><X /></Button>
     </div>

@@ -1,6 +1,6 @@
 import {templateQuestion} from "@/lib/template-question"
 import {useEffect,useRef,useState} from "react"
-import {discardConsultation,dispatchQuestion,overlapQuestion,revertQuestion,serverUpdateQuestion} from "@/lib/confirmation-questions"
+import {discardConsultation,discardReceiptQuestion,dispatchQuestion,overlapQuestion,revertQuestion,serverUpdateQuestion} from "@/lib/confirmation-questions"
 import {renderPreview,scenario as mode,shadow,steps} from "./preview-root"
 import {EditBar} from "@/ui/EditBar"
 import {ProductSaveDialog} from "@/ui/ProductSaveDialog"
@@ -39,6 +39,7 @@ const questions={
   "ask-revert-partial":revertQuestion("주문",3,2,1),
   "ask-revert-product":revertQuestion("상품",5,3),
   "ask-phone":discardConsultation,
+  "ask-receipt":discardReceiptQuestion(2),
   "ask-unhold":dispatchQuestion("주문보류 해제",2),
   "ask-shipping-unhold":dispatchQuestion("출고보류 해제",2),
   "ask-finish":dispatchQuestion("출고완료",12),

@@ -6,8 +6,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyEdit, editedText } from "../ui/CellEditor"
-import { EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
+import type { ErpColumn, ErpGrid, ErpSnapshot } from "./erp-grid"
+import { gridEditor, gridEditRestriction } from "./grid-editing"
+import { beforeRefresh } from "./table-refresh"
+import { applyEdit, editedText, makeEditRequest } from "./grid-edit"
+import { COLUMN_EDITS, EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
 import { RequestError } from "@/lib/submission"
 import { recheckDrafts, saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
 
@@ -418,4 +421,87 @@ test("표·검토·전송은 같은 기준으로 이번에 보낼 수 있는 주
     assert.deepEqual(scope.eligible.map(row => row.uniq), plan.send.map(row => row.draft.uniq))
     assert.deepEqual(scope.held, plan.held)
   }
+})
+
+test("표와 상세에서 같은 묶음의 편집 가능 건수를 알리고 검색 후 상세주소를 보존한다", () => {
+  const first = order("1")
+  const rows = [first, order("2", { bundle_no: "B-1" }), order("3", { bundle_no: "B-1", ord_status: "배송완료" }), order("4")]
+  const store = new EditStore("test:address")
+  const el = { getBoundingClientRect: () => ({ left: 0, top: 10, bottom: 46, width: 80 }) } as Element
+  const req = makeEditRequest(store, rows, first, COLUMN_EDITS.to_addr1, el)
+  assert.equal(req.scope, "이 주문을 포함한 합포장 2건에 함께 적용됩니다.")
+  assert.deepEqual(req.fields.map(f => f.label), ["우편번호", "주소", "상세주소"])
+  assert.equal(req.fields[0].lookup, "주소 검색")
+  assert.equal(req.fields[2].focusAfterPick, true)
+  assert.equal(req.fields[1].validate(""), validate("to_addr1", ""))
+  const picked = req.pick({ postalCode: "01234", street: "새 주소", lot: "지번" })
+  applyEdit(store, rows, first, { ...req.values, ...picked })
+  assert.deepEqual(store.list().map(draft => draft.uniq).sort(), ["1", "2"])
+  assert.equal(editedText(store, rows[1], "to_addr1"), "[01234]새 주소 101호")
+  assert.equal(rows[1].to_addr1, "시험시 시험구 1")
+})
+
+test("표 편집과 복사가 같은 원본·초안·합포장 범위와 권한을 사용한다", () => {
+  const rows = [
+    order("1", { order_tel: "000-000-0000", order_htel: "010-1234-5678" }),
+    order("2", { bundle_no: "B-1" }), order("3", { bundle_no: "B-1", ord_status: "배송완료" }), order("4"),
+  ].map(entity => ({ entity, uid: String(entity.uniq), isSelected: false }))
+  const grid = { isOrderList: true, orderEditUnsupported: () => null } as unknown as ErpGrid
+  const snap = { rows } as ErpSnapshot
+  const s = store()
+  const editor = gridEditor(grid, snap, s, gridEditRestriction(grid))
+  const [row, mate, locked] = rows
+  const cell = editor.at(row, "to_name")
+  assert.equal(cell.kind, "inline")
+  assert(cell.validate(""))
+  assert.equal(cell.value, "시험수령자")
+  assert.equal(editor.hint(row, "to_name"), "합포장 2건에 함께 적용됩니다.")
+  assert.equal(editor.hint(row, "shop_sale_name"), undefined)
+  assert.equal(editor.at(locked, "to_name").kind, "blocked")
+  assert.equal(editor.at(row, "to_addr1").kind, "popover")
+  assert.equal(editor.at(row, "order_tel").kind, "none")
+  assert.equal(editor.copy(row, { key: "order_tel" } as ErpColumn), "010-1234-5678")
+  editor.commit(row, "to_name", "새 수령자")
+  assert.deepEqual(editor.at(mate, "to_name").change, { original: "시험수령자", value: "새 수령자" })
+  assert.equal(editor.copy(mate, { key: "to_name" } as ErpColumn), "새 수령자")
+  assert.deepEqual(s.list().map(d => d.uniq).sort(), ["1", "2"])
+  assert.equal(row.entity.to_name, "시험수령자")
+  grid.orderEditUnsupported = () => "권한 확인"
+  const blocked = gridEditor(grid, snap, s, gridEditRestriction(grid)).at(row, "to_name")
+  assert.equal(blocked.kind, "blocked")
+  assert.equal(blocked.reason, "권한 확인")
+  assert.equal(blocked.change?.value, "새 수령자")
+})
+
+test("보이는 표에서 입력·조회 중이거나 현재 페이지에 초안이 있을 때만 갱신을 막는다", () => {
+  const view = new EventTarget()
+  const grid = { isOrderList: true, gridEl: { closest: () => view } } as unknown as ErpGrid
+  const row = { uid: "1", entity: order("1"), isSelected: false }
+  const snap = { rows: [row], loading: false } as ErpSnapshot
+  const s = store()
+  const editor = gridEditor(grid, snap, s, null)
+  let visible = true
+  let warnings = 0
+  const listen = (editing: boolean) => editor.guard(() => visible, editing, () => { warnings++ })
+  const refresh = () => view.dispatchEvent(new Event(beforeRefresh, { cancelable: true }))
+  const stop = listen(false)
+  assert(refresh())
+  snap.loading = true
+  assert(!refresh())
+  assert.equal(warnings, 0)
+  snap.loading = false
+  s.set([order("2")], "shop_opt_name", "수정")
+  assert(refresh())
+  editor.commit(row, "shop_opt_name", "변경")
+  assert(!refresh())
+  visible = false
+  assert(refresh())
+  visible = true
+  stop?.()
+  assert(refresh())
+  editor.commit(row, "shop_opt_name", "기본")
+  const stopInput = listen(true)
+  assert(!refresh())
+  stopInput?.()
+  assert.equal(warnings, 2)
 })

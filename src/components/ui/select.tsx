@@ -2,9 +2,10 @@ import * as React from "react"
 import { Select as SelectPrimitive } from "radix-ui"
 import { Check, ChevronDown } from "@/components/icons"
 
+import { menuSurface } from "./menu-parts"
 import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
-import { fieldClass } from "./input"
+import { fieldTrigger } from "./field-trigger"
 
 /* 값을 고르는 드롭다운: 닫힌 모양은 입력 계열(면), 펼친 목록은 흰 면 + 선. */
 
@@ -33,14 +34,14 @@ function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
   items[next]?.focus()
 }
 
-function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+function SelectTrigger({ className, children, compact, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { compact?: boolean }) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       onClick={keepListFocus}
       className={cn(
-        fieldClass,
-        "flex h-8 w-fit shrink-0 cursor-pointer items-center justify-between gap-2 px-3 whitespace-nowrap data-[placeholder]:text-muted-foreground data-[state=open]:bg-field-hover [&>span]:truncate",
+        fieldTrigger(compact),
+        "w-fit shrink-0 justify-between whitespace-nowrap data-[placeholder]:text-muted-foreground [&>span]:truncate",
         className,
       )}
       {...props}
@@ -63,7 +64,7 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         position={position}
         sideOffset={4}
         className={cn(
-          "relative z-(--z-popover) enter-pop origin-(--radix-select-content-transform-origin) max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 shadow-elev-2 text-popover-foreground",
+          menuSurface, "relative z-(--z-popover) origin-(--radix-select-content-transform-origin) max-h-(--radix-select-content-available-height)",
           position === "popper" && "w-full min-w-(--radix-select-trigger-width)",
           className,
         )}
@@ -80,7 +81,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex h-8 w-full cursor-pointer items-center gap-2 rounded-md pr-8 pl-2 text-body outline-hidden select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex h-control w-full cursor-pointer items-center gap-related rounded-md pr-8 pl-2 type-body outline-hidden select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}
@@ -101,6 +102,7 @@ function SimpleSelect({
   options,
   onChange,
   disabled,
+  compact,
   className,
   "aria-label": ariaLabel,
 }: {
@@ -108,6 +110,7 @@ function SimpleSelect({
   options: { label: string; value: string }[]
   onChange: (v: string) => void
   disabled?: boolean
+  compact?: boolean
   className?: string
   "aria-label": string
 }) {
@@ -116,7 +119,7 @@ function SimpleSelect({
   const enc = (v: string) => (v === "" ? EMPTY : v)
   return (
     <Select disabled={disabled} value={enc(value)} onValueChange={(v) => { if (!disabled) onChange(v === EMPTY ? "" : v) }}>
-      <SelectTrigger aria-label={ariaLabel} className={className}>
+      <SelectTrigger compact={compact} aria-label={ariaLabel} className={className}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

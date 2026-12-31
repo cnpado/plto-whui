@@ -56,6 +56,9 @@ let notes=[
   note("call2","한지우","마우스 색상 변경 문의입니다.",30,{source:"phone",auto:true}),
   note("linked","정다온","수령지 변경 요청을 접수했습니다.",110,{source:"phone",link:linked}),
 ]
+if(mode.startsWith("alerts"))notes.push(
+  note("notice","연말 배송 안내","12월 31일은 택배 마감이 오후 1시로 당겨집니다.",50,{phone:"",compare:false,notice:{by:"jin",at:ago(50),author:names.jin,seen:["jin"]}}),
+  note("pending","한지우","주문에 등록됐는지 확인하지 못했습니다.",32,{pending:{...stamp,uniq:"502",number:"DEMO-1001"}}))
 if(mode==="multi"){
   const m=notes.find(n=>n.id==="detail").messages[0]
   m.text="출고 전 요청하신 색상으로 교환 가능한지 확인 부탁드립니다. @김하늘 재고 확인 후 @박서윤 고객에게 안내해 주세요."
@@ -75,6 +78,8 @@ const logs=["주문","상품","주문","상품","주문","상품"].map((kind,i)=
     text:["배송 전 포장 상태 확인 부탁드립니다.","실버 옵션 재입고 예정일을 확인해 주세요.","배송지 변경 여부 확인 중입니다.","상세 이미지에 구성품을 추가했습니다.","요청하신 배송일로 변경했습니다.","상품명 수정이 완료되었습니다."][i]}
 })
 logs.push(...logs.slice(0,2).map((l,i)=>({...l,id:"log:"+(201+i),time:ago(300),text:"담당자에게 확인 요청을 보냈습니다."})))
+// 접수한 전화 메모의 주문 메모. 주문에서 지운 상태에서는 넣지 않는다.
+if(mode!=="linked-orphan")logs.push({...logs[0],id:"log:301",receipt:"linked",time:ago(110),text:"수령지 변경 요청을 접수했습니다."})
 if(["empty","loading","offline"].includes(mode)){notes=[];logs.length=0}
 export const loadLog=async()=>({items:logs,more:false})
 export const orderStatuses=async()=>new Map([["501","신규주문"],["502","배송중"],["503","배송완료"]])
@@ -87,7 +92,7 @@ export const connectTeamServer=async()=>{
   if(mode==="loading") return new Promise(()=>{})
   if(mode==="offline") throw Error("사내 서버에 연결하지 못했습니다. 연결 상태를 확인하세요.")
   return {notes:[...notes],me,staff,names,logins:{min:"min",jin:"jin",yun:"yun"},flags,privateNotes:mode!=="legacy",importantActions:true,notices:mode!=="legacy",
-    consultation:true,consultationNotes:true,phoneAssigned:true,completionActions:true,messageActions:true,erpFlags:true}
+    consultation:true,consultationNotes:true,phoneAssigned:true,completionActions:true,messageActions:true,receiptDeletion:mode!=="legacy",erpFlags:true}
 }
 export async function register(_session,_grid,n,o){
   n.link={...stamp,uniq:o.uniq,number:o.shop_ord_no}
@@ -115,6 +120,7 @@ export async function request(_session,op,data={}){
     notes.unshift(n)
   }
   if(!n)throw Error("가상 메모를 찾을 수 없습니다.")
+  if(op==="discard"){notes=notes.filter(item=>item!==n);return {deleted:true,id:n.id}}
   if(["seen","reply","complete"].includes(op)){n.messages.forEach(m=>m.seen.push(me));if(n.notice&&!n.notice.seen.includes(me))n.notice.seen.push(me)}
   if(op==="reply") n.messages.push(msg(me,data.text,n.messages.length+1,Date.now()))
   if(op==="settings") Object.assign(n,{name:data.name,phone:data.phone,auto:data.auto,compare:data.compare})

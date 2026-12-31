@@ -5,7 +5,7 @@ export function trackDrag(data: DataTransfer | null, row: Element, text: string,
     data.setData("text/plain", text)
     const chip = document.createElement("span")
     chip.textContent = text
-    chip.className = "fixed -left-96 top-0 rounded-md bg-primary px-3 py-1 text-table font-semibold text-primary-foreground"
+    chip.className = "fixed -left-96 top-0 rounded-md bg-primary px-3 py-1 type-table font-semibold text-primary-foreground"
     row.closest('[role="grid"]')?.append(chip)
     data.setDragImage(chip, -12, -8)
     setTimeout(() => chip.remove())

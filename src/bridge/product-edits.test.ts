@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { changeProduct, checkSheetProducts, productGroups, productPayload, saveProducts, saveSheetProducts, type ProductDrafts } from "./product-edits"
+import { productCell, changeProduct, checkSheetProducts, productGroups, productPayload, saveProducts, saveSheetProducts, type ProductDrafts } from "./product-edits"
 import { validateField } from "./product-fields"
 
 const ctx = { account: "1:2", tab: 0, stock: 1 }
@@ -172,4 +172,25 @@ test("상품 표의 저장 전 조회 실패, 보낸 뒤 조회 실패와 확인
   assert.equal(other.verified.size,0)
   assert(other.issues[0].includes("다릅니다"))
   assert.equal(sent,1)
+})
+
+test("상품 표는 같은 판매처·원본의 초안만 보여 주고 보류 중이거나 권한이 없는 가격은 편집하지 않는다", () => {
+  let drafts: ProductDrafts = new Map()
+  const row = { entity: products()[1], uid: "가상-1", isSelected: false }
+  const cell = (pending?: Set<string>, context = { ...ctx, prices: true }) =>
+    productCell(row, "sale_price", context, drafts, pending, update => { drafts = update(drafts) })
+  const initial = cell()
+  assert(initial)
+  assert.equal(initial.value, "40,000")
+  assert(initial.validate("-1"))
+  initial.commit("43000")
+  assert.equal(cell()?.value, "43,000")
+  assert.equal(row.entity.sale_price, 40000)
+  assert.equal(cell(new Set(["11"])), null)
+  assert.equal(cell(undefined, { ...ctx, prices: false }), null)
+  row.entity.shop_id = "다른 판매처"
+  assert.equal(cell(), null)
+  row.entity.shop_id = "demo-1"
+  row.entity.sale_price = 41000
+  assert.equal(cell(), null)
 })

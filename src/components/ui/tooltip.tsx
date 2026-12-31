@@ -14,7 +14,7 @@ export function Tooltip({ content, side = "top", children }: {
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal container={container}>
         <TooltipPrimitive.Content side={side} sideOffset={4} collisionPadding={8}
-          className="z-(--z-popover) enter-fade max-w-80 rounded-lg bg-popover px-3 py-2 text-table break-keep whitespace-pre-line text-popover-foreground shadow-elev-2 [overflow-wrap:anywhere]">
+          className="z-(--z-popover) enter-fade max-w-80 rounded-lg bg-card px-3 py-2 type-table break-keep whitespace-pre-line shadow-elev-2 [overflow-wrap:anywhere]">
           {content}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>

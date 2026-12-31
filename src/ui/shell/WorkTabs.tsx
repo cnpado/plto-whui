@@ -1,16 +1,16 @@
 import { ListButton } from "@/components/ui/list-button"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Ellipsis, X, Star, Settings, ArrowLeft, Import, Plus } from "@/components/icons"
-import { MemoTabButton } from "../MemoTabButton"
 import { SellerCenter } from "../SellerCenter"
 import { ClaimCenter } from "./ClaimCenter"
 import { PinButton } from "./PinButton"
-import { setMemoLauncher, useMemoLauncher } from "../memo-launcher"
+import { AlertButton } from "../AlertPanel"
+import { closeAlerts, useAlerts } from "../alert-state"
 import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { orderNavigation } from "@/bridge/order-navigation"
 import { tabMessages } from "./TabNotice"
 import { screenTiming } from "@/lib/diag"
-import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
+import { dialogOpen, isCollectKey, readQuick, runQuick, type QuickAction } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { SearchInput } from "@/components/ui/input"
@@ -46,7 +46,7 @@ export function useTabs(key: string | null, state: string, close: () => void) {
   }, [key])
   useLayoutEffect(() => {
     const style = document.documentElement.style
-    style.setProperty("--whui-tab-height", "40px")
+    style.setProperty("--whui-tab-height", "48px")
     return () => { style.removeProperty("--whui-tab-height") }
   }, [])
   function save(next: Preferences) {
@@ -100,7 +100,7 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
     over("")
   }
   return (
-    <button type="button" className="h-8 min-w-0 flex-1 cursor-pointer truncate text-left text-label rounded-md pl-2 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    <button type="button" className="h-full min-w-0 flex-1 cursor-pointer truncate text-left text-table rounded-lg pl-4 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       aria-current={current ? "page" : undefined}
       title={item.label + (item.tabCount != null ? " · " + Number(item.tabCount).toLocaleString("ko-KR") + "건" : "") + " · 드래그 또는 Alt + 방향키로 이동"}
       onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
@@ -143,7 +143,9 @@ const CLAIM_LIST = "main.order_shipment_claim_list"
 
 export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; menu: MenuSection[]; state: string; title: string; account: string | null }) {
   const [panel, show] = useState<"add" | "list" | null>(null)
-  const closePanel = useCallback(() => show(null), [])
+  // 알림 패널과 업무 탭 목록은 함께 열어 두지 않는다.
+  const { open: alertsOpen } = useAlerts()
+  useEffect(() => { if (alertsOpen) show(null) }, [alertsOpen])
   const [query, search] = useState("")
   const [drag, start] = useState("")
   const [target, over] = useState("")
@@ -268,25 +270,25 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
     if (item.state && item.state !== state) setPending(item.state)
     tabs.visit(item)
   }
-  const icon = "text-inherit hover:bg-background hover:text-foreground aria-expanded:bg-background"
-  const active = "bg-background font-semibold text-foreground"
+  const icon = "face-bar text-inherit hover:text-foreground aria-expanded:bg-sidebar-active aria-expanded:text-foreground"
+  const active = "bg-sidebar-active font-semibold text-foreground"
   function renderTabs(list: string[], fixed: boolean) {
     return list.map((id, i) => {
       const item = items.get(id)!
       const pinned = pins.includes(id)
       return <ContextMenu key={id} modal={false}>
         <ContextMenuTrigger asChild>
-          <div data-tab-id={id}
+          <div data-tab-id={id} data-active={id === shown || undefined}
             onMouseDown={e => {
               if (e.button !== 1) return
               e.preventDefault()
               if (!fixed) dismiss([id])
             }}
-            className={cn("flex h-8 w-36 shrink-0 items-center rounded-md hover:text-foreground", fixed && "pr-2",
-              id === shown && active, drag === id && "opacity-50", target === id && "ring-2 ring-ring")}>
+            className={cn("face-bar flex h-9 w-40 shrink-0 scroll-mx-1 items-center rounded-lg", fixed ? "pr-2" : "pr-1",
+              id === shown ? active : "hover:bg-accent hover:text-foreground", drag === id && "opacity-50", target === id && "ring-2 ring-ring ring-inset")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
-            {item.tabCount != null && <span className="grid h-7 w-10 shrink-0 place-items-center text-caption font-medium whitespace-nowrap tabular-nums text-muted-foreground">
+            {item.tabCount != null && <span className="grid h-7 w-10 shrink-0 place-items-center type-badge whitespace-nowrap tabular-nums text-muted-foreground">
               {tabCountLabel(item.tabCount)}
             </span>}
             {!fixed && closeButton(id, true)}
@@ -294,11 +296,11 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
         </ContextMenuTrigger>
         {/* 고정은 우클릭으로. 마우스를 올릴 때마다 핀이 튀어나오던 것은 거슬려서 뺐다. */}
         <ContextMenuContent className="w-44">
-          <ContextMenuItem className="text-table" onSelect={() => tabs.toggle(id)}>
+          <ContextMenuItem onSelect={() => tabs.toggle(id)}>
             <Star className={cn("size-4", pinned && "fill-current")} />
             {pinned ? "고정 해제" : "탭 고정"}
           </ContextMenuItem>
-          {!fixed && <ContextMenuItem className="text-table" onSelect={() => dismiss([id])}>
+          {!fixed && <ContextMenuItem onSelect={() => dismiss([id])}>
             <X className="size-4" />
             탭 닫기
           </ContextMenuItem>}
@@ -306,26 +308,28 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       </ContextMenu>
     })
   }
-  const scrollClass = "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-10 items-center gap-1 bg-muted px-3 text-table text-muted-foreground [container-type:inline-size]">
+  // 첫 탭의 면은 작업 영역의 시작선에, 탭 글자(pl-4)는 작업 영역 내용의 시작선에 맞춘다. 그래서 줄 왼쪽에는 여백을 두지 않는다.
+  const scrollClass = "flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden pr-1 [scrollbar-width:none]"
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar pr-3 type-table text-sidebar-foreground [container-type:inline-size]">
+    <span aria-hidden className="work-corner" />
     <div className="relative flex h-full min-w-0 items-center gap-1">
     {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
       {renderTabs(pins, true)}
     </div>}
     {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1" />}
-    {regular.length > 0 && <div className="flex min-w-0 items-center">
-      <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
+    {regular.length > 0 && <div className="flex h-full min-w-0 items-center">
+      <div ref={regularStrip} className={cn(scrollClass, pins.length > 0 && "pl-1")}>{renderTabs(regular, false)}</div>
       {overflow && <>
         <Button variant="ghost" size="icon-xs" title="이전 탭 보기" className={cn(icon, "rounded")}
-          onClick={() => regularStrip.current?.scrollBy({ left: -148 })}><ChevronLeft className="size-4" /></Button>
+          onClick={() => regularStrip.current?.scrollBy({ left: -164 })}><ChevronLeft className="size-4" /></Button>
         <Button variant="ghost" size="icon-xs" title="다음 탭 보기" className={cn(icon, "rounded")}
-          onClick={() => regularStrip.current?.scrollBy({ left: 148 })}><ChevronRight className="size-4" /></Button>
+          onClick={() => regularStrip.current?.scrollBy({ left: 164 })}><ChevronRight className="size-4" /></Button>
       </>}
     </div>}
-    {fallback && <span className={cn("max-w-[30vw] truncate rounded-md px-3 py-1", active)}>{title}</span>}
+    {fallback && <span className={cn("face-bar mr-1 flex h-9 max-w-[30vw] items-center rounded-lg px-4", active, (pins.length > 0 || regular.length > 0) && "ml-1")}><span className="truncate">{title}</span></span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
-      onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
-    {panel && <div className="enter-pop origin-top absolute top-full left-[max(0px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
+      onClick={() => { closeAlerts(); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
+    {panel && <div className="enter-pop origin-top absolute top-full left-[max(4px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}
@@ -337,7 +341,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
         {panel === "add" && !matches.length && <EmptyMessage>{items.size ? "일치하는 업무가 없습니다." : "고정할 수 있는 업무가 없습니다."}</EmptyMessage>}
         {panel === "add" ? matches.map(({ group, rows }) => (
           <section key={group.key}>
-            <p className="px-2 py-1 text-caption text-muted-foreground">{group.title}</p>
+            <p className="px-2 py-1 type-help">{group.title}</p>
             {rows.map(it => <label key={it.state} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 hover:bg-muted">
               <Checkbox checked={pins.includes(it.state!)} onCheckedChange={() => tabs.toggle(it.state!)} />{it.label}
             </label>)}
@@ -365,29 +369,31 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       </div>}
     </div>}
     </div>
-    {/* 누르면 일을 시작하는 바로가기(한 상자)와 오른쪽 패널을 여닫는 메모(줄 끝 탭)를 모양으로 나눈다. */}
+    {/* 누르면 일을 시작하는 바로가기(짙은 회색 한 상자)와 오른쪽 패널을 여닫는 알림(탭과 같은 모양)을 모양으로 나눈다. */}
     <div className="ml-auto flex h-full shrink-0 items-center gap-3 pl-2">
-      <div role="group" aria-label="바로가기" className="flex h-7 overflow-hidden rounded-md bg-background text-foreground">
+      <div role="group" aria-label="바로가기" className="face-bar flex h-8 overflow-hidden rounded-md bg-field text-foreground">
         <QuickActions onRun={() => show(null)} />
         <SellerCenter className={shortcutItem} onOpen={() => show(null)} />
       </div>
-      <div className="flex h-full">
+      <div className="flex h-full items-center gap-1">
         {/* 클레임 화면을 볼 권한이 없으면 플토 메뉴에도 없으므로 조회하지 않는다. */}
-        {account && items.has(CLAIM_LIST) && <ClaimCenter account={account} onOpen={closePanel} onScreen={() => visit(items.get(CLAIM_LIST)!)} />}
-        <MemoLauncherButton onOpen={() => show(null)} />
+        {account && items.has(CLAIM_LIST) && <ClaimCenter account={account} onScreen={() => visit(items.get(CLAIM_LIST)!)} />}
+        <AlertButton />
       </div>
     </div>
   </nav>
 }
 
-const QUICK = [
+/** hint가 있으면 아이콘만 보이고 설명은 마우스를 올릴 때 나온다. */
+const QUICK: { action: QuickAction; label: string; icon: typeof Plus; key: string | null; hint?: string }[] = [
   { action: "add", label: "퀵등록", icon: Plus, key: null },
   { action: "collect", label: "퀵수집", icon: Import, key: "F10" },
-] as const
+  { action: "setup", label: "퀵수집 설정", icon: Settings, key: null, hint: "퀵수집 설정 (수집할 작업과 쇼핑몰)" },
+]
 
-const shortcutItem = "h-full rounded-none focus-visible:ring-inset"
+const shortcutItem = "h-full rounded-none hover:bg-sidebar-panel-hover aria-expanded:bg-sidebar-active focus-visible:ring-inset"
 
-/** ERP 위쪽 헤더의 퀵등록·퀵수집. 표시와 사용 가능 여부는 ERP 버튼을 따른다. 퀵수집은 F10으로도 실행한다. */
+/** ERP 위쪽 헤더의 퀵등록·퀵수집과 퀵수집 설정. 표시와 사용 가능 여부는 ERP 버튼을 따른다. 퀵수집은 F10으로도 실행한다. */
 function QuickActions({ onRun }: { onRun: () => void }) {
   const read = () => QUICK.map(({ action }) => readQuick(action))
   const [states, setStates] = useState(read)
@@ -412,20 +418,13 @@ function QuickActions({ onRun }: { onRun: () => void }) {
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
   }, [])
-  return QUICK.map(({ action, label, icon: I, key }, i) => states[i] && (
-    <Button key={action} variant="ghost" size="sm" disabled={states[i] === "disabled"}
-      title={key ? `${label} (${key})` : undefined} aria-keyshortcuts={key ?? undefined}
+  return QUICK.map(({ action, label, icon: I, key, hint }, i) => states[i] && (
+    <Button key={action} variant="ghost" size={hint ? "icon-sm" : "sm"} disabled={states[i] === "disabled"}
+      title={hint ?? (key ? `${label} (${key})` : undefined)} aria-label={hint && label} aria-keyshortcuts={key ?? undefined}
       className={cn(shortcutItem, states[i] === "off" && "text-subtle-foreground")}
       onClick={() => { onRun(); runQuick(action) }}>
-      <I />{label}
-      {key && <kbd className="hidden font-sans text-caption text-muted-foreground @[1100px]:inline">{key}</kbd>}
+      <I />{!hint && label}
+      {key && <kbd className="hidden font-sans type-key text-inherit @[1100px]:inline">{key}</kbd>}
     </Button>
   ))
-}
-
-/** 공동 메모 시트를 여닫는 버튼. 시트(TeamMemos)는 이 줄 바로 아래 오른쪽에 펼쳐진다. */
-function MemoLauncherButton({ onOpen }: { onOpen: () => void }) {
-  const { available, dismiss, ...memo } = useMemoLauncher()
-  if (!available) return null
-  return <MemoTabButton {...memo} onDismiss={dismiss} onToggle={() => { if (!memo.open) onOpen(); setMemoLauncher({ open: !memo.open }) }} />
 }

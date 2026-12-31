@@ -9,7 +9,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-table", className)}
+        className={cn("w-full caption-bottom type-table", className)}
         {...props}
       />
     </div>
@@ -36,19 +36,6 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   )
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn(
-        "border-t bg-muted font-medium [&>tr]:last:border-b-0",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
 function TableRow({ className, ...props }: React.ComponentProps<"tr"> & { "data-state"?: string }) {
   return (
     <tr
@@ -66,7 +53,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr"> & { "data-
 }
 
 /** 펼친 줄을 직접 그리는 표에서도 같은 머리칸을 쓴다. */
-export const tableHeadBase = "h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground"
+export const tableHeadBase = "h-(--table-head-height) bg-table-head px-(--table-cell-x) type-head"
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
@@ -94,26 +81,11 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   )
 }
 
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
-  return (
-    <caption
-      data-slot="table-caption"
-      className={cn("mt-4 text-body text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
 export {
   Table,
   TableHeader,
   TableBody,
-  TableFooter,
   TableHead,
   TableRow,
   TableCell,
-  TableCaption,
 }

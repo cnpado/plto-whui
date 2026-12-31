@@ -1,5 +1,5 @@
 /**
- * 주문재확인의 담당자와 처리 기록. 메모 창(TeamMemos)이 15초마다 받은 값을 넣고, 클레임 버튼과 알림(shell/RecheckFlow)이 읽는다.
+ * 주문재확인의 미룬 사유와 처리 기록. 메모 창(TeamMemos)이 15초마다 받은 값을 넣고, 클레임 목록과 처리 창(shell/RecheckFlow)이 읽는다.
  * 메모 서버가 이 기능을 모르는 버전이거나 연결되지 않으면 null이다.
  */
 import { useSyncExternalStore } from "react"

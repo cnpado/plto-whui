@@ -3,6 +3,7 @@
  * 왼쪽에서 템플릿을 고르고 오른쪽에서 쇼핑몰별 카테고리를 확인한다. 두 목록은 따로 스크롤한다.
  * 펼친 쇼핑몰의 상세 양식은 플토 것이라 <slot name="detail">로 그 줄 아래에 보인다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ChevronDown, ChevronRight, Loader2, PanelLeftClose, PanelLeftOpen, Pin, Plus } from "@/components/icons"
 
@@ -16,7 +17,7 @@ import { ListButton } from "@/components/ui/list-button"
 import { moveSearchRow, SearchPopover } from "@/components/ui/search-popover"
 import { FilterChip } from "@/components/ui/filter-chip"
 import { cn } from "@/lib/utils"
-import { DialogTitle } from "./DialogTitle"
+import { DialogContent } from "./DialogFrame"
 import { DialogFooter } from "./DialogFooter"
 
 const NOTES = [
@@ -45,14 +46,12 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
   const focus = (name: "first" | "last") => root.current?.querySelector<HTMLElement>(name === "first" ? "header [aria-label=닫기]" : "[data-focus=last]")?.focus()
 
   return (
-    <div
-      ref={root}
-      className="flex h-[min(960px,calc(100vh-64px))] flex-col overflow-hidden rounded-lg bg-background text-table text-foreground"
+    <DialogContent ref={root} title="카테고리 템플릿 설정" onClose={source.close} height="full"
+      beforeTitle={<span tabIndex={0} aria-hidden onFocus={() => focus("last")} />}
+      className="max-h-[960px] overflow-hidden rounded-lg bg-background type-table"
       // Esc만 플토에 넘겨 창을 닫는다. 나머지 키가 뒤 화면의 단축키로 새지 않게 한다.
       onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation() }}
     >
-      <span tabIndex={0} aria-hidden onFocus={() => focus("last")} />
-      <DialogTitle title="카테고리 템플릿 설정" onClose={source.close} />
       <Notes products={view.products} />
       <div className="flex min-h-0 flex-1 border-t border-table-line">
         <Templates open={listOpen} view={view} source={source} onCollapse={view.selected === null ? undefined : () => setList(false)} />
@@ -70,7 +69,7 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
         </Button>
       </DialogFooter>
       <span tabIndex={0} aria-hidden onFocus={() => focus("first")} />
-    </div>
+    </DialogContent>
   )
 }
 
@@ -138,10 +137,10 @@ function Templates({ view, source, open, onCollapse }: { open: boolean; view: Ca
   const busy = !!view.busy || view.opening !== null
 
   return (
-    <aside hidden={!open} aria-label="카테고리 템플릿" className="face-panel flex w-80 shrink-0 flex-col bg-background" onKeyDown={moveSearchRow}>
+    <SupportPanel layout="edge" hidden={!open} aria-label="카테고리 템플릿" className="flex w-80 shrink-0 flex-col" onKeyDown={moveSearchRow}>
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-1">
-          <h3 className="mr-auto pl-1 text-body font-semibold">템플릿</h3>
+          <h3 className="type-section mr-auto pl-1">템플릿</h3>
           <Button variant="outline" size="sm" aria-pressed={view.selected === "new"} disabled={busy} onClick={source.create}>
             <Plus /> 새 템플릿
           </Button>
@@ -169,7 +168,7 @@ function Templates({ view, source, open, onCollapse }: { open: boolean; view: Ca
         </ul>
         {!rows.length && <EmptyMessage className="py-12">{query.trim() ? "맞는 템플릿이 없습니다." : TABS.find((t) => t.key === tab)!.empty}</EmptyMessage>}
       </div>
-    </aside>
+    </SupportPanel>
   )
 }
 
@@ -179,7 +178,7 @@ function TemplateRow({ template, selected, disabled, onSelect }: { template: Cat
     <li>
       <ListButton data-row="" picked={selected} aria-current={selected || undefined} aria-disabled={disabled || undefined}
         className="w-full flex-col items-stretch gap-0 whitespace-normal" onClick={() => { if (!disabled && !selected) onSelect(template) }}>
-        <span className="flex gap-2 text-label text-muted-foreground">
+        <span className="flex gap-2 type-help">
           <span className="min-w-0 flex-1 truncate">{group}</span>
           <span className="tabular-nums">{template.id}</span>
         </span>
@@ -207,8 +206,8 @@ function Shops({ view, source, expand }: { view: CategoryDialogView; source: Cat
             <div className="flex items-center gap-3">
               {expand}
               <div className="mr-auto min-w-0">
-                {group && <p className="truncate text-label text-muted-foreground">{group}</p>}
-                <h3 className="panel-heading break-words">{title}</h3>
+                {group && <p className="truncate type-help">{group}</p>}
+                <h3 className="type-section break-words">{title}</h3>
               </div>
               <Button variant={selected === "new" ? "default" : "outline"} disabled={!view.saveCount || working} onClick={source.save} loading={busy === "save"}>
                 템플릿 저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}
@@ -297,7 +296,7 @@ export function ShopList({ view, source, working, onPin }: {
         </div>}
       </div>
       <div aria-hidden className="shrink-0 px-5">
-        <div className={cn(COLUMNS, "h-8 rounded-md bg-muted text-label font-medium text-muted-foreground")}>
+        <div className={cn(COLUMNS, "h-8 rounded-md bg-muted type-label")}>
           <span /><span>쇼핑몰</span><span>아이디</span><span>카테고리</span><span />
         </div>
       </div>
@@ -381,9 +380,9 @@ function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled
     // 줄 전체가 펼치기 버튼이라 후보를 고르는 클릭은 여기서 멈춘다.
     <div className="min-w-0" onClick={(e) => e.stopPropagation()}>
       <SearchPopover search="후보에서 찾기" placeholder="후보에서 찾기" disabled={disabled}
-        trigger={<FieldTrigger className="h-auto min-h-8 w-full py-1 text-left text-table" aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
+        trigger={<FieldTrigger multiline aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
           <span className={cn("min-w-0 flex-1 break-words", !shop.category && "text-muted-foreground")}>{shop.category || "카테고리 선택"}</span>
-          <span className="shrink-0 text-label text-muted-foreground tabular-nums">후보 {shop.candidates.length}</span>
+          <span className="shrink-0 type-help tabular-nums">후보 {shop.candidates.length}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </FieldTrigger>}>
         {(query, close) => {
@@ -396,7 +395,7 @@ function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled
                 <span className="min-w-0 break-words">{c.name}</span>
               </ListButton>
             ))}
-            {found.length > SHOWN && <p className="px-2 py-2 text-label text-muted-foreground">{(found.length - SHOWN).toLocaleString("ko-KR")}개가 더 있습니다. 찾기로 줄여 보세요.</p>}
+            {found.length > SHOWN && <p className="px-2 py-2 type-help">{(found.length - SHOWN).toLocaleString("ko-KR")}개가 더 있습니다. 찾기로 줄여 보세요.</p>}
             {!found.length && <EmptyMessage>맞는 카테고리가 없습니다.</EmptyMessage>}
           </>
         }}

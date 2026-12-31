@@ -6,17 +6,15 @@
  * 전부 반영되면 표에서 바로 이어 간다. 결과가 섞이면 주문별로 보여 주고 그 자리에서 다시 확인한다.
  */
 import { useRef, useState, useSyncExternalStore } from "react"
-import { CircleCheck, CircleHelp, CircleMinus, Undo2, CircleX } from "@/components/icons"
+import { CircleCheck, CircleHelp, CircleMinus, CircleX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { SheetEditBar } from "./SheetEditBar"
-import { DialogFrame } from "./DialogFrame"
-import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
+import { Changes, ReviewDialog, ReviewItem } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
-import { holdHint, orderReport, orderReview } from "./order-review"
+import { holdHint, orderReport, orderReview } from "@/bridge/order-review"
 import { formatCount } from "@/lib/utils"
-import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
 import { EDIT_FIELDS, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
 import { recheckDrafts, saveDrafts, type SavePhase } from "@/bridge/order-save"
@@ -130,7 +128,7 @@ export function EditBar({
         check: pending ? { count: pending, busy: saving && !open, reload: () => void check() } : undefined,
         revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
       } : undefined}>
-        {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
+        {unsupported && <p className="type-table text-danger-fg">{unsupported}</p>}
       </SheetEditBar>}
       {open && current && scope &&
         (result?.kind === "report" ? (
@@ -179,55 +177,51 @@ function ResultDialog({ outcomes, remaining, pending, checking, unsupported, onC
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <DialogFrame label="주문 정보 저장 결과" onClose={checking ? undefined : onClose} outside className="w-[600px]">
-      <div className="flex max-h-[80vh] flex-col overflow-y-auto">
-        <DialogTitle title="주문 정보 저장 결과" onClose={onClose} disabled={checking}>
-          <p className="text-label text-muted-foreground">
-            {outcomes.some(o => o.status !== "saved") ? "저장이 확인된 주문만 초안에서 뺐습니다." : "보낸 내용과 현재 주문 정보가 일치합니다."}
-          </p>
-          <p className="mt-2 flex flex-wrap gap-2">
-            {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
-              <Badge key={s} tone={OUTCOME_STYLE[s].tone} className="tabular-nums">{OUTCOME_STYLE[s].label} {formatCount(count(s))}건</Badge>
-            ))}
-          </p>
-        </DialogTitle>
-        <ReviewList>
-          {sorted.map((o) => {
-            const st = OUTCOME_STYLE[o.status]
-            const Icon = st.icon
-            return (
-              <ReviewItem key={o.uniq} warning={o.status === "mismatch"}>
-                <div className="flex items-center gap-2">
-                  <Badge tone={st.tone}><Icon aria-hidden /> {st.label}</Badge>
-                  <span className="font-medium">{o.title}</span>
-                </div>
-                {o.status === "mismatch" && (
-                  <dl className="mt-2">
-                    {o.fields.map((f) => (
-                      <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0">
-                        <dt className="text-label text-muted-foreground">{EDIT_FIELDS[f.key].label}</dt>
-                        <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
-                          보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 플토 값{" "}
-                          <b className="font-medium text-danger-fg">{f.actual || "(비어 있음)"}</b>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {(o.status === "unverified" || o.status === "held") && <p className="mt-1 text-label text-muted-foreground">{o.reason}</p>}
-              </ReviewItem>
-            )
-          })}
-        </ReviewList>
-        <DialogFooter>
-          {pending > 0 ? <span className="mr-auto min-w-0 flex-1 text-label text-muted-foreground">
-            {unsupported || (checking ? "주문을 다시 불러오는 중…" : `미확인 ${formatCount(pending)}건의 반영 여부만 조회합니다.`)}
-          </span> : remaining > 0 && <span className="mr-auto text-label text-muted-foreground">초안에 남은 주문 {formatCount(remaining)}건을 검토하세요.</span>}
-          <Button {...(!canCheck && confirmFocus)} variant={canCheck ? "outline" : "default"} disabled={checking} onClick={onClose}>닫기</Button>
-          {canCheck && <Button loading={checking} onClick={onCheck}>저장 결과 확인</Button>}
-        </DialogFooter>
-      </div>
-    </DialogFrame>
+    <ReviewDialog title="주문 정보 저장 결과" onClose={onClose} disabled={checking} outside
+      description={<>
+        <p className="type-help">
+          {outcomes.some(o => o.status !== "saved") ? "저장이 확인된 주문만 초안에서 뺐습니다." : "보낸 내용과 현재 주문 정보가 일치합니다."}
+        </p>
+        <p className="mt-2 flex flex-wrap gap-2">
+          {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
+            <Badge key={s} tone={OUTCOME_STYLE[s].tone} className="tabular-nums">{OUTCOME_STYLE[s].label} {formatCount(count(s))}건</Badge>
+          ))}
+        </p>
+      </>}
+      footer={<DialogFooter>
+        {pending > 0 ? <span className="mr-auto min-w-0 flex-1 type-help">
+          {unsupported || (checking ? "주문을 다시 불러오는 중…" : `미확인 ${formatCount(pending)}건의 반영 여부만 조회합니다.`)}
+        </span> : remaining > 0 && <span className="mr-auto type-help">초안에 남은 주문 {formatCount(remaining)}건을 검토하세요.</span>}
+        <Button {...(!canCheck && confirmFocus)} variant={canCheck ? "outline" : "default"} disabled={checking} onClick={onClose}>닫기</Button>
+        {canCheck && <Button loading={checking} onClick={onCheck}>저장 결과 확인</Button>}
+      </DialogFooter>}>
+      {sorted.map((o) => {
+        const st = OUTCOME_STYLE[o.status]
+        const Icon = st.icon
+        return (
+          <ReviewItem key={o.uniq} warning={o.status === "mismatch"}>
+            <div className="flex items-center gap-2">
+              <Badge tone={st.tone}><Icon aria-hidden /> {st.label}</Badge>
+              <span className="font-medium">{o.title}</span>
+            </div>
+            {o.status === "mismatch" && (
+              <dl className="mt-2">
+                {o.fields.map((f) => (
+                  <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0">
+                    <dt className="type-help">{EDIT_FIELDS[f.key].label}</dt>
+                    <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
+                      보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 플토 값{" "}
+                      <b className="font-medium text-danger-fg">{f.actual || "(비어 있음)"}</b>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {(o.status === "unverified" || o.status === "held") && <p className="mt-1 type-help">{o.reason}</p>}
+          </ReviewItem>
+        )
+      })}
+    </ReviewDialog>
   )
 }
 
@@ -257,57 +251,31 @@ function SaveDialog({
   const onlyHeld = !saving && !eligible.length
 
   return (
-    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[600px]">
-      <div className="flex max-h-[80vh] flex-col overflow-y-auto">
-        <DialogTitle title="주문 정보 저장" onClose={onClose} disabled={saving}>
-          <p className="text-label text-muted-foreground">
-            수정 {formatCount(drafts.length)}건 · {formatCount(store.cellCount(drafts))}칸
-            {held.length > 0 && <span className="ml-2 text-warning-fg">이번 저장 제외 {formatCount(held.length)}건</span>}
-          </p>
-        </DialogTitle>
-        <ReviewList>
-          {groups.map(({ scope, uniq, parts, titles, warning, excluded }) => {
-            const bundle = scope === "bundle"
-            return <ReviewItem key={scope + uniq} warning={warning}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{bundle ? `합포장 ${formatCount(titles.length)}건 · 수령 정보` : titles[0]}</span>
-                {excluded && <span className="text-label text-warning-fg">{excluded}</span>}
-                <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving}
-                  onClick={() => {
-                    store.revert(uniq, scope)
-                    if (!store.list().some(d => !d.pending)) onClose()
-                  }}>
-                  <Undo2 /> {bundle ? "수령 정보 되돌리기" : "되돌리기"}
-                </Button>
-              </div>
-              {parts.map(({ title, blocked, fields }, index) => (
-                <div key={index}>
-                  {bundle && <p className="text-label text-muted-foreground">{parts.length === 1 ? titles.join(" · ") : title}</p>}
-                  {blocked && <p className="text-label text-danger-fg">{blocked}</p>}
-                  <dl>
-                    {fields.map(({ key, before, after, error }) => <ChangeRow key={key} label={EDIT_FIELDS[key].label}
-                      before={before || "(비어 있음)"} after={after || "(비어 있음)"} error={error} />)}
-                  </dl>
-                </div>
-              ))}
-            </ReviewItem>
-          })}
-        </ReviewList>
-        <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {formatCount(errors.length)}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
-          : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
-          <p role="status" className="mr-auto min-w-0 text-label text-muted-foreground">{phase ? PHASE_TEXT[phase]
-            : !errors.length && !error ? holdHint(held) : ""}</p>
-          {onlyHeld ? <Button {...confirmFocus} onClick={onClose}>표로 돌아가기</Button> : <>
-            <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
-              취소
-            </Button>
-            <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked}
-              onClick={() => onSave(new Set(eligible.map(draft => draft.uniq)))}>
-              주문 {formatCount(eligible.length)}건 저장
-            </Button>
-          </>}
-        </DialogFooter>
-      </div>
-    </DialogFrame>
+    <ReviewDialog title="주문 정보 저장" onClose={onClose} disabled={saving} outside
+      description={<>
+        <p className="type-help">
+          수정 {formatCount(drafts.length)}건 · {formatCount(store.cellCount(drafts))}칸
+          {held.length > 0 && <span className="ml-2 text-warning-fg">이번 저장 제외 {formatCount(held.length)}건</span>}
+        </p>
+      </>}
+      footer={<DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {formatCount(errors.length)}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
+        : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
+        <p role="status" className="mr-auto min-w-0 type-help">{phase ? PHASE_TEXT[phase]
+          : !errors.length && !error ? holdHint(held) : ""}</p>
+        {onlyHeld ? <Button {...confirmFocus} onClick={onClose}>표로 돌아가기</Button> : <>
+          <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
+            취소
+          </Button>
+          <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked}
+            onClick={() => onSave(new Set(eligible.map(draft => draft.uniq)))}>
+            주문 {formatCount(eligible.length)}건 저장
+          </Button>
+        </>}
+      </DialogFooter>}>
+      {groups.map(group => <Changes key={group.scope + group.uniq} group={group} disabled={saving} undo={() => {
+        store.revert(group.uniq, group.scope)
+        if (!store.list().some(d => !d.pending)) onClose()
+      }} />)}
+    </ReviewDialog>
   )
 }

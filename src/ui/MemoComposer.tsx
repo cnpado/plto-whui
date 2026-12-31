@@ -135,14 +135,14 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
         aria-label="직원 추천" className="max-h-[min(12rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain p-1"
         onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}
         onEscapeKeyDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()}>
-        {!options.length && <EmptyMessage className="text-label break-keep">
+        {!options.length && <EmptyMessage className="type-help break-keep">
           {staff.length ? "일치하는 직원이 없습니다." : "멘션할 직원이 없습니다. 다른 직원이 확장 프로그램으로 플토에 접속하면 여기에 표시됩니다."}
         </EmptyMessage>}
         {options.map((id,i)=><ListButton key={id} ref={i===selected ? active : undefined}
           tabIndex={-1} role="option" aria-selected={i===selected} id={listId+"-"+i}
           className="flex w-full aria-selected:bg-muted" onClick={()=>choose(id)}>
           <span className="truncate font-medium">@{feed.names[id]}</span>
-          {feed.logins[id] !== feed.names[id] && <span className="truncate text-caption text-muted-foreground">{feed.logins[id]}</span>}
+          {feed.logins[id] !== feed.names[id] && <span className="truncate type-help">{feed.logins[id]}</span>}
         </ListButton>)}
       </PopoverContent>
     </Primitive.Root>

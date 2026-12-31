@@ -1,3 +1,5 @@
+import type { ErpRow } from "./erp-grid"
+import type { CellDraft } from "@/lib/editor"
 import { amount, fields, formatProductField, skuFields, textField, validateField } from "./product-fields"
 
 type Entity = Record<string, unknown>
@@ -59,6 +61,23 @@ export function changeProduct(drafts: ProductDrafts, e: Entity, ctx: ProductCont
     code: ctx.sku ? String(e.sku_cd) : String(e.shop_sale_no || e.c_sale_cd || e.ol_shop_no),
   })
   return next
+}
+
+/** 상품 식별자, 권한, 원본과 편집 시점이 일치할 때만 표에 초안을 제공한다. */
+export function productCell(row: ErpRow, key: string, ctx: ProductContext | null | undefined,
+  drafts: ProductDrafts, pending: ReadonlySet<string> | undefined, change: (update: (prev: ProductDrafts) => ProductDrafts) => void): CellDraft | null {
+  const e = row.entity
+  if (!ctx || !editableProduct(e, ctx, key)) return null
+  const id = productId(e, ctx)
+  if (pending?.has(id)) return null
+  const item = drafts.get(id + ":" + key)
+  const original = productText(e, key)
+  if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
+  return {
+    original, value: item?.value ?? original,
+    validate: text => validateField(key, text),
+    commit: text => change(prev => changeProduct(prev, e, ctx, key, text)),
+  }
 }
 
 export function productGroups(drafts: ProductDrafts) {

@@ -3,6 +3,7 @@
  * 쇼핑몰별 카테고리 목록은 설정 창(CategoryTemplateDialog)의 것을 그대로 쓰고,
  * 화면에만 있는 일(분류 묶음·즐겨찾기·이름과 분류 수정·고정·일괄 적용·내역·삭제)을 더한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { ChevronRight, Ellipsis, EyeOff, Folder, FolderOpen, Plus, Star, Trash2 } from "@/components/icons"
 
@@ -48,9 +49,9 @@ type Scope = "all" | "starred"
 export function CategoryTemplateScreen({ source }: { source: CategoryScreenSource }) {
   const view = useSyncExternalStore(source.subscribe, source.view)
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background text-table text-foreground">
+    <div className="flex h-full min-h-0 flex-col bg-background type-table">
       <header className="flex min-h-12 shrink-0 items-center gap-2 px-4">
-        <h1 className="mr-auto text-title font-semibold">카테고리 템플릿 관리</h1>
+        <h1 className="mr-auto type-title">카테고리 템플릿 관리</h1>
         <Button variant="outline">엑셀 다운로드</Button>
         <Button onClick={source.create}><Plus /> 새 템플릿</Button>
       </header>
@@ -78,7 +79,7 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
   })
 
   return (
-    <aside aria-label="템플릿 목록" className="face-panel flex w-72 shrink-0 flex-col rounded-lg bg-background">
+    <SupportPanel layout="list" aria-label="템플릿 목록" className="flex w-72 shrink-0 flex-col">
       <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
         <SearchInput value={query} onValueChange={setQuery} placeholder="템플릿 이름이나 코드 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} />
         <div role="group" aria-label="템플릿 범위" className="flex flex-wrap gap-1">
@@ -122,7 +123,7 @@ function TemplateTree({ view, source }: { view: CategoryScreenView; source: Cate
       <Button variant="ghost" size="sm" className="m-2 shrink-0 justify-start text-muted-foreground" onClick={source.hidden}>
         <EyeOff /> 숨긴 카테고리 보기
       </Button>
-    </aside>
+    </SupportPanel>
   )
 }
 
@@ -156,7 +157,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
 
   if (selected === null) return (
     <section aria-label="템플릿 상세" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4">
-      <p className="text-body font-semibold">왼쪽에서 템플릿을 고르거나 새로 만드세요.</p>
+      <p className="type-section">왼쪽에서 템플릿을 고르거나 새로 만드세요.</p>
       <ol className="list-decimal pl-6 text-muted-foreground">{GUIDE.map((g) => <li key={g} className="py-1">{g}</li>)}</ol>
     </section>
   )
@@ -170,7 +171,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
             <SelectContent>{view.groups.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
           </Select>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} onBlur={() => source.rename(name)} placeholder="카테고리 이름" aria-label="카테고리 이름" className="w-64 font-semibold" />
-          <span className="mr-auto text-caption text-muted-foreground tabular-nums">{name.length} / 100</span>
+          <span className="mr-auto type-help tabular-nums">{name.length} / 100</span>
           {selected !== "new" && <Button variant="outline" onClick={source.applyProducts}>개별 상품에 일괄 적용</Button>}
           <Button disabled={!view.saveCount || working} onClick={source.save} loading={busy === "save"}>
             저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}
@@ -185,7 +186,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
             </DropdownMenu>
           )}
         </div>
-        <p className="text-label text-muted-foreground tabular-nums">
+        <p className="type-help tabular-nums">
           {selected === "new" ? "저장하면 카테고리 코드가 만들어집니다." : `카테고리 코드 ${selected} · 표준 카테고리 코드 ${view.standardCode || "-"}`}
         </p>
       </div>

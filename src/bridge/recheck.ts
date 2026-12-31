@@ -17,10 +17,8 @@ export interface RecheckIO {
   wait: () => Promise<void>
 }
 
-export async function applyRecheck(io: RecheckIO, api: PriceRequest, me: string, target: Target, status: string): Promise<RecheckRecord[] | null> {
-  // 창을 오래 열어 두었으면 그사이 담당이 풀렸을 수 있다. 바꾸기 전에 담당부터 다시 확인한다.
-  const { rechecks } = await api<{ rechecks: RecheckRecord[] }>("recheck.take", { id: target.id })
-  if (rechecks.find(r => r.id === target.id)?.owner?.by !== me) throw new Error("다른 직원이 이 주문을 확인하고 있습니다. 창을 닫고 클레임 목록에서 확인하세요.")
+export async function applyRecheck(io: RecheckIO, api: PriceRequest, target: Target, status: string): Promise<RecheckRecord[] | null> {
+  // 다른 직원이 먼저 바꿨을 수 있으므로 보내기 전에 지금 상태부터 본다.
   const before = await io.find(target)
   if (!before) throw new Error("플토에서 주문을 찾지 못했습니다. 클레임주문 관리에서 직접 확인하세요.")
   if (before.status !== status) {
@@ -38,7 +36,13 @@ export async function applyRecheck(io: RecheckIO, api: PriceRequest, me: string,
     }
   }
   // 플토는 이미 바뀌었다. 기록을 남기지 못해도 실패로 알리지 않는다. 플토의 수동변경 내역에는 남아 있다.
-  return api<{ rechecks: RecheckRecord[] }>("recheck.done", { id: target.id, from: RECHECK, to: status }).then(r => r.rechecks, () => null)
+  return saveRecheck(api, "done", target.id, { from: RECHECK, to: status }).catch(() => null)
+}
+
+/** 처리 기록을 남긴다. 서버는 맡은 직원의 기록만 받으므로 남기기 직전에 맡는다. 맡은 상태를 화면에 보이거나 처리를 막는 데 쓰지 않는다. */
+export async function saveRecheck(api: PriceRequest, op: "later" | "repeat" | "done", id: string, data: object): Promise<RecheckRecord[]> {
+  await api("recheck.take", { id })
+  return (await api<{ rechecks: RecheckRecord[] }>("recheck." + op, { id, ...data })).rechecks
 }
 
 /** 플토가 주문 상태를 바꾸는 방식이 아는 모양일 때만 처리 흐름을 켠다. 배송처 계정과 상태를 따로 쓰는 회사는 뺀다. */

@@ -1,57 +1,26 @@
 import { useMemo, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
-import { ErpGrid, type ErpColumn, type ErpRow } from "@/bridge/erp-grid"
-import { saleStatus } from "@/bridge/sale-status"
-import { serviceStatus } from "@/bridge/service-status"
-import { buttonsWidth, drawable, readNativeList, type NativeItem, type NativeList } from "@/bridge/table-source"
-import { cleanText, parseTemplate, textOf } from "@/bridge/template"
+import { ErpGrid } from "@/bridge/erp-grid"
+import { embeddedGrid, embeddedList, embeddedSupport } from "@/bridge/embedded-table"
+import { drawable, readNativeList, type NativeList } from "@/bridge/table-source"
 import { diag } from "@/lib/diag"
 import { useTableSettings } from "@/lib/table-settings"
 import { PortalContainerContext } from "@/lib/portal"
-import { CellContent, safeSrc } from "@/ui/Cell"
-import { DataTable, type TableValue } from "@/ui/DataTable"
-import { GRIDS, KINDS, LISTS, type GridConnection, type Kind, type ListConnection } from "./table-connections"
+import { CellContent } from "@/ui/Cell"
+import { DataTable } from "@/ui/DataTable"
+import { GRIDS, LISTS, type GridConnection, type ListConnection } from "@/bridge/table-connections"
 
 /*
  * 플토 표를 공용 표(ui/DataTable)에 잇는다. 무엇을 이을지는 table-connections.ts에 적는다.
  * 원본은 화면 밖에 남아 조회·정렬·선택·버튼 동작을 계속 맡는다.
  * 옮길 수 없는 내용이 오면 언제든 원본을 되살린다(native-tables가 모양만 맞춘다).
  */
-const alignOf = (kind?: Kind) => kind === "number" || kind === "money" ? "right" as const : undefined
-
-function valueOf(kind: Kind | undefined, text: string): TableValue {
-  if (kind === "number" || kind === "money") return { kind, value: text }
-  if (kind === "status") return { kind, text, tone: (saleStatus(text) ?? serviceStatus("stock_status", text))?.tone ?? null }
-  return { kind: kind ?? "text", text }
-}
-
-function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn, badgeImgOn: boolean): TableValue {
-  const template = grid.cellTemplate(row, col.key)
-  const nodes = template === null ? null : parseTemplate(template)
-  // 주문상태 배지와 쇼핑몰 칸의 법인 칩은 업무 표와 같은 모양을 쓴다.
-  if (col.key === "shop_name" || col.key === "ord_status") return { kind: "node", node: <CellContent grid={grid} row={row} col={col} badgeImgOn={badgeImgOn}/> }
-  if (!nodes) return valueOf(KINDS[col.key], cleanText(grid.plainValue(row, col)))
-  if (nodes.every(n => n.t === "text")) return valueOf(KINDS[col.key], cleanText(grid.interpolate(textOf(nodes), row)))
-  const [only] = nodes
-  if (nodes.length === 1 && only.t === "el" && only.tag === "img") {
-    const src = grid.interpolate(only.attrs.src ?? "", row)
-    return safeSrc(src) ? { kind: "image", src, alt: "" } : { kind: "text", text: "" }
-  }
-  return { kind: "node", wrap: buttonsWidth(nodes) > 0, node: <CellContent grid={grid} row={row} col={col} badgeImgOn={badgeImgOn}/> }
-}
-
-/** 원본에는 버튼 넷이 80px 열에 든 표도 있다. 버튼과 제목이 보일 폭은 지킨다. */
-function gridWidth(grid: ErpGrid, rows: ErpRow[], col: ErpColumn) {
-  const buttons = Math.max(0, ...rows.map(row => buttonsWidth(parseTemplate(grid.cellTemplate(row, col.key) ?? ""))))
-  return Math.max(col.width, buttons && buttons + 16, Math.min(col.title.length * 12 + 36, 160))
-}
-
 function ConnectedGrid({ grid, to }: { grid: ErpGrid; to: GridConnection }) {
   const { badgeImgOn } = useTableSettings()
   const version = useSyncExternalStore(grid.subscribe, grid.getVersion)
   const view = useMemo(() => grid.embeddedSnapshot(), [grid, version])
-  const { columns, rows } = view
+  const { rows } = view
   const picked = rows.filter(row => row.isSelected).length
   return <DataTable label={to.label} empty={view.emptyText} loading={view.loading} maxHeight={to.maxHeight ?? "max(240px, calc(100vh - 320px))"}
     selection={view.multiSelect ? {
@@ -59,34 +28,11 @@ function ConnectedGrid({ grid, to }: { grid: ErpGrid; to: GridConnection }) {
       onChange: view.selectAll ? checked => grid.setAllSelected(checked) : undefined,
     } : undefined}
     pager={view.pager ? { ...view.pager, onPage: page => grid.seek(page), onPageSize: size => grid.setPageSize(size) } : undefined}
-    columns={columns.map(c => ({ key: c.key, title: c.title, hint: c.hint, width: gridWidth(grid, rows, c), sort: c.sort,
-      align: alignOf(KINDS[c.key]) ?? c.align, onSort: c.sortable ? () => grid.sortEmbedded(c.key) : undefined }))}
-    rows={rows.map(row => ({
-      key: row.uid, selected: row.isSelected, onSelect: () => grid.toggleRow(row),
-      cells: columns.map(col => gridCell(grid, row, col, badgeImgOn)),
-    }))}/>
-}
-
-function listItem(item: NativeItem, kind?: Kind): TableValue {
-  switch (item.kind) {
-    case "image": return { kind: "image", src: item.src, alt: "" }
-    case "button": return { kind: "actions", actions: [{ label: item.text, onClick: item.click, disabled: item.disabled, pressed: item.pressed }] }
-    case "link": return { kind: "link", text: item.text, onClick: item.click }
-    case "status": return { kind: "status", text: item.text, tone: item.tone }
-    case "text": return kind ? valueOf(kind, item.text) : { kind: "text", text: item.text, tone: item.tone }
-  }
-}
-
-function listCell(items: NativeItem[], kind?: Kind): TableValue {
-  if (!items.length) return { kind: "text", text: "" }
-  return items.length === 1 ? listItem(items[0], kind) : { kind: "group", items: items.map(item => listItem(item)) }
+    {...embeddedGrid(grid, view, badgeImgOn, value => <CellContent value={value} />)}/>
 }
 
 function ConnectedList({ list, to }: { list: NativeList; to: ListConnection }) {
-  const kinds = to.kinds ?? {}
-  return <DataTable label={to.label} empty={list.message ?? ""}
-    columns={list.columns.map((c, i) => ({ key: String(i), title: c.title, width: c.width, align: alignOf(kinds[c.title]) }))}
-    rows={list.rows.map(({ marked, cells }, i) => ({ key: String(i), selected: marked, cells: cells.map((items, n) => listCell(items, kinds[list.columns[n].title])) }))}/>
+  return <DataTable label={to.label} empty={list.message ?? ""} {...embeddedList(list, to)}/>
 }
 
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
@@ -149,11 +95,9 @@ function connectGrid(el: HTMLElement, to: GridConnection, shadowParts: ShadowPar
   const attached = ErpGrid.attach(el, true)
   if (!attached.ok) return
   const { grid } = attached
-  // 같은 id를 다른 그리드가 쓰는 창이 있다.
-  // 체크 열은 데이터 열보다 먼저 생길 수 있다.
-  const keys = grid.columnKeys().filter(key => key !== "selectionRowHeaderCol")
-  if (!keys.length || (to.column && !keys.includes(to.column)) || !grid.embeddedTemplates().every(drawable)) {
-    if (keys.length) refused.add(el)
+  const support = embeddedSupport(grid, to)
+  if (support !== "connected") {
+    if (support === "native") refused.add(el)
     grid.detach()
     return
   }

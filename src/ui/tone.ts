@@ -1,5 +1,5 @@
 /** 색조(Tone)별 글자·배지·점 클래스. 표 칸(Cell)과 머리말 상태 칸이 같이 쓴다. */
-import type { Tone } from "@/bridge/template"
+import type { Tone } from "@/lib/display"
 
 export type ToneKey = NonNullable<Tone>
 
@@ -16,7 +16,7 @@ export const toneText: Record<ToneKey, string> = {
 export const toneBadge: Record<ToneKey, string> = {
   success: "bg-success-fill text-success-fg",
   danger: "bg-danger-fill text-danger-fg",
-  warning: "bg-warning-fill text-warning-fg",
+  warning: "bg-warning-fill text-warning-fill-fg",
   info: "bg-info-fill text-info-fg",
   violet: "bg-violet-fill text-violet-fg",
   muted: "bg-neutral-fill text-neutral-fg",

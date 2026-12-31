@@ -1,17 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { tabSignal, canMark, markOf, noteLevel, pinnedMemo, targetImportant, targetLevel, type MemoFlags } from "./memo-flags"
+import { canMark, discardable, markOf, noteLevel, pinnedMemo, targetImportant, targetLevel, type MemoFlags } from "./memo-flags"
 import type { Note } from "@/bridge/team-memos"
-
-test("메모 탭은 고정 여부로 색을, 미확인 멘션으로 고리 여부를 정한다",()=>{
-  for (const open of [false,true]) {
-    assert.equal(tabSignal(true,true,open),"pinnedMention")
-    assert.equal(tabSignal(true,false,open),"pinned")
-    assert.equal(tabSignal(false,true,open),"mention")
-  }
-  assert.equal(tabSignal(false,false,true),"open")
-  assert.equal(tabSignal(false,false,false),undefined)
-})
 
 const id = "d5c24c9d-e3de-4b60-a44d-b9a6a6be8432"
 const note: Note = { id, version:1, created:1, updated:1, name:"", phone:"", auto:false, compare:false, messages:[],
@@ -27,6 +17,16 @@ test("플레이오토 메모는 번호로, 접수된 공동 메모는 표식으�
   assert.equal(pinnedMemo(s,{no:7,content:"확인",status:"완료"}),false)
   assert.equal(canMark(s,{no:7,content:"확인",status:"완료"}),false)
   assert.equal(canMark({...s,ready:false},{no:7,content:"확인",status:"등록"}),false)
+})
+
+test("주문 메모를 지우면 같은 주문에 접수한 내 사내 기록만 함께 지운다",()=>{
+  const memo = {content:"[공동메모 "+id+"]<br>A · 확인"}
+  const mine = {...s,me:"A",discard:async()=>{}}
+  assert.equal(discardable(mine,memo,9)?.id,id)
+  assert.equal(discardable(mine,memo,"10"),undefined)
+  assert.equal(discardable(mine,{content:"확인"},"9"),undefined)
+  assert.equal(discardable({...mine,me:"B"},memo,"9"),undefined)
+  assert.equal(discardable({...mine,discard:undefined},memo,"9"),undefined)
 })
 
 test("표에서는 모두 완료된 주문·상품을 강조하지 않는다",()=>{

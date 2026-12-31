@@ -135,7 +135,7 @@ function ProductAction({ el }: { el: HTMLElement }) {
     if (el.isConnected && !disabled(el)) el.click()
   }
   if (text) return el.matches(".label")
-    ? <Button variant="link" size="sm" className="h-5 px-0" disabled={disabled(el)} onClick={run}>{text}</Button>
+    ? <Button variant="link" size="inline" disabled={disabled(el)} onClick={run}>{text}</Button>
     : <Button variant="outline" disabled={disabled(el)} onClick={run}>{text}</Button>
   return withTip(tipOf(el) || label, <Button variant="ghost" size="icon-xs" className="text-muted-foreground" aria-label={label}
     disabled={disabled(el)} onClick={run}>{sync ? <RefreshCw/> : <Pencil/>}</Button>, disabled(el))
@@ -144,7 +144,7 @@ function ProductAction({ el }: { el: HTMLElement }) {
 function ProductLink({ el }: { el: HTMLElement }) {
   useHidden(el)
   const { href, target } = el as HTMLAnchorElement
-  return <Button asChild variant="link" size="sm" className="h-5 gap-1 px-0 has-[>svg]:px-0">
+  return <Button asChild variant="link" size="inline">
     <a href={href} target={target || undefined} rel="noopener noreferrer">{el.textContent?.trim()}<ExternalLink className="size-3"/></a>
   </Button>
 }

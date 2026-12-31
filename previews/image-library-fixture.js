@@ -9,8 +9,8 @@ let n=0
 const image=(name,purpose,brand,product,w,h,color,extra={},lines=[])=>({id:"i"+ ++n,url:draw(name,lines,w,h,color,extra.ink),name,purpose,brand,product,width:w,height:h,added:at(12,1+n%26),by:["박예시","최가상"][n%2],used:0,...extra})
 export const PEN={brand:"가람",product:"가람 저소음 볼펜 0.5mm",short:"저소음 볼펜",kind:"필기구",guide:["볼펜 심 굵기 비교표","0.3 · 0.5 · 0.7 · 1.0mm"],use:"필기 예시"}
 export const samples=t=>{n=0;return [
-  image("배송 안내","shipping","","",860,520,"#334155",{used:128,lastUsed:at(12,28),shared:{version:3,previous:[{version:2,at:at(9,2),by:"박예시"},{version:1,at:at(3,11),by:"최가상"}]}},["평일 오후 2시 이전 주문 당일 출고"]),
-  image("교환·반품 안내","shipping","","",860,520,"#475569",{used:121,lastUsed:at(12,27),shared:{version:1,previous:[]}},["받은 날부터 7일 이내"]),
+  image("배송 안내","shipping","","",860,520,"#334155",{used:128,lastUsed:at(12,28),shared:{version:3,at:at(12,1),by:"박예시",previous:[{version:2,at:at(9,2),by:"박예시",url:draw("배송 안내",["평일 오후 1시 이전 주문 당일 출고"],860,520,"#57534e"),width:860,height:520},{version:1,at:at(3,11),by:"최가상",url:draw("배송 안내",[],860,460,"#78716c"),width:860,height:460}]}},["평일 오후 2시 이전 주문 당일 출고"]),
+  image("교환·반품 안내","shipping","","",860,520,"#475569",{used:121,lastUsed:at(12,27)},["받은 날부터 7일 이내"]),
   image("제주·도서산간 추가 배송비","shipping","","",860,420,"#64748b",{used:34,lastUsed:at(12,20)}),
   image("신정 휴무 안내","notice","","",860,360,"#b45309",{used:18,lastUsed:at(12,26)},["1월 1일 배송 없음"]),
   image("추석 배송 안내","notice","","",860,360,"#92400e",{used:41,lastUsed:at(9,18)}),
@@ -39,12 +39,12 @@ export const samples=t=>{n=0;return [
 export const file=name=>new File(["x"],name,{type:"image/jpeg"})
 const read=file=>new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>fail(Error("이미지를 읽지 못했습니다."));r.readAsDataURL(file)})
 /** 실제 보관함과 같은 모양의 가상 보관함. add는 고른 파일을 이 화면에서만 읽어 보관함에 넣는다. */
-export function createLibrary({context,unsaved=false,...start}) {
+export function createLibrary({context,unsaved=false,reach="soon",overwrite="",...start}) {
   let view={status:"ready",message:"메모 서버에 연결하지 못했습니다. 계속되면 관리자에게 알리세요.",images:[],sets:[],fresh:[],canReplace:true,...start}
   const listeners=new Set()
   const set=next=>{view={...view,...next};listeners.forEach(l=>l())}
   const edit=(ids,change)=>set({images:view.images.map(i=>ids.includes(i.id)?{...i,...change(i)}:i)})
-  const next=(image,url)=>({url,shared:{version:image.shared.version+1,previous:[{version:image.shared.version,at:Date.now(),by:"나"},...image.shared.previous]}})
+  const next=(image,url)=>({url,shared:{version:(image.shared?.version??1)+1,at:Date.now(),by:"나",previous:[{version:image.shared?.version??1,at:image.shared?.at??image.added,by:image.shared?.by??image.by,url:image.url,width:image.width,height:image.height},...image.shared?.previous??[]]}})
   return {
     subscribe:l=>{listeners.add(l);return()=>listeners.delete(l)},
     view:()=>view,
@@ -52,8 +52,14 @@ export function createLibrary({context,unsaved=false,...start}) {
     async update(ids,patch){await wait(200);if(unsaved)throw Error("메모 서버에 저장하지 못했습니다. 잠시 후 다시 시도하세요.");edit(ids,()=>patch)},
     async saveSet(name,images){await wait(300);set({sets:[...view.sets,{id:"s"+Date.now(),name,images}]})},
     async removeSet(id){await wait(200);set({sets:view.sets.filter(s=>s.id!==id)})},
-    async replace(id,file){const url=await read(file);await wait(500);edit([id],i=>next(i,url))},
-    async restore(id){await wait(500);edit([id],i=>next(i,i.url))},
+    async replace(id,file){
+      const url=await read(file)
+      await wait(overwrite==="busy"?1e9:500)
+      if(overwrite==="failed") throw Error("이미지를 덮어쓰지 못했습니다. 연결을 확인하고 다시 시도하세요.")
+      edit([id],i=>next(i,url))
+      return reach
+    },
+    async restore(id,version){await wait(500);edit([id],i=>next(i,i.shared.previous.find(p=>p.version===version).url??i.url));return reach},
     async add(file) {
       if(file.name==="너무 큰 이미지.jpg") throw Error("이미지는 10MB까지 넣을 수 있습니다.")
       await wait(400)

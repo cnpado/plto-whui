@@ -62,18 +62,18 @@ export const totalOf = (counts: PriceRun["counts"]) => Object.values(counts).red
 export const openOf = (run: Pick<PriceRun, "counts">) => (run.counts.changed ?? 0) + (run.counts.waiting ?? 0)
 export const runTitle = (run: PriceRun) => (run.direction === "raise" ? "인상 " : "인하 ") + run.rate / 100 + "%"
 
-export function runStatus(run: PriceRun, now = Date.now()): { text: string; tone: "info" | "danger" | "warning" | "success" | "muted" } {
+export function runStatus(run: PriceRun, now = Date.now()): { text: string; tone: "danger" | "warning" | "success" | "muted" } {
   if (run.state === "done") {
     if (run.transfer) return { text: "상품전송 필요", tone: "warning" }
     if (run.log.at(-1)?.kind === "close" || run.log.some(e => e.kind === "close")) return { text: "원복하지 않고 끝냄", tone: "muted" }
-    return run.counts.restored ? { text: "원복 완료", tone: "success" }
+    return run.counts.restored ? { text: "원복 완료", tone: "muted" }
       : totalOf(run.counts) === (run.counts.failed ?? 0) ? { text: "저장된 상품 없음", tone: "muted" } : { text: "원복한 상품 없음", tone: "muted" }
   }
-  if (run.busy) return { text: run.state === "applying" ? "가격 저장 중" : "원복 중", tone: "info" }
+  if (run.busy) return { text: run.state === "applying" ? "가격 저장 중" : "원복 중", tone: "success" }
   if (run.state !== "active") return { text: run.state === "applying" ? "저장 중에 끊김" : "원복 중에 끊김", tone: "danger" }
   if (run.error) return { text: "원복 못 한 상품 있음", tone: "danger" }
-  if (run.due == null) return { text: "직접 원복", tone: "info" }
-  return run.due <= now ? { text: "자동 원복 대기", tone: "warning" } : { text: dayText(run.due, now) + " 원복", tone: "info" }
+  if (run.due == null) return { text: "직접 원복", tone: "success" }
+  return run.due <= now ? { text: "자동 원복 대기", tone: "warning" } : { text: dayText(run.due, now) + " 원복", tone: "success" }
 }
 
 export function logText(entry: PriceLog): string {

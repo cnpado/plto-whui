@@ -481,7 +481,8 @@ export function beeperMonitor(file,transport=fetch) {
 
 /*
  * 상품 상세설명 이미지: 파일 하나만 올릴 수 있는 R2 요청에 서명해 돌려준다. 이미지는 브라우저가 R2로 직접 보낸다.
- * 내용 해시와 크기까지 서명하므로 다른 파일을 올리거나 다른 이름에 덮어쓸 수 없다. 서명은 약 15분 뒤 만료된다.
+ * 내용 해시와 크기까지 서명하므로 받은 서명으로 다른 파일을 올리거나 다른 이름에 덮어쓸 수 없다. 서명은 약 15분 뒤 만료된다.
+ * 덮어쓰기는 관리자가 새 판을 따로 올린 뒤 서버가 원래 이름으로 복사한다.
  */
 const IMAGE_BYTES = 10_000_000, IMAGES_PER_DAY = 300
 const PLTO = "https://app.playauto.io"
@@ -502,7 +503,11 @@ function imageConfig(input) {
   check(/^[!-~]+$/.test(secretAccessKey), "Secret Access Key를 확인해 주세요.")
   const detailWidth = input.detailWidth ?? 860
   check(Number.isInteger(detailWidth) && detailWidth >= 100 && detailWidth <= 4000, "상세 이미지 폭은 100~4000px로 입력해 주세요.")
-  return { accountId, bucket, publicBaseUrl:base.href.replace(/\/+$/, ""), accessKeyId, secretAccessKey, detailWidth }
+  // 덮어쓴 이미지의 캐시를 지우는 연결은 선택이다. 둘은 한 쌍이다.
+  const zoneId = text("zoneId").toLowerCase(), purgeToken = text("purgeToken")
+  check(!zoneId || /^[a-f0-9]{32}$/.test(zoneId), "영역 ID는 32자리입니다. Cloudflare의 도메인 개요 화면에서 복사하세요.")
+  check(!zoneId === !purgeToken && /^[\w-]*$/.test(purgeToken), "캐시 제거에는 영역 ID와 API 토큰이 모두 필요합니다.")
+  return { accountId, bucket, publicBaseUrl:base.href.replace(/\/+$/, ""), accessKeyId, secretAccessKey, detailWidth, ...(zoneId && { zoneId, purgeToken }) }
 }
 
 /** R2에 보낼 요청의 서명(SigV4). 적은 머리말은 모두 서명하고, 주소의 물음표 뒤는 이름순으로 넘긴다. */
@@ -523,9 +528,13 @@ function signR2(config, { method, path, query = "", headers, sha256 }, at) {
 const imageFile = (sha256, type) => sha256.slice(0, 32) + (type === "image/gif" ? ".gif" : ".jpg")
 const isImage = (sha256, type) => typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) && ["image/jpeg", "image/gif"].includes(type)
 
-function signImage(config, { sha256, size, type }, at) {
-  const key = "whui/" + imageFile(sha256, type)
-  const headers = { "cache-control":"public, max-age=31536000, immutable", "content-type":type }
+// 덮어쓸 수 있는 주소는 짧게만 저장하게 한다. 판마다 따로 두는 파일은 내용이 바뀌지 않는다.
+const SHORT_CACHE = "public, max-age=300", LONG_CACHE = "public, max-age=31536000, immutable"
+const imageType = id => id.endsWith(".gif") ? "image/gif" : "image/jpeg"
+
+function signImage(config, { sha256, size, type, file = imageFile(sha256, type), cache = SHORT_CACHE }, at) {
+  const key = "whui/" + file
+  const headers = { "cache-control":cache, "content-type":type }
   // 길이는 보내는 쪽이 자동으로 붙인다. 서명에만 넣어 신고한 크기와 다르면 거절되게 한다.
   const signed = signR2(config, { method:"PUT", path:"/" + config.bucket + "/" + key, headers:{ ...headers, "content-length":String(size) }, sha256 }, at)
   return { upload:signed.url, url:config.publicBaseUrl + "/" + key, headers:{ ...headers, ...signed.headers } }
@@ -558,6 +567,44 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
     const allowed = list("access-control-allow-headers")
     check(preflight.ok && [PLTO, "*"].includes(preflight.headers.get("access-control-allow-origin")) &&
       list("access-control-allow-methods").includes("put") && asked.every(name => allowed.includes(name)), cors)
+    if (config.zoneId) check(await purge(config, signed.url), "Cloudflare 캐시를 지우지 못했습니다. 공개 주소 도메인의 영역 ID와 ‘캐시 제거’ 권한이 있는 API 토큰인지 확인하세요.")
+  }
+  /** Cloudflare가 저장해 둔 이전 이미지를 지운다. */
+  async function purge({ zoneId, purgeToken }, url) {
+    try {
+      const res = await transport("https://api.cloudflare.com/client/v4/zones/" + zoneId + "/purge_cache", { method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+        headers:{ authorization:"Bearer " + purgeToken, "content-type":"application/json" }, body:JSON.stringify({ files:[url] }) })
+      return res.ok && (await res.json()).success === true
+    } catch { return false }
+  }
+  async function copy(config, from, to, cache) {
+    const headers = { "cache-control":cache, "content-type":imageType(to), "x-amz-copy-source":"/" + config.bucket + "/whui/" + from, "x-amz-metadata-directive":"REPLACE" }
+    const signed = signR2(config, { method:"PUT", path:"/" + config.bucket + "/whui/" + to, headers, sha256:hash("") }, now())
+    let res, text = ""
+    try {
+      res = await transport(signed.url, { method:"PUT", headers:{ ...headers, ...signed.headers }, redirect:"error", signal:AbortSignal.timeout(15000) })
+      text = await res.text()
+    } catch { check(false, "이미지 저장소의 응답을 받지 못했습니다. 이미지가 바뀌었는지 확인하고 다시 시도하세요.") }
+    check(res.status !== 404, "저장소에서 이미지를 찾지 못했습니다. 버킷 설정이 바뀌었는지 확인하세요.")
+    // 복사는 실패해도 200으로 답할 수 있어 결과까지 확인한다.
+    check(res.ok && text.includes("<CopyObjectResult"), "이미지 저장소가 덮어쓰기를 거부했습니다(HTTP " + res.status + ").")
+  }
+  /** 지금 이미지를 따로 보관하고 그 파일 이름을 돌려준다. 이미 있는 보관본에 덮어쓰지 않도록 새 이름을 쓴다. */
+  async function keep(id) {
+    const file = randomUUID().replaceAll("-", "") + id.slice(-4)
+    await copy(connected(), id, "versions/" + file, LONG_CACHE)
+    return file
+  }
+  /** 보관한 판을 원래 주소에 덮어쓰고 캐시를 지웠는지 돌려준다. */
+  async function put({ id, url }, file) {
+    const config = connected()
+    await copy(config, "versions/" + file, id, SHORT_CACHE)
+    return !!config.zoneId && purge(config, url)
+  }
+  function connected() {
+    const config = settings()
+    check(config, "시스템 관리에서 이미지 저장소를 연결하세요.")
+    return config
   }
   async function save(input, authorize) {
     check(input && typeof input === "object")
@@ -566,7 +613,10 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
     const given = key => typeof input[key] === "string" && input[key].trim()
     // 키를 비워 두면 저장된 키를 쓴다. 둘은 한 쌍이고 다른 계정으로 보내지 않는다.
     const keep = old && !given("accessKeyId") && !given("secretAccessKey") && given("accountId") && input.accountId.trim().toLowerCase() === old.accountId
-    const config = imageConfig(keep ? { ...input, accessKeyId:old.accessKeyId, secretAccessKey:old.secretAccessKey } : input)
+    // 캐시 제거를 모르는 이전 화면에서 저장하면 그대로 두고, 토큰만 비우면 같은 영역에서만 저장된 토큰을 쓴다.
+    const zone = input.zoneId === undefined ? { zoneId:old?.zoneId, purgeToken:old?.purgeToken }
+      : !given("purgeToken") && given("zoneId") && input.zoneId.trim().toLowerCase() === old?.zoneId ? { purgeToken:old.purgeToken } : {}
+    const config = imageConfig({ ...input, ...zone, ...(keep && { accessKeyId:old.accessKeyId, secretAccessKey:old.secretAccessKey }) })
     saving = true
     let temp
     try {
@@ -587,10 +637,11 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
   function status() {
     const config = settings()
     if (!config) return { configured:false }
-    const { accountId, bucket, publicBaseUrl, detailWidth } = config
-    return { configured:true, accountId, bucket, publicBaseUrl, detailWidth, key:config.accessKeyId.slice(-4) }
+    const { accountId, bucket, publicBaseUrl, detailWidth, zoneId } = config
+    return { configured:true, accountId, bucket, publicBaseUrl, detailWidth, key:config.accessKeyId.slice(-4), ...(zoneId && { zoneId }) }
   }
-  function handle(req, account) {
+  /** file을 주면 그 이름으로 올린다. 덮어쓸 새 판은 versions/에 먼저 올린다. */
+  function handle(req, account, file) {
     const config = settings()
     if (req.op === "image.config") return { ready:!!config, width:config?.detailWidth }
     check(config, "시스템 관리에서 이미지 저장소를 연결하세요.")
@@ -602,7 +653,7 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
     const count = used.get(account)?.day === day ? used.get(account).count : 0
     check(count < IMAGES_PER_DAY, "오늘 올릴 수 있는 이미지 수(" + IMAGES_PER_DAY + "장)를 넘었습니다.")
     used.set(account, { day, count:count + 1 })
-    return signImage(config, { sha256, size, type }, at)
+    return signImage(config, { sha256, size, type, ...(file && { file }), ...(file?.startsWith("versions/") && { cache:LONG_CACHE }) }, at)
   }
   /** 저장소의 whui/ 아래에 있는 이미지. 보관함을 만들기 전이나 이전 버전에서 올린 이미지를 찾는다. */
   async function files() {
@@ -624,19 +675,19 @@ export function imageGateway(file, now = Date.now, transport = fetch) {
     }
     return found
   }
-  function locate(sha256, type) {
-    const config = settings()
-    check(config, "시스템 관리에서 이미지 저장소를 연결하세요.")
-    check(isImage(sha256, type))
-    const id = imageFile(sha256, type)
+  function locate(sha256, type, id = imageFile(sha256, type)) {
+    const config = connected()
     return { id, url:config.publicBaseUrl + "/whui/" + id }
   }
-  return Object.assign(handle, { status, save, files, locate })
+  return Object.assign(handle, { status, save, files, locate, keep, put })
 }
 
 const PURPOSES = ["shipping", "notice", "brand", "cert", "guide", "detail", "thumbnail"]
 const SCAN_EVERY = 3600000, SCAN_WAIT = 4000
-/** 이미지 보관함. 이미지는 R2에, 이름·용도·대상·사용 횟수와 세트는 여기에 둔다. 지우지 않고 숨기기만 한다. */
+/**
+ * 이미지 보관함. 이미지는 R2에, 이름·용도·대상·사용 횟수와 세트는 여기에 둔다. 지우지 않고 숨기기만 한다.
+ * 덮어쓰면 주소는 그대로 두고 내용만 바꾸며, 이전 판은 R2의 whui/versions/에 남긴다.
+ */
 export function imageShelf(db, images, now = Date.now) {
   db.exec("CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS image_sets (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
   const rows = table => db.prepare("SELECT id, body FROM " + table).all().map(r => ({ id:r.id, ...JSON.parse(r.body) }))
@@ -669,21 +720,67 @@ export function imageShelf(db, images, now = Date.now) {
     // 목록 권한이 없거나 연결이 끊겨도 이미 기록한 이미지는 쓸 수 있다. 다음에 열 때 다시 찾는다.
     }).catch(() => {}).finally(() => { scanning = undefined })
   }
+  /**
+   * 올릴 이미지의 이름. 원래는 내용 해시지만, 한 번이라도 덮어쓴 이름에는 처음 이미지를 다시 올려도 쓰지 않는다.
+   * 그대로 쓰면 덮어쓴 내용이 말없이 되돌아간다.
+   */
+  function vacant(sha256, type) {
+    check(isImage(sha256, type))
+    for (let n = 0, id = imageFile(sha256, type);; id = imageFile(hash(sha256 + ":" + ++n), type)) {
+      const row = db.prepare("SELECT body FROM images WHERE id=?").get(id)
+      if (!row || !JSON.parse(row.body).shared) return id
+    }
+  }
+  const changing = new Set()
+  /** next: 새로 올린 파일 또는 되돌릴 판. 이전 판을 먼저 보관하고 기록한 뒤에 덮어써, 도중에 끊겨도 원래 이미지를 잃지 않는다. */
+  async function overwrite(req, by, next) {
+    const start = read(req.id)
+    check(req.version === (start.shared?.version ?? 1), "그사이 다른 직원이 이 이미지를 바꿨습니다. 보관함을 다시 불러와 확인하세요.")
+    check(!changing.has(start.id), "다른 직원이 이 이미지를 바꾸는 중입니다. 잠시 후 확인하세요.")
+    const target = next(start)
+    changing.add(start.id)
+    try {
+      if (!start.shared) {
+        const file = await images.keep(start.id)
+        write({ ...read(start.id), shared:{ version:1, at:start.added, by:start.by, file, previous:[] } })
+      }
+      const purged = await images.put(start, target.file)
+      // 기다리는 사이 고친 이름과 용도를 지킨다.
+      const image = read(start.id), { previous, version, at, by:who, file } = image.shared
+      const reach = purged || image.quick ? "soon" : "stuck"
+      return { reach, images:[write({ ...image, width:target.width, height:target.height, quick:reach === "soon",
+        shared:{ version:version + 1, at:now(), by, file:target.file, previous:[{ version, at, by:who, file, width:image.width, height:image.height }, ...previous] } })] }
+    } finally { changing.delete(start.id) }
+  }
   const any = () => !!db.prepare("SELECT 1 FROM images LIMIT 1").get()
-  function handle(req, by) {
+  function handle(req, by, manager) {
     const { op } = req
+    if (op === "image.replace" || op === "image.restore")
+      check(manager, "이미지 덮어쓰기는 관리자만 할 수 있습니다.")
+    if (op === "image.replace") return overwrite(req, by, image => {
+      check(isImage(req.sha256, req.type))
+      check(req.type === imageType(image.id), "움직이는 GIF와 일반 이미지는 서로 덮어쓸 수 없습니다.")
+      const file = imageFile(req.sha256, req.type)
+      check(file !== (image.shared?.file ?? image.id), "지금 이미지와 같은 이미지입니다.")
+      return { file, width:side(req.width), height:side(req.height) }
+    })
+    if (op === "image.restore") return overwrite(req, by, image => {
+      const old = image.shared?.previous.find(p => p.version === req.to)
+      check(old, "되돌릴 이미지를 찾을 수 없습니다. 보관함을 다시 불러오세요.")
+      return old
+    })
     if (op === "image.list") {
-      const list = () => ({ images:rows("images"), sets:rows("image_sets").sort((a, b) => a.added - b.added) })
+      const list = () => ({ canReplace:manager, images:rows("images"), sets:rows("image_sets").sort((a, b) => a.added - b.added) })
       const found = scan()
       return found ? Promise.race([found, new Promise(done => setTimeout(done, SCAN_WAIT).unref())]).then(list) : list()
     }
     if (op === "image.add") {
-      const { id, url } = images.locate(req.sha256, req.type)
+      const { id, url } = images.locate(req.sha256, req.type, vacant(req.sha256, req.type))
       const old = db.prepare("SELECT body FROM images WHERE id=?").get(id)
       // 같은 이미지를 다시 올리면 정리해 둔 이름과 용도를 지킨다.
       if (old) return { images:[write({ id, ...JSON.parse(old.body), hidden:false })] }
       const text = Object.fromEntries(["name", "purpose", "brand", "product", "code"].map(key => [key, FIELDS[key](req[key])]))
-      return { images:[write({ id, url, ...text, width:side(req.width), height:side(req.height), added:now(), by, used:0 })] }
+      return { images:[write({ id, url, ...text, width:side(req.width), height:side(req.height), added:now(), by, used:0, quick:true })] }
     }
     if (op === "image.update") {
       const { patch } = req
@@ -709,7 +806,7 @@ export function imageShelf(db, images, now = Date.now) {
     }
     return { sets:rows("image_sets").sort((a, b) => a.added - b.added) }
   }
-  return Object.assign(handle, { any })
+  return Object.assign(handle, { any, vacant })
 }
 
 const LEASE = 180000, PRICE_RETRY = 600000, PRICE_TRIES = 5, DAY = 86400000
@@ -1165,7 +1262,12 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       return {version:releases?.version}
     }
     if (op==="sms.accounts" || op==="sms.send" || op==="sms.status") return sms(req,account,()=>phones.outlets(account).length>0)
-    if (op==="image.sign") return images(req,account)
+    if (op==="image.sign") {
+      if (req.replaces===undefined) return images(req,account,shelf.vacant(req.sha256,req.type))
+      check(authorized,"이미지 덮어쓰기는 관리자만 할 수 있습니다.")
+      check(isImage(req.sha256,req.type))
+      return images(req,account,"versions/"+imageFile(req.sha256,req.type))
+    }
     // 저장소 연결이 끊겨도 보관한 이미지는 꺼내 쓴다. library가 없으면 보관함을 모르는 이전 서버다.
     if (op==="image.config") { const config=images(req,account); return {...config,library:config.ready || shelf.any()} }
     if (op==="phone.lines") return phones.outlets(account)
@@ -1179,9 +1281,10 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
     const logins = Object.fromEntries(Object.values(accounts).filter(u=>!u.disabled).map(u=>[u.id,u.login]))
     if (op === "event") return record(account, req.event)
     if (typeof op === "string" && op.startsWith("image.")) {
-      const name = image => ({ ...image, by:names[image.by] ?? "" })
+      const name = ({ quick, shared, ...image }) => ({ ...image, by:names[image.by] ?? "", ...(shared && { shared:{ version:shared.version, at:shared.at, by:names[shared.by] ?? "",
+        previous:shared.previous.map(({ file, ...old }) => ({ ...old, by:names[old.by] ?? "", url:image.url.replace(/[^/]+$/, "versions/" + file) })) } }) })
       const send = result => result.images ? { ...result, images:result.images.map(name) } : result
-      const result = shelf(req, by)
+      const result = shelf(req, by, authorized)
       return result instanceof Promise ? result.then(send) : send(result)
     }
     if (typeof op === "string" && op.startsWith("price.")) {
@@ -1191,7 +1294,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       return { ...result, ...(result.run ? { run:send(result.run) } : {}), ...(result.runs ? { runs:result.runs.map(send) } : {}) }
     }
     if (typeof op === "string" && op.startsWith("recheck.")) return rechecks(req, by, staff)
-    if (op === "list") return { prices:prices.summary(), rechecks:rechecks.list(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
+    if (op === "list") return { prices:prices.summary(), rechecks:rechecks.list(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, receiptDeletion:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -1223,6 +1326,14 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
         "비공개 메모와 주문·전화상담 메모는 공지로 올릴 수 없습니다.")
       note.notice = {by,at:now,author:names[by],seen:[by]}
       delete note.important
+    }
+    // 접수한 메모는 원본이 플토 주문에 있다. 주문에서 지웠거나 더 필요 없으면 작성자나 접수한 직원이 사내 기록을 지운다.
+    // 접수한 뒤에는 대화가 바뀌지 않으므로 고정만 달라진 이전 버전으로도 지울 수 있다.
+    if (op === "discard") {
+      check(note.link && req.uniq === note.link.uniq, "주문에 접수된 메모만 삭제할 수 있습니다.")
+      check(note.link.by === by || note.messages[0]?.by === by, "메모를 작성하거나 주문에 접수한 직원만 삭제할 수 있습니다.")
+      db.prepare("DELETE FROM notes WHERE id=?").run(note.id)
+      return {id:note.id,deleted:true}
     }
     if (op === "seen") confirm(req.through)
     else {

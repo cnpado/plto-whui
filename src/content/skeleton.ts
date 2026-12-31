@@ -8,7 +8,7 @@
  * ERP가 빈 자리를 남긴 채 멈춰도 계속 깜빡이지 않게 8초 뒤에는 사라진다. 바탕은 불투명한 흰색이라 뒤 화면이 비치지 않는다.
  */
 
-import { nativeColors } from "./overlays"
+import { nativeColors } from "@/styles/theme"
 
 const ID = "whui-skeleton"
 

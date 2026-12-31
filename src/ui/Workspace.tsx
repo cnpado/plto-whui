@@ -1,4 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import { DispatchToolbarActions } from "./DispatchFlow"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import type { ErpSearch } from "@/bridge/erp-search"
 import type { EditStore } from "@/bridge/order-edit"
@@ -7,7 +9,9 @@ import { OrderTable } from "@/ui/OrderTable"
 import { ProductSheet } from "@/ui/ProductSheet"
 import { ServiceSheet } from "@/ui/ServiceSheet"
 import { DetailPanel } from "@/ui/DetailPanel"
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup, useDefaultLayout, usePanelRef } from "@/components/ui/resizable"
+import { useDefaultLayout } from "@/components/ui/resizable"
+import { DetailLayout } from "@/components/ui/panel"
+import { activeRow, workspaceFor } from "@/bridge/grid-workspace"
 import { useShellMode } from "@/lib/shell-mode"
 import { useTableSearch } from "@/ui/HeaderFilter"
 import type { DispatchGrid } from "@/bridge/dispatch"
@@ -24,6 +28,8 @@ export function Workspace({
   active,
   setActive,
   onShowOriginal,
+  leading,
+  tools,
 }: {
   grid: ErpGrid
   editStore: EditStore
@@ -32,68 +38,57 @@ export function Workspace({
   active: { uniq: string; row: ErpRow } | null
   setActive: (a: { uniq: string; row: ErpRow }) => void
   onShowOriginal?: () => void
+  leading?: ReactNode
+  tools?: (count: number) => ReactNode
 }) {
   const shell = useShellMode()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
-  const detailRef = usePanelRef()
   const [section, setSection] = useState<"info" | "memo" | "log">("info")
-  const [collapsed, setCollapsed] = useState(false)
   const search = useTableSearch(grid.gridEl, frameSearch)
-  if (shell && framed && grid.serviceKind && onShowOriginal) {
-    return <ServiceSheet grid={grid} store={editStore} search={search} onShowOriginal={onShowOriginal} />
-  }
-  if (grid.skuProduct || grid.gridEl.closest('[ui-view="main.online_product_list"]')) {
-    return <ProductSheet grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
-  }
-  // 주문 목록이 아닌 화면(상품·재고·정산…)은 상세 패널 없이 표만 둔다.
-  if (!grid.isOrderList)
-    return (
-      <div className={cn("flex h-full flex-col bg-background", !shell && "overflow-hidden rounded-md")}>
-        <OrderTable grid={grid} onShowOriginal={onShowOriginal} store={editStore} search={search} />
-      </div>
-    )
-  return (
-    <ResizablePanelGroup
-      id="whui-workspace"
-      orientation="horizontal"
-      defaultLayout={layout.defaultLayout}
-      onLayoutChanged={layout.onLayoutChanged}
-      className={cn("bg-background", !shell && "overflow-hidden rounded-md")}
-    >
-      <ResizablePanel id="table" minSize={480}>
-        <OrderTable
-          grid={grid}
-          onShowOriginal={onShowOriginal}
-          onActivate={(row, target = "info") => {
-            setSection(current => target === "info" && current === "log" ? "log" : target)
-            setActive({ uniq: String(row.entity.uniq), row })
-          }}
-          store={editStore}
-          detailCollapsed={collapsed}
-          onOpenDetail={() => detailRef.current?.expand()}
-          search={search}
-        />
-      </ResizablePanel>
-      <ResizableHandle />
-      <ResizablePanel
-        id="detail"
-        groupResizeBehavior="preserve-pixel-size"
-        panelRef={detailRef}
-        defaultSize={380}
-        minSize={320}
-        maxSize={720}
-        collapsible
-        collapsedSize={0}
-        onResize={(size) => setCollapsed(size.inPixels < 1)}
-      >
-        <DetailPanel section={section} onSection={setSection} grid={grid} store={editStore} uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={() => detailRef.current?.collapse()} />
-      </ResizablePanel>
-    </ResizablePanelGroup>
-  )
+  const table = { grid, store: editStore, search, onShowOriginal, leading, tools }
+  return workspaceFor(grid, {
+    service: shell && framed && onShowOriginal ? () => <ServiceSheet {...table} onShowOriginal={onShowOriginal} /> : undefined,
+    product: () => <ProductSheet {...table} />,
+    list: () => <div className={cn("flex h-full flex-col bg-background", !shell && "overflow-hidden rounded-md")}>
+      <OrderTable {...table} />
+    </div>,
+    order: () => <DetailLayout embedded={!shell}
+      layout={{ id: "whui-workspace", defaultLayout: layout.defaultLayout, onLayoutChanged: layout.onLayoutChanged }}
+      list={controls => <OrderTable {...table} {...controls}
+        onActivate={(row, target = "info") => {
+          setSection(current => target === "info" && current === "log" ? "log" : target)
+          setActive(activeRow(row))
+        }} />}
+      detail={collapse => <DetailPanel section={section} onSection={setSection} grid={grid} store={editStore}
+        uniq={active?.uniq ?? null} fallback={active?.row ?? null} onCollapse={collapse} />} />,
+  })
 }
 
 export function DispatchWorkspace({ grid, search, editStore }: { grid: DispatchGrid; search: ErpSearch; editStore: EditStore }) {
   const [selection, select] = useState<{grid: DispatchGrid; uniq: string; row: ErpRow} | null>(null)
   return <Workspace grid={grid} editStore={editStore} framed frameSearch={search} active={selection?.grid === grid ? selection : null}
+    leading={<DispatchToolbarActions.Consumer>{actions => actions}</DispatchToolbarActions.Consumer>}
+    tools={count => <DispatchTools grid={grid} count={count} />}
     setActive={a => select({grid,...a})} />
+}
+
+function DispatchTools({grid,count}: {grid: DispatchGrid; count:number}) {
+  const [notice, notify] = useState("")
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(""), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  async function copy() {
+    const ids = grid.selectedIds()
+    if (!ids.length) return
+    try {
+      await navigator.clipboard.writeText(ids.join("\n"))
+      notify(ids.length + "건 복사 완료")
+    } catch { notify("클립보드 권한을 확인하세요.") }
+  }
+  return <>
+    {notice && <span role="status">{notice}</span>}
+    <Button size="sm" variant="outline" disabled={!count} onClick={copy}>관리번호 복사</Button>
+  </>
 }

@@ -18,7 +18,7 @@ export type Note = Settings & {
   pending?: Receipt; link?: Receipt
 }
 export type FlagRecord = { memo: string; code: "uniq"|"ol_shop_no"|"prod_no"; target: string; by: string; at: number; author?: string; reason?: "hold" }
-export type Feed = { rechecks?: RecheckRecord[]; prices?: { active: number; due: string[]; alert: number }; privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; importantActions?: boolean; notices?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
+export type Feed = { rechecks?: RecheckRecord[]; prices?: { active: number; due: string[]; alert: number }; privateNotes?:boolean; beeperAlert?:string; consultationNotes?:boolean; consultation?:boolean; deployment?:boolean; phoneAssigned?: boolean; completionActions?: boolean; messageActions?: boolean; receiptDeletion?: boolean; importantActions?: boolean; notices?: boolean; erpFlags?: boolean; holdFlags?: boolean; flags?: FlagRecord[]; staff: string[]; names: Record<string,string>; logins: Record<string,string>; me: string; notes: Note[]; admin?: boolean; assignRoles?: boolean }
 export class SessionExpired extends Error {}
 export type Session = { url: string; account: string; key?: string; profile?: {login:string;name:string} }
 
@@ -28,7 +28,8 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
   if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
     throw new Error("사내 서버의 HTTPS 주소를 입력하세요.")
   const signal = AbortSignal.timeout(timeoutMs)
-  const changing = op.startsWith("admin.") && op !== "admin.status" && op !== "admin.phones"
+  const overwriting = op === "image.replace" || op === "image.restore"
+  const changing = overwriting || op.startsWith("admin.") && op !== "admin.status" && op !== "admin.phones"
   const unknown = () => new RequestError("변경 결과를 확인하지 못했습니다. 설정을 다시 불러와 확인하세요.")
   try {
     const res = await fetch(url.origin + "/memos", {
@@ -41,7 +42,7 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
       "사내 서버에서 요청을 거부했습니다. 계정 권한을 확인하세요.")
     if (changing && (res.status === 408 || res.status >= 500)) throw unknown()
     const value = await res.json()
-    if (changing && res.ok && !(op === "admin.phoneSave" ? Array.isArray(value?.lines) : Array.isArray(value?.staff))) throw unknown()
+    if (changing && res.ok && !(op === "admin.phoneSave" ? Array.isArray(value?.lines) : overwriting ? Array.isArray(value?.images) : Array.isArray(value?.staff))) throw unknown()
     if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
     return value
   } catch (err) {

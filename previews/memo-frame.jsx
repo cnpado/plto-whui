@@ -1,14 +1,17 @@
+import { orderStatusValue } from "@/bridge/order-status"
 import {createRoot} from "react-dom/client"
 import {type} from "./preview-input"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
 import {NoticeProvider} from "@/components/ui/notice"
-import {setMemoLauncher} from "@/ui/memo-launcher"
-import {MemoButton} from "@/components/ui/cell-button"
-import {MemoIcon} from "@/ui/MemoImportant"
-import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
-import {OrderStatus} from "@/ui/StatusBadge"
+import {AskHost} from "@/ui/AskHost"
+import {AlertButton} from "@/ui/AlertPanel"
+import {openAlerts} from "@/ui/alert-state"
+import {ClaimSide,cancel,claim,late,waiting} from "./claim-side"
+import {MemoCell} from "@/ui/MemoImportant"
+import {MEMO_LEVEL_LABEL} from "@/lib/activity"
+import { StatusBadge } from "@/ui/StatusBadge"
 import {grid,mode,nextOrderPage} from "./memo-fixture.js"
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -23,15 +26,21 @@ const rows=[["pinned","주문보류"],["mention","신규주문"],["open","신규
 function Cells() {
   return <ul className="bg-background text-table text-foreground">
     {rows.map(([level,status],i)=><li key={i} className={"flex h-9 items-center gap-2 px-4 "+(mode==="table-current"?"face-picked bg-row-selected-hover":"")}>
-      <span className="w-7"><MemoButton aria-label="주문 메모 보기" mark={level && <MemoIcon level={level}/>}/></span>
-      <span className="w-24"><OrderStatus status={status}/></span>
+      <span className="w-7"><MemoCell source={{label:"메모",disabled:false,subscribe:()=>()=>{},level:()=>level,open:()=>{}}}/></span>
+      <span className="w-24"><StatusBadge {...orderStatusValue(status)} /></span>
       <span className="text-muted-foreground">{level?MEMO_LEVEL_LABEL[level]:"메모 없음"}</span>
     </li>)}
   </ul>
 }
 const table=mode==="table"||mode==="table-current"
-setMemoLauncher({open:!table})
-createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/></NoticeProvider></PortalContainerContext.Provider>)
+const all=mode.startsWith("alerts")
+if(!table&&mode!=="alerts-closed") openAlerts(mode==="alerts-claim"?"claim":"memo")
+// 미리보기 칸끼리 브라우저 저장소를 나눠 쓰지 않게 칸마다 따로 기억한다. 알림 패널에서는 쌓인 메모를 모두 새 소식으로 친다.
+const saved=new Map(all?[["whui:memos-seen:1:1",'{"known":[],"fresh":[],"call":[]}']]:[])
+Storage.prototype.getItem=key=>saved.get(key)??null
+Storage.prototype.setItem=(key,value)=>{saved.set(key,value)}
+const claims=[cancel,late,claim(3,"반품요청",0,"USB 허브 4포트","11번가"),...waiting]
+createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider>{all&&<nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar px-3 text-table text-sidebar-foreground"><AlertButton/></nav>}<ClaimSide claims={claims} fresh={all?["3"]:[]}/><TeamMemos grid={grid}/><AskHost/></NoticeProvider></PortalContainerContext.Provider>)
 
 // 화면 내부 상태를 주입하지 않고 실제 버튼과 입력 이벤트로 원하는 경로를 연다.
 function until(get) {
@@ -60,7 +69,7 @@ async function input(selector,value) {
   type(el,value)
 }
 async function open() {
-  if(["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
+  if(all||["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
   if(mode==="tab-search") {
     await input('input[aria-label="메모 검색"]',"출고")
@@ -125,6 +134,15 @@ async function open() {
     const order=mode.startsWith("order")
     await click(order?"주문":"상품")
     if(mode==="order"||mode==="product")await click(order?"배송 전 포장":"실버 옵션")
+    return
+  }
+  if(mode.startsWith("linked")){
+    await click("전화상담")
+    await click("주문 메모로 접수됨")
+    if(mode==="linked-delete"){
+      await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="삭제"))
+      await click("삭제")
+    }
     return
   }
   if(mode==="completed")await click("완료됨 1")

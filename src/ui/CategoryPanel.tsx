@@ -4,8 +4,10 @@
  * 접으면 유형 탭 줄 맨 앞에 버튼만 남고, 걸린 분류의 이름과 해제 버튼을 보인다.
  */
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react"
-import { ChevronRight, Loader2, Folder, FolderOpen, FolderTree, PanelLeftClose, Plus, Settings2, X } from "@/components/icons"
+import { ChevronRight, Loader2, Folder, FolderOpen, FolderTree, Plus, Settings2, X } from "@/components/icons"
 
+import { PanelHeader } from "./PanelHeader"
+import { SupportPanel } from "@/components/ui/panel"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
@@ -162,9 +164,8 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
   }
 
   return (
-    <aside className="face-panel flex h-full flex-col rounded-lg bg-background" aria-label="상품 분류">
-      <header className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-4">
-        <span className="panel-heading mr-auto">분류</span>
+    <SupportPanel layout="list" className="flex h-full min-h-0 flex-col" aria-label="상품 분류">
+      <PanelHeader title="분류" side="left" collapseLabel="분류 접기" onCollapse={onCollapse}>
         {edit && status === "ready" && <>
           <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="대분류 추가" aria-label="대분류 추가" disabled={edit.busy != null} onClick={() => name({ type: "add", parent: null })}>
             <Plus />
@@ -173,10 +174,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
             <Settings2 />
           </Button>
         </>}
-        <Button data-category-toggle variant="ghost" size="icon-sm" className="text-muted-foreground" title="분류 접기" aria-label="분류 접기" onClick={onCollapse}>
-          <PanelLeftClose />
-        </Button>
-      </header>
+      </PanelHeader>
       {status === "loading" ? (
         <div className="flex flex-col gap-3 px-4 py-2" role="status" aria-label="분류를 불러오는 중">
           {[120, 88, 144, 104, 128, 96].map((w) => <span key={w} className="block h-4 motion-safe:animate-pulse rounded bg-muted" style={{ width: w }} />)}
@@ -287,7 +285,7 @@ export function CategoryPanel({ categories, total, value, onChange, status = "re
         </>
       )}
       {managing && edit && <CategoryDialog categories={categories} initial={typeof value === "number" ? value : null} edit={edit} onClose={() => setManaging(false)} />}
-    </aside>
+    </SupportPanel>
   )
 }
 
@@ -320,7 +318,7 @@ export function CategoryLayout({ category, open: wanted, onOpenChange, tabs, chi
   useEffect(() => {
     if (before.current === wanted) return
     before.current = wanted
-    root.current?.querySelector<HTMLElement>("[data-category-toggle]")?.focus()
+    root.current?.querySelector<HTMLElement>('[data-panel-toggle="left"]')?.focus()
   }, [wanted])
   const name = category ? pickName(category.categories, category.value) : ""
 
@@ -344,7 +342,7 @@ export function CategoryLayout({ category, open: wanted, onOpenChange, tabs, chi
             <div className="flex min-w-0 shrink-0 items-center gap-3">
               {category && !open && (
                 <div className="flex min-w-0 shrink-0 items-center rounded-md bg-field">
-                  <Button data-category-toggle variant="outline" size="sm" className="min-w-0" title={name || "분류 펼치기"} onClick={() => onOpenChange(true)}
+                  <Button data-panel-toggle="left" variant="outline" size="sm" className="min-w-0" title={name || "분류 펼치기"} onClick={() => onOpenChange(true)}
                     // 상품을 끌고 오면 폴더를 펼쳐 넣을 곳을 보인다.
                     onDragEnter={() => { if (category.drop?.active) onOpenChange(true) }}>
                     <FolderTree />

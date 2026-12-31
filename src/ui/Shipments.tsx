@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { notify } from "@/lib/ask"
 import { createRoot } from "react-dom/client"
 import { Loader2 } from "@/components/icons"
-import { formatCount } from "@/lib/utils"
+import { DialogContent, dialogWidth, modalSurface } from "./DialogFrame"
+import { cn, formatCount } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -22,7 +23,6 @@ import { parcels, shipmentPlan, type MemoJob, type Parcel } from "@/lib/split-sh
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { DialogFooter } from "./DialogFooter"
-import { DialogTitle } from "./DialogTitle"
 
 type ReceiptStatus = "waiting" | "unknown" | "checking" | "failed" | number
 type Action = (skip:ReadonlySet<string>) => Promise<void>
@@ -306,7 +306,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
       }}/>
     return <>
       <ShipmentFiles order={batch && {name:batch.name,count:batch.count,bundles:groups.length}}>
-        {!!used.size && <p className="mb-2 text-table text-muted-foreground">방금 받은 엑셀을 CJ에 올려 새 송장을 출력한 뒤, 새 상세내역을 넣으세요. <Button variant="link" className="h-auto p-0 text-table" onClick={e=>{if(e.nativeEvent.isTrusted) downloadRemaining()}}>엑셀 다시 받기</Button></p>}
+        {!!used.size && <p className="mb-2 type-table text-muted-foreground">방금 받은 엑셀을 CJ에 올려 새 송장을 출력한 뒤, 새 상세내역을 넣으세요. <Button variant="link" className="h-auto p-0 type-control-sm" onClick={e=>{if(e.nativeEvent.isTrusted) downloadRemaining()}}>엑셀 다시 받기</Button></p>}
         {batch && rounds.length ? <ShipmentRounds rounds={rounds} busy={busy}
           choose={({round:item,ids:choices,added},trusted)=>{if (trusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added,batch.groups.some(g=>g.excluded))})}}/>
         : <ShipmentDrop carrier={batch?.carrier} busy={busy} inputRef={picker} load={load}/>}
@@ -354,15 +354,15 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     </>
   }
 
-  return <div ref={panel} className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[840px]" : "w-[600px]"}`}>
-    <DialogTitle title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}/>
-    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
+  return <DialogContent ref={panel} className={cn("max-w-[calc(100vw-32px)] type-body", reviewing ? dialogWidth.task : dialogWidth.review)}
+    title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}>
+    <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-window pt-1 pb-window"}>{body()}</div>
     <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
       {leave()}
-      <p className="mr-auto min-w-0 text-table text-muted-foreground" aria-live="polite">{summary}</p>
+      <p className="mr-auto min-w-0 type-table text-muted-foreground" aria-live="polite">{summary}</p>
       {actions()}
     </DialogFooter>
-  </div>
+  </DialogContent>
 }
 
 function sameBundles(order:OrderBatch, expected:string[]) {
@@ -376,7 +376,7 @@ export function setupShipments(css: string) {
   const style = document.createElement("style")
   style.textContent = css
   const dialog = document.createElement("dialog")
-  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg bg-background p-0 shadow-elev-3 enter-dialog backdrop:bg-overlay"
+  dialog.className = cn(modalSurface, "w-fit")
   dialog.setAttribute("aria-label","송장 등록")
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)

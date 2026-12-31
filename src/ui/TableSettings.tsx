@@ -1,3 +1,4 @@
+import { SupportPanel } from "@/components/ui/panel"
 import { ListButton } from "@/components/ui/list-button"
 /*
  * 표 설정: 도구 줄 오른쪽 톱니 아이콘 → 창. 노출 항목(ERP 「노출항목설정」), 데이터 정렬(ERP 「데이터 정렬」), 강조 규칙(주문수량, 배송방법)과 배송 배지 그림 표시.
@@ -14,14 +15,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { resetTableSettings, setTableSettings, useTableSettings } from "@/lib/table-settings"
 import { popoverStop } from "@/ui/HeaderFilter"
-import type { ToolEntry, ToolGroup } from "@/bridge/erp-toolbar"
+import type { ToolCommand } from "@/lib/menu"
 
 /** 강조된 값: danger 색조 칩(표 칸과 상세 패널이 같이 쓴다). */
 export function Emphasis({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-2 text-label font-semibold text-danger-fg tabular-nums",
+        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-2 type-status text-danger-fg tabular-nums",
         className,
       )}
     >
@@ -30,20 +31,11 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   )
 }
 
-/** ERP 펼침 목록 항목 중 누를 수 있는 것만 평평하게 */
-const flatItems = (items: ToolEntry[]): Extract<ToolEntry, { kind: "item" }>[] =>
-  items.flatMap((e) => (e.kind === "item" ? [e] : e.kind === "sub" ? flatItems(e.items) : []))
-
-/**
- * ERP 설정 버튼(노출항목설정·데이터 정렬. 펼침 목록이면 그 항목들)을 창 안에서 누르게 한다.
- * 누르면 표 설정 창을 닫고 ERP 원래 요소를 누른다. ERP가 버튼을 보이지 않으면 이 줄도 없다.
- */
-function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: Icon; groups: ToolGroup[]; onDone: () => void }) {
-  const rows = groups.flatMap((group) =>
-    group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
+/** 먼저 설정을 닫고 그다음 연결된 동작을 실행한다. */
+function ToolRows({ title, icon: I, rows, onDone }: { title: string; icon: Icon; rows: ToolCommand[]; onDone: () => void }) {
   return (
     <div className="flex flex-col gap-1">
-      {(rows.length !== 1 || rows[0].label !== title) && <p className="text-label font-medium text-muted-foreground">{title}</p>}
+      {(rows.length !== 1 || rows[0].label !== title) && <p className="type-label">{title}</p>}
       {!rows.length && <EmptyMessage>설정할 항목이 없습니다.</EmptyMessage>}
       {rows.map((r) => (
         <ListButton
@@ -51,7 +43,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
           disabled={r.disabled}
           onClick={() => {
             onDone()
-            r.el.click()
+            r.run()
           }}
           className="-mx-2 h-8 py-0 has-[>svg]:px-2"
         >
@@ -64,11 +56,11 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
   )
 }
 
-export function TableSettingsButton({ columnSetting, sortTools = [], layoutSettings }: {
+export function TableSettingsButton({ columnSetting, sortTools, layoutSettings }: {
   layoutSettings?: ReactNode
-  columnSetting?: ToolGroup | null
+  columnSetting?: ToolCommand[]
   /** ERP 「데이터 정렬」처럼 표를 보는 방식만 바꾸는 ERP 버튼. 도구 줄 대신 이 창 안에 둔다. */
-  sortTools?: ToolGroup[]
+  sortTools?: ToolCommand[]
 }) {
   const s = useTableSettings()
   const [draft, setDraft] = useState("")
@@ -86,11 +78,11 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={12} className={cn(
-        "@container max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-0 text-table text-foreground",
+        "@container max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-0 type-table",
         layoutSettings ? "w-[680px]" : "w-80",
       )} {...popoverStop}>
-        <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-popover pr-2 pl-4">
-          <p className="panel-heading">표 설정</p>
+        <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-card pr-2 pl-4">
+          <p className="type-section">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
             {layoutSettings ? "강조·배지 초기화" : "기본값"}
           </Button>
@@ -99,12 +91,12 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
           {layoutSettings}
           <div className="flex min-w-0 flex-col gap-4">
             {!layoutSettings && columnSetting && (
-              <ErpToolRows title="노출 항목" icon={Columns3} groups={[columnSetting]} onDone={() => setOpen(false)} />
+              <ToolRows title="노출 항목" icon={Columns3} rows={columnSetting} onDone={() => setOpen(false)} />
             )}
-            {sortTools.length > 0 && (
-              <ErpToolRows title="데이터 정렬" icon={ArrowUpDown} groups={sortTools} onDone={() => setOpen(false)} />
+            {sortTools && (
+              <ToolRows title="데이터 정렬" icon={ArrowUpDown} rows={sortTools} onDone={() => setOpen(false)} />
             )}
-            <section aria-label="강조 규칙" className="face-panel flex flex-col gap-3 rounded-lg bg-background p-3">
+            <SupportPanel as="section" aria-label="강조 규칙" className="flex flex-col gap-related">
               <p className="flex items-center justify-between gap-2 font-semibold">강조 규칙 <Emphasis>빨간 칩</Emphasis></p>
               <label className="flex items-center gap-2">
                 <Checkbox checked={s.qtyOn} onCheckedChange={(v) => setTableSettings({ qtyOn: v === true })} />
@@ -115,7 +107,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                   value={s.qtyOver}
                   disabled={!s.qtyOn}
                   onChange={(e) => setTableSettings({ qtyOver: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-                  className="h-7 w-14 px-2 text-center tabular-nums"
+                  compact className="w-14 text-center tabular-nums"
                   aria-label="이 수량보다 많으면 강조"
                 />
                 <span>개 초과</span>
@@ -132,10 +124,10 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                       <span className="truncate" title={m}>{m}</span>
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-inline"
                         disabled={!s.shipOn}
                         aria-label={`${m} 빼기`}
-                        className="size-5 rounded text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
+                        className="text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
                         onClick={() => setTableSettings({ shipMethods: s.shipMethods.filter((x) => x !== m) })}
                       >
                         <X className="size-3" />
@@ -154,7 +146,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                           addMethod()
                         }
                       }}
-                      className="h-6 w-20 px-2 text-label disabled:opacity-100"
+                      className="h-6 w-20 px-2 type-help text-foreground disabled:opacity-100"
                       aria-label="강조할 배송방법 추가"
                     />
                     <Button variant="ghost" size="icon-xs" aria-label="추가" onClick={addMethod} disabled={!s.shipOn || !draft.trim()} className={cn(!s.shipOn && "disabled:opacity-100")}>
@@ -163,18 +155,18 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                   </span>
                 </div>
               </div>
-            </section>
+            </SupportPanel>
             <label className="flex items-center gap-2">
               <Checkbox checked={s.badgeImgOn} onCheckedChange={(v) => setTableSettings({ badgeImgOn: v === true })} />
               <span>상품명 앞에 배송 배지 표시</span>
             </label>
-            <p className="-mt-3 ml-6 text-label text-muted-foreground">슈팅배송, 오늘출발 등</p>
+            <p className="-mt-3 ml-6 type-help">슈팅배송, 오늘출발 등</p>
             {layoutSettings && <section>
               <label className="flex items-center gap-2">
                 <Checkbox checked={s.logenQuantity} onCheckedChange={v => setTableSettings({ logenQuantity: v === true })} />
                 <span>로젠택배 합포장 수량 자동 보정</span>
               </label>
-              <p className="mt-1 ml-6 text-label text-muted-foreground">선택 주문과 대조해 엑셀에서 빠진 동일 상품 수량을 채웁니다.</p>
+              <p className="mt-1 ml-6 type-help">선택 주문과 대조해 엑셀에서 빠진 동일 상품 수량을 채웁니다.</p>
             </section>}
           </div>
         </div>

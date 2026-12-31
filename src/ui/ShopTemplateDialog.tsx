@@ -18,8 +18,7 @@ import { currentTemplates, findShopTemplates, fromReference, sameName, summarize
 import { parseTemplateName, recommendTemplates } from "@/lib/template-match"
 import { cn, formatCount } from "@/lib/utils"
 import { CorpChip } from "./CorpChip"
-import { DialogFrame } from "./DialogFrame"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog } from "./DialogFrame"
 import { confirmFocus } from "./confirm-focus"
 import { useSubmission } from "./use-submission"
 import { LeaveDialog } from "./LeaveDialog"
@@ -70,53 +69,49 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
     change(next, filled ? `‘${reference.name}’의 템플릿을 쇼핑몰 ${filled}곳에 넣었습니다.` : `‘${reference.name}’에서 가져올 수 있는 템플릿이 없습니다.`)
   }
 
-  return <DialogFrame label="템플릿 설정" onClose={saving ? undefined : leave} className="w-[840px]">
-    <div className="flex max-h-[min(800px,calc(100vh-64px))] flex-col">
-      <DialogTitle title="템플릿 설정" onClose={leave} disabled={saving}>
-        {total > 0 && <p className="text-label text-muted-foreground">쇼핑몰 상품 {formatCount(total)}개 · 고르지 않은 쇼핑몰은 지금 템플릿을 그대로 둡니다.</p>}
-      </DialogTitle>
-      {shops === "loading" && <Loading className="h-40">쇼핑몰별 템플릿을 불러오는 중…</Loading>}
-      {shops === "failed" && <LoadFailed className="h-40 justify-center" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰별 템플릿을 불러오지 못했습니다.</LoadFailed>}
-      {Array.isArray(shops) && !list.length && <EmptyMessage className="py-12">쇼핑몰 상품을 선택한 뒤 다시 여세요.</EmptyMessage>}
-      {list.length > 0 && <>
-        <div className="flex shrink-0 items-center gap-2 px-5 pb-3">
-          <References source={source} shops={list} disabled={locked} onPick={bring} />
-          {sameCount > 0 && <Button variant="outline" size="sm" disabled={locked} onClick={() => change({ ...picks, ...same }, `같은 이름의 템플릿을 쇼핑몰 ${sameCount}곳에 넣었습니다.`)}>
-            다른 쇼핑몰 {sameCount}곳에도 같은 이름으로 넣기
-          </Button>}
-          <p role="status" className="min-w-0 flex-1 truncate text-label text-muted-foreground" title={note}>{note}</p>
-          {picked > 0 && <Button variant="ghost" size="sm" disabled={locked} onClick={() => { setLast(""); change({}) }}>모두 되돌리기</Button>}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-          {/* 스크롤한 줄이 머리칸의 둥근 귀퉁이 뒤로 비치지 않게 바탕을 깐다. */}
-          <div aria-hidden className="sticky top-0 z-10 bg-background">
-            <div className={cn(COLUMNS, "h-9 rounded-md bg-muted text-label font-medium text-muted-foreground")}>
-              <span>쇼핑몰(계정)</span><span>지금 템플릿</span><span /><span>바꿀 템플릿</span>
-            </div>
+  return <WorkDialog title="템플릿 설정" onClose={leave} disabled={saving} size="task"
+    description={total > 0 && <p className="type-help">쇼핑몰 상품 {formatCount(total)}개 · 고르지 않은 쇼핑몰은 지금 템플릿을 그대로 둡니다.</p>}
+    overlay={leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}>
+    {shops === "loading" && <Loading className="h-40">쇼핑몰별 템플릿을 불러오는 중…</Loading>}
+    {shops === "failed" && <LoadFailed className="h-40 justify-center" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰별 템플릿을 불러오지 못했습니다.</LoadFailed>}
+    {Array.isArray(shops) && !list.length && <EmptyMessage className="py-12">쇼핑몰 상품을 선택한 뒤 다시 여세요.</EmptyMessage>}
+    {list.length > 0 && <>
+      <div className="flex shrink-0 items-center gap-2 px-window pb-3">
+        <References source={source} shops={list} disabled={locked} onPick={bring} />
+        {sameCount > 0 && <Button variant="outline" size="sm" disabled={locked} onClick={() => change({ ...picks, ...same }, `같은 이름의 템플릿을 쇼핑몰 ${sameCount}곳에 넣었습니다.`)}>
+          다른 쇼핑몰 {sameCount}곳에도 같은 이름으로 넣기
+        </Button>}
+        <p role="status" className="min-w-0 flex-1 truncate type-help" title={note}>{note}</p>
+        {picked > 0 && <Button variant="ghost" size="sm" disabled={locked} onClick={() => { setLast(""); change({}) }}>모두 되돌리기</Button>}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-window pb-4">
+        {/* 스크롤한 줄이 머리칸의 둥근 귀퉁이 뒤로 비치지 않게 바탕을 깐다. */}
+        <div aria-hidden className="sticky top-0 z-10 bg-background">
+          <div className={cn(COLUMNS, "h-9 rounded-md bg-muted type-label")}>
+            <span>쇼핑몰(계정)</span><span>지금 템플릿</span><span /><span>바꿀 템플릿</span>
           </div>
-          <ul aria-label="쇼핑몰별 템플릿">
-            {list.map((s) => <ShopRow key={s.key} shop={s} picked={picks[s.key]} disabled={locked} others={list.flatMap((o) => o.key === s.key ? [] : o.templates.find((t) => t.no === picks[o.key])?.name ?? [])} onPick={(no) => pick(s, no)} />)}
-          </ul>
         </div>
-      </>}
-      <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert>
-          : (sum.replaced > 0 || sum.selling > 0) && <Alert variant="warning"><AlertDescription>
-            {sum.replaced > 0 && `이미 지정한 템플릿 ${formatCount(sum.replaced)}개가 새 템플릿으로 바뀝니다. `}
-            {sum.selling > 0 && `판매중인 상품 ${formatCount(sum.selling)}개는 수정대기로 바뀝니다.`}
-          </AlertDescription></Alert>}>
-          {uncertain ? <Button onClick={close} {...confirmFocus}>상품 목록으로 돌아가기</Button> : <>
-            <p className="mr-auto min-w-0 text-label text-muted-foreground">{!list.length ? "" : saving ? "저장하고 결과를 확인하는 중…"
-            : !picked ? "바꿀 템플릿을 고르세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
-            : "플토에만 저장합니다. 쇼핑몰에는 상품전송을 해야 반영됩니다."}</p>
-            <Button variant="outline" disabled={locked} onClick={leave}>취소</Button>
-            <Button disabled={!sum.changed || locked} loading={saving} onClick={save}>
-              {sum.changed ? `상품 ${formatCount(sum.changed)}개 ${retry ? "다시 시도" : "저장"}` : "저장"}
-            </Button>
-          </>}
-      </DialogFooter>
-    </div>
-    {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close} />}
-  </DialogFrame>
+        <ul aria-label="쇼핑몰별 템플릿">
+          {list.map((s) => <ShopRow key={s.key} shop={s} picked={picks[s.key]} disabled={locked} others={list.flatMap((o) => o.key === s.key ? [] : o.templates.find((t) => t.no === picks[o.key])?.name ?? [])} onPick={(no) => pick(s, no)} />)}
+        </ul>
+      </div>
+    </>}
+    <DialogFooter notice={error ? <Alert variant={uncertain ? "warning" : "destructive"}><AlertDescription>{error}</AlertDescription></Alert>
+        : (sum.replaced > 0 || sum.selling > 0) && <Alert variant="warning"><AlertDescription>
+          {sum.replaced > 0 && `이미 지정한 템플릿 ${formatCount(sum.replaced)}개가 새 템플릿으로 바뀝니다. `}
+          {sum.selling > 0 && `판매중인 상품 ${formatCount(sum.selling)}개는 수정대기로 바뀝니다.`}
+        </AlertDescription></Alert>}>
+        {uncertain ? <Button onClick={close} {...confirmFocus}>상품 목록으로 돌아가기</Button> : <>
+          <p className="mr-auto min-w-0 type-help">{!list.length ? "" : saving ? "저장하고 결과를 확인하는 중…"
+          : !picked ? "바꿀 템플릿을 고르세요." : !sum.changed ? "고른 템플릿이 지금과 같아 바뀌는 상품이 없습니다."
+          : "플토에만 저장합니다. 쇼핑몰에는 상품전송을 해야 반영됩니다."}</p>
+          <Button variant="outline" disabled={locked} onClick={leave}>취소</Button>
+          <Button disabled={!sum.changed || locked} loading={saving} onClick={save}>
+            {sum.changed ? `상품 ${formatCount(sum.changed)}개 ${retry ? "다시 시도" : "저장"}` : "저장"}
+          </Button>
+        </>}
+    </DialogFooter>
+  </WorkDialog>
 }
 
 const COLUMNS = "grid grid-cols-[232px_minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-x-3 px-2"
@@ -150,13 +145,13 @@ function ShopRow({ shop, picked, others, disabled, onPick }: RowProps) {
       <p className="flex min-w-0 items-center gap-2">
         {corp && <CorpChip corp={corp} />}
         <span className="min-w-0 truncate" title={shop.shop}>{shop.shop}</span>
-        <span className="shrink-0 text-label text-muted-foreground tabular-nums">{formatCount(shop.products.length)}개</span>
+        <span className="shrink-0 type-help tabular-nums">{formatCount(shop.products.length)}개</span>
       </p>
-      {alias && <p className="truncate text-label text-muted-foreground" title={alias}>{alias}</p>}
+      {alias && <p className="truncate type-help" title={alias}>{alias}</p>}
     </div>
     <ul aria-label="지금 템플릿" className="min-w-0">
       {now.map(({ name, count }, i) => <li key={i} className={cn("break-words", name === null && "text-muted-foreground")}>
-        {name === null ? "미지정" : <TemplateName name={name} />}{now.length > 1 && <span className="text-label text-muted-foreground tabular-nums"> {formatCount(count)}개</span>}
+        {name === null ? "미지정" : <TemplateName name={name} />}{now.length > 1 && <span className="type-help tabular-nums"> {formatCount(count)}개</span>}
       </li>)}
     </ul>
     <ArrowRight aria-hidden className={cn("size-4", picked === undefined ? "invisible" : "text-muted-foreground")} />
@@ -170,7 +165,7 @@ function TemplatePicker({ label, shop, picked, others, disabled, onPick }: RowPr
   const same = chosen && shop.products.every((p) => p.template?.no === chosen.no)
   return <div className="min-w-0">
     <SearchPopover search="템플릿 찾기" placeholder="템플릿 이름이나 코드" disabled={disabled}
-      trigger={<FieldTrigger data-edited={chosen && !same ? true : undefined} aria-label={`${label} 바꿀 템플릿`} className="h-auto min-h-8 w-full py-1 text-left text-table">
+      trigger={<FieldTrigger data-edited={chosen && !same ? true : undefined} aria-label={`${label} 바꿀 템플릿`} multiline>
         <span className={cn("min-w-0 flex-1 break-words", !chosen && "text-muted-foreground")}>{chosen ? <TemplateName name={chosen.name} /> : "그대로 두기"}</span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </FieldTrigger>}>
@@ -181,10 +176,10 @@ function TemplatePicker({ label, shop, picked, others, disabled, onPick }: RowPr
         const rest = found.filter((t) => !recommended.includes(t))
         const row = (t: ShopTemplate) => <ListButton key={t.no} data-row="" picked={t.no === picked} aria-pressed={t.no === picked} className="w-full whitespace-normal" onClick={() => choose(t.no)}>
           <span className="min-w-0 flex-1 break-words"><TemplateName name={t.name} /></span>
-          <span className="shrink-0 text-label text-muted-foreground tabular-nums">{t.no}</span>
+          <span className="shrink-0 type-help tabular-nums">{t.no}</span>
         </ListButton>
         const group = (title: string, list: ShopTemplate[]) => list.length > 0 && <section aria-label={title}>
-          <h3 className="px-2 pt-2 pb-1 text-label font-medium text-muted-foreground">{title}</h3>
+          <h3 className="px-2 pt-2 pb-1 type-label">{title}</h3>
           {list.map(row)}
         </section>
         return <>
@@ -194,7 +189,7 @@ function TemplatePicker({ label, shop, picked, others, disabled, onPick }: RowPr
         </>
       }}
     </SearchPopover>
-    {same && <p className="mt-1 text-label text-muted-foreground">지금과 같은 템플릿입니다.</p>}
+    {same && <p className="mt-1 type-help">지금과 같은 템플릿입니다.</p>}
   </div>
 }
 
@@ -224,9 +219,9 @@ function ReferenceList({ source, word, shops, onPick }: { source: ShopTemplateSo
     return <ListButton key={r.id} data-row="" disabled={!count} className="w-full whitespace-normal" onClick={() => onPick(r)}>
       <span className="min-w-0 flex-1">
         <span className="block break-words">{r.name}</span>
-        <span className="block break-words text-label text-muted-foreground">{r.code}</span>
+        <span className="block break-words type-help">{r.code}</span>
       </span>
-      <span className="shrink-0 text-label text-muted-foreground tabular-nums">{count ? `쇼핑몰 ${count}곳` : "맞는 쇼핑몰 없음"}</span>
+      <span className="shrink-0 type-help tabular-nums">{count ? `쇼핑몰 ${count}곳` : "맞는 쇼핑몰 없음"}</span>
     </ListButton>
   })
 }

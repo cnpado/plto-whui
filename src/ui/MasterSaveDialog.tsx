@@ -11,8 +11,7 @@ import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { parseNick } from "@/lib/corp"
 import { formatCount } from "@/lib/utils"
 import { CorpChip } from "./CorpChip"
-import { DialogFrame } from "./DialogFrame"
-import { DialogTitle } from "./DialogTitle"
+import { WorkDialog, DialogBody } from "./DialogFrame"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { DialogFooter } from "./DialogFooter"
@@ -74,78 +73,76 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
   const optionByCategory = items.has("opt") && chosen.some((s) => s.categoryOption)
   const optionSkipped = items.has("opt") ? chosen.filter((s) => s.fixedOption).length : 0
 
-  return <DialogFrame label="마스터상품 저장" onClose={close} className="w-[600px]">
-    <form className="flex max-h-[80vh] flex-col" onSubmit={(e) => {
+  return <WorkDialog title="마스터상품 저장" onClose={close} size="review"
+    form={{ onSubmit: (e) => {
       e.preventDefault()
       if (ready) finish(together ? { shops: chosen, items: all.map((i) => i.value).filter((v) => items.has(v)) } : null)
-    }}>
-      <DialogTitle title="마스터상품 저장" onClose={close} />
-      <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-5 pb-5">
-        <RadioGroup aria-label="저장할 범위">
-          <RadioItem checked={!together} onSelect={() => setTogether(false)}>마스터상품만 저장합니다</RadioItem>
-          <RadioItem checked={together} onSelect={() => setTogether(true)}>연결된 쇼핑몰 상품에도 함께 저장합니다</RadioItem>
-        </RadioGroup>
+    } }}>
+    <DialogBody sections>
+      <RadioGroup aria-label="저장할 범위">
+        <RadioItem checked={!together} onSelect={() => setTogether(false)}>마스터상품만 저장합니다</RadioItem>
+        <RadioItem checked={together} onSelect={() => setTogether(true)}>연결된 쇼핑몰 상품에도 함께 저장합니다</RadioItem>
+      </RadioGroup>
 
-        {together && <>
-          <section aria-labelledby={id + "items"} className="flex flex-col gap-2">
-            <h3 id={id + "items"} className="panel-heading">함께 저장할 항목</h3>
-            {mine.length > 0 && <>
-              <p className="text-label text-muted-foreground">이번에 수정한 항목</p>
-              <ItemList items={mine} picked={items} toggle={toggleItem} />
-            </>}
-            {changes.unsure
-              ? <p className="text-label text-muted-foreground">버튼으로 바꾼 내용은 자동으로 고르지 못합니다. 아래에서 수정한 항목을 확인하세요.</p>
-              : !mine.length && <p className="text-label text-muted-foreground">골라 둔 항목이 없습니다. 쇼핑몰 상품에도 저장할 항목을 고르세요.</p>}
-            {changes.other.length > 0 && <p className="text-label text-muted-foreground">고를 수 없는 수정 항목: {changes.other.join(", ")}</p>}
-            {more ? rest.map((g) => <div key={g.title}>
-              <p className="text-label text-muted-foreground">{g.title}</p>
-              <ItemList items={g.items} picked={items} toggle={toggleItem} />
-            </div>) : <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setMore(true)}>다른 항목 {restCount}개 보기</Button>}
-          </section>
+      {together && <>
+        <section aria-labelledby={id + "items"} className="flex flex-col gap-2">
+          <h3 id={id + "items"} className="type-section">함께 저장할 항목</h3>
+          {mine.length > 0 && <>
+            <p className="type-help">이번에 수정한 항목</p>
+            <ItemList items={mine} picked={items} toggle={toggleItem} />
+          </>}
+          {changes.unsure
+            ? <p className="type-help">버튼으로 바꾼 내용은 자동으로 고르지 못합니다. 아래에서 수정한 항목을 확인하세요.</p>
+            : !mine.length && <p className="type-help">골라 둔 항목이 없습니다. 쇼핑몰 상품에도 저장할 항목을 고르세요.</p>}
+          {changes.other.length > 0 && <p className="type-help">고를 수 없는 수정 항목: {changes.other.join(", ")}</p>}
+          {more ? rest.map((g) => <div key={g.title}>
+            <p className="type-help">{g.title}</p>
+            <ItemList items={g.items} picked={items} toggle={toggleItem} />
+          </div>) : <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setMore(true)}>다른 항목 {restCount}개 보기</Button>}
+        </section>
 
-          <section aria-labelledby={id + "shops"} className="flex flex-col gap-2">
-            <h3 id={id + "shops"} className="panel-heading">쇼핑몰 상품</h3>
-            {shops === "loading" && <Loading className="h-8 justify-start">쇼핑몰 상품을 불러오는 중…</Loading>}
-            {shops === "failed" && <LoadFailed className="py-3" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰 상품을 불러오지 못했습니다.</LoadFailed>}
-            {Array.isArray(shops) && !list.length && <p className="text-muted-foreground">연결된 쇼핑몰 상품이 없습니다.</p>}
-            {list.length > 0 && <>
-              <label className="flex h-8 cursor-pointer items-center gap-2 self-start">
-                <Checkbox checked={chosen.length === list.length ? true : chosen.length ? "indeterminate" : false}
-                  onCheckedChange={() => setPicked(new Set(chosen.length === list.length ? [] : list.map((s) => s.id)))} />
-                모두 선택 <span className="text-muted-foreground tabular-nums">{formatCount(chosen.length)} / {formatCount(list.length)}</span>
-              </label>
-              <div className="grid grid-cols-2 gap-x-4 border-t border-table-line pt-2">
-                {list.map((s) => {
-                  const { corp, alias } = parseNick(s.nick)
-                  return <label key={s.id} className="flex h-8 min-w-0 cursor-pointer items-center gap-2">
-                    <Checkbox checked={picked.has(s.id)} onCheckedChange={() => setPicked((prev) => toggled(prev, s.id))} />
-                    {corp && <CorpChip corp={corp} />}
-                    <span className="shrink-0">{s.shop}{s.type && ` ${s.type}`}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground" title={alias}>{alias}</span>
-                    {s.fixedOption && items.has("opt") && <span className="shrink-0 text-label text-muted-foreground">옵션 제외</span>}
-                  </label>
-                })}
-              </div>
-            </>}
-          </section>
-        </>}
-      </div>
-      <DialogFooter notice={<>
-        {together && items.has("shop_sale_name") && <Alert variant="warning"><AlertDescription>
-          고른 쇼핑몰의 상품명이 모두 「{name}」(으)로 바뀝니다. 쇼핑몰마다 다르게 적은 상품명은 남지 않습니다.
-        </AlertDescription></Alert>}
-        {together && optionSkipped > 0 && <p className="text-label text-muted-foreground">
-          「옵션 제외」로 표시한 {formatCount(optionSkipped)}개는 옵션이 바뀌지 않습니다. 스마트스토어 간편옵션과 해외 상품의 옵션도 바뀌지 않습니다.
-        </p>}
-        {together && optionByCategory && <p className="text-label text-muted-foreground">
-          옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인하세요.
-        </p>}
-        {changes.category && <p className="text-label text-muted-foreground">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
-      </>}>
-          {missing && <p className="mr-auto text-label text-muted-foreground">{missing}</p>}
-          <Button type="button" variant="outline" onClick={close}>취소</Button>
-          <Button type="submit" disabled={!ready}>{together && chosen.length > 0 ? `쇼핑몰 상품 ${formatCount(chosen.length)}개 함께 저장` : "마스터상품 저장"}</Button>
-      </DialogFooter>
-    </form>
-  </DialogFrame>
+        <section aria-labelledby={id + "shops"} className="flex flex-col gap-2">
+          <h3 id={id + "shops"} className="type-section">쇼핑몰 상품</h3>
+          {shops === "loading" && <Loading className="h-8 justify-start">쇼핑몰 상품을 불러오는 중…</Loading>}
+          {shops === "failed" && <LoadFailed className="py-3" reload={() => { setShops("loading"); setAttempt((n) => n + 1) }}>쇼핑몰 상품을 불러오지 못했습니다.</LoadFailed>}
+          {Array.isArray(shops) && !list.length && <p className="text-muted-foreground">연결된 쇼핑몰 상품이 없습니다.</p>}
+          {list.length > 0 && <>
+            <label className="flex h-8 cursor-pointer items-center gap-2 self-start">
+              <Checkbox checked={chosen.length === list.length ? true : chosen.length ? "indeterminate" : false}
+                onCheckedChange={() => setPicked(new Set(chosen.length === list.length ? [] : list.map((s) => s.id)))} />
+              모두 선택 <span className="text-muted-foreground tabular-nums">{formatCount(chosen.length)} / {formatCount(list.length)}</span>
+            </label>
+            <div className="grid grid-cols-2 gap-x-4 border-t border-table-line pt-2">
+              {list.map((s) => {
+                const { corp, alias } = parseNick(s.nick)
+                return <label key={s.id} className="flex h-8 min-w-0 cursor-pointer items-center gap-2">
+                  <Checkbox checked={picked.has(s.id)} onCheckedChange={() => setPicked((prev) => toggled(prev, s.id))} />
+                  {corp && <CorpChip corp={corp} />}
+                  <span className="shrink-0">{s.shop}{s.type && ` ${s.type}`}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground" title={alias}>{alias}</span>
+                  {s.fixedOption && items.has("opt") && <span className="shrink-0 type-help">옵션 제외</span>}
+                </label>
+              })}
+            </div>
+          </>}
+        </section>
+      </>}
+    </DialogBody>
+    <DialogFooter notice={<>
+      {together && items.has("shop_sale_name") && <Alert variant="warning"><AlertDescription>
+        고른 쇼핑몰의 상품명이 모두 「{name}」(으)로 바뀝니다. 쇼핑몰마다 다르게 적은 상품명은 남지 않습니다.
+      </AlertDescription></Alert>}
+      {together && optionSkipped > 0 && <p className="type-help">
+        「옵션 제외」로 표시한 {formatCount(optionSkipped)}개는 옵션이 바뀌지 않습니다. 스마트스토어 간편옵션과 해외 상품의 옵션도 바뀌지 않습니다.
+      </p>}
+      {together && optionByCategory && <p className="type-help">
+        옥션·지마켓은 옵션명을 직접 입력할 수 없는 카테고리이면 옵션이 바뀌지 않습니다. 저장한 뒤 확인하세요.
+      </p>}
+      {changes.category && <p className="type-help">수정한 카테고리는 연결된 쇼핑몰 상품에도 적용됩니다. 단일·해외 상품과 카테고리를 따로 정한 상품은 제외됩니다.</p>}
+    </>}>
+        {missing && <p className="mr-auto type-help">{missing}</p>}
+        <Button type="button" variant="outline" onClick={close}>취소</Button>
+        <Button type="submit" disabled={!ready}>{together && chosen.length > 0 ? `쇼핑몰 상품 ${formatCount(chosen.length)}개 함께 저장` : "마스터상품 저장"}</Button>
+    </DialogFooter>
+  </WorkDialog>
 }

@@ -6,6 +6,8 @@
  * ERP 스타일 클래스(btn, label, bg-orange-800…)는 Shadow DOM 안에 없으므로 뜻(색 계열)만 뽑아 쓴다.
  */
 
+import type { Tone } from "@/lib/display"
+
 export interface TText {
   t: "text"
   v: string
@@ -55,7 +57,6 @@ function convert(list: NodeListOf<ChildNode>): TNode[] {
   return out
 }
 
-export type Tone = "success" | "danger" | "warning" | "info" | "violet" | "muted" | null
 
 /** ERP 색 클래스(text-success-600, bg-orange-800, btn-success…)에서 색 계열만 뽑는다. */
 export function toneOf(classes: string[]): Tone {

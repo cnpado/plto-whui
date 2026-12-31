@@ -165,7 +165,7 @@ test("이전에 올린 이미지를 저장소에서 찾아 용도 없이 보관�
 
 test("저장소 목록을 읽지 못해도 보관한 이미지는 보이고, 연결이 없어도 꺼내 쓴다", async t => {
   const { call, file } = library(t, async () => new Response("", { status:403 }))
-  assert.deepEqual(await call("image.list"), { images:[], sets:[] })
+  assert.deepEqual(await call("image.list"), { canReplace:false, images:[], sets:[] })
   assert.deepEqual(call("image.config"), { ready:true, width:860, library:true })
   call("image.add", add)
   assert.equal((await call("image.list")).images.length, 1)
@@ -200,4 +200,147 @@ test("세트는 고른 순서를 지키고 이름이 겹치지 않는다", t => 
   assert.throws(() => call("image.set", { name:"빈 세트", images:[] }), { status:400 })
   assert.deepEqual(call("image.unset", { id:sets[0].id }), { sets:[] })
   assert.throws(() => call("image.unset", { id:sets[0].id }), /이미 푼/)
+})
+
+// 저장소의 파일, 복사, 캐시 제거를 흉내 낸다.
+function overwritable(t) {
+  const file = join(mkdtempSync(join(tmpdir(), "whui-image-")), "r2.json")
+  writeFileSync(file, JSON.stringify(config))
+  const objects = new Map(), fault = {}, log = []
+  const transport = async (url, { method = "GET", headers = {} } = {}) => {
+    url = String(url)
+    if (method !== "PUT") return new Response("")
+    const from = headers["x-amz-copy-source"]?.replace("/demo/whui/", ""), to = url.split("/demo/whui/")[1]
+    log.push(from + " → " + to + " " + headers["cache-control"].match(/\d+/)[0])
+    if (fault.copy?.(to)) return new Response("<Error/>", { status:200 })
+    if (!objects.has(from)) return new Response("", { status:404 })
+    objects.set(to, objects.get(from))
+    if (fault.lost?.(to)) throw Error("끊김")
+    return new Response("<CopyObjectResult/>")
+  }
+  const db = createStore(":memory:", {}, undefined, "1", undefined, undefined, undefined, imageGateway(file, Date.now, transport))
+  t.after(() => db.close())
+  const as = (account, login) => (op, data = {}, local = false) => db.handle(account, "", { op, profile:{ login, name:login }, ...data }, local)
+  const boss = as("1:1", "boss"), staff = as("1:2", "staff")
+  boss("list"); staff("list")
+  boss("admin.grant", { target:"1:1", login:"boss" }, true)
+  /** 서명받은 자리에 올린다. */
+  const upload = (call, content, extra = {}) => {
+    const sha256 = createHash("sha256").update(content).digest("hex"), type = extra.type ?? "image/jpeg"
+    const signed = call("image.sign", { sha256, size:9, type, ...extra })
+    objects.set(signed.upload.split("/demo/whui/")[1], content)
+    return { sha256, type, signed }
+  }
+  const put = (call, content) => { const { sha256, signed } = upload(call, content); return { signed, image:call("image.add", { ...add, sha256 }).images[0] } }
+  const replace = (id, version, content, extra) => { const { sha256, type } = upload(boss, content, { replaces:id, ...extra }); return boss("image.replace", { id, version, sha256, type, width:800, height:400 }) }
+  return { boss, staff, objects, fault, log, upload, put, replace }
+}
+
+test("덮어쓰면 주소는 그대로 두고 내용만 바꾸며, 이전 판으로 되돌릴 수 있다", async t => {
+  const { staff, boss, objects, put, replace, log } = overwritable(t)
+  const { image, signed } = put(staff, "처음")
+  assert.equal(signed.headers["cache-control"], "public, max-age=300")
+  boss("image.update", { ids:[image.id], patch:{ name:"배송 안내" } })
+  const second = await replace(image.id, 1, "둘째")
+  const now = second.images[0]
+  assert.deepEqual([second.reach, now.id, now.url, now.name, now.width, now.by, now.shared.version, now.shared.by], ["soon", image.id, image.url, "배송 안내", 800, "staff", 2, "boss"])
+  assert.deepEqual([now.shared.previous[0].version, now.shared.previous[0].by, now.shared.previous[0].width], [1, "staff", 860])
+  assert.equal(objects.get(image.id), "둘째")
+  const kept = now.shared.previous[0].url.split("/whui/")[1]
+  assert.match(kept, /^versions\/[a-f0-9]{32}\.jpg$/)
+  assert.equal(objects.get(kept), "처음")
+  assert.ok(!JSON.stringify(second).includes("quick"))
+  // 원래 이미지를 보관한 다음에 덮어쓴다.
+  assert.deepEqual(log.map(l => l.split(" ").slice(2).join(" ").replace(/versions\/.*\.jpg/, "versions/*")), ["versions/* 31536000", image.id + " 300"])
+  const back = (await boss("image.restore", { id:image.id, version:2, to:1 })).images[0]
+  assert.deepEqual([objects.get(image.id), back.shared.version, back.width, back.shared.previous.map(p => p.version)], ["처음", 3, 860, [2, 1]])
+  await assert.rejects(async () => boss("image.restore", { id:image.id, version:3, to:9 }), /되돌릴 이미지/)
+  assert.equal((await boss("image.list")).canReplace, true)
+  assert.equal((await staff("image.list")).canReplace, false)
+})
+
+test("덮어쓴 뒤 처음 이미지를 다시 올려도 덮어쓴 내용을 되돌리지 않는다", async t => {
+  const { staff, objects, put, replace } = overwritable(t)
+  const { image } = put(staff, "처음")
+  await replace(image.id, 1, "둘째")
+  const again = put(staff, "처음")
+  assert.notEqual(again.image.id, image.id)
+  assert.equal(again.image.url, again.signed.url)
+  assert.deepEqual([objects.get(image.id), objects.get(again.image.id)], ["둘째", "처음"])
+  assert.equal(put(staff, "처음").image.id, again.image.id)
+  await replace(again.image.id, 1, "셋째")
+  assert.equal(new Set([image.id, again.image.id, put(staff, "처음").image.id]).size, 3)
+})
+
+test("관리자만, 확인한 판에만, 같은 종류의 다른 이미지로만 덮어쓴다", async t => {
+  const { staff, boss, objects, put, replace, upload } = overwritable(t)
+  const { image } = put(staff, "처음")
+  assert.throws(() => upload(staff, "둘째", { replaces:image.id }), /관리자만/)
+  await assert.rejects(async () => staff("image.replace", { id:image.id, version:1, sha256, type:"image/jpeg", width:1, height:1 }), /관리자만/)
+  await assert.rejects(async () => staff("image.restore", { id:image.id, version:1, to:1 }), /관리자만/)
+  await assert.rejects(replace(image.id, 2, "둘째"), /그사이/)
+  await assert.rejects(replace(image.id, 1, "움직임", { type:"image/gif" }), /GIF/)
+  await assert.rejects(replace(image.id, 1, "처음"), /같은 이미지/)
+  const both = [replace(image.id, 1, "둘째"), replace(image.id, 1, "셋째")]
+  await assert.rejects(both[1], /바꾸는 중/)
+  await both[0]
+  assert.equal(objects.get(image.id), "둘째")
+  await assert.rejects(async () => boss("image.replace", { id:"없음", version:1, sha256, type:"image/jpeg" }), /찾을 수 없습니다/)
+})
+
+test("보관하지 못하면 덮어쓰지 않고, 응답을 잃어도 처음 이미지를 지킨다", async t => {
+  const { boss, staff, objects, put, replace, fault } = overwritable(t)
+  const { image } = put(staff, "처음")
+  fault.copy = to => to.startsWith("versions/")
+  await assert.rejects(replace(image.id, 1, "둘째"), /거부/)
+  assert.equal(objects.get(image.id), "처음")
+  fault.copy = undefined
+  fault.lost = to => to === image.id
+  await assert.rejects(replace(image.id, 1, "둘째"), /응답을 받지 못했습니다/)
+  assert.equal((await boss("image.list")).images[0].shared.version, 1)
+  fault.lost = undefined
+  const { images } = await replace(image.id, 1, "둘째")
+  assert.equal(objects.get(images[0].shared.previous[0].url.split("/whui/")[1]), "처음")
+})
+
+test("예전에 길게 저장되게 올린 이미지는 캐시를 지워야 바로 보인다고 알린다", async t => {
+  // 저장소에서 찾은 이미지는 얼마나 길게 저장됐는지 알 수 없다.
+  const file = join(mkdtempSync(join(tmpdir(), "whui-image-")), "r2.json")
+  for (const [zone, success, reach] of [[false, true, "stuck"], [true, true, "soon"], [true, false, "stuck"]]) {
+    writeFileSync(file, JSON.stringify({ ...config, ...(zone && { zoneId:"c".repeat(32), purgeToken:"purge-token" }) }))
+    const purged = []
+    const db = createStore(":memory:", {}, undefined, "1", undefined, undefined, undefined, imageGateway(file, Date.now, async (url, { method, body } = {}) => {
+      if (String(url).includes("/purge_cache")) { purged.push(...JSON.parse(body).files); return Response.json({ success }) }
+      return new Response(method === "PUT" ? "<CopyObjectResult/>" : item(oldId))
+    }))
+    t.after(() => db.close())
+    const call = (op, data = {}, local = false) => db.handle("1:1", "", { op, profile:{ login:"boss", name:"boss" }, ...data }, local)
+    call("list"); call("admin.grant", { target:"1:1", login:"boss" }, true)
+    await call("image.list")
+    const reply = await call("image.replace", { id:oldId, version:1, sha256, type:"image/jpeg", width:860, height:500 })
+    assert.equal(reply.reach, reach)
+    assert.deepEqual(purged, zone ? ["https://img.example.com/whui/" + oldId] : [])
+  }
+})
+
+test("캐시 제거 연결은 지워 본 뒤 저장하고 토큰을 내보내지 않는다", async () => {
+  const r2 = fakeR2(), zoneId = "c".repeat(32)
+  let success = true
+  const file = join(mkdtempSync(join(tmpdir(), "whui-image-")), "r2.json")
+  const images = imageGateway(file, Date.now, (url, options) => String(url).includes("/purge_cache") ? Promise.resolve(Response.json({ success })) : r2.transport(url, options))
+  await assert.rejects(images.save({ ...config, zoneId }, () => {}), /모두 필요/)
+  success = false
+  await assert.rejects(images.save({ ...config, zoneId, purgeToken:"purge-token" }, () => {}), /캐시를 지우지 못했습니다/)
+  success = true
+  await images.save({ ...config, zoneId, purgeToken:"purge-token" }, () => {})
+  assert.equal(images.status().zoneId, zoneId)
+  assert.ok(!JSON.stringify(images.status()).includes("purge-token"))
+  const saved = () => JSON.parse(readFileSync(file, "utf8")).purgeToken
+  await images.save({ ...config, zoneId, purgeToken:"" }, () => {})
+  assert.equal(saved(), "purge-token")
+  await images.save(config, () => {})
+  assert.equal(saved(), "purge-token")
+  await assert.rejects(images.save({ ...config, zoneId:"d".repeat(32), purgeToken:"" }, () => {}), /모두 필요/)
+  await images.save({ ...config, zoneId:"", purgeToken:"" }, () => {})
+  assert.equal(images.status().zoneId, undefined)
 })

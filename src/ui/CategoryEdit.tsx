@@ -105,7 +105,7 @@ export function CategoryNameField({ target, categories, edit, onDone, className 
           placeholder={item ? undefined : "새 분류 이름"}
           autoComplete="off"
           spellCheck={false}
-          className="h-7 flex-1 px-2 text-table"
+          className="h-7 flex-1 px-2 type-table"
         />
         <Button variant="ghost" size="icon-xs" className="hover:bg-field-hover" title="저장" aria-label="이름 저장" aria-busy={saving || undefined} disabled={saving} onClick={() => void save()}>
           {saving ? <Loader2 className="motion-safe:animate-spin" /> : <Check />}
@@ -137,9 +137,9 @@ export function CategoryActions({ category, categories, edit, open, onOpenChange
   const pending = useRef<(() => void) | null>(null)
   const up = steppedOrder(categories, category.id, -1), down = steppedOrder(categories, category.id, 1)
   const item = (label: string, icon: ReactNode, run: (() => void) | null, keys = "", danger = false) => (
-    <DropdownMenuItem disabled={!run} className={cn("text-table", danger && "text-danger-fg focus:text-danger-fg")} onSelect={() => { pending.current = run }}>
+    <DropdownMenuItem disabled={!run} className={danger ? "text-danger-fg focus:text-danger-fg" : undefined} onSelect={() => { pending.current = run }}>
       {icon}<span className="flex-1">{label}</span>
-      {keys && <span aria-hidden className="pl-4 text-label text-muted-foreground">{keys}</span>}
+      {keys && <span aria-hidden className="pl-4 type-help">{keys}</span>}
     </DropdownMenuItem>
   )
   return (

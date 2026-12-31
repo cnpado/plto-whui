@@ -69,6 +69,7 @@ import MessagesSquareIcon from "@hugeicons/core-free-icons/MessagesSquareIcon"
 import MinusSignIcon from "@hugeicons/core-free-icons/MinusSignIcon"
 import MinusSignCircleIcon from "@hugeicons/core-free-icons/MinusSignCircleIcon"
 import MoreHorizontalIcon from "@hugeicons/core-free-icons/MoreHorizontalIcon"
+import Notification01Icon from "@hugeicons/core-free-icons/Notification01Icon"
 import OctagonAlertIcon from "@hugeicons/core-free-icons/OctagonAlertIcon"
 import PackageIcon from "@hugeicons/core-free-icons/PackageIcon"
 import PackageRemoveIcon from "@hugeicons/core-free-icons/PackageRemoveIcon"
@@ -140,6 +141,7 @@ export const ArrowUpCircle = /* @__PURE__ */ make(CircleArrowUp02Icon)
 export const ArrowUpDown = /* @__PURE__ */ make(ArrowUpDownIcon)
 export const ArrowUpRight = /* @__PURE__ */ make(ArrowUpRight01Icon)
 export const AtSign = /* @__PURE__ */ make(AtIcon)
+export const Bell = /* @__PURE__ */ make(Notification01Icon)
 export const BookOpen = /* @__PURE__ */ make(BookOpen01Icon)
 export const Bot = /* @__PURE__ */ make(Robot01Icon)
 export const Calendar = /* @__PURE__ */ make(Calendar03Icon)

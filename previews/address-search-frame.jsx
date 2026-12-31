@@ -13,25 +13,23 @@ const source={
     if(scenario==="late" && calls===1)await new Promise(resolve=>{release=resolve})
     if(scenario==="failed") throw Error("가상 오류")
     if(keyword==="새주소로 12")return {total:1,pages:1,rows:[
-      {zipNo:"20000",roadAddr:"가상특별시 예시구 새주소로 12",jibunAddr:"가상특별시 예시구 새주소동 1-1"},
+      {postalCode:"20000",street:"가상특별시 예시구 새주소로 12",lot:"가상특별시 예시구 새주소동 1-1"},
     ]}
     const start=(page-1)*10
     return {total,pages:Math.max(1,Math.ceil(total/10)),rows:Array.from({length:Math.min(10,total-start)},(_,i)=>({
-      zipNo:String(10000+start+i),
-      roadAddr:"가상특별시 예시구 견본로"+(start+i+1)+"길 "+(i*7+3)+(i===1?" (예시동, 이름이 긴 가상 주상복합 아파트 견본단지)":" (예시동)"),
-      jibunAddr:"가상특별시 예시구 예시동 "+(200+start+i)+"-"+(i+1),
+      postalCode:String(10000+start+i),
+      street:"가상특별시 예시구 견본로"+(start+i+1)+"길 "+(i*7+3)+(i===1?" (예시동, 이름이 긴 가상 주상복합 아파트 견본단지)":" (예시동)"),
+      lot:"가상특별시 예시구 예시동 "+(200+start+i)+"-"+(i+1),
     }))}
   },
 }
 function Preview(){
   const [message,show]=useState("")
-  return <div className="rounded-lg bg-background shadow-elev-2">
-    {message?<p className="p-5 text-body">{message}</p>:<AddressSearch source={{
+  return message?<p className="p-5 text-body">{message}</p>:<AddressSearch source={{
       ...source,
-      pick:row=>show("선택: ["+row.zipNo+"] "+row.roadAddr),
+      pick:row=>show("선택: ["+row.postalCode+"] "+row.street),
       close:()=>show("창을 닫았습니다."),
-    }}/>}
-  </div>
+    }}/>
 }
 renderPreview(<Preview/>,560)
 

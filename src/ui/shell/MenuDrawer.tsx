@@ -29,38 +29,38 @@ export function MenuDrawer({ title, groups, state, pins, onPick, onClose, onSear
       <div className="flex items-center justify-between gap-2">
         <Button variant="ghost" size="icon-xs"
           aria-label="메뉴 닫기"
-          className="text-sidebar-foreground-hover hover:bg-sidebar-panel-active hover:text-sidebar-active-foreground"
+          className="text-sidebar-foreground-hover hover:bg-sidebar-panel-hover hover:text-sidebar-active-foreground"
           onClick={onClose}
         >
           <Menu className="size-5" />
         </Button>
         {onSearch && <ListButton sidebar className="gap-2 rounded-lg py-1" onClick={onSearch} aria-keyshortcuts="Control+K">
-          <Search className="size-4" />화면 찾기<kbd className="font-sans text-caption text-sidebar-muted-foreground">Ctrl K</kbd>
+          <Search className="size-4" />화면 찾기<kbd className="font-sans type-key text-sidebar-muted-foreground">Ctrl K</kbd>
         </ListButton>}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6">
-        <p className="panel-heading text-sidebar-active-foreground">{title}</p>
+        <p className="type-section text-sidebar-active-foreground">{title}</p>
         <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
           {lead}
           {groups.map(group => (
             <section key={group.heading ?? ""} aria-label={group.heading ?? title}>
-              {group.heading && <p className="px-3 pb-1 text-caption font-medium text-sidebar-muted-foreground">{group.heading}</p>}
+              {group.heading && <p className="px-3 pb-1 type-label text-sidebar-muted-foreground">{group.heading}</p>}
               <ul className="flex flex-col gap-2">
                 {group.items.map(it => {
                   const on = it.state === state
                   return (
                     // 면은 행 전체에 두어 별표까지 한 줄로 보인다.
                     <li key={it.label + it.state} className={cn("flex items-center rounded-lg pr-1", on
-                      ? "bg-sidebar-panel-active text-sidebar-active-foreground"
+                      ? "bg-sidebar-active text-sidebar-active-foreground"
                       : "text-sidebar-foreground hover:bg-sidebar-panel-hover hover:text-sidebar-foreground-hover")}>
                       <ListButton sidebar
                         aria-current={on ? "page" : undefined}
                         onClick={() => onPick(it)}
-                        className="flex-1 rounded-lg bg-transparent px-3 text-body font-semibold text-inherit hover:bg-transparent hover:text-inherit"
+                        className="flex-1 rounded-lg bg-transparent px-3 type-section text-inherit hover:bg-transparent hover:text-inherit"
                       >
                         <span className="min-w-0 flex-1 truncate">{it.label}</span>
                         {it.badge && it.badge !== "0" && (
-                          <span className="rounded-full bg-sidebar-active-foreground px-2 text-caption text-sidebar tabular-nums">{it.badge}</span>
+                          <span className="rounded-full bg-sidebar-active-foreground px-2 type-badge text-sidebar tabular-nums">{it.badge}</span>
                         )}
                       </ListButton>
                       {it.state && <PinButton tabs={pins} id={it.state} label={it.label} />}

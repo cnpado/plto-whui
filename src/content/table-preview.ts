@@ -39,18 +39,18 @@ export function captureTable(grid: HTMLElement): Preview | null {
 
 function paint(root: ShadowRoot, title: string, preview: Preview, time: number) {
   const box = document.createElement("div")
-  box.className = "h-full overflow-hidden bg-background px-5 py-3 text-table text-foreground"
+  box.className = "h-full overflow-hidden bg-background px-5 py-3 type-table"
   const heading = document.createElement("div")
   heading.className = "mb-3 flex h-10 items-center gap-4 border-b"
   const label = document.createElement("strong")
-  label.className = "text-title"
+  label.className = "type-title"
   label.textContent = title
   const status = document.createElement("span")
   status.setAttribute("role", "status")
-  status.className = "text-label font-medium text-info-fg"
+  status.className = "type-label text-info-fg"
   status.textContent = "화면 전환 중…"
   const stamp = document.createElement("span")
-  stamp.className = "text-caption text-muted-foreground"
+  stamp.className = "type-help"
   stamp.textContent = new Date(time).toLocaleTimeString("ko-KR") + " 화면 · 읽기 전용"
   heading.append(label, status, stamp)
   box.append(heading)

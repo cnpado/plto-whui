@@ -172,7 +172,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"
             title="홈으로"
-            className="hover:bg-sidebar-panel"
+            className="hover:bg-sidebar-hover"
             onClick={() => { setDispatchAccount(null); (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click() }}
           >
             <img src={logoUrl} width={20} height={20} alt="플토" />
@@ -203,7 +203,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
             pins={tabs}
             onClose={() => setDrawer(null)}
             onPick={it => { tabs.visit(it); setDrawer(null) }}
-            lead={admin && shown.key === "navi-settings" && <ListButton sidebar className="-mb-2 w-full shrink-0 rounded-lg px-3 text-body font-semibold has-[>svg]:px-3"
+            lead={admin && shown.key === "navi-settings" && <ListButton sidebar className="-mb-2 w-full shrink-0 rounded-lg px-3 type-control font-semibold has-[>svg]:px-3"
               onClick={()=>{setDrawer(null);setManage(true)}}><Lock className="size-4"/>시스템 관리</ListButton>}
             footer={<>
               {ACCOUNT.map(({ testId, label, icon: I }) => {
@@ -265,7 +265,7 @@ function UpdateRailItem() {
           window.dispatchEvent(new Event("whui:apply-update"))
         }}>
         <ArrowUpCircle className="size-5 shrink-0" strokeWidth={1.75} />
-        <span className="text-label font-semibold whitespace-nowrap">{applying ? "적용 중" : "업데이트"}</span>
+        <span className="type-item whitespace-nowrap">{applying ? "적용 중" : "업데이트"}</span>
         <span className="absolute top-2 right-2 size-2 rounded-full bg-sidebar-active-foreground" aria-label="새 버전 있음" />
       </RailButton>
     </li>
@@ -277,7 +277,7 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 type-control-xs text-sidebar-active-foreground hover:bg-sidebar-hover"
     >
       <img src={logoUrl} width={16} height={16} alt="" /> 새 화면으로 보기
     </Button>
@@ -319,7 +319,7 @@ function HelpMenu() {
         <DropdownMenuTrigger asChild>
           <RailButton title="도움말" round active={open}>
             <CircleHelp className="size-5 shrink-0" strokeWidth={1.75} />
-            <span className="text-label font-semibold whitespace-nowrap">도움말</span>
+            <span className="type-item whitespace-nowrap">도움말</span>
             {unread && <span className="absolute top-2 right-2 size-2 rounded-full bg-sidebar-active-foreground" aria-label="읽지 않은 채팅" />}
           </RailButton>
         </DropdownMenuTrigger>
@@ -332,9 +332,9 @@ function HelpMenu() {
                 <I />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span>{it.label}</span>
-                  {it.sub && <span className="text-caption text-muted-foreground tabular-nums select-text">{it.sub}</span>}
+                  {it.sub && <span className="type-help tabular-nums select-text">{it.sub}</span>}
                 </span>
-                {it.badge && <span className="rounded-full bg-info-fill px-2 text-caption font-medium text-info-fg tabular-nums">{it.badge}</span>}
+                {it.badge && <span className="rounded-full bg-info-fill px-2 type-badge text-info-fg tabular-nums">{it.badge}</span>}
               </DropdownMenuItem>
             )
           })}

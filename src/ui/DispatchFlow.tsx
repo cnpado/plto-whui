@@ -92,11 +92,11 @@ export function DispatchFlow({ account, grid, update, filterStage }: {
     {!!selected.length && <Button variant="ghost" size="sm" disabled={busy} onClick={()=>void run()}>
       <RefreshCw className={progress === "refresh" ? "motion-safe:animate-spin" : ""}/>선택 상태 갱신
     </Button>}
-    {mixed > 0 && actions.some(action => !action.includes("보류")) && <span className="text-table text-warning-fg">
+    {mixed > 0 && actions.some(action => !action.includes("보류")) && <span className="type-table text-warning-fg">
       분류가 다른 묶음에 속한 주문 {formatCount(mixed)}건은 ‘묶음 확인’에서 분할 여부를 확인하세요.
     </span>}
-    {pending > 0 && <span className="text-table text-warning-fg">전송을 요청한 주문 {formatCount(pending)}건은 작업 관리에서 결과를 확인하세요.</span>}
-    {message && <span role="status" className="text-table text-muted-foreground">{message}</span>}
+    {pending > 0 && <span className="type-table text-warning-fg">전송을 요청한 주문 {formatCount(pending)}건은 작업 관리에서 결과를 확인하세요.</span>}
+    {message && <span role="status" className="type-table text-muted-foreground">{message}</span>}
     {failure && <Alert variant="destructive" className="w-auto py-1"><AlertDescription>{failure}</AlertDescription></Alert>}
   </>
 }

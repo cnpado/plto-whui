@@ -1,10 +1,38 @@
-import type { ReactNode } from "react"
-import { ArrowRight } from "@/components/icons"
+import type { ComponentProps, ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import { WorkDialog } from "./DialogFrame"
+import type { FieldChange, ReviewGroup } from "@/lib/display"
+import { ArrowRight, Undo2 } from "@/components/icons"
 import { cn } from "@/lib/utils"
 
-/** 주문·상품 저장 창에서 검토할 목록만 스크롤하고 설명과 확인 동작은 남겨 둔다. 검토가 주 작업이라 흰 바탕에 줄로 나눈다. */
-export function ReviewList({ children }: { children: ReactNode }) {
-  return <ol className="min-h-20 space-y-1 overflow-y-auto overscroll-contain px-2 pb-4">{children}</ol>
+/** 대상과 실행 조건을 보면서 목록만 스크롤한다. 결과도 같은 순서로 읽는다. */
+export function ReviewDialog({ children, footer, ...props }: Pick<ComponentProps<typeof WorkDialog>,
+  "title" | "description" | "onClose" | "disabled" | "outside" | "children"> & { footer: ReactNode }) {
+  return <WorkDialog {...props} size="review">
+    <ol className="min-h-0 space-y-1 overflow-y-auto overscroll-contain px-2 pb-4">{children}</ol>
+    {footer}
+  </WorkDialog>
+}
+
+export function Changes({ group, disabled, undo }: { group: ReviewGroup; disabled: boolean; undo: () => void }) {
+  return <ReviewItem warning={group.warning}>
+    <div className="flex flex-wrap items-center gap-related">
+      <strong className="min-w-0 font-semibold">{group.title}</strong>
+      {group.excluded && <span className="type-help text-warning-fg">{group.excluded}</span>}
+      <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={disabled} onClick={undo}>
+        <Undo2 /> {group.undoLabel ?? "되돌리기"}
+      </Button>
+    </div>
+    {group.parts.map(({ caption, blocked, fields }, index) => (
+      <div key={index}>
+        {caption && <p className="type-help">{caption}</p>}
+        {blocked && <p className="type-help text-danger-fg">{blocked}</p>}
+        <dl>
+          {fields.map(field => <ChangeRow key={field.key} field={field} />)}
+        </dl>
+      </div>
+    ))}
+  </ReviewItem>
 }
 
 export function ReviewItem({ children, warning }: { children: ReactNode; warning?: boolean }) {
@@ -12,21 +40,19 @@ export function ReviewItem({ children, warning }: { children: ReactNode; warning
 }
 
 /** 긴 상품명도 이전 값과 바뀐 값의 시작점이 항목마다 같게 맞춘다. */
-export function ChangeRow({ label, before, after, warning, error }: {
-  label: string; before: string; after: string; warning?: string; error?: string
-}) {
+function ChangeRow({ field: { label, before, after, warning, error } }: { field: FieldChange }) {
   return <div className="grid grid-cols-[96px_1fr] items-baseline gap-2 py-1 max-sm:grid-cols-1 max-sm:gap-1">
-    <dt className="text-label text-muted-foreground">{label}</dt>
+    <dt className="type-help">{label}</dt>
     <dd className="min-w-0">
       <div className="grid grid-cols-[1fr_16px_1fr] items-start gap-2 tabular-nums">
-        <span className="min-w-0 text-muted-foreground line-through"><span className="sr-only">변경 전 </span>{before}</span>
+        <span className="min-w-0 text-muted-foreground line-through"><span className="sr-only">변경 전 </span>{before || "–"}</span>
         <ArrowRight aria-hidden className="mt-[2px] size-4 text-subtle-foreground" />
         <span className={cn("min-w-0 font-semibold", (warning || error) && "text-danger-fg")}>
-          <span className="sr-only">변경 후 </span>{after}
-          {warning && <span className="block text-label font-medium">{warning}</span>}
+          <span className="sr-only">변경 후 </span>{after || "–"}
+          {warning && <span className="block type-label text-inherit">{warning}</span>}
         </span>
       </div>
-      {error && <p className="mt-1 text-label text-danger-fg">{error}</p>}
+      {error && <p className="mt-1 type-help text-danger-fg">{error}</p>}
     </dd>
   </div>
 }

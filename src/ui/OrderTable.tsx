@@ -1,4 +1,4 @@
-import { CellIconButton, ExpandButton, MemoButton } from "@/components/ui/cell-button"
+import { CellIconButton, ExpandButton } from "@/components/ui/cell-button"
 import { productTree, visibleProducts, type ProductBranch } from "@/bridge/product-tree"
 import { ProductToggle } from "./ProductBranch"
 import { BranchLine } from "@/components/ui/branch-line"
@@ -14,7 +14,6 @@ import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "@/components/icons"
 
-import { beforeRefresh } from "@/bridge/table-refresh"
 import { trackDrag } from "@/lib/drag-label"
 import { assignButton, assignToCategory, endCategoryDrag, mastersFor, startCategoryDrag } from "@/bridge/category-assign"
 import { dialogOpen } from "@/bridge/quick-actions"
@@ -30,35 +29,36 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { cellValue, emphasized } from "@/bridge/grid-cell"
 import { CellContent, highlight } from "./Cell"
 import { RelatedPopover } from "./RelatedPopover"
-import { relatedNumber } from "@/bridge/related"
+import { rowReferences } from "@/bridge/grid-lookup"
 import { EmptyState } from "./EmptyState"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
-import { watchDetailOpen } from "@/bridge/detail-target"
-import { rowActions, ProductMemo } from "./RowActions"
+import { rowActions } from "@/bridge/grid-actions"
 import { StopBadge, useClaimStops } from "./ClaimStop"
 import { stopMark, type StopMark } from "@/lib/claims"
-import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
-import { MemoIcon } from "./MemoImportant"
-import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
-import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { gridNoun, readActionModel } from "./action-model"
-import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
-import { cleanText } from "@/bridge/template"
-import { fallbackPhone } from "@/lib/orderer-phone"
+import { useMemoFlags } from "@/bridge/memo-flags"
+import { memoCell, rowMemoRank } from "@/bridge/grid-memo"
+import { MemoCell } from "./MemoImportant"
+import { segments, sortGroups } from "@/bridge/memo-sort"
+import { RowContextMenuContent, type RowMenuContent } from "./RowContextMenu"
+import { gridNoun, readActionModel, toolbarSource, selectionSummary } from "@/bridge/action-model"
+import type { EditStore } from "@/bridge/order-edit"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
-import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
+import { CellEditor } from "./CellEditor"
+import { gridEditor, gridEditRestriction } from "@/bridge/grid-editing"
+import type { CellDraft, EditCell, EditRequest } from "@/lib/editor"
 import { EditBar } from "./EditBar"
 import type { BarPosition } from "@/components/ui/floating-bar"
 import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
 import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
 import { Emphasis } from "./TableSettings"
-import { emphasized, useTableSettings, type TableSettings } from "@/lib/table-settings"
+import { useTableSettings, type TableSettings } from "@/lib/table-settings"
 import { Loading } from "@/components/ui/loading"
 
 const ROW_H = TABLE.rowHeight
@@ -73,13 +73,6 @@ const SELECT_ID = "__select"
 const BUNDLE_ID = "__bundle"
 const MEMO_ID = "__memo"
 
-function OrderMemo({ row, open }: { row: ErpRow; open: () => void }) {
-  const flags = useMemoFlags()
-  if (!(Number(row.entity.memo_yn) > 0)) return null
-  const level = targetLevel(flags, "uniq", row.entity.uniq, true, Number(row.entity.memo_complete_yn) > 0)!
-  const label = "주문 메모 보기 · " + MEMO_LEVEL_LABEL[level]
-  return <MemoButton mark={<MemoIcon level={level} label={label}/>} title={label} aria-label={label} onClick={open} />
-}
 /**
  * 새 표에서 보이지 않는 ERP 열. 도구(상세·메모·주문분할)는 오른쪽 상세 패널과 묶음 줄의 링크 해제 버튼이 대신한다.
  * ERP 표에는 그대로 남아 있어 템플릿(주문분할 버튼 등)은 계속 쓸 수 있다.
@@ -322,29 +315,6 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 // Enter·F2·더블클릭으로 고치기 시작한다. 값 하나는 칸 안 입력칸, 주소처럼 여러 값은 칸 아래 작은 창.
 // 고칠 수 없는 칸(열 자체, 또는 주문 상태 때문에)은 읽기만 하고, 고치려 하면 이유를 잠깐 보인다.
 
-type CellDraft = {
-  original: string
-  value: string
-  validate: (value: string) => string | null
-  commit: (value: string) => void
-}
-type EditKind = { kind: "none" } | { kind: "blocked"; reason: string } | { kind: "inline"; key: EditKey } | { kind: "popover"; keys: EditKey[] }
-  | { kind: "custom"; draft: CellDraft }
-
-function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported: string | null): EditKind {
-  const keys = COLUMN_EDITS[colKey]
-  if (!keys) return { kind: "none" }
-  const block = unsupported ?? editBlockReason(entity)
-  if (block) return { kind: "blocked", reason: block }
-  return keys.length === 1 ? { kind: "inline", key: keys[0] } : { kind: "popover", keys }
-}
-
-function kindOf(grid: ErpGrid, row: ErpRow, col: string, cellDraft: CellDraftOf | undefined, unsupported: string | null): EditKind {
-  if (!cellDraft) return grid.isOrderList ? editKindOf(col, row.entity, unsupported) : { kind: "none" }
-  const draft = cellDraft(row, col)
-  return draft ? { kind: "custom", draft } : { kind: "none" }
-}
-
 type BundlePos = { part: "head" | "child" | "last"; index: number; size: number }
 
 /** 묶음 줄 중 링크 해제 버튼을 둘 줄: 두 건이면 아래 줄, 세 건 이상이면 가운데 줄(짝수면 가운데 두 줄 중 아래). */
@@ -395,24 +365,20 @@ function cellWeight(key: string) {
 
 function DataCell({
   seller,
-  store,
-  row,
-  colKey,
+  weight,
   label,
-  orders,
-  kind,
+  hint,
+  cell,
   focused,
   editing,
   onCommit,
   onCancel,
   children,
 }: {
-  store: EditStore
-  row: ErpRow
-  colKey: string
+  weight?: string
   label: string
-  orders: number
-  kind: EditKind
+  hint?: string
+  cell: EditCell
   focused: boolean
   editing: boolean
   onCommit: (value: string, move: EditMove) => void
@@ -420,21 +386,13 @@ function DataCell({
   children: React.ReactNode
   seller?: Seller
 }) {
-  if (editing && kind.kind === "inline") {
-    return <InlineEditor label={label} orders={orders} initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
-  }
-  if (editing && kind.kind === "custom") {
-    return <InlineEditor label={label} initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
-  }
-  const keys = kind.kind === "none" || kind.kind === "custom" ? undefined : COLUMN_EDITS[colKey]
-  const uniq = String(row.entity.uniq)
-  const draft = kind.kind === "custom" ? kind.draft : null
-  const dirty = draft ? draft.value !== draft.original : !!keys && keys.some((k) => store.changed(uniq, k))
-  const editable = !!draft || kind.kind === "inline" || kind.kind === "popover"
-  const originals = draft?.original ?? (dirty ? keys!.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : "")
+  if (editing && cell.kind === "inline")
+    return <InlineEditor label={label} hint={hint} initial={cell.value} validate={cell.validate} onCommit={onCommit} onCancel={onCancel} />
+  const dirty = cell.change
+  const editable = cell.kind === "inline" || cell.kind === "popover"
   return (
     <div
-      title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
+      title={dirty ? `원래: ${dirty.original || "(비어 있음)"}` : undefined}
       className={cn(
         "flex h-7 items-center rounded px-1",
         seller && "relative group/seller",
@@ -445,7 +403,7 @@ function DataCell({
         focused && "outline-2 -outline-offset-2 outline-ring",
       )}
     >
-      <div className={cn("min-w-0 flex-1 truncate", !dirty && cellWeight(colKey))}>{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
+      <div className={cn("min-w-0 flex-1 truncate", !dirty && weight)}>{dirty ? dirty.value : children}</div>
       {seller && <SellerLink item={seller} />}
     </div>
   )
@@ -464,7 +422,7 @@ interface RowApi {
   startEdit: (focus: Focus) => void
   commitEdit: (row: ErpRow, col: string, value: string, move: EditMove) => void
   cancelEdit: () => void
-  openMemo: (row: ErpRow, expand: boolean) => void
+  openMemo: (row: ErpRow) => void
   toggleGroup: (id: string) => void
   toggleBundle: (id: string, retry?: boolean) => void
 }
@@ -483,10 +441,9 @@ interface OrderRowProps {
   rowNumber: number
   loading: boolean
   activeCell?: string
-  editingOrders: number
+  editingHint?: string
   api: RefObject<RowApi>
   grid: ErpGrid
-  store: EditStore
   row: ErpRow
   /**
    * ERP는 행 객체(선택·값)를 제자리에서 고친다. 객체 비교로는 알 수 없으므로 ERP 신호(version)나
@@ -522,11 +479,8 @@ interface OrderRowProps {
   editing: boolean
   product: boolean
   productTable: boolean
-  productLinks: boolean
   productQuery: boolean
-  inquiry: boolean
-  editUnsupported: string | null
-  cellDraft: CellDraftOf | undefined
+  editAt: (row: ErpRow, key: string) => EditCell
   settings: TableSettings
   match: RegExp | undefined
   sellers: Map<string, Seller> | null
@@ -534,10 +488,11 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  rowNumber, loading, activeCell, editingOrders, api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
-  branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
-  editUnsupported, cellDraft, settings, match, sellers,
+  rowNumber, loading, activeCell, editingHint, api, grid, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productQuery,
+  editAt, settings, match, sellers,
 }: OrderRowProps) {
+  const referenceFor = useMemo(() => rowReferences(grid, erpRow), [grid, erpRow])
   return (
     <>
     <TableRow role="row" aria-rowindex={rowNumber} aria-selected={selected}
@@ -570,6 +525,7 @@ const OrderRow = memo(function OrderRow({
         // 머리칸이 실제 너비를 정한다. 화면 밖의 연속된 열은 빈 칸 하나로 자리를 유지한다.
         if ("span" in cell) return <td key={`gap-${cell.index}`} colSpan={cell.span} aria-hidden className="p-0" />
         const { erp, lastPinned } = cell.column
+        const reference = erp && referenceFor(erp.key)
         const isSelect = cell.column.id === SELECT_ID
         const isBundle = cell.column.id === BUNDLE_ID
         const isMemo = cell.column.id === MEMO_ID
@@ -623,14 +579,8 @@ const OrderRow = memo(function OrderRow({
               api.current.startEdit(f)
             }}
           >
-            {isMemo && product ? (
-              <ProductMemo grid={grid} row={erpRow} open={() => {
-                api.current.openMemo(erpRow, false)
-              }} />
-            ) : isMemo ? (
-              <OrderMemo row={erpRow} open={() => {
-                api.current.openMemo(erpRow, true)
-              }} />
+            {isMemo ? (
+              <MemoCell source={memoCell(grid, erpRow, product, () => api.current.openMemo(erpRow))} />
             ) : isBundle && productTable ? (
               branch && <ProductToggle branch={branch} closed={closed} toggle={() => api.current.toggleGroup(branch.id)} />
             ) : isBundle && link && link.part !== "head" ? (
@@ -665,12 +615,10 @@ const OrderRow = memo(function OrderRow({
               <DataCell
                 seller={sellers && (erp.key === "shop_name" || (productQuery && erp.key === "shop_cd"))
                   ? sellers.get(sellerKey(erpRow.entity.shop_cd, erpRow.entity.shop_id)) : undefined}
-                store={store}
-                row={erpRow}
-                colKey={erp.key}
+                weight={cellWeight(erp.key)}
                 label={erp.title}
-                orders={editingOrders}
-                kind={kindOf(grid, erpRow, erp.key, cellDraft, editUnsupported)}
+                hint={editingHint}
+                cell={editAt(erpRow, erp.key)}
                 focused={focused}
                 editing={focused && editing}
                 onCommit={(value, mv) => api.current.commitEdit(erpRow, erp.key, value, mv)}
@@ -678,32 +626,28 @@ const OrderRow = memo(function OrderRow({
               >
                 {stop && erp.key === "ord_status" ? (
                   <StopBadge mark={stop} status={String(erpRow.entity.ord_status ?? "")} />
-                ) : inquiry && erp.key === "shop_ord_no" && relatedNumber(erpRow.entity, "order") ? (
-                  <RelatedPopover grid={grid} row={erpRow} kind="order">
-                    {highlight(relatedNumber(erpRow.entity, "order"), match)}
+                ) : reference?.inline ? (
+                  <RelatedPopover source={reference.source}>
+                    {highlight(reference.source.number, match)}
                   </RelatedPopover>
-                ) : productLinks && erp.key === "shop_sale_no" && relatedNumber(erpRow.entity, "product") ? (
-                  <RelatedPopover grid={grid} row={erpRow} kind="product">
-                    {highlight(relatedNumber(erpRow.entity, "product"), match)}
-                  </RelatedPopover>
-                ) : productLinks && erp.key === "shop_sale_name" && relatedNumber(erpRow.entity, "product") ? (
+                ) : reference ? (
                   <span className="flex items-center gap-1">
-                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
-                    <RelatedPopover grid={grid} row={erpRow} kind="product" />
+                    <span className="min-w-0 truncate"><CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} /></span>
+                    <RelatedPopover source={reference.source} />
                   </span>
                 ) : branch && erp.key === "shop_sale_name" ? (
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
-                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
+                    <span className="min-w-0 truncate"><CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
-                      className="shrink-0 text-caption font-medium text-muted-foreground tabular-nums">{branch.count}</span>}
-                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
+                      className="shrink-0 type-badge text-muted-foreground tabular-nums">{branch.count}</span>}
+                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 type-item text-foreground">선택 {branch.selected}</span>}
                   </span>
                 ) : branch?.head && closed && erp.key === "sale_status" ? (
-                  <span title={branch.summary} className={cn("text-caption", branch.attention ? "text-warning-fg" : "text-muted-foreground")}>{branch.summary}</span>
+                  <span title={branch.summary} className={cn("type-help", branch.attention && "text-warning-fg")}>{branch.summary}</span>
                 ) : emphasized(erp.key, erpRow.entity, settings) ? (
                   <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
                 ) : (
-                  <CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} />
+                  <CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} />
                 )}
               </DataCell>
             ) : null}
@@ -715,7 +659,7 @@ const OrderRow = memo(function OrderRow({
       <td role="gridcell" colSpan={colSpan} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
         <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
           style={{ height: EXTRA_H, width: extraWidth }}>
-          <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
+          <p className="mb-1 type-help">함께 배송되는 상품 · 현재 목록 제외</p>
           {extra === "loading" ? <Loading className="justify-start">상품을 불러오는 중…</Loading> : extra === "error" ?
             <LoadFailed className="flex-row" reload={() => api.current.toggleBundle(bundle, true)}>상품을 불러오지 못했습니다.</LoadFailed> :
             !extra.length ? "합포장 주문입니다. 현재 조회 조건에서 다른 상품은 확인되지 않습니다." :
@@ -810,6 +754,8 @@ function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport
   )
 }
 
+type RowMenuState = RowMenuContent & { row: ErpRow }
+
 export function OrderTable({
   grid,
   cellDraft,
@@ -822,11 +768,13 @@ export function OrderTable({
   detailCollapsed = false,
   onOpenDetail,
   search = null,
+  leading,
   tools,
 }: {
   grid: ErpGrid
   /** 표 도구 줄 오른쪽에 더할 이 화면만의 버튼 */
-  tools?: ReactNode
+  tools?: ReactNode | ((count: number) => ReactNode)
+  leading?: ReactNode
   /** 이 화면의 ERP 검색바. 있으면 열 머리 필터를 단다. */
   search?: ErpSearch | null
   onShowOriginal?: () => void
@@ -851,9 +799,8 @@ export function OrderTable({
 
   const query = grid.orderQuery
   const productQuery = grid.productQuery
-  const inquiry = grid.serviceKind === "inquiry"
   const dispatch = grid instanceof DispatchGrid
-  const productLinks = inquiry || grid.isOrderList
+  const toolbar = useMemo(() => toolbarSource(grid, dispatch), [grid, dispatch])
   const [sellers, setSellers] = useState(new Map<string, Seller>())
   const showSellers = grid.isOrderList || !!productQuery
   useEffect(() => {
@@ -902,11 +849,7 @@ export function OrderTable({
     if (!memoFlags) return products ? visibleProducts(products, collapsedGroups) : grouped
       ? visibleOrders(grouped.ordered, collapsedGroups)
       : snap.rows
-    const code = grid.isOrderList ? "uniq" : grid.skuProduct ? "prod_no" : "ol_shop_no"
-    const rank = (row: ErpRow) => {
-      const done = Number(row.entity.memo_complete_yn) > 0
-      return memoRank(row.entity, targetImportant(memoFlags, code, row.entity[code], done))
-    }
+    const rank = (row: ErpRow) => rowMemoRank(grid, row, memoFlags)
     if (products) return visibleProducts({ ...products,
       ordered: sortGroups(segments(products.ordered, r => products.branches.get(r.uid)?.id), rank).flat() }, collapsedGroups)
     if (grouped) return visibleOrders(sortGroups(grouped.ordered, rank), collapsedGroups)
@@ -1385,15 +1328,8 @@ export function OrderTable({
   const [notice, setNotice] = useState<{ text: string; key: string } | null>(null)
   const noticeRef = useRef<Element | null>(null)
   const activateTimer = useRef(0)
-  const editUnsupported = grid.isOrderList ? grid.orderEditUnsupported() : null
-  const blockedFor = (row: ErpRow) => editUnsupported ?? (grid.isOrderList ? store.pendingReason(row.entity) : null)
-  const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, blockedFor(row))
-  const entities = () => snap.rows.map((r) => r.entity)
-  // 초안이 있을 때만 페이지를 색인한다. 스크롤할 때마다 같은 행을 다시 세지 않는다.
-  const currentEntities = useMemo(() => {
-    let page: Map<string, ErpRow["entity"]> | undefined
-    return () => page ??= new Map(snap.rows.map(r => [String(r.entity.uniq), r.entity]))
-  }, [snap])
+  const restriction = gridEditRestriction(grid)
+  const editor = useMemo(() => gridEditor(grid, snap, store, restriction, cellDraft), [grid, snap, store, restriction, cellDraft])
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
   const rowIndex = (uid: string) => rows.findIndex((r) => r.uid === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
@@ -1401,8 +1337,7 @@ export function OrderTable({
   const gridId = useId()
   const focusIndex = focus ? rowIndex(focus.uid) : -1
   const focusColumn = focus ? bodyLayout.findIndex(c => c.id === focus.col) : -1
-  const editingKey = inlineEditing && focus && grid.isOrderList ? COLUMN_EDITS[focus.col]?.[0] : null
-  const editingOrders = editingKey && focusIndex >= 0 ? editTargets(entities(), rows[focusIndex].entity, editingKey).length : 0
+  const editingHint = inlineEditing && focus && focusIndex >= 0 ? editor.hint(rows[focusIndex], focus.col) : undefined
   const activeCell = focusIndex >= 0 && focusColumn >= 0 ? `${gridId}-${focusIndex}-${focusColumn}` : undefined
 
   // 조회·묶음 접기·열 숨기기로 칸이 사라지면 다음 방향키로 다시 시작할 수 있게 한다.
@@ -1414,24 +1349,13 @@ export function OrderTable({
   }, [focus, activeCell])
 
   // 머리말 검색, 초기화, F5, 하단 갱신이 같은 편집 보호 규칙을 사용한다.
-  useLayoutEffect(() => {
-    const view = grid.gridEl.closest('[ui-view^="main."]')
-    if (!view) return
-    function guard(e: Event) {
-      if (!scrollRef.current?.getClientRects().length) return
-      if (snap.loading) return e.preventDefault()
-      if (!inlineEditing && !popover && !pendingEdits) {
-        if (!grid.isOrderList || !store.size) return
-        const edited = new Set(store.list().map(d => d.uniq))
-        if (!snap.rows.some(row => edited.has(String(row.entity.uniq)))) return
-      }
-      e.preventDefault()
+  useLayoutEffect(() => editor.guard(
+    () => !!scrollRef.current?.getClientRects().length, !!(inlineEditing || popover || pendingEdits),
+    () => {
       noticeRef.current = scrollRef.current
       setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신하세요.", key: "refresh" })
-    }
-    view.addEventListener(beforeRefresh, guard)
-    return () => view.removeEventListener(beforeRefresh, guard)
-  }, [grid, snap.loading, snap.rows, inlineEditing, popover, pendingEdits, store])
+    },
+  ), [editor, inlineEditing, popover, pendingEdits])
 
   // 잠깐 보이는 안내(고칠 수 없는 이유)
   useEffect(() => {
@@ -1465,8 +1389,8 @@ export function OrderTable({
     setFocus({ uid: r.uid, col: colId })
     setNotice(null)
     reveal(idx, colId)
-    const k = colId === SELECT_ID ? null : kindFor(r, colId)
-    const edit = !!opts.edit && (k?.kind === "inline" || k?.kind === "custom")
+    const k = colId === SELECT_ID ? null : editor.at(r, colId)
+    const edit = !!opts.edit && k?.kind === "inline"
     setInlineEditing(edit)
     if (!edit) focusBox()
     window.clearTimeout(activateTimer.current)
@@ -1477,14 +1401,14 @@ export function OrderTable({
   const move = (from: Focus, dr: number, dc: number, edit = false) => {
     const i = rowIndex(from.uid)
     const j = leafIds.indexOf(from.col)
-    if (cellDraft && edit) {
+    if (editor.skipReadOnly && edit) {
       // Tab은 읽기 전용 열을 건너뛰고 다음 행까지 이동한다.
       const width = leafIds.length
       const step = dc || dr * width
       for (let n = i * width + j + step; n >= 0 && n < rows.length * width; n += step) {
         const index = Math.floor(n / width)
         const id = leafIds[n % width]
-        if (cellDraft(rows[index], id)) return moveTo(index, id, { edit: true })
+        if (editor.at(rows[index], id).kind === "inline") return moveTo(index, id, { edit: true })
       }
       return moveTo(i, from.col)
     }
@@ -1498,22 +1422,12 @@ export function OrderTable({
     const idx = rowIndex(f.uid)
     const r = rows[idx]
     if (!r || f.col === SELECT_ID || snap.loading) return
-    const k = kindFor(r, f.col)
+    const k = editor.at(r, f.col)
     if (k.kind === "none") {
-      if (f.col === "widget") return
-      const row = r
-      if (grid.serviceKind) {
-        onActivate?.(row)
+      if (editor.open(r, f.col, product, () => {
+        onActivate?.(r)
         if (detailCollapsed) onOpenDetail?.()
-        return
-      }
-      if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
-        const action = grid.templateButton(row, "widget", "수정") ?? grid.detailButton(row)
-        if (action && !action.disabled) {
-          if (product) watchDetailOpen(grid, row, true)
-          return action.click(new MouseEvent("click"))
-        }
-      }
+      })) return
       noticeRef.current = scrollRef.current?.querySelector(cellSel(f)) ?? null
       setNotice({ text: "이 열은 직접 수정할 수 없습니다.", key: `${f.uid}|${f.col}|${Date.now()}` })
       return
@@ -1525,8 +1439,8 @@ export function OrderTable({
       return
     }
     onActivate?.(r)
-    if (k.kind === "inline" || k.kind === "custom") setInlineEditing(true)
-    else if (el) setPopover({ req: makeEditRequest(store, entities(), r.entity, k.keys, el), row: r })
+    if (k.kind === "inline") setInlineEditing(true)
+    else if (el) setPopover({ req: k.request(el), row: r })
   }
 
   const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(bundleKey(r.entity.bundle_no))
@@ -1545,11 +1459,7 @@ export function OrderTable({
     const r = rows[rowIndex(f.uid)]
     const col = r && f.col !== SELECT_ID ? shownColumns.find((c) => c.key === f.col) : undefined
     if (!r || !col) return
-    const keys = grid.isOrderList && COLUMN_EDITS[col.key]
-    const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
-    const mobile = col.key === "order_tel" ? fallbackPhone(r.entity.order_tel, r.entity.order_htel) : null
-    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : mobile ?? cleanText(grid.plainValue(r, col)).trim())
-    void navigator.clipboard?.writeText(text)
+    void navigator.clipboard?.writeText(editor.copy(r, col))
   }
 
   const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -1656,11 +1566,7 @@ export function OrderTable({
     hasAnchor: () => !!anchorRef.current,
     startEdit,
     commitEdit: (row, col, value, mv) => {
-      if (cellDraft) cellDraft(row, col)?.commit(value)
-      else {
-        const k = COLUMN_EDITS[col][0]
-        if (value !== store.value(row.entity, k)) applyEdit(store, entities(), row.entity, { [k]: value })
-      }
+      editor.commit(row, col, value)
       if (mv) move({ uid: row.uid, col }, mv.dr, mv.dc, true)
       else {
         setInlineEditing(false)
@@ -1671,10 +1577,10 @@ export function OrderTable({
       setInlineEditing(false)
       focusBox()
     },
-    openMemo: (row, expand) => {
+    openMemo: row => {
       window.clearTimeout(activateTimer.current)
       onActivate(row, "memo")
-      if (expand && detailCollapsed) onOpenDetail?.()
+      if (detailCollapsed) onOpenDetail?.()
     },
     toggleGroup: (id) => setCollapsedGroups(prev => {
       const next = new Set(prev)
@@ -1692,10 +1598,11 @@ export function OrderTable({
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
-        tools={tools}
-        grid={grid}
+        tools={typeof tools === "function" ? tools(contextOnly ? 0 : snap.selectedCount) : tools}
+        leading={leading}
+        source={toolbar}
         clearSelection={() => setAll(false)}
-        snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
+        summary={selectionSummary(grid, snap, dispatch, contextOnly)}
         onShowOriginal={onShowOriginal}
         onOpenDetail={detailCollapsed ? onOpenDetail : undefined}
         filters={
@@ -1789,7 +1696,7 @@ export function OrderTable({
               const mates = hasLocal ? local : link?.part === "head" ? rows.slice(index, index + link.size) : null
               const extra = hasLocal ? undefined : expanded.get(bundle)
               return (
-                <OrderRow key={erpRow.uid} api={rowApi} grid={grid} store={store} row={erpRow}
+                <OrderRow key={erpRow.uid} api={rowApi} grid={grid} row={erpRow}
                   loading={snap.loading} rowNumber={heights[index].row} activeCell={focusIndex === index ? activeCell : undefined}
                   version={version} storeVersion={storeVersion} cells={focus?.uid === erpRow.uid ? focusedCells : cells} colSpan={columns.length} dragKey={dragKey}
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
@@ -1803,10 +1710,10 @@ export function OrderTable({
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
                   target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
-                  editing={inlineEditing && focus?.uid === erpRow.uid} editingOrders={focusIndex === index ? editingOrders : 0}
+                  editing={inlineEditing && focus?.uid === erpRow.uid} editingHint={focusIndex === index ? editingHint : undefined}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
-                  product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}
-                  editUnsupported={blockedFor(erpRow)} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
+                  product={product} productTable={!!products} productQuery={!!productQuery}
+                  editAt={editor.at} settings={settings} match={match} sellers={showSellers ? sellers : null}
                 />
               )
             }} />
@@ -1837,8 +1744,8 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {renderBar ? renderBar({ bottom: scrollbarH + 12, onSpace: setBarSpace }) : grid.isOrderList && !cellDraft &&
-        <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
+      {renderBar ? renderBar({ bottom: scrollbarH + 12, onSpace: setBarSpace }) : editor.sheet &&
+        <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={editor.currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}
@@ -1852,7 +1759,7 @@ export function OrderTable({
             focusBox()
           }}
           onApply={(values) => {
-            applyEdit(store, entities(), popover.row.entity, values)
+            editor.apply(popover.row, values)
             setPopover(null)
             focusBox()
           }}

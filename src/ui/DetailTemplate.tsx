@@ -4,6 +4,7 @@
  * 마스터 상품에서는 연결된 쇼핑몰 상품에 한꺼번에 적용한다. 상품 저장과 별개로 바로 바뀌므로 적용하기 전에 확인한다.
  * 템플릿은 여러 상품이 함께 쓰므로 저장하기 전에 함께 바뀌는 상품 수를 확인한다.
  */
+import { SupportPanel } from "@/components/ui/panel"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ChevronRight, Loader2, Plus, Undo2 } from "@/components/icons"
 
@@ -20,14 +21,14 @@ import type { LibraryContext, LibraryImage, LibrarySource } from "@/lib/image-li
 import { createImageUpload, type ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
-import { DialogFrame } from "./DialogFrame"
+import { editorTool } from "@/bridge/editor-body"
+import { DialogContent, WorkDialog } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { LayerFrame } from "./LayerFrame"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
 import { DialogFooter } from "./DialogFooter"
 import { LeaveDialog } from "./LeaveDialog"
-import { DialogTitle } from "./DialogTitle"
 
 type Slot = "header" | "footer"
 const SLOTS = ["header", "footer"] as const
@@ -38,7 +39,7 @@ const summary = (t: DetailTemplate) => `${templateParts(t) || "내용 없음"} �
 function Thumb({ template }: { template?: DetailTemplate }) {
   const part = template && (templatePart(template.header) ?? templatePart(template.footer))
   if (part?.image) return <img src={part.image} alt="" loading="lazy" draggable={false} className="size-10 shrink-0 rounded-sm bg-muted object-cover object-top" />
-  return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted text-label text-muted-foreground">{part ? "글" : "–"}</span>
+  return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-sm bg-muted type-help">{part ? "글" : "–"}</span>
 }
 
 const NONE = "적용된 템플릿 없음"
@@ -66,17 +67,17 @@ export function TemplateField({ source, locked, onOpen }: { source: TemplateSour
     : template ? [template.name, summary(template)]
     : status === "loading" ? ["불러오는 중", ""] : status === "error" ? ["불러오지 못함", "눌러서 다시 불러오기"] : ["삭제된 템플릿", "눌러서 다시 고르기"]
   return <section aria-label="머리말·꼬리말 템플릿" className="shrink-0 border-b border-table-line p-2">
-    <h3 className="px-1 pb-1 text-label font-medium text-muted-foreground">머리말·꼬리말 템플릿</h3>
+    <h3 className="px-1 pb-1 type-label">머리말·꼬리말 템플릿</h3>
     <ListButton className="w-full gap-2 px-1 py-1" disabled={locked || !!shops && !linked!.length} aria-haspopup="dialog" title={locked || shops && !linked!.length ? name : `${name}\n누르면 템플릿을 고르거나 고칩니다.`} onClick={onOpen}>
       <Thumb template={template} />
       <span className="grid min-w-0 flex-1">
         <span className={cn("truncate font-medium", missing && status === "ready" && "text-danger-fg")}>{name}</span>
-        {(note && !(locked && !linked && chosen === null)) && <span className="truncate text-label text-muted-foreground tabular-nums">{note}</span>}
+        {(note && !(locked && !linked && chosen === null)) && <span className="truncate type-help tabular-nums">{note}</span>}
       </span>
       {!locked && <ChevronRight className="text-muted-foreground" />}
     </ListButton>
     {chosen !== saved && <div className="flex items-start gap-2 px-1 pt-1">
-      <p role="status" className="min-w-0 flex-1 text-label break-keep text-muted-foreground">{chosen !== null ? "상품을 저장하면 적용됩니다."
+      <p role="status" className="min-w-0 flex-1 type-help break-keep">{chosen !== null ? "상품을 저장하면 적용됩니다."
         : "상품을 저장하면 해제됩니다. 판매중 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다."}</p>
       <Button variant="outline" size="xs" onClick={() => source.choose(saved)}><Undo2 />되돌리기</Button>
     </div>}
@@ -180,15 +181,14 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     setAsk({ title: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다`, text: AFTER, action: "모두 바꾸고 적용", run })
   }
 
-  return <LayerFrame label="머리말·꼬리말 템플릿" className="w-[1440px]" onClose={busy ? undefined : () => discard(onClose)}>
-    <div className="flex h-[calc(100vh-64px)] flex-col">
-      <div className="shrink-0 border-b border-table-line"><DialogTitle title="머리말·꼬리말 템플릿" onClose={() => discard(onClose)} disabled={busy} tools={
-        (picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>} /></div>
+  return <LayerFrame keepInteractive={editorTool} label="머리말·꼬리말 템플릿" size="editor" onClose={busy ? undefined : () => discard(onClose)}>
+    <DialogContent height="full" className="[&>header]:border-b [&>header]:border-table-line" title="머리말·꼬리말 템플릿" onClose={() => discard(onClose)} disabled={busy} tools={
+        (picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>}>
       {view.status !== "ready" ? <Middle>{view.status === "loading"
         ? <Loading>템플릿을 불러오는 중…</Loading>
         : <LoadFailed reload={source.reload}>{view.message || "템플릿을 불러오지 못했습니다."}</LoadFailed>}</Middle>
       : <div className="flex min-h-0 flex-1">
-        <nav aria-label="템플릿 고르기" className="face-panel flex w-60 shrink-0 flex-col bg-background">
+        <SupportPanel as="nav" layout="edge" aria-label="템플릿 고르기" className="flex w-60 shrink-0 flex-col">
           <div className="p-3 pb-2"><SearchInput value={query} onValueChange={setQuery} placeholder="템플릿 찾기" aria-label="템플릿 찾기" autoComplete="off" spellCheck={false} /></div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {!query.trim() && <li><Row name="없음" note="머리말·꼬리말을 쓰지 않음" current={use ? use.total > use.applied && `${use.total - use.applied}개` : view.chosen === null && "사용 중"} picked={picked === null} onClick={() => pick(null)} /></li>}
@@ -197,7 +197,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
             {!rows.length && <EmptyMessage>{query.trim() ? "맞는 템플릿이 없습니다." : "아직 만든 템플릿이 없습니다."}</EmptyMessage>}
           </ul>
           <div className="p-3 pt-2"><Button variant="outline" size="sm" className="w-full" disabled={busy} onClick={() => pick("new")}><Plus />새 템플릿</Button></div>
-        </nav>
+        </SupportPanel>
         {picked === null ? <Middle>{!(use ? use.applied : view.chosen !== null) ? <>
             <p className="font-medium">{NONE}</p>
             <p className="break-keep text-muted-foreground">{use ? `연결된 쇼핑몰 상품 ${use.total}개 모두 머리말·꼬리말을 쓰지 않습니다.` : "이 상품은 머리말·꼬리말을 쓰지 않습니다."}<br />{rows.length ? "왼쪽에서 템플릿을 고르세요." : "‘새 템플릿’을 눌러 만드세요."}</p>
@@ -222,7 +222,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
             : (picked !== null || view.chosen !== null) && <Button disabled={busy || picked === view.chosen || (picked !== null && !template)} onClick={() => void finish(picked)}>{picked === null ? "이 상품에서 빼기" : "이 상품에 적용"}</Button>}
         </>}
       </DialogFooter>}
-    </div>
+    </DialogContent>
     {leaving && <LeaveDialog closing={leaving.closing} onStay={() => setLeaving(null)} onLeave={() => { setLeaving(null); leaving.run() }} />}
     {preview && <DetailPreview template={preview} body={body.html()} onClose={() => setPreview(null)} />}
   </LayerFrame>
@@ -233,8 +233,8 @@ const count = (n: number) => n > 0 && `${n}개 적용`
 function Row({ template, name, note, current, picked, onClick }: { template?: DetailTemplate; name: string; note: string; /** 지금 쓰고 있다는 표시 */ current?: string | false; picked: boolean; onClick: () => void }) {
   return <ListButton picked={picked} aria-current={picked || undefined} className="w-full gap-2 px-1 py-1" title={name} onClick={onClick}>
     <Thumb template={template} />
-    <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{name}</span><span className="truncate text-label text-muted-foreground tabular-nums">{note}</span></span>
-    {current && <span className="shrink-0 pr-1 text-label font-medium tabular-nums">{current}</span>}
+    <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{name}</span><span className="truncate type-help tabular-nums">{note}</span></span>
+    {current && <span className="shrink-0 pr-1 type-label text-foreground tabular-nums">{current}</span>}
   </ListButton>
 }
 function Middle({ children }: { children: ReactNode }) {
@@ -323,7 +323,7 @@ function Editor({ start: base, mount, send, library, context, disabled, read, on
         </Select>
       </div>
       <div className="flex min-h-0 flex-1 gap-3">{SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-w-0 flex-1 flex-col">
-        <h3 className="panel-heading flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
+        <h3 className="type-section flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="type-help">이미지가 여기에 들어갑니다</span>}</h3>
         <div ref={(node) => { hosts.current[slot] = node }} onFocusCapture={() => setActive(slot)} onPointerDownCapture={() => setActive(slot)}
           className={cn("relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
       </section>)}</div>
@@ -350,15 +350,13 @@ export function HtmlFrame({ html, title, width = WIDTH }: { html: string; title:
 /** 머리말, 본문, 꼬리말을 쇼핑몰에 나가는 순서로 이어 본다. */
 function DetailPreview({ template, body, onClose }: { template: TemplateDraft; body: string; onClose: () => void }) {
   const parts = [["머리말", template.header], ["본문", body], ["꼬리말", template.footer]] as const
-  return <DialogFrame label="본문과 이어서 보기" className="w-[984px]" outside onClose={onClose}>
-    <div className="flex h-[calc(100vh-64px)] flex-col">
-      <DialogTitle title="본문과 이어서 보기" onClose={onClose}><p className="truncate text-label text-muted-foreground">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p></DialogTitle>
-      <div className="min-h-0 flex-1 overflow-y-auto bg-muted px-5 py-4">
-        {parts.map(([label, html]) => <section key={label} aria-label={label} className="flex gap-3">
-          <h3 className="w-12 shrink-0 pt-1 text-right text-label font-medium text-muted-foreground">{label}</h3>
-          {templatePart(html) ? <HtmlFrame html={html} title={label} /> : <p className="py-1 text-label text-muted-foreground">없음</p>}
-        </section>)}
-      </div>
+  return <WorkDialog title="본문과 이어서 보기" onClose={onClose} size="table" outside height="full"
+    description={<p className="truncate type-help">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p>}>
+    <div className="min-h-0 flex-1 overflow-y-auto bg-muted px-window py-4">
+      {parts.map(([label, html]) => <section key={label} aria-label={label} className="mx-auto flex w-fit min-w-[920px] gap-3">
+        <h3 className="w-12 shrink-0 pt-1 text-right type-label">{label}</h3>
+        {templatePart(html) ? <HtmlFrame html={html} title={label} /> : <p className="py-1 type-help">없음</p>}
+      </section>)}
     </div>
-  </DialogFrame>
+  </WorkDialog>
 }

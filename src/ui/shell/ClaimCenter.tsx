@@ -1,16 +1,19 @@
 /*
- * 클레임을 3분마다 확인해 업무 탭 줄의 버튼과 알림에 잇는다. 여기서는 플토의 주문 조회만 쓴다.
+ * 클레임을 3분마다 확인해 「알림」 버튼과 패널의 클레임 탭, 오른쪽 아래 알림에 잇는다. 여기서는 플토의 주문 조회만 쓴다.
  * 주문을 바꾸는 것은 직원이 확인하고 누르는 주문재확인 처리(RecheckFlow)뿐이다.
  * 본 클레임과 알림 설정은 계정별로 이 브라우저에 남긴다. 저장값에는 주문 식별자와 종류만 둔다.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { TriangleAlert } from "@/components/icons"
 import { dispatchOrders } from "@/bridge/shipment-orders"
 import { transitioning, workTabKey } from "@/bridge/erp-shell"
 import { openDestination } from "@/bridge/memo-nav"
 import { Notice } from "@/components/ui/notice"
-import { claimCounts, claimQuery, compareClaims, heldClaims, parseSeen, toClaim, type Claim, type SeenClaims } from "@/lib/claims"
-import { ClaimMenu, ClaimNotice } from "../ClaimMenu"
+import { claimCounts, claimQuery, compareClaims, groupClaims, heldClaims, parseSeen, releaseClaims, toClaim, type Claim, type SeenClaims } from "@/lib/claims"
+import { usePortalContainer } from "@/lib/portal"
+import { closeAlerts, openAlerts, setClaimSummary, tabOpen, useAlerts } from "../alert-state"
+import { ClaimNotice, ClaimPanel } from "../ClaimPanel"
 import { setClaimStops, StopNotice } from "../ClaimStop"
 import { useRechecks } from "./RecheckFlow"
 
@@ -26,14 +29,17 @@ function load(key: string) {
   try { return localStorage.getItem(key) } catch { return null }
 }
 
-export function ClaimCenter({ account, onOpen, onScreen }: { account: string; onOpen: () => void; onScreen: () => void }) {
+export function ClaimCenter({ account, onScreen }: { account: string; onScreen: () => void }) {
   const base = account.replace("whui:tabs:", "whui:claims:")
   const [claims, setClaims] = useState<Claim[] | null>(null)
   const [checkedAt, setCheckedAt] = useState(0)
   const [seen, setSeen] = useState<SeenClaims | null>(() => parseSeen(load(base)))
   const [marks, setMarks] = useState<SeenClaims | null>(null)
   const [failed, setFailed] = useState(false)
-  const [open, setOpen] = useState(false)
+  const panel = useAlerts()
+  // 전화 상담 창이 덮고 있으면 보지 않는 것으로 친다.
+  const open = tabOpen(panel, "claim") && !panel.phone
+  const portal = usePortalContainer()
   const [added, setAdded] = useState<Claim[]>([])
   const [problem, setProblem] = useState("")
   const [alerts, setAlerts] = useState(() => load(base + ":alerts") !== "off")
@@ -49,6 +55,9 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
     setSeen(next)
     store(base, JSON.stringify(next))
   }, [base])
+
+  /** 본 것으로 저장해도 목록의 점은 패널을 닫을 때까지 남긴다. */
+  const mark = useCallback((next: SeenClaims) => setMarks(old => ({ ...next, fresh: [...old?.fresh ?? [], ...next.fresh] })), [])
 
   const check = useCallback(async (signal: AbortSignal) => {
     if (busy.current || transitioning() || workTabKey() !== account) return
@@ -67,7 +76,7 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
       setClaims(list)
       setCheckedAt(started)
       if (live.current.open) {
-        setMarks(old => old && { ...old, fresh: [...old.fresh, ...result.seen.fresh] })
+        mark(result.seen)
         save({ ...result.seen, fresh: [] })
         return
       }
@@ -83,7 +92,7 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
       // 한 번 놓친 것은 다음 확인 때 풀리므로 알리지 않는다. 목록을 보고 있으면 바로 알린다.
       setFailed(failures.current > 1 || live.current.open)
     } finally { busy.current = false }
-  }, [account, base, save])
+  }, [account, base, mark, save])
 
   const abort = useRef<AbortController>(undefined)
   useEffect(() => {
@@ -115,48 +124,58 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
   // 계정이 바뀌면 이전 계정의 표시를 남기지 않는다.
   useEffect(() => () => setClaimStops([]), [])
 
-  const show = useCallback((next: boolean) => {
-    setOpen(next)
-    if (!next) return
-    onOpen()
+  useEffect(() => {
+    if (!open) return
     setAdded([])
-    setMarks(memory.current)
-    if (memory.current?.fresh.length) save({ ...memory.current, fresh: [] })
-    // 처리한 건이 남아 보이지 않게 열 때 다시 확인한다.
+    if (memory.current?.fresh.length) {
+      mark(memory.current)
+      save({ ...memory.current, fresh: [] })
+    }
+    // 처리한 건이 남아 보이지 않게 볼 때 다시 확인한다.
     if (Date.now() - checked.current > 10_000 && abort.current) void check(abort.current.signal)
-  }, [check, onOpen, save])
+  }, [open, check, mark, save])
+  useEffect(() => { if (!panel.open) setMarks(null) }, [panel.open])
+  useEffect(() => {
+    const { stop, pinned } = groupClaims(claims ?? [])
+    setClaimSummary({ count: stop.length + pinned.length, urgent: stop.length > 0, fresh: !open && !!seen?.fresh.length, failed })
+  }, [claims, seen, open, failed])
+  useEffect(() => () => setClaimSummary(null), [])
   useEffect(() => {
     // Windows 알림을 누르면 이 탭으로 돌아와 목록을 연다.
-    const on = (e: Event) => { if ((e as CustomEvent).detail === account) show(true) }
+    const on = (e: Event) => { if ((e as CustomEvent).detail === account) openAlerts("claim") }
     window.addEventListener("whui:open-claims", on)
     return () => window.removeEventListener("whui:open-claims", on)
-  }, [account, show])
+  }, [account])
 
   function pick(claim: Claim) {
-    setOpen(false)
+    // 직접 열어 본 취소요청은 확인한 것으로 친다.
+    if (claim.stop) confirm([claim])
+    closeAlerts()
     setProblem("")
     openDestination({ kind: "claim", number: claim.number, ordered: claim.ordered })
       .catch(e => setProblem(e instanceof Error ? e.message : "클레임 화면을 열지 못했습니다."))
   }
 
-  const rechecks = useRechecks({ account, claims, checkedAt, onPick: () => setOpen(false),
+  const rechecks = useRechecks({ account, claims, checkedAt, onPick: closeAlerts,
     refresh: () => { if (abort.current) void check(abort.current.signal) } })
 
   const held = alerts ? heldClaims(claims ?? [], seen) : []
   // 확인을 누르는 사이 다른 탭이 저장한 새 건을 지우지 않도록 화면에 보인 건만 뺀다.
-  const confirm = () => {
+  const confirm = (list = held) => {
     const now = parseSeen(load(base)) ?? memory.current
-    if (now) save({ ...now, hold: now.hold.filter(k => !seen?.hold.includes(k)) })
+    if (now) save(releaseClaims(now, list))
   }
 
   return <>
-    <ClaimMenu claims={claims} seen={marks} fresh={open ? 0 : seen?.fresh.length ?? 0} failed={failed} open={open} onOpenChange={show}
-      onPick={pick} onScreen={() => { setOpen(false); onScreen() }}
+    {open && portal && createPortal(<ClaimPanel claims={claims} seen={marks} failed={failed}
+      onRefresh={() => { if (abort.current) void check(abort.current.signal) }}
+      onPick={pick} onScreen={() => { closeAlerts(); onScreen() }}
       alerts={alerts} onAlerts={on => { setAlerts(on); store(base + ":alerts", on ? "on" : "off") }}
-      rechecks={rechecks.items} onRecheck={item => void rechecks.take(item)} />
+      rechecks={rechecks.items} onRecheck={rechecks.open} />, portal)}
     {rechecks.view}
-    <ClaimNotice key={added.map(c => c.id).join()} claims={added} onOpen={() => show(true)} onClose={() => setAdded([])} />
-    <StopNotice claims={held} onOpen={() => { confirm(); show(true) }} onConfirm={confirm} />
+    <ClaimNotice key={added.map(c => c.id).join()} claims={added} onOpen={() => openAlerts("claim")} onClose={() => setAdded([])} />
+    {/* 클레임 탭을 보는 동안에는 맨 위 붉은 면이 같은 내용을 보여 준다. */}
+    <StopNotice claims={open ? [] : held} onOpen={() => { confirm(); openAlerts("claim") }} onConfirm={() => confirm()} />
     {problem && <Notice icon={TriangleAlert} tone="warning" title="클레임을 열지 못했습니다" onClose={() => setProblem("")}>{problem}</Notice>}
   </>
 }

@@ -2,10 +2,18 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { TABLE } from "@/lib/table-tokens"
-import { nativeColors, overlayCss } from "./overlays"
+import { nativeColors } from "@/styles/theme"
+import { overlayCss } from "./overlays"
 
 const app = readFileSync("src/styles/app.css", "utf8")
 const token = (name: string) => app.match(new RegExp(`^\\s*--${name}:\\s*([^;]+);`, "m"))?.[1].trim()
+function resolved(name: string, seen = new Set<string>()): string | undefined {
+  assert(!seen.has(name), "색 토큰 순환 " + name)
+  seen.add(name)
+  const text = token(name)
+  const base = text?.match(/^var\(--([\w-]+)\)$/)
+  return base ? resolved(base[1], seen) : text
+}
 const same = (v?: string) => v?.toLowerCase().replace(/^#([\da-f])([\da-f])([\da-f])$/, "#$1$1$2$2$3$3")
 
 test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
@@ -18,7 +26,7 @@ test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
   } as const
   for (const [key, name] of Object.entries(map)) {
     assert(token(name), `app.css에 --${name}이 없다`)
-    assert.equal(same(nativeColors[key as keyof typeof map]), same(token(name)), `${key} ↔ --${name}`)
+    assert.equal(same(nativeColors[key as keyof typeof map]), same(resolved(name)), `${key} ↔ --${name}`)
   }
 })
 
@@ -29,7 +37,7 @@ test("공용 표 토큰은 새 표와 플토 표가 같다", () => {
   assert.equal(token("table-head"), "var(--muted)")
   assert.equal(token("table-head-foreground"), "var(--muted-foreground)")
   assert.equal(same(nativeColors.tableLine), same(token("table-line")))
-  assert.equal(same(nativeColors.field), same(token("muted")))
+  assert.equal(same(nativeColors.field), same(resolved("muted")))
 })
 
 // 상세 창과 표의 줄을 :has()로 고르면 옵션이 많은 상품에서 작은 변화마다 전체 스타일을 다시 계산한다. 표시(form-marks.ts)로 고른다.

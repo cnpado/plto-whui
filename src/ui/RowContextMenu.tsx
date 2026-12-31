@@ -1,5 +1,4 @@
-import { useRef, useEffect, type ReactNode } from "react"
-import { CircleHelp } from "@/components/icons"
+import { useRef, useEffect } from "react"
 
 import {
   ContextMenuContent,
@@ -7,27 +6,21 @@ import {
   ContextMenuLabel,
   ContextMenuSeparator,
   ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
 } from "@/components/ui/context-menu"
 import { formatCount } from "@/lib/utils"
-import type { ErpMenuEntry, ErpRow } from "@/bridge/erp-grid"
+import type { MenuEntry, SelectionMenu, RowAction } from "@/lib/menu"
 import { CategoryMenu, type CategoryMenuProps } from "./CategoryMenu"
-import type { RowAction } from "./RowActions"
-import { SelectionContextItems } from "./SelectionActions"
-import { hasSelectionActions, productSendAction, runAction, selectionLabels, type ActionModel } from "./action-model"
+import { MenuItems } from "./SelectionActions"
 
-export interface RowMenuState {
+export interface RowMenuContent {
   detail: RowAction | null
   add: RowAction | null
   /** 이 상품을 옆에 두고 새 상품을 등록하기 */
   reference?: RowAction | null
   /** 쇼핑몰의 상품 판매 페이지 열기. 링크가 없는 행은 null. */
   shop?: RowAction | null
-  row: ErpRow
   /** ERP가 만든 메뉴. 준비하지 못했으면 null. */
-  entries: ErpMenuEntry[] | null
+  entries: MenuEntry[] | null
   /** 메뉴가 적용될 선택 건수(우클릭한 행 포함) */
   selected: number
   unit: "건" | "개"
@@ -36,7 +29,7 @@ export interface RowMenuState {
   /** 고른 행이 없어 우클릭한 행만 임시 대상으로 쓰는 메뉴 */
   temporary?: boolean
   /** 화면의 작업(도구 줄 「선택한 n건 처리」와 같은 목록을 「처리」 묶음으로 보인다) */
-  actions?: ActionModel
+  actions?: SelectionMenu
   /** 상품 분류에 넣기. 분류가 있는 화면에서만 준다. */
   assign?: CategoryMenuProps
 }
@@ -45,9 +38,9 @@ export interface RowMenuState {
  * 「처리」 묶음에 이미 있는 작업을 ERP 메뉴에서 뺀다(ERP의 주문관리·고객관리는 도구 줄 작업 ▾과 같은 항목이다).
  * 비게 된 하위 메뉴와, 뒤따르는 항목이 없는 제목·겹친 구분선도 정리한다.
  */
-export function withoutDuplicates(entries: ErpMenuEntry[], labels: Set<string>): ErpMenuEntry[] {
+export function withoutDuplicates(entries: MenuEntry[], labels: Set<string>): MenuEntry[] {
   const norm = (t: string) => t.replace(/\s+/g, "")
-  const kept: ErpMenuEntry[] = []
+  const kept: MenuEntry[] = []
   for (const e of entries) {
     if (e.kind === "item" && labels.has(norm(e.text))) continue
     if (e.kind === "sub") {
@@ -57,7 +50,7 @@ export function withoutDuplicates(entries: ErpMenuEntry[], labels: Set<string>):
     }
     kept.push(e)
   }
-  const out: ErpMenuEntry[] = []
+  const out: MenuEntry[] = []
   kept.forEach((e, i) => {
     if (e.kind === "separator" && (!out.length || out[out.length - 1].kind === "separator")) return
     // 제목은 바로 다음이 항목일 때만 남긴다(구분선이 오면 그 묶음은 비었다).
@@ -74,14 +67,14 @@ export function withoutDuplicates(entries: ErpMenuEntry[], labels: Set<string>):
 /** 항목이 이만큼보다 많으면 제목(주문관리·고객관리…)으로 나뉜 묶음을 하위 메뉴로 접는다. 화면 아래로 넘치지 않게. */
 const FOLD_OVER = 10
 
-const countItems = (entries: ErpMenuEntry[]): number =>
+const countItems = (entries: MenuEntry[]): number =>
   entries.reduce((n, e) => n + (e.kind === "item" ? 1 : e.kind === "sub" ? countItems(e.children) : 0), 0)
 
 /** 제목 아래 항목들을 그 제목의 하위 메뉴 하나로 바꾼다. 제목 앞 항목과 제목 없는 묶음은 그대로 둔다. */
-export function foldSections(entries: ErpMenuEntry[]): ErpMenuEntry[] {
+export function foldSections(entries: MenuEntry[]): MenuEntry[] {
   if (countItems(entries) <= FOLD_OVER) return entries
-  const out: ErpMenuEntry[] = []
-  let section: { kind: "sub"; text: string; children: ErpMenuEntry[] } | null = null
+  const out: MenuEntry[] = []
+  let section: { kind: "sub"; text: string; children: MenuEntry[] } | null = null
   for (const e of entries) {
     if (e.kind === "label") {
       section = { kind: "sub", text: e.text, children: [] }
@@ -98,46 +91,6 @@ export function foldSections(entries: ErpMenuEntry[]): ErpMenuEntry[] {
   return out.filter((e) => e.kind !== "sub" || e.children.length > 0)
 }
 
-function renderEntries(entries: ErpMenuEntry[], prefix = ""): ReactNode[] {
-  return entries.map((e, i) => {
-    const key = `${prefix}${i}`
-    switch (e.kind) {
-      case "separator":
-        return <ContextMenuSeparator key={key} />
-      case "label":
-        return (
-          <ContextMenuLabel key={key} className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">
-            {e.text}
-          </ContextMenuLabel>
-        )
-      case "sub":
-        return (
-          <ContextMenuSub key={key}>
-            <ContextMenuSubTrigger className="text-table">{e.text}</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="min-w-48">{renderEntries(e.children, `${key}.`)}</ContextMenuSubContent>
-          </ContextMenuSub>
-        )
-      case "item":
-        return (
-          <ContextMenuItem
-            key={key}
-            disabled={!e.enabled}
-            title={e.tooltip}
-            className="text-table"
-            onSelect={(ev) => {
-              const native = ev as unknown as Event
-              // 메뉴가 닫히고 포커스가 정리된 뒤 ERP 동작(대개 확인 창·모달)을 연다.
-              window.setTimeout(() => e.run(native), 0)
-            }}
-          >
-            {e.text}
-            {e.tooltip && <CircleHelp className="ml-auto size-4 text-muted-foreground" />}
-          </ContextMenuItem>
-        )
-    }
-  })
-}
-
 export function rowMenuShortcut(e: Pick<KeyboardEvent, "code" | "key" | "altKey" | "metaKey" | "ctrlKey" | "shiftKey" | "isComposing">) {
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) return
   if (e.code === "KeyQ" || e.key.toLowerCase() === "q") return "send"
@@ -151,7 +104,7 @@ export function RowContextMenuContent({
   onSelectOnly,
   onShowOriginal,
 }: {
-  menu: RowMenuState | null
+  menu: RowMenuContent | null
   /** 선택한 행에 적용되는 작업을 골랐을 때. 메뉴가 닫히기 전에 부른다. */
   onAction: () => void
   onSelectOnly: () => void
@@ -160,12 +113,11 @@ export function RowContextMenuContent({
   const detailRef = useRef<HTMLDivElement>(null)
   const sendRef = useRef<HTMLDivElement>(null)
   const shopRef = useRef<HTMLDivElement>(null)
-  const send = productSendAction(menu?.actions)
-  const sendEl = send?.el
+  const send = menu?.actions?.shortcut
   const sendDisabled = !menu?.selected || send?.disabled
   const disabled = !menu?.detail || menu.detail.disabled
   useEffect(() => {
-    if (!menu?.detail && !menu?.shop && !sendEl) return
+    if (!menu?.detail && !menu?.shop && !send) return
     function shortcut(e: KeyboardEvent) {
       const action = rowMenuShortcut(e)
       const item = action && { send: sendRef, detail: detailRef, shop: shopRef }[action].current
@@ -177,12 +129,12 @@ export function RowContextMenuContent({
     }
     window.addEventListener("keydown", shortcut, true)
     return () => window.removeEventListener("keydown", shortcut, true)
-  }, [menu, sendEl])
+  }, [menu, send])
   if (!menu) return null
   // 구분선은 「처리」와 겹치는 것을 뺀 뒤에도 남는 항목이 있을 때만 긋는다.
-  const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, selectionLabels(menu.actions)) : menu.entries)
-  const selection = menu.actions && hasSelectionActions(menu.actions) ? menu.actions : null
-  const hasTools = menu.detail || sendEl || menu.shop || menu.add || menu.reference || menu.selected > 1 || menu.assign || selection
+  const entries = menu.entries && foldSections(menu.actions ? withoutDuplicates(menu.entries, menu.actions.labels) : menu.entries)
+  const selection = menu.actions?.entries.length ? menu.actions.entries : null
+  const hasTools = menu.detail || send || menu.shop || menu.add || menu.reference || menu.selected > 1 || menu.assign || selection
   return (
     <ContextMenuContent className="w-60" onContextMenu={(e) => e.preventDefault()}
       // 하위 메뉴와 키보드 실행도 click으로 온다. 그 행의 버튼을 바로 누르는 항목(상세·추가)은 선택이 필요 없어 뺀다.
@@ -190,36 +142,35 @@ export function RowContextMenuContent({
         const item = (e.target as Element).closest("[role=menuitem]")
         if (item && !item.matches("[data-disabled],[aria-haspopup],[data-row-only]")) onAction()
       }}>
-      <div className="px-2 pt-2 pb-1 text-label text-muted-foreground">
+      <div className="px-2 pt-2 pb-1 type-help">
         {menu.temporary ? "우클릭한 행에만 적용" : <>선택 <b className="font-semibold text-foreground">{formatCount(menu.selected)}</b>{menu.unit}에 적용</>}
         {menu.offscreen > 0 && <span className="text-warning-fg"> · 화면 밖 {formatCount(menu.offscreen)}{menu.unit} 포함</span>}
       </div>
-      {menu.detail && <ContextMenuItem ref={detailRef} data-row-only className="text-table" disabled={disabled}
+      {menu.detail && <ContextMenuItem ref={detailRef} data-row-only disabled={disabled}
         aria-keyshortcuts="E" onSelect={event => {
           if (!disabled) window.setTimeout(() => menu.detail?.click(event), 0)
         }}>
         {menu.detail.label}
         <ContextMenuShortcut>E</ContextMenuShortcut>
       </ContextMenuItem>}
-      {sendEl && <ContextMenuItem ref={sendRef} className="text-table" disabled={sendDisabled}
+      {send && <ContextMenuItem ref={sendRef} disabled={sendDisabled}
         aria-keyshortcuts="Q" onSelect={() => {
-          if (!sendDisabled) runAction(sendEl)
+          if (!sendDisabled) send.run()
         }}>
-        상품전송
+        {send.label}
         <ContextMenuShortcut>Q</ContextMenuShortcut>
       </ContextMenuItem>}
-      {menu.shop && <ContextMenuItem ref={shopRef} data-row-only className="text-table" disabled={menu.shop.disabled}
+      {menu.shop && <ContextMenuItem ref={shopRef} data-row-only disabled={menu.shop.disabled}
         aria-keyshortcuts="V" onSelect={event => window.setTimeout(() => menu.shop?.click(event), 0)}>
         {menu.shop.label}
         <ContextMenuShortcut>V</ContextMenuShortcut>
       </ContextMenuItem>}
-      {menu.add && <ContextMenuItem data-row-only className="text-table" disabled={menu.add.disabled || menu.selected > 1}
+      {menu.add && <ContextMenuItem data-row-only disabled={menu.add.disabled || menu.selected > 1}
         onSelect={event => window.setTimeout(() => menu.add?.click(event), 0)}>{menu.add.label}</ContextMenuItem>}
-      {menu.reference && <ContextMenuItem data-row-only className="text-table" disabled={menu.reference.disabled}
+      {menu.reference && <ContextMenuItem data-row-only disabled={menu.reference.disabled}
         onSelect={event => window.setTimeout(() => menu.reference?.click(event), 0)}>{menu.reference.label}</ContextMenuItem>}
       {menu.selected > 1 && (
         <ContextMenuItem
-          className="text-table"
           onSelect={(ev) => {
             // 메뉴를 닫지 않고, 이 행만 선택한 상태로 다시 구성한다.
             ev.preventDefault()
@@ -230,18 +181,18 @@ export function RowContextMenuContent({
         </ContextMenuItem>
       )}
       {menu.assign && <CategoryMenu {...menu.assign} />}
-      {selection && <SelectionContextItems model={selection} />}
+      {selection && <><ContextMenuSeparator /><MenuItems items={selection} context /></>}
       {hasTools && (!entries || entries.length > 0) && <ContextMenuSeparator />}
       {entries ? (
         entries.length ? (
-          renderEntries(entries)
+          <MenuItems items={entries} context />
         ) : hasTools ? null : (
-          <ContextMenuLabel className="text-label font-normal text-muted-foreground">쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
+          <ContextMenuLabel>쓸 수 있는 작업이 없습니다.</ContextMenuLabel>
         )
       ) : (
         <>
-          <ContextMenuLabel className="text-label font-normal text-muted-foreground">플토 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
-          {onShowOriginal && <ContextMenuItem className="text-table" onSelect={onShowOriginal}>
+          <ContextMenuLabel>플토 메뉴를 불러오지 못했습니다.</ContextMenuLabel>
+          {onShowOriginal && <ContextMenuItem onSelect={onShowOriginal}>
             원래 표 보기
           </ContextMenuItem>}
         </>

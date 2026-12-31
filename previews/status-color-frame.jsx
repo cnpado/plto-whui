@@ -1,9 +1,9 @@
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
-import {ORDER_STATUS,needsWork,orderStatus} from "@/bridge/order-status"
+import {ORDER_STATUS,needsWork,orderStatus,orderStatusValue} from "@/bridge/order-status"
 import {SALE_STATUS} from "@/bridge/sale-status"
 import {INQUIRY_STATUS,STOCK_STATUS,WORK_STATUS} from "@/bridge/service-status"
-import {OrderStatus,StatusBadge} from "@/ui/StatusBadge"
+import { StatusBadge } from "@/ui/StatusBadge"
 import {StatusRow} from "@/ui/shell/StatusRow"
 
 const [kind,state]=location.hash.slice(1).split("-")
@@ -21,7 +21,7 @@ const meaningOf=name=>service?service[name]:sale?SALE_STATUS[name]:orderStatus(n
 const counts=names.map((_,i)=>state==="empty"?0:(i*37+12)%140+1)
 
 function Preview() {
-  const [picked,pick]=useState(sale?[]:["전체"])
+  const [picked,pick]=useState(sale?[]:[state==="held"?"주문보류":"전체"])
   const option=(label,count)=>{
     const m=label==="전체"?null:meaningOf(label)
     return {label,count:kind==="inquiry"?undefined:String(count),active:picked.includes(label),tone:m?.tone,hint:m?.meaning,
@@ -33,7 +33,7 @@ function Preview() {
     {kind!=="work" && <StatusRow label="상태" multiple={sale} options={sale?options:[option("전체",counts.reduce((a,b)=>a+b,0)),...options]}/>}
     {state!=="empty" && <ul className={`flex flex-col gap-2 px-4 text-table ${kind==="work"?"pt-4":""}`}>
       {names.map(name=><li key={name} className="flex gap-4">
-        <span className="w-32 shrink-0">{sale || service?<StatusBadge tone={meaningOf(name).tone}>{name}</StatusBadge>:<OrderStatus status={name}/>}</span>
+        <span className="w-32 shrink-0">{sale || service?<StatusBadge tone={meaningOf(name).tone}>{name}</StatusBadge>:<StatusBadge {...orderStatusValue(name)} />}</span>
         <span className="text-muted-foreground">{meaningOf(name).meaning}</span>
       </li>)}
     </ul>}

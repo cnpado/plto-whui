@@ -30,9 +30,13 @@ export type LibraryImage = {
   used: number
   lastUsed?: number
   hidden?: boolean
-  /** 같은 주소에 새 버전을 올릴 수 있는 공용 이미지 */
-  shared?: { version: number; previous: { version: number; at: number; by: string }[] }
+  /** 같은 주소에 다른 이미지를 덮어쓴 기록. 덮어쓴 적이 없으면 없다. at, by는 그 판을 올린 때와 사람이다. */
+  shared?: { version: number; at?: number; by?: string; previous: { version: number; at: number; by: string; url?: string; width?: number; height?: number }[] }
 }
+/** 화면에 보일 주소. 덮어쓴 이미지는 브라우저에 남은 이전 내용이 보이지 않게 판을 붙인다. 상세설명에는 image.url을 넣는다. */
+export const imageSrc = ({ url, shared }: Pick<LibraryImage, "url" | "shared">) => shared && url.startsWith("https:") ? `${url}?v=${shared.version}` : url
+/** 덮어쓴 이미지가 보이는 때. soon: 몇 분 안에 / stuck: Cloudflare에 남은 이전 이미지를 직접 지워야 할 수 있음 */
+export type Reach = "soon" | "stuck"
 export type ImageSet = { id: string; name: string; images: string[] }
 
 /** 보관함을 연 자리. 관리 화면에서 열면 넣기 없이 정리만 한다. */
@@ -117,8 +121,8 @@ export type LibraryView = {
   sets: ImageSet[]
   /** 이 창에서 올린 이미지. 올린 순서대로 둔다. */
   fresh: string[]
-  /** 쓰는 상품이 모두 바뀌는 공용 이미지 교체를 할 수 있는 계정 */
-  canReplace: boolean
+  /** 쓰는 상품이 모두 바뀌는 덮어쓰기를 할 수 있는 계정. 서버가 덮어쓰기를 모르면 undefined */
+  canReplace?: boolean
 }
 export type LibraryPatch = Partial<Pick<LibraryImage, "name" | "purpose" | "brand" | "product" | "hidden">>
 export type LibrarySource = {
@@ -128,7 +132,7 @@ export type LibrarySource = {
   update(ids: string[], patch: LibraryPatch): Promise<void>
   saveSet(name: string, images: string[]): Promise<void>
   removeSet(id: string): Promise<void>
-  /** 같은 주소에 새 버전을 올린다. */
-  replace(id: string, file: File): Promise<void>
-  restore(id: string, version: number): Promise<void>
+  /** 주소를 그대로 두고 다른 이미지로 덮어쓴다. */
+  replace(id: string, file: File): Promise<Reach>
+  restore(id: string, version: number): Promise<Reach>
 }

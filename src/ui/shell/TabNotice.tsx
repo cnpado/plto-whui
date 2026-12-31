@@ -5,5 +5,5 @@ export const tabMessages = {
 }
 
 export function TabNotice({ text }: { text: string }) {
-  return <div role="status" className="enter-down pointer-events-none fixed top-12 left-1/2 z-(--z-notice) w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 text-table text-sidebar-active-foreground">{text}</div>
+  return <div role="status" className="enter-down pointer-events-none fixed top-14 left-1/2 z-(--z-notice) w-max max-w-[calc(100%-32px)] -translate-x-1/2 rounded-lg bg-sidebar px-4 py-2 type-table text-sidebar-active-foreground">{text}</div>
 }

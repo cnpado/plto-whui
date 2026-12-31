@@ -15,9 +15,12 @@ import { rebuiltSource } from "@/bridge/product-add"
 import { productForm, setProductForm } from "@/bridge/product-form"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
 import { PortalContainerContext } from "@/lib/portal"
-import { Memos } from "@/ui/DetailPanel"
-import { MemoDot } from "@/ui/MemoImportant"
-import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "@/ui/memo-flags"
+import { activitySource } from "@/bridge/grid-activity"
+import { Memos } from "@/ui/ActivityPanel"
+import { MemoIcon } from "@/ui/MemoImportant"
+import { MEMO_LEVEL_LABEL } from "@/lib/activity"
+import { useMemoFlags } from "@/bridge/memo-flags"
+import { rowMemoLevel } from "@/bridge/grid-memo"
 
 type ShadowParts = (host: HTMLElement) => { container: HTMLElement; portal: HTMLElement }
 type Parts = {
@@ -88,7 +91,7 @@ export function Activity({ target, log }: { target: DetailTarget; log: boolean }
   // 창의 최대 높이에서 머리말·하단(200px)과 본문 여백·탭(96px)을 뺀 만큼 채운다.
   return <div className="h-[calc(100vh-296px)] min-h-80 overflow-hidden rounded-lg border"
     onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
-    <Memos grid={grid} row={row} code={code} log={log}/>
+    <Memos source={activitySource(grid, row, code)} log={log}/>
   </div>
 }
 
@@ -107,8 +110,7 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
   const supported = tabs.some(t => t.selected) && tabs.every(t => t.label && !t.a.matches(".dropdown-toggle")) &&
     new Set(tabs.map(t => t.label)).size === tabs.length
   const shared = !!target && supported && activity !== null && tabs.some(t => !t.blocked && t.label === activity)
-  const level = target && targetLevel(flags, target.code, target.id, Number(target.row.entity.memo_yn) > 0,
-    Number(target.row.entity.memo_complete_yn) > 0)
+  const level = target && rowMemoLevel(flags, target.row, target.code, target.id)
   useReplacement(nav, supported)
   useReplacement(panel, shared)
   if (!supported) return null
@@ -131,7 +133,7 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
       }}>
       {tabs.map(({ label, blocked }) => <ToggleGroupItem key={label} value={label} disabled={blocked}>
         {label}
-        {label === "메모" && level && <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]}/>}
+        {label === "메모" && level && <MemoIcon level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]}/>}
       </ToggleGroupItem>)}
     </ToggleGroup>
     {target && visited && <div className={shared ? "mt-4" : "hidden"}>

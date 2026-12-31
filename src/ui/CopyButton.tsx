@@ -7,8 +7,8 @@ export function CopyButton({ text }: { text: string }) {
   return (
     <Button
       variant="ghost"
-      size="icon-xs"
-      className="size-5 shrink-0 text-subtle-foreground hover:text-foreground"
+      size="icon-inline"
+      className="shrink-0 text-subtle-foreground hover:text-foreground"
       title="복사"
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
