@@ -388,7 +388,7 @@ const QUICK: { action: QuickAction; label: string; icon: typeof Plus; key: strin
   { action: "setup", label: "퀵수집 설정", icon: Settings, key: null, hint: "퀵수집 설정 (수집할 작업과 쇼핑몰)" },
 ]
 
-const shortcutItem = "h-full rounded-none hover:bg-sidebar-border aria-expanded:bg-sidebar-border focus-visible:ring-inset"
+const shortcutItem = "h-full rounded-none hover:bg-sidebar-panel-hover aria-expanded:bg-sidebar-active focus-visible:ring-inset"
 
 /** ERP 위쪽 헤더의 퀵등록·퀵수집과 퀵수집 설정. 표시와 사용 가능 여부는 ERP 버튼을 따른다. 퀵수집은 F10으로도 실행한다. */
 function QuickActions({ onRun }: { onRun: () => void }) {

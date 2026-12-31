@@ -24,7 +24,7 @@ export function RailButton({ active, round, className, ...props }: React.Compone
   return <button type="button" {...props} className={cn(
     "relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center gap-1 p-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
     round ? "rounded-xl" : "rounded-lg",
-    active ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-panel hover:text-sidebar-foreground-hover",
+    active ? "bg-sidebar-active text-sidebar-active-foreground" : "text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-foreground-hover",
     className,
   )} />
 }

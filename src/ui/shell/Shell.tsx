@@ -172,7 +172,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"
             title="홈으로"
-            className="hover:bg-sidebar-panel"
+            className="hover:bg-sidebar-hover"
             onClick={() => { setDispatchAccount(null); (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click() }}
           >
             <img src={logoUrl} width={20} height={20} alt="플토" />
@@ -277,7 +277,7 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-hover"
     >
       <img src={logoUrl} width={16} height={16} alt="" /> 새 화면으로 보기
     </Button>

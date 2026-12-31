@@ -23,10 +23,17 @@ test("보조 글자는 평소 놓이는 면에서 읽힌다", () => {
   // 지금 보는 줄과 고른 줄은 보조 글자를 neutral-fg로 바꾼다.
   atLeast(4.5, "neutral-fg", ["row-current", "row-selected", "row-selected-hover", "row-selected-strong"])
   atLeast(4.5, "selected-foreground-muted", ["primary", "selected-hover"])
-  atLeast(4.5, "sidebar-muted-foreground", ["sidebar", "sidebar-panel", "sidebar-panel-hover"])
+  atLeast(4.5, "sidebar-muted-foreground", ["sidebar", "sidebar-hover", "sidebar-panel", "sidebar-panel-hover"])
   // 업무 탭 줄(face-bar): 이름과 건수, 급한 숫자, 채운 원 안의 숫자, 연결 문제 아이콘
-  for (const front of ["sidebar-foreground", "sidebar-danger-fg", "warning"]) atLeast(4.5, front, ["sidebar", "sidebar-panel"])
+  for (const front of ["sidebar-foreground", "sidebar-danger-fg", "warning"]) atLeast(4.5, front, ["sidebar", "sidebar-hover", "sidebar-panel", "sidebar-panel-hover"])
   for (const front of ["sidebar-active-foreground", "selected-foreground-muted", "danger-line", "warning"]) atLeast(4.5, front, ["sidebar-active"])
+  for (const front of ["sidebar-active-foreground", "selected-foreground-muted", "danger-line"]) atLeast(4.5, front, ["sidebar-active-hover"])
+})
+
+test("어두운 면은 바탕, 올림, 고름 순으로 밝아진다", () => {
+  for (const steps of [["sidebar", "sidebar-hover", "sidebar-active", "sidebar-active-hover"], ["sidebar-panel", "sidebar-panel-hover", "sidebar-active"]]) {
+    steps.slice(1).forEach((name, i) => assert(luminance(name) > luminance(steps[i]), `--${name}은 --${steps[i]}보다 밝아야 한다`))
+  }
 })
 
 test("색조 글자는 자기 면과 흰 바탕에서 읽힌다", () => {
@@ -45,5 +52,5 @@ test("단독 메모 아이콘은 선택한 현재 행과 그 위 버튼에서도
 test("포커스 선은 놓이는 면과 구분된다", () => {
   atLeast(3, "ring", ["background", "panel", "field", "panel-field", "field-hover", "panel-field-hover", "row-current", "row-selected", "row-selected-hover", "row-selected-strong", "danger-bg", "edited"])
   // 검은 선택 면(face-selected)과 고른 칩의 밝은 선
-  atLeast(3, "field-base", ["primary", "selected-hover", "sidebar", "sidebar-panel", "sidebar-active"])
+  atLeast(3, "field-base", ["primary", "selected-hover", "sidebar", "sidebar-hover", "sidebar-panel", "sidebar-panel-hover", "sidebar-active", "sidebar-active-hover"])
 })

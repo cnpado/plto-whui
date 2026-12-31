@@ -8,7 +8,7 @@ export function ListButton({ sidebar, selected, picked, className, ...props }: P
   return <Button variant="ghost" size="sm" {...props} className={cn(
     "h-auto min-w-0 justify-start gap-2 px-2 py-2 text-left font-normal focus-visible:ring-inset",
     sidebar
-      ? selected ? "bg-sidebar-panel-active text-sidebar-active-foreground hover:bg-sidebar-panel-active"
+      ? selected ? "bg-sidebar-active text-sidebar-active-foreground hover:bg-sidebar-active"
         : "text-sidebar-foreground hover:bg-sidebar-panel-hover hover:text-sidebar-foreground-hover"
       : selected && "font-semibold text-foreground",
     // 버튼의 눌림·펼침 면이 선택 면을 덮지 않게 같은 상태에서도 다시 정한다.

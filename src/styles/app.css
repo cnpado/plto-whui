@@ -168,13 +168,15 @@
   --sidebar: var(--foreground); /* zinc-900 */
   --sidebar-foreground: var(--subtle-foreground); /* zinc-400 */
   --sidebar-foreground-hover: var(--muted); /* zinc-100 */
-  --sidebar-active: var(--info); /* zinc-700: 고른 메뉴와 업무 탭. 바탕보다 밝아야 구분된다 */
+  /* 어두운 면은 바탕 → 올림 → 고름 순으로 밝아진다. 상태 색(info)과 값이 같아도 따로 정한다. */
+  --sidebar-hover: #27272a; /* zinc-800: 레일·업무 탭 줄에서 마우스를 올린 것 */
+  --sidebar-active: #3f3f46; /* zinc-700: 고른 메뉴와 업무 탭, 패널을 연 버튼 */
+  --sidebar-active-hover: #52525b; /* zinc-600: 고른 면 위의 버튼에 마우스를 올렸을 때 */
   --sidebar-active-foreground: var(--card);
-  --sidebar-panel: var(--info-fg); /* zinc-800: ☰ 메뉴 */
-  --sidebar-panel-hover: #1e1e21; /* zinc-800과 900 사이 */
-  --sidebar-panel-active: var(--sidebar);
-  --sidebar-border: var(--info); /* zinc-700 */
-  --sidebar-muted-foreground: #8e8e98; /* 어두운 면에서 4.5:1을 넘는 보조 글자 */
+  --sidebar-panel: var(--sidebar-hover); /* zinc-800: ☰ 메뉴, 바로가기 상자 */
+  --sidebar-panel-hover: #333338; /* zinc-800과 700 사이. 고른 것은 sidebar-active */
+  --sidebar-border: var(--sidebar-active); /* 선에만 쓴다 */
+  --sidebar-muted-foreground: #9c9ca6; /* 어두운 면에서 4.5:1을 넘는 보조 글자 */
   --sidebar-danger-fg: #f87171; /* red-400: 어두운 면 위의 급한 숫자 */
 
   /* 움직임. 나타날 때만 쓴다 */
@@ -324,11 +326,12 @@
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-foreground-hover: var(--sidebar-foreground-hover);
+  --color-sidebar-hover: var(--sidebar-hover);
   --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-hover: var(--sidebar-active-hover);
   --color-sidebar-active-foreground: var(--sidebar-active-foreground);
   --color-sidebar-panel: var(--sidebar-panel);
   --color-sidebar-panel-hover: var(--sidebar-panel-hover);
-  --color-sidebar-panel-active: var(--sidebar-panel-active);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
 }
@@ -350,11 +353,14 @@
   /* 업무 탭 줄(레일과 같은 어두운 면) 위의 탭과 버튼. 고른 탭과 패널을 연 버튼은 레일과 같은 sidebar-active 면을 쓴다. */
   .face-bar {
     --foreground: var(--sidebar-active-foreground); --muted-foreground: var(--sidebar-foreground);
-    --accent: var(--sidebar-panel); --field: var(--sidebar-panel); --field-hover: var(--sidebar-panel); --ring: var(--field-base);
+    --accent: var(--sidebar-hover); --field: var(--sidebar-panel); --field-hover: var(--sidebar-hover); --ring: var(--field-base);
     --primary: var(--card); --primary-foreground: var(--sidebar); --danger-fg: var(--sidebar-danger-fg); --warning-fg: var(--warning);
   }
   /* 고른 탭과 패널을 연 버튼은 면이 밝아지므로 보조 글자와 급한 숫자도 한 단계 밝힌다. */
-  .face-bar:is([data-active], [aria-expanded="true"]) { --muted-foreground: var(--selected-foreground-muted); --danger-fg: var(--danger-line); }
+  .face-bar:is([data-active], [aria-expanded="true"]) {
+    --muted-foreground: var(--selected-foreground-muted); --danger-fg: var(--danger-line);
+    --accent: var(--sidebar-active-hover); --field-hover: var(--sidebar-active-hover);
+  }
   /* 작업 영역의 왼쪽 위 모서리. 플토 원본과 새 화면이 똑같이 깎여 보이도록 화면을 자르지 않고 줄 쪽에서 덮는다. */
   .work-corner {
     position: absolute; top: 100%; left: 0; width: 16px; height: 16px; pointer-events: none;

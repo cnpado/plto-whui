@@ -29,7 +29,7 @@ export function MenuDrawer({ title, groups, state, pins, onPick, onClose, onSear
       <div className="flex items-center justify-between gap-2">
         <Button variant="ghost" size="icon-xs"
           aria-label="메뉴 닫기"
-          className="text-sidebar-foreground-hover hover:bg-sidebar-panel-active hover:text-sidebar-active-foreground"
+          className="text-sidebar-foreground-hover hover:bg-sidebar-panel-hover hover:text-sidebar-active-foreground"
           onClick={onClose}
         >
           <Menu className="size-5" />
@@ -51,7 +51,7 @@ export function MenuDrawer({ title, groups, state, pins, onPick, onClose, onSear
                   return (
                     // 면은 행 전체에 두어 별표까지 한 줄로 보인다.
                     <li key={it.label + it.state} className={cn("flex items-center rounded-lg pr-1", on
-                      ? "bg-sidebar-panel-active text-sidebar-active-foreground"
+                      ? "bg-sidebar-active text-sidebar-active-foreground"
                       : "text-sidebar-foreground hover:bg-sidebar-panel-hover hover:text-sidebar-foreground-hover")}>
                       <ListButton sidebar
                         aria-current={on ? "page" : undefined}

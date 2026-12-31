@@ -9,7 +9,7 @@ import { Button } from "./button"
 export function Callout({ children, onClick, onClose }: { children: string; onClick: () => void; onClose: () => void }) {
   return <div role="status" className="enter-down absolute top-full right-2 mt-1 flex items-center rounded-lg bg-sidebar text-table text-sidebar-active-foreground">
     <span aria-hidden className="absolute -top-1 right-8 size-2 rotate-45 bg-sidebar" />
-    <Button variant="ghost" className="rounded-r-none pr-2 pl-3 font-medium hover:bg-sidebar-panel-hover hover:text-sidebar-active-foreground" onClick={onClick}>{children}</Button>
-    <Button variant="ghost" size="icon" aria-label="안내 닫기" className="rounded-l-none text-sidebar-foreground hover:bg-sidebar-panel-hover hover:text-sidebar-active-foreground" onClick={onClose}><X /></Button>
+    <Button variant="ghost" className="rounded-r-none pr-2 pl-3 font-medium hover:bg-sidebar-hover hover:text-sidebar-active-foreground" onClick={onClick}>{children}</Button>
+    <Button variant="ghost" size="icon" aria-label="안내 닫기" className="rounded-l-none text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-active-foreground" onClick={onClose}><X /></Button>
   </div>
 }
