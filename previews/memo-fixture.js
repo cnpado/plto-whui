@@ -14,7 +14,18 @@ const orders=["무선 키보드 세트","저소음 마우스","노트북 거치�
 if(["consult-lines","consult-line-picked","link-lines"].includes(mode)){
   orders.push({...orders[1],uniq:"509",shop_sale_name:"노트북 거치대",shop_opt_name:"접이식",sale_cnt:2})
 }
-export const grid={memoOrders:()=>orders,screenStatus:"배송관리"}
+let tableVersion=0
+const orderListeners=new Set()
+export const grid={
+  memoOrders:()=>mode==="link-no-list"||mode==="link-loading"?[]:tableVersion?orders.slice(1):orders,
+  screenStatus:"배송관리",isOrderList:true,snapshot:()=>({loading:mode==="link-loading"}),
+  getVersion:()=>tableVersion,
+  subscribe:listener=>{orderListeners.add(listener);return()=>orderListeners.delete(listener)},
+}
+export function nextOrderPage(){
+  tableVersion++
+  orderListeners.forEach(listener=>listener())
+}
 export const memoIdentity=()=>identity, injector=()=>null, useAdminSession=()=>{}, useDeployment=()=>{}
 export const localNetworkPermission=async()=>"granted",findHoldMemo=()=>undefined,watchOrderHold=()=>()=>{},completeShippedHolds=async()=>[]
 export const samePhone=(o,p)=>o.order_htel===p.replace(/\D/g,""), automaticOrder=()=>null

@@ -9,7 +9,7 @@ import {MemoButton} from "@/components/ui/cell-button"
 import {MemoIcon} from "@/ui/MemoImportant"
 import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
 import {OrderStatus} from "@/ui/StatusBadge"
-import {grid,mode} from "./memo-fixture.js"
+import {grid,mode,nextOrderPage} from "./memo-fixture.js"
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
 installScrollbars(shadow)
@@ -132,10 +132,17 @@ async function open() {
   if(mode==="complete-confirm")await click("완료 처리")
   if(mode==="settings")await click("접수 설정")
   if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")
-  if(["link","link-lines","match","mismatch"].includes(mode)){
+  if(mode.startsWith("link")||mode==="match"||mode==="mismatch"){
     await click("주문 연결")
     if(mode==="link-lines")return input('input[placeholder^="현재 표에서"]',"DEMO-1001")
-    if(mode!=="link")await click(mode==="match"?"DEMO-1000":"DEMO-1001")
+    if(mode==="link-empty")return input('input[placeholder^="현재 표에서"]',"없는 상품")
+    if(mode==="link-changed"){
+      await click("DEMO-1000")
+      await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="연결하고 메모 등록"))
+      nextOrderPage()
+      return
+    }
+    if(mode==="match"||mode==="mismatch")await click(mode==="match"?"DEMO-1000":"DEMO-1001")
   }
 }
 void open()

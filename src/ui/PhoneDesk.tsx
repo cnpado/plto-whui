@@ -10,7 +10,7 @@ import {Checkbox} from "@/components/ui/checkbox"
 import {ListButton} from "@/components/ui/list-button"
 import {Notice} from "@/components/ui/notice"
 import {canDismiss,checkAccount,connectOrder,lookup,recentHistory,recentNotes,type Incoming} from "@/bridge/consultation"
-import {request,saveMessage,type Feed,type Order,type Session} from "@/bridge/team-memos"
+import {request,samePhone,saveMessage,type Feed,type Order,type Session} from "@/bridge/team-memos"
 import {loadErpMemos} from "@/bridge/erp-grid"
 import {injector} from "@/bridge/erp-shell"
 import {MemoOrderSummary} from "./MemoOrderSummary"
@@ -287,6 +287,9 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           </span> : <span>{reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>}
           {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
         </div>
+        {selected && !samePhone(selected,call.phone) && <p className="text-label text-warning-fg">
+          발신번호와 주문 연락처가 일치하는지 확인할 수 없습니다. 주문번호를 확인하세요.
+        </p>}
         <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}
           submitLabel={selected ? outside ? "선택한 주문에 등록" : "주문 메모 등록" : reply ? "답글 등록" : undefined}/>
       </>}

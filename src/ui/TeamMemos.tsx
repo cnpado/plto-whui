@@ -5,7 +5,7 @@ import { useDeployment } from "./useDeployment"
 import { MemoComposer, MemoSubmit, mentionText } from "./MemoComposer"
 import { ListButton } from "@/components/ui/list-button"
 import { Notice } from "@/components/ui/notice"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { timeText } from "@/lib/date"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
@@ -35,6 +35,7 @@ import { destinationLabel, openDestination, type MemoDestination } from "@/bridg
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
+import { EmptyMessage } from "@/components/ui/empty-message"
 
 const blank = { name: "", phone: "", compare: false, auto: false }
 const date = timeText
@@ -141,6 +142,47 @@ function ConsultationReceipt({note,open}:{note:Note;open:()=>void}) {
   </ListButton>
 }
 
+const quiet = () => () => {}
+const noVersion = () => 0
+
+/** 조회나 페이지 이동으로 표가 바뀌면 저장 직전까지 기다리지 않고 연결 가능한 주문을 바꾼다. */
+function OrderPicker({ grid, account, note, busy, connect }: {
+  grid?: ErpGrid
+  account: string
+  note: Note
+  busy: boolean
+  connect: (grid: ErpGrid, order: Order) => void
+}) {
+  const [query, search] = useState("")
+  const [chosen, choose] = useState<Order>()
+  useSyncExternalStore(grid?.subscribe ?? quiet, grid?.getVersion ?? noVersion)
+  const orders = grid?.memoOrders(account) ?? []
+  if (!orders.length && grid?.isOrderList && grid.snapshot().loading) return <Loading>주문을 불러오는 중…</Loading>
+  if (chosen && !orders.includes(chosen)) return <>
+    <Alert variant="warning"><AlertDescription>주문 목록이 바뀌었습니다. 연결할 주문을 다시 선택하세요.</AlertDescription></Alert>
+    <Button variant="outline" size="sm" disabled={busy} onClick={() => choose(undefined)}>주문 다시 선택</Button>
+  </>
+  if (!grid || !orders.length) return <EmptyMessage>주문 화면에서 대상 주문을 조회한 뒤 연결하세요.</EmptyMessage>
+  const matches = chosen ? [chosen] : orders
+    .filter(o => includes([o.shop_ord_no, o.uniq, o.order_name, o.to_name, o.shop_sale_name, o.shop_opt_name, o.shop_id, o.shop_name].join(" "), query))
+    .sort((a, b) => note.compare ? Number(samePhone(b, note.phone)) - Number(samePhone(a, note.phone)) : 0)
+  return <>
+    {!chosen && <SearchInput placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={query} disabled={busy} onValueChange={search}/>}
+    {!matches.length && <EmptyMessage>현재 표에 일치하는 주문이 없습니다.</EmptyMessage>}
+    {matches.map(o => <ListButton key={String(o.uniq)} disabled={busy} aria-pressed={chosen === o} picked={chosen === o}
+      className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", !chosen && "bg-panel")}
+      onClick={() => choose(chosen ? undefined : o)}>
+      <MemoOrderSummary order={o} />
+      {note.compare && samePhone(o, note.phone) && <span className="block text-info-fg">연락처 일치</span>}
+    </ListButton>)}
+    {chosen && <>
+      {!samePhone(chosen, note.phone) && <Alert variant="warning"><AlertDescription>연락처가 일치하는지 확인할 수 없습니다. 주문번호를 확인하세요.</AlertDescription></Alert>}
+      <p>전체 대화 {note.messages.length}건을 선택한 주문의 메모로 등록합니다.</p>
+      <Button loading={busy} onClick={() => connect(grid, chosen)}>연결하고 메모 등록</Button>
+    </>}
+  </>
+}
+
 function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof memoIdentity>>; grid?: ErpGrid }) {
   const {account} = identity
   // 여닫기는 업무 탭 줄의 메모 버튼(WorkTabs)과 같이 쓴다.
@@ -156,12 +198,10 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const [screen, view] = useState<"list"|"new"|"detail"|"link"|"settings">("list")
   const [tab, setTab] = useState<MemoTab>("일반")
   const [queries, setQueries] = useState<Partial<Record<MemoTab, string>>>({})
-  const [linkQuery, searchLink] = useState("")
-  const query = screen === "link" ? linkQuery : queries[tab] ?? ""
+  const query = queries[tab] ?? ""
   const [expandedTabs, setExpandedTabs] = useState<Partial<Record<MemoTab, boolean>>>({})
   const expanded = !!expandedTabs[tab]
   const [id, select] = useState("")
-  const [chosen, choose] = useState<Order>()
   const [form, edit] = useState<Settings>(blank)
   const [personal, setPersonal] = useState(false)
   // 새 메모를 고정하는 방식
@@ -425,9 +465,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
 
   function go(next: typeof screen, n?: Note) {
     error("")
-    choose(undefined)
     selectLog(undefined)
-    if (next === "link" || screen === "link") searchLink("")
     if (next === "new") { edit(blank); setKind(""); setPersonal(false) }
     if (n) {
       select(n.id)
@@ -772,24 +810,11 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           </div>
         </> : note && <>
           <p className="text-muted-foreground">{title(note)} · <PhoneLink value={note.phone}/></p>
-          {!chosen && <SearchInput placeholder="현재 표에서 주문번호, 이름, 상품 검색" value={linkQuery} onValueChange={searchLink}/>}
-          {!orders.length && <p>주문 화면에서 대상 주문을 조회한 뒤 연결하세요.</p>}
-          {orders.filter(o => chosen ? chosen === o : includes([o.shop_ord_no,o.uniq,o.order_name,o.to_name,o.shop_sale_name].join(" "),query))
-            .sort((a,b)=>note.compare ? Number(samePhone(b,note.phone))-Number(samePhone(a,note.phone)) : 0)
-            .map(o => <ListButton key={String(o.uniq)} aria-pressed={chosen === o} picked={chosen === o} className={cn("block w-full space-y-1 rounded-lg p-3 whitespace-normal", chosen !== o && "bg-panel")} onClick={() => choose(chosen ? undefined : o)}>
-              <MemoOrderSummary order={o} />
-              {note.compare && samePhone(o,note.phone) && <p className="text-info-fg">연락처 일치</p>}
-            </ListButton>)}
-          {chosen && <>
-            {!orders.includes(chosen) && <Button variant="outline" onClick={() => choose(undefined)}>주문 다시 선택</Button>}
-            {!samePhone(chosen,note.phone) && <Alert variant="warning"><AlertDescription>연락처가 일치하는지 확인할 수 없습니다. 주문번호를 확인하세요.</AlertDescription></Alert>}
-            <p>전체 대화 {note.messages.length}건을 선택한 주문의 메모로 등록합니다.</p>
-            <Button disabled={busy || !grid || !orders.includes(chosen)} onClick={() => run(async () => {
-              await register(session,grid!,note,chosen,false,current)
-              setTab("주문")
-              go("detail")
-            })}>연결하고 메모 등록</Button>
-          </>}
+          <OrderPicker key={note.id} grid={grid} account={account} note={note} busy={busy} connect={(table, order) => void run(async () => {
+            await register(session,table,note,order,false,current)
+            setTab("주문")
+            go("detail")
+          })}/>
         </>}
       </div>
       {newFooter}
