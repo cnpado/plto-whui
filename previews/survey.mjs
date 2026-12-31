@@ -284,4 +284,8 @@ export const survey=[
     found:["검색 결과에만 적용되는 체크박스 옆에 전체 쇼핑몰의 주문 건수가 표시됐습니다. 검색 밖에 남은 선택을 확인하기 어려웠습니다."],
     changed:["검색 결과에 해당하는 주문 수만 표시하고, 결과가 없을 때 전체 선택을 잠급니다. 적용 전에 고른 계정 수와 검색 밖 선택 수를 구분합니다."],
     views:[["전체","tables.html","order-filter"],["다른 계정 검색","tables.html","order-filter-search"],["결과 없음","tables.html","order-filter-empty"]]},
+  {title:"업무별 화면 대장과 비교 기준",when:"메뉴·업무 탭·도구 줄·우클릭·원본 창을 다른 업무와 비교할 때",status:"조사",at:"12-31 10:14",check:"같은 작업을 표의 버튼과 우클릭으로 열어 대상 수와 가능한 작업을 비교합니다.",
+    found:["같은 일을 따로 구현한 이유를 추적하기 어려웠습니다."],
+    changed:["여는 곳과 실제 화면을 따로 기록하고, 화면마다 동작·틀·원본을 유지하는 이유·미리보기를 연결했습니다."],
+    views:[["업무 탭","shell.html","manage"],["표","tables.html","selected"],["우클릭","selection.html","menu-many"]]},
 ]

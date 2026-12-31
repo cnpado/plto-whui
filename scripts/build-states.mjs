@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync} from "node:fs"
 import {join,relative,resolve} from "node:path"
 import {memoStates} from "../previews/memo-states.mjs"
 import {states} from "../previews/states.mjs"
+import {checkSamples} from "./design-inventory.mjs"
 import {survey} from "../previews/survey.mjs"
 import {tableModule,tablePreview} from "../previews/table-preview.mjs"
 
@@ -745,6 +746,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["불러오기","가져올 상품 조회 실패","reference-failed"],
     ["불러오기","선택한 쇼핑몰 상품 없음","empty"],
   ]})
+  checkSamples(built)
   checkScreens(root,content,shown)
   buildIndex(root,built)
 }
