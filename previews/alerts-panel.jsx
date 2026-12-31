@@ -100,18 +100,17 @@ function Memos({start="전체",offline}){
 }
 
 function Todo({empty,seen,confirm}){
-  const urgent=groupClaims(claims).urgent, mine=rechecks.filter(r=>r.owner?.mine), notes=memos.filter(m=>m.todo&&!seen.includes(m.id))
+  const urgent=groupClaims(claims).urgent, notes=memos.filter(m=>m.todo&&!seen.includes(m.id))
   if(empty) return <div className="flex-1 pt-6"><EmptyMessage>지금 확인할 것이 없습니다.</EmptyMessage></div>
   return <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-2 py-3">
-    <Group title="클레임" count={urgent.length+mine.length}>
+    <Group title="클레임" count={urgent.length}>
       {urgent.map(c=><ClaimRow key={c.id} c={c}/>)}
-      {mine.map(r=><RecheckRow key={r.id} item={r} onPick={()=>{}}/>)}
     </Group>
     {notes.length>0 && <Group title="메모" count={notes.length}>{notes.map(m=><MemoRow key={m.id} m={m}
       confirm={["notice","mention"].includes(m.level)?()=>confirm(m.id):undefined}/>)}</Group>}
   </div>
 }
-const total=seen=>groupClaims(claims).urgent.length+1+memos.filter(m=>m.todo&&!seen.includes(m.id)).length
+const total=seen=>groupClaims(claims).urgent.length+memos.filter(m=>m.todo&&!seen.includes(m.id)).length
 
 /** 줄 끝 버튼 하나와 그 아래로 펼치는 패널 하나 */
 export function Alerts({state}){

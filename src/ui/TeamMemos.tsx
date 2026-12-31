@@ -316,7 +316,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   useEffect(() => () => setMemoFlags({ready:false, flags:[], notes:[], flag:undefined, note:undefined, discard:undefined}), [])
   useEffect(() => { setPriceFeed(feed?.prices) }, [feed])
   useEffect(() => () => setPriceFeed(), [])
-  useEffect(() => { setRecheckFeed(feed?.rechecks ? { records: feed.rechecks, me: feed.me, staff: feed.staff, names: feed.names } : null) }, [feed])
+  useEffect(() => { setRecheckFeed(feed?.rechecks ? { records: feed.rechecks, names: feed.names } : null) }, [feed])
   useEffect(() => () => setRecheckFeed(null), [])
   // 보류 사유 메모는 저장되는 즉시 고정하고, 주문이 발송되면 완료한다.
   const holdFeed = useRef(feed)

@@ -29,6 +29,7 @@ export const runQuick=action=>notify({add:"퀵등록",collect:"퀵수집",setup:
 export const readHelp=()=>[{kind:"chat",label:"플토 문의",badge:"1",run:()=>notify("예시에서는 채팅을 시작하지 않습니다.")}]
 export const canRecheck=()=>false
 export const applyRecheck=async()=>{}
+export const saveRecheck=async()=>[]
 export const recheckHistory=async()=>[]
 export const recheckIO={}
 export const readSellers=()=>mode==="seller-empty"?[]:[

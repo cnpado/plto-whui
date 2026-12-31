@@ -658,14 +658,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["창과 배지","지금 · 버튼 줄 두 가지","dialogs"],
   ]})
   await buildGallery({root,css,globalCss,recheck:true,states:[
-    ["전체 흐름","알림부터 완료까지 직접 해 보기","flow"],
-    ["알림","담당 없음 · 맡을 때까지 남음","alone"],
-    ["알림","여러 건 · 오래된 것부터","many"],
-    ["알림","맡는 중","taking"],
-    ["알림","다른 직원이 먼저 맡음","taken"],
-    ["알림","내가 맡고 창을 닫음","mine"],
-    ["알림","담당을 넘겨받음","handed"],
-    ["알림","30분 동안 진행 없음","released"],
+    ["전체 흐름","목록에서 골라 완료까지 직접 해 보기","flow"],
     ["처리 창","처음 · 쇼핑몰 확인 전","open"],
     ["처리 창","판매자센터 계정을 찾지 못함","no-seller"],
     ["처리 창","쇼핑몰 상태 고르기","pick"],
@@ -677,7 +670,6 @@ export async function buildStates({root,css,globalCss,content}) {
     ["처리 창","변경 확인","confirm"],
     ["처리 창","변경 확인 · 재고와 동기화에 영향","effect"],
     ["처리 창","나중에","later"],
-    ["처리 창","담당 넘기기","hand"],
     ["다시 돌아온 주문","이전 변경 기록 안내","returned"],
     ["다시 돌아온 주문","같은 상태를 또 고름 · 반복 건","repeat"],
     ["결과","플토에 반영하는 중","applying"],
@@ -685,7 +677,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["결과","바뀐 것을 확인하지 못함","failed"],
     ["결과","사유를 저장하지 못함 · 사유를 고르고 눌러 보기","save-failed"],
     ["클레임 버튼","주문재확인 따로 세기","menu-button"],
-    ["클레임 버튼","담당자와 사유","menu-list"],
+    ["클레임 버튼","목록 · 미룬 사유와 다시 돌아온 주문","menu-list"],
   ]})
   await buildGallery({root,css,globalCss,claims:true,states:[
     ["메모 버튼","확인할 메모 없음 · 일반 메모는 세지 않음","memo-none"],

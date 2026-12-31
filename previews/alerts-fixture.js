@@ -15,8 +15,8 @@ export const claims=[
 ]
 export const freshClaims=["1","3"]
 export const rechecks=[
-  {id:"6",product:"블루투스 스피커",shop:"토스 쇼핑",account:"demo",number:"DEMO-6",days:1,owner:{name:"김하늘",mine:true,minutes:6},changes:[]},
-  {id:"7",product:"모니터 받침대",shop:"쿠팡",account:"demo",number:"DEMO-7",days:5,owner:{name:"이유진",mine:false,minutes:12},changes:[]},
+  {id:"6",product:"블루투스 스피커",shop:"토스 쇼핑",account:"demo",number:"DEMO-6",days:1,changes:[]},
+  {id:"7",product:"모니터 받침대",shop:"쿠팡",account:"demo",number:"DEMO-7",days:5,later:"쇼핑몰 답변을 기다림",changes:[]},
 ]
 // level은 실제 메모 단계(memo-flags)와 같다. todo는 지금 숫자에 세는 메모다.
 export const memos=[

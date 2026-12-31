@@ -75,8 +75,8 @@ export const areas = [
     ["접수·미확인·반영 확인·메모 재기록", "송장 접수", "실행 결과", "단계 패널", "Shipments ShipmentViews", "shipments#waiting shipments#unknown shipments#done"],
     ["클레임 목록·미처리와 전체·신규 알림", "업무 줄·오른쪽 아래", "거르기 읽기 이동 결과", "팝오버", "shell/ClaimCenter ClaimMenu", "claims#list claims#list-all claims#one claims#group claims#failed alerts#todo alerts#claim alerts-bar#compare"],
     ["취소·중단 경고와 주문 표시", "주문·출고·알림", "읽기 결과", "알림", "ClaimStop", "claims#alert-self claims#cancels"],
-    ["재확인 알림·담당·내 작업·다른 직원 처리", "클레임 버튼·알림", "고르기 읽기 결과", "알림", "shell/RecheckFlow Recheck", "recheck#menu-list recheck#taken recheck#mine"],
-    ["주문재확인·판매처·배송·나중에·담당 넘김", "재확인 처리", "비교 고르기 검토 실행 결과", "조건과 본문", "Recheck", "recheck#open recheck#pick recheck#confirm recheck#save-failed", "단계별 담당과 처리 이력을 함께 본다."],
+    ["재확인 목록·미룬 사유", "클레임 버튼·알림", "고르기 읽기", "팝오버", "shell/RecheckFlow Recheck", "recheck#menu-list recheck#menu-button"],
+    ["주문재확인·판매처·배송·나중에", "재확인 처리", "비교 고르기 검토 실행 결과", "조건과 본문", "Recheck", "recheck#open recheck#pick recheck#confirm recheck#save-failed", "단계와 처리 이력을 함께 본다."],
   ]],
   ["연락·메모", [
     ["전화 걸기·주문자와 수령자·문자 입력·계정", "전화번호·문자", "고르기 고치기 검토 실행", "팝오버", "ContactActions", "states#compose states#accounts states#orderer-replaced"],

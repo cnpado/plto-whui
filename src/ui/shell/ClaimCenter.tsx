@@ -153,7 +153,7 @@ export function ClaimCenter({ account, onOpen, onScreen }: { account: string; on
     <ClaimMenu claims={claims} seen={marks} fresh={open ? 0 : seen?.fresh.length ?? 0} failed={failed} open={open} onOpenChange={show}
       onPick={pick} onScreen={() => { setOpen(false); onScreen() }}
       alerts={alerts} onAlerts={on => { setAlerts(on); store(base + ":alerts", on ? "on" : "off") }}
-      rechecks={rechecks.items} onRecheck={item => void rechecks.take(item)} />
+      rechecks={rechecks.items} onRecheck={rechecks.open} />
     {rechecks.view}
     <ClaimNotice key={added.map(c => c.id).join()} claims={added} onOpen={() => show(true)} onClose={() => setAdded([])} />
     <StopNotice claims={held} onOpen={() => { confirm(); show(true) }} onConfirm={confirm} />

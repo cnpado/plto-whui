@@ -2,20 +2,13 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { ORDER_STATUS } from "@/bridge/order-status"
 import { toClaim } from "./claims"
-import { isRepeat, LATER_REASONS, mine, returned, SHOP_STATUS, statusChoices, statusEffect, toRechecks, unowned, type Recheck, type RecheckFeed } from "./recheck"
+import { isRepeat, LATER_REASONS, returned, SHOP_STATUS, statusChoices, statusEffect, toRechecks, type Recheck, type RecheckFeed } from "./recheck"
 
 // 서버 파일은 묶지 않고 그대로 불러온다. 이유는 bridge/price-runs.test.ts와 같다.
 const { LATER } = await import(new URL("../../../server/memos.mjs", import.meta.url).href) as { LATER: string[] }
 
 const item = (id: string, more: Partial<Recheck> = {}): Recheck =>
-  ({ id, product: "예시 상품", shop: "예시몰", account: "demo", number: "A-" + id, days: 0, owner: null, changes: [], ...more })
-
-test("담당이 없는 건만 오래된 순서로 알리고, 나중에 처리하기로 한 건은 빼 둔다", () => {
-  const items = [item("1", { days: 1 }), item("2", { days: 5 }), item("3", { later: "쇼핑몰 답변을 기다림" }),
-    item("4", { owner: { name: "김민지", mine: false, minutes: 3 } }), item("5", { owner: { name: "나", mine: true, minutes: 3 } })]
-  assert.deepEqual(unowned(items).map(i => i.id), ["2", "1"])
-  assert.deepEqual(mine(items).map(i => i.id), ["5"])
-})
+  ({ id, product: "예시 상품", shop: "예시몰", account: "demo", number: "A-" + id, days: 0, changes: [], ...more })
 
 test("전에 바꾼 상태를 다시 고르면 반복 건이다", () => {
   const back = item("1", { changes: [{ by: "김민지", day: "12월 23일", from: "취소요청", to: "취소완료" }, { by: "김민지", day: "12월 23일", from: "신규주문", to: "취소요청" }] })
@@ -30,21 +23,22 @@ test("고를 수 있는 상태는 모두 플토가 쓰는 상태이고 주문재
   assert.equal(all.includes("주문재확인"), false)
 })
 
-test("담당자는 이름으로, 내가 맡은 건은 따로 보이고 플토 내역이 없으면 처리 기록을 쓴다", () => {
-  const claim = (uniq: string, ord_status = "주문재확인") => toClaim({ uniq, ord_status, shop_sale_name: "상품", shop_cd: "A1", shop_id: "demo", shop_ord_no: "N" + uniq })!
+test("미룬 사유를 붙여 오래된 것부터 보이고, 플토 내역이 없으면 처리 기록을 쓴다", () => {
+  const claim = (uniq: string, ord_status = "주문재확인", claim_time = "") => toClaim({ uniq, ord_status, claim_time, shop_sale_name: "상품", shop_cd: "A1", shop_id: "demo", shop_ord_no: "N" + uniq })!
   const at = Date.parse("2026-12-29T12:00:00+09:00")
-  const feed: RecheckFeed = { at, me: "u1", staff: ["u1", "u2"], names: { u1: "김민지", u2: "박서준" }, records: [
-    { id: "1", owner: { by: "u1", from: "u2", minutes: 2 }, log: [] },
-    { id: "2", owner: { by: "u2", minutes: 5 }, log: [{ at, kind: "done", by: "u2", from: "주문재확인", to: "취소완료" }] },
+  const feed: RecheckFeed = { at, names: { u1: "김민지", u2: "박서준" }, records: [
+    { id: "1", later: { by: "u1", reason: "구매자에게 확인 중" }, log: [] },
+    { id: "2", log: [{ at, kind: "done", by: "u2", from: "주문재확인", to: "취소완료" }] },
     { id: "3", done: 60000, log: [] },
   ] }
   const claims = [claim("1"), claim("2"), claim("3"), claim("4"), claim("5", "반품요청")]
   const items = toRechecks(claims, at - 120000, feed, new Map([["1", [{ by: "이도윤", day: "12월 1일", from: "신규주문", to: "취소요청" }]]]))
   assert.deepEqual(items.map(i => i.id), ["1", "2", "4"])
-  assert.deepEqual(items[0].owner, { name: "김민지", mine: true, minutes: 2, from: "박서준" })
+  assert.equal(items[0].later, "구매자에게 확인 중")
   assert.equal(returned(items[0])?.by, "이도윤")
   assert.deepEqual(items[1].changes, [{ by: "박서준", day: "12월 29일", from: "주문재확인", to: "취소완료" }])
-  assert.equal(items[2].owner, null)
+  assert.equal(items[2].later, undefined)
+  assert.deepEqual(toRechecks([claim("8", "주문재확인", "2026-12-28"), claim("9", "주문재확인", "2026-12-01")], at, feed, new Map()).map(i => i.id), ["9", "8"])
   assert.equal(items[0].order, claims[0].order)
   // 처리한 뒤에 다시 조회했는데도 주문재확인이면 되돌아온 것이다.
   assert(toRechecks(claims, at - 30000, feed, new Map()).some(i => i.id === "3"))
