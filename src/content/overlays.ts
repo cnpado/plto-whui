@@ -28,7 +28,7 @@ import { productAddCss } from "./product-add-css"
 import { productToolsCss } from "./product-tools-css"
 import { productFormCss } from "./product-form-css"
 
-import { dialog, FONT, fonts, nativeColors as C, radius as R } from "@/styles/theme"
+import { dialog, FONT, fonts, nativeColors as C, radius as R, fontSize } from "@/styles/theme"
 
 /** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
 const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
@@ -69,7 +69,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: ${fonts.body} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}${productAddCss(sh, FONT)}${productToolsCss(sh, FONT)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh)}${productFormCss(sh)}${productAddCss(sh)}${productToolsCss(sh)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -91,7 +91,7 @@ function nativeControlsCss(sh: string) {
   return `
 ${button()} { ${BUTTON_FACE} ${OUTLINE} }
 ${button(":hover")} { background: ${C.fieldHover} !important; }
-${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size: 12px !important; line-height: 16px !important; }
+${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size: ${fontSize.label} !important; line-height: 16px !important; }
 ${button(":is(.btn-danger,.a-btn-red,.btn-delete)")} { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
 ${primary()} { ${PRIMARY} }
 ${primary(":hover")} { background: ${C.primaryHover} !important; border-color: transparent !important; }
@@ -147,7 +147,7 @@ ${box} .ui-pnotify-text {
   grid-column: 2; margin: 0 !important; padding: 0 !important; color: ${C.text} !important;
   font: ${fonts.table} !important; overflow-wrap: anywhere;
 }
-${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; font-size: 14px !important; line-height: 20px !important; }
+${box} .ui-pnotify-title:empty + .ui-pnotify-text { color: ${C.fg} !important; font-size: ${fontSize.body} !important; line-height: 20px !important; }
 ${box} .ui-pnotify-sticker { display: none !important; }
 ${box} .ui-pnotify-closer {
   position: absolute !important; top: 12px; right: 12px; float: none !important; margin: 0 !important; padding: 0 !important;
@@ -403,7 +403,7 @@ ${panel} > .detail-mode-edit { padding: 0 !important; color: ${C.fg}; }
 ${table} { border-color: ${C.border} !important; }
 ${table} > :is(thead, tbody) > tr > :is(th, td) {
   padding: 12px 16px !important; border-color: ${C.border} !important;
-  font-family: ${FONT}; font-size: 13px; line-height: 20px; overflow-wrap: anywhere;
+  font-family: ${FONT}; font-size: ${fontSize.table}; line-height: 20px; overflow-wrap: anywhere;
 }
 ${table} > :is(thead, tbody) > tr > th {
   background-color: ${C.field} !important; color: ${C.text}; font-weight: 600;

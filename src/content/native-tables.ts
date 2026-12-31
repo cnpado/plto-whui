@@ -1,5 +1,5 @@
 import { TABLE as T } from "@/lib/table-tokens"
-import { nativeColors as C } from "@/styles/theme"
+import { nativeColors as C, fontOf, fontSize, fonts } from "@/styles/theme"
 
 /*
  * 플토 원본 표를 공용 표 모양 하나로 맞춘다(docs/design-tokens.md 「플토 원본 표」).
@@ -49,7 +49,7 @@ ${all} {
 }
 ${all} ${rows} > :is(th,td) {
   border-width: 1px 0 0 !important; border-style: solid !important; border-color: ${C.tableLine} !important;
-  font-family: ${font}; font-size: 13px !important; line-height: 20px !important;
+  font-family: ${font}; font-size: ${fontSize.table} !important; line-height: 20px !important;
 }
 ${top(all)} > :is(th,td) { border-top-width: 0 !important; }
 ${all} ${rows} > th { color: ${C.text} !important; font-weight: 600 !important; }
@@ -60,7 +60,7 @@ ${form} ${rows} > th { background: transparent !important; }
 ${list} { border-width: 0 !important; }
 ${list} ${rows} > :is(th,td) { padding: ${T.cellY}px ${T.cellX}px !important; vertical-align: middle !important; }
 ${list} ${rows} > td { height: ${T.rowHeight}px; }
-${list} ${rows} > th { background: ${C.field} !important; color: ${C.muted} !important; font-weight: 500 !important; font-size: 12px !important; line-height: 16px !important; }
+${list} ${rows} > th { background: ${C.field} !important; color: ${C.muted} !important; font-weight: 500 !important; font-size: ${fontSize.label} !important; line-height: 16px !important; }
 ${list} > thead > tr > th, ${top(list)} > th { height: ${T.headHeight}px; }
 ${top(list)} > th:first-child { border-radius: 8px 0 0 8px; }
 ${top(list)} > th:last-child { border-radius: 0 8px 8px 0; }
@@ -74,14 +74,14 @@ ${sh} .dataTables_scrollBody table[data-whui-table]:not(#whui-none) > thead > tr
 ${grid} .ui-grid-header { border-bottom-color: transparent !important; }
 ${grid} :is(.ui-grid-top-panel,.ui-grid-header-cell) { background: ${C.field} !important; }
 ${grid} .ui-grid-header-cell { border-right-color: transparent !important; color: ${C.muted} !important; }
-${grid} .ui-grid-header-cell .ui-grid-cell-contents { color: ${C.muted} !important; font: 500 12px/20px ${font} !important; }
+${grid} .ui-grid-header-cell .ui-grid-cell-contents { color: ${C.muted} !important; font: 500 ${fontOf("label", "20px")} !important; }
 ${grid} .ui-grid-pinned-container-left .ui-grid-top-panel,
 ${grid} .ui-grid-contents-wrapper:not(:has(.ui-grid-pinned-container-left)) .ui-grid-render-container-body .ui-grid-top-panel { border-top-left-radius: 8px; }
 ${grid} .ui-grid-render-container-body .ui-grid-top-panel { border-top-right-radius: 8px; }
-${grid} .ui-grid-row .ui-grid-cell { border-right-color: transparent !important; border-bottom-color: ${C.tableLine} !important; font-family: ${font}; font-size: 13px; }
+${grid} .ui-grid-row .ui-grid-cell { border-right-color: transparent !important; border-bottom-color: ${C.tableLine} !important; font-family: ${font}; font-size: ${fontSize.table}; }
 ${grid} .ui-grid-vertical-bar { background: transparent !important; }
 ${grid} .ui-grid-row.ui-grid-row-selected .ui-grid-cell { background: ${C.rowSelected} !important; }
-${grid} .ui-grid-empty-data, ${grid} .ui-grid-empty-data * { color: ${C.muted} !important; font: 14px/20px ${font} !important; }
+${grid} .ui-grid-empty-data, ${grid} .ui-grid-empty-data * { color: ${C.muted} !important; font: ${fonts.body} !important; }
 }
 `
 }

@@ -60,7 +60,7 @@ import { syncNativeTables } from "./native-tables"
 import { retryDelay, screenChanges } from "./screen-changes"
 import { LAYER } from "@/lib/layers"
 import { detailSearchCss } from "./detail-search-css"
-import { nativeColors } from "@/styles/theme"
+import { fonts, nativeColors } from "@/styles/theme"
 import { labelWorkModals, overlayCss, syncAlertFocus } from "./overlays"
 import { HeaderSkeleton, TypeTabsSkeleton, WorkspaceSkeleton } from "@/ui/Skeletons"
 import { diag, screenTiming } from "@/lib/diag"
@@ -162,7 +162,7 @@ ${view} :is(.a-content-nav-tabs-line, .a-content-nav-tabs-box > div[style*="bord
 ${view} .a-content-hint > .label {
   display: block !important; margin: 0 0 8px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 8px !important;
   background: ${nativeColors.infoBg} !important; color: ${nativeColors.infoFg} !important;
-  font: 400 12px/16px "Asta Sans Variable", sans-serif !important; text-align: left !important; white-space: normal !important;
+  font: 400 ${fonts.label} !important; text-align: left !important; white-space: normal !important;
 }
 ${view} .a-content-hint > .p-10 { margin: 0 0 8px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 8px !important; background: ${nativeColors.field} !important; }
 ${view} > .page-container { width: 100% !important; padding: 0 20px 12px !important; }

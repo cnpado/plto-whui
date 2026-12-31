@@ -19,8 +19,11 @@ export const nativeColors = {
 
 export const FONT = theme["font-sans"]
 export const radius = { surface: theme["radius-lg"], control: theme["radius-md"], tag: theme["radius-tag"] }
-const type = (name: string) => theme["text-" + name] + "/" + theme["text-" + name + "--line-height"] + " " + FONT
-export const fonts = { title: type("title"), body: type("body"), table: type("table"), label: type("label"), caption: type("caption") }
+/** 플토 원본의 글자. 한 줄의 높이를 옆 칸에 맞춰야 할 때만 lineHeight를 준다. */
+export const fontOf = (name: "title" | "body" | "table" | "label" | "caption", lineHeight = theme["text-" + name + "--line-height"]) => theme["text-" + name] + "/" + lineHeight + " " + FONT
+
+export const fontSize = { body: theme["text-body"], table: theme["text-table"], label: theme["text-label"] }
+export const fonts = { title: fontOf("title"), body: fontOf("body"), table: fontOf("table"), label: fontOf("label") }
 export const dialog = {
   short: theme["spacing-dialog-short"], review: theme["spacing-dialog-review"], task: theme["spacing-dialog-task"],
   table: theme["spacing-dialog-table"], editor: theme["spacing-dialog-editor"],

@@ -2,9 +2,9 @@
  * 구역으로 묶은 상품 수정 창(bridge/product-form.ts)의 배치.
  * 입력칸, 버튼, 옵션 표의 모양은 overlays.ts의 상세 창 규칙을 그대로 쓰고, 여기서는 표 모양 양식을 이름과 입력칸 두 칸으로 푼다.
  */
-import { dialog, nativeColors as C } from "@/styles/theme"
+import { dialog, nativeColors as C, fontOf, fonts } from "@/styles/theme"
 
-export function productFormCss(sh: string, font: string): string {
+export function productFormCss(sh: string): string {
   // 상세 창 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.
   const p = `${sh} :is(.modal, [data-whui-page]) .modal-content[data-whui-product]:not(#whui-none):not(#whui-none)`
   const modal = `${sh} .modal > .modal-dialog:has([data-whui-product])`
@@ -40,13 +40,13 @@ ${body} .detail-mode-edit { width: auto; padding: 0 !important; }
 /* 구역 */
 ${section} { padding: 20px 0 24px; border-top: 1px solid ${C.border}; }
 ${form}:nth-child(1 of .prodform_add:not(.ng-hide)) > section:first-child { border-top: 0; }
-${section} > h2 { margin: 0 0 16px; color: ${C.fg}; font: 600 16px/24px ${font}; letter-spacing: -0.02em; }
-${section} > .whui-note { margin: 0 0 16px; color: ${C.text}; font: 400 13px/20px ${font}; }
+${section} > h2 { margin: 0 0 16px; color: ${C.fg}; font: 600 ${fonts.title}; letter-spacing: -0.02em; }
+${section} > .whui-note { margin: 0 0 16px; color: ${C.text}; font: 400 ${fonts.table}; }
 ${section} > .whui-note > summary { display: list-item; list-style: inside disclosure-closed; width: fit-content; border-radius: 4px; color: ${C.muted}; cursor: pointer; }
 ${section} > .whui-note[open] > summary { list-style-type: disclosure-open; }
 ${section} > .whui-note > summary:hover { color: ${C.fg}; }
 ${section} > .whui-note > summary:focus-visible { outline: 2px solid ${C.ring}; outline-offset: 2px; }
-${section} .alert-info { margin: 0 0 16px !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: ${C.muted} !important; font: 400 13px/20px ${font}; }
+${section} .alert-info { margin: 0 0 16px !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: ${C.muted} !important; font: 400 ${fonts.table}; }
 ${section} > .whui-note > .alert-info { margin: 8px 0 0 !important; padding: 12px 16px !important; border-radius: 8px; background: ${C.field} !important; color: ${C.text} !important; }
 ${section} .alert-info :is(b, font) { color: ${C.dangerFg} !important; font-weight: 500; }
 
@@ -62,7 +62,7 @@ ${row}[data-whui-span=wide] { grid-template-columns: minmax(0, 1fr); row-gap: 4p
 ${row}[data-whui-span=wide] + [data-whui-span=wide] { margin-top: 12px; }
 ${row}.ng-hide { display: none !important; }
 ${row} > :is(th, td) { width: auto !important; min-width: 0; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
-${row} > th { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; min-height: 32px; color: ${C.text}; font: 500 13px/20px ${font} !important; }
+${row} > th { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; min-height: 32px; color: ${C.text}; font: 500 ${fonts.table} !important; }
 ${row} > th > :is(br, div:empty) { display: none; }
 ${row} > th > :is(span, i) { order: 1; } /* 필수 표시를 이름 바로 뒤에 둔다. */
 ${row} > th::after { margin-left: 0 !important; }
@@ -92,7 +92,7 @@ ${row} > td > .help-block:has(> button) { margin: 8px 0 0 !important; }
 ${row} > td > .row > .fl-r > span { margin-left: 0 !important; }
 ${row} > td > [style*="gap"] > span:not([class]) { flex: none; text-align: center; }
 /* 입력칸 위에 적힌 짧은 이름. 왼쪽 항목 이름과 높이를 맞춘다. */
-${row} > td > label:first-child:not(.radio-inline, .checkbox-inline) { margin: 0 0 4px !important; padding: 0 !important; font: 400 13px/32px ${font}; }
+${row} > td > label:first-child:not(.radio-inline, .checkbox-inline) { margin: 0 0 4px !important; padding: 0 !important; font: 400 ${fontOf("table", "32px")}; }
 /* 옵션 종류와 오른쪽 버튼 */
 ${row}[data-whui-span=wide] > td .radio-list { display: flex; align-items: center; min-height: 32px; margin-bottom: 8px; }
 ${row}[data-whui-span=wide] > td .radio-list > .fl-r { margin-left: auto; }
@@ -104,7 +104,7 @@ ${row} > td > .row > [class*=col-]:not(:has(*)) { display: none; }
 ${row} > td > .border-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 !important; padding: 0 !important; border: 0 !important; }
 ${row} > td > .border-top > .input-group { gap: 8px; }
 ${row} > td > .border-top > .input-group > span { margin: 0 !important; }
-${row} > td :is(.validation-error-label, .validation-error-label2, .validation-error-label-fix) { color: ${C.dangerFg} !important; font: 400 12px/16px ${font} !important; }
+${row} > td :is(.validation-error-label, .validation-error-label2, .validation-error-label-fix) { color: ${C.dangerFg} !important; font: 400 ${fonts.label} !important; }
 
 /* 공통 열. 전체 폭 줄도 두 칸짜리 줄과 같은 자리에서 시작하고 끝난다.
    1·2 = 왼쪽 입력칸의 반씩, 3 = 사이 여백, 4 = 오른쪽 이름 자리, 5 = 여백 없음, 6·7 = 오른쪽 입력칸의 반씩 */
@@ -151,7 +151,7 @@ ${cell("action")} > label:first-child { margin: 0 !important; }
 ${cell("action")} > .input-group${on} { display: contents !important; }
 ${cell("action")} > .input-group > .form-control { grid-column: 1 / 3; width: 100% !important; }
 ${cell("action")} > .input-group > .input-group-btn { grid-column: 4 / -1; padding: 0 !important; }
-${cell("model")} > .whui-label { grid-area: 1 / 4; color: ${C.text}; font: 500 13px/20px ${font}; }
+${cell("model")} > .whui-label { grid-area: 1 / 4; color: ${C.text}; font: 500 ${fonts.table}; }
 ${cell("model")} > div:nth-of-type(1)${on}, ${cell("model")} > div:nth-of-type(1) > .input-group${on} { display: contents !important; }
 ${cell("model")} > div:nth-of-type(1) > .input-group > .form-control { grid-row: 1; width: 100% !important; }
 ${cell("model")} > div:nth-of-type(1) > .input-group > .form-control:nth-of-type(1) { grid-column: 1 / 3; }
@@ -160,7 +160,7 @@ ${cell("model")} > div:nth-of-type(1) > .input-group > .form-control:nth-of-type
 /* 대표 SKU상품: 다른 줄처럼 이름과 입력칸으로 둔다. */
 ${row}[data-whui-span=wide] > td [data-whui-pick] { display: grid; grid-template-columns: 144px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 0 !important; border: 0 !important; }
 ${row}[data-whui-span=wide] > td [data-whui-pick]::before, ${row}[data-whui-span=wide] > td [data-whui-pick]::after { display: none; }
-${row}[data-whui-span=wide] > td [data-whui-pick] > [class*=col-] { float: none; width: auto; padding: 0 !important; color: ${C.text}; font: 500 13px/20px ${font}; }
+${row}[data-whui-span=wide] > td [data-whui-pick] > [class*=col-] { float: none; width: auto; padding: 0 !important; color: ${C.text}; font: 500 ${fonts.table}; }
 
 /* 나란히 둔 항목은 원본의 폭 지정을 풀어 칸을 채운다. */
 ${half} > div, ${half} > gtin-checker, ${half} > div > .input-group { width: 100% !important; max-width: none !important; float: none !important; }
@@ -174,7 +174,7 @@ ${half} > .row > [class*=col-] { flex: 1; }
 
 /* 이미지: 빈 자리의 그림은 작고 옅게 둔다. */
 ${section} .subimgbox-p.is-empty img { transform: scale(.5); opacity: .5; }
-${section} .subimgbox > span, ${section} .subimgbox > span > span { display: block; padding: 0 !important; color: ${C.text}; font: 400 12px/16px ${font} !important; }
+${section} .subimgbox > span, ${section} .subimgbox > span > span { display: block; padding: 0 !important; color: ${C.text}; font: 400 ${fonts.label} !important; }
 
 /* 쇼핑몰 설정 표: 제목과 값의 시작점을 맞추고 가운데 높이에 둔다. */
 ${shop} > tbody > tr > :is(th, td) { padding: 8px 16px !important; text-align: left !important; vertical-align: middle !important; }

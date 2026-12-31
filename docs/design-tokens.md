@@ -68,7 +68,7 @@
 
 글꼴은 **Asta Sans**(가변, 글자 범위별 조각)입니다. 확장의 `fonts.css`가 문서에 등록합니다(Shadow DOM 안의 `@font-face`는 무시됨). ERP 화면 자체의 글꼴은 바꾸지 않습니다. Shadow DOM 호스트 요소에는 ERP CSS(`font-family: playauto` 등)가 먼저 걸리므로, `:host`의 글꼴·자간·글자 크기는 `!important`로 둡니다(없으면 ERP 글꼴이 안으로 물려 들어와 「신규  주문」처럼 띄어쓰기·자간이 벌어집니다).
 
-글자 단계 이름(`text-body` 등)은 `lib/utils.ts`의 `cn`에 글자 크기로 등록되어 있습니다. 새 단계를 만들면 거기에도 넣어야 색 클래스가 지워지지 않습니다.
+글자 단계 이름(`text-body` 등)은 `lib/utils.ts`의 `cn`에 글자 크기로 등록되어 있습니다. 새 단계를 만들면 거기에도 넣어야 색 클래스가 지워지지 않습니다. 플토 원본용 CSS는 `styles/theme.ts`의 `fonts`·`fontOf`·`fontSize`로 같은 값을 씁니다.
 
 ### 건수
 

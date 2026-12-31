@@ -19,6 +19,8 @@ const rules = [
   { re: /\b(?:bg|text|border|ring)-(?:white|black)\b/g, why: "white/black 대신 역할 토큰" },
   { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, why: "글자 단계(text-caption·label·table·body·title)" },
   { re: /\btext-\[\d+(?:\.\d+)?px\]/g, why: "임의 글자 크기 대신 글자 단계" },
+  // DetailTemplate은 별도 문서(iframe)의 본문이라 토큰이 닿지 않는다.
+  { re: /(?<![-\w])font(?:-size)?:\s*(?:\d{3} )?\d+px/g, only: /[\\/]DetailTemplate\.tsx$/, why: "플토 원본의 글자는 styles/theme의 fonts·fontOf·fontSize" },
   { re: /\btracking-(?:\[[^\]]+\]|tight(?:er)?\b)/g, why: "자간은 글자 단계에 포함" },
   { re: /\bleading-(?:none|tight|snug|normal|relaxed|loose)\b/g, why: "배수 줄 높이 대신 글자 단계와 4px 단위" },
   { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[.]|\s*=)/g, why: "그림자는 면 단계 토큰(shadow-elev-2·elev-3)만" },
