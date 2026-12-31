@@ -24,7 +24,7 @@ test("보조 글자는 평소 놓이는 면에서 읽힌다", () => {
   atLeast(4.5, "neutral-fg", ["row-current", "row-selected", "row-selected-hover", "row-selected-strong"])
   atLeast(4.5, "selected-foreground-muted", ["primary", "selected-hover"])
   atLeast(4.5, "sidebar-muted-foreground", ["sidebar", "sidebar-hover", "sidebar-panel", "sidebar-panel-hover"])
-  // 업무 탭 줄(face-bar): 이름과 건수, 급한 숫자, 채운 원 안의 숫자, 연결 문제 아이콘
+  // 업무 탭 줄(face-bar): 이름과 건수, 급한 숫자, 연결 문제 아이콘
   for (const front of ["sidebar-foreground", "sidebar-danger-fg", "warning"]) atLeast(4.5, front, ["sidebar", "sidebar-hover", "sidebar-panel", "sidebar-panel-hover"])
   for (const front of ["sidebar-active-foreground", "selected-foreground-muted", "danger-line", "warning"]) atLeast(4.5, front, ["sidebar-active"])
   for (const front of ["sidebar-active-foreground", "selected-foreground-muted", "danger-line"]) atLeast(4.5, front, ["sidebar-active-hover"])
@@ -39,6 +39,8 @@ test("어두운 면은 바탕, 올림, 고름 순으로 밝아진다", () => {
 test("색조 글자는 자기 면과 흰 바탕에서 읽힌다", () => {
   for (const tone of ["success", "danger", "warning", "info", "violet"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-bg`, `${tone}-fill`])
   for (const tone of ["neutral", "memo-open", "corp-1", "corp-2", "corp-3", "corp-4", "corp-5"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-fill`])
+  // 지금 보는 줄의 회색 배지는 면이 한 단계 짙다.
+  atLeast(4.5, "neutral-fg", ["neutral"])
   atLeast(4.5, "primary-foreground", ["destructive", "destructive-hover"])
   for (const tone of ["warning", "danger"]) atLeast(4.5, `${tone}-fg`, ["field", "field-hover", "panel-field", "panel-field-hover"])
 })

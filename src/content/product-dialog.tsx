@@ -4,7 +4,7 @@ import type { ProductFormSource } from "@/bridge/product-form"
 import type { DetailTarget } from "@/bridge/detail-target"
 import type { SkuGap, SkuSource } from "@/bridge/sku-check"
 import { PortalContainerContext } from "@/lib/portal"
-import { MemoDot } from "@/ui/MemoImportant"
+import { MemoIcon } from "@/ui/MemoImportant"
 import { MEMO_LEVEL_LABEL } from "@/lib/activity"
 import { useMemoFlags } from "@/bridge/memo-flags"
 import { rowMemoLevel } from "@/bridge/grid-memo"
@@ -183,7 +183,7 @@ export function ProductDialog({ form, modal, nav, panel, header, activity, summa
 
   const level = target && rowMemoLevel(flags, target.row, target.code, target.id)
   const extra: NavItem[] = form.plain ? [] : [
-    { id: "memo", label: "메모", mark: level ? <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]} /> : undefined },
+    { id: "memo", label: "메모", mark: level ? <MemoIcon level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]} /> : undefined },
     { id: "log", label: "로그" },
   ]
   const selected = shared ? page : view.tab === 6 ? "memo" : view.tab === 7 ? "log" : current

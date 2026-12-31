@@ -45,7 +45,7 @@ export const areas = [
     ["데이터 정렬·노출 항목·수정 모드", "표 설정·주문 정보 수정", "고르기 고치기 설정", "원본 창", "TableSettings", "", "플토가 열과 정렬 값을 저장하고 수정 모드의 실제 입력칸을 읽는다."],
     ["함께 배송되는 상품·합포장·연관 상품", "묶음 표시·연관 링크", "읽기 비교", "팝오버 · RelatedPopover", "RelatedPopover OrderTable", "tables#related tables#order-bundle"],
     ["칸 전체 내용·도움말·잘린 문구", "칸·도움 아이콘", "읽기", "팝오버 · Hint", "Hint Cell", "tables#order-width"],
-    ["상태 점·배지·표시 이름", "표·상세", "훑기 읽기", "표 안 · StatusBadge", "StatusBadge", "status-colors#order-all status-colors#sale-all status-colors#stock-all status-colors#inquiry-all status-colors#work-all status-colors#claim-all status-marks#mixed status-marks#waiting"],
+    ["상태 배지·표시 이름", "표·상세", "훑기 읽기", "표 안 · StatusBadge", "StatusBadge", "status-colors#order-all status-colors#sale-all status-colors#stock-all status-colors#inquiry-all status-colors#work-all status-colors#claim-all"],
     ["조회 중·갱신·빈 목록·실패와 다시 시도", "조회·쪽 이동", "훑기 결과", "목록 · Skeletons·EmptyState", "Skeletons EmptyState RefreshButton", "tables#loading tables#filtered tables#empty tables#failed"],
     ["창 안 결과 표·선택 목록", "원본 창·시스템 관리", "훑기 고르기", "창 안 표 · DataTable", "DataTable content/connected-tables bridge/embedded-table", "settings#deployment", "검색된 원본 행의 동작은 원래 요소에 연결한다."],
     ["대표·하위 줄을 묶은 표", "가격 조정·처리 내역", "훑기 고르기 비교", "묶음 표 · GroupTable", "GroupTable", "price-adjust#picked price-adjust#runs", "묶음 전체를 고르거나 하위 줄만 고른다."],

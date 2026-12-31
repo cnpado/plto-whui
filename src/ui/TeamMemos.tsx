@@ -29,13 +29,13 @@ import { SupportPanel } from "@/components/ui/panel"
 import { PanelTabs } from "./PanelHeader"
 import { EMPTY_LAUNCHER, setMemoLauncher, useMemoLauncher } from "./memo-launcher"
 import { useMemoNews } from "./useMemoNews"
-import { FreshMark } from "./WorkCount"
+import { NewsDot } from "./WorkCount"
 import { freshNote, memoWork } from "@/lib/memo-work"
 import { setPriceFeed } from "./price-feed"
 import { setRecheckFeed } from "./recheck-feed"
 import { tabSignal, type MemoLevel } from "@/lib/activity"
 import { canMark, clearAfterComplete, markOf, noteLevel, setImportant, setMemoFlags, useMemoFlags, type MemoRef } from "@/bridge/memo-flags"
-import { ConfirmComplete, PinnedMark, PinButton, PinControl, type PinKind, MemoBadge, MemoDot, MemoIcon } from "./MemoImportant"
+import { ConfirmComplete, PinnedMark, PinButton, PinControl, type PinKind, MemoBadge, MemoIcon } from "./MemoImportant"
 import { destinationLabel, openDestination, type MemoDestination } from "@/bridge/memo-nav"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
@@ -235,6 +235,8 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
   const mentionTab = memoTab({note:mention})
   const count = feed?.notes.filter(n => matches(n, feed.me)).length ?? 0
   const news = useMemoNews(account, feed, open)
+  // 새 소식을 이미 본 탭. 다시 열 때 새 표시(news.marks)가 새로 정해지므로 지우지 않는다.
+  const [viewed, setViewed] = useState<string[]>([])
   useEffect(()=>{
     if (!feed || !count) return
     const ids = pendingMentions(feed).slice(0,512)
@@ -371,7 +373,18 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       entries.some(e=>e.note && feed && matches(e.note,feed.me)),
       entries.some(e=>e.log?.status!=="완료" && levelOf(e)==="open"),
     )
-    return level && <MemoDot level={level} label={level==="open" ? "미확인 메모 있음" : undefined}/>
+    // 고정한 메모는 탭 바로 아래에 보이므로, 태그도 있으면 태그를 알린다.
+    return <>
+      {level && <MemoIcon level={level==="pinnedMention" ? "mention" : level}
+        label={level==="pinnedMention" ? "고정 메모와 나에게 확인 요청 있음" : level==="open" ? "미완료 메모 있음" : undefined}/>}
+      {t!==tab && entries.some(e=>e.note && freshNote(e.note,news.marks.filter(k=>!viewed.includes(k)))) && <NewsDot/>}
+    </>
+  }
+  /** 떠나는 탭과 고른 탭의 새 소식은 본 것으로 친다. */
+  function pickTab(next:MemoTab) {
+    const shown = timeline.filter(e=>[tab,next].includes(memoTab(e)))
+    setViewed(old=>[...new Set([...old,...news.marks.filter(k=>shown.some(e=>e.note && freshNote(e.note,[k])))])])
+    setTab(next)
   }
   const visible = !open ? [] : timeline.filter(entry => {
     const {note:n,log} = entry
@@ -599,7 +612,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       {screen === "list" && <div className="flex h-9 shrink-0 overflow-x-auto px-4">
         <PanelTabs<MemoTab> title="메모" value={tab}
           tabs={(["일반","전화상담","주문","상품"] as const).map(id=>({id,label:id,indicator:tabIndicator(id)}))}
-          onChange={setTab}/>
+          onChange={pickTab}/>
       </div>}
       {screen === "list" && tabPins.length>0 && <section aria-label={`${tab} 고정 메모 ${tabPins.length}건`}
         className="mx-2 mt-2 max-h-[min(144px,24vh)] shrink-0 overflow-y-auto overscroll-contain rounded-lg bg-danger-bg p-1">
@@ -616,7 +629,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               <span className="shrink-0 text-label font-semibold text-danger-fg">{notice ? "공지" : "진행 중"}</span>
               {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
               <strong className="max-w-[45%] shrink-0 truncate">{name}</strong>
-              {n && freshNote(n,news.marks) && <FreshMark urgent/>}
+              {n && freshNote(n,news.marks) && <NewsDot label="새로 들어옴"/>}
               {product && <span className="min-w-0 flex-1 truncate type-help" title={product}>{product}</span>}
               {n && !notice && matches(n,feed?.me ?? "") && <MemoBadge level="mention" className="ml-auto">확인 요청</MemoBadge>}
             </span>
@@ -640,7 +653,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               {(index===0 || expanded || !!query.trim()) && group.map(entry => {
               const {id:entryId,note:n,log,time} = entry
               if(tab==="전화상담" && n && consultationReceipt(n)) return <ConsultationReceipt key={entryId} note={n}
-                open={()=>{setTab("주문");openEntry(entry)}}/>
+                open={()=>{pickTab("주문");openEntry(entry)}}/>
               const level = levelOf(entry)
               const request = n && feed && matches(n,feed.me)
               const kind = memoTab(entry)
@@ -661,7 +674,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                   <MemoIcon level={level}/>
                   <strong className="truncate text-label font-semibold text-foreground" title={author}>{author}</strong>
                   <time className="shrink-0 tabular-nums">{time ? date(time) : "–"}</time>
-                  {n && freshNote(n,news.marks) && <FreshMark urgent={level==="mention" || level==="pinned"}/>}
+                  {n && freshNote(n,news.marks) && <NewsDot label="새로 들어옴"/>}
                   {n?.privateOwner && <LockKeyhole aria-label="비공개" className="size-4"/>}
                   {request && <MemoBadge level="mention" className="ml-auto shrink-0">확인 요청</MemoBadge>}
                   {!request && status && <span className="ml-auto shrink-0">{status}</span>}

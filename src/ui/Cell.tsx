@@ -38,8 +38,7 @@ function ContentHint({ item }: { item: CellHint }) {
     <div className="type-help">{item.title}</div>
     <strong className="block break-all">{item.text}</strong>
     {parts ? <div className="flex gap-3">
-      {parts.map(({ label, present }) => <span key={label} className="inline-flex items-center gap-1">
-        <span className={cn("size-2 rounded-full", present ? toneDot.success : "bg-border")}/>
+      {parts.map(({ label, present }) => <span key={label} className={present ? undefined : "text-muted-foreground"}>
         {label} {present ? "있음" : "없음"}
       </span>)}
     </div> : <span className="type-help">{parts === null ? "구성 확인 불가" : "구성 확인 중…"}</span>}

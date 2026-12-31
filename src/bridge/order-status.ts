@@ -86,7 +86,7 @@ export const needsWork = (status: OrderStatusMeaning | null) =>
 
 export const orderTone = (status: string): Exclude<Tone, null> => orderStatus(status)?.tone ?? "muted"
 
-/** 일반 주문과 통합 출고는 같은 상태일 때 같은 설명·강조를 쓴다. 건수가 있을 때만 점을 붙이는 일은 StatusRow가 맡는다. */
+/** 일반 주문과 통합 출고는 같은 상태일 때 같은 설명·강조를 쓴다. 건수가 있을 때만 색을 넣는 일은 StatusRow가 맡는다. */
 export function orderStatusChip(label: string) {
   const status = orderStatus(label)
   return { tone: status?.tone, hint: status?.meaning, urgent: needsWork(status) }

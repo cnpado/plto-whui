@@ -13,7 +13,7 @@ import { submissionFailure } from "@/lib/submission"
 import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
 import { MemoActions } from "./MemoActions"
-import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
+import { ConfirmComplete, MemoBadge, MemoIcon } from "./MemoImportant"
 import { PanelCollapse, PanelTabs } from "./PanelHeader"
 
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: MemoItem[] }
@@ -271,7 +271,7 @@ function RowMemos({ log, setLog, source, onCollapse, entry, update }: MemoProps 
                     <ConfirmComplete important={pinned} busy={pending} onConfirm={()=>void submit(m,{type:"toggle"})}>
                       <Button variant="ghost" size="icon-xs" className="-mx-1" disabled={disabled || !allow.toggle}
                         title={toggle} aria-label={toggle}>
-                        <MemoDot level={m.level} label={toggle}/>
+                        <MemoIcon level={m.level} label={toggle}/>
                       </Button>
                     </ConfirmComplete>
                     <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>

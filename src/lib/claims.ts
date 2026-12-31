@@ -153,7 +153,7 @@ export function parseSeen(raw: string | null): SeenClaims | null {
 
 /**
  * 지난번 목록과 견줘 새로 들어온 클레임을 찾는다. 처음 쓰는 PC에서는 쌓여 있던 것을 새 소식으로 알리지 않는다.
- * 「새」 표시는 목록을 열 때까지 남고, 처리된 건은 빠진다.
+ * 새 소식 점은 목록을 열 때까지 남고, 처리된 건은 빠진다.
  */
 export function compareClaims(claims: Claim[], seen: SeenClaims | null) {
   const counted = claims.filter(c => c.kind !== "재확인")

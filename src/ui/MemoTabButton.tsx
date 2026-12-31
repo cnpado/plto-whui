@@ -15,7 +15,7 @@ export function MemoTabButton({ open, count, fresh, tagged, alert, onToggle, onD
 }) {
   return <div className="relative flex h-full items-center">
     <WorkButton label="메모" icon={<MessagesSquare className="size-4" />} count={count} urgent fresh={fresh}
-      aria-expanded={open} aria-label={(count ? `메모, 확인할 ${count}건` + (fresh ? ", 새로 들어옴" : "") : "메모") + (alert ? ", 메모 서버 연결 문제" : "")}
+      aria-expanded={open} aria-label={(count ? `메모, 확인할 ${count}건` : "메모") + (fresh ? ", 새 소식 있음" : "") + (alert ? ", 메모 서버 연결 문제" : "")}
       onClick={onToggle}>
       {alert && <WifiOff className="size-4 text-warning-fg" />}
     </WorkButton>

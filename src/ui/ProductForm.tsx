@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { ListButton } from "@/components/ui/list-button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { toneDot } from "./tone"
+import { StatusBadge } from "./StatusBadge"
 
 export function ProductHeader({ view, image }: { view: ProductView; image: string }) {
   const facts = [view.shop, view.code, view.shopNo && `상품코드 ${view.shopNo}`].filter(Boolean)
@@ -26,9 +26,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
       <h1 className="truncate type-title" title={view.name}>{view.name || "이름 없는 상품"}</h1>
       <p className="flex min-w-0 items-center gap-2 text-table text-muted-foreground">
         <Badge>{view.kind}</Badge>
-        {view.status && <span className="flex shrink-0 items-center gap-1 text-foreground">
-          <span aria-hidden className={cn("size-2 rounded-full", toneDot[view.tone ?? "muted"])} />{view.status}
-        </span>}
+        {view.status && <StatusBadge text={view.status} tone={view.tone ?? null} />}
         <span className="truncate" title={facts.join(" · ")}>{facts.join(" · ")}</span>
       </p>
     </div>

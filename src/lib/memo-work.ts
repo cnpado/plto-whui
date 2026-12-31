@@ -51,7 +51,3 @@ export function compareMemos(notes: Note[], me: string, seen: SeenMemos | null):
 }
 
 export const freshNote = (note: Note, marks: string[]) => marks.some(k => k.slice(2).split(":")[0] === note.id)
-
-/** 숫자를 채운 원으로 바꿀 새 소식. 일반 메모가 새로 와도 목록에만 「새」를 붙인다. */
-export const loudNews = (notes: Note[], me: string, seen: SeenMemos | null) =>
-  !!seen && notes.some(n => (awaiting(n, me) || pinned({ note: n })) && freshNote(n, seen.fresh))

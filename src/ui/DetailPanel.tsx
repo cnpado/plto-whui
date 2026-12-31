@@ -28,7 +28,7 @@ import { CellContent } from "./Cell"
 import { CellEditor } from "./CellEditor"
 import { StopAlert, useClaimStops } from "./ClaimStop"
 import { Summary, SummaryRows } from "./EditRow"
-import { MemoDot } from "./MemoImportant"
+import { MemoIcon } from "./MemoImportant"
 import { PanelHeader } from "./PanelHeader"
 import { StatusBadge } from "./StatusBadge"
 
@@ -97,7 +97,7 @@ export function DetailPanel({
       <PanelHeader<"info" | "memo" | "log"> title="주문 상세" value={section} onChange={onSection} onCollapse={onCollapse}
         tabs={tabs && row ? [
           { id: "info", label: "주문 정보" },
-          { id: "memo", label: "메모", indicator: memoLevel && <MemoDot level={memoLevel} label={"메모 · " + MEMO_LEVEL_LABEL[memoLevel]}/> },
+          { id: "memo", label: "메모", indicator: memoLevel && <MemoIcon level={memoLevel} label={"메모 · " + MEMO_LEVEL_LABEL[memoLevel]}/> },
           { id: "log", label: "로그" },
         ] : []}>
         {stale && (

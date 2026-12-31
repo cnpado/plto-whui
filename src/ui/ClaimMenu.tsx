@@ -14,7 +14,7 @@ import type { Recheck } from "@/lib/recheck"
 import { cn } from "@/lib/utils"
 import { RecheckRow } from "./Recheck"
 import { StatusBadge } from "./StatusBadge"
-import { FreshMark, WorkButton, workLabel } from "./WorkCount"
+import { NewsDot, WorkButton, workLabel } from "./WorkCount"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
@@ -25,7 +25,7 @@ export const NOTICE_MS = 8000
 export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onPick, onScreen, alerts, onAlerts, rechecks, onRecheck }: {
   /** 첫 조회 전이면 null */
   claims: Claim[] | null
-  /** 목록을 여는 순간의 「새」 표시. 열려 있는 동안 남겨 둔다 */
+  /** 목록을 여는 순간의 새 소식 점. 열려 있는 동안 남겨 둔다 */
   seen: SeenClaims | null
   /** 아직 열어 보지 않은 새 클레임 수 */
   fresh: number
@@ -76,7 +76,7 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="truncate font-medium">{c.product}</span>
-                {isFresh(c, seen) && <FreshMark urgent={c.urgent} />}
+                {isFresh(c, seen) && <NewsDot label="새로 들어옴" />}
               </span>
               <span className="flex items-center gap-2 type-help">
                 <StatusBadge tone={c.urgent ? "danger" : c.kind === "재확인" ? null : "warning"}>{c.status}</StatusBadge>

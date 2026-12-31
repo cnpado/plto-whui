@@ -21,9 +21,9 @@ import {MemoIcon} from "@/ui/MemoImportant"
 import {MemoTabButton} from "@/ui/MemoTabButton"
 import {PanelTabs} from "@/ui/PanelHeader"
 import {RecheckRow} from "@/ui/Recheck"
-import {WorkButton,WorkCount} from "@/ui/WorkCount"
+import {StatusBadge} from "@/ui/StatusBadge"
+import {NewsDot,WorkButton,WorkCount} from "@/ui/WorkCount"
 import {claims,freshClaims,memos,rechecks} from "./alerts-fixture"
-import {MarkStyle,NewsDot,RowNews,StatusMark} from "./status-marks"
 
 const Bell=props=><svg viewBox="0 0 24 24" fill="none" aria-hidden {...props}>{BellShapes.map(([Tag,{key,...a}])=><Tag key={key} {...a} strokeWidth={2}/>)}</svg>
 
@@ -44,7 +44,7 @@ function Row({icon,title,detail,right,text,meta,fresh,quiet}){
         <span className="flex h-5 items-center gap-2">
           <strong className={cn("truncate",quiet?"font-normal":"font-semibold")}>{title}</strong>
           {detail && <span className="min-w-0 flex-1 truncate text-table text-muted-foreground">{detail}</span>}
-          {fresh && !read && <RowNews/>}
+          {fresh && !read && <NewsDot label="새로 들어옴"/>}
           <span className="ml-auto shrink-0 text-label text-muted-foreground tabular-nums">{right}</span>
         </span>
         {text && <span className={cn("text-table break-keep",quiet?"line-clamp-1 text-muted-foreground":"line-clamp-2")}>{text}</span>}
@@ -81,7 +81,7 @@ function PinRow({icon,why,title,detail,right,text,fresh,action}){
       <span className="flex h-5 items-center gap-2">
         {icon}<span className="shrink-0 text-label font-semibold">{why}</span>
         <strong className={cn("truncate font-semibold",detail&&"max-w-[45%] shrink-0")}>{title}</strong>
-        {fresh && !read && <RowNews/>}
+        {fresh && !read && <NewsDot label="새로 들어옴"/>}
         {detail && <span className="min-w-0 flex-1 truncate type-help">{detail}</span>}
         <span className="ml-auto shrink-0 text-label tabular-nums">{right}</span>
       </span>
@@ -122,7 +122,7 @@ function Later({title,count,forced,children}){
 const ClaimRow=({c,quiet})=><Row quiet={quiet} icon={<PackageX className="size-4 text-muted-foreground"/>}
   title={c.product} right={<span className={cn(!quiet&&c.days>=LATE_DAYS&&"font-semibold text-foreground")}>{daysLabel(c.days)}</span>}
   fresh={freshClaims.includes(c.id)}
-  meta={<><StatusMark {...orderStatusValue(c.status)}/><span className="truncate">{c.shop}</span></>}/>
+  meta={<><StatusBadge {...orderStatusValue(c.status)}/><span className="truncate">{c.shop}</span></>}/>
 
 const MemoRow=({m,quiet})=><Row quiet={quiet} icon={<MemoIcon level={m.level} className={quiet?"text-muted-foreground":"text-foreground"}/>}
   title={m.title} detail={m.detail} right={timeText(m.at).replace(/^.*\) /,"")} text={m.text} fresh={m.fresh}
@@ -187,18 +187,16 @@ export function Alerts({state}){
   const [shown,pop]=useState(popup)
   const end=id=>setSeen(old=>[...old,id])
   const [tab,setTab]=useState(state.startsWith("memo")?"memo":"claim")
-  // 점 시안: 버튼의 점은 패널을 열면, 탭의 점은 그 탭을 보면 사라진다. 줄의 점은 패널을 닫을 때까지 남는다.
-  const dots=useContext(MarkStyle)!=="now"
-  const [news,setNews]=useState(["claim","memo"]),[read,setRead]=useState(false)
+  // 버튼의 점은 패널을 열면, 탭의 점은 그 탭을 보면 사라진다. 줄의 점은 패널을 닫을 때까지 남는다.
+  const [news,setNews]=useState(popup||["news-closed","news-open","button-new"].includes(state)?["claim","memo"]:[]),[read,setRead]=useState(false)
   const view=next=>{setTab(next);setNews(old=>old.filter(id=>id!==next&&id!==tab))}
   const toggle=next=>{if(open&&!next){setRead(true);setNews([])}else if(next) setNews(old=>old.filter(id=>id!==tab));show(next)}
-  const dot=id=>dots&&tab!==id&&news.includes(id)&&<NewsDot/>
+  const dot=id=>tab!==id&&news.includes(id)&&<NewsDot/>
   const count=empty||state==="button-none"?0:total(seen,calm)
   const mark=on=>on&&<TriangleAlert className="size-4 text-warning-fg"/>
   return <>
     <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground"><div className="relative flex h-full items-center pr-3">
-      <WorkButton label="알림" icon={<Bell className="size-4"/>} count={count} urgent={!calm} fresh={!dots&&!open&&(state==="button-new"||popup&&state!=="claim-notice")} aria-expanded={open} onClick={()=>toggle(!open)}>
-        {dots && !open && news.length>0 && <NewsDot/>}
+      <WorkButton label="알림" icon={<Bell className="size-4"/>} count={count} urgent={!calm} fresh={!open&&news.length>0} aria-expanded={open} onClick={()=>toggle(!open)}>
         {state==="button-problem" && <WifiOff className="size-4 text-warning-fg"/>}
       </WorkButton>
       {state==="memo-callout" && shown && !open && <Callout onClick={()=>show(true)} onClose={()=>pop(false)}>나를 태그한 메모가 있습니다</Callout>}
@@ -212,8 +210,8 @@ export function Alerts({state}){
       </MemoHeader>
       <div className="flex h-9 shrink-0 px-4">
         <PanelTabs title="알림" value={tab} onChange={view} tabs={[
-          {id:"claim",label:"클레임",indicator:<>{<WorkCount count={empty?0:claimTotal(calm)} urgent={!calm} fresh={false}/>}{dot("claim")}{mark(failed)}</>},
-          {id:"memo",label:"메모",indicator:<>{<WorkCount count={empty?0:memoTotal(seen)} urgent={false} fresh={false}/>}{dot("memo")}{mark(offline)}</>},
+          {id:"claim",label:"클레임",indicator:<>{<WorkCount count={empty?0:claimTotal(calm)} urgent={!calm}/>}{dot("claim")}{mark(failed)}</>},
+          {id:"memo",label:"메모",indicator:<>{<WorkCount count={empty?0:memoTotal(seen)} urgent={false}/>}{dot("memo")}{mark(offline)}</>},
         ]}/>
       </div>
       <Read.Provider value={read}>{tab==="claim"?<Claims failed={failed} calm={calm} empty={empty}/>

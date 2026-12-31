@@ -17,7 +17,7 @@ import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-t
 import { PortalContainerContext } from "@/lib/portal"
 import { activitySource } from "@/bridge/grid-activity"
 import { Memos } from "@/ui/ActivityPanel"
-import { MemoDot } from "@/ui/MemoImportant"
+import { MemoIcon } from "@/ui/MemoImportant"
 import { MEMO_LEVEL_LABEL } from "@/lib/activity"
 import { useMemoFlags } from "@/bridge/memo-flags"
 import { rowMemoLevel } from "@/bridge/grid-memo"
@@ -133,7 +133,7 @@ function DetailTabs({ nav, panel, target }: Pick<Parts, "nav" | "panel"> & { tar
       }}>
       {tabs.map(({ label, blocked }) => <ToggleGroupItem key={label} value={label} disabled={blocked}>
         {label}
-        {label === "메모" && level && <MemoDot level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]}/>}
+        {label === "메모" && level && <MemoIcon level={level} label={"메모 · " + MEMO_LEVEL_LABEL[level]}/>}
       </ToggleGroupItem>)}
     </ToggleGroup>
     {target && visited && <div className={shared ? "mt-4" : "hidden"}>

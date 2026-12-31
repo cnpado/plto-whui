@@ -40,7 +40,7 @@ test("처음에는 쌓여 있던 클레임을 새 소식으로 알리지 않는�
   assert.deepEqual(first.seen.fresh, [])
   const next = compareClaims(claims(row("1", "반품접수"), row("2", "교환요청"), row("3", "주문재확인")), first.seen)
   assert.deepEqual(next.added.map(c => c.id), ["2"])
-  // 다시 조회해도 두 번 알리지 않고, 「새」 표시는 남는다.
+  // 다시 조회해도 두 번 알리지 않고, 새 소식 점은 남는다.
   const again = compareClaims(claims(row("1", "반품접수"), row("2", "교환요청")), next.seen)
   assert.deepEqual(again.added, [])
   assert.equal(isFresh(claims(row("2", "교환요청"))[0], again.seen), true)
