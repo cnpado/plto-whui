@@ -41,7 +41,7 @@ export function TablePager({ page, totalPages, pageSize, pageSizes, onPage, onPa
           <SimpleSelect
             aria-label="페이지당 행 수"
             disabled={disabled}
-            className="h-7 text-table"
+            compact
             value={String(pageSize)}
             options={pageSizes.map((n) => ({ label: String(n), value: String(n) }))}
             onChange={(v) => onPageSize(Number(v))}

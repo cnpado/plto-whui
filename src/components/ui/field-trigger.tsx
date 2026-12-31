@@ -1,8 +1,12 @@
 import type { ComponentProps } from "react"
-import { fieldClass } from "./input"
+import { fieldControl } from "./input"
 import { cn } from "@/lib/utils"
 
-export function FieldTrigger({ className, ...props }: ComponentProps<"button">) {
-  return <button type="button" {...props} className={cn(fieldClass,
-    "flex h-8 cursor-pointer items-center gap-2 px-3 data-[state=open]:bg-field-hover", className)} />
+export function fieldTrigger(compact = false) {
+  return cn(fieldControl(compact), "flex cursor-pointer items-center gap-related data-[state=open]:bg-field-hover")
+}
+
+export function FieldTrigger({ className, multiline, ...props }: ComponentProps<"button"> & { multiline?: boolean }) {
+  return <button type="button" {...props} className={cn(fieldTrigger(),
+    multiline && "h-auto min-h-control w-full py-1 text-left text-table", className)} />
 }

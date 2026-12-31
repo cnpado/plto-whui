@@ -115,7 +115,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                   value={s.qtyOver}
                   disabled={!s.qtyOn}
                   onChange={(e) => setTableSettings({ qtyOver: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-                  className="h-7 w-14 px-2 text-center tabular-nums"
+                  compact className="w-14 text-center tabular-nums"
                   aria-label="이 수량보다 많으면 강조"
                 />
                 <span>개 초과</span>
@@ -132,10 +132,10 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
                       <span className="truncate" title={m}>{m}</span>
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-inline"
                         disabled={!s.shipOn}
                         aria-label={`${m} 빼기`}
-                        className="size-5 rounded text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
+                        className="text-muted-foreground hover:bg-field-hover hover:text-foreground disabled:opacity-100"
                         onClick={() => setTableSettings({ shipMethods: s.shipMethods.filter((x) => x !== m) })}
                       >
                         <X className="size-3" />

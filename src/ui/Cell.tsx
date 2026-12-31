@@ -141,7 +141,7 @@ function renderEl(n: TEl, ctx: Ctx, key: string): ReactNode {
       // 값이 비어 있는 칸(예: 문의의 주문번호 없음)에는 링크 아이콘만 덩그러니 두지 않는다.
       if (isBlank(String(row.entity[ctx.col] ?? ""))) return null
       el = (
-        <Button key={key} variant="ghost" size="icon-xs" className="size-5 text-muted-foreground" disabled={disabled} onClick={onClick} title={title ?? "열기"}>
+        <Button key={key} variant="ghost" size="icon-inline" className="text-muted-foreground" disabled={disabled} onClick={onClick} title={title ?? "열기"}>
           <ExternalLink />
         </Button>
       )

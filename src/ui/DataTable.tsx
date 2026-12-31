@@ -76,9 +76,9 @@ export function TableValueView({ value: v }: { value: TableValue }) {
     </span>
     case "image": return <img src={v.src} alt={v.alt} className="inline-block size-7 shrink-0 rounded object-contain" onError={e => { e.currentTarget.style.visibility = "hidden" }}/>
     case "check": return <Checkbox className="block" aria-label={v.label} checked={v.checked} disabled={v.disabled} onCheckedChange={next => v.onChange(next === true)}/>
-    case "input": return <Input className="h-7 text-table" aria-label={v.label} aria-invalid={v.invalid || undefined} value={v.value} disabled={v.disabled} onChange={e => v.onChange(e.target.value)}/>
+    case "input": return <Input compact aria-label={v.label} aria-invalid={v.invalid || undefined} value={v.value} disabled={v.disabled} onChange={e => v.onChange(e.target.value)}/>
     case "select": return <Select value={v.value} disabled={v.disabled} onValueChange={v.onChange}>
-      <SelectTrigger className="h-7 w-full" aria-label={v.label}><SelectValue placeholder="선택"/></SelectTrigger>
+      <SelectTrigger compact className="w-full" aria-label={v.label}><SelectValue placeholder="선택"/></SelectTrigger>
       <SelectContent>{v.options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
     </Select>
     case "node": return <div className={v.wrap ? "flex flex-wrap items-center gap-1" : "truncate"}>{v.node}</div>

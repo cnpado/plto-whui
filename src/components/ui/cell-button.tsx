@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils"
 type Props = ComponentProps<"button">
 
 export function CellIconButton({ compact, className, ...props }: Props & { compact?: boolean }) {
-  return <Button variant="ghost" size="icon-xs" {...props} className={cn(
+  return <Button variant="ghost" size={compact ? "icon-inline" : "icon-xs"} {...props} className={cn(
     "rounded text-muted-foreground hover:text-foreground focus-visible:ring-inset aria-expanded:bg-transparent",
     "hover:bg-[var(--cell-hover,var(--field-hover))] aria-expanded:hover:bg-[var(--cell-hover,var(--field-hover))]",
-    compact && "size-5", className,
+    className,
   )} />
 }
 

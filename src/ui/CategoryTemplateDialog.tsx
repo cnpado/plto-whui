@@ -381,7 +381,7 @@ function Candidates({ shop, disabled, onChoose }: { shop: CategoryShop; disabled
     // 줄 전체가 펼치기 버튼이라 후보를 고르는 클릭은 여기서 멈춘다.
     <div className="min-w-0" onClick={(e) => e.stopPropagation()}>
       <SearchPopover search="후보에서 찾기" placeholder="후보에서 찾기" disabled={disabled}
-        trigger={<FieldTrigger className="h-auto min-h-8 w-full py-1 text-left text-table" aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
+        trigger={<FieldTrigger multiline aria-label={`${shop.name} ${shop.account} 카테고리 후보`}>
           <span className={cn("min-w-0 flex-1 break-words", !shop.category && "text-muted-foreground")}>{shop.category || "카테고리 선택"}</span>
           <span className="shrink-0 type-help tabular-nums">후보 {shop.candidates.length}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />

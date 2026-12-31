@@ -379,7 +379,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                 </label>
                 {/* 끝수는 쇼핑몰마다 하나다. 계정이 여럿이면 첫 줄에서만 고른다. */}
                 {shopList.findIndex(x => x.code === s.code) === i
-                  ? <SimpleSelect aria-label={s.name + " 인상 끝수"} className="h-7 w-20 px-2" value={roundingOf(s.code)}
+                  ? <SimpleSelect aria-label={s.name + " 인상 끝수"} compact className="w-20" value={roundingOf(s.code)}
                       options={[{ value: "up", label: "올림" }, { value: "down", label: "내림" }]}
                       onChange={v => { setConfirmed(false); setRoundings(prev => ({ ...prev, [s.code]: v as PriceRounding })) }} />
                   : <span className="w-20 shrink-0" />}

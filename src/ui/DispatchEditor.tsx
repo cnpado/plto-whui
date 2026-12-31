@@ -216,7 +216,7 @@ function ValueField({ label, values, known, placeholder, invalid, onChange }: {
       onPressedChange={on => onChange(on ? [...values,v] : without(v))}>{v}</FilterChip>)}
     {custom.map(v => <span key={v} className="inline-flex h-6 max-w-full items-center rounded-full bg-primary pl-2 text-table font-medium text-primary-foreground">
       <span className="truncate" title={v}>{v}</span>
-      <Button type="button" variant="ghost" size="icon-sm" className="size-6 rounded-full text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
+      <Button type="button" variant="ghost" size="icon-xs" className="rounded-full text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
         aria-label={v + " 빼기"} onClick={() => { onChange(without(v)); input.current?.focus() }}><X className="size-3"/></Button>
     </span>)}
     <input ref={input} aria-label={label + " 입력"} aria-invalid={invalid} value={text}

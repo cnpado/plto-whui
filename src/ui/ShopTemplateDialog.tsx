@@ -170,7 +170,7 @@ function TemplatePicker({ label, shop, picked, others, disabled, onPick }: RowPr
   const same = chosen && shop.products.every((p) => p.template?.no === chosen.no)
   return <div className="min-w-0">
     <SearchPopover search="템플릿 찾기" placeholder="템플릿 이름이나 코드" disabled={disabled}
-      trigger={<FieldTrigger data-edited={chosen && !same ? true : undefined} aria-label={`${label} 바꿀 템플릿`} className="h-auto min-h-8 w-full py-1 text-left text-table">
+      trigger={<FieldTrigger data-edited={chosen && !same ? true : undefined} aria-label={`${label} 바꿀 템플릿`} multiline>
         <span className={cn("min-w-0 flex-1 break-words", !chosen && "text-muted-foreground")}>{chosen ? <TemplateName name={chosen.name} /> : "그대로 두기"}</span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </FieldTrigger>}>

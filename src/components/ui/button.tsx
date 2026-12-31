@@ -24,12 +24,15 @@ const buttonVariants = cva(
         link: "text-info-fg underline underline-offset-4",
       },
       size: {
-        default: "h-8 px-3 text-body has-[>svg]:px-3",
-        sm: "h-7 px-3 text-table has-[>svg]:px-2",
-        xs: "h-6 gap-1 px-2 text-label has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
-        icon: "size-8",
-        "icon-sm": "size-7",
-        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-4",
+        default: "h-control px-3 text-body has-[>svg]:px-3",
+        sm: "h-compact px-3 text-table has-[>svg]:px-2",
+        xs: "h-cell gap-1 px-2 text-label has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
+        icon: "size-control",
+        "icon-sm": "size-compact",
+        "icon-xs": "size-cell [&_svg:not([class*='size-'])]:size-4",
+        // 20px 한 줄에 끼울 때만 글줄 높이를 따른다. 표의 행·열을 늘리지 않는다.
+        "icon-inline": "size-5 rounded",
+        inline: "h-5 gap-1 px-0 text-table has-[>svg]:px-0",
       },
     },
     defaultVariants: {

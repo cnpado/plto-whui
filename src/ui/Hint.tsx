@@ -32,8 +32,8 @@ export function Hint({ label, children, className }: { label: ReactNode; childre
       }}
     >
       <PopoverPrimitive.Trigger asChild>
-        <Button variant="ghost" size="icon-xs"
-          className={cn("size-5 rounded align-middle text-inherit hover:bg-field-hover", className)}
+        <Button variant="ghost" size="icon-inline"
+          className={cn("align-middle text-inherit hover:bg-field-hover", className)}
           onPointerEnter={show}
           onPointerLeave={hide}
           onPointerDown={stop}

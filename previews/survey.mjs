@@ -300,4 +300,8 @@ export const survey=[
     found:["같은 메뉴 줄에 진입점마다 높이·글자·하위 메뉴 여백을 따로 적었습니다."],
     changed:["두 메뉴의 항목·제목·구분선·하위 메뉴를 같은 부품으로 만들었습니다. 클릭 지점과 원본 작업은 유지합니다."],
     views:[["주문","selection.html","menu-order"],["상품","selection.html","menu-product"],["여러 페이지","tables.html","order-pages-menu"]]},
+  {title:"입력·선택·버튼 크기",when:"일반 양식과 표·팝오버에서 입력하거나 고를 때",status:"개선",at:"12-31 10:25",check:"표 설정의 수량 입력, 페이지당 행 수, 가격 끝수, 템플릿 선택과 셀의 복사 버튼을 확인합니다. 긴 이름은 줄바꿈되고 행은 밀리지 않아야 합니다.",
+    found:["같은 컨트롤에서 높이와 안쪽 간격을 각각 덮어썼습니다."],
+    changed:["일반 32px, 작은 입력 28px, 셀 동작 24px로 맞췄습니다. 글줄 안에 끼는 아이콘만 20px입니다."],
+    views:[["표 설정","tables.html","order-layout"],["템플릿","shop-template.html","picker"],["가격","price-adjust.html","picked"]]},
 ]
