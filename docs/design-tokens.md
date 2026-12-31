@@ -168,7 +168,7 @@ ERP 셀의 색 계열(`bridge/template.ts`의 `Tone`)과 안내 줄이 같이 �
 |---|---|
 | `sidebar` | zinc-900 (레일과 업무 탭 줄 바탕) |
 | `sidebar-foreground` / `-hover` | zinc-400 / zinc-100 |
-| `sidebar-active` / `-active-foreground` | black / white |
+| `sidebar-active` / `-active-foreground` | zinc-700 / white (고른 메뉴와 업무 탭. 검은 면은 바탕과 구분되지 않아 밝은 쪽으로 올린다. 2026-12-31 사용자 요청) |
 | `sidebar-panel` / `-panel-active` | zinc-800 / zinc-900 (☰ 메뉴) |
 | `sidebar-border` | zinc-700 |
 | `sidebar-muted-foreground` | #8e8e98 |

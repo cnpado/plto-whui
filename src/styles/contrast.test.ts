@@ -25,7 +25,8 @@ test("보조 글자는 평소 놓이는 면에서 읽힌다", () => {
   atLeast(4.5, "selected-foreground-muted", ["primary", "selected-hover"])
   atLeast(4.5, "sidebar-muted-foreground", ["sidebar", "sidebar-panel", "sidebar-panel-hover"])
   // 업무 탭 줄(face-bar): 이름과 건수, 급한 숫자, 채운 원 안의 숫자, 연결 문제 아이콘
-  for (const front of ["sidebar-foreground", "sidebar-danger-fg", "warning"]) atLeast(4.5, front, ["sidebar", "sidebar-panel", "sidebar-active"])
+  for (const front of ["sidebar-foreground", "sidebar-danger-fg", "warning"]) atLeast(4.5, front, ["sidebar", "sidebar-panel"])
+  for (const front of ["sidebar-active-foreground", "selected-foreground-muted", "danger-line", "warning"]) atLeast(4.5, front, ["sidebar-active"])
 })
 
 test("색조 글자는 자기 면과 흰 바탕에서 읽힌다", () => {

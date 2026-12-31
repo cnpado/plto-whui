@@ -276,7 +276,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       const pinned = pins.includes(id)
       return <ContextMenu key={id} modal={false}>
         <ContextMenuTrigger asChild>
-          <div data-tab-id={id}
+          <div data-tab-id={id} data-active={id === shown || undefined}
             onMouseDown={e => {
               if (e.button !== 1) return
               e.preventDefault()

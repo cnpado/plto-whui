@@ -168,7 +168,7 @@
   --sidebar: var(--foreground); /* zinc-900 */
   --sidebar-foreground: var(--subtle-foreground); /* zinc-400 */
   --sidebar-foreground-hover: var(--muted); /* zinc-100 */
-  --sidebar-active: #000000;
+  --sidebar-active: var(--info); /* zinc-700: 고른 메뉴와 업무 탭. 바탕보다 밝아야 구분된다 */
   --sidebar-active-foreground: var(--card);
   --sidebar-panel: var(--info-fg); /* zinc-800: ☰ 메뉴 */
   --sidebar-panel-hover: #1e1e21; /* zinc-800과 900 사이 */
@@ -353,6 +353,8 @@
     --accent: var(--sidebar-panel); --field: var(--sidebar-panel); --field-hover: var(--sidebar-panel); --ring: var(--field-base);
     --primary: var(--card); --primary-foreground: var(--sidebar); --danger-fg: var(--sidebar-danger-fg); --warning-fg: var(--warning);
   }
+  /* 고른 탭과 패널을 연 버튼은 면이 밝아지므로 보조 글자와 급한 숫자도 한 단계 밝힌다. */
+  .face-bar:is([data-active], [aria-expanded="true"]) { --muted-foreground: var(--selected-foreground-muted); --danger-fg: var(--danger-line); }
   /* 작업 영역의 왼쪽 위 모서리. 플토 원본과 새 화면이 똑같이 깎여 보이도록 화면을 자르지 않고 줄 쪽에서 덮는다. */
   .work-corner {
     position: absolute; top: 100%; left: 0; width: 16px; height: 16px; pointer-events: none;
