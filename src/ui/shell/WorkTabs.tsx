@@ -100,7 +100,7 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
     over("")
   }
   return (
-    <button type="button" className="h-full min-w-0 flex-1 cursor-pointer truncate text-left text-table rounded-lg pl-3 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    <button type="button" className="h-full min-w-0 flex-1 cursor-pointer truncate text-left text-table rounded-lg pl-4 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       aria-current={current ? "page" : undefined}
       title={item.label + (item.tabCount != null ? " · " + Number(item.tabCount).toLocaleString("ko-KR") + "건" : "") + " · 드래그 또는 Alt + 방향키로 이동"}
       onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
@@ -283,7 +283,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
               if (!fixed) dismiss([id])
             }}
             className={cn("face-bar flex h-9 w-40 shrink-0 scroll-mx-1 items-center rounded-lg", fixed ? "pr-2" : "pr-1",
-              id === shown ? active : "hover:bg-accent hover:text-foreground", drag === id && "opacity-50", target === id && "ring-2 ring-ring")}>
+              id === shown ? active : "hover:bg-accent hover:text-foreground", drag === id && "opacity-50", target === id && "ring-2 ring-ring ring-inset")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
             {item.tabCount != null && <span className="grid h-7 w-10 shrink-0 place-items-center text-caption font-medium whitespace-nowrap tabular-nums text-muted-foreground">
@@ -306,8 +306,9 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       </ContextMenu>
     })
   }
-  const scrollClass = "flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden px-1 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar px-3 text-table text-sidebar-foreground [container-type:inline-size]">
+  // 첫 탭의 면은 작업 영역의 시작선에, 탭 글자(pl-4)는 작업 영역 내용의 시작선에 맞춘다. 그래서 줄 왼쪽에는 여백을 두지 않는다.
+  const scrollClass = "flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden pr-1 [scrollbar-width:none]"
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar pr-3 text-table text-sidebar-foreground [container-type:inline-size]">
     <span aria-hidden className="work-corner" />
     <div className="relative flex h-full min-w-0 items-center gap-1">
     {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
@@ -315,7 +316,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
     </div>}
     {pins.length > 0 && (regular.length > 0 || fallback) && <span className="mx-1" />}
     {regular.length > 0 && <div className="flex h-full min-w-0 items-center">
-      <div ref={regularStrip} className={scrollClass}>{renderTabs(regular, false)}</div>
+      <div ref={regularStrip} className={cn(scrollClass, pins.length > 0 && "pl-1")}>{renderTabs(regular, false)}</div>
       {overflow && <>
         <Button variant="ghost" size="icon-xs" title="이전 탭 보기" className={cn(icon, "rounded")}
           onClick={() => regularStrip.current?.scrollBy({ left: -164 })}><ChevronLeft className="size-4" /></Button>
@@ -323,7 +324,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
           onClick={() => regularStrip.current?.scrollBy({ left: 164 })}><ChevronRight className="size-4" /></Button>
       </>}
     </div>}
-    {fallback && <span className={cn("face-bar mx-1 flex h-9 max-w-[30vw] items-center rounded-lg px-3", active)}><span className="truncate">{title}</span></span>}
+    {fallback && <span className={cn("face-bar mr-1 flex h-9 max-w-[30vw] items-center rounded-lg px-4", active, (pins.length > 0 || regular.length > 0) && "ml-1")}><span className="truncate">{title}</span></span>}
     <Button variant="ghost" size="icon" className={icon} title="업무 탭 더보기" aria-expanded={!!panel}
       onClick={() => { setMemoLauncher({ open: false }); show(panel ? null : "list") }}><Ellipsis className="size-4" /></Button>
     {panel && <div className="enter-pop origin-top absolute top-full left-[max(4px,calc(100%-18rem))] flex max-h-[75vh] w-72 max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg bg-background p-2 text-foreground shadow-elev-2">
