@@ -17,8 +17,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SimpleSelect } from "@/components/ui/select"
 import { IMAGE_TYPES } from "@/lib/detail-image"
 import {
-  inFilter, matchesQuery, movePick, PURPOSES, purposeLabel, togglePick, visibleImages,
-  type ImageSet, type LibraryContext, type LibraryFilter, type LibraryImage, type LibraryPatch, type LibrarySource, type Purpose,
+  imageSrc, inFilter, matchesQuery, movePick, PURPOSES, purposeLabel, togglePick, visibleImages,
+  type ImageSet, type LibraryContext, type LibraryFilter, type LibraryImage, type LibraryPatch, type LibrarySource, type Purpose, type Reach,
 } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn, formatCount } from "@/lib/utils"
@@ -124,7 +124,7 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
           </section>
           <SupportPanel layout="info" aria-label="이미지 정보" className="w-72 shrink-0 overflow-y-auto">
             {manage && chosen.length > 1 ? <Bulk key="bulk" images={chosen} update={update} onClear={() => setPicked([])} />
-              : current ? <Info key={current.id} image={current} source={source} update={update} canReplace={view.canReplace && !!upload} />
+              : current ? <Info key={current.id} image={current} source={source} update={update} canReplace={!!view.canReplace && !!upload} />
               : <EmptyMessage className="py-12">이미지를 누르면 용도와 이름을 볼 수 있습니다.</EmptyMessage>}
           </SupportPanel>
         </div>
@@ -213,7 +213,7 @@ function Card({ image, order, active, manage, fresh, disabled, onPress }: { imag
       <ListButton picked={picked} aria-pressed={picked} disabled={disabled} title={image.name} onClick={onPress}
         className={cn("relative w-full flex-col items-stretch gap-2 p-2 whitespace-normal", active && !picked && "bg-accent")}>
         {/* 긴 상세 이미지는 윗부분을 보이고 전체는 오른쪽 정보에서 본다. */}
-        <img src={image.url} alt="" loading="lazy" className="h-32 w-full rounded-sm bg-muted object-cover object-top" />
+        <img src={imageSrc(image)} alt="" loading="lazy" className="h-32 w-full rounded-sm bg-muted object-cover object-top" />
         {picked && <span className="absolute top-3 left-3 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 text-label font-semibold text-primary-foreground tabular-nums">{manage ? <Check className="size-3" /> : order + 1}</span>}
         <span className="grid min-w-0">
           <span className="truncate font-medium">{image.name}</span>
@@ -266,12 +266,13 @@ function TextField({ label, value, placeholder, required, save }: { label: strin
 function Info({ image, source, update, canReplace }: { image: LibraryImage; source: LibrarySource; update: (ids: string[], patch: LibraryPatch) => Promise<void>; canReplace: boolean }) {
   const [error, setError] = useState("")
   const [change, setChange] = useState<Change | null>(null)
+  const [reach, setReach] = useState<Reach | null>(null)
   const save = (patch: LibraryPatch) => {
     setError("")
     update([image.id], patch).catch((err) => setError(reason(err)))
   }
   return <div className="grid gap-4">
-    <div className="max-h-56 overflow-y-auto rounded-md"><img src={image.url} alt={image.name} className="w-full" /></div>
+    <div className="max-h-56 overflow-y-auto rounded-md"><img src={imageSrc(image)} alt={image.name} className="w-full" /></div>
     <div className="grid gap-3">
       <TextField label="이름" value={image.name} required save={(name) => save({ name })} />
       <div className="grid gap-1"><span className="type-label">용도</span>
@@ -287,31 +288,36 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
       <dt>꺼내 쓴 횟수</dt><dd className="text-right tabular-nums">{formatCount(image.used)}회</dd>
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
-    {image.shared && <section className="mt-2 grid gap-2">
-      <h3 className="type-section flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
-      <p className="text-muted-foreground">교체하면 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
-      {canReplace ? <FileButton label="새 버전으로 올릴 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />새 이미지로 교체</FileButton>
-        : <p className="text-muted-foreground">교체는 관리자만 할 수 있습니다.</p>}
-      {image.shared.previous.length > 0 && <ul className="grid gap-1">
+    {(canReplace || image.shared) && <section className="mt-2 grid gap-2">
+      <h3 className="type-section flex items-center gap-2">이미지 덮어쓰기{image.shared && <Badge>{image.shared.version}판</Badge>}</h3>
+      {reach === "soon" && <Alert variant="success"><AlertDescription>덮어썼습니다. 상품에는 몇 분 안에 보입니다.</AlertDescription></Alert>}
+      {reach === "stuck" && <Alert variant="warning"><AlertTitle>상품에 이전 이미지가 보일 수 있습니다</AlertTitle>
+        <AlertDescription>저장소의 이미지는 덮어썼습니다. Cloudflare 도메인의 ‘캐싱 → 구성 → 사용자 지정 제거’에 위 이미지 주소를 넣어 지우세요.</AlertDescription></Alert>}
+      {canReplace && <>
+        <p className="break-keep text-muted-foreground">주소는 그대로 두고 이미지만 바꿉니다. 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
+        <FileButton label="덮어쓸 새 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />다른 이미지로 덮어쓰기</FileButton>
+      </>}
+      {image.shared && image.shared.previous.length > 0 && <ul className="grid gap-1">
         {image.shared.previous.map((v) => <li key={v.version} className="flex items-center gap-2 text-label">
           <span className="mr-auto min-w-0 truncate tabular-nums">{v.version}판 · {day(v.at)} · {v.by}</span>
-          {canReplace && <Button variant="ghost" size="xs" aria-label={`${v.version}판으로 되돌리기`} onClick={() => setChange({ version: v.version })}>되돌리기</Button>}
+          {canReplace && <Button variant="ghost" size="xs" aria-label={`${v.version}판으로 되돌리기`} onClick={() => setChange({ version: v.version, url: v.url, width: v.width })}>되돌리기</Button>}
         </li>)}
       </ul>}
     </section>}
     <Button variant="ghost" size="sm" className="justify-self-start text-muted-foreground" onClick={() => save({ hidden: !image.hidden })}><EyeOff />{image.hidden ? "다시 보이기" : "목록에서 숨기기"}</Button>
     {change && <ReplaceDialog image={image} change={change} onClose={() => setChange(null)}
-      run={() => "file" in change ? source.replace(image.id, change.file) : source.restore(image.id, change.version)} />}
+      run={async () => { setReach(null); setReach(await ("file" in change ? source.replace(image.id, change.file) : source.restore(image.id, change.version))) }} />}
   </div>
 }
 
-type Change = { file: File } | { version: number }
+type Change = { file: File } | { version: number; url?: string; width?: number }
 
 /** 판매 중인 상품이 바로 바뀌므로 바꾸기 전에 한 번 묻는다. */
 function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; change: Change; run: () => Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [preview, setPreview] = useState("")
+  const [preview, setPreview] = useState("url" in change ? change.url ?? "" : "")
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   useEffect(() => {
     if (!("file" in change)) return
     const reader = new FileReader()
@@ -325,14 +331,19 @@ function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; c
     setError("")
     try { await run(); onClose() } catch (err) { setError(reason(err)); setBusy(false) }
   }
-  return <ConfirmDialog title={undo ? `${change.version}판으로 되돌릴까요?` : "새 이미지로 교체할까요?"}
-    body={`${image.name} 이미지를 쓰는 모든 상품에 바로 반영됩니다. 몇 분 걸릴 수 있습니다. 지금 이미지는 이전 판으로 보관합니다.`}
-    action={undo ? "되돌리기" : "교체"} busy={busy} error={error} onAnswer={(yes) => { if (yes) void confirm(); else onClose() }}>
-    {preview && <div className="flex items-center gap-3">
-      <img src={image.url} alt="지금 이미지" className="h-40 min-w-0 flex-1 rounded-md bg-muted object-contain" />
-      <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-      <img src={preview} alt="새 이미지" className="h-40 min-w-0 flex-1 rounded-md bg-muted object-contain" />
+  // 상세설명에는 원래 폭이 적혀 있어 좁은 이미지는 늘어나 보인다.
+  const narrow = !!size && !!image.width && size.width < image.width
+  return <ConfirmDialog title={undo ? `${change.version}판으로 되돌릴까요?` : "이 이미지로 덮어쓸까요?"}
+    body={`${image.name} 이미지를 쓰는 모든 상품이 함께 바뀝니다. 이미지를 따로 복사해 둔 쇼핑몰은 바뀌지 않습니다. 지금 이미지는 이전 판으로 보관합니다.`}
+    action={undo ? "되돌리기" : "덮어쓰기"} busy={busy} error={error} onAnswer={(yes) => { if (yes) void confirm(); else onClose() }}>
+    {preview && <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1">
+      <img src={imageSrc(image)} alt="지금 이미지" className="h-40 w-full rounded-md bg-muted object-contain" />
+      <ArrowRight className="size-4 text-muted-foreground" />
+      <img src={preview} alt="바꿀 이미지" className="h-40 w-full rounded-md bg-muted object-contain" onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} />
+      <p className="type-help text-center tabular-nums">지금{image.width ? ` · ${image.width} × ${image.height}` : ""}</p>
+      <p className="type-help col-start-3 text-center tabular-nums">{undo ? `${change.version}판` : "새 이미지"}{size && ` · ${size.width} × ${size.height}`}</p>
     </div>}
+    {narrow && <Alert variant="warning" className="mt-4"><AlertDescription>지금 이미지보다 좁습니다. 상품에서는 {image.width}px 폭으로 늘어나 흐리게 보일 수 있습니다.</AlertDescription></Alert>}
   </ConfirmDialog>
 }
 
@@ -384,7 +395,7 @@ function Tray({ images, max, insertable, onMove, onRemove, saveSet, onInsert }: 
           onDragLeave={() => setOver(null)}
           onDragEnd={() => { drag.current = null; setOver(null) }}
           onDrop={(e) => { e.preventDefault(); if (drag.current !== null) onMove(drag.current, i); drag.current = null; setOver(null) }}>
-          <img src={image.url} alt="" draggable={false} className={cn("size-9 rounded-sm object-cover object-top group-hover:opacity-50", over === i && "opacity-50")} />
+          <img src={imageSrc(image)} alt="" draggable={false} className={cn("size-9 rounded-sm object-cover object-top group-hover:opacity-50", over === i && "opacity-50")} />
           <X className="absolute hidden group-hover:block group-focus-visible:block" />
         </Button>
       </li>)}

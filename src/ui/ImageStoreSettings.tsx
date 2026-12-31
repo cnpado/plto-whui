@@ -7,8 +7,8 @@ import { RequestError } from "@/lib/submission"
 import { ReloadWarning } from "@/components/ui/load-failed"
 import { CopyButton } from "./CopyButton"
 
-export type ImageStore = { configured: boolean; accountId?: string; bucket?: string; publicBaseUrl?: string; detailWidth?: number; key?: string }
-export type ImageStoreInput = { accountId: string; bucket: string; publicBaseUrl: string; accessKeyId: string; secretAccessKey: string; detailWidth: number }
+export type ImageStore = { configured: boolean; accountId?: string; bucket?: string; publicBaseUrl?: string; detailWidth?: number; key?: string; zoneId?: string }
+export type ImageStoreInput = { accountId: string; bucket: string; publicBaseUrl: string; accessKeyId: string; secretAccessKey: string; detailWidth: number; zoneId: string; purgeToken: string }
 
 // 서버의 서명 헤더(server/memos.mjs signImage)와 같아야 한다.
 const CORS = JSON.stringify([{
@@ -17,6 +17,8 @@ const CORS = JSON.stringify([{
   AllowedHeaders: ["authorization", "cache-control", "content-type", "x-amz-content-sha256", "x-amz-date"],
   MaxAgeSeconds: 3600,
 }], null, 2)
+
+const SECRETS = ["accessKeyId", "secretAccessKey", "purgeToken"]
 
 function Field({ label, hint, ...props }: { label: string; hint?: string } & React.ComponentProps<typeof Input>) {
   return <label className="grid content-start gap-1">
@@ -42,7 +44,7 @@ export function ImageStoreSettings({ store, busy, save, reload, ref }: {
   const editor = useRef<HTMLFormElement>(null)
   useImperativeHandle(ref, () => {
     const fields = () => [...editor.current?.querySelectorAll<HTMLInputElement>("input[name]") ?? []]
-    const keys = () => fields().filter(f => f.name === "accessKeyId" || f.name === "secretAccessKey")
+    const keys = () => fields().filter(f => SECRETS.includes(f.name))
     return {
       changed: () => !uncertain && fields().some(f => f.value !== f.defaultValue),
       sensitive: () => keys().some(f => !!f.value),
@@ -57,19 +59,20 @@ export function ImageStoreSettings({ store, busy, save, reload, ref }: {
     const form = event.currentTarget
     const value = (name: string) => String(new FormData(form).get(name) ?? "").trim()
     const input = { accountId: value("accountId"), bucket: value("bucket"), publicBaseUrl: value("publicBaseUrl"),
-      accessKeyId: value("accessKeyId"), secretAccessKey: value("secretAccessKey"), detailWidth: Number(value("detailWidth")) }
+      accessKeyId: value("accessKeyId"), secretAccessKey: value("secretAccessKey"), detailWidth: Number(value("detailWidth")),
+      zoneId: value("zoneId"), purgeToken: value("purgeToken") }
     setError("")
     setSaved(false)
     setChecking(true)
     try {
       await save(input)
       // 입력 검증에서 거절된 경우에만 같은 창에서 키를 다시 쓸 수 있다.
-      for (const name of ["accessKeyId", "secretAccessKey"]) (form.elements.namedItem(name) as HTMLInputElement).value = ""
+      for (const name of SECRETS) (form.elements.namedItem(name) as HTMLInputElement).value = ""
       setSaved(true)
     } catch (err) {
       if (err instanceof RequestError && err.result === "unknown") {
         setUncertain(true)
-        for (const name of ["accessKeyId", "secretAccessKey"]) (form.elements.namedItem(name) as HTMLInputElement).value = ""
+        for (const name of SECRETS) (form.elements.namedItem(name) as HTMLInputElement).value = ""
       } else setError(err instanceof Error ? err.message : "연결을 확인하세요.")
     } finally { setChecking(false) }
   }
@@ -90,6 +93,13 @@ export function ImageStoreSettings({ store, busy, save, reload, ref }: {
       <Field label="Secret Access Key" name="secretAccessKey" type="password" autoComplete="new-password" required={!store.configured} maxLength={256} placeholder={keyHint}/>
       <Field label="상세 이미지 폭(px)" name="detailWidth" type="number" required min={100} max={4000} step={1} defaultValue={store.detailWidth ?? 860}
         hint="이보다 넓은 이미지는 줄여서 올립니다."/>
+      <div className="col-span-full mt-2 grid gap-1">
+        <strong className="font-semibold">덮어쓴 이미지 바로 반영 (선택)</strong>
+        <p className="type-help">연결하면 이미지를 덮어쓸 때 Cloudflare에 남은 이전 이미지를 지웁니다. 연결하지 않으면 이전 이미지가 계속 보일 수 있습니다.</p>
+      </div>
+      <Field label="영역 ID" name="zoneId" maxLength={64} defaultValue={store.zoneId} hint="공개 주소 도메인의 Cloudflare 개요 화면에 있습니다."/>
+      <Field label="캐시 제거용 API 토큰" name="purgeToken" type="password" autoComplete="new-password" maxLength={256} placeholder={store.zoneId ? "교체할 때만 입력" : undefined}
+        hint="이 도메인의 ‘캐시 제거’ 권한만 준 토큰입니다."/>
     </fieldset>
     <section className="space-y-2">
       <div className="flex items-center gap-1">

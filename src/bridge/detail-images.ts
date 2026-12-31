@@ -20,7 +20,8 @@ function session(): Session {
   if (!identity) throw Error("플토 로그인 정보를 다시 확인하세요.")
   return { account: identity.account, url: MEMO_SERVER, profile: identity }
 }
-export const imageRequest = async <T>(op: string, data = {}) => request<T>(session(), op, data)
+// 덮어쓰기는 서버가 저장소에 두 번 복사하고 캐시까지 지운 뒤 답한다.
+export const imageRequest = async <T>(op: string, data = {}) => request<T>(session(), op, data, op === "image.replace" || op === "image.restore" ? 60000 : undefined)
 
 /** 서버가 구버전이거나 연결되지 않아도 이유를 담아 돌려준다. 본문 정리와 템플릿은 서버 없이 쓸 수 있다. */
 export async function imageServer(): Promise<ImageServer> {
@@ -44,12 +45,17 @@ export function measureImage(url: string) {
   })
 }
 
-/** 이미지 한 장을 사내 저장소(R2)에 올린다. 이미지는 메모 서버를 거치지 않는다. */
-export async function uploadDetailImage(file: File, max: number): Promise<UploadedImage> {
+/** 이 브라우저가 저장해 둔 이전 이미지를 새로 받아 바꾼다. 실패해도 저장 시간이 지나면 바뀐다. */
+export function refreshImage(url: string) {
+  void fetch(url, { cache: "reload", mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => {})
+}
+
+/** 이미지 한 장을 사내 저장소(R2)에 올린다. 이미지는 메모 서버를 거치지 않는다. replaces는 덮어쓸 이미지로, 새 이미지는 따로 올라가고 원래 이미지는 아직 바뀌지 않는다. */
+export async function uploadDetailImage(file: File, max: number, replaces?: string): Promise<UploadedImage> {
   const { blob, type, width, height } = await prepareImage(file, max)
   const bytes = await blob.arrayBuffer()
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("")
-  const signed = await imageRequest<Signed>("image.sign", { sha256, size: bytes.byteLength, type })
+  const signed = await imageRequest<Signed>("image.sign", { sha256, size: bytes.byteLength, type, ...(replaces && { replaces }) })
   const res = await fetch(signed.upload, {
     method: "PUT", headers: signed.headers, body: bytes,
     credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(120000),

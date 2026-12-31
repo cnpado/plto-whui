@@ -26,10 +26,11 @@ const context={
   single:{place:"slot",brand:"가람",product:pen,max:1},
   template:{place:"template"},
   manage:{place:"manage"},bulk:{place:"manage"},replace:{place:"manage"},staff:{place:"manage"},
+  ...Object.fromEntries(["over","over-narrow","over-busy","over-failed","over-done","over-stuck"].map(s=>[s,{place:"manage"}])),
   nomatch:{place:"detail",brand:"라온",product:"라온 자석 클립"},
 }[scenario]??{place:"detail",brand:"가람",product:pen}
 
-const source=createLibrary({context,unsaved:scenario==="unsaved",canReplace:scenario!=="staff",
+const source=createLibrary({context,unsaved:scenario==="unsaved",canReplace:scenario!=="staff",reach:scenario==="over-stuck"?"stuck":"soon",overwrite:scenario.replace("over-",""),
   status:["loading","error"].includes(scenario)?scenario:"ready",images:scenario==="empty"?[]:samples(PEN),
   sets:scenario==="empty"?[]:[{id:"s1",name:"기본 배송·교환 안내",images:["i1","i2","i3"]},{id:"s2",name:"가람 상단 묶음",images:["i4","i7","i10"]}]})
 // 고른 파일은 이 화면에서만 읽고 어디로도 보내지 않는다.
@@ -64,6 +65,22 @@ const steps={
   bulk:["정리 필요","IMG_2093","상단_최종_수정2"],replace:["배송 안내","2판으로 되돌리기"],staff:["배송 안내"],unsaved:["배송 안내","목록에서 숨기기"],
 }[scenario]??[]
 void (async()=>{for(const step of steps){if(step==="배송 안내"||step==="IMG_2093")await wait(100);await press(step);await wait(80)}
+  if(scenario.startsWith("over")){
+    await press("교환·반품 안내")
+    await wait(100)
+    // 이 화면에서 그린 이미지를 고른 것처럼 넣는다.
+    const canvas=document.createElement("canvas"),narrow=scenario==="over-narrow"
+    canvas.width=narrow?480:860;canvas.height=narrow?320:620
+    const ink=canvas.getContext("2d")
+    ink.fillStyle="#1d4ed8";ink.fillRect(0,0,canvas.width,canvas.height)
+    ink.fillStyle="#ffffff";ink.font="700 "+canvas.width/12+"px sans-serif";ink.textAlign="center";ink.fillText("새 교환·반품 안내",canvas.width/2,canvas.height/2)
+    const chosen=new DataTransfer(),input=shadow.querySelector('input[aria-label="덮어쓸 새 이미지"]')
+    chosen.items.add(new File([await new Promise(done=>canvas.toBlob(done,"image/jpeg"))],"새 안내.jpg",{type:"image/jpeg"}))
+    input.files=chosen.files
+    input.dispatchEvent(new Event("change",{bubbles:true}))
+    await wait(100)
+    if(!["over","over-narrow"].includes(scenario)) await press("덮어쓰기")
+  }
   if(scenario==="search"||scenario==="search-picked"){
     await wait(100)
     type(shadow.querySelector('input[aria-label="이미지 찾기"]'),"가람 볼펜")

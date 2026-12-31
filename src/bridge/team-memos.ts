@@ -28,7 +28,8 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
   if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
     throw new Error("사내 서버의 HTTPS 주소를 입력하세요.")
   const signal = AbortSignal.timeout(timeoutMs)
-  const changing = op.startsWith("admin.") && op !== "admin.status" && op !== "admin.phones"
+  const overwriting = op === "image.replace" || op === "image.restore"
+  const changing = overwriting || op.startsWith("admin.") && op !== "admin.status" && op !== "admin.phones"
   const unknown = () => new RequestError("변경 결과를 확인하지 못했습니다. 설정을 다시 불러와 확인하세요.")
   try {
     const res = await fetch(url.origin + "/memos", {
@@ -41,7 +42,7 @@ export async function request<T>(session: Session, op: string, data = {}, timeou
       "사내 서버에서 요청을 거부했습니다. 계정 권한을 확인하세요.")
     if (changing && (res.status === 408 || res.status >= 500)) throw unknown()
     const value = await res.json()
-    if (changing && res.ok && !(op === "admin.phoneSave" ? Array.isArray(value?.lines) : Array.isArray(value?.staff))) throw unknown()
+    if (changing && res.ok && !(op === "admin.phoneSave" ? Array.isArray(value?.lines) : overwriting ? Array.isArray(value?.images) : Array.isArray(value?.staff))) throw unknown()
     if (!res.ok) throw new Error(value.error || "서버 연결을 확인하세요.")
     return value
   } catch (err) {

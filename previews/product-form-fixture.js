@@ -31,3 +31,4 @@ export const cleanText=v=>String(v??""),htmlToText=v=>String(v??""),labelOf=()=>
 export const samePhone=()=>false,automaticOrder=()=>null,checkAccount=()=>{},lookup=async()=>[],saveMessage=async()=>{}
 export const canDismiss=()=>false,recentHistory=()=>[],recentNotes=()=>[],consultationReceipt=()=>""
 export const changeErpMemo=async()=>{},loadErpMemos=async()=>[],memoActions=()=>({})
+export const refreshImage=()=>{}

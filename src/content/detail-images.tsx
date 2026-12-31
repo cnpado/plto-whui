@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom"
-import { imageRequest, imageServer, measureImage, uploadDetailImage, type ImageServer } from "@/bridge/detail-images"
+import { imageRequest, imageServer, measureImage, refreshImage, uploadDetailImage, type ImageServer } from "@/bridge/detail-images"
 import { editorBody, type EditorBody } from "@/bridge/editor-body"
 import { noLibrary, serverLibrary, type ServerLibrary } from "@/bridge/image-library"
 import { productTemplate, type ProductFormSource } from "@/bridge/product-form"
@@ -130,7 +130,7 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
         void imageServer().then(value => {
           if (disposed) return
           server = value
-          if (value.library) library = serverLibrary({ request: imageRequest, measure: measureImage }, context)
+          if (value.library) library = serverLibrary({ request: imageRequest, measure: measureImage, upload: (file, id) => uploadDetailImage(file, value.width, id), refresh: refreshImage }, context)
           shelf = library ?? noLibrary(value.reason ?? "")
           changed()
         })

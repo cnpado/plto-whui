@@ -13,7 +13,7 @@ import { SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { fileName, type BodyImage, type DetailBody } from "@/lib/detail-body"
 import { IMAGE_TYPES, imageTag } from "@/lib/detail-image"
-import { drawerImages, visibleImages, type LibraryContext, type LibraryImage, type LibrarySource } from "@/lib/image-library"
+import { drawerImages, imageSrc, visibleImages, type LibraryContext, type LibraryImage, type LibrarySource } from "@/lib/image-library"
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
 import { PanelTabs } from "./PanelHeader"
@@ -147,7 +147,7 @@ function Insert({ name, query, setQuery, source, context, used, body, locked, sw
             e.dataTransfer.setData("text/html", imageTag(image.url, Math.min(image.width, body.width)))
           }}
           className="relative w-full flex-col items-stretch gap-1 p-1 whitespace-normal">
-          <img src={image.url} alt="" loading="lazy" draggable={false} className="h-20 w-full rounded-sm bg-muted object-cover object-top" />
+          <img src={imageSrc(image)} alt="" loading="lazy" draggable={false} className="h-20 w-full rounded-sm bg-muted object-cover object-top" />
           {used.has(image.url) && <span title={`${name}에 있음`} className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /><span className="sr-only">{name}에 있음</span></span>}
           <span className="truncate text-label">{image.name}</span>
         </ListButton>
