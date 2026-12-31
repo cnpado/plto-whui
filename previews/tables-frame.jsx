@@ -44,7 +44,12 @@ const memo=find('textarea[aria-label="새 주문 메모"]')
 const save=[...price,review,["상품 1개 저장"]]
 const mixed=[...price,...edit(12,"sale_price","41500"),review,["상품 2개 저장"]]
 const otherProduct=[...mixed,["저장 결과 확인",()=>{}],...edit(14,"cost_price","18000")]
+const shopFilter=[find('button[title="쇼핑몰(계정) 필터"]')]
+const findShop=text=>[find('[data-slot="popover-content"] input'),el=>type(el,text)]
 const scenarios={
+  "order-filter":[shopFilter],
+  "order-filter-search":[shopFilter,[find('[data-slot="popover-content"] section [role=checkbox]')],findShop("나래")],
+  "order-filter-empty":[shopFilter,findShop("없는 계정")],
   selected:[select],
   "selection-cleared":[...order,select,["선택 해제"]],
   "order-pages-refresh":[select,[table,()=>{grid.loading=true;grid.schedule()}]],

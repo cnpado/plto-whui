@@ -10,14 +10,14 @@ import { ListButton } from "@/components/ui/list-button"
  *   건수는 쇼핑몰 조건을 제외한 전체 검색 결과 기준이다.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Funnel, Plus, Search, X } from "@/components/icons"
+import { Funnel, Plus, X } from "@/components/icons"
 
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { ErpSearch, type FilterOption, type HeaderFilter } from "@/bridge/erp-search"
 import type { ShopCounts } from "@/bridge/shop-counts"
 import { corpGroups, pickedCorps, type CorpGroup } from "@/lib/corp"
@@ -177,18 +177,13 @@ function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOpti
 }
 
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  return (
-    <label className="relative mb-1 block">
-      <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
-      <Input
-        autoFocus
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="pl-8"
-      />
-    </label>
-  )
+  return <SearchInput autoFocus withIcon containerClassName="mb-1" value={value} onValueChange={onChange} placeholder={placeholder} />
+}
+
+/** 일부만 집계된 동안에는 합계를 확정하지 않는다. */
+function orderCount(options: FilterOption[], counts?: ShopCounts) {
+  if (!counts || !options.every(o => counts.byValue.has(o.value))) return null
+  return options.reduce((total, o) => total + (counts.byValue.get(o.value) ?? 0), 0)
 }
 
 function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter; counts?: ShopCounts; onApply: (values: string[]) => void; onClose: () => void }) {
@@ -204,6 +199,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
   const pickable = shown.filter((o) => !isEmpty(o.value) || picked.has(o.value))
   const all = pickable.length > 0 && pickable.every((o) => picked.has(o.value))
   const some = !all && pickable.some((o) => picked.has(o.value))
+  const searching = !!q.trim()
+  const visibleRows = searching ? orderCount(shown, counts) : counts?.rows
+  const shownValues = new Set(shown.map(o => o.value))
+  const outside = [...picked].filter(value => !shownValues.has(value)).length
   const changed = picked.size !== filter.selected.length || filter.selected.some((v) => !picked.has(v))
   const toggle = (v: string) =>
     setPicked((p) => {
@@ -243,8 +242,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
     const can = g.options.filter((o) => !isEmpty(o.value) || picked.has(o.value))
     const on = can.length > 0 && can.every((o) => picked.has(o.value))
     const part = !on && can.some((o) => picked.has(o.value))
-    const n = counts && g.options.every(o => counts.byValue.has(o.value))
-      ? g.options.reduce((a, o) => a + (countOf(o.value) ?? 0), 0) : null
+    const n = orderCount(g.options, counts)
     return (
       <div className={cn("group/opt sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-muted px-2 font-medium", can.length ? "hover:bg-field-hover focus-within:bg-field-hover" : "text-subtle-foreground")}>
         <label className={cn("flex min-w-0 flex-1 items-center gap-2", can.length > 0 && "cursor-pointer")}>
@@ -277,8 +275,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
     <div className="flex min-h-0 flex-col">
       <div className="p-2 pb-1">
         {filter.options.length > 8 && <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />}
-        <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent">
+        <label className={cn("flex h-8 items-center gap-2 rounded-md px-2 font-medium",
+          pickable.length ? "cursor-pointer hover:bg-accent" : "text-subtle-foreground")}>
           <Checkbox
+            disabled={!pickable.length}
             checked={all ? true : some ? "indeterminate" : false}
             onCheckedChange={() =>
               setPicked((p) => {
@@ -288,8 +288,8 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
               })
             }
           />
-          <span className="flex-1">전체</span>
-          {counts && <span className="text-label text-muted-foreground tabular-nums">{counts.rows.toLocaleString()}</span>}
+          <span className="flex-1">{searching ? "검색 결과 전체" : "전체"}</span>
+          {visibleRows != null && <span className="text-label text-muted-foreground tabular-nums">{formatCount(visibleRows)}건</span>}
         </label>
       </div>
       <div className="max-h-72 overflow-y-auto overscroll-contain px-2 pb-2">
@@ -303,6 +303,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
+      {picked.size > 0 && <p className="shrink-0 px-3 pb-2 text-label text-muted-foreground tabular-nums">
+        계정 {formatCount(picked.size)}개 선택
+        {outside > 0 && <span className="text-warning-fg"> · 검색 결과 밖 {formatCount(outside)}개</span>}
+      </p>}
       <PopoverFooter>
         <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>
           초기화

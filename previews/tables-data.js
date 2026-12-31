@@ -84,6 +84,19 @@ export function createTable(mode){
     reset,reload:reset,clearFilters:reset,
   }
 
+  if(mode.startsWith("order-filter")){
+    const options=Array.from({length:10},(_,i)=>({value:"A001|demo"+i,sub:"demo"+i,label:shops[i%2],corp:i%2?"나래":"가람"}))
+    let selected=[]
+    search.filters=()=>[{id:"shop",column:"shop_name",label:"쇼핑몰(계정)",multi:true,options,selected}]
+    search.setFilter=(_id,values)=>{
+      selected=values
+      grid.rows=values.length?rows.filter(r=>values.includes(r.entity.shop_cd+"|"+r.entity.shop_id)):rows
+      grid.seek(1)
+    }
+    search.clearFilters=()=>search.setFilter("shop",[])
+    grid.shopCounts=async()=>({rows:rows.length,byValue:new Map(options.map(o=>[o.value,rows.filter(r=>"A001|"+r.entity.shop_id===o.value).length]))})
+  }
+
   grid.notes.set("1001",[{no:1,writer:"7",author:"예시 담당자",created:"2026-12-30 10:00:00",modified:"",status:"등록",content:"색상을 확인한 후 포장해 주세요."}])
   if(mode==="memo-failed")grid.addMemo=async()=>{throw new RequestError("메모 등록 권한이 없습니다.","rejected")}
   if(mode==="memo-missing"||mode==="memo-reload-failed"){
