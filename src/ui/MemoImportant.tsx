@@ -29,7 +29,7 @@ const date = timeText
 
 const BADGE: Record<MemoLevel, string> = {
   notice: "bg-danger-fill text-danger-fg", pinned: "bg-danger-fill text-danger-fg", mention: "bg-danger-fill text-danger-fg",
-  open: "bg-memo-open-fill text-memo-open-fg", done: "bg-neutral-fill text-neutral-fg",
+  open: "bg-memo-open-fill text-memo-open-fg", done: "bg-muted text-muted-foreground",
 }
 
 const ICON: Record<MemoLevel, [Icon, string]> = {

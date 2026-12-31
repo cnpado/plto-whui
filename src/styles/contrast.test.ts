@@ -3,22 +3,10 @@ import theme from "virtual:theme"
 import { test } from "node:test"
 
 // docs/design-tokens.md 「대비」. 글자는 4.5:1, 포커스 선은 3:1 이상이어야 한다.
-function rgb(name: string) {
+function luminance(name: string) {
   const hex = theme[name]?.match(/^#([\da-f]{6})$/i)?.[1]
   assert(hex, `--${name}은 여섯 자리 hex여야 한다`)
-  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))
-}
-
-/** 이름이 「배지 면@줄 면」이면 투명한 배지를 그 줄 위에 얹은 색이다. */
-function luminance(name: string) {
-  const [face, row] = name.split("@")
-  let channels: number[]
-  if (row) {
-    const tint = theme[face]?.match(/^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/)?.slice(1).map(Number)
-    assert(tint, `--${face}은 rgb(빨강 초록 파랑 / 투명도)여야 한다`)
-    channels = rgb(row).map((v, i) => tint[i] * tint[3] + v * (1 - tint[3]))
-  } else channels = rgb(face)
-  const [r, g, b] = channels.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -49,19 +37,12 @@ test("어두운 면은 바탕, 올림, 고름 순으로 밝아진다", () => {
 })
 
 test("색조 글자는 자기 면과 흰 바탕에서 읽힌다", () => {
-  for (const tone of ["success", "danger", "warning", "info", "violet"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-bg`])
+  for (const tone of ["success", "danger", "warning", "info", "violet"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-bg`, `${tone}-fill`])
+  for (const tone of ["neutral", "memo-open", "corp-1", "corp-2", "corp-3", "corp-4", "corp-5"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-fill`])
+  // 지금 보는 줄의 회색 배지는 면이 한 단계 짙다.
+  atLeast(4.5, "neutral-fg", ["neutral"])
   atLeast(4.5, "primary-foreground", ["destructive", "destructive-hover"])
   for (const tone of ["warning", "danger"]) atLeast(4.5, `${tone}-fg`, ["field", "field-hover", "panel-field", "panel-field-hover"])
-})
-
-test("투명한 배지의 글자는 어느 줄에 놓여도 읽힌다", () => {
-  const on = (tone: string, rows: string[]) => rows.map((row) => `${tone}-fill@${row}`)
-  for (const tone of ["success", "danger", "warning", "violet", "neutral", "memo-open", "corp-1", "corp-2", "corp-3", "corp-4", "corp-5"]) {
-    atLeast(4.5, `${tone}-fg`, on(tone, ["background", "panel", "row-stripe", "row-group-hover", "danger-bg", "danger-bg-hover"]))
-    // 지금 보는 줄(face-current)과 고른 줄(face-picked)
-    atLeast(4.5, `${tone}-fg-deep`, on(tone, ["row-current", "row-selected", "row-selected-hover"]))
-  }
-  atLeast(4.5, "info-fg", on("info", ["background", "row-group-hover", "row-current", "row-selected", "row-selected-hover"]))
 })
 
 test("단독 메모 아이콘은 선택한 현재 행과 그 위 버튼에서도 알아볼 수 있다", () => {

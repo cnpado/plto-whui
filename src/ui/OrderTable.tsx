@@ -66,7 +66,7 @@ const EXTRA_H = 80
 /** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
 const GROUP_GAP = TABLE.groupGap
 /** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 지금 보는 줄에서는 버튼 면을 희게, 마우스를 올린 묶음에서는 한 단계 짙게 바꾼다. */
-const ON_CURRENT = "face-current [--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--muted-foreground:var(--color-neutral-fg)] [--subtle-foreground:var(--color-muted-foreground)]"
+const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)] [--muted-foreground:var(--color-neutral-fg)] [--subtle-foreground:var(--color-muted-foreground)]"
 const ON_HOVER = "data-hover:[--field:var(--color-border)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-border)]"
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
@@ -1202,8 +1202,8 @@ export function OrderTable({
       if (!row || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
       for (const cell of row.children) {
         const pseudoElement = cell.hasAttribute("data-corner") ? "::before" : undefined
-        cell.animate([{ backgroundColor: "var(--neutral)", offset: 0 },
-          { backgroundColor: "var(--neutral)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], { duration: 2000, pseudoElement })
+        cell.animate([{ backgroundColor: "var(--info-fill)", offset: 0 },
+          { backgroundColor: "var(--info-fill)", offset: 0.75 }, { backgroundColor: "var(--row-bg)" }], { duration: 2000, pseudoElement })
       }
     })
     return () => cancelAnimationFrame(frame)
