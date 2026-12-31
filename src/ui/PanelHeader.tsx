@@ -41,7 +41,7 @@ export function PanelTabs<T extends string>({ title, tabs, value, onChange }: Ta
 }
 
 /** 표 옆 상세 패널의 현재 보기, 부가 표시와 접기 동작. */
-export function PanelHeader<T extends string>({ onCollapse, children, side = "right", collapseLabel = "패널 접기", ...props }:
+export function PanelHeader<T extends string>({ onCollapse, children, side, collapseLabel, ...props }:
   (TabProps<T> | { title: string; tabs?: undefined }) & {
   side?: "left" | "right"
   collapseLabel?: string
@@ -52,10 +52,18 @@ export function PanelHeader<T extends string>({ onCollapse, children, side = "ri
     <header className="flex h-11 shrink-0 items-center gap-related pr-3 pl-panel">
       {props.tabs && props.tabs.length > 1 ? <PanelTabs {...props} /> : <span className="type-section mr-auto">{props.title}</span>}
       {children}
-      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" data-panel-toggle={side}
-        title={collapseLabel} aria-label={collapseLabel} onClick={onCollapse}>
-        {side === "left" ? <PanelLeftClose /> : <PanelRightClose />}
-      </Button>
+      <PanelCollapse side={side} label={collapseLabel} onCollapse={onCollapse} />
     </header>
   )
+}
+
+export function PanelCollapse({ side = "right", label = "패널 접기", onCollapse }: {
+  side?: "left" | "right"
+  label?: string
+  onCollapse: () => void
+}) {
+  return <Button variant="ghost" size="icon-sm" className="text-muted-foreground" data-panel-toggle={side}
+    title={label} aria-label={label} onClick={onCollapse}>
+    {side === "left" ? <PanelLeftClose /> : <PanelRightClose />}
+  </Button>
 }

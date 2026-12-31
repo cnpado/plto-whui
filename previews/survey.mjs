@@ -384,4 +384,8 @@ export const survey=[
     found:["주문과 상품의 입력기가 나뉘고 표에서 원본 필드와 편집 권한, 저장 보류를 직접 판단했습니다."],
     changed:["연결에서 편집 가능 여부와 원래 값·초안·검증·적용 범위를 전달하고, 표에는 입력기 한 개와 주소 편집 창을 둡니다.","상품의 읽기 전용 열 건너뛰기와 주문의 합포장 적용, 원본 열기, 갱신 보호를 유지합니다."],
     views:[["주문 옵션","tables.html","order-edit"],["합포장 주소","tables.html","order-address"],["상품 가격","tables.html","product-edit"],["입력 오류","tables.html","product-invalid"]]},
+  {title:"상품·SKU 목록 옆 메모와 로그",when:"상품 가격을 고치거나 다른 행을 훑으면서 상품 메모와 로그를 볼 때",status:"개선",at:"12-31 13:11",check:"상품 메모의 경계를 끌고 접은 다음 도구 줄과 다른 행의 메모 버튼으로 다시 열어, 폭과 초안·상품 번호를 확인해 주세요.",
+    found:["상품 표 옆 패널만 384px 고정 폭에 40% 상한을 두어 긴 메모를 볼 때 폭을 조절하거나 접어 둘 수 없었습니다."],
+    changed:["메모를 처음 열기 전에는 표가 전체 폭을 씁니다. 이후에는 주문·문의와 같은 손잡이와 접기 버튼을 씁니다.","도구 줄에서는 방금 접은 상품을, 행의 메모 버튼에서는 해당 상품을 엽니다. 접은 동안 행을 훑어도 메모 조회 대상을 바꾸지 않습니다."],
+    views:[["상품 목록","tables.html","products"],["가격 초안과 메모","tables.html","product-memo"],["로그","tables.html","product-log"],["패널 접기","tables.html","product-collapsed"],["SKU","tables.html","sku-memo"]]},
 ]

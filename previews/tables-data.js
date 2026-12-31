@@ -99,6 +99,13 @@ export function createTable(mode){
   }
 
   grid.notes.set("1001",[{no:1,writer:"7",author:"예시 담당자",created:"2026-12-30 10:00:00",modified:"",status:"등록",content:"색상을 확인한 후 포장해 주세요."}])
+  if(["product-memo","product-log","product-collapsed","sku-memo"].includes(mode)){
+    const id=sku?20:11
+    rows.find(row=>row.uid===String(id)).entity.memo_yn=1
+    grid.notes.set(id,[{no:1,writer:"7",author:"예시 담당자",created:"2026-12-30 10:00:00",modified:"",status:"등록",
+      content:sku?"입고 전에 SKU 코드를 확인해 주세요.":"판매가 변경 전 행사를 확인해 주세요."}])
+    grid.loadLogs=async(_code,number)=>number===id?[{wm_name:"예시 담당자",wdate:"2026-12-30 10:05:00",content:"상품명을 수정했습니다."}]:[]
+  }
   if(mode==="memo-failed")grid.addMemo=async()=>{throw new RequestError("메모 등록 권한이 없습니다.","rejected")}
   if(mode==="memo-missing"||mode==="memo-reload-failed"){
     const load=grid.loadMemos.bind(grid)

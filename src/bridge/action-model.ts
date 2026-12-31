@@ -279,7 +279,8 @@ function headerButtons(grid: ErpGrid) {
 function toolbarActions(grid: ErpGrid, tb: ToolbarSnapshot, enabled: boolean, count: number) {
   const { noun, unit } = gridNoun(grid)
   const actions = buildActionModel(enabled ? headerButtons(grid) : [], tb, noun, count)
-  const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
+  const openLabel = noun === "상품" ? "상품 메모·로그 다시 열기" :
+    grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const bundle = noun === "상품" ? null : tb.bundle
   const aggregate = bundle ? {
     label: "합포장", value: formatCount(bundle.selected), unit: "건", active: bundle.selected !== "0",

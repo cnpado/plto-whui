@@ -15,7 +15,7 @@ export function rowMemoRank(grid: ErpGrid, row: ErpRow, flags: MemoFlags) {
   return memoRank(row.entity, targetImportant(flags, code, row.entity[code], done))
 }
 
-export function memoCell(grid: ErpGrid, row: ErpRow, product: boolean, open: (expand: boolean) => void): MemoCellSource | null {
+export function memoCell(grid: ErpGrid, row: ErpRow, product: boolean, open: () => void): MemoCellSource | null {
   const button = product ? grid.templateButton(row, "widget", "메모") : null
   if (product ? !button : !(Number(row.entity.memo_yn) > 0)) return null
   const code = product ? productMemoCode(grid) : "uniq"
@@ -26,7 +26,7 @@ export function memoCell(grid: ErpGrid, row: ErpRow, product: boolean, open: (ex
     level: () => rowMemoLevel(getMemoFlags(), row, code),
     open(event) {
       if (product) event.stopPropagation()
-      open(!product)
+      open()
     },
   }
 }

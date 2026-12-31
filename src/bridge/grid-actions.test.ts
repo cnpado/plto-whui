@@ -81,11 +81,11 @@ test("마스터상품과 하위 상품이 함께 선택되면 어느 행에서�
   assert.equal(opened.at(-1), rows[0])
 })
 
-test("주문과 상품의 메모 열은 작성 권한과 접힌 상세의 열기 동작을 유지한다", () => {
+test("주문과 상품의 메모 열은 각각의 권한을 유지하고 같은 방식으로 접힌 상세를 연다", () => {
   const { grid, rows } = setup([1])
   const row = rows[0]
-  const expanded: boolean[] = []
-  const open = (expand: boolean) => { expanded.push(expand) }
+  let opened = 0
+  const open = () => { opened++ }
   assert.equal(memoCell(grid, row, false, open), null)
   assert.equal(memoCell(grid, row, true, open), null)
   Object.assign(row.entity, { memo_yn: 1, uniq: 17, ol_shop_no: 17, prod_no: 17 })
@@ -101,5 +101,7 @@ test("주문과 상품의 메모 열은 작성 권한과 접힌 상세의 열기
   const product = memoCell(grid, row, true, open)!
   product.open(event)
   assert.equal(event.cancelBubble, true)
-  assert.deepEqual(expanded, [true, false])
+  assert.equal(opened, 2)
+  grid.templateButton = () => ({ disabled: true, click: () => {} })
+  assert.equal(memoCell(grid, row, true, open)?.disabled, true)
 })

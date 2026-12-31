@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import { Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, X } from "@/components/icons"
+import { Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send } from "@/components/icons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/input"
@@ -14,15 +14,15 @@ import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
 import { MemoActions } from "./MemoActions"
 import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
-import { PanelTabs } from "./PanelHeader"
+import { PanelCollapse, PanelTabs } from "./PanelHeader"
 
 type MemoState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "done"; memos: MemoItem[] }
 
 type MemoDraft = { text: string; posting?: boolean; error?: string; important?: boolean; review?: boolean; pinFailed?: boolean }
-type MemoProps = { log: boolean; setLog?: (value: boolean) => void; source: ActivitySource; close?: () => void }
+type MemoProps = { log: boolean; setLog?: (value: boolean) => void; source: ActivitySource; onCollapse?: () => void }
 
 // 대상을 바꿔도 작성 중인 내용은 이 패널의 메모리에만 보관한다.
-export function Memos({ log, setLog, source, close }: MemoProps) {
+export function Memos({ log, setLog, source, onCollapse }: MemoProps) {
   const [drafts, setDrafts] = useState(new Map<string, MemoDraft>())
   const { id } = source
   function update(value: MemoDraft) {
@@ -41,7 +41,7 @@ export function Memos({ log, setLog, source, close }: MemoProps) {
     switching.current = false
     area.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]:not(.hidden *)')?.focus()
   }, [log])
-  const props = { source, close, log, setLog: setLog && ((next: boolean) => {
+  const props = { source, onCollapse, log, setLog: setLog && ((next: boolean) => {
     switching.current = next !== log
     setLog(next)
   }) }
@@ -61,7 +61,7 @@ function ActivityTabs({ log, setLog, label, count }: Pick<MemoProps, "log" | "se
   </div>
 }
 
-function RowLogs({ source, close, log, setLog }: MemoProps) {
+function RowLogs({ source, onCollapse, log, setLog }: MemoProps) {
   const { logLabel: label, owner, logRevision } = source
   const load = useEffectEvent(() => source.loadLogs())
   const [logs, setLogs] = useState<LogLine[] | null>()
@@ -83,7 +83,7 @@ function RowLogs({ source, close, log, setLog }: MemoProps) {
         disabled={logs === undefined} onClick={() => setNonce(n => n + 1)}>
         <RefreshCw className={cn(logs === undefined && "motion-safe:animate-spin")} />
       </Button>
-      {close && <Button variant="ghost" size="icon-sm" aria-label={label + " 닫기"} onClick={close}><X/></Button>}
+      {onCollapse && <PanelCollapse onCollapse={onCollapse} />}
     </div>
     <div className="shrink-0 truncate px-4 pb-2 text-label">
       {source.logSummary}
@@ -109,7 +109,7 @@ function RowLogs({ source, close, log, setLog }: MemoProps) {
 // 편집 중인 초안과 작업 상태는 각 화면에 둔다.
 const memoUpdates = new Set<(key: string) => void>()
 
-function RowMemos({ log, setLog, source, close, entry, update }: MemoProps & {
+function RowMemos({ log, setLog, source, onCollapse, entry, update }: MemoProps & {
   entry?: MemoDraft
   update: (value: MemoDraft) => void
 }) {
@@ -236,7 +236,7 @@ function RowMemos({ log, setLog, source, close, entry, update }: MemoProps & {
             disabled={state.status === "loading" || posting || pending || !!action} onClick={() => {setFailure(""); setNonce((n) => n + 1)}}>
             <RefreshCw className={cn(state.status === "loading" && "motion-safe:animate-spin")} />
           </Button>
-          {close && <Button variant="ghost" size="icon-sm" aria-label={label + " 닫기"} onClick={close}><X/></Button>}
+          {onCollapse && <PanelCollapse onCollapse={onCollapse} />}
           {memoTab && (
             <Button variant="outline" size="xs" title="왼쪽 메모 탭에서 쓰기·완료 처리" onClick={(e) => memoTab(e.nativeEvent)}>
               <MessageSquareText /> 메모 탭

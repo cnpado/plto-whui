@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentProps } from "react"
-import { SupportPanel } from "@/components/ui/panel"
+import { DetailLayout, SupportPanel } from "@/components/ui/panel"
 import { SheetEditBar } from "./SheetEditBar"
 import { formatCount } from "@/lib/utils"
 import { PriceAdjustDialog } from "./PriceAdjustDialog"
@@ -35,16 +35,23 @@ const priceBook = (reload: () => void): PriceBook => ({
   sent: run => oneRun("price.sent", run),
 })
 
-function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (value: boolean) => void; grid: ErpGrid; row: ErpRow; close: () => void}) {
+function ProductPanel({ grid, row, log, setLog, onCollapse, onRemoved }: {
+  grid: ErpGrid
+  row: ErpRow
+  log: boolean
+  setLog: (value: boolean) => void
+  onCollapse: () => void
+  onRemoved: () => void
+}) {
   useSyncExternalStore(grid.subscribe, grid.getVersion)
   const code = productMemoCode(grid)
   const snap = grid.snapshot()
   const active = snap.rows.includes(row) && !snap.loading
-  useEffect(() => { if (!active) close() }, [active, close])
+  useEffect(() => { if (!active) onRemoved() }, [active, onRemoved])
   if (!active) return null
-  return <SupportPanel layout="list" className="ml-2 w-96 max-w-[40%] shrink-0 p-2">
+  return <SupportPanel layout="list" className="h-full min-h-0 p-2">
     <div className="face-card h-full overflow-hidden rounded-lg bg-background">
-      <Memos log={log} setLog={setLog} source={activitySource(grid, row, code)} close={close}/>
+      <Memos log={log} setLog={setLog} source={activitySource(grid, row, code)} onCollapse={onCollapse} />
     </div>
   </SupportPanel>
 }
@@ -149,9 +156,9 @@ export function ProductSheet(props: Props) {
   const categories = adjust ? search?.categories() : null
 
   return <div ref={sheet} className="flex h-full min-h-0 flex-col">
-    <div className="flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1">
-        <OrderTable key={scope} {...props} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
+    <DetailLayout
+      list={controls =>
+        <OrderTable key={scope} {...props} {...controls} tools={priceTools} pendingEdits={editing} cellDraft={cellDraft}
           renderBar={position => (editing || outcome) && <SheetEditBar {...position} kind="상품"
             result={outcome && (outcome.done || outcome.issues.length) ? { ...outcome, close: clearResult } : null}
             actions={drafts.size ? {
@@ -168,11 +175,11 @@ export function ProductSheet(props: Props) {
           </SheetEditBar>}
           onActivate={(row, section) => {
             if (section === "memo") setLog(false)
-            if (section === "memo" || panelRow) setPanelRow(row)
-          }}/>
-      </div>
-      {panelRow && <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow} close={() => setPanelRow(undefined)}/>}
-    </div>
+            // 접은 동안에는 다른 행을 훑어도 메모를 다시 조회하지 않는다.
+            if (section === "memo" || (panelRow && !controls.detailCollapsed)) setPanelRow(row)
+          }} />}
+      detail={panelRow ? collapse => <ProductPanel log={log} setLog={setLog} grid={grid} row={panelRow}
+        onCollapse={collapse} onRemoved={() => setPanelRow(undefined)} /> : undefined} />
     {adjust && <PriceAdjustDialog selection={adjust.picked} book={adjust.book} categories={categories?.categories ?? []} category={categories?.picked ?? null}
       load={picked => loadPriceProducts(priceIO, picked)}
       find={query => findPriceProducts(priceIO, query)}

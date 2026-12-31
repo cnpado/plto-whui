@@ -52,7 +52,7 @@ export const areas = [
   ]],
   ["주문·상품 고치기", [
     ["주문 정보·상품·구매자·수령자·배송·결제", "주문 행·상세 열기", "읽기 비교 고치기", "옆 패널", "DetailPanel PanelHeader", "tables#detail tables#order-address"],
-    ["상품 메모·로그·상품 상세", "상품 행", "읽기 고치기", "옆 패널", "ProductSheet ActivityPanel", "tables#products product-form#memo product-form#log"],
+    ["상품·SKU 메모와 로그", "상품 행의 메모 열·접은 뒤 표 도구 줄", "읽기 고치기", "옆 패널", "ProductSheet ActivityPanel PanelHeader", "tables#product-memo tables#product-log tables#product-collapsed tables#sku-memo product-form#memo product-form#log", "상품은 메모 열에서 대상을 고른 뒤에만 상세를 붙인다. 상품 전체 양식은 원본 창에서 연다."],
     ["문의 본문과 답변·작업 결과", "문의·작업 행", "읽기 고치기 결과", "옆 패널", "ServiceSheet", "tables#inquiry-detail tables#inquiry-summary tables#work-detail", "원본 답변 전송과 작업 결과 요소를 슬롯으로 옮긴다."],
     ["원본 주문 상세·상품·메모·로그 탭", "주문 상세·우클릭", "읽기 고치기 검토 실행", "원본 양식", "content/detail-dialog DetailPanel ActivityPanel", "tables#detail", "수량·금액·배송과 검증을 함께 다루는 원본 창을 유지한다. 예시는 옆 패널이다."],
     ["표에서 바로 수정·유효성 안내", "주문·상품 칸", "고치기", "표 안", "InlineEditor EditRow", "tables#order-edit tables#product-edit tables#order-invalid"],

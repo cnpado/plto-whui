@@ -125,7 +125,7 @@
 | 화면과 세부 동작 | 여는 곳 | 묶음 | 틀 | 구현 | 비교 예시 | 다르게 남기는 이유 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 주문 정보·상품·구매자·수령자·배송·결제 | 주문 행·상세 열기 | 읽기 비교 고치기 | 옆 패널 | DetailPanel PanelHeader | [detail](../previews/tables.html#only-detail) [order-address](../previews/tables.html#only-order-address) | 공통 |
-| 상품 메모·로그·상품 상세 | 상품 행 | 읽기 고치기 | 옆 패널 | ProductSheet ActivityPanel | [products](../previews/tables.html#only-products) [memo](../previews/product-form.html#only-memo) [log](../previews/product-form.html#only-log) | 공통 |
+| 상품·SKU 메모와 로그 | 상품 행의 메모 열·접은 뒤 표 도구 줄 | 읽기 고치기 | 옆 패널 | ProductSheet ActivityPanel PanelHeader | [product-memo](../previews/tables.html#only-product-memo) [product-log](../previews/tables.html#only-product-log) [product-collapsed](../previews/tables.html#only-product-collapsed) [sku-memo](../previews/tables.html#only-sku-memo) [memo](../previews/product-form.html#only-memo) [log](../previews/product-form.html#only-log) | 상품은 메모 열에서 대상을 고른 뒤에만 상세를 붙인다. 상품 전체 양식은 원본 창에서 연다. |
 | 문의 본문과 답변·작업 결과 | 문의·작업 행 | 읽기 고치기 결과 | 옆 패널 | ServiceSheet | [inquiry-detail](../previews/tables.html#only-inquiry-detail) [inquiry-summary](../previews/tables.html#only-inquiry-summary) [work-detail](../previews/tables.html#only-work-detail) | 원본 답변 전송과 작업 결과 요소를 슬롯으로 옮긴다. |
 | 원본 주문 상세·상품·메모·로그 탭 | 주문 상세·우클릭 | 읽기 고치기 검토 실행 | 원본 양식 | content/detail-dialog DetailPanel ActivityPanel | [detail](../previews/tables.html#only-detail) | 수량·금액·배송과 검증을 함께 다루는 원본 창을 유지한다. 예시는 옆 패널이다. |
 | 표에서 바로 수정·유효성 안내 | 주문·상품 칸 | 고치기 | 표 안 | InlineEditor EditRow | [order-edit](../previews/tables.html#only-order-edit) [product-edit](../previews/tables.html#only-product-edit) [order-invalid](../previews/tables.html#only-order-invalid) | 공통 |

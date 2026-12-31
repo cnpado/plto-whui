@@ -38,20 +38,21 @@ export function DetailLayout({ layout, embedded, initialWidth = 380, minimum = 4
   initialWidth?: number
   minimum?: number | string
   list: (actions: { detailCollapsed: boolean; onOpenDetail: () => void }) => ReactNode
-  detail: (collapse: () => void) => ReactNode
+  /** 상세가 필요할 때만 손잡이와 패널을 붙여도 표와 편집 상태는 유지한다. */
+  detail?: (collapse: () => void) => ReactNode
 }) {
   const panel = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
   return <ResizablePanelGroup {...layout} orientation="horizontal"
     className={cn("bg-background", embedded && "overflow-hidden rounded-md")}>
     <ResizablePanel id={layout?.id && "table"} minSize={minimum}>
-      {list({ detailCollapsed: collapsed, onOpenDetail: () => panel.current?.expand() })}
+      {list({ detailCollapsed: !!detail && collapsed, onOpenDetail: () => panel.current?.expand() })}
     </ResizablePanel>
-    <ResizableHandle />
-    <ResizablePanel id={layout?.id && "detail"} panelRef={panel} groupResizeBehavior="preserve-pixel-size"
+    {detail && <ResizableHandle />}
+    {detail && <ResizablePanel id={layout?.id && "detail"} panelRef={panel} groupResizeBehavior="preserve-pixel-size"
       defaultSize={initialWidth} minSize={320} maxSize={720} collapsible collapsedSize={0}
       onResize={size => setCollapsed(size.inPixels < 1)}>
       {detail(() => panel.current?.collapse())}
-    </ResizablePanel>
+    </ResizablePanel>}
   </ResizablePanelGroup>
 }

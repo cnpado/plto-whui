@@ -422,7 +422,7 @@ interface RowApi {
   startEdit: (focus: Focus) => void
   commitEdit: (row: ErpRow, col: string, value: string, move: EditMove) => void
   cancelEdit: () => void
-  openMemo: (row: ErpRow, expand: boolean) => void
+  openMemo: (row: ErpRow) => void
   toggleGroup: (id: string) => void
   toggleBundle: (id: string, retry?: boolean) => void
 }
@@ -580,7 +580,7 @@ const OrderRow = memo(function OrderRow({
             }}
           >
             {isMemo ? (
-              <MemoCell source={memoCell(grid, erpRow, product, expand => api.current.openMemo(erpRow, expand))} />
+              <MemoCell source={memoCell(grid, erpRow, product, () => api.current.openMemo(erpRow))} />
             ) : isBundle && productTable ? (
               branch && <ProductToggle branch={branch} closed={closed} toggle={() => api.current.toggleGroup(branch.id)} />
             ) : isBundle && link && link.part !== "head" ? (
@@ -1577,10 +1577,10 @@ export function OrderTable({
       setInlineEditing(false)
       focusBox()
     },
-    openMemo: (row, expand) => {
+    openMemo: row => {
       window.clearTimeout(activateTimer.current)
       onActivate(row, "memo")
-      if (expand && detailCollapsed) onOpenDetail?.()
+      if (detailCollapsed) onOpenDetail?.()
     },
     toggleGroup: (id) => setCollapsedGroups(prev => {
       const next = new Set(prev)

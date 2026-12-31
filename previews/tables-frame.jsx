@@ -36,6 +36,7 @@ const second=edit(1002,"shop_opt_name","그레이")
 const pages=[...order,["다음 페이지"],...edit(1021,"shop_opt_name","그린"),review]
 const bundleReview=[...edit(1002,"to_name","예시 수령자"),...second,review]
 const price=edit(11,"sale_price","42000")
+const openMemo=id=>[find('[data-cell="'+id+'|__memo"] button')]
 const prices=[...price,...edit(12,"cost_price","15000"),...edit(12,"sale_price","0"),...edit(14,"sale_price","54000"),review]
 const checkedPrices=[...prices,[find("dialog [role=checkbox]")]]
 const select=[find('tbody [role="checkbox"]')]
@@ -92,6 +93,10 @@ const scenarios={
   "order-partial":[...order,...second,review,["주문 2건 저장"]],
   "order-mixed":[...orderSave,closeResult,...second],
   "order-blocked":[[cell(1005,"shop_opt_name")],[table,key("F2")]],
+  "product-memo":[...price,openMemo(11)],
+  "product-log":[openMemo(11),["로그"]],
+  "product-collapsed":[openMemo(11),[find('button[data-panel-toggle="right"]')]],
+  "sku-memo":[openMemo(20)],
   "product-selected":[select],
   "product-menu":[select,context(10)],
   "order-pages-menu":[select,["다음 페이지"],select,context(1021)],

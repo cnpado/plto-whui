@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { buildActionModel } from "./action-model"
+import { buildActionModel, toolbarSource } from "./action-model"
+import type { ErpGrid } from "./erp-grid"
 import type { MenuEntry } from "@/lib/menu"
 import type { ToolGroup } from "./erp-toolbar"
 
@@ -70,4 +71,15 @@ test("표 설정과 미등록 하위 작업도 해당 원본을 한 번씩만 �
   columnSetting?.[0].run()
   sortTools?.[0].run()
   assert.deepEqual(calls, ["처음 보는 항목", "노출항목설정", "데이터 정렬"])
+})
+
+test("접힌 상세를 다시 여는 도구는 온라인·SKU 상품에서 메모와 로그 대상을 알린다", () => {
+  for (const [view, label] of [
+    ["main.online_product_list", "상품 메모·로그 다시 열기"],
+    ["main.prod_product_list", "상품 메모·로그 다시 열기"],
+    ["main.order_list", "주문 상세 열기"],
+  ]) {
+    const grid = { gridEl: { closest: () => ({ getAttribute: () => view }) } } as unknown as ErpGrid
+    assert.equal(toolbarSource(grid, false).empty(0).openLabel, label)
+  }
 })
