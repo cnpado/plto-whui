@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/publish-dist.mjs",
+    "preview:check": "npm run preview:states && node --test scripts/check-previews.test.mjs && node scripts/check-previews.mjs",
     "preview:states": "node scripts/build.mjs --check --states",
     "build:check": "node scripts/build.mjs --check",
     "changelog": "node scripts/changelog.mjs",
@@ -36,6 +37,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
+    "playwright-core": "1.64.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }
