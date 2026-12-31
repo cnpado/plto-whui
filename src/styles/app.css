@@ -110,57 +110,68 @@
   --destructive-soft: rgb(220 38 38 / 0.2); /* 오류 칸의 포커스 바깥 테두리 */
 
   /* 상태 색조. 셀 배지·점·안내 줄이 같이 쓴다.
-     <tone>: 점·채운 면 / -fg: 글자 / -bg: 옅은 면 / -bg-hover / -fill: 배지 면 / -line: 테두리 */
+     <tone>: 점·채운 면 / -fg: 글자 / -bg: 옅은 면 / -bg-hover / -fill: 배지 면(500 색의 15%. 놓인 줄이 비친다) / -fg-deep: 짙은 줄 위의 글자 / -line: 테두리 */
   --success: #10b981;
-  --success-fg: #047857;
+  --success-fg: #046d4f;
+  --success-fg-deep: #035f45;
   --success-bg: #ecfdf5;
-  --success-bg-hover: var(--success-fill);
-  --success-fill: #d1fae5; /* 배지·칩 면(-bg보다 한 단계 짙어 마우스를 올린 줄 위에서도 보인다) */
+  --success-bg-hover: #d1fae5;
+  --success-fill: rgb(16 185 129 / 0.15);
   --success-line: #a7f3d0;
   --danger: #ef4444;
-  --danger-fg: #b91c1c;
+  --danger-fg: #b51b1b;
+  --danger-fg-deep: #9b1818;
   --danger-bg: #fef2f2;
-  --danger-bg-hover: var(--danger-fill);
-  --danger-fill: #fee2e2;
+  --danger-bg-hover: #fee2e2;
+  --danger-fill: rgb(239 68 68 / 0.15);
   --danger-line: #fecaca;
   --warning: #f59e0b;
   --warning-fg: #a14405;
+  --warning-fg-deep: #8e3c04;
   --warning-bg: #fffbeb;
-  --warning-bg-hover: var(--warning-fill);
-  --warning-fill: #fef3c7;
+  --warning-bg-hover: #fef3c7;
+  --warning-fill: rgb(245 158 11 / 0.15);
   --warning-line: #fde68a;
   /* 메모 표시: 고정·태그는 danger, 미완료는 주황, 완료·확인은 회색(subtle-foreground) */
-  --memo-open-fg: #b93d0b; /* 미완료 메모의 단독 아이콘과 글자 */
-  --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
+  --memo-open-fg: #aa380a; /* 미완료 메모의 단독 아이콘과 글자 */
+  --memo-open-fg-deep: #923009;
+  --memo-open-fill: rgb(249 115 22 / 0.15);
   --info: #3f3f46;
   --info-fg: #27272a;
   --info-bg: var(--muted);
-  --info-fill: var(--input);
+  --info-fill: rgb(113 113 122 / 0.15);
   --info-line: var(--input);
   --violet: #8b5cf6;
   --violet-fg: #6d28d9;
+  --violet-fg-deep: #6324c5;
   --violet-bg: #f5f3ff;
-  --violet-bg-hover: var(--violet-fill);
-  --violet-fill: #ede9fe;
+  --violet-bg-hover: #ede9fe;
+  --violet-fill: rgb(139 92 246 / 0.15);
   --violet-line: #ddd6fe;
   --neutral: var(--input);
   --neutral-fg: #4f4f58;
-  --neutral-fill: var(--border);
+  --neutral-fg-deep: #3f3f46;
+  --neutral-fill: rgb(113 113 122 / 0.15);
 
   /* 법인 색(쇼핑몰 계정 별칭 #법인). 상태·의미 색조(success·danger·warning·info·violet·neutral)에 쓰지 않는 색만 쓴다. */
-  --corp-1-fill: #ccfbf1; /* teal */
-  --corp-1-fg: #0f766e;
-  --corp-2-fill: #fce7f3; /* pink */
-  --corp-2-fg: #be185d;
-  --corp-3-fill: #ecfccb; /* lime */
-  --corp-3-fg: #4d7c0f;
-  --corp-4-fill: #f3e8dc; /* brown */
+  --corp-1-fill: rgb(20 184 166 / 0.15); /* teal */
+  --corp-1-fg: #0e6b64;
+  --corp-1-fg-deep: #0c5d57;
+  --corp-2-fill: rgb(236 72 153 / 0.15); /* pink */
+  --corp-2-fg: #b31757;
+  --corp-2-fg-deep: #9a134b;
+  --corp-3-fill: rgb(132 204 22 / 0.15); /* lime */
+  --corp-3-fg: #456e0d;
+  --corp-3-fg-deep: #3b5f0c;
+  --corp-4-fill: rgb(161 106 58 / 0.15); /* brown */
   --corp-4-fg: #7c4a1d;
-  --corp-5-fill: #fae8ff; /* fuchsia */
-  --corp-5-fg: #a21caf;
+  --corp-4-fg-deep: #73451b;
+  --corp-5-fill: rgb(217 70 239 / 0.15); /* fuchsia */
+  --corp-5-fg: #9d1baa;
+  --corp-5-fg-deep: #881893;
 
   /* 저장하지 않은 수정 칸 */
-  --edited: var(--warning-fill); /* amber-100 */
+  --edited: var(--warning-bg-hover); /* amber-100 */
   --edited-foreground: #451a03; /* amber-950 */
 
   /* 왼쪽 레일(어두운 면)과 ☰ 메뉴 */
@@ -367,7 +378,14 @@
   /* 여러 개를 고르는 표의 행, 내용이 긴 카드: 짙은 회색 면. 버튼은 희게 띄운다. 면 색은 쓰는 곳에서 row-selected로 준다. */
   .face-picked {
     --muted-foreground: var(--neutral-fg); --subtle-foreground: var(--neutral-fg); --input: var(--picked-input);
-    --field: var(--card); --field-hover: var(--row-selected-strong); --accent: var(--row-selected-strong); --neutral-fill: var(--row-selected-strong);
+    --field: var(--card); --field-hover: var(--row-selected-strong); --accent: var(--row-selected-strong);
+  }
+  /* 배지 면이 비치므로 짙은 줄에서는 색 글자를 한 단계 짙게 바꾼다. face-current는 업무 표에서 지금 보는 줄이다. */
+  .face-picked, .face-current {
+    --success-fg: var(--success-fg-deep); --danger-fg: var(--danger-fg-deep); --warning-fg: var(--warning-fg-deep);
+    --memo-open-fg: var(--memo-open-fg-deep); --neutral-fg: var(--neutral-fg-deep); --violet-fg: var(--violet-fg-deep);
+    --corp-1-fg: var(--corp-1-fg-deep); --corp-2-fg: var(--corp-2-fg-deep); --corp-3-fg: var(--corp-3-fg-deep);
+    --corp-4-fg: var(--corp-4-fg-deep); --corp-5-fg: var(--corp-5-fg-deep);
   }
 }
 /* 색 면은 회색 면에 올리지 않는다(docs/design-tokens.md 「면 중심 설계」). 회색 면 안의 안내는 면 없이 아이콘과 글로, 틀린 입력칸은 붉은 선으로 보인다.
