@@ -126,8 +126,8 @@
   --warning: #f59e0b;
   --warning-fg: #a14405;
   --warning-bg: #fffbeb;
-  --warning-bg-hover: var(--warning-fill);
-  --warning-fill: #fef3c7;
+  --warning-bg-hover: #fef3c7;
+  --warning-fill: #fef3a5; /* 배지 면. 글자는 warning-fg가 갈색으로 보여 info-fg를 쓴다 */
   --warning-line: #fde68a;
   /* 메모 표시: 고정·태그는 danger, 미완료는 주황, 완료·확인은 회색(subtle-foreground) */
   --memo-open-fg: #b93d0b; /* 미완료 메모의 단독 아이콘과 글자 */
@@ -160,7 +160,7 @@
   --corp-5-fg: #a21caf;
 
   /* 저장하지 않은 수정 칸 */
-  --edited: var(--warning-fill); /* amber-100 */
+  --edited: var(--warning-bg-hover); /* amber-100 */
   --edited-foreground: #451a03; /* amber-950 */
 
   /* 왼쪽 레일(어두운 면)과 ☰ 메뉴 */

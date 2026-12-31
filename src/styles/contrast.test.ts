@@ -41,6 +41,7 @@ test("색조 글자는 자기 면과 흰 바탕에서 읽힌다", () => {
   for (const tone of ["neutral", "memo-open", "corp-1", "corp-2", "corp-3", "corp-4", "corp-5"]) atLeast(4.5, `${tone}-fg`, ["background", `${tone}-fill`])
   // 지금 보는 줄의 회색 배지는 면이 한 단계 짙다.
   atLeast(4.5, "neutral-fg", ["neutral"])
+  atLeast(4.5, "info-fg", ["warning-fill"])
   atLeast(4.5, "primary-foreground", ["destructive", "destructive-hover"])
   for (const tone of ["warning", "danger"]) atLeast(4.5, `${tone}-fg`, ["field", "field-hover", "panel-field", "panel-field-hover"])
 })
