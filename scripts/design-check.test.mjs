@@ -31,6 +31,7 @@ test("창·버튼·플토 연결과 공용 부품의 경계를 실제 TSX에서 
   const limits = { bridge:{"src/ui/Existing.tsx":{ fields:1, branches:1 }}, exceptions:{} }
   try {
     write("tsconfig.json", JSON.stringify({include:["src"], compilerOptions:{noLib:true,jsx:"preserve"}}))
+    write("src/bridge/order.ts","export type X = { shop_cd: string, ord_status: string }")
     write("src/components/ui/button.tsx","export function Button(){}; export function Unused(){}")
     write("src/components/ui/box.tsx",'import type { X } from "../../bridge/order"; export const Box = () => null')
     write("src/components/ui/lazy.tsx",'const get = () => import("@/bridge/foo")')
@@ -48,7 +49,7 @@ test("창·버튼·플토 연결과 공용 부품의 경계를 실제 TSX에서 
       Existing:'row.entity.shop_cd',
       NewField:'row["ord_status"]',
       Branch:'grid.isOrderList ? a : b',
-      Plain:'<div className="shop_local">{row.name}</div> // row.shop_cd',
+      Plain:'<div className="shop_local">{row.shop_local}</div> // row.shop_cd',
     }
     for (const [name, source] of Object.entries(cases)) write("src/ui/"+name+".tsx",prefix+"const view = "+source)
     projectFiles(root, files => {

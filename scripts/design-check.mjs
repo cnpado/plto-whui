@@ -134,7 +134,7 @@ const attribute = (n, name) => n.attributes.properties.find(a => a.name?.text ==
 const value = a => a?.kind === K.JsxExpression ? a.expression : a
 const shared = "src/components/ui/"
 
-export function screenFacts(file, {tree, imports}) {
+export function screenFacts(file, {tree, imports}, bridgeKeys) {
   const common = file.startsWith(shared)
   const screen = /^src\/(ui|content)\//.test(file)
   const issues = [], fields = [], branches = []
@@ -171,7 +171,8 @@ export function screenFacts(file, {tree, imports}) {
       const property = parent.kind === K.PropertyAccessExpression && parent.name === n ||
         parent.kind === K.ElementAccessExpression && parent.argumentExpression === n ||
         parent.kind === K.BindingElement && (parent.propertyName ?? parent.name) === n
-      if (field.test(n.text) && (property || parent.name === n || literal(n) && parent.kind !== K.JsxAttribute)) {
+      if (field.test(n.text) && (bridgeKeys.has(n.text) || file.endsWith("/shell/menu-layout.ts")) &&
+          (property || parent.name === n || literal(n) && parent.kind !== K.JsxAttribute)) {
         if (file.endsWith("/shell/menu-layout.ts")) branches.push(n.text) // 플토 메뉴 경로
         else fields.push(n.text)
       }
@@ -198,6 +199,11 @@ export function screenFacts(file, {tree, imports}) {
 }
 
 export function guardErrors(files, limits) {
+  // shop_local 같은 화면 전용 이름은 플토 필드로 추정하지 않는다.
+  const bridgeKeys = new Set()
+  for (const [file,f] of files) if (file.startsWith("src/bridge/")) walk(f.tree, n => {
+    if ((literal(n) || n.kind === K.Identifier) && field.test(n.text)) bridgeKeys.add(n.text)
+  })
   const used = new Set([...files.values()].flatMap(f => [...f.names]))
   const errors = [], remaining = new Map(Object.entries(limits.exceptions))
   for (const [file, f] of files) {
@@ -205,7 +211,7 @@ export function guardErrors(files, limits) {
       if (/^[A-Z][a-zA-Z0-9]*[a-z]/.test(name) && !used.has(file.replace(/\.tsx?$/,"")+"#"+name))
         errors.push(`${file}  ${name} → 「쓰는 컴포넌트」 실제 화면에서 사용하거나 미사용 부품을 제거하세요.`)
     }
-    const facts = screenFacts(file,f)
+    const facts = screenFacts(file,f,bridgeKeys)
     for (const issue of facts.issues) {
       const id = file+" "+issue.key
       const entry = remaining.get(id)
