@@ -119,6 +119,11 @@ export function consultationReceipt(note?:Note) {
   return note?.source==="phone" ? note.link : undefined
 }
 
+/** 접수한 메모의 사내 기록은 작성자와 접수한 직원만 지운다. 서버도 같은 조건을 확인한다. */
+export function canDiscard(note: Note, me?: string) {
+  return !!me && !!note.link && (note.link.by === me || note.messages[0]?.by === me)
+}
+
 export function memoTab({note,log}:Pick<TimelineEntry,"note"|"log">):MemoTab {
   if (note?.source==="phone" && !note.link) return "전화상담"
   if (log?.kind === "상품") return "상품"

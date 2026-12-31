@@ -215,6 +215,31 @@ test("직원 인증, 공개 대화, 멘션 확인과 동시 접수 방지", t =>
   assert.equal(b({op:"list"}).notes.length,1)
 })
 
+test("주문에 접수한 메모는 작성자나 접수한 직원만 사내 기록에서 지운다", t => {
+  const store = createStore(":memory:",{...users,"1:3":user("carol")})
+  t.after(()=>store.close())
+  const a = req => store.handle("1:1","alice",req)
+  const b = req => store.handle("1:2","bob",req)
+  const c = req => store.handle("1:3","carol",req)
+  assert.equal(a({op:"list"}).receiptDeletion,true)
+  const linked = () => {
+    const {id} = a({op:"create",text:"상담",name:"고객",phone:"01000000000",source:"phone"})
+    const remove = {op:"discard",id,uniq:"12"}
+    assert.throws(()=>a(remove),/접수된/)
+    b({op:"claim",id,version:1,uniq:"12",number:"A1"})
+    assert.throws(()=>a(remove),/접수된/)
+    b({op:"finish",id,version:2,uniq:"12"})
+    return remove
+  }
+  const first = linked()
+  assert.throws(()=>c(first),/작성하거나/)
+  assert.throws(()=>a({...first,uniq:"13"}),/접수된/)
+  assert.equal(a(first).deleted,true)
+  assert.throws(()=>a(first),/찾을 수 없/)
+  assert.equal(b(linked()).deleted,true)
+  assert.equal(a({op:"list"}).notes.length,0)
+})
+
 test("같은 연락처의 여러 메모는 직접 접수만 허용", t => {
   const store = createStore(":memory:",users)
   t.after(store.close)

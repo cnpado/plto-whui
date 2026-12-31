@@ -5,6 +5,7 @@ import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
 import {NoticeProvider} from "@/components/ui/notice"
+import {AskHost} from "@/ui/AskHost"
 import {setMemoLauncher} from "@/ui/memo-launcher"
 import {MemoButton,MemoIcon} from "@/ui/MemoImportant"
 import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
@@ -31,7 +32,7 @@ function Cells() {
 }
 const table=mode==="table"||mode==="table-current"
 setMemoLauncher({open:!table})
-createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/></NoticeProvider></PortalContainerContext.Provider>)
+createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/><AskHost/></NoticeProvider></PortalContainerContext.Provider>)
 
 // 화면 내부 상태를 주입하지 않고 실제 버튼과 입력 이벤트로 원하는 경로를 연다.
 function until(get) {
@@ -125,6 +126,15 @@ async function open() {
     const order=mode.startsWith("order")
     await click(order?"주문":"상품")
     if(mode==="order"||mode==="product")await click(order?"배송 전 포장":"실버 옵션")
+    return
+  }
+  if(mode.startsWith("linked")){
+    await click("전화상담")
+    await click("주문 메모로 접수됨")
+    if(mode==="linked-delete"){
+      await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="삭제"))
+      await click("삭제")
+    }
     return
   }
   if(mode==="completed")await click("완료됨 1")

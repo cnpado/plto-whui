@@ -1191,7 +1191,7 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       return { ...result, ...(result.run ? { run:send(result.run) } : {}), ...(result.runs ? { runs:result.runs.map(send) } : {}) }
     }
     if (typeof op === "string" && op.startsWith("recheck.")) return rechecks(req, by, staff)
-    if (op === "list") return { prices:prices.summary(), rechecks:rechecks.list(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
+    if (op === "list") return { prices:prices.summary(), rechecks:rechecks.list(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, receiptDeletion:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -1223,6 +1223,14 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
         "비공개 메모와 주문·전화상담 메모는 공지로 올릴 수 없습니다.")
       note.notice = {by,at:now,author:names[by],seen:[by]}
       delete note.important
+    }
+    // 접수한 메모는 원본이 플토 주문에 있다. 주문에서 지웠거나 더 필요 없으면 작성자나 접수한 직원이 사내 기록을 지운다.
+    // 접수한 뒤에는 대화가 바뀌지 않으므로 고정만 달라진 이전 버전으로도 지울 수 있다.
+    if (op === "discard") {
+      check(note.link && req.uniq === note.link.uniq, "주문에 접수된 메모만 삭제할 수 있습니다.")
+      check(note.link.by === by || note.messages[0]?.by === by, "메모를 작성하거나 주문에 접수한 직원만 삭제할 수 있습니다.")
+      db.prepare("DELETE FROM notes WHERE id=?").run(note.id)
+      return {id:note.id,deleted:true}
     }
     if (op === "seen") confirm(req.through)
     else {

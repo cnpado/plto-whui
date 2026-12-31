@@ -44,6 +44,15 @@ export const discardConsultation: Question = {
   action: "지우고 닫기", cancel: "계속 작성", destructive: true,
 }
 
+/** 접수한 메모의 사내 기록 삭제. 플토 주문 메모는 건드리지 않는다. */
+export function discardReceiptQuestion(messages: number, orphan = false): Question {
+  return {
+    title: "이 메모를 메모 목록에서 삭제할까요?",
+    body: `${messages > 1 ? `대화 ${formatCount(messages)}건을 모두 지우며 되돌릴 수 없습니다.` : "되돌릴 수 없습니다."}${orphan ? "" : " 주문에 등록된 메모는 그대로 남습니다."}`,
+    action: "삭제", destructive: true,
+  }
+}
+
 export function serverUpdateQuestion(version: string): Question {
   return {
     title: `메모 서버에 ${version} 버전을 적용할까요?`,

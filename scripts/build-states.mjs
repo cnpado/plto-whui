@@ -50,7 +50,7 @@ export async function buildStates({root,css,globalCss,content}) {
     ["삭제·폐기","주문 수정 모두 되돌리기","ask-revert"],
     ["삭제·폐기","저장 미확인 주문은 남기고 되돌리기","ask-revert-partial"],
     ["삭제·폐기","지금 탭의 상품 수정 되돌리기","ask-revert-product"],
-    ["삭제·폐기","작성 중인 상담 지우기","ask-phone"],
+    ["삭제·폐기","작성 중인 상담 지우기","ask-phone"],["삭제·폐기","주문에 연결한 메모 삭제","ask-receipt"],
     ["실행","주문보류 해제","ask-unhold"],
     ["실행","출고보류 해제","ask-shipping-unhold"],
     ["실행","출고완료로 변경","ask-finish"],

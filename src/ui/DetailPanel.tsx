@@ -13,6 +13,7 @@ import { bundleKey } from "@/lib/order-bundle"
 import { PanelHeader, PanelTabs } from "./PanelHeader"
 import { Check, ImageOff, Loader2, MessageSquareText, Pin, PinOff, RefreshCw, Send, Truck, X } from "@/components/icons"
 import { MemoActions } from "./MemoActions"
+import { notify } from "@/lib/ask"
 import { CopyButton } from "./CopyButton"
 
 import { StatusBadge } from "./StatusBadge"
@@ -29,7 +30,7 @@ import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/er
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
 import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
-import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
+import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, discardable, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { ConfirmComplete, MemoBadge, MemoDot } from "./MemoImportant"
 import { confirmFocus } from "./confirm-focus"
 import { COLUMN_EDITS, type EditStore } from "@/bridge/order-edit"
@@ -321,9 +322,14 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
     writing.current = true
     setPending(true)
     setFailure("")
+    // 목록에서 사라지기 전에 함께 지울 사내 기록을 찾아 둔다.
+    const receipt = change.type === "delete" && code === "uniq" ? discardable(latestFlags.current, memo, uniq) : undefined
     try {
       await grid.changeMemo(code,uniq,memo,change,()=>mounted.current && row.entity[code] === uniq)
       if (change.type === "toggle" && memo.status !== "완료") await clearAfterComplete(latestFlags.current, memo, code, uniq)
+      // 주문 메모는 이미 지웠으므로 여기서 실패해도 삭제 실패로 보이지 않게 따로 알린다.
+      if (receipt) await latestFlags.current.discard?.(receipt).catch(() =>
+        notify("주문 메모만 삭제했습니다", "메모 목록에는 남아 있습니다. 메모 목록에서 해당 메모를 열어 삭제하세요."))
       setAction(undefined)
       for (const refresh of memoUpdates) refresh(targetKey)
     } catch (err) {
@@ -498,7 +504,7 @@ function RowMemos({ log, setLog, grid, row, code = "uniq", close, entry, update 
                   </p>}
                   {current && failure && <Alert variant="destructive" className="mt-2"><AlertDescription>{failure}</AlertDescription></Alert>}
                   {current && <div className="mt-2 flex items-center justify-end gap-1">
-                    {current.type === "delete" && <span className="mr-auto text-label">이 메모를 삭제할까요?</span>}
+                    {current.type === "delete" && <span className="mr-auto text-label">{!isProduct && discardable(flags, m, uniq) ? "메모 목록에서도 함께 삭제할까요?" : "이 메모를 삭제할까요?"}</span>}
                     <Button {...(current.type === "delete" && confirmFocus)} size="xs" variant="ghost" disabled={pending} onClick={cancel}>취소</Button>
                     <Button loading={pending} size="xs" variant={current.type === "delete" ? "destructive" : "default"}
                       disabled={current.type === "edit" && (!current.text.trim() || current.text === htmlToText(m.content))}

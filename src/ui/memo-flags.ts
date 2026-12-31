@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react"
 import type { MemoCode } from "@/bridge/erp-grid"
 import type { Note } from "@/bridge/team-memos"
-import { noticePending, requested } from "@/bridge/memo-log"
+import { canDiscard, noticePending, requested } from "@/bridge/memo-log"
 
 export type Mark = { by: string; at: number; author?: string }
 export type Flag = Mark & { memo: string; code: MemoCode; target: string; reason?: "hold" }
@@ -22,6 +22,8 @@ export type MemoFlags = {
   me?: string
   flag?: (memo: string, code: MemoCode, target: string, important: boolean) => Promise<void>
   note?: (note: Note, important: boolean) => Promise<void>
+  /** 주문에 접수한 공동·전화 메모의 사내 기록 삭제 */
+  discard?: (note: Note) => Promise<void>
 }
 
 let state: MemoFlags = { ready: false, flags: [], notes: [], names: {} }
@@ -50,6 +52,12 @@ export function receiptId(content: string) {
 export function receiptNote(s: MemoFlags, memo: Pick<MemoRef, "content">) {
   const id = receiptId(memo.content)
   return id ? s.notes.find(n => n.id === id) : undefined
+}
+
+/** 플토 주문 메모와 함께 지울 사내 기록. 권한이 없거나 서버가 지원하지 않으면 없다. */
+export function discardable(s: MemoFlags, memo: Pick<MemoRef, "content">, uniq: unknown) {
+  const note = receiptNote(s, memo)
+  return s.discard && note?.link?.uniq === String(uniq) && canDiscard(note, s.me) ? note : undefined
 }
 
 export function markOf(s: MemoFlags, memo: Pick<MemoRef, "no" | "content">): Mark | undefined {

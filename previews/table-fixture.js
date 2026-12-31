@@ -19,6 +19,7 @@ export const openReference = noop
 export const openDestination = noop
 export const checkAccount = noop
 export const noticePending = () => false
+export const canDiscard = () => false
 export const requested = () => false
 export const readSellers = empty
 export const sellerKey = (shop,id) => [shop,id].join("|")
