@@ -372,4 +372,8 @@ export const survey=[
     found:["주문 표와 상품 표의 버튼이 각각 원본 필드를 읽어 상태와 열 대상을 판단했습니다."],
     changed:["같은 버튼과 같은 표시 순서를 쓰고 대상·권한·상세 열기는 연결에 맡깁니다.","상품에만 가능한 빈 메모 열기와 주문 상세 펼치기를 유지합니다."],
     views:[["표","memos.html","table"],["메모 쓰기","tables.html","memo-draft"],["상품","product-form.html","memo"]]},
+  {title:"주문·상품 상세와 원본 창의 메모 및 로그",when:"메모를 쓰거나 고정·완료하고 로그를 확인할 때",status:"개선",at:"12-31 12:58",check:"주문·상품·SKU 각각에서 초안과 로그 대상이 맞는지, 응답이 오지 않을 때 재전송 대신 등록 확인이 남는지 확인해 주세요.",
+    found:["공용 메모 패널이 주문과 상품을 직접 구분하고 원본 번호·로그·권한과 작업 순서를 읽었습니다."],
+    changed:["세 진입점에서 같은 패널을 사용하고, 대상과 허용 작업·원문 변환·고정·사내 기록 삭제 순서는 연결에서 맡습니다."],
+    views:[["상품 메모","product-form.html","memo"],["로그","product-form.html","log"],["주문 메모","tables.html","memo-draft"],["등록 확인","tables.html","memo-unknown"]]},
 ]

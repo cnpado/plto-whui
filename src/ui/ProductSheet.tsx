@@ -16,7 +16,8 @@ import { usePriceFeed } from "./price-feed"
 import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
 import { productMemoCode } from "@/bridge/grid-memo"
-import { Memos } from "./DetailPanel"
+import { activitySource } from "@/bridge/grid-activity"
+import { Memos } from "./ActivityPanel"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import { useSheetSave } from "./sheet-save"
 
@@ -44,7 +45,7 @@ function ProductPanel({grid, row, log, setLog, close}: {log: boolean; setLog: (v
   if (!active) return null
   return <SupportPanel layout="list" className="ml-2 w-96 max-w-[40%] shrink-0 p-2">
     <div className="face-card h-full overflow-hidden rounded-lg bg-background">
-      <Memos log={log} setLog={setLog} grid={grid} row={row} code={code} close={close}/>
+      <Memos log={log} setLog={setLog} source={activitySource(grid, row, code)} close={close}/>
     </div>
   </SupportPanel>
 }

@@ -24,3 +24,46 @@ export type MemoCellSource = {
   level: () => MemoLevel | undefined
   open: (event: Pick<Event, "stopPropagation">) => void
 }
+
+export type LogLine = { author?: string; created?: string; failed: boolean; text: string }
+export type MemoChange = { type: "edit"; text: string } | { type: "delete" | "toggle" }
+
+export type MemoItem = {
+  id: number
+  text: string
+  done: boolean
+  status: string
+  author: string
+  created: string
+  modified: string
+  pinned: boolean
+  marked: boolean
+  markable: boolean
+  level: MemoLevel
+  allow: { toggle: boolean; edit: boolean; delete: boolean }
+  deletePrompt: string
+  change: (change: MemoChange, active: () => boolean) => Promise<{ title: string; message: string } | undefined>
+  flag: (important: boolean) => Promise<void>
+}
+
+/** 메모, 로그, 새로고침과 등록의 대상은 모두 한 연결에서 정한다. */
+export type ActivitySource = {
+  id: string
+  owner: object
+  revision: string
+  logRevision: string
+  enabled: boolean
+  label: string
+  logLabel: string
+  logSummary: string
+  heading?: { title: string; subtitle: string }
+  caption?: { text: string; title: string }
+  subscribe: (listener: () => void) => () => void
+  snapshot: () => { ready: boolean }
+  loadLogs: () => Promise<LogLine[]>
+  load: () => Promise<MemoItem[]>
+  prepare: () => string | undefined
+  add: (text: string) => Promise<void>
+  markAdded: (text: string, previous?: MemoItem[]) => Promise<void>
+  openTab: () => ((event: Event) => void) | null
+}

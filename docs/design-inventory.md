@@ -4,7 +4,7 @@
 
 ## 범위와 세는 법
 
-직원의 동작 12가지에 화면·패널·팝오버 등 95개 단위를 연결했다. 메뉴 경로 48개와 등록 경로 1개, 선택 처리·버튼 91종(유형별 패턴 포함), 식별한 원본 컨트롤러 19종, 창 안 표 39개, UI와 연결부의 TSX 파일 109개를 역대조했다. 한 창을 여러 곳에서 열거나 여러 동작을 한 창에서 하므로 이 수들은 더하지 않는다.
+직원의 동작 12가지에 화면·패널·팝오버 등 95개 단위를 연결했다. 메뉴 경로 48개와 등록 경로 1개, 선택 처리·버튼 91종(유형별 패턴 포함), 식별한 원본 컨트롤러 19종, 창 안 표 39개, UI와 연결부의 TSX 파일 110개를 역대조했다. 한 창을 여러 곳에서 열거나 여러 동작을 한 창에서 하므로 이 수들은 더하지 않는다.
 
 실행 경로는 `erp-shell` → 메뉴·업무 탭, `content/main` → 검색과 표, `row-actions` → 도구 줄·우클릭, `modal-takeover`·`takeover-dialogs` → 작업 창, `detail-dialog` → 원본 양식, `table-connections` → 창 안 표다. 대장은 [정의](../scripts/design-map.mjs)와 이 경로에서 다시 만든다. `node scripts/design-inventory.mjs --write`로 갱신하고 `npm run preview:states`로 예시와 배포 모듈을 대조한다.
 
@@ -125,9 +125,9 @@
 | 화면과 세부 동작 | 여는 곳 | 묶음 | 틀 | 구현 | 비교 예시 | 다르게 남기는 이유 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 주문 정보·상품·구매자·수령자·배송·결제 | 주문 행·상세 열기 | 읽기 비교 고치기 | 옆 패널 | DetailPanel PanelHeader | [detail](../previews/tables.html#only-detail) [order-address](../previews/tables.html#only-order-address) | 공통 |
-| 상품 메모·로그·상품 상세 | 상품 행 | 읽기 고치기 | 옆 패널 | ProductSheet DetailPanel | [products](../previews/tables.html#only-products) [memo](../previews/product-form.html#only-memo) [log](../previews/product-form.html#only-log) | 공통 |
+| 상품 메모·로그·상품 상세 | 상품 행 | 읽기 고치기 | 옆 패널 | ProductSheet ActivityPanel | [products](../previews/tables.html#only-products) [memo](../previews/product-form.html#only-memo) [log](../previews/product-form.html#only-log) | 공통 |
 | 문의 본문과 답변·작업 결과 | 문의·작업 행 | 읽기 고치기 결과 | 옆 패널 | ServiceSheet | [inquiry-detail](../previews/tables.html#only-inquiry-detail) [inquiry-summary](../previews/tables.html#only-inquiry-summary) [work-detail](../previews/tables.html#only-work-detail) | 원본 답변 전송과 작업 결과 요소를 슬롯으로 옮긴다. |
-| 원본 주문 상세·상품·메모·로그 탭 | 주문 상세·우클릭 | 읽기 고치기 검토 실행 | 원본 양식 | content/detail-dialog DetailPanel | [detail](../previews/tables.html#only-detail) | 수량·금액·배송과 검증을 함께 다루는 원본 창을 유지한다. 예시는 옆 패널이다. |
+| 원본 주문 상세·상품·메모·로그 탭 | 주문 상세·우클릭 | 읽기 고치기 검토 실행 | 원본 양식 | content/detail-dialog DetailPanel ActivityPanel | [detail](../previews/tables.html#only-detail) | 수량·금액·배송과 검증을 함께 다루는 원본 창을 유지한다. 예시는 옆 패널이다. |
 | 표에서 바로 수정·유효성 안내 | 주문·상품 칸 | 고치기 | 표 안 | InlineEditor EditRow | [order-edit](../previews/tables.html#only-order-edit) [product-edit](../previews/tables.html#only-product-edit) [order-invalid](../previews/tables.html#only-order-invalid) | 공통 |
 | 상세 값·주소·합포장 범위 수정 | 상세·표의 수정 | 고치기 검토 | 칸 옆 입력 | CellEditor | [default](../previews/address.html#only-default) [bundle](../previews/address.html#only-bundle) [empty](../previews/address.html#only-empty) | 공통 |
 | 주소·우편번호 검색과 쪽 이동 | 주소 수정·원본 주소 찾기 | 찾기 고르기 | 찾기 창 | AddressSearch content/takeover-dialogs | [many](../previews/address-search.html#only-many) [moving](../previews/address-search.html#only-moving) [open](../previews/address.html#only-open) | 공통 |
@@ -164,7 +164,7 @@
 | 공동 메모·일반·전화상담·주문·상품·공지 | 메모 버튼 | 찾기 거르기 읽기 | 시트 | TeamMemos MemoSheet | [general](../previews/memos.html#only-general) [calls](../previews/memos.html#only-calls) [orders](../previews/memos.html#only-orders) [products](../previews/memos.html#only-products) [notices](../previews/memos.html#only-notices) [memo](../previews/alerts.html#only-memo) | 공통 |
 | 새 메모·비공개·멘션·대화·수정·삭제 | 공동 메모·상세 | 고치기 실행 결과 | 시트 | TeamMemos MemoComposer MemoActions | [new](../previews/memos.html#only-new) [mention](../previews/memos.html#only-mention) [private](../previews/memos.html#only-private) [edit](../previews/memos.html#only-edit) [delete](../previews/memos.html#only-delete) | 공통 |
 | 고정·미완료·완료 확인 | 메모 상태 | 고르기 검토 실행 | 팝오버 | MemoImportant | [pin](../previews/memos.html#only-pin) [complete-confirm](../previews/memos.html#only-complete-confirm) | 공통 |
-| 주문·상품의 메모와 로그·등록 확인 | 상세 패널·원본 상세 탭 | 읽기 고치기 실행 결과 | 옆 패널 | DetailPanel | [memo](../previews/product-form.html#only-memo) [log](../previews/product-form.html#only-log) [memo-unknown](../previews/tables.html#only-memo-unknown) [memo-failed](../previews/tables.html#only-memo-failed) | 공통 |
+| 주문·상품의 메모와 로그·등록 확인 | 상세 패널·원본 상세 탭 | 읽기 고치기 실행 결과 | 옆 패널 | ActivityPanel | [memo](../previews/product-form.html#only-memo) [log](../previews/product-form.html#only-log) [memo-unknown](../previews/tables.html#only-memo-unknown) [memo-failed](../previews/tables.html#only-memo-failed) | 공통 |
 | 주문 연결·여러 줄·접수 설정과 기록 | 공동 메모의 주문 연결 | 찾기 고르기 비교 검토 실행 | 시트 | TeamMemos MemoOrderSummary | [link](../previews/memos.html#only-link) [link-lines](../previews/memos.html#only-link-lines) [mismatch](../previews/memos.html#only-mismatch) [history](../previews/memos.html#only-history) | 공통 |
 | 수신 알림·최근 통화·전화상담·대상 찾기 | 전화·메모 | 찾기 고르기 고치기 비교 실행 결과 | 시트 | PhoneDesk MemoOrderSummary | [phone](../previews/claims.html#only-phone) [consult](../previews/memos.html#only-consult) [consult-lines](../previews/memos.html#only-consult-lines) [consult-target](../previews/memos.html#only-consult-target) | 통화 중인 직원, 접수 주문과 작성한 연락처를 구별한다. |
 

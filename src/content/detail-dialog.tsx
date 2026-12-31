@@ -15,7 +15,8 @@ import { rebuiltSource } from "@/bridge/product-add"
 import { productForm, setProductForm } from "@/bridge/product-form"
 import { currentDetail, modalTarget, type DetailTarget } from "@/bridge/detail-target"
 import { PortalContainerContext } from "@/lib/portal"
-import { Memos } from "@/ui/DetailPanel"
+import { activitySource } from "@/bridge/grid-activity"
+import { Memos } from "@/ui/ActivityPanel"
 import { MemoDot } from "@/ui/MemoImportant"
 import { MEMO_LEVEL_LABEL } from "@/lib/activity"
 import { useMemoFlags } from "@/bridge/memo-flags"
@@ -90,7 +91,7 @@ export function Activity({ target, log }: { target: DetailTarget; log: boolean }
   // 창의 최대 높이에서 머리말·하단(200px)과 본문 여백·탭(96px)을 뺀 만큼 채운다.
   return <div className="h-[calc(100vh-296px)] min-h-80 overflow-hidden rounded-lg border"
     onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
-    <Memos grid={grid} row={row} code={code} log={log}/>
+    <Memos source={activitySource(grid, row, code)} log={log}/>
   </div>
 }
 
