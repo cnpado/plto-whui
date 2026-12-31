@@ -42,7 +42,7 @@ function SumRow({ label, value, copy, edit, action, strong, emphasis, prefix }: 
       )}
       onDoubleClick={e => { if (!block) edit?.open(e.currentTarget) }}
     >
-      {label && <dt className="text-label leading-5 text-muted-foreground">{label}</dt>}
+      {label && <dt className="type-help leading-5">{label}</dt>}
       <dd className="flex min-w-0 items-start gap-1 break-words [overflow-wrap:anywhere]">
         <span className={cn("min-w-0 flex-1", strong && "font-medium")}>
           {change ? (

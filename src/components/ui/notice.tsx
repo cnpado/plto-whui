@@ -16,7 +16,7 @@ export function NoticeProvider({ children, beside }: { children: ReactNode; /** 
   return <NoticeStackContext.Provider value={stack}>
     {children}
     <div ref={setStack} role="region" aria-label="알림" aria-live="polite"
-      className={cn("pointer-events-none fixed bottom-4 z-(--z-toast) flex w-[360px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2 text-body text-foreground", beside ? "right-102" : "right-4")} />
+      className={cn("pointer-events-none fixed bottom-4 z-(--z-toast) flex w-[360px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2 type-body", beside ? "right-102" : "right-4")} />
   </NoticeStackContext.Provider>
 }
 
@@ -72,7 +72,7 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
         <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full", TONE[tone])}><Icon className="size-4" /></span>
         <div className="min-w-0 flex-1 pt-1">
           <strong className="block font-semibold break-keep">{title}</strong>
-          {children && <div className="mt-1 text-table break-keep text-muted-foreground">{children}</div>}
+          {children && <div className="mt-1 type-table break-keep text-muted-foreground">{children}</div>}
         </div>
         {onClose && <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-1 text-muted-foreground hover:text-foreground" aria-label={closeLabel} onClick={onClose}><X /></Button>}
       </div>

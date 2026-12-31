@@ -51,7 +51,7 @@ export function ScreenSearch({ sections, onPick, onClose, initialQuery = "" }: {
                 aria-selected={i === active} picked={i === active} tabIndex={-1} className="shrink-0"
                 onMouseDown={e => e.preventDefault()} onMouseMove={() => setIndex(i)} onClick={() => onPick(item)}>
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                <span className="max-w-1/2 truncate text-caption text-muted-foreground">{path}</span>
+                <span className="max-w-1/2 truncate type-help">{path}</span>
               </ListButton>
             ))}
           </div>

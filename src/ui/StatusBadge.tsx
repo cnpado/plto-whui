@@ -11,7 +11,7 @@ type Props = { className?: string } & (StatusValue | { tone: StatusValue["tone"]
 
 export function StatusBadge(props: Props) {
   const { tone, className } = props
-  return <Badge tone={tone === "danger" || tone === "warning" || tone === "success" ? tone : "muted"} className={cn("max-w-full align-middle text-label", className)}>
+  return <Badge tone={tone === "danger" || tone === "warning" || tone === "success" ? tone : "muted"} className={cn("max-w-full align-middle type-status", className)}>
     <span className="truncate">{"text" in props ? props.text : props.children}</span>
   </Badge>
 }

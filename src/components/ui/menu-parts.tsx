@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 /** 위치와 열림·닫힘은 Radix가 맡는다. 두 입구에서 같은 작업을 읽는 줄은 한 번만 정의한다. */
 type Primitives = Pick<typeof DropdownMenu, "Item" | "Label" | "Separator" | "Sub" | "SubTrigger">
 export const menuSurface = "enter-pop min-w-32 overflow-x-hidden overflow-y-auto rounded-lg bg-card p-1 text-foreground shadow-elev-2"
-const row = "relative flex h-control cursor-pointer items-center gap-related rounded-md px-2 text-body outline-hidden select-none focus:bg-accent focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+const row = "relative flex h-control cursor-pointer items-center gap-related rounded-md px-2 type-body outline-hidden select-none focus:bg-accent focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 export function menuParts(M: Primitives, slot: string) {
   function Item({ className, ...props }: ComponentProps<typeof M.Item>) {

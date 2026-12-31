@@ -306,7 +306,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
       }}/>
     return <>
       <ShipmentFiles order={batch && {name:batch.name,count:batch.count,bundles:groups.length}}>
-        {!!used.size && <p className="mb-2 text-table text-muted-foreground">방금 받은 엑셀을 CJ에 올려 새 송장을 출력한 뒤, 새 상세내역을 넣으세요. <Button variant="link" className="h-auto p-0 text-table" onClick={e=>{if(e.nativeEvent.isTrusted) downloadRemaining()}}>엑셀 다시 받기</Button></p>}
+        {!!used.size && <p className="mb-2 type-table text-muted-foreground">방금 받은 엑셀을 CJ에 올려 새 송장을 출력한 뒤, 새 상세내역을 넣으세요. <Button variant="link" className="h-auto p-0 type-control-sm" onClick={e=>{if(e.nativeEvent.isTrusted) downloadRemaining()}}>엑셀 다시 받기</Button></p>}
         {batch && rounds.length ? <ShipmentRounds rounds={rounds} busy={busy}
           choose={({round:item,ids:choices,added},trusted)=>{if (trusted) void run(async()=>{setRound(item);await compare(batch,item.rows,choices,added,batch.groups.some(g=>g.excluded))})}}/>
         : <ShipmentDrop carrier={batch?.carrier} busy={busy} inputRef={picker} load={load}/>}
@@ -359,7 +359,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-window pt-1 pb-window"}>{body()}</div>
     <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
       {leave()}
-      <p className="mr-auto min-w-0 text-table text-muted-foreground" aria-live="polite">{summary}</p>
+      <p className="mr-auto min-w-0 type-table text-muted-foreground" aria-live="polite">{summary}</p>
       {actions()}
     </DialogFooter>
   </DialogContent>

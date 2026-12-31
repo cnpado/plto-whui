@@ -639,11 +639,11 @@ const OrderRow = memo(function OrderRow({
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
                     <span className="min-w-0 truncate"><CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
-                      className="shrink-0 text-caption font-medium text-muted-foreground tabular-nums">{branch.count}</span>}
-                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
+                      className="shrink-0 type-badge text-muted-foreground tabular-nums">{branch.count}</span>}
+                    {branch.head && closed && branch.selected > 0 && <span className="shrink-0 type-item text-foreground">선택 {branch.selected}</span>}
                   </span>
                 ) : branch?.head && closed && erp.key === "sale_status" ? (
-                  <span title={branch.summary} className={cn("text-caption", branch.attention ? "text-warning-fg" : "text-muted-foreground")}>{branch.summary}</span>
+                  <span title={branch.summary} className={cn("type-help", branch.attention && "text-warning-fg")}>{branch.summary}</span>
                 ) : emphasized(erp.key, erpRow.entity, settings) ? (
                   <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
                 ) : (
@@ -659,7 +659,7 @@ const OrderRow = memo(function OrderRow({
       <td role="gridcell" colSpan={colSpan} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
         <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
           style={{ height: EXTRA_H, width: extraWidth }}>
-          <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
+          <p className="mb-1 type-help">함께 배송되는 상품 · 현재 목록 제외</p>
           {extra === "loading" ? <Loading className="justify-start">상품을 불러오는 중…</Loading> : extra === "error" ?
             <LoadFailed className="flex-row" reload={() => api.current.toggleBundle(bundle, true)}>상품을 불러오지 못했습니다.</LoadFailed> :
             !extra.length ? "합포장 주문입니다. 현재 조회 조건에서 다른 상품은 확인되지 않습니다." :

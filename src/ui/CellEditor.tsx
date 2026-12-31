@@ -86,7 +86,7 @@ export function CellEditor({
           }
         }}>
           <div className="flex flex-col gap-3">
-            {req.scope && <p id={id + "-scope"} className="text-table text-muted-foreground">
+            {req.scope && <p id={id + "-scope"} className="type-table text-muted-foreground">
               {req.scope}
             </p>}
             {req.fields.map(f => {
@@ -129,7 +129,7 @@ export function CellEditor({
                   {errors[k] && <FieldError id={id + "-" + k}>{errors[k]}</FieldError>}
                   {/* 쇼핑몰이 동·호수까지 주소 한 칸에 넣은 주문은 검색 결과로 바꾸면 그 부분이 빠진다. 옮겨 적도록 이전 값을 남긴다. */}
                   {f.previousLabel && search === "picked" && req.values[k] && v !== req.values[k] && (
-                    <span className="text-caption break-words text-muted-foreground">{f.previousLabel}: {req.values[k]}</span>
+                    <span className="type-help break-words">{f.previousLabel}: {req.values[k]}</span>
                   )}
                 </label>
               )

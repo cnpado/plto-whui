@@ -93,11 +93,11 @@ function RowLogs({ source, onCollapse, log, setLog }: MemoProps) {
       {logs === null && <LoadFailed className="py-3" reload={() => setNonce(n => n + 1)}>로그를 불러오지 못했습니다.</LoadFailed>}
       {logs?.length === 0 && <p className="py-3">기록된 로그가 없습니다.</p>}
       {logs?.map((item, i) => <article key={i} className="border-b border-table-line py-3 last:border-0">
-        <div className="flex flex-wrap items-center justify-between gap-1 text-caption">
+        <div className="flex flex-wrap items-center justify-between gap-1 type-help">
           <strong className="text-foreground">{item.author}</strong>
           <time title={item.created}>{erpTimeText(item.created)}</time>
         </div>
-        <p className={cn("mt-1 whitespace-pre-wrap break-words text-table text-foreground", item.failed && "text-danger-fg")}>
+        <p className={cn("mt-1 whitespace-pre-wrap break-words type-table", item.failed && "text-danger-fg")}>
           {item.failed && "실패 · "}{item.text}
         </p>
       </article>)}
@@ -267,14 +267,14 @@ function RowMemos({ log, setLog, source, onCollapse, entry, update }: MemoProps 
                   e.stopPropagation()
                   if (e.key === "Escape") {e.preventDefault(); cancel()}
                 }}>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 type-help">
                     <ConfirmComplete important={pinned} busy={pending} onConfirm={()=>void submit(m,{type:"toggle"})}>
                       <Button variant="ghost" size="icon-xs" className="-mx-1" disabled={disabled || !allow.toggle}
                         title={toggle} aria-label={toggle}>
                         <MemoIcon level={m.level} label={toggle}/>
                       </Button>
                     </ConfirmComplete>
-                    <strong className="truncate text-label font-semibold text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
+                    <strong className="truncate type-item text-foreground" title={m.author}>{m.author || "작성자 미상"}</strong>
                     <time className="shrink-0 tabular-nums" title={m.created}>{erpTimeText(m.created)}</time>
                     {m.modified && <span title={m.modified} className="shrink-0">수정됨</span>}
                     <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -289,7 +289,7 @@ function RowMemos({ log, setLog, source, onCollapse, entry, update }: MemoProps 
                         onDelete={()=>{setFailure("");setAction({memo:m,change:{type:"delete"}})}}/>}
                     </div>
                   </div>
-                  {current?.type === "edit" ? <Textarea autoFocus aria-label="메모 수정 내용" className="mt-2 text-table"
+                  {current?.type === "edit" ? <Textarea autoFocus aria-label="메모 수정 내용" className="mt-2 type-table"
                     disabled={pending} value={current.text} onChange={e=>setAction({memo:m,change:{type:"edit",text:e.target.value}})}
                     onKeyDown={e=>{
                       if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
@@ -318,7 +318,7 @@ function RowMemos({ log, setLog, source, onCollapse, entry, update }: MemoProps 
         e.preventDefault()
         void post()
       }}>
-        {caption && <div className="mb-1 flex items-center gap-2 text-caption text-muted-foreground" title={caption.title}>
+        {caption && <div className="mb-1 flex items-center gap-2 type-help" title={caption.title}>
           <span className="truncate tabular-nums">{caption.text}</span>
           {draft && !posting && !review && <span className="ml-auto shrink-0 text-info-fg">작성 중</span>}
         </div>}
@@ -346,7 +346,7 @@ function RowMemos({ log, setLog, source, onCollapse, entry, update }: MemoProps 
             title="메모 등록 (Ctrl+Enter)"
             disabled={posting || !enabled}
             readOnly={review}
-            className="mr-1 max-h-20 min-h-9 min-w-0 flex-1 field-sizing-content text-table @max-[224px]:mr-0 @max-[224px]:flex-none"
+            className="mr-1 max-h-20 min-h-9 min-w-0 flex-1 field-sizing-content type-table @max-[224px]:mr-0 @max-[224px]:flex-none"
           />
           {flags.ready && <Button type="button" variant="ghost" size="icon-sm" className="mb-1" disabled={posting || review}
             title={important ? "진행 중으로 고정해 등록 · 누르면 해제" : "진행 중으로 고정해 등록 · 완료할 때까지 유지"} aria-label="진행 중으로 고정해 등록" aria-pressed={important}

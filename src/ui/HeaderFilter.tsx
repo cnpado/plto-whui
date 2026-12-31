@@ -62,7 +62,7 @@ export const popoverStop = {
   onContextMenu: (e: React.SyntheticEvent) => e.stopPropagation(),
 }
 
-const filterPanelClass = "flex max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-24px)] flex-col overflow-y-auto overscroll-contain p-0 text-table font-normal text-foreground"
+const filterPanelClass = "flex max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-24px)] flex-col overflow-y-auto overscroll-contain p-0 type-table"
 
 /** 머리칸 오른쪽 깔때기. 걸려 있으면 채운 모양. */
 export function HeaderFilterButton({ filter, counts, onApply }: { filter: HeaderFilter; counts?: FilterCounts; onApply: (values: string[]) => void }) {
@@ -259,9 +259,9 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
             aria-label={g.corp ? `법인 ${g.corp} 전체` : "법인 없음 전체"}
           />
           {g.corp ? <CorpChip corp={g.corp} /> : <span className="text-muted-foreground">법인 없음</span>}
-          <span className="text-caption font-normal text-muted-foreground">{g.options.length}개 계정</span>
+          <span className="type-help">{g.options.length}개 계정</span>
         </label>
-        {n != null && <span className={cn("text-label font-normal tabular-nums text-muted-foreground", can.length > 0 && "group-hover/opt:hidden group-focus-within/opt:hidden")}>{n.toLocaleString()}</span>}
+        {n != null && <span className={cn("type-help tabular-nums", can.length > 0 && "group-hover/opt:hidden group-focus-within/opt:hidden")}>{n.toLocaleString()}</span>}
         {can.length > 0 && (
           <Button variant="outline" size="xs" className="hidden bg-background group-hover/opt:inline-flex group-focus-within/opt:inline-flex" onClick={() => onApply(can.map((o) => o.value))}>
             이것만

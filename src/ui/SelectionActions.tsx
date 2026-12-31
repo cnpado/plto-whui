@@ -21,7 +21,7 @@ const contextMenu = {
 }
 
 export function ActionCount({ value }: { value?: string | null }) {
-  return value && value !== "0" ? <span className="ml-auto rounded-full bg-warning-fill px-2 text-caption font-medium text-warning-fill-fg tabular-nums">{value}</span> : null
+  return value && value !== "0" ? <span className="ml-auto rounded-full bg-warning-fill px-2 type-badge text-warning-fill-fg tabular-nums">{value}</span> : null
 }
 
 /** 같은 표시와 실행을 두 입구에서 공유한다. 원래 즉시 실행되던 메뉴는 즉시 실행한다. */

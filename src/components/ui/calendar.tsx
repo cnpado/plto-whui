@@ -20,10 +20,10 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: R
         button_previous: cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "text-muted-foreground"),
         button_next: cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "text-muted-foreground"),
         month_caption: "flex h-7 items-center justify-center",
-        caption_label: "text-body font-semibold",
+        caption_label: "type-section",
         month_grid: "border-collapse",
         weekdays: "flex",
-        weekday: "w-8 text-center text-label font-normal text-muted-foreground",
+        weekday: "w-8 text-center type-help",
         week: "mt-1 flex",
         day: "relative size-8 p-0 text-center text-table",
         day_button:

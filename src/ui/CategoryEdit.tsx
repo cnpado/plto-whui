@@ -105,7 +105,7 @@ export function CategoryNameField({ target, categories, edit, onDone, className 
           placeholder={item ? undefined : "새 분류 이름"}
           autoComplete="off"
           spellCheck={false}
-          className="h-7 flex-1 px-2 text-table"
+          className="h-7 flex-1 px-2 type-table"
         />
         <Button variant="ghost" size="icon-xs" className="hover:bg-field-hover" title="저장" aria-label="이름 저장" aria-busy={saving || undefined} disabled={saving} onClick={() => void save()}>
           {saving ? <Loader2 className="motion-safe:animate-spin" /> : <Check />}

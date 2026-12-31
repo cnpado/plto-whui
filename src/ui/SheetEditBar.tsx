@@ -67,7 +67,7 @@ export function SheetEditBar({ bottom, onSpace, kind, actions, result, children 
           </Button>
           <Button size="sm" ref={actions.review} disabled={actions.blocked || actions.busy}
             aria-keyshortcuts="Control+s" title="저장 내용 확인 (Ctrl+S)" onClick={actions.open}>
-            {actions.reviewOnly ? "수정 내역" : "저장"} <kbd className="text-caption opacity-75">Ctrl+S</kbd>
+            {actions.reviewOnly ? "수정 내역" : "저장"} <kbd className="type-key opacity-75">Ctrl+S</kbd>
           </Button>
         </div>
       </div>}

@@ -149,7 +149,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
         <div role="status" className="flex flex-wrap items-baseline gap-2">
           <h3 className="type-section">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
           {!pending && !incomplete && <span className="type-help tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
-          {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
+          {!!overlap && <span className="type-help text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
         </div>
         {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
         <SupportPanel as="div" layout="list" className="h-44 overflow-y-auto p-2 text-table">
@@ -213,7 +213,7 @@ function ValueField({ label, values, known, placeholder, invalid, onChange }: {
     onClick={e => { if (e.target === e.currentTarget) input.current?.focus() }}>
     {known.map(v => <FilterChip key={v} className="h-6 bg-background px-2" pressed={values.includes(v)}
       onPressedChange={on => onChange(on ? [...values,v] : without(v))}>{v}</FilterChip>)}
-    {custom.map(v => <span key={v} className="inline-flex h-6 max-w-full items-center rounded-full bg-primary pl-2 text-table font-medium text-primary-foreground">
+    {custom.map(v => <span key={v} className="inline-flex h-6 max-w-full items-center rounded-full bg-primary pl-2 type-control-sm text-primary-foreground">
       <span className="truncate" title={v}>{v}</span>
       <Button type="button" variant="ghost" size="icon-xs" className="rounded-full text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
         aria-label={v + " 빼기"} onClick={() => { onChange(without(v)); input.current?.focus() }}><X className="size-3"/></Button>

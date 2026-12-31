@@ -19,6 +19,9 @@ const rules = [
   { re: /\b(?:bg|text|border|ring)-(?:white|black)\b/g, why: "white/black 대신 역할 토큰" },
   { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, why: "글자 단계(text-caption·label·table·body·title)" },
   { re: /\btext-\[\d+(?:\.\d+)?px\]/g, why: "임의 글자 크기 대신 글자 단계" },
+  { re: /(?<![-\w])text-caption\b/g, why: "보조 설명은 type-help(12px). 11px는 type-badge(배지·건수)와 type-key(단축키)만" },
+  // 색이나 굵기까지 정하면 역할이다. 크기만 쓰는 것은 둘러싼 면의 색과 굵기를 물려받을 때만 허용한다.
+  { re: /(?<![-\w:])text-(?:label|table|body|title)(?= [^"'`]*(?<![-\w:])(?:font-(?:normal|medium|semibold)|text-(?:muted-)?foreground)(?![-\w]))|(?<![-\w:])(?:font-(?:normal|medium|semibold)|text-(?:muted-)?foreground)(?= [^"'`]*(?<![-\w:])text-(?:label|table|body|title)(?![-\w]))/g, why: "크기·굵기·색 조합 대신 글자 역할(type-*, docs/design-tokens.md 「글자」)" },
   // DetailTemplate은 별도 문서(iframe)의 본문이라 토큰이 닿지 않는다.
   { re: /(?<![-\w])font(?:-size)?:\s*(?:\d{3} )?\d+px/g, only: /[\\/]DetailTemplate\.tsx$/, why: "플토 원본의 글자는 styles/theme의 fonts·fontOf·fontSize" },
   { re: /\btracking-(?:\[[^\]]+\]|tight(?:er)?\b)/g, why: "자간은 글자 단계에 포함" },

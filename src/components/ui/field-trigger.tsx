@@ -8,5 +8,5 @@ export function fieldTrigger(compact = false) {
 
 export function FieldTrigger({ className, multiline, ...props }: ComponentProps<"button"> & { multiline?: boolean }) {
   return <button type="button" {...props} className={cn(fieldTrigger(),
-    multiline && "h-auto min-h-control w-full py-1 text-left text-table", className)} />
+    multiline && "h-auto min-h-control w-full py-1 text-left type-table", className)} />
 }

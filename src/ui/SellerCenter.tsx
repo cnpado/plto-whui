@@ -60,7 +60,7 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
     <PopoverContent aria-label="판매자센터" align="end" sideOffset={8} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
       <SearchInput aria-label="판매자센터 검색" placeholder="쇼핑몰, 계정 ID, 별칭 검색" value={query}
         onValueChange={setQuery} containerClassName="shrink-0" />
-      {notice && <p role="status" className="text-label text-warning-fg">{notice}</p>}
+      {notice && <p role="status" className="type-help text-warning-fg">{notice}</p>}
       <div className="min-h-0 overflow-y-auto">
         {!matches.length && <EmptyMessage className="p-4">{items.length ? "일치하는 계정이 없습니다." : "판매자센터에 연결할 계정이 없습니다."}</EmptyMessage>}
         {[true, false].map(starred => {
@@ -75,7 +75,7 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
                   title={starred ? "즐겨찾기 해제" : "즐겨찾기 추가"} aria-label={label + " 즐겨찾기"} onClick={() => toggle(item)}>
                   <Star className={starred ? "fill-current" : "text-subtle-foreground"} />
                 </Button>}
-                <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 text-table"
+                <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 type-control-sm"
                   title={label + " 판매자센터 열기"} onClick={() => {
                     if (openSeller(item)) setOpen(false)
                     else setNotice("계정을 확인할 수 없습니다. 목록을 다시 여세요.")
@@ -86,7 +86,7 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
                       {item.corp && <CorpChip corp={item.corp} />}
                       <span className="truncate">{item.name} {item.alias}</span>
                     </span>
-                    <span className="block truncate text-label font-normal text-muted-foreground">{item.id}</span>
+                    <span className="block truncate type-help">{item.id}</span>
                   </span>
                   <ExternalLink className="size-4 text-muted-foreground" />
                 </Button>

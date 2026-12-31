@@ -25,7 +25,7 @@ export function RecheckRow({ item, onPick }: { item: Recheck; onPick: () => void
     <span className="min-w-0 flex-1">
       <span className="flex items-center gap-2">
         <span className="truncate font-medium">{item.product}</span>
-        {returned(item) && <span className="shrink-0 text-label font-semibold text-warning-fg">다시 돌아옴</span>}
+        {returned(item) && <span className="shrink-0 type-item text-warning-fg">다시 돌아옴</span>}
       </span>
       <span className="flex items-center gap-2 type-help">
         {item.later && <StatusBadge tone={null}>{item.later}</StatusBadge>}

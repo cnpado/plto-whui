@@ -20,7 +20,7 @@ export const fieldClass = cn(
 
 /** 표·팝오버의 짧은 입력과 선택은 28px, 일반 양식은 32px이다. */
 export function fieldControl(compact = false) {
-  return cn(fieldClass, compact ? "h-compact px-2 text-table" : "h-control px-3")
+  return cn(fieldClass, compact ? "h-compact px-2 type-table" : "h-control px-3")
 }
 
 function Input({ className, type, compact, ...props }: React.ComponentProps<"input"> & { compact?: boolean }) {

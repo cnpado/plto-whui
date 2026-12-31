@@ -128,7 +128,7 @@ export function EditBar({
         check: pending ? { count: pending, busy: saving && !open, reload: () => void check() } : undefined,
         revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
       } : undefined}>
-        {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
+        {unsupported && <p className="type-table text-danger-fg">{unsupported}</p>}
       </SheetEditBar>}
       {open && current && scope &&
         (result?.kind === "report" ? (

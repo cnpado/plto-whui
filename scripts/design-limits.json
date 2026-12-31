@@ -74,7 +74,7 @@
       "count": 1,
       "reason": "넣을 순서를 끌어 바꾸는 40px 사진"
     },
-    "src/ui/SellerCenter.tsx Button h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 text-table": {
+    "src/ui/SellerCenter.tsx Button h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 type-control-sm": {
       "count": 1,
       "reason": "판매자센터의 계정과 별칭을 함께 보여 주는 목록 행"
     },
@@ -90,7 +90,7 @@
       "count": 2,
       "reason": "송장 호스트 최초 표시와 최소화한 작업 복원"
     },
-    "src/ui/Shipments.tsx Button h-auto p-0 text-table": {
+    "src/ui/Shipments.tsx Button h-auto p-0 type-control-sm": {
       "count": 1,
       "reason": "안내 문장 안 엑셀 다시 받기 링크"
     },

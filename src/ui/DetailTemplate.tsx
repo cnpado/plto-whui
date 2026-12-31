@@ -77,7 +77,7 @@ export function TemplateField({ source, locked, onOpen }: { source: TemplateSour
       {!locked && <ChevronRight className="text-muted-foreground" />}
     </ListButton>
     {chosen !== saved && <div className="flex items-start gap-2 px-1 pt-1">
-      <p role="status" className="min-w-0 flex-1 text-label break-keep text-muted-foreground">{chosen !== null ? "상품을 저장하면 적용됩니다."
+      <p role="status" className="min-w-0 flex-1 type-help break-keep">{chosen !== null ? "상품을 저장하면 적용됩니다."
         : "상품을 저장하면 해제됩니다. 판매중 상품은 수정대기가 되고, 쇼핑몰에는 전송해야 반영됩니다."}</p>
       <Button variant="outline" size="xs" onClick={() => source.choose(saved)}><Undo2 />되돌리기</Button>
     </div>}
@@ -234,7 +234,7 @@ function Row({ template, name, note, current, picked, onClick }: { template?: De
   return <ListButton picked={picked} aria-current={picked || undefined} className="w-full gap-2 px-1 py-1" title={name} onClick={onClick}>
     <Thumb template={template} />
     <span className="grid min-w-0 flex-1"><span className="truncate font-medium">{name}</span><span className="truncate type-help tabular-nums">{note}</span></span>
-    {current && <span className="shrink-0 pr-1 text-label font-medium tabular-nums">{current}</span>}
+    {current && <span className="shrink-0 pr-1 type-label text-foreground tabular-nums">{current}</span>}
   </ListButton>
 }
 function Middle({ children }: { children: ReactNode }) {
@@ -323,7 +323,7 @@ function Editor({ start: base, mount, send, library, context, disabled, read, on
         </Select>
       </div>
       <div className="flex min-h-0 flex-1 gap-3">{SLOTS.map((slot) => <section key={slot} aria-label={SLOT[slot]} className="flex min-w-0 flex-1 flex-col">
-        <h3 className="type-section flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="text-label font-normal text-muted-foreground">이미지가 여기에 들어갑니다</span>}</h3>
+        <h3 className="type-section flex shrink-0 items-center gap-2 pb-1">{SLOT[slot]}{slot === active && <span className="type-help">이미지가 여기에 들어갑니다</span>}</h3>
         <div ref={(node) => { hosts.current[slot] = node }} onFocusCapture={() => setActive(slot)} onPointerDownCapture={() => setActive(slot)}
           className={cn("relative min-h-0 flex-1 overflow-hidden rounded-lg border border-border", slot === active && "border-foreground")} />
       </section>)}</div>

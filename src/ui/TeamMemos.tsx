@@ -49,9 +49,9 @@ const title = (n: Note) => n.name || n.phone || n.messages[0].author || n.messag
 const initial = (name: string) => [...name.trim()][0] ?? "?"
 function Author({ name, at, edited }: { name: string; at?: number; edited?: boolean }) {
   return <>
-    <span aria-hidden className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-caption font-semibold text-muted-foreground">{initial(name)}</span>
+    <span aria-hidden className="mr-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted type-badge text-muted-foreground">{initial(name)}</span>
     <strong className="truncate">{name}</strong>
-    {at !== undefined && <small className="mr-auto ml-1 shrink-0 text-caption text-muted-foreground">{date(at)}{edited && " · 수정됨"}</small>}
+    {at !== undefined && <small className="mr-auto ml-1 shrink-0 type-help">{date(at)}{edited && " · 수정됨"}</small>}
   </>
 }
 function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
@@ -530,7 +530,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
       <Switch aria-label="주문에 메모 자동 접수" disabled={busy || privateMemo || (screen==="new" ? kind==="notice" : !!note?.notice)} checked={!privateMemo && form.auto}
         onCheckedChange={auto=>edit({...form,auto})}/>
     </label>
-    <p className="text-label break-keep text-muted-foreground">{privateMemo
+    <p className="type-help break-keep">{privateMemo
       ? "비공개 메모는 나만 볼 수 있고, 주문 연결과 멘션을 사용할 수 없습니다."
       : "신규주문 화면에서 주문자 또는 수령자 연락처가 일치하는 새 주문이 한 건이면 이 대화를 주문 메모로 자동 접수합니다."}</p>
   </div>
@@ -675,7 +675,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
             </SupportPanel>
             <h3 className="type-label flex items-center gap-1 pt-1">
               {selectedLog.kind} 메모 <span className="tabular-nums">{thread.length}</span>
-              {open > 0 && <span className="ml-auto text-caption font-normal">미완료 {open}건</span>}
+              {open > 0 && <span className="ml-auto type-help">미완료 {open}건</span>}
             </h3>
             <div ref={threadRef} className="space-y-1">
               {thread.map(l => {
@@ -699,7 +699,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
                       refreshLog(v=>v+1)
                       if (change.type === "delete" && l.id === selectedLog.id && thread.length === 1) go("list")
                     })}/>
-                  {l.receipt && <p className="text-caption text-muted-foreground">공동 메모에서 접수한 대화</p>}
+                  {l.receipt && <p className="type-help">공동 메모에서 접수한 대화</p>}
                   {(markable || allow?.toggle) && <div className="flex items-center justify-end gap-1">
                     {markable && <PinButton on={!!mark} disabled={busy}
                       onToggle={() => void run(() => setImportant(memoFlags, ref, goal.code, goal.value, !mark))}/>}

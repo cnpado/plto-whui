@@ -13,7 +13,7 @@ export const dialogWidth = {
 export type DialogSize = keyof typeof dialogWidth
 type Placement = { size: DialogSize; anchor?: never } | { size?: never; anchor: CellRect }
 
-export const dialogSurface = "max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-background text-table text-foreground shadow-elev-3 enter-dialog"
+export const dialogSurface = "max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-background type-table shadow-elev-3 enter-dialog"
 export const modalSurface = cn(dialogSurface, "visible pointer-events-auto fixed inset-0 m-auto p-0 backdrop:bg-overlay")
 
 const stop = (event: SyntheticEvent) => event.stopPropagation()
@@ -95,7 +95,7 @@ export function DialogFrame({ label, onClose, outside, size, anchor, alert, clas
       }}
       className={cn(
         anchor
-          ? "visible pointer-events-auto fixed inset-auto m-0 w-[340px] max-h-[calc(100dvh-16px)] max-w-[calc(100vw-16px)] overflow-hidden rounded-lg bg-background p-0 text-table text-foreground shadow-elev-2 backdrop:bg-transparent"
+          ? "visible pointer-events-auto fixed inset-auto m-0 w-[340px] max-h-[calc(100dvh-16px)] max-w-[calc(100vw-16px)] overflow-hidden rounded-lg bg-background p-0 type-table shadow-elev-2 backdrop:bg-transparent"
           : [modalSurface, dialogWidth[size]],
         className,
       )}

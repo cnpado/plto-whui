@@ -52,7 +52,7 @@ export function TableToolbar({
 
   return (
     <div ref={rowRef} className={cn("flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 py-1", !shell && "px-3")}>
-      <p ref={firstRef} className="mr-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-table text-muted-foreground tabular-nums">
+      <p ref={firstRef} className="mr-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap type-table text-muted-foreground tabular-nums">
         <span>선택 <b className={cn("font-semibold", count > 0 && "text-foreground")}>{formatCount(count)}</b>
           <span className="mx-1 text-subtle-foreground">/</span>
           <b className="font-semibold text-foreground">{formatCount(total)}</b>{unit}

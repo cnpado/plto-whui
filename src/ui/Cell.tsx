@@ -95,7 +95,7 @@ function render(v: CellValue, match?: RegExp): ReactNode {
       break
     case "details": return <span className="flex items-center gap-related">
       {v.items.map(item => <span key={item.key} className="flex min-w-0 flex-1 items-center gap-1">
-        <Hint label={<ContentHint item={item} />} className={cn("w-auto px-1 text-caption font-medium", toneBadge[item.tone])}>
+        <Hint label={<ContentHint item={item} />} className={cn("w-auto px-1 type-badge", toneBadge[item.tone])}>
           {item.label}
         </Hint>
         {item.open ? <CellLink title={item.text} className="min-w-0 shrink truncate" onClick={only(item.open)}>

@@ -85,9 +85,9 @@ export function AlertRow({ icon, title, detail, right, text, meta, fresh, quiet,
     <span className="min-w-0 flex-1 space-y-1">
       <span className="flex h-5 items-center gap-2">
         <strong className={cn("truncate", quiet ? "font-normal" : "font-semibold")} title={title}>{title}</strong>
-        {detail && <span className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={detail}>{detail}</span>}
+        {detail && <span className="min-w-0 flex-1 truncate type-table text-muted-foreground" title={detail}>{detail}</span>}
         {fresh && <NewsDot label="새로 들어옴" />}
-        <span className="ml-auto shrink-0 text-label text-muted-foreground tabular-nums">{right}</span>
+        <span className="ml-auto shrink-0 type-help tabular-nums">{right}</span>
       </span>
       {text && <span className={cn("text-table break-words", quiet ? "line-clamp-1 text-muted-foreground" : "line-clamp-2")}>{text}</span>}
       <span className="flex items-center gap-2 type-help">{meta}</span>
@@ -98,9 +98,9 @@ export function AlertRow({ icon, title, detail, right, text, meta, fresh, quiet,
 export function AlertGroup({ title, note, count, children }: { title: string; note?: string; count: number; children: ReactNode }) {
   if (!count) return null
   return <section aria-label={title}>
-    <p className="flex items-baseline gap-2 px-2 pb-1 text-label font-medium">{title}
+    <p className="flex items-baseline gap-2 px-2 pb-1 type-label text-foreground">{title}
       <span className="text-muted-foreground tabular-nums">{count}</span>
-      {note && <span className="ml-auto text-caption font-normal text-muted-foreground">{note}</span>}</p>
+      {note && <span className="ml-auto type-help">{note}</span>}</p>
     {children}
   </section>
 }
@@ -110,7 +110,7 @@ export function AlertLater({ title, count, forced, children }: { title: string; 
   const [on, show] = useState(false), open = on || !!forced
   if (!count) return null
   return <section aria-label={title}>
-    <ListButton className="w-full text-label text-muted-foreground" aria-expanded={open} disabled={forced} onClick={() => show(!on)}>
+    <ListButton className="w-full type-help text-muted-foreground" aria-expanded={open} disabled={forced} onClick={() => show(!on)}>
       {title} <span className="tabular-nums">{count}</span><span className="ml-auto">{open ? <ChevronUp /> : <ChevronDown />}</span></ListButton>
     {open && children}
   </section>
@@ -125,13 +125,13 @@ export function PinRow({ icon, why, title, detail, right, text, fresh, help, act
   return <div className="relative rounded-md hover:bg-field-hover">
     <ListButton className="block w-full space-y-1 whitespace-normal hover:bg-transparent" title={help} onClick={onClick}>
       <span className="flex h-5 items-center gap-2">
-        {icon}<span className="shrink-0 text-label font-semibold">{why}</span>
+        {icon}<span className="shrink-0 type-item">{why}</span>
         <strong className={cn("truncate font-semibold", detail && "max-w-[45%] shrink-0")}>{title}</strong>
         {fresh && <NewsDot label="새로 들어옴" />}
         {detail && <span className="min-w-0 flex-1 truncate type-help">{detail}</span>}
         {right && <span className="ml-auto shrink-0 text-label tabular-nums">{right}</span>}
       </span>
-      <span className={cn("block h-6 truncate pl-6 text-table leading-6 text-muted-foreground", action && "pr-24")}>{text}</span>
+      <span className={cn("block h-6 truncate pl-6 type-table leading-6 text-muted-foreground", action && "pr-24")}>{text}</span>
     </ListButton>
     {action && <div className="absolute right-2 bottom-2">{action}</div>}
   </div>
@@ -144,9 +144,9 @@ export function Pins({ children }: { children: ReactNode[] }) {
   const more = children.length - PIN_ROWS
   if (!children.length) return null
   return <section aria-label={`고정 ${children.length}건`} className="face-panel shrink-0 rounded-lg bg-background p-1">
-    <p className="flex items-baseline gap-2 px-2 py-1 text-label font-semibold">고정 <span className="text-muted-foreground tabular-nums">{children.length}</span></p>
+    <p className="flex items-baseline gap-2 px-2 py-1 type-item">고정 <span className="text-muted-foreground tabular-nums">{children.length}</span></p>
     {all ? children : children.slice(0, PIN_ROWS)}
-    {more > 0 && <ListButton className="w-full justify-center text-label text-muted-foreground hover:bg-field-hover" aria-expanded={all} onClick={() => show(!all)}>
+    {more > 0 && <ListButton className="w-full justify-center type-help text-muted-foreground hover:bg-field-hover" aria-expanded={all} onClick={() => show(!all)}>
       {all ? "접기" : `${more}건 더 보기`}{all ? <ChevronUp /> : <ChevronDown />}</ListButton>}
   </section>
 }

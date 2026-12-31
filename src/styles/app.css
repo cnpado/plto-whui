@@ -421,6 +421,15 @@
 @utility type-body { @apply text-body font-normal text-foreground; }
 @utility type-table { @apply text-table font-normal text-foreground; }
 @utility type-help { @apply text-label font-normal text-muted-foreground; }
+/* 아래 역할은 크기와 굵기만 정한다. 색은 놓인 부품(버튼 종류, 배지 색조, 어두운 면)이 정한다. */
+@utility type-item { @apply text-label font-semibold; }
+@utility type-control { @apply text-body font-medium; }
+@utility type-control-sm { @apply text-table font-medium; }
+@utility type-control-xs { @apply text-label font-medium; }
+@utility type-status { @apply text-label font-medium; }
+@utility type-badge { @apply text-caption font-medium; }
+@utility type-key { @apply text-caption font-normal; }
+@utility type-head { @apply text-label font-medium text-table-head-foreground; }
 
 /*
  * 나타나는 효과. 규칙은 docs/design-tokens.md 「움직임」.

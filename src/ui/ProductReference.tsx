@@ -62,7 +62,7 @@ function Finder({ source, onPick, onBack }: { source: ReferenceSource; onPick: (
             <ListButton key={item.id} className="gap-3" onClick={() => onPick(item)}>
               <Thumb src={item.image} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-table font-medium">{item.name}</span>
+                <span className="block truncate type-table font-medium">{item.name}</span>
                 <span className="block truncate type-help">{[item.shop, item.code].filter(Boolean).join(" · ")}</span>
               </span>
             </ListButton>)}
@@ -180,7 +180,7 @@ export function ProductReference({ source, tab, disabled, onJump, onOpen, onColl
     </>
   }
 
-  return <SupportPanel layout="edge" aria-label="참고 상품" className="flex h-full min-h-0 flex-col text-table text-foreground">
+  return <SupportPanel layout="edge" aria-label="참고 상품" className="flex h-full min-h-0 flex-col type-table">
     <header className="flex shrink-0 items-center gap-2 py-3 pr-3 pl-4">
       <h2 className="type-section flex-1">참고 상품</h2>
       <Button variant="ghost" size="icon-sm" aria-label="참고 상품 접기" title="참고 상품 접기" onClick={onCollapse}><PanelRightClose /></Button>

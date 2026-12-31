@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
  */
 export function WorkCount({ count, urgent }: { count: number; urgent: boolean }) {
   if (!count) return null
-  return <span aria-hidden className={cn("h-5 min-w-5 px-1 text-center text-label leading-5 font-semibold tabular-nums",
+  return <span aria-hidden className={cn("h-5 min-w-5 px-1 text-center type-item leading-5 tabular-nums",
     urgent ? "text-danger-fg" : "text-foreground")}>
     {count > 99 ? "99+" : count}
   </span>

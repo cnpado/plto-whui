@@ -30,12 +30,12 @@ export function UpdateDialog() {
   const close = () => setNotice(null)
   return (
     <WorkDialog title="플토 업데이트 완료" onClose={close} size="short"
-      tools={<span className="mr-auto text-label tabular-nums text-muted-foreground">v{notice.version}</span>}>
+      tools={<span className="mr-auto type-help tabular-nums">v{notice.version}</span>}>
       <ul className="space-y-group overflow-y-auto overscroll-contain break-keep px-window pb-window text-body">
         {unreadChanges(notice.seen).map(change => (
           <li key={change.id}>
             <h3 className="type-section">{change.title}</h3>
-            <p className="mt-1 text-body text-muted-foreground">{change.body}</p>
+            <p className="mt-1 type-body text-muted-foreground">{change.body}</p>
           </li>
         ))}
       </ul>

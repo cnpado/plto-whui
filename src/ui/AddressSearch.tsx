@@ -125,7 +125,7 @@ export function AddressSearch({ source }: { source: AddressSource }) {
               {data.rows.map((row, i) => (
                 <li key={`${row.postalCode}|${row.street}|${i}`}>
                   <ListButton data-address="" disabled={loading} className="w-full items-start gap-3 whitespace-normal" onClick={() => source.pick(row)}>
-                    <span className="w-12 shrink-0 text-body text-muted-foreground tabular-nums">{row.postalCode}</span>
+                    <span className="w-12 shrink-0 type-body text-muted-foreground tabular-nums">{row.postalCode}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1 break-words">
                       <span className="text-body">{row.street}</span>
                       {row.lot && <span className="type-help">지번 {row.lot}</span>}

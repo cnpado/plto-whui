@@ -16,7 +16,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
   // 새로 등록할 때는 화면 이름을 제목으로 두고, 적은 상품명은 아래에 보인다.
   if (view.title) return <div className="min-w-0 py-1">
     <h1 className="truncate type-title">{view.title}</h1>
-    <p className="truncate text-table text-muted-foreground">{[view.name, ...facts].filter(Boolean).join(" · ") || "상품명을 아직 적지 않았습니다."}</p>
+    <p className="truncate type-table text-muted-foreground">{[view.name, ...facts].filter(Boolean).join(" · ") || "상품명을 아직 적지 않았습니다."}</p>
   </div>
   return <div className="flex min-w-0 items-center gap-3 py-1">
     {image
@@ -24,7 +24,7 @@ export function ProductHeader({ view, image }: { view: ProductView; image: strin
       : <span aria-hidden className="size-10 shrink-0 rounded-md bg-field" />}
     <div className="min-w-0">
       <h1 className="truncate type-title" title={view.name}>{view.name || "이름 없는 상품"}</h1>
-      <p className="flex min-w-0 items-center gap-2 text-table text-muted-foreground">
+      <p className="flex min-w-0 items-center gap-2 type-table text-muted-foreground">
         <Badge>{view.kind}</Badge>
         {view.status && <StatusBadge text={view.status} tone={view.tone ?? null} />}
         <span className="truncate" title={facts.join(" · ")}>{facts.join(" · ")}</span>
@@ -41,11 +41,11 @@ export function ProductNav({ groups, current, onSelect }: { groups: NavItem[][];
       {items.map(({ id, label, problem, changed, mark, disabled }) =>
         <ListButton key={id} disabled={disabled} selected={id === current} picked={id === current}
           aria-current={id === current ? "true" : undefined} onClick={() => onSelect(id)}
-          className="h-8 px-3 text-body has-[>svg]:px-3">
+          className="h-8 px-3 type-control has-[>svg]:px-3">
           <span className="min-w-0 flex-1 truncate">{label}</span>
           {mark}
           {problem ? <CircleAlert role="img" aria-label="확인할 항목 있음" className="text-danger-fg" />
-            : changed && <span className="text-label font-normal text-muted-foreground">수정</span>}
+            : changed && <span className="type-help">수정</span>}
         </ListButton>)}
     </div>)}
   </SupportPanel>
@@ -77,7 +77,7 @@ const skuName = ({ code, name }: { code: string; name: string }) => name ? `${na
 /** 옵션·SKU 구역 맨 위의 안내. 마스터상품과 같은 SKU상품을 연결하면 저장 전에도 사라진다. */
 /** 옵션을 고르거나 바꿀 수 없는 이유. 고칠 문제가 아니라 참고할 내용이라 회색 글로 둔다. */
 export function OptionLimits({ limits }: { limits: readonly string[] }) {
-  return limits.map((text) => <p key={text} className="mb-3 break-keep text-table text-muted-foreground">{text}</p>)
+  return limits.map((text) => <p key={text} className="mb-3 break-keep type-table text-muted-foreground">{text}</p>)
 }
 
 export function SkuGapAlert({ gaps }: { gaps: readonly SkuGap[] }) {
@@ -103,9 +103,9 @@ const SHOWN_LABELS = 3
 /** 창 아래에서 무엇을 고쳤는지 알려 준다. 버튼으로 연 창에서 바꾼 값은 이름을 알 수 없어 넣지 않는다. */
 export function ChangeSummary({ labels, note }: { labels: string[]; note?: string }) {
   // 할 수 없는 이유처럼 알릴 말이 있으면 그것을 먼저 보인다. 줄바꿈이 든 플토 문구는 한 줄로 잇는다.
-  if (note) return <p role="status" className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={note}>{note.replace(/\s+/g, " ")}</p>
+  if (note) return <p role="status" className="min-w-0 flex-1 truncate type-table text-muted-foreground" title={note}>{note.replace(/\s+/g, " ")}</p>
   const rest = labels.length - SHOWN_LABELS
-  return <p role="status" className="min-w-0 flex-1 truncate text-table text-muted-foreground" title={labels.join(", ")}>
+  return <p role="status" className="min-w-0 flex-1 truncate type-table text-muted-foreground" title={labels.join(", ")}>
     {labels.length > 0 && <>수정한 항목 <span className="font-medium text-foreground">{labels.slice(0, SHOWN_LABELS).join(", ")}</span>
       {rest > 0 && ` 외 ${rest}개`}</>}
   </p>

@@ -41,7 +41,7 @@ export function RailItem({ section: s, active, open, onClick, round }: { section
         round={round} active={active || open}
       >
         <I className="size-5 shrink-0" strokeWidth={1.75} />
-        <span className="text-label font-semibold whitespace-nowrap">{s.label}</span>
+        <span className="type-item whitespace-nowrap">{s.label}</span>
       </RailButton>
     </li>
   )

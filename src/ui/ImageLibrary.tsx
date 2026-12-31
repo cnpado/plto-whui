@@ -179,7 +179,7 @@ function Nav({ images, sets, context, query, where, onGo }: { images: LibraryIma
     <li key={key}>
       <ListButton title={hint} aria-current={selected || undefined} className={cn("h-8 w-full py-0", selected && "face-selected font-semibold hover:bg-primary hover:text-primary-foreground")} onClick={() => onGo(next)}>
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="text-label font-normal text-muted-foreground tabular-nums">{formatCount(n)}</span>
+        <span className="type-help tabular-nums">{formatCount(n)}</span>
       </ListButton>
     </li>
   )
@@ -214,7 +214,7 @@ function Card({ image, order, active, manage, fresh, disabled, onPress }: { imag
         className={cn("relative w-full flex-col items-stretch gap-2 p-2 whitespace-normal", active && !picked && "bg-accent")}>
         {/* 긴 상세 이미지는 윗부분을 보이고 전체는 오른쪽 정보에서 본다. */}
         <img src={imageSrc(image)} alt="" loading="lazy" className="h-32 w-full rounded-sm bg-muted object-cover object-top" />
-        {picked && <span className="absolute top-3 left-3 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 text-label font-semibold text-primary-foreground tabular-nums">{manage ? <Check className="size-3" /> : order + 1}</span>}
+        {picked && <span className="absolute top-3 left-3 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1 type-item text-primary-foreground tabular-nums">{manage ? <Check className="size-3" /> : order + 1}</span>}
         <span className="grid min-w-0">
           <span className="truncate font-medium">{image.name}</span>
           <span className="truncate type-help">{fresh ? "방금 올림 · " : ""}{target(image)}</span>

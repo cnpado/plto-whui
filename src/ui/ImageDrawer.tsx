@@ -63,7 +63,7 @@ export function ImageDrawer({ source, upload, body, context, onLibrary, name = "
   const go = (next: Tab) => { setTab(next); setSwap(null) }
 
   return (
-    <SupportPanel layout="list" aria-label="상세설명 이미지" className="flex h-full w-64 flex-col overflow-hidden text-table text-foreground">
+    <SupportPanel layout="list" aria-label="상세설명 이미지" className="flex h-full w-64 flex-col overflow-hidden type-table">
       <div className="flex h-9 shrink-0 border-b border-table-line px-2">
         <PanelTabs title="상세설명 이미지" value={tab} onChange={go}
           tabs={[{ id: "body", label: mode === "source" ? name : `${name} ${images.length}` }, { id: "insert", label: "넣기" }]} />
@@ -226,7 +226,7 @@ function Body({ name: place, images, mode, nameOf, onShow, onMove, onSwap, onRem
   </Center>
   const locked = mode === "readonly"
   return <div className="min-h-0 flex-1 overflow-y-auto p-2">
-    <p className="px-1 pb-2 text-label break-keep text-muted-foreground">{locked ? "누르면 그 자리로 갑니다." : "누르면 그 자리로 가고, 끌면 이미지 순서만 바뀝니다."}</p>
+    <p className="px-1 pb-2 type-help break-keep">{locked ? "누르면 그 자리로 갑니다." : "누르면 그 자리로 가고, 끌면 이미지 순서만 바뀝니다."}</p>
     <ul ref={list} aria-label={`${place} 이미지 순서`}>
       {images.map((image, i) => {
         const name = nameOf(image)

@@ -259,7 +259,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       </form>}
       {result===undefined ? !manual && <Loading>주문을 불러오는 중…</Loading>
         : result && (result.problem ? <p role="status">{result.problem}</p> : !result.orders.length &&
-          <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>)}
+          <p className="type-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>)}
       {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", isTarget(o) ? "face-picked bg-row-selected" : "bg-background")}>
         <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", isTarget(o) ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
           <MemoOrderSummary order={o} expanded={expanded===o}/>
@@ -287,7 +287,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           </span> : <span>{reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>}
           {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
         </div>
-        {selected && !samePhone(selected,call.phone) && <p className="text-label text-warning-fg">
+        {selected && !samePhone(selected,call.phone) && <p className="type-help text-warning-fg">
           발신번호와 주문 연락처가 일치하는지 확인할 수 없습니다. 주문번호를 확인하세요.
         </p>}
         <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}

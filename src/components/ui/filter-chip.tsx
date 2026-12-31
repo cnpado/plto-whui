@@ -15,7 +15,7 @@ function FilterChip({ className, ...props }: React.ComponentProps<typeof ToggleP
       data-slot="filter-chip"
       className={cn(
         tabFocus,
-        "group/chip inline-flex h-compact shrink-0 cursor-pointer items-center gap-1 rounded-full bg-field px-3 text-table font-medium whitespace-nowrap text-foreground transition-colors",
+        "group/chip inline-flex h-compact shrink-0 cursor-pointer items-center gap-1 rounded-full bg-field px-3 type-control-sm whitespace-nowrap text-foreground transition-colors",
         "hover:bg-field-hover disabled:pointer-events-none disabled:opacity-50",
         "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-hover data-[state=on]:focus-visible:outline-primary-foreground",
         className,

@@ -72,7 +72,7 @@ function SmsResult({result,recent}:{result:SendResult;recent:boolean}) {
   return <Alert variant={complete?"success":failed?"destructive":"warning"}>
     <AlertTitle className="flex items-center justify-between gap-2">
       {complete?"전송 완료":failed?"전송 실패":"전송 결과 확인 지연"}
-      {recent && <span className="text-label font-normal tabular-nums text-muted-foreground">최근 요청 {new Date(result.at).toTimeString().slice(0,8)}</span>}
+      {recent && <span className="type-help tabular-nums">최근 요청 {new Date(result.at).toTimeString().slice(0,8)}</span>}
     </AlertTitle>
     {!complete && <AlertDescription>{failed?
       result.reason || (result.state==="retryable"?"잠시 후 다시 시도하세요.":"수신 번호와 발신 계정을 확인하세요."):

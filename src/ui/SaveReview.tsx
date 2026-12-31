@@ -18,7 +18,7 @@ export function Changes({ group, disabled, undo }: { group: ReviewGroup; disable
   return <ReviewItem warning={group.warning}>
     <div className="flex flex-wrap items-center gap-related">
       <strong className="min-w-0 font-semibold">{group.title}</strong>
-      {group.excluded && <span className="text-label text-warning-fg">{group.excluded}</span>}
+      {group.excluded && <span className="type-help text-warning-fg">{group.excluded}</span>}
       <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={disabled} onClick={undo}>
         <Undo2 /> {group.undoLabel ?? "되돌리기"}
       </Button>
@@ -26,7 +26,7 @@ export function Changes({ group, disabled, undo }: { group: ReviewGroup; disable
     {group.parts.map(({ caption, blocked, fields }, index) => (
       <div key={index}>
         {caption && <p className="type-help">{caption}</p>}
-        {blocked && <p className="text-label text-danger-fg">{blocked}</p>}
+        {blocked && <p className="type-help text-danger-fg">{blocked}</p>}
         <dl>
           {fields.map(field => <ChangeRow key={field.key} field={field} />)}
         </dl>
@@ -49,10 +49,10 @@ function ChangeRow({ field: { label, before, after, warning, error } }: { field:
         <ArrowRight aria-hidden className="mt-[2px] size-4 text-subtle-foreground" />
         <span className={cn("min-w-0 font-semibold", (warning || error) && "text-danger-fg")}>
           <span className="sr-only">변경 후 </span>{after || "–"}
-          {warning && <span className="block text-label font-medium">{warning}</span>}
+          {warning && <span className="block type-label text-inherit">{warning}</span>}
         </span>
       </div>
-      {error && <p className="mt-1 text-label text-danger-fg">{error}</p>}
+      {error && <p className="mt-1 type-help text-danger-fg">{error}</p>}
     </dd>
   </div>
 }

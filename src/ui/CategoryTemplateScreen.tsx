@@ -49,7 +49,7 @@ type Scope = "all" | "starred"
 export function CategoryTemplateScreen({ source }: { source: CategoryScreenSource }) {
   const view = useSyncExternalStore(source.subscribe, source.view)
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background text-table text-foreground">
+    <div className="flex h-full min-h-0 flex-col bg-background type-table">
       <header className="flex min-h-12 shrink-0 items-center gap-2 px-4">
         <h1 className="mr-auto type-title">카테고리 템플릿 관리</h1>
         <Button variant="outline">엑셀 다운로드</Button>
@@ -157,7 +157,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
 
   if (selected === null) return (
     <section aria-label="템플릿 상세" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4">
-      <p className="text-body font-semibold">왼쪽에서 템플릿을 고르거나 새로 만드세요.</p>
+      <p className="type-section">왼쪽에서 템플릿을 고르거나 새로 만드세요.</p>
       <ol className="list-decimal pl-6 text-muted-foreground">{GUIDE.map((g) => <li key={g} className="py-1">{g}</li>)}</ol>
     </section>
   )
@@ -171,7 +171,7 @@ function Detail({ view, source }: { view: CategoryScreenView; source: CategorySc
             <SelectContent>{view.groups.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
           </Select>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} onBlur={() => source.rename(name)} placeholder="카테고리 이름" aria-label="카테고리 이름" className="w-64 font-semibold" />
-          <span className="mr-auto text-caption text-muted-foreground tabular-nums">{name.length} / 100</span>
+          <span className="mr-auto type-help tabular-nums">{name.length} / 100</span>
           {selected !== "new" && <Button variant="outline" onClick={source.applyProducts}>개별 상품에 일괄 적용</Button>}
           <Button disabled={!view.saveCount || working} onClick={source.save} loading={busy === "save"}>
             저장{view.saveCount > 0 && ` (${view.saveCount}/${shops.length})`}

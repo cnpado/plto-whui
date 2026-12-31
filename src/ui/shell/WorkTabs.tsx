@@ -288,7 +288,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
               id === shown ? active : "hover:bg-accent hover:text-foreground", drag === id && "opacity-50", target === id && "ring-2 ring-ring ring-inset")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
-            {item.tabCount != null && <span className="grid h-7 w-10 shrink-0 place-items-center text-caption font-medium whitespace-nowrap tabular-nums text-muted-foreground">
+            {item.tabCount != null && <span className="grid h-7 w-10 shrink-0 place-items-center type-badge whitespace-nowrap tabular-nums text-muted-foreground">
               {tabCountLabel(item.tabCount)}
             </span>}
             {!fixed && closeButton(id, true)}
@@ -310,7 +310,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
   }
   // 첫 탭의 면은 작업 영역의 시작선에, 탭 글자(pl-4)는 작업 영역 내용의 시작선에 맞춘다. 그래서 줄 왼쪽에는 여백을 두지 않는다.
   const scrollClass = "flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden pr-1 [scrollbar-width:none]"
-  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar pr-3 text-table text-sidebar-foreground [container-type:inline-size]">
+  return <nav ref={root} aria-label="업무 탭" className="fixed right-0 top-0 left-16 flex h-12 items-center gap-1 bg-sidebar pr-3 type-table text-sidebar-foreground [container-type:inline-size]">
     <span aria-hidden className="work-corner" />
     <div className="relative flex h-full min-w-0 items-center gap-1">
     {pins.length > 0 && <div ref={strip} className={cn(scrollClass, regular.length > 0 && "max-w-[min(60cqw,calc(100cqw-480px))] shrink-0")}>
@@ -341,7 +341,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
         {panel === "add" && !matches.length && <EmptyMessage>{items.size ? "일치하는 업무가 없습니다." : "고정할 수 있는 업무가 없습니다."}</EmptyMessage>}
         {panel === "add" ? matches.map(({ group, rows }) => (
           <section key={group.key}>
-            <p className="px-2 py-1 text-caption text-muted-foreground">{group.title}</p>
+            <p className="px-2 py-1 type-help">{group.title}</p>
             {rows.map(it => <label key={it.state} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 hover:bg-muted">
               <Checkbox checked={pins.includes(it.state!)} onCheckedChange={() => tabs.toggle(it.state!)} />{it.label}
             </label>)}
@@ -424,7 +424,7 @@ function QuickActions({ onRun }: { onRun: () => void }) {
       className={cn(shortcutItem, states[i] === "off" && "text-subtle-foreground")}
       onClick={() => { onRun(); runQuick(action) }}>
       <I />{!hint && label}
-      {key && <kbd className="hidden font-sans text-caption text-inherit @[1100px]:inline">{key}</kbd>}
+      {key && <kbd className="hidden font-sans type-key text-inherit @[1100px]:inline">{key}</kbd>}
     </Button>
   ))
 }

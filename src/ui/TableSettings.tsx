@@ -22,7 +22,7 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   return (
     <span
       className={cn(
-        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-2 text-label font-semibold text-danger-fg tabular-nums",
+        "inline-flex h-5 max-w-full items-center truncate rounded bg-danger-fill px-2 type-status text-danger-fg tabular-nums",
         className,
       )}
     >
@@ -78,7 +78,7 @@ export function TableSettingsButton({ columnSetting, sortTools, layoutSettings }
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={12} className={cn(
-        "@container max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-0 text-table text-foreground",
+        "@container max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-0 type-table",
         layoutSettings ? "w-[680px]" : "w-80",
       )} {...popoverStop}>
         <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-card pr-2 pl-4">
@@ -146,7 +146,7 @@ export function TableSettingsButton({ columnSetting, sortTools, layoutSettings }
                           addMethod()
                         }
                       }}
-                      className="h-6 w-20 px-2 text-label disabled:opacity-100"
+                      className="h-6 w-20 px-2 type-help text-foreground disabled:opacity-100"
                       aria-label="강조할 배송방법 추가"
                     />
                     <Button variant="ghost" size="icon-xs" aria-label="추가" onClick={addMethod} disabled={!s.shipOn || !draft.trim()} className={cn(!s.shipOn && "disabled:opacity-100")}>

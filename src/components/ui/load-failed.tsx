@@ -14,7 +14,7 @@ export function LoadFailed({ children, reload, reading, action, className }: {
   action?: ReactNode
   className?: string
 }) {
-  return <div role="alert" className={cn("flex flex-col items-center gap-3 text-center text-table text-foreground", className)}>
+  return <div role="alert" className={cn("flex flex-col items-center gap-3 text-center type-table", className)}>
     <p className="break-keep"><CircleAlert aria-hidden className="mr-2 inline size-4 align-[-3px] text-danger-fg" />{children}</p>
     {reload && <Button type="button" variant="outline" size="sm" onClick={reload} disabled={reading} aria-busy={reading}><RefreshCw className={reading ? "motion-safe:animate-spin" : undefined} />다시 불러오기</Button>}
     {action}

@@ -30,7 +30,7 @@ export function Deployments({data,version,available}:{data?:Deployment;version:s
     rows.push({key:"device:"+device.id,cells:[
       {kind:"node",node:<>
         <div className="truncate" title={device.name}>{device.name}</div>
-        <span className="text-caption text-muted-foreground" title={device.id}>{device.id}</span>
+        <span className="type-help" title={device.id}>{device.id}</span>
       </>},
       {kind:"text",text:device.running},
       {kind:"text",text:device.disk ?? "–"},

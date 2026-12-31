@@ -53,7 +53,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr"> & { "data-
 }
 
 /** 펼친 줄을 직접 그리는 표에서도 같은 머리칸을 쓴다. */
-export const tableHeadBase = "h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground"
+export const tableHeadBase = "h-(--table-head-height) bg-table-head px-(--table-cell-x) type-head"
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (

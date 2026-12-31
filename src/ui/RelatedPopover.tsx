@@ -83,7 +83,7 @@ export function RelatedPopover({ source, children }: Props & { children?: ReactN
       </Trigger>
     </PopoverTrigger>
     {open && <PopoverContent align="start" sideOffset={8} collisionPadding={12} aria-label={label}
-      className="flex max-h-[min(540px,var(--radix-popover-content-available-height))] w-96 max-w-[calc(100vw-24px)] flex-col p-0 text-left text-table font-normal whitespace-normal"
+      className="flex max-h-[min(540px,var(--radix-popover-content-available-height))] w-96 max-w-[calc(100vw-24px)] flex-col p-0 text-left type-table whitespace-normal"
       onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
       <Lookup source={source} close={() => setOpen(false)} navigate={navigate} />
     </PopoverContent>}

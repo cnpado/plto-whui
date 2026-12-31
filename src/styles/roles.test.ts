@@ -35,3 +35,10 @@ test("새 창과 원본 창은 같은 다섯 단계의 폭을 사용한다", () 
     assert.equal(theme[name.replace("w-", "spacing-")], dialog[role as keyof typeof dialog])
   }
 })
+
+test("뒤에 온 글자 역할이 앞의 역할·크기·굵기를 대신하고 따로 준 색과 굵기는 남는다", () => {
+  assert.equal(cn("type-badge", "type-status"), "type-status")
+  assert.equal(cn("text-table", "font-medium", "type-help"), "type-help")
+  assert.equal(cn("type-table text-muted-foreground", "font-semibold"), "type-table text-muted-foreground font-semibold")
+  assert.equal(cn(buttonVariants({ size: "sm" }), "type-help").match(/type-\S+|font-\S+/g)?.join(" "), "type-help")
+})

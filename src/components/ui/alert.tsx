@@ -23,8 +23,8 @@ export function Alert({variant,icon,className,children,...props}:ComponentProps<
   </div>
 }
 export function AlertTitle({className,...props}:ComponentProps<"div">) {
-  return <div data-slot="alert-title" className={cn("col-start-2 min-w-0 text-table font-semibold break-keep",className)} {...props}/>
+  return <div data-slot="alert-title" className={cn("col-start-2 min-w-0 type-table font-semibold text-inherit break-keep",className)} {...props}/>
 }
 export function AlertDescription({className,...props}:ComponentProps<"div">) {
-  return <div data-slot="alert-description" className={cn("col-start-2 min-w-0 break-words text-table text-foreground",className)} {...props}/>
+  return <div data-slot="alert-description" className={cn("col-start-2 min-w-0 break-words type-table",className)} {...props}/>
 }

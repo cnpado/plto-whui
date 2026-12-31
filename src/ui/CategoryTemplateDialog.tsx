@@ -48,7 +48,7 @@ export function CategoryTemplateDialog({ source }: { source: CategoryDialogSourc
   return (
     <DialogContent ref={root} title="카테고리 템플릿 설정" onClose={source.close} height="full"
       beforeTitle={<span tabIndex={0} aria-hidden onFocus={() => focus("last")} />}
-      className="max-h-[960px] overflow-hidden rounded-lg bg-background text-table text-foreground"
+      className="max-h-[960px] overflow-hidden rounded-lg bg-background type-table"
       // Esc만 플토에 넘겨 창을 닫는다. 나머지 키가 뒤 화면의 단축키로 새지 않게 한다.
       onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation() }}
     >
