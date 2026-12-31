@@ -30,6 +30,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils"
 import { isDefaultOrderSort, type ErpColumn, type ErpGrid, type ErpRow } from "@/bridge/erp-grid"
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { cellValue } from "@/bridge/grid-cell"
 import { CellContent, highlight } from "./Cell"
 import { RelatedPopover } from "./RelatedPopover"
 import { relatedNumber } from "@/bridge/related"
@@ -688,12 +689,12 @@ const OrderRow = memo(function OrderRow({
                   </RelatedPopover>
                 ) : productLinks && erp.key === "shop_sale_name" && relatedNumber(erpRow.entity, "product") ? (
                   <span className="flex items-center gap-1">
-                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
+                    <span className="min-w-0 truncate"><CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} /></span>
                     <RelatedPopover grid={grid} row={erpRow} kind="product" />
                   </span>
                 ) : branch && erp.key === "shop_sale_name" ? (
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
-                    <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
+                    <span className="min-w-0 truncate"><CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
                       className="shrink-0 text-caption font-medium text-muted-foreground tabular-nums">{branch.count}</span>}
                     {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
@@ -703,7 +704,7 @@ const OrderRow = memo(function OrderRow({
                 ) : emphasized(erp.key, erpRow.entity, settings) ? (
                   <Emphasis>{grid.plainValue(erpRow, erp)}</Emphasis>
                 ) : (
-                  <CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} />
+                  <CellContent value={cellValue(grid, erpRow, erp, settings.badgeImgOn)} match={match} />
                 )}
               </DataCell>
             ) : null}

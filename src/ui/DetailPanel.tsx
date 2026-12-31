@@ -30,6 +30,7 @@ import { submissionFailure } from "@/lib/submission"
 import { erpTimeText } from "@/lib/date"
 import type { ErpGrid, ErpMemo, ErpRow, MemoChange, MemoCode } from "@/bridge/erp-grid"
 import { cleanText, htmlToText, parseTemplate, textOf } from "@/bridge/template"
+import { cellValue } from "@/bridge/grid-cell"
 import { CellContent } from "./Cell"
 import { injector } from "@/bridge/erp-shell"
 import { MEMO_LEVEL_LABEL, canMark, clearAfterComplete, discardable, erpMemoLevel, markOf, pinnedMemo, setImportant, targetLevel, useMemoFlags } from "./memo-flags"
@@ -673,7 +674,7 @@ export function DetailPanel({
                 {BADGES.map((k) =>
                   isEmpty(grid, row, k) ? null : (
                     <span key={k} className={cn("inline-flex min-w-0 items-center gap-1 text-label", k === "ship_unable_reason" && "text-muted-foreground [overflow-wrap:anywhere]")} title={grid.fieldColumn(k).title}>
-                      <CellContent grid={grid} row={row} col={grid.fieldColumn(k)} badgeImgOn={badgeImgOn} />
+                      <CellContent value={cellValue(grid, row, grid.fieldColumn(k), badgeImgOn)} />
                     </span>
                   ),
                 )}

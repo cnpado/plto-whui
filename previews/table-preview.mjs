@@ -8,7 +8,7 @@ const live = new Set([
 ])
 
 const allowed = new Set([
-  "action-model","grid-workspace","bundle-products","dispatch","memo-sort","order-edit","order-review","product-review","order-save","order-status","price-products",
+  "action-model","grid-cell","grid-workspace","bundle-products","dispatch","memo-sort","order-edit","order-review","product-review","order-save","order-status","price-products",
   "price-runs","product-content","product-edits","product-fields","product-tree","related","row-actions",
   "sale-status","service-status","table-refresh","template",
 ])

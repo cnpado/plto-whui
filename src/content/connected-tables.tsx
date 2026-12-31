@@ -9,7 +9,8 @@ import { cleanText, parseTemplate, textOf } from "@/bridge/template"
 import { diag } from "@/lib/diag"
 import { useTableSettings } from "@/lib/table-settings"
 import { PortalContainerContext } from "@/lib/portal"
-import { CellContent, safeSrc } from "@/ui/Cell"
+import { cellValue, safeSrc } from "@/bridge/grid-cell"
+import { CellContent } from "@/ui/Cell"
 import { DataTable, type TableValue } from "@/ui/DataTable"
 import { GRIDS, KINDS, LISTS, type GridConnection, type Kind, type ListConnection } from "./table-connections"
 
@@ -30,7 +31,7 @@ function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn, badgeImgOn: boolea
   const template = grid.cellTemplate(row, col.key)
   const nodes = template === null ? null : parseTemplate(template)
   // 주문상태 배지와 쇼핑몰 칸의 법인 칩은 업무 표와 같은 모양을 쓴다.
-  if (col.key === "shop_name" || col.key === "ord_status") return { kind: "node", node: <CellContent grid={grid} row={row} col={col} badgeImgOn={badgeImgOn}/> }
+  if (col.key === "shop_name" || col.key === "ord_status") return { kind: "node", node: <CellContent value={cellValue(grid, row, col, badgeImgOn)} /> }
   if (!nodes) return valueOf(KINDS[col.key], cleanText(grid.plainValue(row, col)))
   if (nodes.every(n => n.t === "text")) return valueOf(KINDS[col.key], cleanText(grid.interpolate(textOf(nodes), row)))
   const [only] = nodes
@@ -38,7 +39,7 @@ function gridCell(grid: ErpGrid, row: ErpRow, col: ErpColumn, badgeImgOn: boolea
     const src = grid.interpolate(only.attrs.src ?? "", row)
     return safeSrc(src) ? { kind: "image", src, alt: "" } : { kind: "text", text: "" }
   }
-  return { kind: "node", wrap: buttonsWidth(nodes) > 0, node: <CellContent grid={grid} row={row} col={col} badgeImgOn={badgeImgOn}/> }
+  return { kind: "node", wrap: buttonsWidth(nodes) > 0, node: <CellContent value={cellValue(grid, row, col, badgeImgOn)} /> }
 }
 
 /** 원본에는 버튼 넷이 80px 열에 든 표도 있다. 버튼과 제목이 보일 폭은 지킨다. */
