@@ -10,7 +10,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react"
 
 import { createPortal } from "react-dom"
-import { cn, formatCount } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { usePortalContainer } from "@/lib/portal"
 import { FieldError } from "@/components/ui/field-error"
 import { cellPosition } from "./cell-position"
@@ -20,14 +20,14 @@ export type EditMove = { dr: number; dc: number } | null
 
 export function InlineEditor({
   label,
-  orders = 0,
+  hint,
   initial,
   validate,
   onCommit,
   onCancel,
 }: {
   label: string
-  orders?: number
+  hint?: string
   initial: string
   validate: (value: string) => string | null
   /** 값을 적용한다. move가 있으면 그 방향 칸으로 옮긴다. */
@@ -39,7 +39,6 @@ export function InlineEditor({
   const done = useRef(false)
   const description = useId()
   const error = validate(value)
-  const hint = orders > 1 ? `합포장 ${formatCount(orders)}건에 함께 적용됩니다.` : null
 
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true })

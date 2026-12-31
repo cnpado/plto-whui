@@ -34,3 +34,19 @@ export interface EditRequest {
   scope?: string
   pick: (row: AddressRow) => Record<string, string>
 }
+
+export type CellDraft = {
+  original: string
+  value: string
+  validate: (value: string) => string | null
+  commit: (value: string) => void
+}
+
+export type EditCell = {
+  change?: { original: string; value: string }
+} & (
+  | { kind: "none" }
+  | { kind: "blocked"; reason: string }
+  | { kind: "inline"; value: string; validate: CellDraft["validate"] }
+  | { kind: "popover"; request: (anchor: Element) => EditRequest }
+)

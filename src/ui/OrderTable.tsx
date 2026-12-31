@@ -14,7 +14,6 @@ import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "@/components/icons"
 
-import { beforeRefresh } from "@/bridge/table-refresh"
 import { trackDrag } from "@/lib/drag-label"
 import { assignButton, assignToCategory, endCategoryDrag, mastersFor, startCategoryDrag } from "@/bridge/category-assign"
 import { dialogOpen } from "@/bridge/quick-actions"
@@ -39,7 +38,6 @@ import { LoadFailed } from "@/components/ui/load-failed"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
-import { watchDetailOpen } from "@/bridge/detail-target"
 import { rowActions } from "@/bridge/grid-actions"
 import { StopBadge, useClaimStops } from "./ClaimStop"
 import { stopMark, type StopMark } from "@/lib/claims"
@@ -49,13 +47,11 @@ import { MemoCell } from "./MemoImportant"
 import { segments, sortGroups } from "@/bridge/memo-sort"
 import { RowContextMenuContent, type RowMenuContent } from "./RowContextMenu"
 import { gridNoun, readActionModel, toolbarSource, selectionSummary } from "@/bridge/action-model"
-import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
-import { cleanText } from "@/bridge/template"
-import { fallbackPhone } from "@/lib/orderer-phone"
+import type { EditStore } from "@/bridge/order-edit"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor } from "./CellEditor"
-import { applyEdit, editedText, makeEditRequest } from "@/bridge/grid-edit"
-import type { EditRequest } from "@/lib/editor"
+import { gridEditor, gridEditRestriction } from "@/bridge/grid-editing"
+import type { CellDraft, EditCell, EditRequest } from "@/lib/editor"
 import { EditBar } from "./EditBar"
 import type { BarPosition } from "@/components/ui/floating-bar"
 import { TableToolbar } from "./TableToolbar"
@@ -319,29 +315,6 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 // Enter·F2·더블클릭으로 고치기 시작한다. 값 하나는 칸 안 입력칸, 주소처럼 여러 값은 칸 아래 작은 창.
 // 고칠 수 없는 칸(열 자체, 또는 주문 상태 때문에)은 읽기만 하고, 고치려 하면 이유를 잠깐 보인다.
 
-type CellDraft = {
-  original: string
-  value: string
-  validate: (value: string) => string | null
-  commit: (value: string) => void
-}
-type EditKind = { kind: "none" } | { kind: "blocked"; reason: string } | { kind: "inline"; key: EditKey } | { kind: "popover"; keys: EditKey[] }
-  | { kind: "custom"; draft: CellDraft }
-
-function editKindOf(colKey: string, entity: Record<string, unknown>, unsupported: string | null): EditKind {
-  const keys = COLUMN_EDITS[colKey]
-  if (!keys) return { kind: "none" }
-  const block = unsupported ?? editBlockReason(entity)
-  if (block) return { kind: "blocked", reason: block }
-  return keys.length === 1 ? { kind: "inline", key: keys[0] } : { kind: "popover", keys }
-}
-
-function kindOf(grid: ErpGrid, row: ErpRow, col: string, cellDraft: CellDraftOf | undefined, unsupported: string | null): EditKind {
-  if (!cellDraft) return grid.isOrderList ? editKindOf(col, row.entity, unsupported) : { kind: "none" }
-  const draft = cellDraft(row, col)
-  return draft ? { kind: "custom", draft } : { kind: "none" }
-}
-
 type BundlePos = { part: "head" | "child" | "last"; index: number; size: number }
 
 /** 묶음 줄 중 링크 해제 버튼을 둘 줄: 두 건이면 아래 줄, 세 건 이상이면 가운데 줄(짝수면 가운데 두 줄 중 아래). */
@@ -392,24 +365,20 @@ function cellWeight(key: string) {
 
 function DataCell({
   seller,
-  store,
-  row,
-  colKey,
+  weight,
   label,
-  orders,
-  kind,
+  hint,
+  cell,
   focused,
   editing,
   onCommit,
   onCancel,
   children,
 }: {
-  store: EditStore
-  row: ErpRow
-  colKey: string
+  weight?: string
   label: string
-  orders: number
-  kind: EditKind
+  hint?: string
+  cell: EditCell
   focused: boolean
   editing: boolean
   onCommit: (value: string, move: EditMove) => void
@@ -417,21 +386,13 @@ function DataCell({
   children: React.ReactNode
   seller?: Seller
 }) {
-  if (editing && kind.kind === "inline") {
-    return <InlineEditor label={label} orders={orders} initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
-  }
-  if (editing && kind.kind === "custom") {
-    return <InlineEditor label={label} initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
-  }
-  const keys = kind.kind === "none" || kind.kind === "custom" ? undefined : COLUMN_EDITS[colKey]
-  const uniq = String(row.entity.uniq)
-  const draft = kind.kind === "custom" ? kind.draft : null
-  const dirty = draft ? draft.value !== draft.original : !!keys && keys.some((k) => store.changed(uniq, k))
-  const editable = !!draft || kind.kind === "inline" || kind.kind === "popover"
-  const originals = draft?.original ?? (dirty ? keys!.map((k) => store.original(row.entity, k)).filter(Boolean).join(" ") : "")
+  if (editing && cell.kind === "inline")
+    return <InlineEditor label={label} hint={hint} initial={cell.value} validate={cell.validate} onCommit={onCommit} onCancel={onCancel} />
+  const dirty = cell.change
+  const editable = cell.kind === "inline" || cell.kind === "popover"
   return (
     <div
-      title={dirty ? `원래: ${originals || "(비어 있음)"}` : undefined}
+      title={dirty ? `원래: ${dirty.original || "(비어 있음)"}` : undefined}
       className={cn(
         "flex h-7 items-center rounded px-1",
         seller && "relative group/seller",
@@ -442,7 +403,7 @@ function DataCell({
         focused && "outline-2 -outline-offset-2 outline-ring",
       )}
     >
-      <div className={cn("min-w-0 flex-1 truncate", !dirty && cellWeight(colKey))}>{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
+      <div className={cn("min-w-0 flex-1 truncate", !dirty && weight)}>{dirty ? dirty.value : children}</div>
       {seller && <SellerLink item={seller} />}
     </div>
   )
@@ -480,10 +441,9 @@ interface OrderRowProps {
   rowNumber: number
   loading: boolean
   activeCell?: string
-  editingOrders: number
+  editingHint?: string
   api: RefObject<RowApi>
   grid: ErpGrid
-  store: EditStore
   row: ErpRow
   /**
    * ERP는 행 객체(선택·값)를 제자리에서 고친다. 객체 비교로는 알 수 없으므로 ERP 신호(version)나
@@ -520,8 +480,7 @@ interface OrderRowProps {
   product: boolean
   productTable: boolean
   productQuery: boolean
-  editUnsupported: string | null
-  cellDraft: CellDraftOf | undefined
+  editAt: (row: ErpRow, key: string) => EditCell
   settings: TableSettings
   match: RegExp | undefined
   sellers: Map<string, Seller> | null
@@ -529,9 +488,9 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  rowNumber, loading, activeCell, editingOrders, api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  rowNumber, loading, activeCell, editingHint, api, grid, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
   branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productQuery,
-  editUnsupported, cellDraft, settings, match, sellers,
+  editAt, settings, match, sellers,
 }: OrderRowProps) {
   const referenceFor = useMemo(() => rowReferences(grid, erpRow), [grid, erpRow])
   return (
@@ -656,12 +615,10 @@ const OrderRow = memo(function OrderRow({
               <DataCell
                 seller={sellers && (erp.key === "shop_name" || (productQuery && erp.key === "shop_cd"))
                   ? sellers.get(sellerKey(erpRow.entity.shop_cd, erpRow.entity.shop_id)) : undefined}
-                store={store}
-                row={erpRow}
-                colKey={erp.key}
+                weight={cellWeight(erp.key)}
                 label={erp.title}
-                orders={editingOrders}
-                kind={kindOf(grid, erpRow, erp.key, cellDraft, editUnsupported)}
+                hint={editingHint}
+                cell={editAt(erpRow, erp.key)}
                 focused={focused}
                 editing={focused && editing}
                 onCommit={(value, mv) => api.current.commitEdit(erpRow, erp.key, value, mv)}
@@ -1371,15 +1328,8 @@ export function OrderTable({
   const [notice, setNotice] = useState<{ text: string; key: string } | null>(null)
   const noticeRef = useRef<Element | null>(null)
   const activateTimer = useRef(0)
-  const editUnsupported = grid.isOrderList ? grid.orderEditUnsupported() : null
-  const blockedFor = (row: ErpRow) => editUnsupported ?? (grid.isOrderList ? store.pendingReason(row.entity) : null)
-  const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, blockedFor(row))
-  const entities = () => snap.rows.map((r) => r.entity)
-  // 초안이 있을 때만 페이지를 색인한다. 스크롤할 때마다 같은 행을 다시 세지 않는다.
-  const currentEntities = useMemo(() => {
-    let page: Map<string, ErpRow["entity"]> | undefined
-    return () => page ??= new Map(snap.rows.map(r => [String(r.entity.uniq), r.entity]))
-  }, [snap])
+  const restriction = gridEditRestriction(grid)
+  const editor = useMemo(() => gridEditor(grid, snap, store, restriction, cellDraft), [grid, snap, store, restriction, cellDraft])
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
   const rowIndex = (uid: string) => rows.findIndex((r) => r.uid === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
@@ -1387,8 +1337,7 @@ export function OrderTable({
   const gridId = useId()
   const focusIndex = focus ? rowIndex(focus.uid) : -1
   const focusColumn = focus ? bodyLayout.findIndex(c => c.id === focus.col) : -1
-  const editingKey = inlineEditing && focus && grid.isOrderList ? COLUMN_EDITS[focus.col]?.[0] : null
-  const editingOrders = editingKey && focusIndex >= 0 ? editTargets(entities(), rows[focusIndex].entity, editingKey).length : 0
+  const editingHint = inlineEditing && focus && focusIndex >= 0 ? editor.hint(rows[focusIndex], focus.col) : undefined
   const activeCell = focusIndex >= 0 && focusColumn >= 0 ? `${gridId}-${focusIndex}-${focusColumn}` : undefined
 
   // 조회·묶음 접기·열 숨기기로 칸이 사라지면 다음 방향키로 다시 시작할 수 있게 한다.
@@ -1400,24 +1349,13 @@ export function OrderTable({
   }, [focus, activeCell])
 
   // 머리말 검색, 초기화, F5, 하단 갱신이 같은 편집 보호 규칙을 사용한다.
-  useLayoutEffect(() => {
-    const view = grid.gridEl.closest('[ui-view^="main."]')
-    if (!view) return
-    function guard(e: Event) {
-      if (!scrollRef.current?.getClientRects().length) return
-      if (snap.loading) return e.preventDefault()
-      if (!inlineEditing && !popover && !pendingEdits) {
-        if (!grid.isOrderList || !store.size) return
-        const edited = new Set(store.list().map(d => d.uniq))
-        if (!snap.rows.some(row => edited.has(String(row.entity.uniq)))) return
-      }
-      e.preventDefault()
+  useLayoutEffect(() => editor.guard(
+    () => !!scrollRef.current?.getClientRects().length, !!(inlineEditing || popover || pendingEdits),
+    () => {
       noticeRef.current = scrollRef.current
       setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신하세요.", key: "refresh" })
-    }
-    view.addEventListener(beforeRefresh, guard)
-    return () => view.removeEventListener(beforeRefresh, guard)
-  }, [grid, snap.loading, snap.rows, inlineEditing, popover, pendingEdits, store])
+    },
+  ), [editor, inlineEditing, popover, pendingEdits])
 
   // 잠깐 보이는 안내(고칠 수 없는 이유)
   useEffect(() => {
@@ -1451,8 +1389,8 @@ export function OrderTable({
     setFocus({ uid: r.uid, col: colId })
     setNotice(null)
     reveal(idx, colId)
-    const k = colId === SELECT_ID ? null : kindFor(r, colId)
-    const edit = !!opts.edit && (k?.kind === "inline" || k?.kind === "custom")
+    const k = colId === SELECT_ID ? null : editor.at(r, colId)
+    const edit = !!opts.edit && k?.kind === "inline"
     setInlineEditing(edit)
     if (!edit) focusBox()
     window.clearTimeout(activateTimer.current)
@@ -1463,14 +1401,14 @@ export function OrderTable({
   const move = (from: Focus, dr: number, dc: number, edit = false) => {
     const i = rowIndex(from.uid)
     const j = leafIds.indexOf(from.col)
-    if (cellDraft && edit) {
+    if (editor.skipReadOnly && edit) {
       // Tab은 읽기 전용 열을 건너뛰고 다음 행까지 이동한다.
       const width = leafIds.length
       const step = dc || dr * width
       for (let n = i * width + j + step; n >= 0 && n < rows.length * width; n += step) {
         const index = Math.floor(n / width)
         const id = leafIds[n % width]
-        if (cellDraft(rows[index], id)) return moveTo(index, id, { edit: true })
+        if (editor.at(rows[index], id).kind === "inline") return moveTo(index, id, { edit: true })
       }
       return moveTo(i, from.col)
     }
@@ -1484,22 +1422,12 @@ export function OrderTable({
     const idx = rowIndex(f.uid)
     const r = rows[idx]
     if (!r || f.col === SELECT_ID || snap.loading) return
-    const k = kindFor(r, f.col)
+    const k = editor.at(r, f.col)
     if (k.kind === "none") {
-      if (f.col === "widget") return
-      const row = r
-      if (grid.serviceKind) {
-        onActivate?.(row)
+      if (editor.open(r, f.col, product, () => {
+        onActivate?.(r)
         if (detailCollapsed) onOpenDetail?.()
-        return
-      }
-      if (!grid.isOrderList && snap.selectedCount <= 1 && grid.stillAttached()) {
-        const action = grid.templateButton(row, "widget", "수정") ?? grid.detailButton(row)
-        if (action && !action.disabled) {
-          if (product) watchDetailOpen(grid, row, true)
-          return action.click(new MouseEvent("click"))
-        }
-      }
+      })) return
       noticeRef.current = scrollRef.current?.querySelector(cellSel(f)) ?? null
       setNotice({ text: "이 열은 직접 수정할 수 없습니다.", key: `${f.uid}|${f.col}|${Date.now()}` })
       return
@@ -1511,8 +1439,8 @@ export function OrderTable({
       return
     }
     onActivate?.(r)
-    if (k.kind === "inline" || k.kind === "custom") setInlineEditing(true)
-    else if (el) setPopover({ req: makeEditRequest(store, entities(), r.entity, k.keys, el), row: r })
+    if (k.kind === "inline") setInlineEditing(true)
+    else if (el) setPopover({ req: k.request(el), row: r })
   }
 
   const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(bundleKey(r.entity.bundle_no))
@@ -1531,11 +1459,7 @@ export function OrderTable({
     const r = rows[rowIndex(f.uid)]
     const col = r && f.col !== SELECT_ID ? shownColumns.find((c) => c.key === f.col) : undefined
     if (!r || !col) return
-    const keys = grid.isOrderList && COLUMN_EDITS[col.key]
-    const dirty = !!keys && keys.some((k) => store.changed(String(r.entity.uniq), k))
-    const mobile = col.key === "order_tel" ? fallbackPhone(r.entity.order_tel, r.entity.order_htel) : null
-    const text = cellDraft?.(r, col.key)?.value ?? (dirty ? editedText(store, r.entity, col.key) : mobile ?? cleanText(grid.plainValue(r, col)).trim())
-    void navigator.clipboard?.writeText(text)
+    void navigator.clipboard?.writeText(editor.copy(r, col))
   }
 
   const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -1642,11 +1566,7 @@ export function OrderTable({
     hasAnchor: () => !!anchorRef.current,
     startEdit,
     commitEdit: (row, col, value, mv) => {
-      if (cellDraft) cellDraft(row, col)?.commit(value)
-      else {
-        const k = COLUMN_EDITS[col][0]
-        if (value !== store.value(row.entity, k)) applyEdit(store, entities(), row.entity, { [k]: value })
-      }
+      editor.commit(row, col, value)
       if (mv) move({ uid: row.uid, col }, mv.dr, mv.dc, true)
       else {
         setInlineEditing(false)
@@ -1776,7 +1696,7 @@ export function OrderTable({
               const mates = hasLocal ? local : link?.part === "head" ? rows.slice(index, index + link.size) : null
               const extra = hasLocal ? undefined : expanded.get(bundle)
               return (
-                <OrderRow key={erpRow.uid} api={rowApi} grid={grid} store={store} row={erpRow}
+                <OrderRow key={erpRow.uid} api={rowApi} grid={grid} row={erpRow}
                   loading={snap.loading} rowNumber={heights[index].row} activeCell={focusIndex === index ? activeCell : undefined}
                   version={version} storeVersion={storeVersion} cells={focus?.uid === erpRow.uid ? focusedCells : cells} colSpan={columns.length} dragKey={dragKey}
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
@@ -1790,10 +1710,10 @@ export function OrderTable({
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
                   target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
-                  editing={inlineEditing && focus?.uid === erpRow.uid} editingOrders={focusIndex === index ? editingOrders : 0}
+                  editing={inlineEditing && focus?.uid === erpRow.uid} editingHint={focusIndex === index ? editingHint : undefined}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
                   product={product} productTable={!!products} productQuery={!!productQuery}
-                  editUnsupported={blockedFor(erpRow)} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
+                  editAt={editor.at} settings={settings} match={match} sellers={showSellers ? sellers : null}
                 />
               )
             }} />
@@ -1824,8 +1744,8 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {renderBar ? renderBar({ bottom: scrollbarH + 12, onSpace: setBarSpace }) : grid.isOrderList && !cellDraft &&
-        <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
+      {renderBar ? renderBar({ bottom: scrollbarH + 12, onSpace: setBarSpace }) : editor.sheet &&
+        <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={editor.currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}
@@ -1839,7 +1759,7 @@ export function OrderTable({
             focusBox()
           }}
           onApply={(values) => {
-            applyEdit(store, entities(), popover.row.entity, values)
+            editor.apply(popover.row, values)
             setPopover(null)
             focusBox()
           }}

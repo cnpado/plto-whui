@@ -6,14 +6,13 @@ import { PriceAdjustDialog } from "./PriceAdjustDialog"
 import { ProductSaveDialog } from "./ProductSaveDialog"
 import { productScope, submitProducts, type ProductAction } from "./product-submission"
 import { Button } from "@/components/ui/button"
-import { changeProduct, editableProduct, identity, productGroups, productId, productText, type ProductDrafts } from "@/bridge/product-edits"
+import { productCell, productGroups, type ProductDrafts } from "@/bridge/product-edits"
 import { priceIO, priceRequest } from "@/bridge/price-io"
 import { findPriceProducts, loadPriceProducts, savePriceProducts, type PriceSelection } from "@/bridge/price-products"
 import { applyPriceRun, restorePriceRun } from "@/bridge/price-runs"
 import type { PriceRun, PriceRunItem } from "@/lib/price-run"
 import type { PriceBook } from "./PriceRuns"
 import { usePriceFeed } from "./price-feed"
-import { validateField } from "@/bridge/product-fields"
 import { OrderTable } from "./OrderTable"
 import { productMemoCode } from "@/bridge/grid-memo"
 import { activitySource } from "@/bridge/grid-activity"
@@ -112,24 +111,12 @@ export function ProductSheet(props: Props) {
     setReviewing(null)
   }, [scope])
 
-  const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => {
-    const e = row.entity
-    if (!ctx || saving || !editableProduct(e, ctx, key)) return null
-    const id = productId(e, ctx)
-    if (pending?.has(id)) return null
-    const item = batch.editable.get(id + ":" + key)
-    const original = productText(e, key)
-    if (item && (item.identity !== identity(e, ctx) || original !== item.original)) return null
-    return {
-      original, value: item?.value ?? original,
-      validate: text => validateField(key, text),
-      commit: text => {
-        if (busy.current || grid.productEditScope() !== scope) return
-        clearResult()
-        setDrafts(prev => changeProduct(prev, e, ctx, key, text))
-      },
-    }
-  }
+  const cellDraft: NonNullable<Props["cellDraft"]> = (row, key) => saving ? null :
+    productCell(row, key, ctx, batch.editable, pending, update => {
+      if (busy.current || grid.productEditScope() !== scope) return
+      clearResult()
+      setDrafts(update)
+    })
 
   const submit = async (action: ProductAction) => {
     if (!ctx || !scope || grid.productEditScope() !== scope || busy.current) return
