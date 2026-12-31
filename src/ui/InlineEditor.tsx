@@ -157,8 +157,8 @@ export function CellBubble({ anchor, id, text, tone = "neutral" }: {
     }
   }, [anchor, text, portal])
   const content = <div ref={bubble}
-    className={cn("pointer-events-none fixed z-(--z-modal) max-w-[min(288px,100vw-16px)] rounded-md border bg-popover px-2 py-1 text-label whitespace-normal shadow-elev-2",
-      tone === "danger" ? "border-danger-line" : "text-popover-foreground")}>
+    className={cn("pointer-events-none fixed z-(--z-modal) max-w-[min(288px,100vw-16px)] rounded-md border bg-card px-2 py-1 text-label whitespace-normal shadow-elev-2",
+      tone === "danger" ? "border-danger-line" : "text-foreground")}>
     {tone === "danger" ? <FieldError id={id}>{text}</FieldError> : <span id={id} role="status">{text}</span>}
   </div>
   return portal ? createPortal(content, portal) : content

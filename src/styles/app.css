@@ -54,26 +54,25 @@
   --radius-tag: 4px;
   --radius: 0.75rem; /* 12px: 카드·창. 컨트롤은 rounded-md(8px) */
 
-  /* 바탕·글자 (zinc) */
-  --background: #ffffff;
+  /* 바탕·글자 (zinc). 같은 값은 :host에서 한 번만 정한다. 하위 면의 변경은 그 면에만 적용된다. */
+  --background: var(--card);
   --panel: #f7f7f8; /* zinc-50과 100 사이: 흰 바탕 옆에 놓는 보조 면(상세 패널). .face-panel과 함께 쓴다 */
   --panel-field: #ececee; /* 보조 면 위의 입력칸·버튼 면 */
   --panel-field-hover: #e0e0e4;
   --foreground: #18181b; /* zinc-900 */
   --card: #ffffff;
-  --popover: #ffffff;
-  --popover-foreground: #18181b;
-  --muted: #f4f4f5; /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
-  --row-hover: #f7f7f8; /* zinc-50과 100 사이: 창 안 표·목록에서 마우스를 올린 줄 */
+  --field-base: #f4f4f5; /* 패널 안 흰 면에서 기본 입력색으로 돌아갈 때도 사용 */
+  --muted: var(--field-base); /* zinc-100: 옅은 면(머리칸, 비활성 묶음), 표 행 hover */
+  --row-hover: var(--panel); /* zinc-50과 100 사이: 창 안 표·목록에서 마우스를 올린 줄 */
   /* 업무 표의 면. 번갈아 넣는 면 → 마우스를 올린 묶음 → 지금 보고 있는 줄 순으로 짙어진다 */
   --row-stripe: #fafafa; /* zinc-50 */
-  --row-group-hover: #f4f4f5; /* zinc-100 */
-  --row-current: #e4e4e7; /* zinc-200 */
+  --row-group-hover: var(--muted); /* zinc-100 */
+  --row-current: var(--border); /* zinc-200 */
   --row-selected: #dcdce0; /* zinc-200과 300 사이: 고른 행·카드. 지금 보는 줄(row-current)보다 짙다. .face-picked와 함께 쓴다 */
   --row-selected-hover: #d0d0d6; /* 고른 긴 카드에 마우스를 올렸을 때, 고른 행이면서 지금 보고 있는 줄 */
   --row-selected-strong: #c2c2ca; /* 고른 행 위 버튼·칸에 마우스를 올렸을 때 */
-  --selected-foreground-muted: #d4d4d8; /* zinc-300: 검은 선택 면 위의 보조 글자·아이콘 */
-  --selected-hover: #3f3f46; /* zinc-700: 검은 선택 면 위 버튼에 마우스를 올렸을 때 */
+  --selected-foreground-muted: var(--input); /* zinc-300: 검은 선택 면 위의 보조 글자·아이콘 */
+  --selected-hover: var(--info); /* zinc-700: 검은 선택 면 위 버튼에 마우스를 올렸을 때 */
   /* 공용 표. 치수는 lib/table-tokens.ts와 같다. docs/design-tokens.md 「공용 표」 */
   --table-head: var(--muted);
   --table-head-foreground: var(--muted-foreground);
@@ -87,12 +86,12 @@
   --table-form-y: 12px;
   --muted-foreground: #61616a; /* 패널 입력칸에 마우스를 올려도 4.5:1 이상 */
   --subtle-foreground: #a1a1aa; /* zinc-400: 아이콘·비활성·0건. 읽어야 하는 글자에는 쓰지 않는다 */
-  --accent: #f4f4f5; /* zinc-100: 마우스를 올린 항목 */
-  --accent-foreground: #18181b;
+  --accent: var(--muted); /* zinc-100: 마우스를 올린 항목 */
   --border: #e4e4e7; /* zinc-200: 카드·구분선 */
+  --picked-input: var(--subtle-foreground);
   --input: #d4d4d8; /* zinc-300: 입력칸 테두리 */
-  --field: #f4f4f5; /* zinc-100: 면 입력칸 바탕(입력 계열은 면, 테두리 없음) */
-  --field-hover: #e4e4e7; /* zinc-200 */
+  --field: var(--muted); /* zinc-100: 면 입력칸 바탕(입력 계열은 면, 테두리 없음) */
+  --field-hover: var(--border); /* zinc-200 */
   --overlay: rgb(0 0 0 / 0.3); /* 층 4(모달) 뒤 가림막. 모달은 모두 이것 하나 */
 
   /* 면 단계(그림자). 층마다 하나씩만 쓴다. docs/design-tokens.md 「면 단계」
@@ -101,36 +100,33 @@
   --elev-3: 0 0 0 1px rgb(24 24 27 / 0.05), 0 1px 2px rgb(24 24 27 / 0.05), 0 8px 16px -6px rgb(24 24 27 / 0.08), 0 28px 56px -12px rgb(24 24 27 / 0.22); /* 밀고 들어오는 것: 드로어·시트·☰ 메뉴·모달 창 */
 
   /* 동작 */
-  --primary: #18181b; /* zinc-900: 화면의 주 동작 버튼, 선택된 탭 */
+  --primary: var(--foreground); /* zinc-900: 화면의 주 동작 버튼, 선택된 탭 */
   --primary-hover: rgb(24 24 27 / 0.9);
-  --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
+  --primary-foreground: var(--card);
   --ring: #52525b; /* 지금 조작하는 곳: 키보드 포커스, 고치는 칸, 끌어 놓을 자리. 선택에는 쓰지 않는다 */
   --ring-soft: rgb(24 24 27 / 0.2); /* 입력칸의 ring 선 바깥에 더하는 옅은 테두리, 끌어 놓을 자리의 면. 이것만으로 포커스를 알리지 않는다 */
   --destructive: #dc2626; /* red-600 */
-  --destructive-hover: #b91c1c;
+  --destructive-hover: var(--danger-fg);
   --destructive-soft: rgb(220 38 38 / 0.2); /* 오류 칸의 포커스 바깥 테두리 */
-  --destructive-foreground: #ffffff;
 
   /* 상태 색조. 셀 배지·점·안내 줄이 같이 쓴다.
      <tone>: 점·채운 면 / -fg: 글자 / -bg: 옅은 면 / -bg-hover / -fill: 배지 면 / -line: 테두리 */
   --success: #10b981;
   --success-fg: #047857;
   --success-bg: #ecfdf5;
-  --success-bg-hover: #d1fae5;
+  --success-bg-hover: var(--success-fill);
   --success-fill: #d1fae5; /* 배지·칩 면(-bg보다 한 단계 짙어 마우스를 올린 줄 위에서도 보인다) */
   --success-line: #a7f3d0;
   --danger: #ef4444;
   --danger-fg: #b91c1c;
   --danger-bg: #fef2f2;
-  --danger-bg-hover: #fee2e2;
+  --danger-bg-hover: var(--danger-fill);
   --danger-fill: #fee2e2;
   --danger-line: #fecaca;
   --warning: #f59e0b;
   --warning-fg: #a14405;
   --warning-bg: #fffbeb;
-  --warning-bg-hover: #fef3c7;
+  --warning-bg-hover: var(--warning-fill);
   --warning-fill: #fef3c7;
   --warning-line: #fde68a;
   /* 메모 표시: 고정·태그는 danger, 미완료는 주황, 완료·확인은 회색(subtle-foreground) */
@@ -139,18 +135,18 @@
   --memo-open-fill: #ffedd5; /* orange-100: 배지 면 */
   --info: #3f3f46;
   --info-fg: #27272a;
-  --info-bg: #f4f4f5;
-  --info-fill: #d4d4d8;
-  --info-line: #d4d4d8;
+  --info-bg: var(--muted);
+  --info-fill: var(--input);
+  --info-line: var(--input);
   --violet: #8b5cf6;
   --violet-fg: #6d28d9;
   --violet-bg: #f5f3ff;
-  --violet-bg-hover: #ede9fe;
+  --violet-bg-hover: var(--violet-fill);
   --violet-fill: #ede9fe;
   --violet-line: #ddd6fe;
-  --neutral: #d4d4d8;
+  --neutral: var(--input);
   --neutral-fg: #4f4f58;
-  --neutral-fill: #e4e4e7;
+  --neutral-fill: var(--border);
 
   /* 법인 색(쇼핑몰 계정 별칭 #법인). 상태·의미 색조(success·danger·warning·info·violet·neutral)에 쓰지 않는 색만 쓴다. */
   --corp-1-fill: #ccfbf1; /* teal */
@@ -165,19 +161,19 @@
   --corp-5-fg: #a21caf;
 
   /* 저장하지 않은 수정 칸 */
-  --edited: #fef3c7; /* amber-100 */
+  --edited: var(--warning-fill); /* amber-100 */
   --edited-foreground: #451a03; /* amber-950 */
 
   /* 왼쪽 레일(어두운 면)과 ☰ 메뉴 */
-  --sidebar: #18181b; /* zinc-900 */
-  --sidebar-foreground: #a1a1aa; /* zinc-400 */
-  --sidebar-foreground-hover: #f4f4f5; /* zinc-100 */
+  --sidebar: var(--foreground); /* zinc-900 */
+  --sidebar-foreground: var(--subtle-foreground); /* zinc-400 */
+  --sidebar-foreground-hover: var(--muted); /* zinc-100 */
   --sidebar-active: #000000;
-  --sidebar-active-foreground: #ffffff;
-  --sidebar-panel: #27272a; /* zinc-800: ☰ 메뉴 */
+  --sidebar-active-foreground: var(--card);
+  --sidebar-panel: var(--info-fg); /* zinc-800: ☰ 메뉴 */
   --sidebar-panel-hover: #1e1e21; /* zinc-800과 900 사이 */
-  --sidebar-panel-active: #18181b;
-  --sidebar-border: #3f3f46; /* zinc-700 */
+  --sidebar-panel-active: var(--sidebar);
+  --sidebar-border: var(--info); /* zinc-700 */
   --sidebar-muted-foreground: #8e8e98; /* 어두운 면에서 4.5:1을 넘는 보조 글자 */
 
   /* 움직임. 나타날 때만 쓴다 */
@@ -230,8 +226,6 @@
   --color-panel: var(--panel);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-table-head: var(--table-head);
@@ -246,7 +240,6 @@
   --color-row-selected-strong: var(--row-selected-strong);
   --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-field: var(--field);
@@ -255,14 +248,11 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-ring: var(--ring);
   --color-ring-soft: var(--ring-soft);
   --color-destructive: var(--destructive);
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-soft: var(--destructive-soft);
-  --color-destructive-foreground: var(--destructive-foreground);
 
   --color-success: var(--success);
   --color-success-fg: var(--success-fg);
@@ -331,17 +321,17 @@
   .memo-pinned [data-slot="button"] { --field: transparent; --field-hover: var(--danger-bg-hover); --accent: var(--danger-bg-hover); }
   .memo-pinned [data-slot="toggle-group"] { --field: var(--danger-bg-hover); }
   .face-panel { --background: var(--panel); --muted: var(--panel-field); --accent: var(--panel-field); --field: var(--panel-field); --field-hover: var(--panel-field-hover); }
-  .face-card { --background: var(--card); --muted: var(--secondary); --accent: var(--secondary); --field: var(--secondary); --field-hover: var(--border); }
+  .face-card { --background: var(--card); --muted: var(--field-base); --accent: var(--field-base); --field: var(--field-base); --field-hover: var(--border); }
   /* 선택한 면. 면이 바뀌면 그 위의 글자·아이콘·버튼 호버도 함께 바뀌어야 탁해지지 않는다. 회색 면(face-panel) 안에서도 이기도록 뒤에 둔다. */
   /* 하나를 고르는 짧은 줄: 검은 면 */
   .face-selected {
     --foreground: var(--primary-foreground); --muted-foreground: var(--selected-foreground-muted); --subtle-foreground: var(--selected-foreground-muted);
-    --accent: var(--selected-hover); --field: var(--selected-hover); --field-hover: var(--selected-hover); --ring: var(--secondary);
+    --accent: var(--selected-hover); --field: var(--selected-hover); --field-hover: var(--selected-hover); --ring: var(--field-base);
     background-color: var(--primary); color: var(--foreground);
   }
   /* 여러 개를 고르는 표의 행, 내용이 긴 카드: 짙은 회색 면. 버튼은 희게 띄운다. 면 색은 쓰는 곳에서 row-selected로 준다. */
   .face-picked {
-    --muted-foreground: var(--neutral-fg); --subtle-foreground: var(--neutral-fg); --input: #a1a1aa;
+    --muted-foreground: var(--neutral-fg); --subtle-foreground: var(--neutral-fg); --input: var(--picked-input);
     --field: var(--card); --field-hover: var(--row-selected-strong); --accent: var(--row-selected-strong); --neutral-fill: var(--row-selected-strong);
   }
 }
@@ -374,7 +364,7 @@
 
 /* 어두운 레일·☰ 메뉴에서는 포커스 테두리를 밝게 둔다. */
 .on-dark {
-  --ring: #f4f4f5;
+  --ring: var(--field-base);
   --ring-soft: rgb(255 255 255 / 0.3);
   --color-ring: var(--ring);
   --color-ring-soft: var(--ring-soft);

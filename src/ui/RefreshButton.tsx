@@ -28,7 +28,7 @@ export function RefreshButton({ at, search, loading }: { at: number; search: Erp
   if (!age && !loading) return null
   const title = at ? "마지막 갱신 " + timeText(+new Date(at)) : "갱신 중"
   return <Button
-    variant={age?.urgent ? "default" : "secondary"} size="sm"
+    variant={age?.urgent ? "default" : "outline"} size="sm"
     className="rounded-full px-3 text-label" title={title} aria-keyshortcuts="F5"
     aria-label={loading ? "갱신 중" : age?.text + " · 새로고침 (F5)"}
     disabled={loading} onClick={() => manualRefresh(search.view, () => search.reload())}>

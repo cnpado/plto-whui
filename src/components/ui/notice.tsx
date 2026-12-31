@@ -67,7 +67,7 @@ export function Notice({ icon: Icon, tone = "neutral", title, children, actions,
     <section data-slot="notice" role={tone === "danger" ? "alert" : undefined}
       onPointerEnter={() => hold(true)} onPointerLeave={() => hold(false)}
       onFocus={() => hold(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hold(false) }}
-      className="enter-up pointer-events-auto rounded-lg bg-popover p-4 shadow-elev-3">
+      className="enter-up pointer-events-auto rounded-lg bg-card p-4 shadow-elev-3">
       <div className="flex gap-3">
         <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full", TONE[tone])}><Icon className="size-4" /></span>
         <div className="min-w-0 flex-1 pt-1">

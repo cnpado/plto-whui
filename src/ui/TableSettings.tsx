@@ -89,7 +89,7 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
         "@container max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-0 text-table text-foreground",
         layoutSettings ? "w-[680px]" : "w-80",
       )} {...popoverStop}>
-        <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-popover pr-2 pl-4">
+        <div className="sticky top-0 z-20 flex h-11 items-center justify-between bg-card pr-2 pl-4">
           <p className="panel-heading">표 설정</p>
           <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={resetTableSettings}>
             {layoutSettings ? "강조·배지 초기화" : "기본값"}

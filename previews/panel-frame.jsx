@@ -283,7 +283,7 @@ function Dialogs({before}){
     <Group title="구역 제목과 배지" note="제목이 13px, 14px, 16px, 배지 글자가 11px과 12px로 나뉘었습니다.">
       <Sample from="마스터상품 저장 · 13px"><h4 className="font-semibold">함께 저장할 항목</h4></Sample>
       <Sample from="송장 등록 · 창 제목과 같은 16px"><h4 className="text-title font-semibold">송장 3건을 모두 연결했습니다</h4></Sample>
-      <Sample from="메모·법인 11px, 분류 12px, 옅은 면"><p className="flex flex-wrap items-center gap-2"><span className={cn(oldBadge,"bg-success-fill text-caption text-success-fg")}>세트</span><span className={cn(oldBadge,"bg-secondary text-label text-secondary-foreground")}>마스터상품</span><span className={cn(oldBadge,"bg-success-bg text-label text-success-fg")}>저장 예정</span></p></Sample>
+      <Sample from="메모·법인 11px, 분류 12px, 옅은 면"><p className="flex flex-wrap items-center gap-2"><span className={cn(oldBadge,"bg-success-fill text-caption text-success-fg")}>세트</span><span className={cn(oldBadge,"bg-muted text-label text-foreground")}>마스터상품</span><span className={cn(oldBadge,"bg-success-bg text-label text-success-fg")}>저장 예정</span></p></Sample>
     </Group>
   </>:<>
     <Group title="버튼 줄 두 가지" note="창 안에 회색 패널이 있으면 흰 바탕과 선, 없으면 회색 면입니다. 위아래 여백은 늘 12px입니다.">

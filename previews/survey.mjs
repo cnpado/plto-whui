@@ -288,4 +288,8 @@ export const survey=[
     found:["같은 일을 따로 구현한 이유를 추적하기 어려웠습니다."],
     changed:["여는 곳과 실제 화면을 따로 기록하고, 화면마다 동작·틀·원본을 유지하는 이유·미리보기를 연결했습니다."],
     views:[["업무 탭","shell.html","manage"],["표","tables.html","selected"],["우클릭","selection.html","menu-many"]]},
+  {title:"공통 색과 원본 창의 기준",when:"업무 표·원본 창·팝오버를 오가며 선택하거나 수정할 때",status:"개선",at:"12-31 10:20",check:"표와 주문·상품 상세에서 글자와 선택 면을 비교하고 회색 패널 위 입력칸과 고른 줄의 버튼이 구분되는지 봅니다.",
+    found:["테두리·면·글자의 같은 색을 다른 이름과 원본 상수에 반복해서 적었습니다."],
+    changed:["원본도 같은 색, 글꼴과 표 치수를 읽습니다. 팝오버는 흰 카드, 새로고침은 보조 버튼을 씁니다."],
+    views:[["선택","selection.html","contrast"],["표","tables.html","selected"],["주문","tables.html","detail"],["상품","product-form.html","shop"]]},
 ]
