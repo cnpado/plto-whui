@@ -9,7 +9,8 @@
  * ERP 내부에 기대는 지점은 전부 이 파일에 모은다. 사이트 업데이트로 깨지면 여기만 고친다.
  */
 
-import { findAddresses, type AddressPage } from "./address-search"
+import { findAddresses } from "./address-search"
+import type { AddressPage } from "@/lib/editor"
 import { countSelection, onlySelected, reconcileSelection } from "./grid-selection"
 import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"

@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Search } from "@/components/icons"
 
-import type { AddressPage, AddressSource } from "@/bridge/address-search"
+import type { AddressPage, AddressSource } from "@/lib/editor"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { SearchInput } from "@/components/ui/input"
@@ -123,12 +123,12 @@ export function AddressSearch({ source }: { source: AddressSource }) {
             )}
             <ul aria-label="검색 결과">
               {data.rows.map((row, i) => (
-                <li key={`${row.zipNo}|${row.roadAddr}|${i}`}>
+                <li key={`${row.postalCode}|${row.street}|${i}`}>
                   <ListButton data-address="" disabled={loading} className="w-full items-start gap-3 whitespace-normal" onClick={() => source.pick(row)}>
-                    <span className="w-12 shrink-0 text-body text-muted-foreground tabular-nums">{row.zipNo}</span>
+                    <span className="w-12 shrink-0 text-body text-muted-foreground tabular-nums">{row.postalCode}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1 break-words">
-                      <span className="text-body">{row.roadAddr}</span>
-                      {row.jibunAddr && <span className="type-help">지번 {row.jibunAddr}</span>}
+                      <span className="text-body">{row.street}</span>
+                      {row.lot && <span className="type-help">지번 {row.lot}</span>}
                     </span>
                   </ListButton>
                 </li>

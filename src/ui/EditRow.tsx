@@ -6,7 +6,7 @@ import type { ErpRow } from "@/bridge/erp-grid"
 import { COLUMN_EDITS, EDIT_FIELDS, editBlockReason, type EditStore } from "@/bridge/order-edit"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { editedText } from "./CellEditor"
+import { editedText } from "@/bridge/grid-edit"
 import { PhoneLink } from "./ContactActions"
 import { CopyButton } from "./CopyButton"
 

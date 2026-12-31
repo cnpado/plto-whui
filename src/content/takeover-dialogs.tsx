@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
-import { findAddresses } from "@/bridge/address-search"
+import { addressSource } from "@/bridge/address-search"
 import { installCategoryDialog, type CategoryDialogSource } from "@/bridge/category-dialog"
 import { injector } from "@/bridge/erp-shell"
 import { masterChanges, masterResult, masterShops } from "@/bridge/master-save"
@@ -50,7 +50,7 @@ function View({ id, takeover, modal }: Entry) {
   const cancel = () => { leave(); takeover.cancel() }
   switch (request.kind) {
     case "address":
-      return <AddressSearch source={{ search: (keyword, page) => findAddresses(services, keyword, page), pick: finish, close: cancel }} />
+      return <AddressSearch source={addressSource(services, finish, cancel)} />
     case "hold":
       return <HoldDialog status={request.status} total={request.orders.length} close={cancel}
         run={async (reason) => { await holdOrders(services, request, reason); finish("success") }} />

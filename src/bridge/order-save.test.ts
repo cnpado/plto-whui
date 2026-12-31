@@ -6,8 +6,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyEdit, editedText } from "../ui/CellEditor"
-import { EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
+import { applyEdit, editedText, makeEditRequest } from "./grid-edit"
+import { COLUMN_EDITS, EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
 import { RequestError } from "@/lib/submission"
 import { recheckDrafts, saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
 
@@ -418,4 +418,22 @@ test("표·검토·전송은 같은 기준으로 이번에 보낼 수 있는 주
     assert.deepEqual(scope.eligible.map(row => row.uniq), plan.send.map(row => row.draft.uniq))
     assert.deepEqual(scope.held, plan.held)
   }
+})
+
+test("표와 상세에서 같은 묶음의 편집 가능 건수를 알리고 검색 후 상세주소를 보존한다", () => {
+  const first = order("1")
+  const rows = [first, order("2", { bundle_no: "B-1" }), order("3", { bundle_no: "B-1", ord_status: "배송완료" }), order("4")]
+  const store = new EditStore("test:address")
+  const el = { getBoundingClientRect: () => ({ left: 0, top: 10, bottom: 46, width: 80 }) } as Element
+  const req = makeEditRequest(store, rows, first, COLUMN_EDITS.to_addr1, el)
+  assert.equal(req.scope, "이 주문을 포함한 합포장 2건에 함께 적용됩니다.")
+  assert.deepEqual(req.fields.map(f => f.label), ["우편번호", "주소", "상세주소"])
+  assert.equal(req.fields[0].lookup, "주소 검색")
+  assert.equal(req.fields[2].focusAfterPick, true)
+  assert.equal(req.fields[1].validate(""), validate("to_addr1", ""))
+  const picked = req.pick({ postalCode: "01234", street: "새 주소", lot: "지번" })
+  applyEdit(store, rows, first, { ...req.values, ...picked })
+  assert.deepEqual(store.list().map(draft => draft.uniq).sort(), ["1", "2"])
+  assert.equal(editedText(store, rows[1], "to_addr1"), "[01234]새 주소 101호")
+  assert.equal(rows[1].to_addr1, "시험시 시험구 1")
 })
