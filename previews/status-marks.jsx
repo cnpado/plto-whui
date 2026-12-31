@@ -10,15 +10,18 @@ import {StatusBadge} from "@/ui/StatusBadge"
 import {StatusRow} from "@/ui/shell/StatusRow"
 import {FreshMark} from "@/ui/WorkCount"
 
-/** now: 지금의 점. both: 노랑·빨강·회색 배지. danger: 빨강·회색 배지, 노랑은 회색 배지에 글자색만. */
+/** now: 지금의 점. both: 이름 길이만큼의 배지. fixed: 표에서 폭이 같은 배지. */
 export const MarkStyle=createContext("now")
 
-/** 모든 상태가 배지다. 손이 가지 않아도 되는 상태는 한 가지 회색을 쓴다. 고른 줄(face-picked)에서는 회색 면이 저절로 짙어진다. */
+/**
+ * 모든 상태가 배지다. 손이 가지 않아도 되는 상태는 한 가지 회색을 쓴다. 고른 줄(face-picked)에서는 회색 면이 저절로 짙어진다.
+ * 폭을 고정할 때는 가장 긴 이름(6글자, 「반품회수완료」)에 맞춘 88px이고, 열이 더 좁으면 열 폭까지 줄어 뒤가 잘린다.
+ */
 export function StatusMark({text,tone}){
   const style=useContext(MarkStyle)
   if(style==="now") return <StatusBadge text={text} tone={tone}/>
-  const colored=tone==="danger"||style==="both"&&tone==="warning"
-  return <Badge tone={colored?tone:"muted"} className={cn("text-label",!colored&&tone==="warning"&&"text-warning-fg")}>{text}</Badge>
+  return <Badge tone={["danger","warning"].includes(tone)?tone:"muted"} title={text}
+    className={cn("text-label",style==="fixed"&&"w-[88px] max-w-full")}><span className="truncate">{text}</span></Badge>
 }
 
 /** 새 소식 점. 급한 정도는 숫자 색이 알리므로 점은 놓인 자리의 글자색 하나만 쓴다. */
@@ -35,7 +38,7 @@ const rows=[
   ["취소요청","에이상사","옥션","저소음 무선 마우스","mention"],
   ["운송장출력","씨상사","스마트스토어","USB 허브 4포트"],
   ["취소완료","비상사","쿠팡","모니터 받침대"],
-  ["반품접수","에이상사","11번가","블루투스 스피커","open"],
+  ["반품회수완료","에이상사","11번가","블루투스 스피커","open"],
   ["구매결정","씨상사","지마켓","실리콘 키스킨"],
   ["신규주문","비상사","쿠팡","노트북 파우치"],
 ]
@@ -61,7 +64,7 @@ function Orders({list}){
   </div>
 }
 
-const styles=[["now","지금","모든 상태에 색 점"],["both","1안","노랑과 빨강, 나머지는 회색 배지"],["danger","2안","빨강만 색 면, 나머지는 회색 배지"]]
+const styles=[["now","지금","모든 상태에 색 점"],["both","배지 · 이름 길이대로","이름이 길면 배지도 길다"],["fixed","배지 · 폭 고정","가장 긴 이름에 맞춘 88px, 글자는 가운데"]]
 /** 같은 주문을 세 방식으로 나란히 놓는다. 줄을 누르면 고른 줄 위에서도 읽히는지 볼 수 있다. */
 export const StatusCompare=({state})=><div className="grid grid-cols-3 gap-6 bg-background p-4 text-body text-foreground">
   {styles.map(([id,title,about])=><MarkStyle.Provider key={id} value={id}><section aria-label={title} className="min-w-0 space-y-3">

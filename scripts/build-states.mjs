@@ -526,7 +526,7 @@ export async function buildStates({root,css,globalCss,content}) {
     width:432,height:760,components:["WorkCount","MemoSheet","PanelHeader"],bindings:["memo-log"],
   },states:[["새 소식","닫혀 있는 동안 새 소식이 옴","news-closed"],["새 소식","패널을 엶 · 메모 탭에도 새 소식","news-open"]]})
   await buildGallery({root,css,globalCss,screen:{
-    name:"status-marks",title:"상태 배지 시안",about:"같은 주문을 지금의 점과 배지 두 안으로 비교합니다. 줄을 누르면 고른 줄 위에서 어떻게 보이는지 볼 수 있습니다. 아직 실제 화면에는 적용하지 않았습니다.",
+    name:"status-marks",title:"상태 배지 시안",about:"같은 주문을 지금의 점, 길이대로인 배지, 폭을 맞춘 배지로 비교합니다. 줄을 누르면 고른 줄 위에서 어떻게 보이는지 볼 수 있습니다. 아직 실제 화면에는 적용하지 않았습니다.",
     width:1464,height:620,components:["StatusBadge","DataTable","CorpChip","MemoImportant","shell/StatusRow"],bindings:[],
   },states:[["비교","여러 상태가 섞인 표","mixed"],["비교","처리할 주문만 조회한 표 · 대부분 노랑","waiting"]]})
   await buildGallery({root,css,globalCss,screen:{
