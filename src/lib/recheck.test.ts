@@ -45,6 +45,7 @@ test("담당자는 이름으로, 내가 맡은 건은 따로 보이고 플토 �
   assert.equal(returned(items[0])?.by, "이도윤")
   assert.deepEqual(items[1].changes, [{ by: "박서준", day: "12월 29일", from: "주문재확인", to: "취소완료" }])
   assert.equal(items[2].owner, null)
+  assert.equal(items[0].order, claims[0].order)
   // 처리한 뒤에 다시 조회했는데도 주문재확인이면 되돌아온 것이다.
   assert(toRechecks(claims, at - 30000, feed, new Map()).some(i => i.id === "3"))
 })

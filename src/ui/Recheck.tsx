@@ -83,21 +83,56 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-1"><dt className="type-help">{label}</dt><dd className="min-w-0 break-words">{children}</dd></div>
 }
 
+/** 값이 없는 항목은 자리를 만들지 않는다. */
+const Fact = ({ label, value, copy }: { label: string; value?: string; copy?: boolean }) => !value ? null
+  : <Info label={label}>{copy ? <span className="inline-flex max-w-full items-center gap-1 tabular-nums"><span className="min-w-0 break-all">{value}</span><CopyButton text={value} /></span> : value}</Info>
+
+function Facts({ title, children }: { title: string; children: ReactNode }) {
+  return <section aria-label={title} className="flex flex-col gap-3">
+    <h3 className="type-section">{title}</h3>
+    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-1">{children}</dl>
+  </section>
+}
+
+const person = (p?: { name: string; phone: string }) => [p?.name, p?.phone].filter(Boolean).join(" · ")
+
 /** 읽기만 하는 정보. 조작하는 오른쪽 흰 면과 회색 면으로 나눈다. */
 function OrderInfo({ item, status }: { item: Recheck; status: string }) {
+  const { order } = item
+  const orderer = person(order?.orderer), receiver = person(order?.receiver)
+  const same = !!orderer && orderer === receiver
   return <SupportPanel layout="info" aria-label="주문 정보" className="flex shrink-0 flex-col gap-group sm:w-64 sm:overflow-y-auto">
-    <strong className="type-section break-keep">{item.product}</strong>
+    <div className="flex flex-col gap-1">
+      <strong className="type-section break-keep">{item.product}</strong>
+      {order?.option && <span className="break-words">{order.option}</span>}
+      {order && <span className="tabular-nums">{[order.count && order.count + "개", order.price].filter(Boolean).join(" · ")}</span>}
+    </div>
     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-1">
       <Info label="플토 상태"><StatusBadge {...orderStatusValue(status)} /></Info>
       <Info label="쇼핑몰 계정">{item.shop} · {item.account}</Info>
       <Info label="주문번호"><span className="inline-flex items-center gap-1 tabular-nums">{item.number}<CopyButton text={item.number} /></span></Info>
       {status === "주문재확인" && <Info label="주문재확인이 된 지">{daysLabel(item.days)}</Info>}
+      <Fact label="주문수집일" value={order?.collected} />
     </dl>
     {returned(item) && <Alert variant="warning" aria-label="이전 변경 기록">
       <AlertTitle>다시 돌아온 주문</AlertTitle>
       <AlertDescription><ul className="flex flex-col gap-2">{item.changes.map((c, i) => <li key={i}>
         <span className="block type-help">{c.day} · {c.by}</span>{c.from} → {c.to}</li>)}</ul></AlertDescription>
     </Alert>}
+    {order && <>
+      {!item.noShip && <Facts title="배송">
+        <Info label="출고일">{order.shipped || "출고 전"}</Info>
+        <Fact label="택배사" value={order.carrier} />
+        <Fact label="운송장 번호" value={order.invoice} copy />
+        <Fact label="반송장 번호" value={order.returnInvoice} copy />
+      </Facts>}
+      {(orderer || receiver || order.address) && <Facts title="주문자와 수령자">
+        <Fact label={same ? "주문자·수령자" : "주문자"} value={orderer} />
+        {!same && <Fact label="수령자" value={receiver} />}
+        <Fact label="주소" value={order.address} />
+        <Fact label="배송메시지" value={order.message} />
+      </Facts>}
+    </>}
   </SupportPanel>
 }
 

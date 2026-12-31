@@ -83,3 +83,21 @@ test("취소된 주문과 같은 묶음의 주문만 멈춘다", () => {
   assert.equal(stopMark(order("2", "1000000000000001", "배송중", "2026-12-28 10:00:00"), stops), undefined)
   assert.equal(stopMark(order("2", "1000000000000001", "취소완료"), stops), undefined)
 })
+
+test("쇼핑몰 주문과 맞춰 볼 정보를 함께 담고, 없는 값과 자리만 채운 값은 비운다", () => {
+  const { order } = toClaim(row("1", "주문재확인", undefined, {
+    shop_opt_name: "블랙", shop_add_opt_name: "보증 1년", sale_cnt: 2, sales: "58000.00", out_time: "2026-12-21 16:40:00",
+    order_name: "홍길동", order_htel: "000-0000-0000", order_tel: "02-000-1234", to_name: "김가상", to_htel: "010-0000-5678",
+    to_zipcd: "00000", to_addr1: "가상시 견본로 12", to_addr2: "101동", carr_name: "예시택배", invoice_no: "0000123",
+  }), now)!
+  assert.equal(order.option, "블랙 / 보증 1년")
+  assert.equal(order.count, "2")
+  assert.equal(order.price, "58,000원")
+  assert.equal(order.shipped.startsWith("12월 21일"), true)
+  assert.deepEqual(order.orderer, { name: "홍길동", phone: "02-000-1234" })
+  assert.deepEqual(order.receiver, { name: "김가상", phone: "010-0000-5678" })
+  assert.equal(order.address, "[00000] 가상시 견본로 12 101동")
+  assert.equal(order.invoice, "0000123")
+  const empty = toClaim(row("2", "주문재확인", undefined, { out_time: "0000-00-00 00:00:00", order_htel: "010-0000-0000" }), now)!.order
+  assert.deepEqual([empty.shipped, empty.price, empty.address, empty.orderer.phone], ["", "", "", ""])
+})

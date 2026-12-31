@@ -18,12 +18,13 @@ const root=document.createElement("div"),portal=document.createElement("div")
 shadow.append(style,root,portal)
 
 // 주문, 직원, 계정은 모두 지어낸 것이다. 플토와 서버에는 연결하지 않는다.
-const item=(id,product,shop,days,more)=>({id,product,shop,account:"demo-shop",number:"DEMO-"+id,days,owner:null,changes:[],...more})
+const order=more=>({option:"색상: 블랙 / 보증: 1년",count:"2",price:"58,000원",collected:"12월 24일(목) 09:12",shipped:"12월 25일(금) 16:40",orderer:{name:"홍길동",phone:"010-0000-1234"},receiver:{name:"김가상",phone:"010-0000-5678"},address:"[00000] 가상시 예시구 견본로 12 예시아파트 101동 1203호",message:"문 앞에 놓아 주세요",carrier:"예시택배",invoice:"000012345678",returnInvoice:"",...more})
+const item=(id,product,shop,days,more)=>({id,product,shop,account:"demo-shop",number:"DEMO-"+id,days,owner:null,changes:[],order:order(),...more})
 const me={name:"나",mine:true,minutes:4},other={name:"김민지",mine:false,minutes:6}
 const speaker=item("1001","블루투스 스피커","토스 쇼핑",1)
 const stand=item("1002","모니터 받침대","쿠팡",5)
-const back=item("1003","노트북 거치대","쿠팡",0,{changes:[{by:"박서준",day:"12월 23일",from:"취소요청",to:"취소완료"},{by:"박서준",day:"12월 23일",from:"신규주문",to:"취소요청"}]})
-const long=item("1004","기계식 키보드 저소음 적축 텐키리스 한영 각인 화이트 사무용 USB 유선 104키 선택 상품","스마트스토어",3)
+const back=item("1003","노트북 거치대","쿠팡",0,{order:order({returnInvoice:"000098765432"}),changes:[{by:"박서준",day:"12월 23일",from:"취소요청",to:"취소완료"},{by:"박서준",day:"12월 23일",from:"신규주문",to:"취소요청"}]})
+const long=item("1004","기계식 키보드 저소음 적축 텐키리스 한영 각인 화이트 사무용 USB 유선 104키 선택 상품","스마트스토어",3,{order:order({option:"축: 저소음 적축 / 각인: 한영 정각 / 색상: 화이트 / 추가 구성: 손목 받침대와 키캡 리무버 포함"})})
 const waiting=item("1005","충전 케이블 2m","스마트스토어",12,{later:"쇼핑몰 답변을 기다림"})
 const staff=["김민지","박서준","이도윤"]
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -35,6 +36,8 @@ const dialogs={
   confirm:[speaker,{seen:true,status:"반품완료",view:"confirm"}],applying:[speaker,{seen:true,status:"반품완료",view:"applying"}],
   done:[speaker,{seen:true,status:"반품완료",view:"done"}],failed:[speaker,{seen:true,status:"반품완료",error:FAILED}],
   effect:[{...speaker,stock:true},{seen:true,status:"취소완료",view:"confirm"}],"no-ship":[{...speaker,noShip:true},{seen:true}],
+  "not-shipped":[{...speaker,order:order({shipped:"",carrier:"",invoice:"",message:"",receiver:{name:"홍길동",phone:"010-0000-1234"}})}],
+  "few-facts":[{...speaker,order:order({option:"",price:"",shipped:"",carrier:"",invoice:"",message:"",address:"",orderer:{name:"",phone:""},receiver:{name:"",phone:""}})}],
   "save-failed":[speaker,{view:"later"}],later:[speaker,{view:"later"}],hand:[speaker,{view:"hand"}],
 }
 const notices={

@@ -1,5 +1,5 @@
 /** 주문재확인 처리 흐름이 쓰는 규칙. 담당자와 처리 기록은 메모 서버(recheckBook)에, 주문 상태는 플토에 있다. */
-import type { Claim } from "./claims"
+import type { Claim, ClaimOrder } from "./claims"
 
 export type RecheckOwner = { name: string; mine: boolean; /** 담당한 뒤 지난 분 */ minutes: number; /** 담당을 넘긴 직원 */ from?: string }
 export type RecheckChange = { by: string; day: string; from: string; to: string }
@@ -10,6 +10,7 @@ export type Recheck = {
   account: string
   number: string
   days: number
+  order?: ClaimOrder
   owner: RecheckOwner | null
   /** 담당자가 진행하지 않아 다시 풀린 건 */
   released?: boolean
@@ -80,7 +81,7 @@ export function toRechecks(claims: Claim[], checkedAt: number, feed: RecheckFeed
     const r = feed.records.find(r => r.id === c.id)
     if (r?.done !== undefined && feed.at - r.done >= checkedAt) return []
     return [{
-      id: c.id, product: c.product, shop: c.shop, account: c.account, number: c.number, days: c.days, noShip: c.noShip, stock: c.stock,
+      id: c.id, product: c.product, shop: c.shop, account: c.account, number: c.number, days: c.days, order: c.order, noShip: c.noShip, stock: c.stock,
       owner: r?.owner ? { name: name(r.owner.by), mine: r.owner.by === feed.me, minutes: r.owner.minutes, from: r.owner.from && name(r.owner.from) } : null,
       released: r?.released, later: r?.later?.reason,
       changes: history.get(c.id) ?? (r?.log ?? []).filter(l => l.kind === "done").reverse()

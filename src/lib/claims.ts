@@ -1,8 +1,29 @@
 /** 업무 탭 줄의 「클레임」 버튼이 쓰는 규칙: 무엇을 세고, 무엇이 급하고, 무엇이 새로 들어왔는지. */
 import { ORDER_STATUS } from "@/bridge/order-status"
+import { erpTimeText } from "./date"
+import { fallbackPhone } from "./orderer-phone"
 
 export type ClaimKind = "취소" | "반품" | "교환" | "재확인"
+type Person = { name: string; phone: string }
+/** 쇼핑몰의 주문과 맞춰 볼 정보. 없는 값은 빈 글이다. 고객 정보가 있으므로 화면에만 보이고 저장하거나 서버로 보내지 않는다. */
+export type ClaimOrder = {
+  option: string
+  count: string
+  price: string
+  /** 플토가 주문을 수집한 시각 */
+  collected: string
+  /** 출고한 시각. 출고 전이면 비어 있다 */
+  shipped: string
+  orderer: Person
+  receiver: Person
+  address: string
+  message: string
+  carrier: string
+  invoice: string
+  returnInvoice: string
+}
 export type Claim = {
+  order: ClaimOrder
   id: string
   /** 묶음번호. 함께 포장하는 주문을 찾는다 */
   bundle: string
@@ -53,6 +74,23 @@ function daysSince(v: unknown, now: number) {
   return Math.max(0, Math.round((Date.parse(today) - Date.parse(date)) / 86400000))
 }
 
+function toOrder(row: Record<string, unknown>, now: number): ClaimOrder {
+  const time = (v: unknown) => daysSince(v, now) === null ? "" : erpTimeText(text(v))
+  const phone = (mobile: unknown, tel: unknown) => fallbackPhone("", mobile) ?? fallbackPhone("", tel) ?? ""
+  const currency = text(row.ord_curr_cd) || "KRW"
+  const sales = text(row.sales) ? Number(row.sales) : NaN
+  return {
+    option: [text(row.shop_opt_name), text(row.shop_add_opt_name)].filter(Boolean).join(" / "),
+    count: text(row.sale_cnt),
+    price: Number.isFinite(sales) ? sales.toLocaleString("ko-KR") + (currency === "KRW" ? "원" : " " + currency) : "",
+    collected: time(row.wdate), shipped: time(row.out_time),
+    orderer: { name: text(row.order_name), phone: phone(row.order_htel, row.order_tel) },
+    receiver: { name: text(row.to_name), phone: phone(row.to_htel, row.to_tel) },
+    address: [text(row.to_zipcd) && `[${text(row.to_zipcd)}]`, text(row.to_addr1), text(row.to_addr2)].filter(Boolean).join(" "),
+    message: text(row.ship_msg), carrier: text(row.carr_name), invoice: text(row.invoice_no), returnInvoice: text(row.return_invoice_no),
+  }
+}
+
 export function toClaim(row: Record<string, unknown>, now = Date.now()): Claim | null {
   const status = text(row.ord_status).replace(/\s+/g, "")
   const id = text(row.uniq)
@@ -61,7 +99,7 @@ export function toClaim(row: Record<string, unknown>, now = Date.now()): Claim |
   const days = daysSince(row.claim_time, now) ?? daysSince(row.ord_status_mdate, now) ?? 0
   const stop = kind === "취소" && daysSince(row.out_time, now) === null
   return {
-    id, kind, status, days, stop,
+    id, kind, status, days, stop, order: toOrder(row, now),
     bundle: text(row.bundle_no),
     product: text(row.shop_sale_name) || "상품명 없음",
     shop: text(row.shop_name),
