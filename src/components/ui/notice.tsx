@@ -22,7 +22,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
 
 const TONE = {
   neutral: "bg-neutral-fill text-neutral-fg",
-  warning: "bg-warning-fill text-warning-fg",
+  warning: "bg-warning-fill text-warning-fill-fg",
   danger: "bg-danger-fill text-danger-fg",
   success: "bg-success-fill text-success-fg",
 }

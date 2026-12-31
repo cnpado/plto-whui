@@ -16,7 +16,7 @@ export const toneText: Record<ToneKey, string> = {
 export const toneBadge: Record<ToneKey, string> = {
   success: "bg-success-fill text-success-fg",
   danger: "bg-danger-fill text-danger-fg",
-  warning: "bg-warning-fill text-info-fg",
+  warning: "bg-warning-fill text-warning-fill-fg",
   info: "bg-info-fill text-info-fg",
   violet: "bg-violet-fill text-violet-fg",
   muted: "bg-neutral-fill text-neutral-fg",
