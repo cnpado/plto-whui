@@ -494,18 +494,27 @@ export async function buildStates({root,css,globalCss,content}) {
   ]})
   // 클레임과 메모를 합친 알림 시안(2026-12-31). 실제 화면에 적용하면 실제 부품으로 바꾸고, 쓰지 않기로 하면 지운다.
   await buildGallery({root,css,globalCss,screen:{
-    name:"alerts",title:"알림 패널 시안",about:"클레임과 메모를 한 버튼으로 합친 시안입니다. 탭과 칩, ‘확인했습니다’를 눌러 보세요. 아직 실제 화면에는 적용하지 않았습니다.",
-    width:432,height:712,components:["WorkCount","MemoSheet","PanelHeader","MemoImportant"],bindings:["memo-log"],
+    name:"alerts-levels",title:"알림 위계 시안",about:"클레임과 메모를 네 단계로 나눈 기준입니다. 위에서 아래로 갈수록 덜 급하고, 표시도 옅어집니다.",
+    width:1216,height:1200,components:["WorkCount","MemoImportant","Recheck"],bindings:["memo-log"],
+  },states:[["위계","네 단계와 표시 방법","levels"]]})
+  await buildGallery({root,css,globalCss,screen:{
+    name:"alerts",title:"알림 패널 시안",about:"즉각 처리할 것만 빨갛게 보이고, 계속 확인할 것은 끝날 때까지 남습니다. 탭과 칩, 줄의 버튼을 눌러 보세요. 아직 실제 화면에는 적용하지 않았습니다.",
+    width:432,height:712,components:["WorkCount","MemoSheet","PanelHeader","MemoImportant","ClaimStop","ClaimMenu"],bindings:["memo-log"],
   },states:[
-    ["패널","확인할 것 · 클레임과 메모를 함께","todo"],
+    ["패널","확인할 것 · 즉각 처리할 것이 있음","todo"],
+    ["패널","확인할 것 · 계속 확인할 것만","todo-calm"],
     ["패널","클레임","claim"],
     ["패널","메모","memo"],
     ["패널","메모 · 전화상담만","memo-phone"],
     ["패널","확인할 것 없음","empty"],
     ["패널","클레임 조회 실패","claim-failed"],
     ["패널","메모 서버 연결 실패","memo-offline"],
-    ["버튼","확인할 것 있음","button"],
-    ["버튼","새로 들어옴","button-new"],
+    ["떠오르는 알림","1단계 · 출고 전 취소, 확인할 때까지 남음","stop-notice"],
+    ["떠오르는 알림","2단계 · 새 태그와 공지, 말풍선 한 번","memo-callout"],
+    ["떠오르는 알림","3단계 · 새 클레임, 8초 뒤 사라짐","claim-notice"],
+    ["버튼","즉각 처리할 것 있음 · 빨강","button"],
+    ["버튼","계속 확인할 것만 · 검정","button-calm"],
+    ["버튼","즉각 처리할 것이 새로 들어옴","button-new"],
     ["버튼","확인할 것 없음","button-none"],
     ["버튼","메모 서버 연결 문제","button-problem"],
   ]})
