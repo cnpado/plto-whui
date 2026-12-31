@@ -10,7 +10,7 @@ import { go, type MenuItem, type MenuSection } from "@/bridge/erp-shell"
 import { orderNavigation } from "@/bridge/order-navigation"
 import { tabMessages } from "./TabNotice"
 import { screenTiming } from "@/lib/diag"
-import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
+import { dialogOpen, isCollectKey, readQuick, runQuick, type QuickAction } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { SearchInput } from "@/components/ui/input"
@@ -380,14 +380,16 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
   </nav>
 }
 
-const QUICK = [
+/** hint가 있으면 아이콘만 보이고 설명은 마우스를 올릴 때 나온다. */
+const QUICK: { action: QuickAction; label: string; icon: typeof Plus; key: string | null; hint?: string }[] = [
   { action: "add", label: "퀵등록", icon: Plus, key: null },
   { action: "collect", label: "퀵수집", icon: Import, key: "F10" },
-] as const
+  { action: "setup", label: "퀵수집 설정", icon: Settings, key: null, hint: "퀵수집 설정 (수집할 작업과 쇼핑몰)" },
+]
 
 const shortcutItem = "h-full rounded-none focus-visible:ring-inset"
 
-/** ERP 위쪽 헤더의 퀵등록·퀵수집. 표시와 사용 가능 여부는 ERP 버튼을 따른다. 퀵수집은 F10으로도 실행한다. */
+/** ERP 위쪽 헤더의 퀵등록·퀵수집과 퀵수집 설정. 표시와 사용 가능 여부는 ERP 버튼을 따른다. 퀵수집은 F10으로도 실행한다. */
 function QuickActions({ onRun }: { onRun: () => void }) {
   const read = () => QUICK.map(({ action }) => readQuick(action))
   const [states, setStates] = useState(read)
@@ -412,12 +414,12 @@ function QuickActions({ onRun }: { onRun: () => void }) {
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
   }, [])
-  return QUICK.map(({ action, label, icon: I, key }, i) => states[i] && (
-    <Button key={action} variant="ghost" size="sm" disabled={states[i] === "disabled"}
-      title={key ? `${label} (${key})` : undefined} aria-keyshortcuts={key ?? undefined}
+  return QUICK.map(({ action, label, icon: I, key, hint }, i) => states[i] && (
+    <Button key={action} variant="ghost" size={hint ? "icon-sm" : "sm"} disabled={states[i] === "disabled"}
+      title={hint ?? (key ? `${label} (${key})` : undefined)} aria-label={hint && label} aria-keyshortcuts={key ?? undefined}
       className={cn(shortcutItem, states[i] === "off" && "text-subtle-foreground")}
       onClick={() => { onRun(); runQuick(action) }}>
-      <I />{label}
+      <I />{!hint && label}
       {key && <kbd className="hidden font-sans text-caption text-muted-foreground @[1100px]:inline">{key}</kbd>}
     </Button>
   ))

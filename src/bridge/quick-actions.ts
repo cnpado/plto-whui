@@ -1,9 +1,11 @@
 /*
- * ERP 위쪽 헤더(숨김)의 「퀵수집」「퀵등록」 버튼. 누르면 ERP 원래 버튼을 누른다.
+ * ERP 위쪽 헤더(숨김)의 「퀵수집」「퀵등록」 버튼과 퀵수집 옆 설정(톱니바퀴) 버튼. 누르면 ERP 원래 버튼을 누른다.
+ * 퀵수집은 이 브라우저에 저장한 항목이 있으면 ERP가 창 없이 바로 수집한다. 저장한 항목은 설정 버튼으로만 바꿀 수 있다.
  * 계정에 따라 ERP가 숨기거나 만들지 않은 버튼은 빼고, 누를 때마다 버튼을 다시 찾는다(ERP가 헤더를 다시 그릴 수 있다).
  */
 const SELECTORS = {
   collect: "#navbarHeight .btn-quick-collect",
+  setup: "#navbarHeight .btn-quick-collect ~ .btn-setting",
   add: "#navbarHeight .btn-quick-add",
 } as const
 
