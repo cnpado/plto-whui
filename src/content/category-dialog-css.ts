@@ -2,7 +2,7 @@
  * 「카테고리 템플릿 설정」 창에서 플토가 그리는 쇼핑몰 상세의 모양.
  * 창의 나머지는 새 화면(ui/CategoryTemplateDialog)이다. 상세는 쇼핑몰마다 양식이 달라 공통 틀과 단계별 목록만 맞춘다.
  */
-import { nativeColors as C } from "@/styles/theme"
+import { dialog, nativeColors as C } from "@/styles/theme"
 
 export function categoryDialogCss(sh: string, font: string): string {
   // 공통 입력칸·버튼 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.
@@ -11,7 +11,7 @@ export function categoryDialogCss(sh: string, font: string): string {
   const detail = `${slot} .shopListShow`
   const lists = `${detail} select[size]`
   return `
-${m} .modal-dialog { width: min(1280px, calc(100% - 32px)) !important; }
+${m} .modal-dialog { width: min(${dialog.table}, calc(100% - 32px)) !important; }
 ${slot} { min-width: 720px; margin: 0; padding: 0 !important; border: 0; max-height: none !important; overflow: visible !important; }
 ${detail} { margin: 0 !important; padding: 16px !important; border: 0 !important; background: transparent !important; color: ${C.text}; font: 13px/20px ${font} !important; }
 ${detail} .alpha-primary { float: none; width: auto; margin: 0 0 8px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 8px; background: ${C.infoBg} !important; }

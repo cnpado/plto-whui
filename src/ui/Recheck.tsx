@@ -155,7 +155,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
   }
 
   const back = <Button variant="outline" disabled={saving} onClick={() => { setFailure(""); setView("check") }}>돌아가기</Button>
-  return <DialogFrame label="주문재확인 처리" onClose={busy || saving ? undefined : onClose} className="w-[840px]">
+  return <DialogFrame label="주문재확인 처리" onClose={busy || saving ? undefined : onClose} size="task">
     <div className="flex max-h-[calc(100vh-32px)] flex-col overflow-y-auto sm:h-[520px] sm:flex-row sm:overflow-hidden">
       <OrderInfo item={item} status={view === "done" ? status : "주문재확인"} />
       <div aria-busy={busy} className="flex min-w-0 flex-1 flex-col">

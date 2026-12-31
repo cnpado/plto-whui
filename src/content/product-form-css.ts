@@ -2,12 +2,12 @@
  * 구역으로 묶은 상품 수정 창(bridge/product-form.ts)의 배치.
  * 입력칸, 버튼, 옵션 표의 모양은 overlays.ts의 상세 창 규칙을 그대로 쓰고, 여기서는 표 모양 양식을 이름과 입력칸 두 칸으로 푼다.
  */
-import { nativeColors as C } from "@/styles/theme"
+import { dialog, nativeColors as C } from "@/styles/theme"
 
 export function productFormCss(sh: string, font: string): string {
   // 상세 창 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.
   const p = `${sh} :is(.modal, [data-whui-page]) .modal-content[data-whui-product]:not(#whui-none):not(#whui-none)`
-  const dialog = `${sh} .modal > .modal-dialog:has([data-whui-product])`
+  const modal = `${sh} .modal > .modal-dialog:has([data-whui-product])`
   const body = `${p} > .modal-body`
   const form = `${body} .prodform_add`
   const section = `${form} > section`
@@ -19,7 +19,7 @@ export function productFormCss(sh: string, font: string): string {
   const on = ":not(.ng-hide)"
   const half = `${rows} > tbody > tr[data-whui-span=half] > td`
   return `
-${dialog} { width: min(1440px, calc(100% - 32px)) !important; max-width: none !important; margin-block: 24px !important; }
+${modal} { width: min(${dialog.editor}, calc(100% - 32px)) !important; max-width: none !important; margin-block: 24px !important; }
 /* 창의 높이를 화면에 맞춰 고정하고 본문만 스크롤한다. */
 ${p} { display: flex; flex-direction: column; height: calc(100vh - 48px); }
 ${p} > :is(.modal-header, .modal-footer) { flex: none; }

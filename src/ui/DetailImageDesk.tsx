@@ -41,7 +41,7 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   const [error, setError] = useState("")
   const locked = body.view().mode === "readonly"
   useEffect(() => { source?.open?.() }, [library, source])
-  const shelf = source && library && <DialogFrame label="이미지 보관함" className="w-[1280px]" onClose={() => setLibrary(null)}>
+  const shelf = source && library && <DialogFrame label="이미지 보관함" size="table" onClose={() => setLibrary(null)}>
     <ImageLibrary source={source} upload={shelve} context={library.context} onClose={() => setLibrary(null)}
       insertable={!locked} onInsert={images => {
         // 창이 떠 있는 동안에는 뒤의 편집기에 커서를 둘 수 없다. 먼저 닫는다.

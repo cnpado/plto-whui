@@ -74,7 +74,7 @@ export function MasterSaveDialog({ name, changes, depot, load, finish, close }: 
   const optionByCategory = items.has("opt") && chosen.some((s) => s.categoryOption)
   const optionSkipped = items.has("opt") ? chosen.filter((s) => s.fixedOption).length : 0
 
-  return <DialogFrame label="마스터상품 저장" onClose={close} className="w-[600px]">
+  return <DialogFrame label="마스터상품 저장" onClose={close} size="review">
     <form className="flex max-h-[80vh] flex-col" onSubmit={(e) => {
       e.preventDefault()
       if (ready) finish(together ? { shops: chosen, items: all.map((i) => i.value).filter((v) => items.has(v)) } : null)

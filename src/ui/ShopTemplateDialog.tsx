@@ -70,7 +70,7 @@ export function ShopTemplateDialog({ source, close, saved }: { source: ShopTempl
     change(next, filled ? `‘${reference.name}’의 템플릿을 쇼핑몰 ${filled}곳에 넣었습니다.` : `‘${reference.name}’에서 가져올 수 있는 템플릿이 없습니다.`)
   }
 
-  return <DialogFrame label="템플릿 설정" onClose={saving ? undefined : leave} className="w-[840px]">
+  return <DialogFrame label="템플릿 설정" onClose={saving ? undefined : leave} size="task">
     <div className="flex max-h-[min(800px,calc(100vh-64px))] flex-col">
       <DialogTitle title="템플릿 설정" onClose={leave} disabled={saving}>
         {total > 0 && <p className="type-help">쇼핑몰 상품 {formatCount(total)}개 · 고르지 않은 쇼핑몰은 지금 템플릿을 그대로 둡니다.</p>}

@@ -179,7 +179,7 @@ function ResultDialog({ outcomes, remaining, pending, checking, unsupported, onC
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <DialogFrame label="주문 정보 저장 결과" onClose={checking ? undefined : onClose} outside className="w-[600px]">
+    <DialogFrame label="주문 정보 저장 결과" onClose={checking ? undefined : onClose} outside size="review">
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <DialogTitle title="주문 정보 저장 결과" onClose={onClose} disabled={checking}>
           <p className="type-help">
@@ -257,7 +257,7 @@ function SaveDialog({
   const onlyHeld = !saving && !eligible.length
 
   return (
-    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[600px]">
+    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside size="review">
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
         <DialogTitle title="주문 정보 저장" onClose={onClose} disabled={saving}>
           <p className="type-help">

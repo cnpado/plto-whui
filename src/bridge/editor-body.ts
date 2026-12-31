@@ -171,3 +171,5 @@ export function editorBody(editor: Any, width: number, edited: () => void): Edit
     },
   }
 }
+/** 편집기의 독립 팝업은 작업 창 뒤의 다른 요소와 함께 비활성화하지 않는다. */
+export const editorTool = (element: Element) => element.matches("[class*=cke_], [id^=cke_]")

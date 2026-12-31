@@ -28,7 +28,7 @@ import { productAddCss } from "./product-add-css"
 import { productToolsCss } from "./product-tools-css"
 import { productFormCss } from "./product-form-css"
 
-import { FONT, fonts, nativeColors as C, radius as R } from "@/styles/theme"
+import { dialog, FONT, fonts, nativeColors as C, radius as R } from "@/styles/theme"
 
 /** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
 const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
@@ -168,7 +168,7 @@ function sweetCss(sh: string): string {
 ${sh} .sweet-overlay { background: ${C.overlay} !important; }
 ${s} {
   left: 50% !important; top: 50% !important; margin: 0 !important; transform: translate(-50%, -50%);
-  width: 480px !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
+  width: ${dialog.short} !important; max-width: calc(100vw - 48px) !important; max-height: calc(100vh - 48px); overflow: auto;
   padding: 24px !important; border: 0 !important; border-radius: ${R.surface} !important; background: ${C.background} !important;
   box-shadow: ${C.elev3} !important; text-align: left !important; font-family: ${FONT} !important;
 }
@@ -211,7 +211,7 @@ function swal2Css(sh: string): string {
   return `
 ${sh} .swal2-container.swal2-backdrop-show { background: ${C.overlay} !important; }
 ${p} {
-  width: 480px !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: ${R.surface} !important;
+  width: ${dialog.short} !important; max-width: calc(100vw - 48px) !important; padding: 24px !important; border-radius: ${R.surface} !important;
   background: ${C.background} !important; border: 0 !important; box-shadow: ${C.elev3} !important; font-family: ${FONT} !important;
   text-align: left !important; grid-template-columns: minmax(0, 1fr) !important;
 }
@@ -287,7 +287,7 @@ ${sh} .modal-backdrop.in { opacity: 1 !important; }
 /* 작은 작업 창은 원래 폭을 유지하고, 좁은 화면에서도 양쪽에 16px을 남긴다. */
 ${sh} ${workModal} > .modal-dialog {
   box-sizing: border-box; min-width: 0 !important;
-  max-width: min(1280px, calc(100% - 32px)) !important;
+  max-width: min(${dialog.table}, calc(100% - 32px)) !important;
   margin-inline: auto !important;
 }
 ${c} {

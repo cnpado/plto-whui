@@ -159,7 +159,7 @@ function Settings({session,close}:{session:Session;close:()=>void}) {
     },10000)
     return ()=>{live=false;clearInterval(timer)}
   },[page,session,!!data,data?.rolesOnly,unknown])
-  return <DialogFrame label="시스템 관리" onClose={busy ? undefined : leave} className="w-[600px] text-body">
+  return <DialogFrame label="시스템 관리" onClose={busy ? undefined : leave} size="review" className="text-body">
     <div className="flex max-h-[calc(100vh-32px)] flex-col">
     <DialogTitle title="시스템 관리" onClose={leave} disabled={busy}
       tools={data && !loadError && !unknown && <Button variant="ghost" size="icon" aria-label="새로고침" disabled={busy} onClick={()=>run()}><RefreshCw/></Button>}/>

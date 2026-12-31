@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { notify } from "@/lib/ask"
 import { createRoot } from "react-dom/client"
 import { Loader2 } from "@/components/icons"
-import { formatCount } from "@/lib/utils"
+import { dialogWidth, modalSurface } from "./DialogFrame"
+import { cn, formatCount } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -354,7 +355,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     </>
   }
 
-  return <div ref={panel} className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[840px]" : "w-[600px]"}`}>
+  return <div ref={panel} className={cn("flex max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] flex-col type-body", reviewing ? dialogWidth.task : dialogWidth.review)}>
     <DialogTitle title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}/>
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
     <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
@@ -376,7 +377,7 @@ export function setupShipments(css: string) {
   const style = document.createElement("style")
   style.textContent = css
   const dialog = document.createElement("dialog")
-  dialog.className = "m-auto w-fit max-w-[94vw] rounded-lg bg-background p-0 shadow-elev-3 enter-dialog backdrop:bg-overlay"
+  dialog.className = cn(modalSurface, "w-fit")
   dialog.setAttribute("aria-label","송장 등록")
   dialog.oncancel = e => { e.preventDefault(); dialog.close() }
   shadow.append(style,dialog)

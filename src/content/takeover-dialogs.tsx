@@ -51,7 +51,7 @@ function View({ id, takeover, modal }: Entry) {
   const cancel = () => { leave(); takeover.cancel() }
   switch (request.kind) {
     case "address":
-      return <DialogFrame label="주소 검색" onClose={cancel} className="w-[600px]">
+      return <DialogFrame label="주소 검색" onClose={cancel} size="review">
         <AddressSearch source={{ search: (keyword, page) => findAddresses(services, keyword, page), pick: finish, close: cancel }} />
       </DialogFrame>
     case "hold":

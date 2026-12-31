@@ -20,6 +20,7 @@ import type { LibraryContext, LibraryImage, LibrarySource } from "@/lib/image-li
 import { createImageUpload, type ImageUpload } from "@/lib/image-upload"
 import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
+import { editorTool } from "@/bridge/editor-body"
 import { DialogFrame } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { LayerFrame } from "./LayerFrame"
@@ -180,7 +181,7 @@ export function TemplateDialog({ source, mount, send, library, context, body, on
     setAsk({ title: `이 템플릿을 쓰는 다른 상품 ${others.toLocaleString()}개도 함께 바뀝니다`, text: AFTER, action: "모두 바꾸고 적용", run })
   }
 
-  return <LayerFrame label="머리말·꼬리말 템플릿" className="w-[1440px]" onClose={busy ? undefined : () => discard(onClose)}>
+  return <LayerFrame keepInteractive={editorTool} label="머리말·꼬리말 템플릿" size="editor" onClose={busy ? undefined : () => discard(onClose)}>
     <div className="flex h-[calc(100vh-64px)] flex-col">
       <div className="shrink-0 border-b border-table-line"><DialogTitle title="머리말·꼬리말 템플릿" onClose={() => discard(onClose)} disabled={busy} tools={
         (picked === "new" || template) && view.status === "ready" && <Button variant="outline" size="sm" disabled={opened !== round} onClick={() => setPreview(read.current().draft)}>본문과 이어서 보기</Button>} /></div>
@@ -350,11 +351,11 @@ export function HtmlFrame({ html, title, width = WIDTH }: { html: string; title:
 /** 머리말, 본문, 꼬리말을 쇼핑몰에 나가는 순서로 이어 본다. */
 function DetailPreview({ template, body, onClose }: { template: TemplateDraft; body: string; onClose: () => void }) {
   const parts = [["머리말", template.header], ["본문", body], ["꼬리말", template.footer]] as const
-  return <DialogFrame label="본문과 이어서 보기" className="w-[984px]" outside onClose={onClose}>
+  return <DialogFrame label="본문과 이어서 보기" size="table" outside onClose={onClose}>
     <div className="flex h-[calc(100vh-64px)] flex-col">
       <DialogTitle title="본문과 이어서 보기" onClose={onClose}><p className="truncate type-help">쇼핑몰에서는 글꼴과 폭이 다를 수 있습니다.</p></DialogTitle>
       <div className="min-h-0 flex-1 overflow-y-auto bg-muted px-5 py-4">
-        {parts.map(([label, html]) => <section key={label} aria-label={label} className="flex gap-3">
+        {parts.map(([label, html]) => <section key={label} aria-label={label} className="mx-auto flex w-fit min-w-[920px] gap-3">
           <h3 className="w-12 shrink-0 pt-1 text-right type-label">{label}</h3>
           {templatePart(html) ? <HtmlFrame html={html} title={label} /> : <p className="py-1 type-help">없음</p>}
         </section>)}

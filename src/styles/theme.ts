@@ -21,3 +21,7 @@ export const FONT = theme["font-sans"]
 export const radius = { surface: theme["radius-lg"], control: theme["radius-md"], tag: theme["radius-tag"] }
 const type = (name: string) => theme["text-" + name] + "/" + theme["text-" + name + "--line-height"] + " " + FONT
 export const fonts = { title: type("title"), body: type("body"), table: type("table"), label: type("label"), caption: type("caption") }
+export const dialog = {
+  short: theme["spacing-dialog-short"], review: theme["spacing-dialog-review"], task: theme["spacing-dialog-task"],
+  table: theme["spacing-dialog-table"], editor: theme["spacing-dialog-editor"],
+} as const

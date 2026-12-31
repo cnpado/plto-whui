@@ -306,7 +306,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
     else onClose()
   }
   const reload = () => void readRuns()
-  return <DialogFrame label="가격 일괄 조정" onClose={saving || running ? undefined : leave} className="w-[1200px]">
+  return <DialogFrame label="가격 일괄 조정" onClose={saving || running ? undefined : leave} size="table">
     <div className="flex h-[760px] max-h-[calc(100vh-32px)] flex-col">
       <DialogTitle title="가격 일괄 조정" onClose={leave} disabled={saving || running}
         tools={book && tab !== "new" && !!runs && !records.error && <Button variant="ghost" size="sm" disabled={records.reading || running} onClick={reload}>
@@ -481,7 +481,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
 
 function PriceResult({ result, plan, onRuns, onClose }: { result: PriceReport & { total: number }; plan: string | null; onRuns?: () => void; onClose: () => void }) {
   const done = result.verified.size, left = result.total - done
-  return <DialogFrame label="가격 저장 결과" onClose={onClose} className="w-[600px]">
+  return <DialogFrame label="가격 저장 결과" onClose={onClose} size="review">
     <DialogTitle title="가격 저장 결과" onClose={onClose}/>
     <div className="flex max-h-[72vh] flex-col gap-4 px-5 pt-1 pb-5">
       {done > 0 && <Alert variant="success">

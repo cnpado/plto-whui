@@ -87,7 +87,7 @@ export function CellEditor({
   return (
     <>
       <DialogFrame label="값 고치기" anchor={req.rect} onClose={search === "open" || leaving ? undefined : cancel}
-        outside={!dirty} className={cn("face-card w-[340px]", search === "open" && "invisible")}>
+        outside={!dirty} className={cn("face-card", search === "open" && "invisible")}>
         <div ref={boxRef} className="max-h-[calc(100dvh-16px)] overflow-x-hidden overflow-y-auto overscroll-contain p-3" onKeyDown={e => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) {
             if (e.key === "Escape") e.preventDefault()
@@ -161,7 +161,7 @@ export function CellEditor({
       </DialogFrame>
       {leaving && <LeaveDialog applying onStay={() => setLeaving(false)} onLeave={onCancel} />}
       {search === "open" && (
-        <DialogFrame label="주소 검색" onClose={() => setSearch("closed")} className="w-[600px]">
+        <DialogFrame label="주소 검색" onClose={() => setSearch("closed")} size="review">
           <AddressSearch source={{ search: searchAddress, pick: pickAddress, close: () => setSearch("closed") }} />
         </DialogFrame>
       )}

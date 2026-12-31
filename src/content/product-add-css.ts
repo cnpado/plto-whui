@@ -2,7 +2,7 @@
  * 상품 등록 화면, SKU상품 등록·상세 창, 쇼핑몰 상품(일반·단일) 추가 창(bridge/product-add.ts)의 배치.
  * 구역 목록과 이름·입력칸 두 칸 배치는 상품 수정 창(product-form-css.ts)과 같고, 여기에는 그 양식에만 있는 항목을 둔다.
  */
-import { nativeColors as C } from "@/styles/theme"
+import { dialog, nativeColors as C } from "@/styles/theme"
 
 export function productAddCss(sh: string, font: string): string {
   const up = ":not(#whui-none):not(#whui-none)"
@@ -35,9 +35,9 @@ ${page} > :is(.modal-header, .modal-footer) { border-radius: 0 !important; }
 ${sh} [data-whui-page]:has(> [data-whui-product=register])::before { content: ""; position: fixed; inset: var(--whui-tab-height, 0px) 0 0 64px; background: ${C.panel}; }
 ${add} {
   display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); top: calc(var(--whui-tab-height, 0px) + 16px); bottom: 16px;
-  width: min(1040px, calc(100vw - 96px)); margin-inline: auto !important; border: 1px solid ${C.border} !important; border-radius: 12px !important; overflow: hidden;
+  width: min(${dialog.table}, calc(100vw - 96px)); margin-inline: auto !important; border: 1px solid ${C.border} !important; border-radius: 12px !important; overflow: hidden;
 }
-${add}[data-whui-reference] { grid-template-columns: minmax(0, 1fr) 400px; width: min(1440px, calc(100vw - 96px)); }
+${add}[data-whui-reference] { grid-template-columns: minmax(0, 1fr) 400px; width: min(${dialog.editor}, calc(100vw - 96px)); }
 ${add} > :is(.modal-header, [data-whui-product-steps], .modal-footer) { grid-column: 1 / -1; min-width: 0; }
 ${add} > .modal-header { border-bottom: 0 !important; } /* 선은 단계 탭 아래에 하나만 둔다. */
 ${add} > .modal-body { display: block; grid-row: 3; grid-column: 1; min-width: 0; padding: 0 20px !important; background: transparent; }
@@ -133,7 +133,7 @@ ${multi} .select2-selection--multiple { min-height: 32px; padding: 3px 8px !impo
 ${multi}.select2-container--focus .select2-selection--multiple { outline: 2px solid ${C.ring} !important; outline-offset: -2px; }
 
 /* 쇼핑몰 상품(일반·단일) 추가 창: 단계마다 구역 제목을 두고, 이름과 입력칸을 나란히 놓는다. */
-${sh} .modal > .modal-dialog:has([data-whui-steps]) { width: min(1200px, calc(100% - 32px)) !important; max-width: none !important; }
+${sh} .modal > .modal-dialog:has([data-whui-steps]) { width: min(${dialog.table}, calc(100% - 32px)) !important; max-width: none !important; }
 ${s} > .modal-body { padding: 16px 24px 24px !important; }
 ${s} > .modal-body > h1 { margin: 0 0 4px !important; color: ${C.fg}; font: 500 14px/20px ${font} !important; }
 ${s} > .modal-body > h1 > span { color: ${C.fg} !important; font: 600 14px/20px ${font} !important; }

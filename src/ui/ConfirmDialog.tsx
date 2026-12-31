@@ -2,6 +2,8 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import type { Question } from "@/lib/ask"
+import { dialogWidth, modalSurface } from "./DialogFrame"
+import { cn } from "@/lib/utils"
 import { confirmFocus } from "./confirm-focus"
 
 /** 한 번 더 묻는 창. 무엇을 하는지 제목으로 묻고 같은 동사를 버튼에 쓴다. */
@@ -33,7 +35,7 @@ export function ConfirmDialog({ title, body, action, cancel = "취소", alternat
       event.stopPropagation()
       if (event.key === "Escape" && busy) event.preventDefault()
     }}
-    className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg bg-background p-5 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
+    className={cn(modalSurface, dialogWidth.short, "max-h-[calc(100dvh-32px)] overflow-y-auto p-window text-body")}>
     <h2 id={id} className="type-title break-keep">{title}</h2>
     {body && <p id={id + "-body"} className="mt-2 break-keep text-muted-foreground">{body}</p>}
     {children && <div className="mt-4">{children}</div>}

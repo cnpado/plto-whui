@@ -30,7 +30,7 @@ export function UpdateDialog() {
   if (!notice) return null
   const close = () => setNotice(null)
   return (
-    <DialogFrame label="플토 업데이트 완료" onClose={close} className="w-[480px] text-body">
+    <DialogFrame label="플토 업데이트 완료" onClose={close} size="short" className="text-body">
       <div className="flex max-h-[88vh] flex-col">
         <DialogTitle title="플토 업데이트 완료" onClose={close} tools={<span className="mr-auto text-label tabular-nums text-muted-foreground">v{notice.version}</span>} />
         <ul className="space-y-4 overflow-y-auto overscroll-contain break-keep px-5 pb-4">

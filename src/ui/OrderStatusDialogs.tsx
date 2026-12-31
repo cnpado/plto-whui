@@ -34,7 +34,7 @@ function StatusDialog({ title, action, busy, error, uncertain, retry, submit, cl
   children: ReactNode
 }) {
   return (
-    <DialogFrame label={title} onClose={busy ? undefined : close} className="w-[480px]">
+    <DialogFrame label={title} onClose={busy ? undefined : close} size="short">
       <form className="flex max-h-[calc(100vh-32px)] flex-col"
         aria-busy={busy}
         onSubmit={(e) => {

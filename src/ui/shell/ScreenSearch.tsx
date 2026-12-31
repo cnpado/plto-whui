@@ -24,7 +24,7 @@ export function ScreenSearch({ sections, onPick, onClose, initialQuery = "" }: {
   const active = Math.min(index, rows.length - 1)
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }) }, [active, query])
   return (
-    <DialogFrame label="화면 찾기" onClose={onClose} outside className="w-[480px]">
+    <DialogFrame label="화면 찾기" onClose={onClose} outside size="short">
       <div className="flex max-h-[calc(100dvh-32px)] flex-col">
         <DialogTitle title="화면 찾기" onClose={onClose} />
         <div className="flex min-h-0 flex-col gap-2 px-5 pb-5">

@@ -27,7 +27,7 @@ export function ProductSaveDialog({ groups, sku, enabled, saving, revert, close,
   const needsCheck = warnings > 0 && !confirmed
   const canSave = enabled && !saving && !needsCheck && rows.length > 0
 
-  return <DialogFrame label="상품 정보 저장" onClose={saving ? undefined : close} className="w-[600px]">
+  return <DialogFrame label="상품 정보 저장" onClose={saving ? undefined : close} size="review">
     <div className="flex max-h-[80vh] flex-col overflow-y-auto">
       <DialogTitle title="상품 정보 저장" onClose={close} disabled={saving}>
         <p className="type-help">

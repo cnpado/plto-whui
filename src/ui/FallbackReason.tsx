@@ -52,7 +52,7 @@ function ReasonDialog({ table, onDone, onCancel }: {
   const title = table ? "원래 표로 전환" : "원래 플토 화면으로 전환"
   const close = () => note.trim() ? setLeaving(true) : onCancel()
   return (
-    <DialogFrame label={title} onClose={leaving ? undefined : close} className="w-[480px]">
+    <DialogFrame label={title} onClose={leaving ? undefined : close} size="short">
       <div className="flex max-h-[calc(100dvh-32px)] flex-col" data-whui-area="화면 전환">
         <DialogTitle title={title} onClose={close}>
           <p className="type-help">전환 이유를 알려 주시면 새 화면을 개선하는 데 참고합니다.</p>

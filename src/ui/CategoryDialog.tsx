@@ -60,7 +60,7 @@ export function CategoryDialog({ categories, initial, edit, onClose }: {
     e.preventDefault()
   }
 
-  return <DialogFrame label="분류 관리" onClose={busy ? undefined : onClose} className="w-[840px]">
+  return <DialogFrame label="분류 관리" onClose={busy ? undefined : onClose} size="task">
     <div className="flex h-[min(640px,calc(100vh-64px))] flex-col">
       <DialogTitle title="분류 관리" onClose={onClose} disabled={busy}>
         <p className="type-help">고치면 바로 저장되고 다른 직원에게도 똑같이 보입니다. 끌면 같은 단계 안에서 순서가 바뀝니다.</p>

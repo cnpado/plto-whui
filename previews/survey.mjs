@@ -308,4 +308,8 @@ export const survey=[
     found:["두 버튼의 외곽이 같아도 따로 만들었고, 표의 공통 상태 표시가 주문용 계산을 직접 가져왔습니다."],
     changed:["업무 버튼의 건수와 뒤쪽 표시 자리를 공유합니다. 상태 표시는 연결이 넘긴 문구와 색조를 씁니다."],
     views:[["메모","claims.html","memo-tag"],["클레임","claims.html","urgent"],["상태","status-colors.html","order-all"]]},
+  {title:"작업 창의 폭과 편집기",when:"주소·저장 검토·재확인·상품 선택·상세설명을 열 때",status:"개선",at:"12-31 10:28",check:"작은 창부터 상품 편집기까지 좌우가 잘리지 않는지, 템플릿 미리보기의 원고 폭과 편집기 안쪽 도구가 그대로인지 확인합니다.",
+    found:["같은 용도로 여는 창에서도 화면마다 폭과 외곽을 다시 정했습니다."],
+    changed:["입력·검토·처리·표·편집기 다섯 폭만 둡니다. 상세설명 원고와 칸 옆 입력은 콘텐츠 크기를 유지합니다."],
+    views:[["입력","order-status.html","hold-order"],["검토","confirmations.html","order"],["처리","recheck.html","open"],["가격","price-adjust.html","picked"],["원고","image-drawer.html","t-preview"]]},
 ]

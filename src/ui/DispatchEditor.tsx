@@ -103,7 +103,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
     requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus())
   }
 
-  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} className="w-[840px]">
+  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} size="task">
     <form ref={form} noValidate className="flex max-h-[calc(100vh-64px)] flex-col" onSubmit={e => { e.preventDefault(); submit() }}>
       <DialogTitle title={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave}/>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
