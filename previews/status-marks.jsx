@@ -10,16 +10,15 @@ import {StatusBadge} from "@/ui/StatusBadge"
 import {StatusRow} from "@/ui/shell/StatusRow"
 import {FreshMark} from "@/ui/WorkCount"
 
-/** now: 지금의 점. both: 노랑·빨강 배지. danger: 빨강만 배지, 노랑은 글자색. */
+/** now: 지금의 점. both: 노랑·빨강·회색 배지. danger: 빨강·회색 배지, 노랑은 회색 배지에 글자색만. */
 export const MarkStyle=createContext("now")
 
-/** 면이 없는 상태도 배지와 같은 여백을 둬 글자의 시작 위치를 맞춘다. */
+/** 모든 상태가 배지다. 손이 가지 않아도 되는 상태는 한 가지 회색을 쓴다. 고른 줄(face-picked)에서는 회색 면이 저절로 짙어진다. */
 export function StatusMark({text,tone}){
   const style=useContext(MarkStyle)
   if(style==="now") return <StatusBadge text={text} tone={tone}/>
-  if(tone==="danger"||style==="both"&&tone==="warning") return <Badge tone={tone} className="text-label">{text}</Badge>
-  return <span className={cn("inline-flex h-5 items-center px-2 text-label whitespace-nowrap",
-    tone==="warning"?"font-medium text-warning-fg":(!tone||tone==="muted")&&"text-muted-foreground")}>{text}</span>
+  const colored=tone==="danger"||style==="both"&&tone==="warning"
+  return <Badge tone={colored?tone:"muted"} className={cn("text-label",!colored&&tone==="warning"&&"text-warning-fg")}>{text}</Badge>
 }
 
 /** 새 소식 점. 급한 정도는 숫자 색이 알리므로 점은 놓인 자리의 글자색 하나만 쓴다. */
@@ -62,7 +61,7 @@ function Orders({list}){
   </div>
 }
 
-const styles=[["now","지금","모든 상태에 색 점"],["both","1안","노랑과 빨강은 배지, 나머지는 글자만"],["danger","2안","빨강만 배지, 노랑은 글자색"]]
+const styles=[["now","지금","모든 상태에 색 점"],["both","1안","노랑과 빨강, 나머지는 회색 배지"],["danger","2안","빨강만 색 면, 나머지는 회색 배지"]]
 /** 같은 주문을 세 방식으로 나란히 놓는다. 줄을 누르면 고른 줄 위에서도 읽히는지 볼 수 있다. */
 export const StatusCompare=({state})=><div className="grid grid-cols-3 gap-6 bg-background p-4 text-body text-foreground">
   {styles.map(([id,title,about])=><MarkStyle.Provider key={id} value={id}><section aria-label={title} className="min-w-0 space-y-3">
