@@ -31,7 +31,7 @@ test("한 묶음에서 우클릭한 주문만 열고 선택은 유지한다", ()
 })
 
 test("다른 묶음, 묶음번호 누락, 상품 다중 선택은 상세를 열지 않는다", () => {
-  for (const { detail, opened } of [setup([1, 2]), setup([null, ""]), setup([1, 1], false)]) {
+  for (const { detail, opened } of [setup([1, 2]), setup([0, "0"]), setup([null, ""]), setup([1, 1], false)]) {
     const action = detail()
     assert.equal(action.disabled, true)
     action.click(new Event("click"))

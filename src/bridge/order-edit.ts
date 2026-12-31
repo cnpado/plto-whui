@@ -10,6 +10,8 @@
  * 범위: 상품명, 옵션명, 배송메세지, 수령자명, 수령자 휴대폰·전화, 우편번호·주소·상세주소. 우편번호는 ERP처럼 주소 검색으로만 바꾼다.
  */
 
+import { bundleKey } from "@/lib/order-bundle"
+
 export type EditKey = "shop_sale_name" | "shop_opt_name" | "ship_msg" | "to_name" | "to_htel" | "to_tel" | "to_zipcd" | "to_addr1" | "to_addr2"
 
 export interface FieldSpec {
@@ -94,7 +96,7 @@ export function editBlockReason(entity: Entity): string | null {
   const s = String(entity.ord_status ?? "")
   if (!EDITABLE_STATUS.includes(s)) return `${s || "이"} 상태는 수정할 수 없습니다. (수정 가능: ${EDITABLE_STATUS.join(", ")})`
   if (!entity.uniq || PAYLOAD_KEYS.some(k => k !== "editCol" && !(k in entity)))
-    return "저장에 필요한 주문 정보가 부족합니다. 주문 상세에서 확인해 주세요."
+    return "저장에 필요한 주문 정보가 부족합니다. 주문 상세에서 확인하세요."
   return null
 }
 
@@ -107,7 +109,7 @@ export function bytesOf(s: string): number {
 
 export function validate(key: EditKey, value: string): string | null {
   const f = EDIT_FIELDS[key]
-  if (f.required && value.trim() === "") return `${f.label}은(는) 꼭 입력해야 합니다.`
+  if (f.required && value.trim() === "") return `${f.label}${key === "to_addr1" ? "를" : "을"} 입력하세요.`
   if (f.allow && !f.allow.re.test(value)) return f.allow.message
   if (EMOJI.test(value) && key !== "shop_sale_name") return "이모지는 쓸 수 없습니다."
   const b = bytesOf(value)
@@ -122,6 +124,8 @@ export const raw = (entity: Entity, key: string): string => {
 
 export interface Draft {
   uniq: string
+  /** 결과를 읽지 못한 요청은 화면을 다시 열어도 재전송하거나 지우지 않는다. */
+  pending?: boolean
   solution?: string
   bundle_no: string
   /** 저장 확인 창에 보일 이름(쇼핑몰 주문번호) */
@@ -132,6 +136,41 @@ export interface Draft {
    */
   base: Record<string, unknown>
   changes: Partial<Record<EditKey, string>>
+}
+
+export type DraftGroup = {
+  scope: "order" | "bundle"
+  rows: { draft: Draft; keys: EditKey[] }[]
+}
+
+/** 검토 화면의 한 묶음은 한 번에 되돌리는 범위다. 함께 바꾼 수령 정보만 모은다. */
+export function draftGroups(drafts: Draft[]): DraftGroup[] {
+  const editable = drafts.filter(d => !d.pending)
+  const groups = new Map<string, DraftGroup>()
+  const bundles = new Map<string, DraftGroup>()
+  for (const draft of editable) {
+    const id = bundleKey(draft.bundle_no)
+    const bundle = id && JSON.stringify([draft.solution, id])
+    const keys = Object.keys(draft.changes) as EditKey[]
+    const shared = bundle ? keys.filter(k => EDIT_FIELDS[k].bundle) : []
+    if (shared.length) {
+      const group: DraftGroup = bundles.get(bundle) ?? { scope: "bundle", rows: [] }
+      group.rows.push({ draft, keys: shared })
+      bundles.set(bundle, group)
+    }
+    groups.set(draft.uniq, { scope: "order", rows: [{ draft, keys }] })
+  }
+  const result: DraftGroup[] = []
+  for (const group of bundles.values()) {
+    if (group.rows.length < 2) continue
+    result.push(group)
+    for (const { draft } of group.rows) {
+      const row = groups.get(draft.uniq)!.rows[0]
+      row.keys = row.keys.filter(k => !EDIT_FIELDS[k].bundle)
+      if (!row.keys.length) groups.delete(draft.uniq)
+    }
+  }
+  return [...result, ...groups.values()]
 }
 
 export interface DraftError {
@@ -147,6 +186,7 @@ export interface DraftError {
  */
 export class EditStore {
   private drafts = new Map<string, Draft>()
+  private pendingBundles = new Set<string>()
   private listeners = new Set<() => void>()
   private version = 0
 
@@ -154,6 +194,7 @@ export class EditStore {
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as Draft[]
       for (const d of saved) if (d?.uniq && d.changes && Object.keys(d.changes).length) this.drafts.set(d.uniq, d)
+      this.refreshPending()
     } catch {
       /* 저장본이 깨졌으면 버린다 */
     }
@@ -165,7 +206,18 @@ export class EditStore {
   }
   getVersion = () => this.version
 
+  private refreshPending() {
+    this.pendingBundles = new Set(this.list().filter(d => d.pending && hasBundleChange(d)).map(d => bundleKey(d.bundle_no)).filter(Boolean))
+  }
+
+  pendingReason(entity: Entity) {
+    if (this.drafts.get(String(entity.uniq))?.pending || this.pendingBundles.has(bundleKey(entity.bundle_no)))
+      return "먼저 표 아래에서 이 주문의 저장 결과를 확인하세요."
+    return null
+  }
+
   private emit() {
+    this.refreshPending()
     this.version++
     try {
       if (this.drafts.size) sessionStorage.setItem(this.storageKey, JSON.stringify([...this.drafts.values()]))
@@ -196,9 +248,9 @@ export class EditStore {
     return this.drafts.size
   }
 
-  cellCount(): number {
+  cellCount(drafts = this.list()): number {
     let n = 0
-    this.drafts.forEach((d) => (n += Object.keys(d.changes).length))
+    drafts.forEach((d) => (n += Object.keys(d.changes).length))
     return n
   }
 
@@ -211,6 +263,7 @@ export class EditStore {
    * 원래 값과 같아지면 그 항목의 변경을 지운다.
    */
   set(targets: Entity[], key: EditKey, value: string) {
+    if (targets.some(e => this.pendingReason(e))) return
     for (const e of targets) {
       const uniq = String(e.uniq)
       let d = this.drafts.get(uniq)
@@ -227,13 +280,19 @@ export class EditStore {
     this.emit()
   }
 
-  revert(uniq: string) {
-    if (this.drafts.delete(uniq)) this.emit()
+  revert(uniq: string, scope: DraftGroup["scope"] = "order") {
+    const group = draftGroups(this.list()).find(g => g.scope === scope && g.rows.some(r => r.draft.uniq === uniq))
+    if (!group) return
+    for (const { draft, keys } of group.rows) {
+      for (const key of keys) delete draft.changes[key]
+      if (!Object.keys(draft.changes).length) this.drafts.delete(draft.uniq)
+    }
+    this.emit()
   }
 
   clear() {
     if (!this.drafts.size) return
-    this.drafts.clear()
+    for (const [key, draft] of this.drafts) if (!draft.pending) this.drafts.delete(key)
     this.emit()
   }
 
@@ -244,10 +303,11 @@ export class EditStore {
   errors(current: Map<string, Entity>): DraftError[] {
     const out: DraftError[] = []
     this.drafts.forEach((d) => {
+      if (d.pending) return
       const e = current.get(d.uniq)
       if (e && (d.solution !== undefined && raw(e, "sol_no") !== d.solution ||
           d.bundle_no !== raw(e, "bundle_no") || d.title !== (raw(e, "shop_ord_no") || d.uniq))) {
-        out.push({ uniq: d.uniq, title: d.title, key: null, message: "편집 후 업체, 주문번호 또는 묶음이 변경되었습니다. 주문을 다시 확인해 주세요." })
+        out.push({ uniq: d.uniq, title: d.title, key: null, message: "편집 후 업체, 주문번호 또는 묶음이 변경되었습니다. 주문을 다시 확인하세요." })
         return
       }
       const block = e ? editBlockReason(e) : null
@@ -262,7 +322,7 @@ export class EditStore {
               uniq: d.uniq,
               title: d.title,
               key: k,
-              message: `고친 뒤 ERP에서 이 값이 바뀌었습니다(지금: ${now || "(비어 있음)"}). 이 주문을 되돌리고 다시 고쳐 주세요.`,
+              message: `플토 값이 ‘${now || "(비어 있음)"}’로 바뀌었습니다. 이 수정을 되돌린 뒤 다시 고치세요.`,
             })
         }
       }
@@ -271,33 +331,50 @@ export class EditStore {
   }
 
   /**
-   * 이번에 보낼 주문과 빼 둘 주문을 나눈다. current는 저장 직전에 다시 불러온 ERP 값이어야 한다.
+   * 표·검토 창·저장 요청에서 같은 기준으로 보낼 주문과 빼 둘 주문을 나눈다.
    * - 표에 없는 주문은 지금 ERP 값을 모르므로 보내지 않는다(요청에는 바뀌지 않은 칸도 들어가 옛 값으로 덮어쓸 수 있다).
    * - 묶음 항목(연락처·주소)을 고친 주문은 같은 묶음에서 고친 주문 하나라도 빠지면 함께 뺀다(묶음 안 값이 갈라지지 않게).
-   * 보낼 주문은 지금 ERP 값 위에 고친 칸만 얹는다.
    */
-  plan(current: Map<string, Entity>): SavePlan {
+  saveScope(current: Map<string, Entity>, reviewed?: ReadonlySet<string>) {
     const drafts = this.list()
     const held: SaveHold[] = []
-    const heldBundles = new Set<string>()
+    const heldBundles = new Set(this.pendingBundles)
     const onPage = drafts.filter((d) => {
-      if (current.has(d.uniq)) return true
-      held.push({ uniq: d.uniq, title: d.title, reason: "이 페이지에 없어 지금 ERP 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장해 주세요." })
-      if (d.bundle_no && hasBundleChange(d)) heldBundles.add(d.bundle_no)
+      if (d.pending) return false
+      const excluded = reviewed && !reviewed.has(d.uniq)
+      if (!excluded && current.has(d.uniq)) return true
+      held.push({ uniq: d.uniq, title: d.title, cause: excluded ? "review" : "page", reason: excluded
+        ? "검토할 때 제외한 주문입니다. 수정한 주문이 보이는 페이지에서 저장하세요."
+        : "이 페이지에 없어 지금 플토 값을 확인할 수 없습니다. 그 주문이 보이는 페이지에서 저장하세요." })
+      const bundle = bundleKey(d.bundle_no)
+      if (bundle && hasBundleChange(d)) heldBundles.add(bundle)
       return false
     })
-    const send: SavePlan["send"] = []
+    const eligible: Draft[] = []
     for (const d of onPage) {
-      if (d.bundle_no && heldBundles.has(d.bundle_no) && hasBundleChange(d)) {
-        held.push({ uniq: d.uniq, title: d.title, reason: "같은 묶음에서 고친 다른 주문이 이 페이지에 없어 묶음 연락처·주소를 함께 저장할 수 없습니다." })
+      const bundle = bundleKey(d.bundle_no)
+      if (heldBundles.has(bundle) && hasBundleChange(d)) {
+        const pending = this.pendingBundles.has(bundle)
+        held.push({ uniq: d.uniq, title: d.title, cause: pending ? "pending" : "bundle", reason: pending
+          ? "같은 합포장에 저장 미확인 주문이 있습니다. 표에서 저장 결과를 먼저 확인하세요."
+          : "같은 합포장에서 수정한 주문이 모두 보이는 페이지에서 수령 정보를 함께 저장하세요." })
         continue
       }
+      eligible.push(d)
+    }
+    return { eligible, held }
+  }
+
+  /** 저장 직전에 다시 불러온 ERP 값 위에 고친 칸만 얹어 보낸다. */
+  plan(current: Map<string, Entity>, reviewed?: ReadonlySet<string>): SavePlan {
+    const { eligible, held } = this.saveScope(current, reviewed)
+    const send = eligible.map(d => {
       const e = current.get(d.uniq)!
       const row: Record<string, unknown> = {}
       for (const k of PAYLOAD_KEYS) row[k] = e[k]
       Object.assign(row, d.changes)
-      send.push({ draft: { ...d, base: { ...d.base }, changes: { ...d.changes } }, row })
-    }
+      return { draft: { ...d, base: { ...d.base }, changes: { ...d.changes } }, row }
+    })
     return { send, held }
   }
 
@@ -314,7 +391,9 @@ export class EditStore {
       const cur = this.drafts.get(s.uniq)
       if (!o || !cur || !sameChanges(cur.changes, s.changes)) continue
       if (o.status === "saved") this.drafts.delete(s.uniq)
+      else if (o.status === "unverified") cur.pending = true
       else if (o.status === "mismatch") {
+        delete cur.pending
         const e = fresh.get(s.uniq)
         const keep: Partial<Record<EditKey, string>> = {}
         for (const f of o.fields) keep[f.key] = f.expected
@@ -328,6 +407,7 @@ export class EditStore {
 }
 
 export interface SaveHold {
+  cause: "page" | "review" | "bundle" | "pending"
   uniq: string
   title: string
   reason: string
@@ -356,12 +436,13 @@ export type SaveOutcome =
 export function verifySaved(sent: Draft[], fresh: Map<string, Entity>): SaveOutcome[] {
   return sent.map((d): SaveOutcome => {
     const e = fresh.get(d.uniq)
-    if (!e)
+    if (!e || (d.solution !== undefined && raw(e, "sol_no") !== d.solution) ||
+        d.bundle_no !== raw(e, "bundle_no") || d.title !== (raw(e, "shop_ord_no") || d.uniq))
       return {
         uniq: d.uniq,
         title: d.title,
         status: "unverified",
-        reason: "저장 후 다시 불러온 목록에 이 주문이 없어 반영 여부를 확인하지 못했습니다. 상태가 바뀌어 목록에서 빠졌을 수 있습니다.",
+        reason: "현재 목록에서 같은 주문을 찾지 못했습니다. 원래 주문과 묶음이 보이는 목록에서 저장 결과를 확인하세요.",
       }
     const fields: FieldMismatch[] = []
     for (const [k, v] of Object.entries(d.changes) as [EditKey, string][]) {
@@ -382,7 +463,8 @@ function sameChanges(a: Partial<Record<EditKey, string>>, b: Partial<Record<Edit
 /** 묶음 동기화 항목이면 같은 묶음의 수정 가능한 주문까지, 아니면 그 주문만. */
 export function editTargets(rows: Entity[], entity: Entity, key: EditKey): Entity[] {
   if (!EDIT_FIELDS[key].bundle) return [entity]
-  const b = raw(entity, "bundle_no")
-  const mates = rows.filter((r) => r !== entity && b && raw(r, "bundle_no") === b && !editBlockReason(r))
+  const b = bundleKey(entity.bundle_no)
+  if (!b) return [entity]
+  const mates = rows.filter(r => r !== entity && bundleKey(r.bundle_no) === b && !editBlockReason(r))
   return [entity, ...mates]
 }

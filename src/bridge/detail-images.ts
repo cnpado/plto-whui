@@ -17,7 +17,7 @@ export type UploadedImage = { url: string; width: number; height: number; sha256
 
 function session(): Session {
   const identity = memoIdentity()
-  if (!identity) throw Error("플레이오토 로그인 정보를 다시 확인해 주세요.")
+  if (!identity) throw Error("플토 로그인 정보를 다시 확인하세요.")
   return { account: identity.account, url: MEMO_SERVER, profile: identity }
 }
 export const imageRequest = async <T>(op: string, data = {}) => request<T>(session(), op, data)
@@ -27,15 +27,15 @@ export async function imageServer(): Promise<ImageServer> {
   try {
     const { ready, library, width } = await imageRequest<Partial<ImageServer>>("image.config")
     return { ready: !!ready, library: !!library, width: width ?? 860, reason: library === undefined ? "메모 서버를 업데이트하면 보관한 이미지를 꺼내 쓸 수 있습니다."
-      : library ? undefined : "이미지 저장소가 아직 연결되지 않았습니다. 관리자에게 알려 주세요." }
-  } catch { return { ready: false, library: false, width: 860, reason: "메모 서버에 연결하지 못했습니다. 상품 창을 닫았다가 다시 열어 주세요." } }
+      : library ? undefined : "이미지 저장소가 아직 연결되지 않았습니다. 관리자에게 알리세요." }
+  } catch { return { ready: false, library: false, width: 860, reason: "메모 서버에 연결하지 못했습니다. 상품 창을 닫았다가 다시 여세요." } }
 }
 
 /** 공개 주소의 이미지 크기. 열리지 않으면 실패한다. */
 export function measureImage(url: string) {
   return new Promise<{ width: number; height: number }>((ok, fail) => {
     const image = new Image()
-    const failed = () => { clearTimeout(timer); fail(Error("올린 이미지가 열리지 않습니다. 관리자에게 알려 주세요.")) }
+    const failed = () => { clearTimeout(timer); fail(Error("올린 이미지가 열리지 않습니다. 관리자에게 알리세요.")) }
     const timer = setTimeout(failed, 30000)
     image.onload = () => { clearTimeout(timer); ok({ width: image.naturalWidth, height: image.naturalHeight }) }
     image.onerror = failed
@@ -53,8 +53,8 @@ export async function uploadDetailImage(file: File, max: number): Promise<Upload
   const res = await fetch(signed.upload, {
     method: "PUT", headers: signed.headers, body: bytes,
     credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(120000),
-  }).catch(() => { throw Error("이미지 저장소에 연결하지 못했습니다. 계속되면 관리자에게 알려 주세요.") })
-  if (!res.ok) throw Error(`이미지 저장소가 업로드를 거부했습니다(${res.status}). 관리자에게 알려 주세요.`)
+  }).catch(() => { throw Error("이미지 저장소에 연결하지 못했습니다. 계속되면 관리자에게 알리세요.") })
+  if (!res.ok) throw Error(`이미지 저장소가 업로드를 거부했습니다(${res.status}). 관리자에게 알리세요.`)
   // 열리지 않는 주소를 상세설명에 넣지 않는다.
   await measureImage(signed.url)
   return { url: signed.url, width, height, sha256, type }

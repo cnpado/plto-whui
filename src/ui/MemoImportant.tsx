@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react"
+import { timeText } from "@/lib/date"
 import { AtSign, Check, Megaphone, Pin, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
 
-const date = (at: number) => new Date(at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+const date = timeText
 
 const DOT: Record<MemoLevel, string> = { notice: "bg-danger", pinned: "bg-danger", mention: "", open: "bg-memo-open", done: "bg-subtle-foreground" }
 const BADGE: Record<MemoLevel, string> = {
@@ -29,8 +30,8 @@ export function MemoDot({ level, label, className }: { level: MemoLevel | "pinne
 }
 
 const ICON: Record<MemoLevel, [Icon, string]> = {
-  notice: [Megaphone, "text-danger"], pinned: [Pin, "text-danger"], mention: [AtSign, "text-danger"],
-  open: [StickyNote, "text-memo-open"], done: [StickyNote, "text-subtle-foreground"],
+  notice: [Megaphone, "text-danger-fg"], pinned: [Pin, "text-danger-fg"], mention: [AtSign, "text-danger-fg"],
+  open: [StickyNote, "text-memo-open-fg"], done: [StickyNote, "text-neutral-fg"],
 }
 
 /** 메모 상태 아이콘. 상태 점과 나란히 놓이는 표와 메모 목록에서 모양만으로 메모임을 알아보게 한다. */
@@ -42,7 +43,7 @@ export function MemoIcon({ level, label, className }: { level: MemoLevel; label?
 
 /** 상태 글자 배지. 색은 점과 같은 단계를 따른다. 본문의 @이름(tag)은 다른 직원에게 보낸 것도 있어 주황을 쓴다. */
 export function MemoBadge({ level, children, className, tag=false }: { level: MemoLevel; children: ReactNode; className?: string; tag?:boolean }) {
-  return <Badge variant="secondary" className={cn("h-5 gap-1 rounded px-2 text-caption font-medium", BADGE[tag && level === "mention" ? "open" : level], className)}>
+  return <Badge className={cn(BADGE[tag && level === "mention" ? "open" : level], className)}>
     {(tag || level === "mention") && <AtSign className="size-3"/>}{children}
   </Badge>
 }
@@ -70,7 +71,7 @@ export function PinControl({ kind, disabled, noNotice, onChange }: {
 }) {
   return <div className="flex items-center gap-1">
     <PinButton on={!!kind} disabled={disabled} onToggle={() => onChange(kind ? "" : "progress")}/>
-    {kind && <ToggleGroup type="single" aria-label="고정 종류" value={kind} disabled={disabled} title={noNotice}
+    {kind && <ToggleGroup type="single" variant="segmented" aria-label="고정 종류" value={kind} disabled={disabled} title={noNotice}
       onValueChange={next => { if (next) onChange(next as PinKind) }}>
       <ToggleGroupItem value="progress" title="완료할 때까지 모든 직원에게 강조합니다">진행 중</ToggleGroupItem>
       <ToggleGroupItem value="notice" disabled={disabled || !!noNotice} title="직원마다 확인했습니다를 누를 때까지 강조합니다">공지</ToggleGroupItem>

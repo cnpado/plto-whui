@@ -7,11 +7,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, tableHeadBase } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { StatusBadge } from "./StatusBadge"
 import { TablePager, type PageState } from "./TablePager"
 import { toneText } from "./tone"
+import { Loading } from "@/components/ui/loading"
 
 /*
  * 공용 표. 화면은 열과 값만 넘기고, 칸의 모양은 종류(kind)가 정한다.
@@ -99,7 +100,7 @@ export function SortableHeader({ column, label, hint, onSort, onHeaderKey }: {
     <button
       type="button"
       className={cn(
-        "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring-soft", column.sort && "text-foreground",
+        "inline-flex max-w-full cursor-pointer items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring", column.sort && "text-foreground",
         column.align === "right" && "flex-row-reverse",
       )}
       onClick={onSort}
@@ -119,8 +120,8 @@ export function SortableHeader({ column, label, hint, onSort, onHeaderKey }: {
 }
 
 const CHECK_WIDTH = 32
-export const tableHeadClass = "sticky top-0 z-10 h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground first:rounded-l-md last:rounded-r-md"
-const cellClass = "h-(--table-row-height) border-b border-table-line px-(--table-cell-x) py-(--table-cell-y) group-last/row:border-b-0"
+export const tableHeadClass = cn(tableHeadBase, "sticky top-0 z-10 first:rounded-l-md last:rounded-r-md")
+const cellClass = "border-b border-table-line group-last/row:border-b-0"
 const alignClass = { left: "text-left", center: "text-center", right: "text-right" }
 
 export function DataTable({ label, columns, rows, empty, loading, maxHeight, selection, pager }: {
@@ -142,8 +143,8 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       <colgroup>{selection && <col style={{ width: CHECK_WIDTH }}/>}{columns.map(c => <col key={c.key} style={{ width: c.width }}/>)}</colgroup>
       <TableHeader className="[&_tr]:border-b-0">
         <TableRow className="hover:bg-transparent">
-          {selection && <TableHead scope="col" className={cn(tableHeadClass, "px-2")}>
-            {selection.onChange && <Checkbox className="block" aria-label="이 페이지 전체 선택" disabled={!rows.length} checked={selection.checked}
+          {selection && <TableHead scope="col" className={tableHeadClass}>
+            {selection.onChange && <Checkbox className="block" aria-label="이 페이지 전체 선택" disabled={loading || !rows.length} checked={selection.checked}
               onCheckedChange={() => selection.onChange?.(selection.checked !== true)}/>}
           </TableHead>}
           {columns.map(c => <TableHead key={c.key} scope="col"
@@ -155,10 +156,10 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(row => <TableRow key={row.key} data-state={row.selected ? "selected" : undefined} onClick={row.onSelect}
-          className={cn("group/row border-b-0", row.selected ? "face-picked bg-row-selected hover:bg-row-selected data-[state=selected]:bg-row-selected" : "hover:bg-row-hover")}>
-          {selection && <TableCell className={cn(cellClass, "px-2")} onClick={e => e.stopPropagation()}>
-            <Checkbox className="block" aria-label="줄 선택" checked={!!row.selected} onCheckedChange={() => row.onSelect?.()}/>
+        {rows.map(row => <TableRow key={row.key} data-state={row.selected ? "selected" : undefined} onClick={loading ? undefined : row.onSelect}
+          className="group/row border-b-0">
+          {selection && <TableCell className={cellClass} onClick={e => e.stopPropagation()}>
+            <Checkbox className="block" aria-label="줄 선택" disabled={loading || !row.onSelect} checked={!!row.selected} onCheckedChange={() => row.onSelect?.()}/>
           </TableCell>}
           {row.cells.map((value, i) => <TableCell key={columns[i].key}
             className={cn(cellClass, alignClass[columns[i].align ?? "left"])}>
@@ -168,8 +169,8 @@ export function DataTable({ label, columns, rows, empty, loading, maxHeight, sel
       </TableBody>
     </Table>
     {/* 옆으로 넘치는 표에서도 안내가 보이는 폭의 가운데에 오도록 표 밖에 둔다. */}
-    {!rows.length && (loading || empty) && <div className="sticky left-0"><EmptyMessage className="py-8 text-body">{loading ? "불러오는 중…" : empty}</EmptyMessage></div>}
+    {!rows.length && (loading || empty) && <div className="sticky left-0">{loading ? <Loading className="py-8">불러오는 중…</Loading> : <EmptyMessage className="py-8 text-body">{empty!}</EmptyMessage>}</div>}
     </div>
-    {pager && <TablePager {...pager}>{pager.total > 0 && <span className="tabular-nums">총 {count(pager.total)}건</span>}</TablePager>}
+    {pager && <TablePager {...pager} disabled={loading}>{pager.total > 0 && <span className="tabular-nums">총 {count(pager.total)}건</span>}</TablePager>}
   </div>
 }

@@ -25,6 +25,9 @@ h2{font-size:14px;line-height:20px;font-weight:600}
 h2 span{color:#737e90;font-size:12px;margin-right:12px;font-variant-numeric:tabular-nums}
 article button{font-size:12px;padding:4px 8px}
 iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
+.failed{margin:0;padding:12px 16px;background:#fdecec;color:#a11919}
+.only>header,.only>nav{display:none}
+.only section{display:block}
 @media(max-width:520px){main{padding:12px}}
 </style>
 <main>
@@ -34,7 +37,7 @@ iframe{display:block;border:0;width:100%;height:392px;background:#fafbfc}
 <section aria-label="문자 작성 상태"></section>
 </main>
 <script>
-const {states,css,globalCss,frame,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate,dispatch,imageLibrary,productForm,imageDrawer,menu,priceAdjust,claims,icons}=/*PREVIEW_DATA*/
+const {states,css,globalCss,frame,screenHeight,memo,tabs,shipments,address,confirmations,orderStatus,statusColors,category:categories,selection,categoryTemplate,dispatch,imageLibrary,productForm,productAdd,imageDrawer,menu,priceAdjust,claims,icons,recheck,panels}=/*PREVIEW_DATA*/
 const fonts=document.createElement("style")
 fonts.textContent=globalCss
 document.head.append(fonts)
@@ -43,19 +46,35 @@ const nav=document.querySelector("nav"), grid=document.querySelector("section")
 const documentUrl=URL.createObjectURL(new Blob([
   '<!doctype html><html lang="ko"><meta charset="utf-8"><style>',globalCss,
   'body{margin:0;background:#fafbfc}main{max-width:320px;margin:12px auto}</style>',
-  '<style type="text/plain" id="production">',css,'</style><body><main></main><script>',
+  '<style type="text/plain" id="production">',css,'</style><body><main></main>',
+  // 그리다 멈춘 화면을 완성된 화면으로 착각하지 않게 카드에 알린다.
+  '<script>for(const type of ["error","unhandledrejection"])addEventListener(type,e=>parent.postMessage({type:"preview-error",message:String(e.message||e.reason?.message||e.reason||type)},"*"))<\/script><script>',
   frame.replaceAll("</script","<\\/script"),"<\/script></body></html>"
 ],{type:"text/html;charset=utf-8"}))
 window.addEventListener("message",event=>{
+  if(event.data?.type==="preview-error") {
+    const card=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)?.closest("article")
+    // 크기가 바뀌는 도중에 브라우저가 내는 알림은 화면과 상관없다.
+    if(!card || event.data.message.includes("ResizeObserver")) return
+    const note=card.querySelector(".failed")??card.querySelector("header").insertAdjacentElement("afterend",document.createElement("p"))
+    note.className="failed"
+    note.textContent="미리보기를 끝까지 그리지 못했습니다. "+event.data.message
+    return
+  }
   if(!confirmations && event.data?.type!=="preview-size") return
   const view=Array.from(grid.querySelectorAll("iframe")).find(el=>el.contentWindow===event.source)
   if(!view)return
   if(confirmations && event.data?.type==="preview-focus")view.closest("article").querySelector("output").textContent="포커스 · "+event.data.label
-  if(event.data?.type==="preview-size" && Number.isFinite(event.data.height))view.style.height=Math.min(icons?1200:claims?680:productForm||imageLibrary||priceAdjust?824:menu?760:statusColors?960:dispatch?760:shipments?760:560,Math.max(128,event.data.height))+"px"
+  if(event.data?.type==="preview-size" && Number.isFinite(event.data.height))view.style.height=Math.min(screenHeight??(panels?900:icons?1200:recheck?680:claims?680:productForm||imageLibrary||priceAdjust?824:menu?760:statusColors?960:dispatch?760:shipments?760:560),Math.max(128,event.data.height))+"px"
 })
+// #only-상태이름으로 열면 그 상태 하나만 보인다. 모아 보는 화면(index.html)에서 쓴다.
+const only=location.hash.startsWith("#only-")?location.hash.slice(6):""
+document.querySelector("main").classList.toggle("only",!!only)
+if(only) new ResizeObserver(([entry])=>parent.postMessage({type:"preview-page",height:Math.ceil(entry.target.offsetHeight)},"*")).observe(document.querySelector("main"))
+const hides=(category,group,id)=>only?id!==only:category!=="전체" && category!==group
 function render(category) {
   grid.querySelectorAll("article").forEach(card=>{
-    card.hidden=category!=="전체" && category!==card.dataset.group
+    card.hidden=hides(category,card.dataset.group,card.dataset.id)
     if(!card.hidden && !card.querySelector("iframe")) card.querySelector("button").click()
   })
   for(const button of nav.children) button.setAttribute("aria-pressed",String(button.dataset.category===category))
@@ -64,7 +83,8 @@ function render(category) {
 
     const card=document.createElement("article")
     card.dataset.group=group
-    card.hidden=category!=="전체" && category!==group
+    card.dataset.id=id
+    card.hidden=hides(category,group,id)
     card.innerHTML='<header><h2><span></span></h2><button type="button">초기화</button></header>'
     card.querySelector("span").textContent=String(index+1).padStart(2,"0")
     card.querySelector("h2").append(title)
@@ -74,11 +94,12 @@ function render(category) {
     reset.onclick=()=>{
       if(confirmations) card.querySelector("output").textContent=""
       card.querySelector("iframe")?.remove()
+      card.querySelector(".failed")?.remove()
       const view=document.createElement("iframe")
       view.title=title
-      view.style.height=priceAdjust?"824px":productForm||imageLibrary?"824px":memo?"704px":(group==="오류"?520:416)+"px"
-      // 드로어는 머리말·꼬리말을 그린 안쪽 틀의 높이를 읽는다. 안쪽 틀은 스크립트를 막아 둔다.
-      view.setAttribute("sandbox","allow-scripts allow-forms"+(imageDrawer?" allow-same-origin":""))
+      view.style.height=screenHeight?screenHeight+"px":priceAdjust?"824px":productForm||imageLibrary?"824px":memo?"704px":(group==="오류"?520:416)+"px"
+      // 드로어와 참고 상품은 상세설명을 그린 안쪽 틀의 높이를 읽는다. 안쪽 틀은 스크립트를 막아 둔다.
+      view.setAttribute("sandbox","allow-scripts allow-forms"+(imageDrawer||productAdd?" allow-same-origin":""))
       view.src=documentUrl+"#"+id
       view.loading="lazy"
       card.append(view)
@@ -87,7 +108,10 @@ function render(category) {
     if(!card.hidden) reset.onclick()
   })
 }
-const groups=new Map(icons?[["all","전체"],["icons","아이콘"],["shape","모양"]]:claims?[["all","전체"],["memo","메모 버튼"],["button","클레임 버튼"],["list","목록"],["notice","알림"],["mark","주문 표시"]]:priceAdjust?[["all","전체"],["pick","고르기"],["input","입력"],["check","확인"],["notice","안내"],["save","저장"]]:imageDrawer?[["all","전체"],["body","본문"],["template","템플릿"],["insert","넣기"],["library","보관함"],["notice","안내"]]:productForm?[["all","전체"],["product","상품"],["edit","수정"],["activity","메모·로그"]]:imageLibrary?[["all","전체"],["insert","넣기"],["upload","올리기"],["manage","관리"],["notice","안내"]]:dispatch?[["all","전체"],["tabs","탭"],["status","상태"],["edit","편집"],["check","확인 필요"]]:categoryTemplate?[["all","전체"],["screen","관리 화면 시안"],["template","템플릿"],["shop","쇼핑몰"],["save","저장"]]:selection?[["all","전체"],["one","하나 고르기"],["many","여러 개 고르기"],["active","조작 중"],["menu","우클릭 메뉴"]]:categories?[["all","전체"],["folder","폴더"],["find","찾기"],["fold","접기"],["state","상태"]]:statusColors?[["all","전체"],["order","주문"],["claim","클레임"],["sale","상품"],["inquiry","문의"],["work","작업"]]:orderStatus?[["all","전체"],["hold","보류"],["instruct","출고지시"]]:confirmations?[["all","전체"],["save","저장"],["discard","삭제·폐기"]]:address?[["all","전체"],["input","입력"],["search","검색"],["errors","오류"]]:shipments?[["all","전체"],["file","파일"],["review","검토"],["problem","문제"],["results","결과"]]:tabs?[["all","전체"],["info","안내"],["errors","오류"]]:memo?[["all","전체"],["table","표"],["list","목록"],["compose","작성"],["detail","상세"],["link","주문 연결"],["phone","전화"],["other","기타"]]:[["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
+const named=new Map(panels?[["all","전체"],["info","정보를 보며 처리"],["pick","조건을 정하고 고르기"],["small","나누지 않는 창"]]:recheck?[["all","전체"],["flow","전체 흐름"],["notice","알림"],["dialog","처리 창"],["returned","다시 돌아온 주문"],["results","결과"],["button","클레임 버튼"]]:icons?[["all","전체"],["icons","아이콘"],["shape","모양"]]:claims?[["all","전체"],["memo","메모 버튼"],["button","클레임 버튼"],["list","목록"],["notice","알림"],["mark","주문 표시"]]:priceAdjust?[["all","전체"],["pick","고르기"],["input","입력"],["check","확인"],["notice","안내"],["save","저장"],["active","진행 중"],["history","기록"]]:imageDrawer?[["all","전체"],["body","본문"],["template","템플릿"],["insert","넣기"],["library","보관함"],["notice","안내"]]:productForm?[["all","전체"],["product","상품"],["edit","수정"],["activity","메모·로그"]]:imageLibrary?[["all","전체"],["insert","넣기"],["upload","올리기"],["manage","관리"],["notice","안내"]]:dispatch?[["all","전체"],["tabs","탭"],["status","상태"],["edit","편집"],["check","확인 필요"]]:categoryTemplate?[["all","전체"],["screen","관리 화면 시안"],["template","템플릿"],["shop","쇼핑몰"],["save","저장"]]:selection?[["all","전체"],["one","하나 고르기"],["many","여러 개 고르기"],["active","조작 중"],["menu","우클릭 메뉴"]]:categories?[["all","전체"],["folder","폴더"],["find","찾기"],["fold","접기"],["state","상태"]]:statusColors?[["all","전체"],["order","주문"],["claim","클레임"],["sale","상품"],["inquiry","문의"],["work","작업"]]:orderStatus?[["all","전체"],["hold","보류"],["instruct","출고지시"]]:confirmations?[["all","전체"],["save","저장"],["run","실행"],["discard","삭제·폐기"],["notice","알림"]]:address?[["all","전체"],["input","입력"],["search","검색"],["errors","오류"]]:shipments?[["all","전체"],["file","파일"],["review","검토"],["problem","문제"],["results","결과"]]:tabs?[["all","전체"],["info","안내"],["errors","오류"]]:memo?[["all","전체"],["table","표"],["list","목록"],["compose","작성"],["detail","상세"],["link","주문 연결"],["phone","전화"],["other","기타"]]:[["all","전체"],["compose","작성"],["progress","진행"],["results","결과"],["errors","오류"]])
+// 정해 둔 묶음 이름과 상태의 묶음이 다르면 상태에 적힌 묶음으로 거른다.
+const used=[...new Set(states.map(s=>s[0]))],known=[...named.values()]
+const groups=used.every(group=>known.includes(group))?named:new Map([["all","전체"],...used.map((group,i)=>["group-"+(i+1),group])])
 for(const [key,group] of groups) {
   const button=document.createElement("button")
   button.dataset.category=group

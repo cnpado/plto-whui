@@ -30,7 +30,7 @@ export function DispatchTabs({ tabs, value, pending, select, add, edit, remove }
       value={value || ALL} onValueChange={v => { if (v) select(v === ALL ? "" : v) }}>
       {tabs.map(t => <ToggleGroupItem key={t.id} value={t.id || ALL}>
         <span className="max-w-48 truncate" title={t.name}>{t.name}</span>
-        <span className={cn("font-medium tabular-nums", t.alert && t.count && !pending ? "text-warning-fg" : "text-subtle-foreground")}>
+        <span className={cn("font-medium tabular-nums", t.alert && t.count && !pending ? "text-warning-fg" : t.count || pending ? "text-muted-foreground" : "text-subtle-foreground")}>
           {pending ? "–" : formatCount(t.count)}
         </span>
       </ToggleGroupItem>)}

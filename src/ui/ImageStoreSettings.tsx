@@ -1,7 +1,10 @@
-import { useState, type FormEvent } from "react"
+import { useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import type { SettingsEdit } from "@/lib/settings-edit"
+import { RequestError } from "@/lib/submission"
+import { ReloadWarning } from "@/components/ui/load-failed"
 import { CopyButton } from "./CopyButton"
 
 export type ImageStore = { configured: boolean; accountId?: string; bucket?: string; publicBaseUrl?: string; detailWidth?: number; key?: string }
@@ -24,7 +27,9 @@ function Field({ label, hint, ...props }: { label: string; hint?: string } & Rea
 }
 
 /** 시스템 관리의 이미지 저장소. 서버가 시험 이미지를 올려 확인한 설정만 저장한다. 비밀 키는 다시 보여 주지 않는다. */
-export function ImageStoreSettings({ store, busy, save }: {
+export function ImageStoreSettings({ store, busy, save, reload, ref }: {
+  reload: () => void
+  ref?: Ref<SettingsEdit>
   /** 서버가 이 기능을 지원하지 않으면 undefined */
   store?: ImageStore
   busy: boolean
@@ -32,9 +37,20 @@ export function ImageStoreSettings({ store, busy, save }: {
 }) {
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState("")
+  const [uncertain, setUncertain] = useState(false)
   const [saved, setSaved] = useState(false)
+  const editor = useRef<HTMLFormElement>(null)
+  useImperativeHandle(ref, () => {
+    const fields = () => [...editor.current?.querySelectorAll<HTMLInputElement>("input[name]") ?? []]
+    const keys = () => fields().filter(f => f.name === "accessKeyId" || f.name === "secretAccessKey")
+    return {
+      changed: () => !uncertain && fields().some(f => f.value !== f.defaultValue),
+      sensitive: () => keys().some(f => !!f.value),
+      clearSensitive: () => { for (const field of keys()) field.value = "" },
+    }
+  }, [uncertain])
   if (!store) return <Alert variant="warning"><AlertDescription>메모 서버를 업데이트하면 여기에서 이미지 저장소를 연결할 수 있습니다.</AlertDescription></Alert>
-  const off = busy || checking
+  const off = busy || checking || uncertain
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (off) return
@@ -47,17 +63,20 @@ export function ImageStoreSettings({ store, busy, save }: {
     setChecking(true)
     try {
       await save(input)
-      // 비밀 키는 Cloudflare가 한 번만 보여 주므로 저장에 성공했을 때만 지운다.
+      // 입력 검증에서 거절된 경우에만 같은 창에서 키를 다시 쓸 수 있다.
       for (const name of ["accessKeyId", "secretAccessKey"]) (form.elements.namedItem(name) as HTMLInputElement).value = ""
       setSaved(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "연결을 확인하세요.")
+      if (err instanceof RequestError && err.result === "unknown") {
+        setUncertain(true)
+        for (const name of ["accessKeyId", "secretAccessKey"]) (form.elements.namedItem(name) as HTMLInputElement).value = ""
+      } else setError(err instanceof Error ? err.message : "연결을 확인하세요.")
     } finally { setChecking(false) }
   }
   const keyHint = store.configured ? "교체할 때만 입력" : undefined
-  return <form className="space-y-4" onSubmit={submit}>
+  return <form ref={editor} className="space-y-4" onSubmit={submit} onChange={() => { setSaved(false); setError("") }}>
     <div>
-      <strong className="block">Cloudflare R2 · {store.configured ? `연결됨 (키 끝자리 ${store.key})` : "연결 안 됨"}</strong>
+      <strong className="block font-semibold">Cloudflare R2 · {store.configured ? `연결됨 (키 끝자리 ${store.key})` : "연결 안 됨"}</strong>
       <p className="text-muted-foreground">상품 상세설명에 넣은 이미지를 이 버킷에 올립니다. 연결하면 상세설명 편집기 위에 ‘이미지 넣기’가 보입니다.</p>
     </div>
     <fieldset disabled={off} className="grid grid-cols-2 gap-x-3 gap-y-4 max-[520px]:grid-cols-1">
@@ -74,18 +93,19 @@ export function ImageStoreSettings({ store, busy, save }: {
     </fieldset>
     <section className="space-y-2">
       <div className="flex items-center gap-1">
-        <strong>버킷 CORS 정책</strong>
+        <strong className="font-semibold">버킷 CORS 정책</strong>
         <CopyButton text={CORS}/>
       </div>
       <p className="text-label text-muted-foreground">Cloudflare의 버킷 설정에 한 번 추가하세요. 이미 정책이 있으면 배열에 덧붙입니다.</p>
-      <pre className="max-h-40 overflow-auto rounded-md bg-panel p-3 text-label">{CORS}</pre>
+      <pre className="max-h-40 overflow-auto face-panel rounded-md bg-background p-3 text-label">{CORS}</pre>
     </section>
     {error && <Alert variant="destructive"><AlertTitle>{store.configured ? "저장하지 않고 기존 설정을 유지했습니다" : "저장하지 않았습니다"}</AlertTitle>
       <AlertDescription>{error}</AlertDescription></Alert>}
     {saved && <Alert variant="success"><AlertDescription>시험 이미지를 올려 확인하고 저장했습니다. 상품 상세 창을 다시 열면 적용됩니다.</AlertDescription></Alert>}
-    <div className="flex items-center gap-3">
-      <Button type="submit" disabled={off} aria-busy={checking || undefined}>{checking ? "확인하는 중" : store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
-      <span className="text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
-    </div>
+    {uncertain ? <ReloadWarning reading={busy} reload={reload}>저장 결과를 확인하지 못했습니다. 설정을 다시 불러와 버킷 이름과 키 끝자리를 확인하세요.</ReloadWarning>
+      : <div className="flex flex-wrap items-center justify-end gap-3">
+      <span className="mr-auto text-label text-muted-foreground">1×1 시험 이미지 하나가 버킷에 남습니다.</span>
+      <Button type="submit" disabled={off} loading={checking}>{store.configured ? "확인 후 변경" : "확인 후 저장"}</Button>
+    </div>}
   </form>
 }

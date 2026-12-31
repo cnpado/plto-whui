@@ -10,10 +10,10 @@ const same = (v?: string) => v?.toLowerCase().replace(/^#([\da-f])([\da-f])([\da
 
 test("문서 쪽 색 상수는 app.css 토큰과 같다", () => {
   const map = {
-    background: "background", fg: "foreground", muted: "muted-foreground", subtle: "subtle-foreground", text: "neutral-fg",
+    panel: "panel", background: "background", fg: "foreground", muted: "muted-foreground", subtle: "subtle-foreground", text: "neutral-fg",
     border: "border", tableLine: "table-line", input: "input", field: "field", fieldHover: "field-hover", accent: "accent", rowStripe: "row-stripe", rowSelected: "row-selected", overlay: "overlay",
     success: "success", danger: "danger", dangerFg: "danger-fg", dangerBg: "danger-bg", warning: "warning", elev2: "elev-2", elev3: "elev-3",
-    ring: "ring-soft", primaryHover: "primary-hover",
+    ring: "ring", ringSoft: "ring-soft", primaryHover: "primary-hover",
     info: "info", infoFg: "info-fg", infoBg: "info-bg", infoLine: "info-line",
   } as const
   for (const [key, name] of Object.entries(map)) {
@@ -50,4 +50,11 @@ test("문서 쪽 스타일은 정한 색과 모서리만 쓴다", () => {
   for (const [, value] of css.matchAll(/border(?:-(?:top|bottom)-(?:left|right))?-radius:\s*([^;}!]+)/g)) {
     for (const v of value.trim().split(/\s+/)) assert(radii.has(v), `정하지 않은 모서리 ${value}`)
   }
+})
+
+test("플토 입력과 버튼의 진한 포커스 선은 안내색과 독립된 ring이다", () => {
+  const css = overlayCss("html")
+  assert(css.includes(`outline: 2px solid ${nativeColors.ring} !important; outline-offset: -2px !important; box-shadow: 0 0 0 3px ${nativeColors.ringSoft}`))
+  assert(css.includes(`0 0 0 1px ${nativeColors.background}, 0 0 0 3px ${nativeColors.ring}`))
+  assert(!css.includes(`outline: 2px solid ${nativeColors.info}`))
 })

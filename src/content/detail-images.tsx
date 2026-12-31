@@ -50,11 +50,11 @@ export function detailImages(panel: HTMLElement, form: ProductFormSource | undef
     return image
   }
 
-  /** 상품의 템플릿. 마스터 상품과 원래 양식으로 연 창에서는 플토의 버튼을 그대로 쓴다. */
+  /** 상품의 템플릿. 원래 양식으로 연 창에서는 플토의 버튼을 그대로 쓴다. */
   function templates(): Template | null {
     const modal = panel.closest(".modal")
     const source = modal && productTemplate(modal)
-    if (!source || !form || form.view().master) return null
+    if (!source || !form) return null
     if (!template) {
       const host = document.createElement("div")
       host.setAttribute("data-whui-images", "")

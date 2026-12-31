@@ -40,7 +40,7 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
       onClick={keepListFocus}
       className={cn(
         fieldClass,
-        "flex h-8 w-fit shrink-0 cursor-pointer items-center justify-between gap-2 px-3 whitespace-nowrap data-[placeholder]:text-subtle-foreground data-[state=open]:bg-field-hover [&>span]:truncate",
+        "flex h-8 w-fit shrink-0 cursor-pointer items-center justify-between gap-2 px-3 whitespace-nowrap data-[placeholder]:text-muted-foreground data-[state=open]:bg-field-hover [&>span]:truncate",
         className,
       )}
       {...props}
@@ -100,12 +100,14 @@ function SimpleSelect({
   value,
   options,
   onChange,
+  disabled,
   className,
   "aria-label": ariaLabel,
 }: {
   value: string
   options: { label: string; value: string }[]
   onChange: (v: string) => void
+  disabled?: boolean
   className?: string
   "aria-label": string
 }) {
@@ -113,7 +115,7 @@ function SimpleSelect({
   const EMPTY = "__empty__"
   const enc = (v: string) => (v === "" ? EMPTY : v)
   return (
-    <Select value={enc(value)} onValueChange={(v) => onChange(v === EMPTY ? "" : v)}>
+    <Select disabled={disabled} value={enc(value)} onValueChange={(v) => { if (!disabled) onChange(v === EMPTY ? "" : v) }}>
       <SelectTrigger aria-label={ariaLabel} className={className}>
         <SelectValue />
       </SelectTrigger>

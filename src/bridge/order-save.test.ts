@@ -8,7 +8,8 @@ import { test } from "node:test"
 
 import { applyEdit, editedText } from "../ui/CellEditor"
 import { EditStore, PAYLOAD_KEYS, validate } from "./order-edit"
-import { saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
+import { RequestError } from "@/lib/submission"
+import { recheckDrafts, saveDrafts, type SaveDeps, type SaveReport } from "./order-save"
 
 type Entity = Record<string, unknown>
 
@@ -235,6 +236,8 @@ test("묶음 주소를 고친 주문 중 하나가 이 페이지에 없으면 �
   const s = store()
   s.set([erp.entity("1"), erp.entity("2")], "to_addr1", "새시 새구 3")
   erp.setPage(["1"])
+  await erp.deps.reload()
+  assert.deepEqual(s.plan(erp.deps.current()).held.map(h => h.cause), ["page", "bundle"])
 
   const report = await saveDrafts(s, erp.deps)
 
@@ -295,10 +298,124 @@ test("수령자명은 묶음 전체에, 배송메세지는 그 주문에만 저�
 
 test("수령자명과 배송메세지의 입력 규칙은 플토와 같다", () => {
   assert.equal(validate("to_name", "홍길동 (주)A-1"), null)
-  assert.equal(validate("to_name", ""), "수령자명은(는) 꼭 입력해야 합니다.")
+  assert.equal(validate("to_name", ""), "수령자명을 입력하세요.")
+  assert.equal(validate("to_addr1", " "), "주소를 입력하세요.")
   assert.equal(validate("to_name", "이름|"), "이름에 쓸 수 없는 글자가 있습니다.")
   assert.equal(validate("to_name", "가".repeat(30)), null)
   assert.equal(validate("to_name", "가".repeat(31)), "60바이트까지 쓸 수 있습니다. (지금 62)")
   assert.equal(validate("ship_msg", ""), null)
   assert.equal(validate("ship_msg", "가".repeat(51)), "100바이트까지 쓸 수 있습니다. (지금 102)")
+})
+
+test("응답이 끊긴 주문을 다시 보내거나 되돌리지 않고 원래 계정에서 조회만 한다",async()=>{
+  const erp = fakeErp([order("1",{ sol_no: 1 }),order("2")])
+  const s = store()
+  s.set([erp.entity("1")],"shop_sale_name","보낸 이름")
+  const first = await saveDrafts(s, { ...erp.deps, send:async rows=>{
+    await erp.deps.send(rows)
+    throw new RequestError("응답 없음")
+  }})
+  assert.equal(outcomesOf(first)[0].status,"unverified")
+  assert(s.pendingReason(erp.entity("1")))
+  s.set([erp.entity("1")],"shop_sale_name","다른 이름")
+  s.revert("1")
+  s.clear()
+  assert.equal(s.list()[0].changes.shop_sale_name,"보낸 이름")
+  s.set([erp.entity("2")],"shop_sale_name","다른 주문")
+  await saveDrafts(s,erp.deps)
+  assert.deepEqual(erp.sent.map(rows=>rows.map(row=>row.uniq)),[["1"],["2"]])
+  erp.db.get("1")!.sol_no=2
+  assert.equal((await recheckDrafts(s,erp.deps))[0].status,"unverified")
+  erp.db.get("1")!.sol_no=1
+  assert.equal((await recheckDrafts(s,erp.deps))[0].status,"saved")
+  assert.equal(erp.sent.length,2)
+  assert.equal(s.size,0)
+})
+
+test("재조회 실패는 잠금을 유지하고 값이 다름을 확인한 칸만 다시 편집한다", async()=>{
+  const erp=fakeErp([order("1")])
+  const s=store()
+  s.set([erp.entity("1")],"shop_sale_name","시험")
+  await saveDrafts(s,{ ...erp.deps, send: async()=>{throw new RequestError("응답 없음")} })
+  const result=await recheckDrafts(s,{...erp.deps,reload:async()=>{throw Error("조회 실패")}})
+  assert.equal(result[0].status,"unverified")
+  assert.equal((await recheckDrafts(s,erp.deps))[0].status,"mismatch")
+  assert.equal(s.pendingReason(erp.entity("1")),null)
+  assert.equal(s.size,1)
+  assert.equal(erp.sent.length,0)
+})
+
+test("묶음번호가 없거나 0이면 수령자와 주소를 바꿔도 그 주문 한 건만 저장한다", async () => {
+  for (const bundle_no of [0, "0", null, "", " 0 "]) {
+    const erp = fakeErp([order("1", {bundle_no}), order("2", {bundle_no})])
+    const s = store()
+    applyEdit(s, [...erp.deps.current().values()], erp.entity("1"), {to_name:"다른 이름", to_addr1:"다른 주소"})
+    assert.equal(s.size, 1)
+    await saveDrafts(s, erp.deps)
+    assert.deepEqual(erp.sent[0].map(r => r.uniq), ["1"])
+    assert.equal(erp.sent[0][0].bundle_no, bundle_no)
+    assert.equal(erp.db.get("2")!.to_name, "시험수령자")
+  }
+})
+
+test("단독 주문의 연락처 저장 여부를 확인하는 동안 다른 단독 주문을 고칠 수 있다", async () => {
+  const erp = fakeErp([order("1", {bundle_no:"0"}), order("2", {bundle_no:0})])
+  const s = store()
+  s.set([erp.entity("1")], "to_tel", "000")
+  await saveDrafts(s, {...erp.deps, send: async () => { throw new RequestError("응답 없음") }})
+  assert(s.pendingReason(erp.entity("1")))
+  assert.equal(s.pendingReason(erp.entity("2")), null)
+  s.set([erp.entity("2")], "to_name", "둘째 주문")
+  assert.deepEqual(s.plan(erp.deps.current()).send.map(x => x.draft.uniq), ["2"])
+})
+
+test("저장 전에 다른 페이지까지 다시 읽어도 검토한 주문만 보낸다", async () => {
+  const erp = fakeErp([order("1"), order("2")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_opt_name", "이전 페이지 수정")
+  s.set([erp.entity("2")], "shop_opt_name", "지금 페이지 수정")
+  const reviewed = s.plan(new Map([["2", erp.entity("2")]]))
+  const report = await saveDrafts(s, erp.deps, new Set(reviewed.send.map(item => item.draft.uniq)))
+  assert.deepEqual(erp.sent[0].map(row => row.uniq), ["2"])
+  assert.deepEqual(s.list().map(d => d.uniq), ["1"])
+  assert.equal(outcomesOf(report).find(item => item.uniq === "1")?.status, "held")
+  assert.equal(erp.db.get("1")!.shop_opt_name, "기본")
+})
+
+test("검토 당시 빠진 합포장이 다시 보이더라도 한 건만 저장하지 않는다", async () => {
+  const erp = fakeErp([order("1", {bundle_no:"A"}), order("2", {bundle_no:"A"}), order("3")])
+  const s = store()
+  s.set([erp.entity("1"), erp.entity("2")], "to_name", "수령인")
+  s.set([erp.entity("3")], "shop_opt_name", "일반 수정")
+  await saveDrafts(s, erp.deps, new Set(["1","3"]))
+  assert.deepEqual(erp.sent[0].map(row => row.uniq), ["3"])
+  assert.deepEqual(s.list().map(d => d.uniq), ["1","2"])
+})
+
+test("저장 직전 조회 도중 바뀐 초안은 다시 검토하고 보내도록 남긴다", async () => {
+  const erp = fakeErp([order("1")])
+  const s = store()
+  s.set([erp.entity("1")], "shop_opt_name", "첫 수정")
+  await assert.rejects(saveDrafts(s, { ...erp.deps, reload: async () => {
+    s.set([erp.entity("1")], "shop_opt_name", "두 번째 수정")
+  }}, new Set(["1"])), /검토한 내용이 바뀌어/)
+  assert.equal(erp.sent.length, 0)
+  assert.equal(s.list()[0].changes.shop_opt_name, "두 번째 수정")
+})
+
+test("표·검토·전송은 같은 기준으로 이번에 보낼 수 있는 주문을 센다", async () => {
+  const erp = fakeErp([order("1", {bundle_no:"A"}), order("2", {bundle_no:"A"}), order("3")])
+  const s = store()
+  s.set([erp.entity("1"), erp.entity("2")], "to_name", "수령인")
+  s.set([erp.entity("3")], "shop_opt_name", "일반 수정")
+  for (const page of [["1"], ["1", "3"], ["1", "2", "3"]]) {
+    erp.setPage(page)
+    await erp.deps.reload()
+    const current = erp.deps.current()
+    const scope = s.saveScope(current)
+    const plan = s.plan(current)
+    assert.deepEqual(scope.eligible.map(row => row.uniq), page.length === 1 ? [] : page.length === 2 ? ["3"] : page)
+    assert.deepEqual(scope.eligible.map(row => row.uniq), plan.send.map(row => row.draft.uniq))
+    assert.deepEqual(scope.held, plan.held)
+  }
 })

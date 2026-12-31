@@ -1,4 +1,4 @@
-import { RadioItem } from "@/components/ui/radio-item"
+import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { ListButton } from "@/components/ui/list-button"
 /*
  * 열 머리 필터: 머리칸의 깔때기 버튼, 거를 값을 고르는 창, 도구 줄의 「걸린 필터」 칩.
@@ -10,14 +10,14 @@ import { ListButton } from "@/components/ui/list-button"
  *   건수는 쇼핑몰 조건을 제외한 전체 검색 결과 기준이다.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
-import { Funnel, Plus, Search, X } from "@/components/icons"
+import { Funnel, Plus, X } from "@/components/icons"
 
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
+import { cn, formatCount } from "@/lib/utils"
 import { ErpSearch, type FilterOption, type HeaderFilter } from "@/bridge/erp-search"
 import type { ShopCounts } from "@/bridge/shop-counts"
 import { corpGroups, pickedCorps, type CorpGroup } from "@/lib/corp"
@@ -78,7 +78,7 @@ export function HeaderFilterButton({ filter, counts, onApply }: { filter: Header
           aria-label={`${filter.label} 필터${on ? " (걸림)" : ""}`}
           title={`${filter.label} 필터`}
           className={cn(
-            "rounded-sm text-subtle-foreground hover:text-foreground",
+            "rounded text-subtle-foreground hover:text-foreground",
             on && "bg-field-hover text-foreground",
             "data-[state=open]:bg-field-hover data-[state=open]:text-foreground",
           )}
@@ -121,7 +121,7 @@ function FilterPanel({ filter, counts: source, onApply, onClose }: { filter: Hea
       <div className="flex items-center justify-between px-3 py-2 text-label text-muted-foreground" role="status">
         {loaded?.source === source && !counts ? <>
           건수를 불러오지 못했습니다.
-          <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 시도</Button>
+          <Button variant="ghost" size="xs" onClick={() => { setLoaded(undefined); setAttempt(n => n + 1) }}>다시 불러오기</Button>
         </> : "전체 주문 집계 중…"}
       </div>
     )}
@@ -143,7 +143,8 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
         <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />
       </div>
     )}
-    <div role="radiogroup" aria-label={filter.label} className="max-h-80 overflow-y-auto overscroll-contain p-1">
+    {/* 고르면 바로 적용하고 닫으므로 방향키는 옮기기만 한다. */}
+    <RadioGroup manual aria-label={filter.label} className="max-h-80 overflow-y-auto overscroll-contain p-1">
       {items.map((o) => (
         <RadioItem key={o.value} checked={cur === o.value}
           onSelect={() => onApply(cur === o.value ? filter.selected : o.value ? [o.value] : [])}>
@@ -151,29 +152,24 @@ function SinglePanel({ filter, counts, onApply }: { filter: HeaderFilter; counts
           {counts && <span className="ml-auto tabular-nums">{(o.value ? counts.byValue.get(o.value) : counts.rows)?.toLocaleString() ?? "…"}</span>}
         </RadioItem>
       ))}
-    </div>
+    </RadioGroup>
     {items.length === 1 && <EmptyMessage>{k ? "찾는 항목이 없습니다." : "선택할 항목이 없습니다."}</EmptyMessage>}
-    {filter.note && <p className="bg-panel px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
+    {filter.note && <p className="face-panel bg-background px-3 py-2 text-label text-muted-foreground">{filter.note}</p>}
     </div>
   )
 }
 
-/** 고를 값 글자: 「쇼핑몰 법인 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
+/** 고를 값 글자: 「법인 쇼핑몰 별칭 (ID)」. 찾기·요약에도 같은 순서를 쓴다. */
 export function optionText(o: FilterOption): string {
-  return [o.label, o.corp, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
+  return [o.corp, o.label, o.alias, o.sub && `(${o.sub})`].filter(Boolean).join(" ")
 }
 
 /** 고를 값 한 줄. 법인으로 묶어 보일 때는 법인 칩을 묶음 줄에만 둔다(showCorp=false). */
 function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOption; muted?: boolean; showCorp?: boolean }) {
   return (
     <span className="min-w-0 flex-1 truncate" title={optionText(o)}>
+      {showCorp && o.corp && <CorpChip corp={o.corp} className={cn("mr-2", muted && "opacity-50")} />}
       {o.label}
-      {showCorp && o.corp && (
-        <>
-          {" "}
-          <CorpChip corp={o.corp} className={cn("mr-1", muted && "opacity-50")} />
-        </>
-      )}
       {o.alias && <span className={muted ? undefined : "font-medium text-foreground"}> {o.alias}</span>}
       {o.sub && <span className={muted ? undefined : "text-muted-foreground"}> ({o.sub})</span>}
     </span>
@@ -181,18 +177,13 @@ function OptionLabel({ option: o, muted, showCorp = true }: { option: FilterOpti
 }
 
 function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  return (
-    <label className="relative mb-1 block">
-      <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
-      <Input
-        autoFocus
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="pl-8"
-      />
-    </label>
-  )
+  return <SearchInput autoFocus withIcon containerClassName="mb-1" value={value} onValueChange={onChange} placeholder={placeholder} />
+}
+
+/** 일부만 집계된 동안에는 합계를 확정하지 않는다. */
+function orderCount(options: FilterOption[], counts?: ShopCounts) {
+  if (!counts || !options.every(o => counts.byValue.has(o.value))) return null
+  return options.reduce((total, o) => total + (counts.byValue.get(o.value) ?? 0), 0)
 }
 
 function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter; counts?: ShopCounts; onApply: (values: string[]) => void; onClose: () => void }) {
@@ -208,6 +199,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
   const pickable = shown.filter((o) => !isEmpty(o.value) || picked.has(o.value))
   const all = pickable.length > 0 && pickable.every((o) => picked.has(o.value))
   const some = !all && pickable.some((o) => picked.has(o.value))
+  const searching = !!q.trim()
+  const visibleRows = searching ? orderCount(shown, counts) : counts?.rows
+  const shownValues = new Set(shown.map(o => o.value))
+  const outside = [...picked].filter(value => !shownValues.has(value)).length
   const changed = picked.size !== filter.selected.length || filter.selected.some((v) => !picked.has(v))
   const toggle = (v: string) =>
     setPicked((p) => {
@@ -247,8 +242,7 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
     const can = g.options.filter((o) => !isEmpty(o.value) || picked.has(o.value))
     const on = can.length > 0 && can.every((o) => picked.has(o.value))
     const part = !on && can.some((o) => picked.has(o.value))
-    const n = counts && g.options.every(o => counts.byValue.has(o.value))
-      ? g.options.reduce((a, o) => a + (countOf(o.value) ?? 0), 0) : null
+    const n = orderCount(g.options, counts)
     return (
       <div className={cn("group/opt sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-muted px-2 font-medium", can.length ? "hover:bg-field-hover focus-within:bg-field-hover" : "text-subtle-foreground")}>
         <label className={cn("flex min-w-0 flex-1 items-center gap-2", can.length > 0 && "cursor-pointer")}>
@@ -281,8 +275,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
     <div className="flex min-h-0 flex-col">
       <div className="p-2 pb-1">
         {filter.options.length > 8 && <SearchBox value={q} onChange={setQ} placeholder={`${filter.label} 찾기`} />}
-        <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 font-medium hover:bg-accent">
+        <label className={cn("flex h-8 items-center gap-2 rounded-md px-2 font-medium",
+          pickable.length ? "cursor-pointer hover:bg-accent" : "text-subtle-foreground")}>
           <Checkbox
+            disabled={!pickable.length}
             checked={all ? true : some ? "indeterminate" : false}
             onCheckedChange={() =>
               setPicked((p) => {
@@ -292,8 +288,8 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
               })
             }
           />
-          <span className="flex-1">전체</span>
-          {counts && <span className="text-label text-muted-foreground tabular-nums">{counts.rows.toLocaleString()}</span>}
+          <span className="flex-1">{searching ? "검색 결과 전체" : "전체"}</span>
+          {visibleRows != null && <span className="text-label text-muted-foreground tabular-nums">{formatCount(visibleRows)}건</span>}
         </label>
       </div>
       <div className="max-h-72 overflow-y-auto overscroll-contain px-2 pb-2">
@@ -307,6 +303,10 @@ function MultiPanel({ filter, counts, onApply, onClose }: { filter: HeaderFilter
           : shown.map((o) => renderOption(o, false))}
         {shown.length === 0 && <EmptyMessage>찾는 항목이 없습니다.</EmptyMessage>}
       </div>
+      {picked.size > 0 && <p className="shrink-0 px-3 pb-2 text-label text-muted-foreground tabular-nums">
+        계정 {formatCount(picked.size)}개 선택
+        {outside > 0 && <span className="text-warning-fg"> · 검색 결과 밖 {formatCount(outside)}개</span>}
+      </p>}
       <PopoverFooter>
         <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={!filter.selected.length} onClick={() => onApply([])}>
           초기화
@@ -377,7 +377,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
     <span className="inline-flex h-6 items-center rounded-md bg-field text-label">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-md pl-2 pr-1 outline-none hover:bg-field-hover focus-visible:ring-3 focus-visible:ring-ring-soft">
+          <button type="button" className="flex h-full min-w-0 cursor-pointer items-center gap-1 rounded-l-md pl-2 pr-1 outline-none hover:bg-field-hover focus-visible:ring-2 focus-visible:ring-ring">
             {children}
           </button>
         </PopoverTrigger>
@@ -389,7 +389,7 @@ function FilterChip({ filter, counts, onApply, children }: { filter: HeaderFilte
         type="button"
         aria-label={`${filter.label} 필터 풀기`}
         onClick={() => onApply([])}
-        className="grid size-6 cursor-pointer place-items-center rounded-r-md text-muted-foreground outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring-soft"
+        className="grid size-6 cursor-pointer place-items-center rounded-r-md text-muted-foreground outline-none hover:bg-field-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-3" />
       </button>

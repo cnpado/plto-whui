@@ -9,13 +9,34 @@ const stamp={by:me,at:ago(14),author:names[me]}
 const orders=["무선 키보드 세트","저소음 마우스","노트북 거치대"].map((shop_sale_name,i)=>({
   uniq:String(501+i),shop_ord_no:"DEMO-100"+i,shop_id:["온라인몰","브랜드몰","온라인몰"][i],
   order_name:["정다온","한지우","김가람"][i],to_name:["정다온","한지우","김가람"][i],order_htel:i?("0100000000"+i):phone,
-  shop_sale_name,shop_opt_name:i?"실버":"블랙",sale_cnt:1,wdate:new Date(ago(120+i*600)).toLocaleDateString("ko-KR")
+  shop_sale_name,shop_opt_name:i?"실버":"블랙",sale_cnt:1,ord_status:i?"출고대기":"신규주문",wdate:new Date(ago(120+i*600)).toISOString()
 }))
-export const grid={memoOrders:()=>orders,screenStatus:"배송관리"}
+if(["consult-lines","consult-line-picked","link-lines"].includes(mode)){
+  orders.push({...orders[1],uniq:"509",shop_sale_name:"노트북 거치대",shop_opt_name:"접이식",sale_cnt:2})
+}
+let tableVersion=0
+const orderListeners=new Set()
+export const grid={
+  memoOrders:()=>mode==="link-no-list"||mode==="link-loading"?[]:tableVersion?orders.slice(1):orders,
+  screenStatus:"배송관리",isOrderList:true,snapshot:()=>({loading:mode==="link-loading"}),
+  getVersion:()=>tableVersion,
+  subscribe:listener=>{orderListeners.add(listener);return()=>orderListeners.delete(listener)},
+}
+export function nextOrderPage(){
+  tableVersion++
+  orderListeners.forEach(listener=>listener())
+}
 export const memoIdentity=()=>identity, injector=()=>null, useAdminSession=()=>{}, useDeployment=()=>{}
 export const localNetworkPermission=async()=>"granted",findHoldMemo=()=>undefined,watchOrderHold=()=>()=>{},completeShippedHolds=async()=>[]
 export const samePhone=(o,p)=>o.order_htel===p.replace(/\D/g,""), automaticOrder=()=>null
-export const checkAccount=()=>{},lookup=async()=>mode==="no-order"?[]:orders.slice(0,1)
+export const checkAccount=()=>{}
+export async function lookup(_session,key,manual=false){
+  if(!manual) return mode==="no-order"?[]:orders.slice(0,1)
+  if(mode==="consult-searching"&&key==="DEMO-1001") return new Promise(()=>{})
+  if(mode==="consult-failed"&&key==="DEMO-1001") throw Error("주문 조회에 실패했습니다. 다시 조회하세요.")
+  await new Promise(done=>setTimeout(done,120))
+  return orders.filter(o=>o.shop_ord_no===key).map(o=>({...o}))
+}
 export const loadErpMemos=async()=>[],memoContent=()=>"",memoTarget=()=>null,memoActions=()=>({}),htmlToText=v=>String(v)
 export const destinationLabel=d=>d.kind==="order"?"주문 보기":"상품 보기"
 export const openDestination=async()=>{throw Error("미리보기에서는 실제 업무 화면으로 이동하지 않습니다.")}
@@ -87,6 +108,8 @@ export async function request(_session,op,data={}){
   }
   let n=notes.find(n=>n.id===data.id)
   if(op==="create"||op==="createPrivate"){
+    if(mode==="posting")return new Promise(()=>{})
+    if(mode==="post-failed")throw Error("메모를 등록하지 못했습니다. 입력한 내용은 남아 있습니다. 잠시 뒤 다시 시도하세요.")
     if(op==="createPrivate")data.privateOwner=me
     n=note(String(Date.now()),data.name,data.text,0,{...data,id:String(Date.now()),version:1,important:data.important?stamp:undefined,notice:data.notice?{...stamp,seen:[me]}:undefined,messages:[msg(me,data.text,1,Date.now())]})
     notes.unshift(n)

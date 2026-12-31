@@ -3,8 +3,8 @@ import type { ErpColumn, ErpRow } from "@/bridge/erp-grid"
 export type Layout = { fixed: string[]; free: string[]; widths: Record<string, number>; native?: boolean; visibility?: Record<string, boolean> }
 
 const standard = [
-  ["ord_status", 94], ["shop_name", 203], ["shop_ord_no", 150], ["order_name", 88], ["order_tel", 150], ["to_name", 88],
-  ["shop_sale_name", 280], ["shop_opt_name", 150], ["sale_cnt", 56], ["shop_add_opt_name", 150],
+  ["ord_status", 96], ["shop_name", 204], ["shop_ord_no", 152], ["order_name", 88], ["order_tel", 152], ["to_name", 88],
+  ["shop_sale_name", 280], ["shop_opt_name", 152], ["sale_cnt", 56], ["shop_add_opt_name", 152],
 ] as const
 
 export const defaults: Layout = {
@@ -17,7 +17,7 @@ export const defaults: Layout = {
 export const productDefaults: Layout = {
   fixed: ["shop_cd", "shop_sale_name"],
   free: ["sale_status", "shop_sale_no", "c_sale_cd", "sale_price", "sale_etime", "sale_img1"],
-  widths: { shop_cd: 184, shop_sale_name: 310, sale_status: 166, shop_sale_no: 150, c_sale_cd: 148 },
+  widths: { shop_cd: 184, shop_sale_name: 312, sale_status: 168, shop_sale_no: 152, c_sale_cd: 148 },
   visibility: { widget: false },
 }
 

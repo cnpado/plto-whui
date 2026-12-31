@@ -1,47 +1,10 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
-import { Slot } from "radix-ui"
+import { toneBadge, type ToneKey } from "@/ui/tone"
 
-const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 h-5 text-label font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring-soft aria-invalid:border-destructive aria-invalid:ring-destructive-soft [&>svg]:pointer-events-none [&>svg]:size-3",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary-hover",
-        secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-field-hover",
-        destructive:
-          "bg-destructive text-destructive-foreground focus-visible:ring-destructive-soft [a&]:hover:bg-destructive-hover",
-        outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
-
-function Badge({
-  className,
-  variant = "default",
-  asChild = false,
-  ...props
-}: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "span"
-
-  return (
-    <Comp
-      data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
-      {...props}
-    />
-  )
+/** 누를 수 없는 표시. 색 면으로만 구분하고 색조가 없으면 회색이다. 누르는 것은 FilterChip, 표의 상태는 StatusBadge를 쓴다. */
+export function Badge({ tone = "muted", className, ...props }: ComponentProps<"span"> & { tone?: ToneKey }) {
+  return <span data-slot="badge" className={cn(
+    "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded px-2 text-caption font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3",
+    toneBadge[tone], className)} {...props} />
 }
-
-export { Badge, badgeVariants }

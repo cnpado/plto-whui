@@ -1,15 +1,17 @@
+import { bundleKey } from "@/lib/order-bundle"
+
 /** 같은 묶음은 첫 행 위치에 모은다. 접기는 표시만 바꾸며 ERP 행과 선택은 보존한다. */
 export function groupOrders<T extends { entity: Record<string, unknown> }>(rows: readonly T[], word = "", key = "", exact = false) {
   const groups = new Map<string, T[]>()
   const ordered: T[][] = []
   for (const row of rows) {
-    const id = String(row.entity.bundle_no ?? "")
-    const siblings = id && id !== "0" ? groups.get(id) : undefined
+    const id = bundleKey(row.entity.bundle_no)
+    const siblings = groups.get(id)
     if (siblings) siblings.push(row)
     else {
       const group = [row]
       ordered.push(group)
-      if (id && id !== "0") groups.set(id, group)
+      if (id) groups.set(id, group)
     }
   }
   const needle = word.trim().toLowerCase()
@@ -32,8 +34,8 @@ export function groupOrders<T extends { entity: Record<string, unknown> }>(rows:
 
 /** 같은 묶음번호의 행. 묶음번호가 없는 주문은 그 행만 돌려준다. */
 export function bundleMates<T extends { entity: Record<string, unknown> }>(rows: readonly T[], row: T): T[] {
-  const id = String(row.entity.bundle_no ?? "")
-  return id && id !== "0" ? rows.filter(r => r === row || String(r.entity.bundle_no ?? "") === id) : [row]
+  const id = bundleKey(row.entity.bundle_no)
+  return id ? rows.filter(r => r === row || bundleKey(r.entity.bundle_no) === id) : [row]
 }
 
 /** 묶음 단위로 내려온 결과도 최신 행부터 모아 각 묶음의 가장 늦은 수집 시각을 기준으로 삼는다. */
@@ -46,7 +48,7 @@ export function latestOrderGroups<T extends { entity: Record<string, unknown> }>
 export function visibleOrders<T extends { entity: Record<string, unknown> }>(
   ordered: T[][], collapsed: Set<string>,
 ) {
-  return ordered.flatMap(group => group.length === 1 || !collapsed.has(String(group[0].entity.bundle_no)) ? group : [group[0]])
+  return ordered.flatMap(group => group.length === 1 || !collapsed.has(bundleKey(group[0].entity.bundle_no)) ? group : [group[0]])
 }
 
 /** multi_bundle_yn은 묶음 여부만 뜻한다. 페이지 안에 동료 행이 있으면 기존 묶음 표시를 쓴다. */
@@ -54,12 +56,12 @@ export function expandableBundles(rows: readonly { entity: Record<string, unknow
   const seen = new Set<string>()
   const repeated = new Set<string>()
   for (const { entity } of rows) {
-    const id = String(entity.bundle_no ?? "")
+    const id = bundleKey(entity.bundle_no)
     if (seen.has(id)) repeated.add(id)
     seen.add(id)
   }
   return rows.map(({ entity }) => {
-    const id = String(entity.bundle_no ?? "")
+    const id = bundleKey(entity.bundle_no)
     return Number(entity.multi_bundle_yn) === 1 && !repeated.has(id) ? id : ""
   })
 }

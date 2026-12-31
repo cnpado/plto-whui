@@ -19,6 +19,12 @@ export type Claim = {
   urgent: boolean
   /** 출고 전 취소요청. 물건이 나가기 전에 멈춰야 한다 */
   stop: boolean
+  /** 플토 쇼핑몰 코드와 쇼핑몰 계정. 판매자센터를 찾을 때 쓴다 */
+  shopCode: string
+  account: string
+  noShip: boolean
+  /** SKU상품이 연결된 주문 */
+  stock: boolean
 }
 
 /** 이만큼 지나면 급한 클레임으로 올린다. */
@@ -59,6 +65,10 @@ export function toClaim(row: Record<string, unknown>, now = Date.now()): Claim |
     bundle: text(row.bundle_no),
     product: text(row.shop_sale_name) || "상품명 없음",
     shop: text(row.shop_name),
+    shopCode: text(row.shop_cd),
+    account: text(row.shop_id),
+    noShip: text(row.notice_msg) === "배송없음",
+    stock: !!Number(row.map_yn),
     number: text(row.shop_ord_no),
     ordered: text(row.wdate).slice(0, 10),
     urgent: kind !== "재확인" && (ORDER_STATUS[status].level === "danger" || days >= LATE_DAYS || stop),

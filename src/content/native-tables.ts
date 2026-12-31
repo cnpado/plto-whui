@@ -18,7 +18,7 @@ export function tableRole(rows: { heads: number; cells: number }[]): TableRole |
 const SCOPE = ".modal:not(.notice-modal-window), [ui-view^='main.']"
 /** 인쇄물, 달력, 편집기와 공지 본문처럼 제 모양이 필요한 표. 상품 수정 창은 detailModalCss가 따로 맞춘다. */
 const SKIP = ".table-lg, .table-paybill, .table-paybill-total, .chat-md-table, .ui-grid *, .ui-datepicker *, .daterangepicker *, " +
-  ".datepicker *, .datepicker, .note-editor *, .cke *, .handsontable *, [contenteditable=true] *, [ng-bind-html] *, .modal .prodform_add *"
+  ".datepicker *, .datepicker, .note-editor *, .cke *, .handsontable *, [contenteditable=true] *, [ng-bind-html] *, .modal .prodform_add *, [data-whui-rebuilt] .prodform_add *"
 
 export function syncNativeTables() {
   for (const table of document.querySelectorAll<HTMLTableElement>("table:not([data-whui-table])")) {

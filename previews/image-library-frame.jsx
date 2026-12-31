@@ -1,3 +1,4 @@
+import {type} from "./preview-input"
 import {createRoot} from "react-dom/client"
 import {useState} from "react"
 import {bridgeShadowFocus,PortalContainerContext} from "@/lib/portal"
@@ -56,11 +57,15 @@ if(scenario==="partial") void upload.add(["새 상세_01.jpg","너무 큰 이미
 const buttons=()=>Array.from(shadow.querySelectorAll("button"))
 const press=async text=>{for(let k=0;k<40;k++){const b=buttons().find(b=>b.title===text||b.getAttribute("aria-label")===text||b.textContent.startsWith(text));if(b&&!b.disabled){b.click();return}await wait(50)}throw Error("버튼을 찾지 못했습니다: "+text)}
 const steps={
+  "search-picked":["신정 휴무 안내"],
   picked:["신정 휴무 안내","저소음 볼펜 상세","배송 안내","교환·반품 안내"],
   set:["기본 배송·교환 안내","3장 모두 고르기"],saveset:["배송 안내","원산지 대한민국","세트로 저장"],
   slot:["저소음 볼펜 대표","저소음 볼펜 3색 묶음","저소음 볼펜 필기 예시"],single:["저소음 볼펜 대표"],
   bulk:["정리 필요","IMG_2093","상단_최종_수정2"],replace:["배송 안내","2판으로 되돌리기"],staff:["배송 안내"],unsaved:["배송 안내","목록에서 숨기기"],
 }[scenario]??[]
 void (async()=>{for(const step of steps){if(step==="배송 안내"||step==="IMG_2093")await wait(100);await press(step);await wait(80)}
-  if(scenario==="search"){await wait(100);const el=shadow.querySelector("input[type=search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,"가람 볼펜");el.dispatchEvent(new Event("input",{bubbles:true}))}
+  if(scenario==="search"||scenario==="search-picked"){
+    await wait(100)
+    type(shadow.querySelector('input[aria-label="이미지 찾기"]'),"가람 볼펜")
+  }
 })()

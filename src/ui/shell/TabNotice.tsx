@@ -1,7 +1,7 @@
 export const tabMessages = {
   current: (label: string) => "현재 " + label + " 화면입니다",
   session: "업무 탭 설정을 현재 화면에서만 유지합니다",
-  failed: "목록을 열지 못했습니다. 메뉴에서 다시 선택해 주세요.",
+  failed: "목록을 열지 못했습니다. 메뉴에서 다시 선택하세요.",
 }
 
 export function TabNotice({ text }: { text: string }) {

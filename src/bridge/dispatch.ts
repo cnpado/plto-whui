@@ -1,8 +1,10 @@
+import { bundleKey } from "@/lib/order-bundle"
 import { workTabKey } from "./erp-shell"
 import { dispatchOrders } from "./shipment-orders"
 export { dispatchOrders }
 import { ErpGrid, type ErpRow, type ErpSnapshot, type ErpMenuEntry } from "./erp-grid"
 import { bundleMates } from "./bundle-products"
+import { notify } from "@/lib/ask"
 import { isDispatchOrder, stages } from "@/lib/dispatch-job"
 
 // 원본 표의 열·정렬·검색·서식을 그대로 쓰고 템플릿 결과의 페이지와 선택은 별도로 관리한다.
@@ -15,7 +17,8 @@ export class DispatchGrid extends ErpGrid {
   private verified?: Awaited<ReturnType<typeof dispatchOrders>>
   private lifetime = new AbortController()
   constructor(source: ErpGrid, rows: ErpRow["entity"][], private loading: boolean, selected:string[] = [],
-    private edits?: { account:string; publish:(rows:Awaited<ReturnType<typeof dispatchOrders>>, selected:string[])=>void }) {
+    private edits?: { account:string; publish:(rows:Awaited<ReturnType<typeof dispatchOrders>>, selected:string[])=>void },
+    failure?: ErpGrid["failure"]) {
     super(...DispatchGrid.bindings(source))
     const scope = DispatchGrid.bindings(source)[2].appScope
     const columns = scope[source.wrapper.getAttribute?.("parent") || "domestic"]?.options?.columns ?? []
@@ -24,6 +27,7 @@ export class DispatchGrid extends ErpGrid {
         this.templates.set(c.key, c.template.bind(c))
     }
     this.isOrderList = true
+    this.failure = failure
     this.size = source.snapshot().pageSize || 100
     const ids = new Set(selected)
     this.records = rows.map(entity => ({ uid:String(entity.uniq), entity, isSelected:ids.has(String(entity.uniq)) }))
@@ -133,8 +137,9 @@ export class DispatchGrid extends ErpGrid {
     const contact = ["to_name","to_zipcd","to_addr1","to_addr2","to_tel","to_htel"]
     for (const item of list) {
       const old = rows.get(String(item.uniq))
-      if (!old || !old.bundle_no || !contact.some(k=>old[k]!==item[k])) continue
-      if (this.verified?.some(r=>r.bundle===String(old.bundle_no) &&
+      const bundle = bundleKey(old?.bundle_no)
+      if (!old || !bundle || !contact.some(k=>old[k]!==item[k])) continue
+      if (this.verified?.some(r=>bundleKey(r.bundle)===bundle &&
         !contact.every(k=>old[k]===item[k] || r.entity[k]===item[k] || list.some(v=>String(v.uniq)===r.id && v[k]===item[k]))))
         throw Error("같은 묶음의 이름, 주소, 연락처를 함께 수정해야 합니다. 전체에서 묶음을 확인하세요.")
     }
@@ -186,7 +191,7 @@ export class DispatchGrid extends ErpGrid {
         selectNative()
         if (matches()) return action(event)
       }
-      window.alert("주문 선택이 달라졌습니다. 다시 선택하세요.")
+      notify("주문 선택이 달라졌습니다","다시 선택하세요.")
     }
     function guard(entry:ErpMenuEntry):ErpMenuEntry {
       if (entry.kind==="sub") return {...entry,children:entry.children.map(guard)}

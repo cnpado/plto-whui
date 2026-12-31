@@ -89,3 +89,65 @@ export function categoryTree(list: ProductCategory[]): CategoryNode[] {
   for (const node of nodes.values()) (node.parent == null ? roots : nodes.get(node.parent)?.children ?? roots).push(node)
   return roots
 }
+
+// ---- 분류 고치기 ---------------------------------------------------------------
+
+/** 플토의 분류 단계: 대분류, 중분류, 소분류, 세분류 */
+export const CATEGORY_LEVELS = ["대분류", "중분류", "소분류", "세분류"]
+const NAME_BYTES = 20
+
+/** 플토와 같은 방식으로 센다. 한글은 2, 영문과 숫자는 1. */
+const nameBytes = (name: string) => [...Array(name.length).keys()].reduce((n, i) => n + (name.charCodeAt(i) >> 7 ? 2 : 1), 0)
+
+export const siblingsOf = (list: ProductCategory[], parent: number | null) => list.filter((c) => c.parent === parent)
+
+/** 쓸 수 없는 이름이면 이유. self는 이름을 바꾸는 분류. */
+export function categoryNameError(list: ProductCategory[], parent: number | null, name: string, self?: number): string {
+  if (!name) return "분류 이름을 입력하세요."
+  if (nameBytes(name) > NAME_BYTES) return "한글 10자, 영문 20자까지 쓸 수 있습니다."
+  if (siblingsOf(list, parent).some((c) => c.id !== self && c.name === name)) return "같은 자리에 이름이 같은 분류가 있습니다."
+  return ""
+}
+
+/** 같은 상위 안에서 id를 target 앞이나 뒤로 옮긴 순서. 상위가 다르거나 그대로면 null. */
+export function movedOrder(list: ProductCategory[], id: number, target: number, side: "before" | "after"): number[] | null {
+  const item = list.find((c) => c.id === id), at = list.find((c) => c.id === target)
+  if (!item || !at || id === target || item.parent !== at.parent) return null
+  const now = siblingsOf(list, item.parent).map((c) => c.id)
+  const next = now.filter((x) => x !== id)
+  next.splice(next.indexOf(target) + (side === "after" ? 1 : 0), 0, id)
+  return next.every((x, i) => x === now[i]) ? null : next
+}
+
+/** 한 칸 위(-1)나 아래(1)로 옮긴 순서. 끝이면 null. */
+export function steppedOrder(list: ProductCategory[], id: number, step: -1 | 1): number[] | null {
+  const item = list.find((c) => c.id === id)
+  if (!item) return null
+  const siblings = siblingsOf(list, item.parent)
+  const target = siblings[siblings.indexOf(item) + step]
+  return target ? movedOrder(list, id, target.id, step < 0 ? "before" : "after") : null
+}
+
+/** 같은 상위의 분류들만 주어진 순서로 다시 놓는다. */
+export function reorderCategories(list: ProductCategory[], order: number[]): ProductCategory[] {
+  const byId = new Map(list.map((c) => [c.id, c]))
+  let i = 0
+  return list.map((c) => order.includes(c.id) ? byId.get(order[i++]!)! : c)
+}
+
+/** 고친 분류 목록(next)에 앞서 조회한 건수를 옮긴다. 지운 분류의 상품은 남은 상위의 건수에서 뺀다. */
+export function mergeCategories(prev: ProductCategory[], next: ProductCategory[]): ProductCategory[] {
+  const kept = new Set(next.map((c) => c.id))
+  const totals = new Map(prev.map((c) => [c.id, c.total]))
+  for (const c of prev) {
+    if (kept.has(c.id) || !c.total) continue
+    const parents = categoryPath(prev, c.id).slice(0, -1)
+    // 상위도 지워졌으면 그 상위의 건수에 이미 들어 있다.
+    if (parents.some((p) => !kept.has(p.id))) continue
+    for (const p of parents) {
+      const total = totals.get(p.id)
+      if (total != null) totals.set(p.id, Math.max(0, total - c.total))
+    }
+  }
+  return next.map((c) => ({ ...c, total: totals.has(c.id) ? totals.get(c.id) : 0 }))
+}

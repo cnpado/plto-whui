@@ -13,7 +13,7 @@ import type { DateRange } from "react-day-picker"
 import { isRefreshKey, manualRefresh } from "@/bridge/table-refresh"
 import { activeView } from "@/bridge/erp-shell"
 import { screenTiming } from "@/lib/diag"
-import { needsWork, orderStatus } from "@/bridge/order-status"
+import { orderStatusChip } from "@/bridge/order-status"
 import { serviceStatus } from "@/bridge/service-status"
 import { cn } from "@/lib/utils"
 import { saleStatus } from "@/bridge/sale-status"
@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { FieldTrigger } from "@/components/ui/field-trigger"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -39,7 +39,7 @@ const MATCH_TYPES: Option[] = [
 ]
 
 export function PageHeader({ search, title, total, statuses, onReset, typeTabs = true }: {
-  search: ErpSearch; title: string; total?: number
+  search: ErpSearch; title: string; /** null이면 건수를 보이지 않는다. */ total?: number | null
   statuses?: StatusOption[]; onReset?: () => void
   /** 고정 틀은 유형 탭을 표 카드 안에 그리므로 false로 준다. */
   typeTabs?: boolean
@@ -108,15 +108,15 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
         // 상품 상태(SKU)는 bridge/service-status.ts, 주문 상태는 시멘틱 컬러(bridge/order-status.ts).
         const sale = online ? saleStatus(st.label) : null
         const stock = view === "main.prod_product_list" ? serviceStatus("stock_status", st.label) : null
-        const order = statusLabel === "주문 상태" ? orderStatus(st.label) : null
+        const order = statusLabel === "주문 상태" ? orderStatusChip(st.label) : null
         const tone: ToneKey | undefined = (sale ?? stock ?? order)?.tone
         return {
           label: st.label,
           count: st.count,
           active: st.active,
           tone,
-          urgent: sale ? sale.level === "caution" || sale.level === "alert" : stock?.tone === "danger" || stock?.tone === "warning" || needsWork(order),
-          hint: (sale ?? stock ?? order)?.meaning,
+          urgent: sale ? sale.level === "caution" || sale.level === "alert" : stock?.tone === "danger" || stock?.tone === "warning" || !!order?.urgent,
+          hint: (sale ?? stock)?.meaning ?? order?.hint,
           select: () => st.el.click(),
         }
       })
@@ -148,7 +148,7 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
           </Button>
           <h1 className="flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-title font-semibold">{title}</span>
-            {(total ?? s.total) != null && <span className="text-title font-semibold text-muted-foreground tabular-nums">{(total ?? s.total)?.toLocaleString()}</span>}
+            {(total === undefined ? s.total : total) != null && <span className="text-title font-semibold text-muted-foreground tabular-nums">{(total === undefined ? s.total : total)?.toLocaleString()}</span>}
           </h1>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -177,6 +177,7 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
             </div>
             <ToggleGroup
               type="single"
+              variant="segmented"
               aria-label="기간"
               className="max-w-full overflow-x-auto [scrollbar-width:none]"
               value={s.form.selectDate}
@@ -215,7 +216,6 @@ export function PageHeader({ search, title, total, statuses, onReset, typeTabs =
 function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Option[]; form: { search_key: string; search_type: string; search_word: string } }) {
   // 입력 중에는 내 값을 보이고, 입력칸을 벗어나면 ERP 값(초기화 등)을 따라간다.
   const [word, setWord] = useState(form.search_word)
-  const input = useRef<HTMLInputElement>(null)
   const [focused, setFocused] = useState(false)
   useEffect(() => {
     if (!focused) setWord(form.search_word)
@@ -230,32 +230,21 @@ function WordRow({ search, keyItems, form }: { search: ErpSearch; keyItems: Opti
         {keyItems.length > 0 && <SimpleSelect value={form.search_key} options={keyItems} onChange={(v) => search.set({ search_key: v })} aria-label="검색 항목" className="min-w-0 shrink font-medium focus-visible:z-10" />}
         <SimpleSelect value={form.search_type} options={MATCH_TYPES} onChange={(v) => search.set({ search_type: v })} aria-label="일치 방식" className="font-medium" />
       </div>
-      <div className="relative min-w-32 flex-1">
-        <Input
-          ref={input}
-          value={word}
-          onChange={(e) => {
-            setWord(e.target.value)
-            search.set({ search_word: e.target.value })
-          }}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) submit()
-          }}
-          placeholder="검색어 입력"
-          aria-label="검색어"
-          className="pr-9"
-        />
-        {word && <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기" title="검색어 지우기"
-          className="absolute inset-y-0 right-0 text-muted-foreground hover:text-foreground"
-          onMouseDown={e => e.preventDefault()}
-          onClick={() => {
-            setWord("")
-            search.set({ search_word: "" })
-            input.current?.focus()
-          }}><X className="size-4" /></Button>}
-      </div>
+      <SearchInput
+        containerClassName="min-w-32 flex-1"
+        value={word}
+        onValueChange={value => {
+          setWord(value)
+          search.set({ search_word: value })
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={e => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) submit()
+        }}
+        placeholder="검색어 입력"
+        aria-label="검색어"
+      />
       <Button className="w-24 max-sm:w-auto" onClick={submit}>
         <Search /> 검색
       </Button>

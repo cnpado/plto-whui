@@ -73,10 +73,10 @@ export function canMark(s: MemoFlags, memo: MemoRef) {
 export async function setImportant(s: MemoFlags, memo: MemoRef, code: MemoCode, target: unknown, important: boolean) {
   const note = receiptNote(s, memo)
   if (note) {
-    if (!s.note) throw Error("메모 서버에 연결된 뒤 다시 시도해 주세요.")
+    if (!s.note) throw Error("메모 서버에 연결된 뒤 다시 시도하세요.")
     return s.note(note, important)
   }
-  if (!s.flag) throw Error("메모 서버에 연결된 뒤 다시 시도해 주세요.")
+  if (!s.flag) throw Error("메모 서버에 연결된 뒤 다시 시도하세요.")
   return s.flag(String(memo.no), code, String(target), important)
 }
 

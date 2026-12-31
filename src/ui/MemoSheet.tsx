@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 /** 공동 메모와 전화 상담은 같은 자리에 겹쳐 열리므로 외곽과 제목, 작성 영역을 맞춘다. */
 export function MemoSheet({ className, ...props }: ComponentProps<"aside">) {
   return <aside {...props} className={cn(
-    "enter-right fixed top-11 right-3 flex h-[640px] max-h-[calc(100vh-56px)] w-96 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg bg-background text-body text-foreground shadow-elev-3",
+    "enter-right fixed top-11 right-3 z-(--z-sheet) flex h-[640px] max-h-[calc(100vh-56px)] w-96 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg bg-background text-body text-foreground shadow-elev-3",
     className,
   )} />
 }

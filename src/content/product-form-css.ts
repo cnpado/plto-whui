@@ -6,7 +6,7 @@ import { nativeColors as C } from "./overlays"
 
 export function productFormCss(sh: string, font: string): string {
   // 상세 창 규칙이 #id가 든 :is()를 써서 우선순위를 그보다 올린다.
-  const p = `${sh} .modal .modal-content[data-whui-product]:not(#whui-none):not(#whui-none)`
+  const p = `${sh} :is(.modal, [data-whui-page]) .modal-content[data-whui-product]:not(#whui-none):not(#whui-none)`
   const dialog = `${sh} .modal > .modal-dialog:has([data-whui-product])`
   const body = `${p} > .modal-body`
   const form = `${body} .prodform_add`
@@ -14,7 +14,7 @@ export function productFormCss(sh: string, font: string): string {
   const rows = `${section} > table[data-whui-rows]`
   const row = `${rows} > tbody > tr`
   const group = `${row} > td .input-group:not(.table-gmp *, .ng-hide)`
-  const shop = `${form} > section[data-whui-section=shop] .box-content > div > .table-p`
+  const shop = `${form} > section[data-whui-section=shop] :is(.box-content, .box-content > div) > .table-p`
   const cell = (kind: string) => `${rows} > tbody > tr > td[data-whui-cell=${kind}]`
   const on = ":not(.ng-hide)"
   const half = `${rows} > tbody > tr[data-whui-span=half] > td`
@@ -27,7 +27,7 @@ ${body} {
   display: grid; grid-template-columns: 184px minmax(0, 1fr); align-content: start; column-gap: 20px;
   flex: 1; height: auto !important; min-height: 0 !important; max-height: none !important; padding: 0 24px 0 12px !important;
   overflow-x: hidden !important; overflow-y: auto !important; scroll-padding-block: 16px;
-  background: linear-gradient(${C.border}, ${C.border}) 204px 0 / 1px 100% no-repeat; /* grid4-ok: 구분선 두께 */
+  background: linear-gradient(${C.panel}, ${C.panel}) 0 0 / 204px 100% no-repeat; /* 구역 목록은 돕는 묶음이라 회색 면에 둔다. */
 }
 ${body} > * { grid-column: 2; min-width: 0; }
 ${body} > [data-whui-product-nav] { grid-column: 1; grid-row: 1 / span 9; position: sticky; top: 0; align-self: start; max-height: calc(100vh - 176px); padding-block: 16px; overflow-y: auto; }
@@ -45,7 +45,7 @@ ${section} > .whui-note { margin: 0 0 16px; color: ${C.text}; font: 400 13px/20p
 ${section} > .whui-note > summary { display: list-item; list-style: inside disclosure-closed; width: fit-content; border-radius: 4px; color: ${C.muted}; cursor: pointer; }
 ${section} > .whui-note[open] > summary { list-style-type: disclosure-open; }
 ${section} > .whui-note > summary:hover { color: ${C.fg}; }
-${section} > .whui-note > summary:focus-visible { outline: 2px solid ${C.info}; outline-offset: 2px; }
+${section} > .whui-note > summary:focus-visible { outline: 2px solid ${C.ring}; outline-offset: 2px; }
 ${section} .alert-info { margin: 0 0 16px !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: ${C.muted} !important; font: 400 13px/20px ${font}; }
 ${section} > .whui-note > .alert-info { margin: 8px 0 0 !important; padding: 12px 16px !important; border-radius: 8px; background: ${C.field} !important; color: ${C.text} !important; }
 ${section} .alert-info :is(b, font) { color: ${C.dangerFg} !important; font-weight: 500; }
@@ -169,7 +169,7 @@ ${half} > .no-padding:has(> .text-muted) { display: flex; align-items: center; g
 ${half} > .no-padding[style*="flex"], ${half} .form-valid-check-input-group { gap: 8px; }
 ${half} > .no-padding[style*="flex"] > * { flex: 1 1 0; min-width: 0; }
 ${half} .form-valid-check-input-group > .form-valid-check-input-box { flex: 1; min-width: 0; }
-${half} .half-width { width: 100% !important; }
+${half} :is(.half-width, .third-width) { width: 100% !important; }
 ${half} > .row > [class*=col-] { flex: 1; }
 
 /* 이미지: 빈 자리의 그림은 작고 옅게 둔다. */

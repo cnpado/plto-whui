@@ -31,22 +31,29 @@ export function withAll(options: StatusOption[]): StatusOption[] {
   return [{ label: "전체", active: !picked.length, select: () => picked.forEach((o) => o.select()) }, ...options]
 }
 
-export function StatusRow({ label, options, multiple }: { label: string; options: StatusOption[]; multiple?: boolean }) {
+export function StatusRow({ label, options, multiple, inline, disabled }: {
+  label: string
+  options: StatusOption[]
+  multiple?: boolean
+  /** 도구 줄에서는 주위 여백 없이 선택한 주문의 상태만 보여 준다. */
+  inline?: boolean
+  disabled?: boolean
+}) {
   const shown = multiple ? withAll(options) : options
   return (
     <div role="group" aria-label={multiple ? `${label}, 여러 개 선택 가능` : label}
       title={multiple ? "여러 개를 함께 고를 수 있습니다." : undefined}
-      className="my-3 flex flex-wrap items-center gap-1 px-4 [@media(height<800px)]:my-1">
+      className={cn("flex flex-wrap items-center gap-1", !inline && "my-3 px-4 [@media(height<800px)]:my-1")}>
       {shown.map((o) => {
         const counted = o.count != null && o.count !== ""
-        const empty = counted && countOf(o.count) === 0
+        const empty = counted && /^0+$/.test(o.count!.trim())
         const urgent = !!o.urgent && countOf(o.count) > 0
         return (
           <FilterChip
             key={o.label}
             pressed={o.active}
+            disabled={disabled}
             title={o.hint}
-            className={cn(empty && !o.active && "text-muted-foreground")}
             // 이미 고른 「전체」나 하나만 고르는 상태를 다시 눌러 조건이 풀리거나 다시 조회하지 않게 한다.
             onPressedChange={() => { if (!o.active || (multiple && !isAllStatus(o.label))) o.select() }}
           >
@@ -54,7 +61,7 @@ export function StatusRow({ label, options, multiple }: { label: string; options
             {o.label}
             {counted && (
               <span className={cn("tabular-nums", urgent && o.tone ? cn("font-semibold group-data-[state=on]/chip:text-primary-foreground", toneText[o.tone])
-                : "font-normal text-muted-foreground group-data-[state=on]/chip:text-primary-foreground")}>
+                : cn("font-normal group-data-[state=on]/chip:text-primary-foreground", empty ? "text-subtle-foreground" : "text-muted-foreground"))}>
                 {formatCount(o.count!)}
               </span>
             )}

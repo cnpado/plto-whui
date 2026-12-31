@@ -47,6 +47,36 @@ test("배포 성공 신호가 서버와 대기 중인 PC에 전달되고 재전�
   assert.deepEqual(checks,["admin.check"])
   assert.equal(listener.state.status,"연결됨")
 })
+test("신호를 받으면 새 버전을 찾을 때까지 5초마다, 최대 5분 동안 다시 확인한다",t=>{
+  t.mock.timers.enable({apis:["setInterval","setTimeout"]})
+  const watch=status=>{
+    let socket
+    const checks=[]
+    class Socket {constructor(){socket=this;this.readyState=1} send(){this.onmessage({data:"pong"})} close(){}}
+    const releases={version:"0.1.9",status,command:op=>checks.push(op)}
+    const listener=releaseListener(releases,publicKey,origin,Socket)
+    t.after(()=>listener.close())
+    socket.onopen()
+    socket.onmessage({data:JSON.stringify(signal)})
+    return {checks,releases,listener}
+  }
+  const tick=count=>{for(let i=0;i<count;i++) t.mock.timers.tick(5000)}
+  // 이전에 받아 둔 버전이 남아 있어도 알린 버전을 찾을 때까지 계속한다.
+  const found=watch({available:"0.1.8"})
+  assert.equal(found.checks.length,1)
+  tick(3)
+  assert.equal(found.checks.length,4)
+  found.releases.status={available:"0.1.10"}
+  tick(10)
+  assert.equal(found.checks.length,4)
+  const missing=watch({available:null})
+  tick(100)
+  assert.equal(missing.checks.length,61)
+  const closed=watch({available:null})
+  closed.listener.close()
+  tick(3)
+  assert.equal(closed.checks.length,1)
+})
 test("프로필별 상태 보고, 관리자 한정 조회, 서버 교체 전 대기 요청 종료",async t=>{
   const server=start({port:0,database:":memory:",company:"1",releaseSignal:false},{version:"0.1.10"})
   t.after(()=>{if(server.listening) server.close()})

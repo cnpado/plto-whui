@@ -5,7 +5,8 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { signedRelease, supervise } from "./manager.mjs"
-import { createStore, start } from "./memos.mjs"
+import { DatabaseSync } from "node:sqlite"
+import { createStore, recheckBook, start } from "./memos.mjs"
 
 const user = id => ({ id, hash: createHash("sha256").update(id).digest("hex") })
 const users = { "1:1": user("alice"), "1:2": user("bob") }
@@ -397,4 +398,56 @@ test("원래 화면 전환 기록은 별칭으로 저장되고 관리자 상태�
   assert.match(first.who,/^[a-f0-9]{8}$/)
   assert.notEqual(first.who,"1:2")
   assert.equal(JSON.stringify(status.fallbacks).includes("bob"),false)
+})
+
+test("주문재확인은 먼저 맡은 한 명만 담당하고 30분 뒤 풀리며 처리 기록이 남는다", () => {
+  const db = new DatabaseSync(":memory:")
+  const clock = { now: Date.parse("2026-12-29T15:00:00+09:00") }
+  const book = recheckBook(db, () => clock.now)
+  const staff = ["alice", "bob"]
+  const call = (by, op, data = {}) => book({ op: "recheck." + op, id: "101", ...data }, by, staff).rechecks[0]
+  assert.equal(call("alice", "take").owner.by, "alice")
+  clock.now += 10 * 60000
+  assert.deepEqual(call("bob", "take").owner, { by: "alice", from: undefined, minutes: 10 })
+  assert.throws(() => call("bob", "done", { from: "주문재확인", to: "반품완료" }), /담당이 풀렸/)
+  clock.now += 20 * 60000
+  assert.equal(book.list()[0].owner, undefined)
+  assert.equal(book.list()[0].released, true)
+  assert.throws(() => call("alice", "later", { reason: "구매자에게 확인 중" }), /담당이 풀렸/)
+  assert.equal(call("bob", "take").owner.by, "bob")
+  assert.throws(() => call("bob", "later", { reason: "아무 말" }))
+  assert.equal(book.list()[0].owner.by, "bob")
+  assert.equal(call("bob", "later", { reason: "구매자에게 확인 중" }).later.reason, "구매자에게 확인 중")
+  clock.now = Date.parse("2026-12-29T23:59:00+09:00")
+  assert.ok(book.list()[0].later)
+  clock.now = Date.parse("2026-12-30T00:00:00+09:00")
+  assert.equal(book.list()[0].later, undefined)
+  call("alice", "take")
+  assert.throws(() => call("alice", "hand", { to: "nobody" }), /넘길 직원/)
+  const handed = call("alice", "hand", { to: "bob" })
+  assert.deepEqual([handed.owner.by, handed.owner.from], ["bob", "alice"])
+  const done = call("bob", "done", { from: "주문재확인", to: "반품완료" })
+  assert.equal(done.owner, undefined)
+  assert.equal(done.done, 0)
+  assert.deepEqual(done.log.map(l => l.kind), ["later", "hand", "done"])
+  // 되돌아온 주문을 다시 맡으면 처리 표시만 지우고 기록은 남긴다.
+  const again = call("alice", "take")
+  assert.equal(again.done, undefined)
+  assert.equal(again.log.length, 3)
+  assert.equal(call("alice", "repeat", { to: "반품완료" }).later.reason, "되돌아오는 반복 건")
+  clock.now += 5 * 86400000
+  assert.ok(book.list()[0].later)
+  clock.now += 2 * 86400000
+  assert.equal(book.list()[0].later, undefined)
+  assert.throws(() => book({ op: "recheck.take", id: "abc" }, "alice", staff))
+  db.close()
+})
+
+test("주문재확인 요청은 등록된 직원만 쓰고 목록 응답에 담당자를 싣는다", t => {
+  const store = createStore(":memory:", users)
+  t.after(() => store.close())
+  assert.deepEqual(store.handle("1:1", "alice", { op: "list" }).rechecks, [])
+  store.handle("1:1", "alice", { op: "recheck.take", id: "7" })
+  assert.equal(store.handle("1:2", "bob", { op: "list" }).rechecks[0].owner.by, "alice")
+  assert.throws(() => store.handle("1:2", "wrong", { op: "recheck.take", id: "7" }))
 })

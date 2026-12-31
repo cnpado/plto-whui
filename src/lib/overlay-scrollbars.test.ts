@@ -1,22 +1,22 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { restoreConfirmFocus } from "./overlay-scrollbars"
+import { restoreScrollFocus } from "./overlay-scrollbars"
 
-function fixture() {
+function fixture(control = "[data-confirm-focus]:enabled") {
   const body = {}
   const host = {}
   const doc = { body, activeElement: body }
   const shadow = { host, ownerDocument: doc, activeElement: null as Element | null }
   const viewport = { contains: (el: Element) => el === save } as HTMLElement
   const save = {
-    matches: (selector: string) => selector === "[data-confirm-focus]:enabled" && !save.disabled,
+    matches: (selector: string) => selector === control && !save.disabled,
     focus(options: FocusOptions) {
       assert.equal(options.preventScroll, true)
       shadow.activeElement = save
       doc.activeElement = host
     },
   } as unknown as HTMLButtonElement
-  const restore = () => restoreConfirmFocus(shadow as unknown as ShadowRoot, viewport, save)
+  const restore = () => restoreScrollFocus(shadow as unknown as ShadowRoot, viewport, save)
   return { shadow, doc, save, restore }
 }
 
@@ -43,4 +43,19 @@ test("확인 버튼이 비활성화된 경우에는 포커스를 복구하지 �
   save.disabled = true
   restore()
   assert.equal(shadow.activeElement, null)
+})
+
+test("스크롤바가 입력칸을 다시 붙일 때 이미 옮긴 초점과 비활성 상태를 존중한다", () => {
+  const {shadow, save, restore} = fixture("input:enabled, textarea:enabled, select:enabled")
+  save.disabled = true
+  restore()
+  assert.equal(shadow.activeElement, null)
+  save.disabled = false
+  const next = {} as HTMLInputElement
+  shadow.activeElement = next
+  restore()
+  assert.equal(shadow.activeElement, next)
+  shadow.activeElement = null
+  restore()
+  assert.equal(shadow.activeElement, save)
 })

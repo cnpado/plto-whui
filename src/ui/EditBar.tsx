@@ -1,33 +1,39 @@
 /*
  * 고친 내용 안내 줄과 저장 확인 창.
- * 고친 칸이 있으면 표 아래쪽 가운데에 떠 있는 줄로 「수정 N칸 · 주문 M건 [모두 되돌리기] [저장…]」을 보이고(표를 밀지 않고 겹친다),
+ * 고친 칸이 있으면 표 아래쪽 가운데에 떠 있는 줄로 「수정 N칸 · 주문 M건 [모두 되돌리기] [저장]」을 보이고(표를 밀지 않고 겹친다),
  * 저장 전에 주문별 「항목: 전 → 후」 목록과 검사 결과를 보여 준 뒤 ERP 저장 함수로 보낸다.
  * 저장은 order-save.ts가 한다: 저장 직전 다시 불러와 확인하고, 저장 뒤 다시 불러와 주문별로 확인한 주문의 초안만 지운다.
- * 결과는 주문별로 「저장 확인 / 반영 안 됨 / 확인 못 함 / 이번에 빠짐」으로 보인다.
+ * 전부 반영되면 표에서 바로 이어 간다. 결과가 섞이면 주문별로 보여 주고 그 자리에서 다시 확인한다.
  */
 import { useRef, useState, useSyncExternalStore } from "react"
-import { TriangleAlert, CircleCheck, CircleHelp, Loader2, CircleMinus, Undo2, CircleX } from "@/components/icons"
+import { CircleCheck, CircleHelp, CircleMinus, Undo2, CircleX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
-import { FloatingBar } from "@/components/ui/floating-bar"
+import { SheetEditBar } from "./SheetEditBar"
 import { DialogFrame } from "./DialogFrame"
 import { ChangeRow, ReviewItem, ReviewList } from "./SaveReview"
 import { confirmFocus } from "./confirm-focus"
 import { useSheetSave } from "./sheet-save"
-import { cn } from "@/lib/utils"
+import { holdHint, orderReport, orderReview } from "./order-review"
+import { formatCount } from "@/lib/utils"
+import { DialogTitle } from "./DialogTitle"
 import type { ErpGrid } from "@/bridge/erp-grid"
-import { EDIT_FIELDS, type EditKey, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
-import { saveDrafts, type SavePhase } from "@/bridge/order-save"
+import { EDIT_FIELDS, type EditStore, type SaveOutcome } from "@/bridge/order-edit"
+import { recheckDrafts, saveDrafts, type SavePhase } from "@/bridge/order-save"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { DialogFooter } from "./DialogFooter"
+import { Badge } from "@/components/ui/badge"
+import type { ToneKey } from "./tone"
 
 type Result =
-  | { kind: "report"; outcomes: SaveOutcome[] }
+  | { kind: "report"; outcomes: SaveOutcome[]; version: number }
   | { kind: "blocked" }
   | { kind: "error"; message: string }
   | null
 
 const PHASE_TEXT: Record<SavePhase, string> = {
-  checking: "저장 직전 ERP 값을 다시 불러오는 중…",
-  sending: "ERP에 저장하는 중…",
+  checking: "저장 직전 플토 값을 다시 불러오는 중…",
+  sending: "플토에 저장하는 중…",
   verifying: "저장됐는지 주문별로 확인하는 중…",
 }
 
@@ -47,37 +53,56 @@ export function EditBar({
   bottom: number
   onSpace: (px: number) => void
 }) {
-  useSyncExternalStore(store.subscribe, store.getVersion)
+  const version = useSyncExternalStore(store.subscribe, store.getVersion)
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<SavePhase | null>(null)
   const [result, setResult] = useState<Result>(null)
   const unsupported = grid.orderEditUnsupported()
   const saving = phase !== null
+  const busy = useRef(false)
+  const editable = store.list().filter(d => !d.pending)
+  const pending = store.size - editable.length
+  const current = editable.length || open ? currentEntities() : null
+  const scope = current ? store.saveScope(current) : null
+  const outside = scope?.held.filter(row => row.cause === "page").length
   const review = useRef<HTMLButtonElement>(null)
   useSheetSave(sheet, review, !unsupported, open || saving)
 
   const close = () => {
     if (saving) return
     setOpen(false)
-    // 결과를 본 뒤 닫으면 결과는 지운다. 모두 저장됐으면 아래 성공 줄로 남긴다.
-    if (result?.kind !== "report" || store.size) setResult(null)
+    setResult(null)
   }
 
-  if (!store.size && !open) {
-    if (result?.kind === "report")
-      return (
-        <FloatingBar bottom={bottom} onSpace={onSpace} className="border-success-line bg-success-bg text-success-fg">
-          <CircleCheck className="size-4" /> 주문 {result.outcomes.length}건이 ERP에 반영된 것을 확인했습니다.
-          <Button variant="ghost" size="sm" onClick={() => setResult(null)}>
-            닫기
-          </Button>
-        </FloatingBar>
-      )
-    return null
+  const showReport = (rows: SaveOutcome[], previous?: SaveOutcome[]) => {
+    const { outcomes, complete } = orderReport(rows, previous)
+    setResult({ kind: "report", outcomes, version: store.getVersion() })
+    setOpen(!complete)
   }
 
-  const save = async () => {
-    if (store.errors(currentEntities()).length) return
+  // 새로 편집한 뒤 되돌려도 이전 저장 완료 안내가 다시 나타나지 않게 한다.
+  const confirmed = !open && result?.kind === "report" && result.version === version
+    ? { done: result.outcomes.length, issues: [], details: () => setOpen(true), close }
+    : null
+
+  const check = async () => {
+    if (!pending || busy.current || unsupported) return
+    busy.current = true
+    try {
+      const outcomes = await recheckDrafts(store, {
+        reload: () => grid.reloadAndWait(), current: () => grid.orderEntities(), onPhase: setPhase,
+      })
+      showReport(outcomes, open && result?.kind === "report" ? result.outcomes : undefined)
+    } finally {
+      grid.finishEdit()
+      busy.current = false
+      setPhase(null)
+    }
+  }
+
+  const save = async (reviewed: ReadonlySet<string>) => {
+    if (busy.current || !reviewed.size || version !== store.getVersion() || store.errors(currentEntities()).length) return
+    busy.current = true
     setResult(null)
     try {
       const report = await saveDrafts(store, {
@@ -85,62 +110,43 @@ export function EditBar({
         current: () => grid.orderEntities(),
         send: (rows) => grid.saveOrderEdits(rows),
         onPhase: setPhase,
-      })
-      setResult(report.kind === "blocked" ? { kind: "blocked" } : { kind: "report", outcomes: report.outcomes })
+      }, reviewed)
+      if (report.kind === "blocked") setResult({ kind: "blocked" })
+      else showReport(report.outcomes)
     } catch (e) {
       setResult({ kind: "error", message: e instanceof Error ? e.message : String(e) })
     } finally {
       grid.finishEdit()
+      busy.current = false
       setPhase(null)
     }
   }
 
   return (
     <>
-      {store.size > 0 && (
-        <FloatingBar bottom={bottom} onSpace={onSpace} className="border-warning-line bg-warning-bg text-warning-fg">
-          <span className="size-2 rounded-full bg-warning" />
-          <span>
-            저장하지 않은 수정 <b className="font-semibold">{store.cellCount()}</b>칸 · 주문 <b className="font-semibold">{store.size}</b>건
-          </span>
-          {unsupported && <span className="text-destructive">· 저장할 수 없음: {unsupported}</span>}
-          <div className="ml-2 flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-warning-fg hover:bg-warning-bg-hover"
-              disabled={saving}
-              onClick={() => {
-                if (window.confirm(`수정한 ${store.cellCount()}칸을 모두 되돌릴까요?`)) store.clear()
-              }}
-            >
-              <Undo2 /> 모두 되돌리기
-            </Button>
-            <Button size="sm" ref={review} disabled={!!unsupported || saving}
-              aria-keyshortcuts="Control+s" title="저장 내용 확인 (Ctrl+S)"
-              onClick={() => {
-                setResult(null)
-                setOpen(true)
-              }}
-            >
-              저장… <kbd className="text-caption opacity-75">Ctrl+S</kbd>
-            </Button>
-          </div>
-        </FloatingBar>
-      )}
-      {open &&
+      {(store.size > 0 || confirmed) && <SheetEditBar kind="주문" bottom={bottom} onSpace={onSpace} result={confirmed} actions={store.size ? {
+        cells: store.cellCount(editable), items: editable.length, outside, reviewOnly: !scope?.eligible.length,
+        busy: saving, blocked: !!unsupported, review,
+        check: pending ? { count: pending, busy: saving && !open, reload: () => void check() } : undefined,
+        revert: () => store.clear(), open: () => { setResult(null); setOpen(true) },
+      } : undefined}>
+        {unsupported && <p className="text-table text-danger-fg">{unsupported}</p>}
+      </SheetEditBar>}
+      {open && current && scope &&
         (result?.kind === "report" ? (
-          <ResultDialog outcomes={result.outcomes} remaining={store.size} onClose={close} />
+          <ResultDialog outcomes={result.outcomes} remaining={editable.length} pending={pending}
+            checking={saving} unsupported={unsupported} onCheck={check} onClose={close} />
         ) : (
           <SaveDialog
             store={store}
-            current={currentEntities()}
+            current={current}
+            scope={scope}
             phase={phase}
             error={
               result?.kind === "error"
                 ? result.message
                 : result?.kind === "blocked"
-                  ? "저장 직전 ERP 값을 다시 보니 고칠 곳이 생겨 저장하지 않았습니다."
+                  ? "저장 직전 플토 값을 다시 보니 고칠 곳이 생겨 저장하지 않았습니다."
                   : null
             }
             onSave={save}
@@ -151,34 +157,40 @@ export function EditBar({
   )
 }
 
-const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof CircleCheck; className: string }> = {
-  saved: { label: "저장 확인", icon: CircleCheck, className: "bg-success-fill text-success-fg" },
-  mismatch: { label: "반영 안 됨", icon: CircleX, className: "bg-danger-fill text-danger-fg" },
-  unverified: { label: "확인 못 함", icon: CircleHelp, className: "bg-warning-fill text-warning-fg" },
-  held: { label: "이번에 빠짐", icon: CircleMinus, className: "bg-neutral-fill text-muted-foreground" },
+const OUTCOME_STYLE: Record<SaveOutcome["status"], { label: string; icon: typeof CircleCheck; tone: ToneKey }> = {
+  saved: { label: "저장 확인", icon: CircleCheck, tone: "success" },
+  mismatch: { label: "반영 안 됨", icon: CircleX, tone: "danger" },
+  unverified: { label: "확인 못 함", icon: CircleHelp, tone: "warning" },
+  held: { label: "이번에 빠짐", icon: CircleMinus, tone: "muted" },
 }
 const OUTCOME_ORDER: SaveOutcome["status"][] = ["mismatch", "unverified", "held", "saved"]
 
 /** 저장 결과: 주문별로 확인한 결과. 반영되지 않았거나 확인하지 못한 주문의 수정 내역은 남아 있다. */
-function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[]; remaining: number; onClose: () => void }) {
+function ResultDialog({ outcomes, remaining, pending, checking, unsupported, onCheck, onClose }: {
+  outcomes: SaveOutcome[]
+  remaining: number
+  pending: number
+  checking: boolean
+  unsupported: string | null
+  onCheck: () => void
+  onClose: () => void
+}) {
+  const canCheck = pending > 0 && !unsupported
   const count = (s: SaveOutcome["status"]) => outcomes.filter((o) => o.status === s).length
   const sorted = [...outcomes].sort((a, b) => OUTCOME_ORDER.indexOf(a.status) - OUTCOME_ORDER.indexOf(b.status))
   return (
-    <DialogFrame label="주문 정보 저장 결과" onClose={onClose} outside className="w-[620px]">
+    <DialogFrame label="주문 정보 저장 결과" onClose={checking ? undefined : onClose} outside className="w-[600px]">
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
-        <header className="px-5 py-4">
-          <h2 className="text-title font-semibold">저장 결과</h2>
-          <p className="mt-1 text-label text-muted-foreground">
-            저장 뒤 ERP 목록을 다시 불러와 주문마다 고친 칸을 확인했습니다. 확인된 주문만 수정 내역을 지웠습니다.
+        <DialogTitle title="주문 정보 저장 결과" onClose={onClose} disabled={checking}>
+          <p className="text-label text-muted-foreground">
+            {outcomes.some(o => o.status !== "saved") ? "저장이 확인된 주문만 초안에서 뺐습니다." : "보낸 내용과 현재 주문 정보가 일치합니다."}
           </p>
           <p className="mt-2 flex flex-wrap gap-2">
             {OUTCOME_ORDER.filter((s) => count(s)).map((s) => (
-              <span key={s} className={cn("inline-flex h-5 items-center rounded px-2 text-caption font-medium", OUTCOME_STYLE[s].className)}>
-                {OUTCOME_STYLE[s].label} {count(s)}
-              </span>
+              <Badge key={s} tone={OUTCOME_STYLE[s].tone} className="tabular-nums">{OUTCOME_STYLE[s].label} {formatCount(count(s))}건</Badge>
             ))}
           </p>
-        </header>
+        </DialogTitle>
         <ReviewList>
           {sorted.map((o) => {
             const st = OUTCOME_STYLE[o.status]
@@ -186,9 +198,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
             return (
               <ReviewItem key={o.uniq} warning={o.status === "mismatch"}>
                 <div className="flex items-center gap-2">
-                  <span className={cn("inline-flex h-5 items-center gap-1 rounded px-2 text-caption font-medium", st.className)}>
-                    <Icon className="size-3" /> {st.label}
-                  </span>
+                  <Badge tone={st.tone}><Icon aria-hidden /> {st.label}</Badge>
                   <span className="font-medium">{o.title}</span>
                 </div>
                 {o.status === "mismatch" && (
@@ -197,8 +207,8 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
                       <div key={f.key} className="grid grid-cols-[96px_1fr] gap-2 py-0">
                         <dt className="text-label text-muted-foreground">{EDIT_FIELDS[f.key].label}</dt>
                         <dd className="min-w-0 text-label [overflow-wrap:anywhere]">
-                          보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 ERP 값{" "}
-                          <b className="font-medium text-destructive">{f.actual || "(비어 있음)"}</b>
+                          보낸 값 <b className="font-medium">{f.expected || "(비어 있음)"}</b> · 지금 플토 값{" "}
+                          <b className="font-medium text-danger-fg">{f.actual || "(비어 있음)"}</b>
                         </dd>
                       </div>
                     ))}
@@ -209,12 +219,13 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
             )
           })}
         </ReviewList>
-        <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
-          {remaining > 0 && <span className="text-label text-muted-foreground">남은 수정 내역: 주문 {remaining}건 (다시 저장하거나 되돌릴 수 있습니다)</span>}
-          <Button {...confirmFocus} size="sm" className="ml-auto" onClick={onClose}>
-            닫기
-          </Button>
-        </footer>
+        <DialogFooter>
+          {pending > 0 ? <span className="mr-auto min-w-0 flex-1 text-label text-muted-foreground">
+            {unsupported || (checking ? "주문을 다시 불러오는 중…" : `미확인 ${formatCount(pending)}건의 반영 여부만 조회합니다.`)}
+          </span> : remaining > 0 && <span className="mr-auto text-label text-muted-foreground">초안에 남은 주문 {formatCount(remaining)}건을 검토하세요.</span>}
+          <Button {...(!canCheck && confirmFocus)} variant={canCheck ? "outline" : "default"} disabled={checking} onClick={onClose}>닫기</Button>
+          {canCheck && <Button loading={checking} onClick={onCheck}>저장 결과 확인</Button>}
+        </DialogFooter>
       </div>
     </DialogFrame>
   )
@@ -223,6 +234,7 @@ function ResultDialog({ outcomes, remaining, onClose }: { outcomes: SaveOutcome[
 function SaveDialog({
   store,
   current,
+  scope,
   phase,
   error,
   onSave,
@@ -230,76 +242,71 @@ function SaveDialog({
 }: {
   store: EditStore
   current: Map<string, Record<string, unknown>>
+  scope: ReturnType<EditStore["saveScope"]>
   phase: SavePhase | null
   error: string | null
-  onSave: () => void
+  onSave: (reviewed: ReadonlySet<string>) => void
   onClose: () => void
 }) {
-  const drafts = store.list()
+  const drafts = store.list().filter(d => !d.pending)
   const errors = store.errors(current)
   const saving = phase !== null
-  const offPage = drafts.filter((d) => !current.has(d.uniq)).length
-  const saveBlocked = errors.length > 0 || drafts.length === offPage
-  const errorsOf = (uniq: string) => errors.filter((e) => e.uniq === uniq)
+  const { held, eligible } = scope
+  const groups = orderReview(drafts, errors, held)
+  const saveBlocked = errors.length > 0 || !eligible.length
+  const onlyHeld = !saving && !eligible.length
 
   return (
-    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[620px]">
+    <DialogFrame label="주문 정보 저장" onClose={saving ? undefined : onClose} outside className="w-[600px]">
       <div className="flex max-h-[80vh] flex-col overflow-y-auto">
-        <header className="px-5 py-4">
-          <h2 className="text-title font-semibold">주문 정보 저장</h2>
-          <p className="mt-1 text-label text-muted-foreground">
-            주문 {drafts.length}건 · {store.cellCount()}칸을 ERP 「주문 정보 저장」과 같은 방식으로 저장합니다. 저장 직전 목록을 다시 불러와 지금 ERP 값 위에 고친 칸만 얹어 보내고,
-            저장 뒤 다시 불러와 주문마다 반영됐는지 확인합니다.
+        <DialogTitle title="주문 정보 저장" onClose={onClose} disabled={saving}>
+          <p className="text-label text-muted-foreground">
+            수정 {formatCount(drafts.length)}건 · {formatCount(store.cellCount(drafts))}칸
+            {held.length > 0 && <span className="ml-2 text-warning-fg">이번 저장 제외 {formatCount(held.length)}건</span>}
           </p>
-        </header>
+        </DialogTitle>
         <ReviewList>
-          {drafts.map((d) => {
-            const errs = errorsOf(d.uniq)
-            const blocked = errs.find((e) => e.key === null)
-            return (
-              <ReviewItem key={d.uniq} warning={errs.length > 0}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{d.title}</span>
-                  {!current.has(d.uniq) && <span className="text-muted-foreground">· 이 페이지에 없음 — 이번에 저장하지 않음</span>}
-                  <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving} onClick={() => store.revert(d.uniq)}>
-                    <Undo2 /> 이 주문 되돌리기
-                  </Button>
+          {groups.map(({ scope, uniq, parts, titles, warning, excluded }) => {
+            const bundle = scope === "bundle"
+            return <ReviewItem key={scope + uniq} warning={warning}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{bundle ? `합포장 ${formatCount(titles.length)}건 · 수령 정보` : titles[0]}</span>
+                {excluded && <span className="text-label text-warning-fg">{excluded}</span>}
+                <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground" disabled={saving}
+                  onClick={() => {
+                    store.revert(uniq, scope)
+                    if (!store.list().some(d => !d.pending)) onClose()
+                  }}>
+                  <Undo2 /> {bundle ? "수령 정보 되돌리기" : "되돌리기"}
+                </Button>
+              </div>
+              {parts.map(({ title, blocked, fields }, index) => (
+                <div key={index}>
+                  {bundle && <p className="text-label text-muted-foreground">{parts.length === 1 ? titles.join(" · ") : title}</p>}
+                  {blocked && <p className="text-label text-danger-fg">{blocked}</p>}
+                  <dl>
+                    {fields.map(({ key, before, after, error }) => <ChangeRow key={key} label={EDIT_FIELDS[key].label}
+                      before={before || "(비어 있음)"} after={after || "(비어 있음)"} error={error} />)}
+                  </dl>
                 </div>
-                {blocked && <p className="text-label text-destructive">{blocked.message}</p>}
-                <dl>
-                  {(Object.entries(d.changes) as [EditKey, string][]).map(([k, v]) => {
-                    const err = errs.find((e) => e.key === k)
-                    const before = d.base[k] == null ? "" : String(d.base[k])
-                    return <ChangeRow key={k} label={EDIT_FIELDS[k].label} before={before || "(비어 있음)"}
-                      after={v || "(비어 있음)"} error={err?.message} />
-                  })}
-                </dl>
-              </ReviewItem>
-            )
+              ))}
+            </ReviewItem>
           })}
         </ReviewList>
-        <footer className="face-panel flex shrink-0 flex-wrap items-center gap-2 rounded-b-lg bg-background px-5 py-3">
-          {errors.length > 0 ? (
-            <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <TriangleAlert className="size-4" /> 고칠 곳 {errors.length}개가 있어 저장할 수 없습니다.
-            </span>
-          ) : phase ? (
-            <span className="inline-flex items-center gap-1 text-label text-muted-foreground">{PHASE_TEXT[phase]}</span>
-          ) : error ? (
-            <span className="inline-flex items-center gap-1 text-label text-destructive">
-              <TriangleAlert className="size-4" /> {error}
-            </span>
-          ) : offPage ? (
-            <span className="text-label text-muted-foreground">이 페이지에 없는 주문 {offPage}건은 지금 ERP 값을 확인할 수 없어 저장하지 않습니다.</span>
-          ) : null}
-          <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" size="sm" className="ml-auto" disabled={saving} onClick={onClose}>
-            취소
-          </Button>
-          <Button {...(!saveBlocked && !saving && confirmFocus)} size="sm" disabled={saving || saveBlocked} onClick={onSave}>
-            {saving && <Loader2 className="animate-spin" />}
-            주문 {drafts.length - offPage}건 저장
-          </Button>
-        </footer>
+        <DialogFooter notice={errors.length > 0 ? <Alert variant="destructive"><AlertTitle>고칠 곳 {formatCount(errors.length)}개가 있어 저장할 수 없습니다</AlertTitle></Alert>
+          : !phase && error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}>
+          <p role="status" className="mr-auto min-w-0 text-label text-muted-foreground">{phase ? PHASE_TEXT[phase]
+            : !errors.length && !error ? holdHint(held) : ""}</p>
+          {onlyHeld ? <Button {...confirmFocus} onClick={onClose}>표로 돌아가기</Button> : <>
+            <Button {...(saveBlocked && !saving && confirmFocus)} variant="outline" disabled={saving} onClick={onClose}>
+              취소
+            </Button>
+            <Button {...(!saveBlocked && !saving && confirmFocus)} loading={saving} disabled={saveBlocked}
+              onClick={() => onSave(new Set(eligible.map(draft => draft.uniq)))}>
+              주문 {formatCount(eligible.length)}건 저장
+            </Button>
+          </>}
+        </DialogFooter>
       </div>
     </DialogFrame>
   )

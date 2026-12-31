@@ -2,6 +2,14 @@ export type JobOrder = { id:string; bundle:string }
 export type Entity = Record<string,unknown>
 export const stages = ["신규주문","주문보류","출고대기","출고보류","운송장출력","출고완료"] as const
 export type Stage = typeof stages[number]
+
+/** 머리말 전체 건수와 선택 범위의 건수를 같은 순서로 센다. */
+export function stageCounts(rows: readonly Entity[]) {
+  const counts = new Map<unknown, number>()
+  for (const { ord_status } of rows) counts.set(ord_status, (counts.get(ord_status) ?? 0) + 1)
+  return stages.map(stage => ({ stage, count: counts.get(stage) ?? 0 }))
+}
+
 const actions = {
   "주문보류": ["신규주문"],
   "주문보류 해제": ["주문보류"],
@@ -18,6 +26,24 @@ export function actionsFor(rows:Entity[]) {
   if (!rows.length) return []
   return (Object.keys(actions) as DispatchAction[]).filter(action =>
     rows.every(row => actions[action].some(status => row.ord_status === status)))
+}
+
+/** 처리 버튼에 미리 보이는 제한과 실행 직전의 검사를 같은 선택으로 계산한다. */
+export function dispatchLimits(rows: Entity[], submitted: ReadonlySet<string>) {
+  let mixed = 0, pending = 0
+  for (const row of rows) {
+    if (row.dispatch_mixed) mixed++
+    if (submitted.has(String(row.uniq))) pending++
+  }
+  const blocks = (action: DispatchAction) =>
+    (mixed > 0 && !action.includes("보류")) || (pending > 0 && action === "운송장 전송")
+  return { mixed, pending, blocks }
+}
+
+/** 선택한 주문을 다시 읽은 뒤 순서가 달라져도 같은 주문끼리 비교한다. */
+export function changedStages(before: Entity[], fresh: { entity: Entity }[]) {
+  const original = new Map(before.map(row => [String(row.uniq), row.ord_status]))
+  return fresh.filter(({ entity }) => original.has(String(entity.uniq)) && original.get(String(entity.uniq)) !== entity.ord_status).length
 }
 
 export function isDispatchOrder(row: {entity:Entity}) {

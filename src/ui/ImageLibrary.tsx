@@ -3,13 +3,14 @@
  * 왼쪽은 용도, 가운데는 이미지, 오른쪽은 마지막에 누른 이미지의 정보, 아래는 넣을 순서다.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { dayText } from "@/lib/date"
 import { ArrowRight, Check, EyeOff, ImagePlus, Images, Layers, Loader2, RefreshCw, Trash2, X } from "@/components/icons"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SimpleSelect } from "@/components/ui/select"
@@ -21,13 +22,17 @@ import {
 import type { ImageUpload } from "@/lib/image-upload"
 import { cn, formatCount } from "@/lib/utils"
 import { CopyButton } from "./CopyButton"
-import { confirmFocus } from "./confirm-focus"
+import { LoadFailed } from "@/components/ui/load-failed"
+import { Loading } from "@/components/ui/loading"
+import { ConfirmDialog } from "./ConfirmDialog"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 const PLACE = { detail: "상세설명에 넣기", slot: "상품 이미지에 넣기", template: "머리말·꼬리말에 넣기", manage: "" }
 const PURPOSE_OPTIONS = [{ value: "", label: "용도 없음" }, ...PURPOSES.map((p) => ({ value: p.id as string, label: p.label }))]
 const target = (image: LibraryImage) => image.product || image.brand || "전체 공용"
-const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { year: "numeric", month: "numeric", day: "numeric" })
-const reason = (err: unknown) => err instanceof Error && err.message ? err.message : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."
+const day = (at: number) => dayText(at)
+const reason = (err: unknown) => err instanceof Error && err.message ? err.message : "저장하지 못했습니다. 잠시 후 다시 시도하세요."
 
 type Where = LibraryFilter | { set: string }
 
@@ -90,19 +95,15 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
 
   return (
     <div className="flex h-[min(800px,calc(100vh-64px))] flex-col overflow-hidden rounded-lg bg-background text-table text-foreground">
-      <header className="flex shrink-0 items-center gap-3 py-3 pr-3 pl-5">
-        <div className="mr-auto flex min-w-0 items-baseline gap-3">
-          <h2 className="shrink-0 text-title font-semibold">이미지 보관함</h2>
-          {!manage && <p className="min-w-0 truncate text-muted-foreground">{[PLACE[context.place], context.product || context.brand].filter(Boolean).join(" · ")}</p>}
-        </div>
-        <Input type="search" className="w-72" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="이름, 용도, 브랜드, 상품으로 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} />
+      <DialogTitle title="이미지 보관함" onClose={onClose} tools={<>
+        <p className="mr-auto min-w-0 truncate text-muted-foreground">{!manage && [PLACE[context.place], context.product || context.brand].filter(Boolean).join(" · ")}</p>
+        <SearchInput containerClassName="w-72" value={query} onValueChange={setQuery} placeholder="이름, 용도, 브랜드, 상품으로 찾기" aria-label="이미지 찾기" autoComplete="off" spellCheck={false} />
         {upload && <UploadButton upload={upload} />}
-        <Button variant="ghost" size="icon" aria-label="닫기" onClick={onClose}><X /></Button>
-      </header>
+      </>} />
       {upload ? <UploadStatus upload={upload} /> : (
         <div className="shrink-0 px-5 pb-3"><Alert>
           <AlertTitle>새 이미지는 올릴 수 없습니다</AlertTitle>
-          <AlertDescription>이미지 저장소가 연결되지 않았습니다. 이미 보관한 이미지는 그대로 쓸 수 있습니다. 연결은 관리자에게 요청해 주세요.</AlertDescription>
+          <AlertDescription>이미지 저장소가 연결되지 않았습니다. 이미 보관한 이미지는 그대로 쓸 수 있습니다. 연결은 관리자에게 요청하세요.</AlertDescription>
         </Alert></div>
       )}
       {view.status === "ready" ? (
@@ -129,10 +130,7 @@ export function ImageLibrary({ source, upload, context, insertable = true, onIns
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 place-content-center justify-items-center gap-3 border-t border-table-line p-8 text-center">
-          {view.status === "loading" ? <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 motion-safe:animate-spin" />이미지를 불러오는 중입니다.</p> : <>
-            <p role="alert" className="text-body">{view.message || "보관함을 불러오지 못했습니다."}</p>
-            <Button variant="outline" onClick={source.reload}><RefreshCw />다시 불러오기</Button>
-          </>}
+          {view.status === "loading" ? <Loading>이미지를 불러오는 중…</Loading> : <LoadFailed reload={source.reload}>{view.message || "보관함을 불러오지 못했습니다."}</LoadFailed>}
         </div>
       )}
       {!manage && <Tray images={chosen} max={max} onMove={(from, to) => setPicked((now) => movePick(now, from, to))} onRemove={(id) => setPicked((now) => now.filter((p) => p !== id))}
@@ -168,9 +166,10 @@ function UploadStatus({ upload }: { upload: ImageUpload }) {
     <AlertTitle>{failed.length}장을 올리지 못했습니다</AlertTitle>
     <AlertDescription>
       <ul className="max-h-20 overflow-y-auto">{failed.map(({ file, message }, i) => <li key={i}>{file.name} · {message}</li>)}</ul>
-      <Button variant="outline" size="sm" className="mt-2" onClick={() => void upload.retry()}>다시 시도</Button>
     </AlertDescription>
-  </Alert></div>
+  </Alert>
+    <Button variant="outline" size="sm" className="mt-2" onClick={() => void upload.retry()}><RefreshCw />다시 시도</Button>
+  </div>
 }
 
 function Nav({ images, sets, context, query, where, onGo }: { images: LibraryImage[]; sets: ImageSet[]; context: LibraryContext; query: string; where: Where; onGo: (where: Where) => void }) {
@@ -226,7 +225,7 @@ function Card({ image, order, active, manage, fresh, disabled, onPress }: { imag
 }
 
 function Nothing({ where, query, total, onAll }: { where: Where; query: string; total: number; onAll: () => void }) {
-  if (!total) return <EmptyMessage className="py-16">아직 보관한 이미지가 없습니다. 위의 ‘새 이미지 올리기’로 시작해 주세요.</EmptyMessage>
+  if (!total) return <EmptyMessage className="py-16">아직 보관한 이미지가 없습니다. 위의 ‘새 이미지 올리기’로 시작하세요.</EmptyMessage>
   const text = query.trim() ? "맞는 이미지가 없습니다."
     : where === "suggested" ? "이 상품에 맞는 이미지가 아직 없습니다."
     : where === "untagged" ? "모든 이미지에 용도가 있습니다."
@@ -243,7 +242,7 @@ function SetBar({ set, ids, manage, remove, onPick }: { set: ImageSet; ids: stri
     <p className="mr-auto flex min-w-0 items-center gap-2 font-semibold"><Layers className="size-4 shrink-0" /><span className="truncate">{set.name}</span></p>
     <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => { setError(""); remove().catch((e) => setError(reason(e))) }}><Trash2 />세트 풀기</Button>
     {!manage && <Button variant="outline" size="sm" disabled={!ids.length} onClick={() => onPick(ids)}>{ids.length}장 모두 고르기</Button>}
-    {error && <p role="alert" className="w-full text-destructive">{error}</p>}
+    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
   </div>
 }
 
@@ -281,15 +280,15 @@ function Info({ image, source, update, canReplace }: { image: LibraryImage; sour
       <TextField label="브랜드" value={image.brand} placeholder="비우면 전체 공용" save={(brand) => save({ brand })} />
       <TextField label="상품" value={image.product} placeholder="특정 상품에만 쓸 때" save={(product) => save({ product })} />
     </div>
-    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted-foreground">
       <dt>크기</dt><dd className="text-right tabular-nums">{image.width ? `${image.width} × ${image.height}` : "-"}</dd>
       <dt>올림</dt><dd className="text-right tabular-nums">{[image.by, day(image.added)].filter(Boolean).join(" · ")}</dd>
       <dt>꺼내 쓴 횟수</dt><dd className="text-right tabular-nums">{formatCount(image.used)}회</dd>
       <dt>주소</dt><dd className="justify-self-end"><CopyButton text={image.url} /></dd>
     </dl>
-    {image.shared && <section className="face-card grid gap-2 rounded-lg bg-background p-3">
-      <h3 className="flex items-center gap-2 font-semibold">공용 이미지<Badge variant="secondary">{image.shared.version}판</Badge></h3>
+    {image.shared && <section className="mt-2 grid gap-2">
+      <h3 className="panel-heading flex items-center gap-2">공용 이미지<Badge>{image.shared.version}판</Badge></h3>
       <p className="text-muted-foreground">교체하면 이 이미지를 쓰는 모든 상품이 함께 바뀝니다.</p>
       {canReplace ? <FileButton label="새 버전으로 올릴 이미지" size="sm" onFiles={([file]) => setChange({ file })}><RefreshCw />새 이미지로 교체</FileButton>
         : <p className="text-muted-foreground">교체는 관리자만 할 수 있습니다.</p>}
@@ -310,15 +309,9 @@ type Change = { file: File } | { version: number }
 
 /** 판매 중인 상품이 바로 바뀌므로 바꾸기 전에 한 번 묻는다. */
 function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; change: Change; run: () => Promise<void>; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [preview, setPreview] = useState("")
-  useEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
   useEffect(() => {
     if (!("file" in change)) return
     const reader = new FileReader()
@@ -332,22 +325,15 @@ function ReplaceDialog({ image, change, run, onClose }: { image: LibraryImage; c
     setError("")
     try { await run(); onClose() } catch (err) { setError(reason(err)); setBusy(false) }
   }
-  return <dialog ref={dialog} role="alertdialog" aria-labelledby="replace-title" aria-describedby="replace-body"
-    onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }} onKeyDown={(e) => e.stopPropagation()}
-    className="visible fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg bg-background p-6 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
-    <h2 id="replace-title" className="text-title font-semibold">{undo ? `${change.version}판으로 되돌릴까요?` : "새 이미지로 교체할까요?"}</h2>
-    <p id="replace-body" className="mt-2 text-muted-foreground">{image.name} 이미지를 쓰는 모든 상품에 바로 반영됩니다. 몇 분 걸릴 수 있습니다. 지금 이미지는 이전 판으로 보관합니다.</p>
-    {preview && <div className="mt-4 flex items-center gap-3">
+  return <ConfirmDialog title={undo ? `${change.version}판으로 되돌릴까요?` : "새 이미지로 교체할까요?"}
+    body={`${image.name} 이미지를 쓰는 모든 상품에 바로 반영됩니다. 몇 분 걸릴 수 있습니다. 지금 이미지는 이전 판으로 보관합니다.`}
+    action={undo ? "되돌리기" : "교체"} busy={busy} error={error} onAnswer={(yes) => { if (yes) void confirm(); else onClose() }}>
+    {preview && <div className="flex items-center gap-3">
       <img src={image.url} alt="지금 이미지" className="h-40 min-w-0 flex-1 rounded-md bg-muted object-contain" />
       <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
       <img src={preview} alt="새 이미지" className="h-40 min-w-0 flex-1 rounded-md bg-muted object-contain" />
     </div>}
-    {error && <p role="alert" className="mt-3 text-destructive">{error}</p>}
-    <div className="mt-5 flex justify-end gap-2">
-      <Button variant="outline" disabled={busy} onClick={onClose}>취소</Button>
-      <Button {...confirmFocus} disabled={busy} onClick={() => void confirm()}>{busy && <Loader2 className="motion-safe:animate-spin" />}{undo ? "되돌리기" : "교체"}</Button>
-    </div>
-  </dialog>
+  </ConfirmDialog>
 }
 
 /** 관리 화면에서 여러 장을 고르면 한 번에 정리한다. */
@@ -363,14 +349,14 @@ function Bulk({ images, update, onClear }: { images: LibraryImage[]; update: (id
     try { await update(images.map((i) => i.id), patch); onClear() } catch (err) { setError(reason(err)) } finally { setBusy(false) }
   }
   return <div className="grid gap-4">
-    <div className="flex items-center justify-between"><h3 className="text-body font-semibold">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
+    <div className="flex items-center justify-between"><h3 className="panel-heading">선택한 {images.length}장</h3><Button variant="ghost" size="sm" onClick={onClear}>선택 해제</Button></div>
     <div className="grid gap-1"><span className="text-label font-medium text-muted-foreground">용도</span>
       <SimpleSelect aria-label="선택한 이미지의 용도" className="w-full" value={purpose} options={[{ value: "", label: "바꾸지 않음" }, ...PURPOSE_OPTIONS.slice(1)]} onChange={setPurpose} />
     </div>
     <Row label="브랜드"><Input value={brand} placeholder="바꾸지 않음" autoComplete="off" onChange={(e) => setBrand(e.target.value)} /></Row>
-    {error && <p role="alert" className="text-destructive">{error}</p>}
-    <Button disabled={busy || (!purpose && !brand.trim())} onClick={() => void save({ ...purpose && { purpose: purpose as Purpose }, ...brand.trim() && { brand: brand.trim() } })}>
-      {busy && <Loader2 className="motion-safe:animate-spin" />}{images.length}장에 적용
+    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    <Button loading={busy} disabled={(!purpose && !brand.trim())} onClick={() => void save({ ...purpose && { purpose: purpose as Purpose }, ...brand.trim() && { brand: brand.trim() } })}>
+      {images.length}장에 적용
     </Button>
     <Button variant="ghost" size="sm" className="justify-self-start text-muted-foreground" disabled={busy} onClick={() => void save({ hidden: !hidden })}><EyeOff />{hidden ? "다시 보이기" : "목록에서 숨기기"}</Button>
   </div>
@@ -381,7 +367,7 @@ function Tray({ images, max, insertable, onMove, onRemove, saveSet, onInsert }: 
   const drag = useRef<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const limit = Number.isFinite(max) ? `최대 ${max}장까지 넣을 수 있습니다.` : ""
-  return <footer className="flex min-h-16 shrink-0 items-center gap-3 border-t border-table-line px-5 py-3">
+  return <DialogFooter panels>
     {images.length ? <ul aria-label="넣을 순서" className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
       {images.map((image, i) => <li key={image.id} className="shrink-0">
         <Button variant="ghost" draggable aria-label={`${i + 1}번째 ${image.name} 빼기`} title={`${image.name}\n끌어서 순서를 바꾸고 누르면 뺍니다.`}
@@ -402,11 +388,11 @@ function Tray({ images, max, insertable, onMove, onRemove, saveSet, onInsert }: 
           <X className="absolute hidden group-hover:block group-focus-visible:block" />
         </Button>
       </li>)}
-    </ul> : <p className="min-w-0 flex-1 text-muted-foreground">넣을 이미지를 누르세요. {limit || "누른 순서대로 들어갑니다."}</p>}
+    </ul> : <p className="flex min-h-10 min-w-0 flex-1 items-center text-muted-foreground">넣을 이미지를 누르세요. {limit || "누른 순서대로 들어갑니다."}</p>}
     {images.length > 0 && limit && <span className="text-muted-foreground tabular-nums">{images.length}/{max}</span>}
     {images.length > 1 && max !== 1 && <SaveSet save={saveSet} />}
     <Button disabled={!images.length || !insertable} title={insertable ? undefined : "읽기 전용이라 넣을 수 없습니다."} onClick={onInsert}><Images />{images.length > 1 ? `${images.length}장 넣기` : "넣기"}</Button>
-  </footer>
+  </DialogFooter>
 }
 
 function SaveSet({ save }: { save: (name: string) => Promise<void> }) {
@@ -425,8 +411,8 @@ function SaveSet({ save }: { save: (name: string) => Promise<void> }) {
         try { await save(name.trim()); setOpen(false); setName("") } catch (err) { setError(reason(err)) } finally { setBusy(false) }
       }}>
         <Row label="세트 이름"><Input value={name} placeholder="예: 기본 배송·교환 안내" autoComplete="off" onChange={(e) => setName(e.target.value)} /></Row>
-        {error && <p role="alert" className="text-destructive">{error}</p>}
-        <Button type="submit" disabled={busy || !name.trim()}>저장</Button>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+        <Button type="submit" loading={busy} disabled={!name.trim()}>저장</Button>
       </form>
     </PopoverContent>
   </Popover>

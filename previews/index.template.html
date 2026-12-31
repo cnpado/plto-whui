@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>조사하고 개선한 화면 · PLTO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#1c2028;font:14px/20px "Asta Sans Variable","Malgun Gothic",sans-serif}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:20px;line-height:28px}
+h2{font-size:20px;line-height:28px}
+h3{font-size:14px;line-height:20px;font-weight:600}
+main{display:grid;grid-template-columns:304px minmax(0,1fr);min-height:100vh}
+aside{background:#f5f6f8;padding:24px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+aside h1{padding:0 12px 16px}
+aside h3{padding:24px 12px 8px;color:#555f71;font-weight:500;font-size:12px;line-height:16px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+aside button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:36px;padding:8px 12px;border-radius:8px;text-align:left}
+aside button:hover{background:#e7eaf0}
+aside button[aria-current=true]{background:#20242b;color:#fff}
+aside button span:last-child{flex:none;font-size:12px;color:#555f71;font-variant-numeric:tabular-nums}
+aside button[aria-current=true] span:last-child{color:#fff}
+article{padding:24px 32px 32px;min-width:0}
+.when{color:#555f71;margin-top:4px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin:24px 0;max-width:1120px}
+.facts ul{padding-left:20px;margin-top:8px}
+.facts li+li{margin-top:4px}
+.note{margin:24px 0;max-width:720px}
+.day{margin:32px 0 8px}
+.checks{list-style:none;margin:0;padding:0;max-width:880px}
+.checks li{display:grid;grid-template-columns:48px 1fr;gap:12px;padding:12px 0;border-top:1px solid #dfe2e8}
+.checks time{color:#555f71;font-variant-numeric:tabular-nums}
+.checks button{padding:0;font-weight:600;text-align:left}
+.checks button:hover{text-decoration:underline}
+.checks p{margin-top:4px;word-break:keep-all}
+nav{display:flex;flex-wrap:wrap;gap:16px;border-bottom:1px solid #dfe2e8}
+nav button{padding:8px 0;color:#555f71;font-weight:500}
+nav button:hover{color:#1c2028}
+nav button[aria-pressed=true]{color:#1c2028;box-shadow:inset 0 -2px #1c2028}
+.open{display:inline-block;margin:12px 0;color:#1c2028}
+.stage{overflow:hidden;background:#f5f6f8}
+iframe{display:block;border:0;height:920px;transform-origin:0 0}
+:focus-visible{outline:2px solid #365fc4;outline-offset:2px}
+@media(max-width:900px){main{display:block}aside{position:static;height:auto}.facts{grid-template-columns:1fr;gap:16px}article{padding:16px}}
+</style>
+<main><aside><h1>조사하고 개선한 화면</h1></aside><article></article></main>
+<script>
+const {survey,galleries}=/*INDEX_DATA*/
+const aside=document.querySelector("aside"),article=document.querySelector("article")
+const add=(parent,tag,text,attrs={})=>{const el=document.createElement(tag);if(text)el.textContent=text;for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el}
+const pages=[]
+const entry=(title,mark,draw,survey)=>{
+  const index=pages.length,button=add(aside,"button","",{type:"button"})
+  add(button,"span",title);add(button,"span",mark)
+  button.onclick=()=>{location.hash=String(index+1)}
+  pages.push({button,draw,survey})
+}
+// 실제 창보다 좁은 자리에서는 배치가 달라지므로, 실제 폭으로 그린 뒤 자리에 맞게 줄인다.
+const fit=stage=>{
+  const frame=stage.firstChild,width=Math.max(stage.clientWidth,Number(stage.dataset.width)),scale=stage.clientWidth/width
+  frame.style.width=width+"px"
+  frame.style.transform=scale<1?`scale(${scale})`:""
+  stage.style.height=Math.ceil(frame.offsetHeight*scale)+"px"
+}
+const resize=new ResizeObserver(entries=>entries.forEach(e=>fit(e.target)))
+const viewer=(href,text)=>{
+  add(article,"a",text,{class:"open",href,target:"_blank"})
+  const stage=add(article,"div","",{class:"stage","data-width":galleries.find(g=>href.startsWith(g.file)).width})
+  add(stage,"iframe","",{src:href,title:text})
+  resize.observe(stage)
+}
+addEventListener("message",e=>{
+  if(e.data?.type!=="preview-page"||!Number.isFinite(e.data.height))return
+  const frame=[...document.querySelectorAll(".stage>iframe")].find(f=>f.contentWindow===e.source)
+  if(!frame)return
+  frame.style.height=e.data.height+"px"
+  fit(frame.parentElement)
+})
+const improved=survey.filter(s=>s.at).sort((a,b)=>b.at.localeCompare(a.at))
+const checks=improved.filter(s=>s.check)
+const day=at=>{const [,m,d]=at.match(/^(\d+)-(\d+)/);return `${Number(m)}월 ${Number(d)}일`}
+entry("확인할 화면",String(checks.length),()=>{
+  add(article,"h2","확인할 화면")
+  add(article,"p","아직 배포하지 않은 변경입니다. 최근에 고친 것부터 놓았습니다. 확장 프로그램을 새로고침한 뒤 플토에서 확인하세요.",{class:"when"})
+  let last="",list
+  for(const s of checks){
+    if(day(s.at)!==last){last=day(s.at);add(article,"h3",last,{class:"day"});list=add(article,"ol","",{class:"checks"})}
+    const row=add(list,"li");add(row,"time",s.at.slice(6))
+    const body=add(row,"div")
+    add(body,"button",s.title,{type:"button"}).onclick=()=>{location.hash=String(pages.findIndex(p=>p.survey===s)+1)}
+    add(body,"p",s.check)
+  }
+})
+const groups=[["개선한 화면 · 최신순",improved],["조사하고 그대로 둔 화면",survey.filter(s=>s.status==="확인만")],["다음에 개선할 후보",survey.filter(s=>s.status==="다음 후보")]]
+for(const [name,items] of groups) {
+  if(!items.length)continue
+  add(aside,"h3",name)
+  for(const s of items) entry(s.title,s.at??"",()=>{
+    add(article,"h2",s.title);add(article,"p",[s.when,s.at&&`${day(s.at)} ${s.at.slice(6)} 개선`,s.status==="일부 개선"&&"일부만 개선"].filter(Boolean).join(" · "),{class:"when"})
+    if(s.check){const c=add(article,"section","",{class:"note"});add(c,"h3","플토에서 확인할 점");add(c,"p",s.check)}
+    const facts=add(article,"div","",{class:"facts"})
+    for(const [name,list] of [["확인한 점",s.found],["바꾼 점",s.changed]]) if(list.length){
+      const part=add(facts,"section");add(part,"h3",name)
+      const ul=add(part,"ul");for(const t of list)add(ul,"li",t)
+    }
+    if(s.note)add(article,"p",s.note,{class:"note"})
+    if(!s.views.length)return
+    const nav=add(article,"nav","",{"aria-label":"상태"}),box=[]
+    const show=i=>{
+      box.forEach(el=>el.remove())
+      ;[...nav.children].forEach((b,n)=>b.setAttribute("aria-pressed",String(n===i)))
+      const before=article.children.length,[,file,id]=s.views[i]
+      viewer(file+"#only-"+id,"새 창에서 크게 보기")
+      box.splice(0,box.length,...[...article.children].slice(before))
+    }
+    s.views.forEach(([name],i)=>{add(nav,"button",name,{type:"button"}).onclick=()=>show(i)})
+    show(0)
+  },s)
+}
+add(aside,"h3","전체 화면의 상태별 미리보기")
+for(const g of galleries) entry(g.title,String(g.count),()=>{
+  add(article,"h2",g.title);add(article,"p",g.about,{class:"when"})
+  viewer(g.file,"새 창에서 크게 보기")
+})
+const open=()=>{
+  const index=Math.min(pages.length,Math.max(1,Number(location.hash.slice(1))||1))-1
+  article.replaceChildren()
+  pages.forEach((p,i)=>p.button.setAttribute("aria-current",String(i===index)))
+  pages[index].draw()
+  scrollTo(0,0)
+}
+addEventListener("hashchange",open)
+open()
+</script>
+</html>

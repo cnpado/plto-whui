@@ -1,4 +1,5 @@
 import {createRoot} from "react-dom/client"
+import {type} from "./preview-input"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
@@ -8,7 +9,7 @@ import {MemoButton} from "@/components/ui/cell-button"
 import {MemoIcon} from "@/ui/MemoImportant"
 import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
 import {OrderStatus} from "@/ui/StatusBadge"
-import {grid,mode} from "./memo-fixture.js"
+import {grid,mode,nextOrderPage} from "./memo-fixture.js"
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
 installScrollbars(shadow)
@@ -21,14 +22,14 @@ shadow.append(style,root,portal)
 const rows=[["pinned","주문보류"],["mention","신규주문"],["open","신규주문"],[undefined,"신규주문"],["open","배송중"],["done","배송완료"]]
 function Cells() {
   return <ul className="bg-background text-table text-foreground">
-    {rows.map(([level,status],i)=><li key={i} className="flex h-9 items-center gap-2 px-4">
+    {rows.map(([level,status],i)=><li key={i} className={"flex h-9 items-center gap-2 px-4 "+(mode==="table-current"?"face-picked bg-row-selected-hover":"")}>
       <span className="w-7"><MemoButton aria-label="주문 메모 보기" mark={level && <MemoIcon level={level}/>}/></span>
       <span className="w-24"><OrderStatus status={status}/></span>
       <span className="text-muted-foreground">{level?MEMO_LEVEL_LABEL[level]:"메모 없음"}</span>
     </li>)}
   </ul>
 }
-const table=mode==="table"
+const table=mode==="table"||mode==="table-current"
 setMemoLauncher({open:!table})
 createRoot(root).render(table?<Cells/>:<PortalContainerContext.Provider value={portal}><NoticeProvider><TeamMemos grid={grid}/></NoticeProvider></PortalContainerContext.Provider>)
 
@@ -56,26 +57,59 @@ async function click(name) {
 }
 async function input(selector,value) {
   const el=await until(()=>shadow.querySelector(selector))
-  const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype
-  Object.getOwnPropertyDescriptor(proto,"value").set.call(el,value)
-  el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
+  type(el,value)
 }
 async function open() {
-  if(["table","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
+  if(["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
   await until(()=>Array.from(shadow.querySelectorAll("button")).find(b=>b.textContent==="새 메모"))
-  if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
-  if(mode==="calls")return click("전화상담")
-  if(["history","consult","no-order"].includes(mode)) {
-    await click("최근 통화")
-    if(mode!=="history")await click("010-0000-0000")
+  if(mode==="tab-search") {
+    await input('input[aria-label="메모 검색"]',"출고")
+    await click("상품")
+    await click("일반")
     return
   }
-  if(["new","mention","auto","private","tagged","legacy","pin","pin-notice"].includes(mode)){
+  if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
+  if(mode==="calls")return click("전화상담")
+  if(mode.startsWith("consult-")||["history","consult","no-order"].includes(mode)) {
+    await click("최근 통화")
+    if(mode!=="history")await click("010-0000-0000")
+    if(mode.startsWith("consult-")){
+      const field='input[aria-label="쇼핑몰 주문번호"]'
+      if(mode==="consult-target"||mode==="consult-replaced"){
+        await click("이 주문에 메모")
+        await input("textarea","제품 색상을 확인한 뒤 다시 연락하기")
+      }
+      await click("주문 직접 찾기")
+      if(mode==="consult-entry") return
+      await input(field,mode==="consult-empty"?"DEMO-9999":"DEMO-1001")
+      await click("조회")
+      if(mode==="consult-edited"){
+        await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="이 주문에 메모"))
+        await input(field,"DEMO-1002")
+      }
+      if(mode==="consult-line-picked"){
+        await click("관리번호 509")
+        await click("이 주문에 메모")
+      }
+      if(mode==="consult-replaced") await click("이 주문으로 변경")
+    }
+    return
+  }
+  if(["new","mention","auto","private","private-mention","posting","post-failed","tagged","legacy","pin","pin-notice"].includes(mode)){
     await click("새 메모")
     if(mode==="mention")await input("textarea","@")
     if(mode==="tagged")await input("textarea","@이유진 배송 일정을 확인해 주세요.")
     if(mode.startsWith("pin")||mode==="legacy")await click("고정")
     if(mode==="pin-notice")await click("공지")
+    if(mode==="posting"||mode==="post-failed"){
+      await input("textarea","발송 전에 포장 상태 확인하기")
+      await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="메모 등록"&&!b.disabled))
+      await click("메모 등록")
+    }
+    if(mode==="private-mention"){
+      await click("비공개")
+      await input("textarea","@이유진 확인 요청")
+    }
     if(mode==="private"){
       await click("비공개")
       await click("고정")
@@ -98,9 +132,17 @@ async function open() {
   if(mode==="complete-confirm")await click("완료 처리")
   if(mode==="settings")await click("접수 설정")
   if(mode==="edit"||mode==="delete")await click(mode==="edit"?"메모 수정":"메모 삭제")
-  if(["link","match","mismatch"].includes(mode)){
+  if(mode.startsWith("link")||mode==="match"||mode==="mismatch"){
     await click("주문 연결")
-    if(mode!=="link")await click(mode==="match"?"DEMO-1000":"DEMO-1001")
+    if(mode==="link-lines")return input('input[placeholder^="현재 표에서"]',"DEMO-1001")
+    if(mode==="link-empty")return input('input[placeholder^="현재 표에서"]',"없는 상품")
+    if(mode==="link-changed"){
+      await click("DEMO-1000")
+      await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="연결하고 메모 등록"))
+      nextOrderPage()
+      return
+    }
+    if(mode==="match"||mode==="mismatch")await click(mode==="match"?"DEMO-1000":"DEMO-1001")
   }
 }
 void open()

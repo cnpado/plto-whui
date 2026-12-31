@@ -49,7 +49,7 @@ test("상품 정보와 확인할 탭이 바뀌면 알린다", () => {
   const source = productFormSource(scope)
   let calls = 0
   const stop = source.subscribe(() => { calls++ })
-  assert.deepEqual(source.view(), { master: false, name: "예시 상품", brand: "", shop: "가상몰 - demo", code: "demo-01", shopNo: "123", status: "판매중", invalid: [], tab: 1 })
+  assert.deepEqual(source.view(), { kind: "쇼핑몰 상품", name: "예시 상품", brand: "", shop: "가상몰 - demo", code: "demo-01", shopNo: "123", status: "판매중", tone: "success", invalid: [], tab: 1, limits: [] })
   digest()
   assert.equal(calls, 0)
   scope.data.shop_sale_name = "새 이름"

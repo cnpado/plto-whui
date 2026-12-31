@@ -51,6 +51,23 @@ test("맡은 창만 새 화면으로 열고 선택과 취소를 ERP 창과 같�
   assert.equal(opened.length, 2)
 })
 
+test("마스터상품 저장은 한 상품을 고칠 때만 맡고 연결된 상품을 읽는다", async () => {
+  const { services } = fixture()
+  const read = (data: object, results: unknown = [{ ol_shop_no: 1 }]) =>
+    readRequest("EditMasterProdCtrl", { slaveProdList: () => Promise.resolve({ data: { results } }), data }, services)
+  assert.equal(read({ edit_single_prod: false }), null)
+  assert.equal(read({ edit_single_prod: true, forceOptionOnly: true }), null)
+  assert.equal(read({ edit_single_prod: true, catalogSlaves: [{}] }), null)
+  assert.equal(readRequest("EditMasterProdCtrl", { data: { edit_single_prod: true } }, services), null)
+  const request = read({ edit_single_prod: true, catalogSlaves: [] })
+  if (request?.kind !== "master") return assert.fail("맡아야 한다")
+  assert.equal(request.depot, false)
+  assert.deepEqual(await request.load(), [{ ol_shop_no: 1 }])
+  const empty = readRequest("EditMasterProdCtrl", { slaveProdList: () => Promise.resolve({}), data: { edit_single_prod: true } }, services)
+  if (empty?.kind !== "master") return assert.fail("맡아야 한다")
+  await failure(empty.load())
+})
+
 test("보류는 ERP 창과 같은 값을 보내고 success가 아니면 실패로 본다", async () => {
   const request: HoldRequest = { kind: "hold", status: "주문보류", orders }
   const ok = fixture()
@@ -61,6 +78,11 @@ test("보류는 ERP 창과 같은 값을 보내고 success가 아니면 실패�
   const bad = fixture(() => ({ data: "fail" }))
   assert.equal(/실패/.test((await failure(holdOrders(bad.services, request, ""))).notice), true)
   assert.equal(bad.toasts.length, 0)
+  for (const status of [0, -1, 408, 502]) {
+    const lost = fixture(() => Promise.reject({ status, data: { messages: ["연결 오류"] } }))
+    assert.equal((await failure(holdOrders(lost.services, request, ""))).result, "unknown")
+  }
+  assert.equal((await failure(holdOrders(fixture(() => ({})).services, request, ""))).result, "unknown")
   // 로그인이 갱신되면 ERP가 이유 없이 거부하고 직접 안내한다.
   assert.equal((await failure(holdOrders(fixture(() => Promise.reject()).services, request, ""))).notice, null)
   assert.equal(/확인하지 못했습니다/.test((await failure(holdOrders(fixture(() => Promise.reject({ status: -1 })).services, request, ""))).notice), true)
@@ -81,6 +103,11 @@ test("출고지시는 받은 조건을 그대로 보내고 마지막 선택을 E
     assert.deepEqual(JSON.parse(saved.get("orderUnstoreSettings")!), { auto_bundle: false, use_yn: false })
     assert.deepEqual((readRequest("OrderShipmentOrderUnstoringCtrl", { data: { ...data, shopType: "global" } }, services) as InstructRequest).canBundle, false)
     assert.equal(readRequest("OrderShipmentOrderUnstoringCtrl", { data: { ...data, count: undefined } }, services), null)
+    for (const [data, result] of [["fail", "rejected"], [null, "unknown"]]) {
+      const incomplete = fixture(() => ({ data }))
+      assert.equal((await failure(instructOrders(incomplete.services, request, request.saved))).result, result)
+      assert.equal(incomplete.toasts.length, 0)
+    }
     const failed = fixture(() => Promise.reject({ data: { messages: ["출고할 수 없는 주문"] } }))
     assert.equal((await failure(instructOrders(failed.services, request, request.saved))).notice, "출고할 수 없는 주문")
   } finally {

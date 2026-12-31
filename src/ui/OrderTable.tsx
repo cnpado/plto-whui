@@ -2,11 +2,14 @@ import { CellIconButton, ExpandButton, MemoButton } from "@/components/ui/cell-b
 import { productTree, visibleProducts, type ProductBranch } from "@/bridge/product-tree"
 import { ProductToggle } from "./ProductBranch"
 import { BranchLine } from "@/components/ui/branch-line"
+import { bundleKey } from "@/lib/order-bundle"
 import { fitPinned } from "@/lib/order-layout"
 import { OrderLayoutSettings, useOrderLayout } from "./OrderLayoutSettings"
 import { expandableBundles, groupOrders, latestOrderGroups, visibleOrders } from "@/bridge/bundle-products"
-import { Fragment, memo, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react"
-import { bodyColumns, columnOrigin, contentWidth, previewOffsets, type DropHint } from "./column-geometry"
+import { Fragment, memo, useId, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { notify } from "@/lib/ask"
+import { rowPositions, visibleRows } from "./table-window"
+import { bodyColumns, columnOrigin, columnWidth, contentWidth, previewOffsets, widthByKey, type DropHint } from "./column-geometry"
 import { flexRender, getCoreRowModel, useReactTable, type Column, type ColumnDef, type Header } from "@tanstack/react-table"
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual"
 import { ChevronsDown, ChevronsUp, StickyNote, Unlink } from "@/components/icons"
@@ -31,6 +34,7 @@ import { CellContent, highlight } from "./Cell"
 import { RelatedPopover } from "./RelatedPopover"
 import { relatedNumber } from "@/bridge/related"
 import { EmptyState } from "./EmptyState"
+import { LoadFailed } from "@/components/ui/load-failed"
 import { readSellers, sellerKey, type Seller } from "@/bridge/seller-center"
 import { SellerLink } from "./SellerCenter"
 import { SkeletonRows } from "./Skeletons"
@@ -42,25 +46,27 @@ import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./
 import { MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
 import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { readActionModel } from "./action-model"
-import { COLUMN_EDITS, editBlockReason, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
+import { gridNoun, readActionModel } from "./action-model"
+import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
 import { fallbackPhone } from "@/lib/orderer-phone"
 import { CellBubble, InlineEditor, type EditMove } from "./InlineEditor"
 import { CellEditor, applyEdit, editedText, makeEditRequest, type EditRequest } from "./CellEditor"
 import { EditBar } from "./EditBar"
+import type { BarPosition } from "@/components/ui/floating-bar"
 import { TableToolbar } from "./TableToolbar"
 import { FilterChips, HeaderFilterButton, useHeaderFilters, type FilterCounts } from "./HeaderFilter"
 import { PRODUCT_STATES, type ErpSearch, type HeaderFilter } from "@/bridge/erp-search"
 import { Emphasis } from "./TableSettings"
 import { emphasized, useTableSettings, type TableSettings } from "@/lib/table-settings"
+import { Loading } from "@/components/ui/loading"
 
 const ROW_H = TABLE.rowHeight
 const EXTRA_H = 80
 /** 묶음과 묶음 사이 간격. 묶음 안의 줄은 연결선이 이어지도록 붙여 둔다. */
 const GROUP_GAP = TABLE.groupGap
 /** 회색 줄 위의 버튼·칩. 줄과 같은 회색이면 묻히므로 지금 보는 줄에서는 버튼 면을 희게, 마우스를 올린 묶음에서는 한 단계 짙게 바꾼다. */
-const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)]"
+const ON_CURRENT = "[--field:var(--color-background)] [--field-hover:var(--color-neutral)] [--accent:var(--color-neutral)] [--neutral-fill:var(--color-neutral)] [--muted-foreground:var(--color-neutral-fg)] [--subtle-foreground:var(--color-muted-foreground)]"
 const ON_HOVER = "data-hover:[--field:var(--color-border)] data-hover:[--field-hover:var(--color-neutral)] data-hover:[--accent:var(--color-border)]"
 type BundleResult = Awaited<ReturnType<ErpGrid["bundleProducts"]>> | "loading" | "error"
 const SELECT_ID = "__select"
@@ -109,22 +115,22 @@ interface HeaderCtx {
   move: (id: string, target: string, side: "before" | "after") => void
   resize: (id: string, width: number) => void
   allSelected: boolean
+  selectionDisabled: boolean
   someSelected: boolean
+  setAll: (selected: boolean) => void
   /** 고정되지 않은(옮길 수 있는 영역의) 열 순서 */
   centerKeys: string[]
   dragKey: string | null
   setDragKey: (k: string | null) => void
   setDropHint: (h: DropHint | null) => void
   setWidth: (key: string, w: number) => void
-  clearWidth: (key: string) => void
+  clearWidth: (key: string, expected?: number) => void
   /** 이 열의 머리 필터 버튼(없으면 null) */
   filterFor: (key: string) => ReactNode
   /** 메모 열 정렬(중요 > 메모 있음 > 없음). 페이지 안에서만 옮긴다. */
   memoSort: boolean
   setMemoSort: (on: boolean) => void
 }
-
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: HeaderCtx }) {
   const erp = h.column.columnDef.meta?.erp
@@ -146,41 +152,54 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
 
   // ---- 폭 조절: 오른쪽 경계를 끈다. 끄는 동안은 화면에만, 손을 떼면 ERP에 저장한다.
   const onResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!erp) return
+    if (!erp || e.button !== 0 || resizingRef.current) return
     e.preventDefault()
     e.stopPropagation()
     const el = e.currentTarget
-    el.setPointerCapture(e.pointerId)
-    const startX = e.clientX
+    const { pointerId, clientX: startX } = e
+    el.setPointerCapture(pointerId)
     const startW = h.column.getSize()
     let w = startW
     resizingRef.current = true
     setResizing(true)
     const move = (ev: PointerEvent) => {
-      w = clamp(Math.round(startW + ev.clientX - startX), erp.minWidth, erp.maxWidth)
+      if (ev.pointerId !== pointerId) return
+      const next = ev.clientX === startX ? startW : columnWidth(startW + ev.clientX - startX, erp.minWidth, erp.maxWidth, "drag")
+      if (w === next) return
+      w = next
       ctx.setWidth(erp.key, w)
     }
-    const end = () => {
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
       el.removeEventListener("pointermove", move)
       el.removeEventListener("pointerup", end)
       el.removeEventListener("pointercancel", end)
+      el.removeEventListener("lostpointercapture", end)
       resizingRef.current = false
       setResizing(false)
-      if (w !== startW) ctx.resize(erp.key, w)
-      // ERP 값이 반영되면 effect가 지운다. 반영되지 않았을 때를 위한 안전장치.
-      window.setTimeout(() => ctx.clearWidth(erp.key), 1000)
+      if (ev.type !== "pointerup" || w === startW) {
+        ctx.clearWidth(erp.key)
+        return
+      }
+      ctx.resize(erp.key, w)
+      // ERP 반영이 늦어도 그 사이 사용자가 다시 조절한 폭은 지우지 않는다.
+      window.setTimeout(() => ctx.clearWidth(erp.key, w), 1000)
     }
     el.addEventListener("pointermove", move)
     el.addEventListener("pointerup", end)
     el.addEventListener("pointercancel", end)
+    el.addEventListener("lostpointercapture", end)
   }
 
-  const onResizeKey = (e: React.KeyboardEvent) => {
-    if (e.key==="Enter") { e.preventDefault(); e.stopPropagation(); fit(e.currentTarget as HTMLElement); return }
-    if (!erp || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return
+  const onResizeKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!erp || (e.key !== "Enter" && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return
+    e.stopPropagation()
+    if (e.altKey || e.ctrlKey || e.metaKey || resizingRef.current) return
     e.preventDefault()
-    const step = (e.shiftKey ? 50 : 10) * (e.key === "ArrowLeft" ? -1 : 1)
-    ctx.resize(erp.key, h.column.getSize() + step)
+    if (e.key === "Enter") { fit(e.currentTarget); return }
+    const current = h.column.getSize()
+    const next = widthByKey(current, erp.minWidth, erp.maxWidth, e.key, e.shiftKey)
+    if (next !== current) ctx.resize(erp.key, next)
   }
 
   // ---- 순서 이동: 머리칸을 끌어 다른 머리칸의 앞·뒤에 놓는다. Alt+←/→로도 옮긴다.
@@ -196,7 +215,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
   const label = flexRender(h.column.columnDef.header, h.getContext())
 
   return (
-    <TableHead
+    <TableHead role="columnheader"
       aria-sort={isMemo ? (ctx.memoSort ? "other" : undefined) : erp?.sort === "asc" ? "ascending" : erp?.sort === "desc" ? "descending" : undefined}
       data-column={erp?.key}
       style={{...pinStyle(h.column),transform:shift ? `translateX(${shift}px)` : undefined}}
@@ -217,7 +236,7 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
       }}
       className={cn(
         // 머리칸은 면 없이 아래 선 하나로 나눈다. 스크롤한 줄이 비치지 않게 바탕은 불투명하게 둔다.
-        "group/head sticky top-0 z-20 h-(--table-head-height) border-b border-border bg-background px-(--table-cell-x) text-label font-medium text-table-head-foreground select-none",
+        "group/head sticky top-0 z-20 border-b border-border bg-background select-none",
         pinned && "z-30",
         isSelect && "px-1",
         (isBundle || isMemo) && "px-0",
@@ -252,8 +271,9 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
           <Checkbox
             aria-label={grid instanceof DispatchGrid ? "검색 결과 전체 선택" : "이 페이지 전체 선택"}
             title={grid instanceof DispatchGrid ? "모든 페이지의 검색 결과 선택" : undefined}
+            disabled={ctx.selectionDisabled}
             checked={ctx.allSelected ? true : ctx.someSelected ? "indeterminate" : false}
-            onCheckedChange={() => grid.setAllSelected(!ctx.allSelected)}
+            onCheckedChange={() => ctx.setAll(!ctx.allSelected)}
           />
         </div>
       ) : erp?.sortable ? (
@@ -271,23 +291,23 @@ function HeaderCell({ header: h, ctx }: { header: Header<ErpRow, unknown>; ctx: 
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label={`${erp.title} 열 폭 (←/→, Shift로 크게, Enter로 자동 맞춤)`}
+          aria-label={`${erp.title} 열 폭 (←/→ 8px, Shift와 함께 48px, Enter로 자동 맞춤)`}
           aria-valuenow={h.column.getSize()}
           aria-valuemin={erp.minWidth}
           aria-valuemax={erp.maxWidth}
           tabIndex={0}
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
-          title="끌어서 폭 조절 · 더블클릭으로 내용에 맞춤"
+          title="끌기 또는 ←/→로 폭 조절 · Shift로 크게 · 더블클릭 또는 Enter로 내용에 맞춤"
           onDoubleClick={e=>{e.stopPropagation();fit(e.currentTarget)}}
           onPointerDown={onResizeStart}
           onKeyDown={onResizeKey}
           onClick={(e) => e.stopPropagation()}
           className={cn(
             "absolute top-0 right-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none",
-            // 평소에는 숨기고, 그 머리칸에 마우스를 올리거나 키보드로 들어오면 잡는 자리가 옅은 면으로 드러난다.
-            "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded-sm after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
-            "hover:after:bg-ring-soft! focus-visible:after:bg-ring-soft!",
+            // 마우스를 올리면 면, 키보드로 들어오면 2px 선으로 잡는 자리를 표시한다.
+            "after:absolute after:inset-y-1 after:right-0 after:w-2 after:rounded after:transition-colors group-hover/head:after:bg-field-hover group-focus-within/head:after:bg-field-hover",
+            "hover:after:bg-ring-soft! focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
             resizing && "after:bg-ring!",
           )}
         />
@@ -378,6 +398,8 @@ function DataCell({
   store,
   row,
   colKey,
+  label,
+  orders,
   kind,
   focused,
   editing,
@@ -388,6 +410,8 @@ function DataCell({
   store: EditStore
   row: ErpRow
   colKey: string
+  label: string
+  orders: number
   kind: EditKind
   focused: boolean
   editing: boolean
@@ -397,10 +421,10 @@ function DataCell({
   seller?: Seller
 }) {
   if (editing && kind.kind === "inline") {
-    return <InlineEditor initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
+    return <InlineEditor label={label} orders={orders} initial={store.value(row.entity, kind.key)} validate={value => validate(kind.key, value)} onCommit={onCommit} onCancel={onCancel} />
   }
   if (editing && kind.kind === "custom") {
-    return <InlineEditor initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
+    return <InlineEditor label={label} initial={kind.draft.value} validate={kind.draft.validate} onCommit={onCommit} onCancel={onCancel} />
   }
   const keys = kind.kind === "none" || kind.kind === "custom" ? undefined : COLUMN_EDITS[colKey]
   const uniq = String(row.entity.uniq)
@@ -418,8 +442,7 @@ function DataCell({
         // 고칠 수 있다는 단서는 마우스를 올렸을 때만: 짙은 면과 글자 커서.
         editable && "cursor-text hover:bg-[var(--cell-hover)]",
         dirty && "bg-edited text-edited-foreground hover:bg-edited in-data-[state=selected]:hover:bg-edited",
-        focused && "outline-2 -outline-offset-2",
-        focused && (editable ? "outline-ring" : "outline-input"),
+        focused && "outline-2 -outline-offset-2 outline-ring",
       )}
     >
       <div className={cn("min-w-0 flex-1 truncate", !dirty && cellWeight(colKey))}>{dirty ? draft?.value ?? editedText(store, row.entity, colKey) : children}</div>
@@ -457,6 +480,10 @@ type BodyColumn = {
 type BodyCells = ReturnType<typeof bodyColumns<BodyColumn>>
 
 interface OrderRowProps {
+  rowNumber: number
+  loading: boolean
+  activeCell?: string
+  editingOrders: number
   api: RefObject<RowApi>
   grid: ErpGrid
   store: EditStore
@@ -507,13 +534,13 @@ interface OrderRowProps {
 
 /** 표의 한 줄. 넘긴 값이 그대로면 다시 그리지 않는다. 화면에 쓰는 값은 모두 props로 받는다(api는 누를 때만 쓴다). */
 const OrderRow = memo(function OrderRow({
-  api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
+  rowNumber, loading, activeCell, editingOrders, api, grid, store, row: erpRow, cells, colSpan, dragKey, group, groupStart, groupEnd, striped, draggable, link, bundle, hasLocal, extra, extraWidth, opened, partial,
   branch, closed, selected, current, active, target, stop, focusCol, editing, product, productTable, productLinks, productQuery, inquiry,
   editUnsupported, cellDraft, settings, match, sellers,
 }: OrderRowProps) {
   return (
     <>
-    <TableRow
+    <TableRow role="row" aria-rowindex={rowNumber} aria-selected={selected}
       data-group={group}
       data-memo-target={target || undefined}
       data-state={selected ? "selected" : undefined}
@@ -524,7 +551,7 @@ const OrderRow = memo(function OrderRow({
         // 고른 행: 검은 체크박스와 짙은 회색 면만. 다른 선은 더하지 않고, 마우스를 올려도 줄 면은 그대로 둔다.
         // 지금 보고 있는 줄은 한 단계 더 짙게. 칸 테두리·체크박스·연결선(input)도 묻히지 않게 함께 올린다.
         selected || target
-          ? cn("face-picked", current
+          ? cn(!selected && "face-picked", current
             ? "[--row-bg:var(--color-row-selected-hover)] [--cell-hover:var(--color-row-selected-strong)]"
             : "[--row-bg:var(--color-row-selected)] [--cell-hover:var(--color-row-selected-hover)]")
           : current
@@ -563,11 +590,11 @@ const OrderRow = memo(function OrderRow({
             data-cell={`${f.uid}|${f.col}`}
             data-corner={corner || undefined}
             role="gridcell"
-            aria-selected={focused || undefined}
+            id={focused ? activeCell : undefined}
             style={cell.column.style}
             className={cn(
-              "h-9 overflow-hidden bg-[var(--row-bg)] px-1 py-0",
-              onSelectRow && "cursor-pointer",
+              "overflow-hidden bg-[var(--row-bg)] px-1 py-0",
+              onSelectRow && !loading && "cursor-pointer",
               corner && "relative isolate",
               corner && "bg-background before:absolute before:inset-0 before:-z-10 before:bg-[var(--row-bg)]",
               corner && groupStart && cn(first && "before:rounded-tl-md", lastCell && "before:rounded-tr-md"),
@@ -585,6 +612,7 @@ const OrderRow = memo(function OrderRow({
               if (e.shiftKey) e.preventDefault()
             }}
             onClick={(e) => {
+              if (loading && isSelect) return
               if (onSelectRow && !(e.shiftKey && api.current.hasAnchor())) return onSelectRow()
               if (!isBundle && !isMemo) api.current.onCellClick(e, erpRow, f.col)
             }}
@@ -622,9 +650,14 @@ const OrderRow = memo(function OrderRow({
               <div className={cn("flex h-7 items-center justify-center rounded", focused && "outline-2 -outline-offset-2 outline-ring")}>
                 {onSelectRow && <Checkbox
                   aria-label="행 선택"
+                  disabled={loading}
                   checked={partial ? "indeterminate" : selected}
                   tabIndex={-1}
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    // Shift+클릭은 칸이 받아 범위를 고른다.
+                    if (e.shiftKey && api.current.hasAnchor()) e.preventDefault()
+                    else e.stopPropagation()
+                  }}
                   onCheckedChange={onSelectRow}
                 />}
               </div>
@@ -635,6 +668,8 @@ const OrderRow = memo(function OrderRow({
                 store={store}
                 row={erpRow}
                 colKey={erp.key}
+                label={erp.title}
+                orders={editingOrders}
                 kind={kindOf(grid, erpRow, erp.key, cellDraft, editUnsupported)}
                 focused={focused}
                 editing={focused && editing}
@@ -660,7 +695,7 @@ const OrderRow = memo(function OrderRow({
                   <span className={cn("flex items-center gap-2", !branch.head && "pl-4")}>
                     <span className="min-w-0 truncate"><CellContent grid={grid} row={erpRow} col={erp} match={match} badgeImgOn={settings.badgeImgOn} /></span>
                     {branch.head && branch.count > 0 && <span title={"현재 페이지 쇼핑몰 상품 · " + branch.summary}
-                      className="shrink-0 text-caption font-medium text-subtle-foreground tabular-nums">{branch.count}</span>}
+                      className="shrink-0 text-caption font-medium text-muted-foreground tabular-nums">{branch.count}</span>}
                     {branch.head && closed && branch.selected > 0 && <span className="shrink-0 text-caption font-semibold text-foreground">선택 {branch.selected}</span>}
                   </span>
                 ) : branch?.head && closed && erp.key === "sale_status" ? (
@@ -676,13 +711,13 @@ const OrderRow = memo(function OrderRow({
         )
       })}
     </TableRow>
-    {extra && <tr data-group={group} onKeyDown={e => e.stopPropagation()}>
-      <td colSpan={colSpan} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
+    {extra && <tr role="row" aria-rowindex={rowNumber + 1} data-group={group} onKeyDown={e => e.stopPropagation()}>
+      <td role="gridcell" colSpan={colSpan} className={cn("bg-muted p-0", groupEnd && "rounded-b-md border-b-(length:--table-group-gap) border-background bg-clip-padding")}>
         <div className="sticky left-0 overflow-y-auto px-5 py-2 text-left text-table" role="status"
           style={{ height: EXTRA_H, width: extraWidth }}>
           <p className="mb-1 text-caption text-muted-foreground">함께 배송되는 상품 · 현재 목록 제외</p>
-          {extra === "loading" ? "불러오는 중…" : extra === "error" ?
-            <Button variant="link" size="xs" className="h-auto px-0 text-table underline" onClick={() => api.current.toggleBundle(bundle, true)}>조회 실패 · 다시 시도</Button> :
+          {extra === "loading" ? <Loading className="justify-start">상품을 불러오는 중…</Loading> : extra === "error" ?
+            <LoadFailed className="flex-row" reload={() => api.current.toggleBundle(bundle, true)}>상품을 불러오지 못했습니다.</LoadFailed> :
             !extra.length ? "합포장 주문입니다. 현재 조회 조건에서 다른 상품은 확인되지 않습니다." :
             extra.map((product, i) => <div key={i} className="flex items-center gap-3">
               <span className="truncate" title={product.name}>{product.name}</span>
@@ -696,15 +731,16 @@ const OrderRow = memo(function OrderRow({
 })
 
 /**
- * 보이는 줄만 그리는 표 본문. 스크롤 위치는 여기서만 구독해, 스크롤해도 도구 줄·머리칸은 다시 그리지 않는다.
+ * 보이는 줄과 키보드로 작업하던 줄만 그리는 표 본문. 스크롤 위치는 여기서만 구독해, 스크롤해도 도구 줄·머리칸은 다시 그리지 않는다.
  * 스크롤 상자는 이 본문의 조상이라 마운트 때 부모 ref보다 먼저 필요하다. 그래서 본문 요소에서 찾는다.
  */
-function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport, focus, tail, renderRow, onRendered, onHover }: {
+function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport, focus, focusIndex, tail, renderRow, onRendered, onHover }: {
   count: number
   heights: { top: number; height: number }[]
   columns: BodyColumn[]
   viewport: number
   focus: Focus | null
+  focusIndex: number
   offset: RefObject<{ top: number; left: number }>
   virtualizerRef: RefObject<Virtualizer<HTMLElement, Element> | null>
   /** 표 끝의 빈자리(떠 있는 수정 안내 줄 높이) */
@@ -748,21 +784,23 @@ function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport
     measured.current = heights
     virtualizer.measure()
   }, [virtualizer, heights])
-  const items = virtualizer.getVirtualItems()
+  // 세로로 멀리 밀어도 입력 중인 값과 aria-activedescendant의 대상이 사라지지 않게 한다.
+  const items = visibleRows(virtualizer.getVirtualItems(), focusIndex, heights)
   useLayoutEffect(() => { onRendered(items.length > 0) })
-  const padTop = items.length ? items[0].start : 0
   const padBottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
   return (
-    <TableBody ref={body}
+    <TableBody role="rowgroup" ref={body}
       onMouseOver={e => onHover((e.target as Element).closest<HTMLElement>("tr[data-group]")?.dataset.group ?? null)}
       onMouseLeave={() => onHover(null)}
     >
-      {padTop > 0 && (
-        <tr aria-hidden>
-          <td style={{ height: padTop, padding: 0 }} colSpan={colSpan} />
-        </tr>
-      )}
-      {items.map((item) => renderRow(item.index, cells, focusedCells))}
+      {items.flatMap((item, i) => {
+        const gap = item.start - (items[i - 1]?.end ?? 0)
+        const row = renderRow(item.index, cells, focusedCells)
+        if (gap <= 0) return [row]
+        return [<tr key={`space-${item.index}`} aria-hidden>
+          <td style={{ height: gap, padding: 0 }} colSpan={colSpan} />
+        </tr>, row]
+      })}
       {padBottom + tail > 0 && (
         <tr aria-hidden>
           <td style={{ height: padBottom + tail, padding: 0 }} colSpan={colSpan} />
@@ -780,6 +818,7 @@ export function OrderTable({
   revealOrder,
   store,
   pendingEdits = false,
+  renderBar,
   detailCollapsed = false,
   onOpenDetail,
   search = null,
@@ -798,8 +837,10 @@ export function OrderTable({
   revealOrder?: ErpRow
   /** 표에서 고친 값(저장 전) */
   store: EditStore
-  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
   pendingEdits?: boolean
+  /** 표 하단의 편집·결과 안내를 가로 스크롤 막대 위에 놓는다. */
+  renderBar?: (position: BarPosition) => ReactNode
+  /** 오른쪽 상세 패널이 접혀 있는지(도구 줄에 여는 버튼을 보인다) */
   detailCollapsed?: boolean
   onOpenDetail?: () => void
 }) {
@@ -874,18 +915,22 @@ export function OrderTable({
   const requests = useRef(new Map<string, symbol>())
   const resultKey = useMemo(() => ({}), [grid, grid.resultData, query, snap.page, snap.loading, productQuery, word, field, exact])
   const previousResult = useRef(resultKey)
+  const productSearch = productQuery ? JSON.stringify([productQuery, word, field, exact]) : ""
+  const previousSearch = useRef(productSearch)
   useLayoutEffect(() => {
     // Activity 복귀로 효과가 다시 연결되어도 같은 조회 결과의 접힘 상태를 보존한다.
     if (previousResult.current !== resultKey) {
       previousResult.current = resultKey
-      setCollapsedGroups(prev => prev.size ? new Set() : prev)
+      // 상품을 저장하면 같은 조건으로 다시 조회한다. 접어 둔 묶음을 그대로 둔다.
+      if (!productSearch || previousSearch.current !== productSearch) setCollapsedGroups(prev => prev.size ? new Set() : prev)
+      previousSearch.current = productSearch
       setExpanded(prev => prev.size ? new Map() : prev)
     } else {
       setExpanded(prev => [...prev.values()].includes("loading")
         ? new Map([...prev].filter(([, value]) => value !== "loading")) : prev)
     }
     return () => requests.current.clear()
-  }, [resultKey])
+  }, [resultKey, productSearch])
   function toggleBundle(id: string, retry = false) {
     if (!retry && expanded.has(id)) {
       requests.current.delete(id)
@@ -902,6 +947,14 @@ export function OrderTable({
     grid.bundleProducts(id, visible).then(update, () => update("error"))
   }
 
+  const anchorRef = useRef<string | null>(null)
+  // 범위를 새로 정하고 난 뒤 Shift로 이전 선택까지 끌어오지 않는다.
+  const setAll = (selected: boolean) => {
+    if (snap.loading) return
+    anchorRef.current = null
+    grid.endContext()
+    grid.setAllSelected(selected)
+  }
   // 우클릭한 행만 대상일 때는 ERP에 잠시 선택돼 있어도 선택으로 보이지 않는다.
   const contextOnly = grid.contextOnly()
   const allSelected = !contextOnly && (dispatch ? snap.totalItems > 0 && snap.selectedCount === snap.totalItems
@@ -1064,14 +1117,17 @@ export function OrderTable({
       return f ? <HeaderFilterButton filter={f} counts={countsFor(f)} onApply={(v) => applyFilter(f.id, v)} /> : null
     },
     allSelected,
+    selectionDisabled: snap.loading || !(dispatch ? snap.totalItems : snap.rows.length),
     someSelected,
+    setAll,
     centerKeys,
     dragKey,
     setDragKey,
     setDropHint,
     setWidth: (key, w) => setWidthOverride((o) => ({ ...o, [key]: w })),
-    clearWidth: (key) =>
+    clearWidth: (key, expected) =>
       setWidthOverride((o) => {
+        if (!(key in o) || (expected !== undefined && o[key] !== expected)) return o
         const { [key]: _, ...rest } = o
         return rest
       }),
@@ -1095,10 +1151,7 @@ export function OrderTable({
     const bundleLinks: (BundlePos | null)[] = []
     const orderStripes: boolean[] = []
     let alternate = false
-    const no = (i: number) => {
-      const v = rows[i]?.entity.bundle_no
-      return v == null || v === "" || String(v) === "0" ? null : String(v)
-    }
+    const no = (i: number) => bundleKey(rows[i]?.entity.bundle_no) || null
     for (let i = 0; i < rows.length; ) {
       const b = no(i)
       let end = i + 1
@@ -1118,7 +1171,7 @@ export function OrderTable({
       const remote = query ? expandableBundles(snap.rows) : []
       const ids = new Map(snap.rows.map((row, i) => [row.uid, remote[i] ?? ""]))
       return displayRows.map(row => {
-        const id = String(row.entity.bundle_no ?? "")
+        const id = bundleKey(row.entity.bundle_no)
         const local = grouped?.groups.get(id)
         if (local && local.length > 1) return local[0] === row ? id : ""
         return ids.get(row.uid) ?? ""
@@ -1138,19 +1191,15 @@ export function OrderTable({
     })
     return starts
   }, [displayRows, orderStripes, products, grid])
-  const lastHeights = useRef<{ top: number; height: number }[]>([])
-  const heights = useMemo(() => {
-    let y = GROUP_GAP
-    const next = bundleIds.map((id, i) => {
-      const height = ROW_H + (expanded.has(id) && !collapsedGroups.has(id) ? EXTRA_H : 0) + (groupOf[i + 1] !== groupOf[i] ? GROUP_GAP : 0)
-      const top = y
-      y += height
-      return { top, height }
-    })
+  const lastLayout = useRef<ReturnType<typeof rowPositions> | null>(null)
+  const { positions: heights, rowCount } = useMemo(() => {
+    const next = rowPositions(bundleIds.length, ROW_H, GROUP_GAP, EXTRA_H, groupOf,
+      i => expanded.has(bundleIds[i]) && !collapsedGroups.has(bundleIds[i]))
     // 높이가 그대로면 이전 배열을 쓴다. 새 배열이면 가상 목록이 다시 재며 본문을 한 번 더 그린다.
-    const last = lastHeights.current
-    if (last.length === next.length && next.every((h, i) => h.height === last[i].height)) return last
-    return lastHeights.current = next
+    const last = lastLayout.current
+    if (last && last.positions.length === next.positions.length &&
+      next.positions.every((p, i) => p.height === last.positions[i].height && p.row === last.positions[i].row)) return last
+    return lastLayout.current = next
   }, [bundleIds, expanded, collapsedGroups, groupOf])
   // Activity가 숨겨지는 동안 가상 표가 크기를 0으로 재더라도 복귀 위치를 보존한다.
   const offset = useRef({ top: 0, left: 0 })
@@ -1193,7 +1242,7 @@ export function OrderTable({
   // 메모에서 이동한 행만 펼치고 강조한다. 업무 선택 상태는 그대로 둔다.
   useLayoutEffect(() => {
     if (!revealOrder) return
-    const group = String(revealOrder.entity.bundle_no ?? "")
+    const group = bundleKey(revealOrder.entity.bundle_no)
     setCollapsedGroups(prev => {
       if (!prev.has(group)) return prev
       const next = new Set(prev)
@@ -1235,6 +1284,14 @@ export function OrderTable({
   const rowContextRef = useRef(false)
   const menuActed = useRef(false)
   useEffect(() => {
+    if (!snap.loading) return
+    anchorRef.current = null
+    rowContextRef.current = false
+    if (!menu) return
+    setMenu(null)
+    if (!menuActed.current && grid.contextOnly()) grid.endContext()
+  }, [grid, snap.loading, menu])
+  useEffect(() => {
     // 숨은 임시 선택이 다음에 누르는 버튼이나 단축키의 대상에 섞이지 않게 먼저 푼다.
     const release = () => {
       if (menuActed.current && grid.contextOnly() && !dialogOpen()) grid.endContext()
@@ -1274,18 +1331,19 @@ export function OrderTable({
       })
     }
     const actions = rowActions(grid, erpRow, product, after)
+    const base = { row: erpRow, ...actions, selected: after.selectedCount, offscreen, unit: gridNoun(grid).unit }
     if (dispatch) {
       const show = (section:"info"|"memo") => {
         onActivate(erpRow,section)
         if (detailCollapsed) onOpenDetail?.()
       }
       const ids = grid.selectedIds()
-      return {row:erpRow, ...actions, selected:after.selectedCount, offscreen,
+      return { ...base,
         detail: actions.detail ?? {label:"주문 상세",disabled:false,click:()=>show("info")},
         entries:[
           {kind:"item",text:"주문 메모",enabled:true,run:()=>show("memo")},
           {kind:"item",text:"관리번호 복사",enabled:!!ids.length,run:()=>{
-            void navigator.clipboard.writeText(ids.join("\n")).catch(()=>window.alert("클립보드 권한을 확인하세요."))
+            void navigator.clipboard.writeText(ids.join("\n")).catch(()=>notify("관리번호를 복사하지 못했습니다","브라우저의 클립보드 권한을 확인하세요."))
           }},
           ...(entries?.filter(e=>e.kind!=="item" || !/^(주문)?상세(보기)?$/.test(e.text.replace(/\s/g,""))) ?? []),
         ]}
@@ -1294,13 +1352,13 @@ export function OrderTable({
     const masters = folders ? mastersFor(grid, erpRow) : []
     const assign = search && folders?.ready
       ? { count: masters.length, categories: folders.categories, run: (id: number) => assignToCategory(grid, search, masters, id) } : undefined
-    return { row: erpRow, ...actions, selected: after.selectedCount, offscreen, assign, actions: readActionModel(grid),
+    return { ...base, assign, actions: readActionModel(grid),
       entries: actions.detail ? entries?.filter(e => e.kind !== "item" || !/^(주문|상품)?상세(보기)?$/.test(e.text.replace(/\s/g, ""))) ?? null : entries }
 
   }
 
   const onRowContextMenu = (erpRow: ErpRow) => {
-    if (!grid.beginContext(erpRow)) return
+    if (snap.loading || !grid.beginContext(erpRow)) return
     rowContextRef.current = true
     menuActed.current = false
     onActivate?.(erpRow)
@@ -1326,23 +1384,34 @@ export function OrderTable({
   const [popover, setPopover] = useState<{ req: EditRequest; row: ErpRow } | null>(null)
   const [notice, setNotice] = useState<{ text: string; key: string } | null>(null)
   const noticeRef = useRef<Element | null>(null)
-  const anchorRef = useRef<string | null>(null)
   const activateTimer = useRef(0)
   const editUnsupported = grid.isOrderList ? grid.orderEditUnsupported() : null
-  const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, editUnsupported)
+  const blockedFor = (row: ErpRow) => editUnsupported ?? (grid.isOrderList ? store.pendingReason(row.entity) : null)
+  const kindFor = (row: ErpRow, col: string) => kindOf(grid, row, col, cellDraft, blockedFor(row))
   const entities = () => snap.rows.map((r) => r.entity)
-  const currentEntities = () => new Map(snap.rows.map((r) => [String(r.entity.uniq), r.entity]))
+  // 초안이 있을 때만 페이지를 색인한다. 스크롤할 때마다 같은 행을 다시 세지 않는다.
+  const currentEntities = useMemo(() => {
+    let page: Map<string, ErpRow["entity"]> | undefined
+    return () => page ??= new Map(snap.rows.map(r => [String(r.entity.uniq), r.entity]))
+  }, [snap])
   const leafIds = table.getVisibleLeafColumns().map((c) => c.id).filter(id => id !== BUNDLE_ID && id !== MEMO_ID)
   const rowIndex = (uid: string) => rows.findIndex((r) => r.uid === uid)
   const cellSel = (f: Focus) => `[data-cell="${CSS.escape(`${f.uid}|${f.col}`)}"]`
 
-  // 다시 불러와 행이 없어지면 포커스를 지운다.
+  const gridId = useId()
+  const focusIndex = focus ? rowIndex(focus.uid) : -1
+  const focusColumn = focus ? bodyLayout.findIndex(c => c.id === focus.col) : -1
+  const editingKey = inlineEditing && focus && grid.isOrderList ? COLUMN_EDITS[focus.col]?.[0] : null
+  const editingOrders = editingKey && focusIndex >= 0 ? editTargets(entities(), rows[focusIndex].entity, editingKey).length : 0
+  const activeCell = focusIndex >= 0 && focusColumn >= 0 ? `${gridId}-${focusIndex}-${focusColumn}` : undefined
+
+  // 조회·묶음 접기·열 숨기기로 칸이 사라지면 다음 방향키로 다시 시작할 수 있게 한다.
   useEffect(() => {
-    if (focus && rowIndex(focus.uid) < 0) {
+    if (focus && !activeCell) {
       setFocus(null)
       setInlineEditing(false)
     }
-  }, [snap, displayRows]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focus, activeCell])
 
   // 머리말 검색, 초기화, F5, 하단 갱신이 같은 편집 보호 규칙을 사용한다.
   useLayoutEffect(() => {
@@ -1358,7 +1427,7 @@ export function OrderTable({
       }
       e.preventDefault()
       noticeRef.current = scrollRef.current
-      setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신해 주세요.", key: "refresh" })
+      setNotice({ text: "수정한 내용을 저장하거나 취소한 뒤 갱신하세요.", key: "refresh" })
     }
     view.addEventListener(beforeRefresh, guard)
     return () => view.removeEventListener(beforeRefresh, guard)
@@ -1460,10 +1529,11 @@ export function OrderTable({
     else if (el) setPopover({ req: makeEditRequest(store, entities(), r.entity, k.keys, el), row: r })
   }
 
-  const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(String(r.entity.bundle_no ?? ""))
+  const isCollapsed = (r: ErpRow) => !!grouped && collapsedGroups.has(bundleKey(r.entity.bundle_no))
 
   /** 체크박스 칸은 묶음 전체, 다른 칸은 그 행만 켜고 끈다. 접힌 묶음은 보이는 한 줄이 묶음 전체를 뜻한다. */
   const toggleSelect = (r: ErpRow, colId: string) => {
+    if (snap.loading) return
     grid.endContext()
     anchorRef.current = r.uid
     const link = bundleLinks[rowIndex(r.uid)]
@@ -1487,7 +1557,7 @@ export function OrderTable({
     // Ctrl(⌘)+A: 머리칸 체크박스와 같은 범위를 모두 고른다. 한글 입력 상태에서도 되도록 글자 대신 키 자리로 본다.
     if (e.code === "KeyA" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
       e.preventDefault()
-      if (!snap.loading && rows.length && leafIds.includes(SELECT_ID)) grid.setAllSelected(true)
+      if (rows.length && leafIds.includes(SELECT_ID)) setAll(true)
       return
     }
     if (!focus) {
@@ -1558,6 +1628,7 @@ export function OrderTable({
 
   /** 칸 누르기: 포커스·상세 패널. Shift는 범위 선택, Ctrl(⌘)은 그 행 선택 켜고 끄기. 그냥 누르면 선택은 그대로. */
   const onCellClick = (e: React.MouseEvent, r: ErpRow, colId: string) => {
+    if (snap.loading && (colId === SELECT_ID || e.shiftKey || e.ctrlKey || e.metaKey)) return
     const idx = rowIndex(r.uid)
     if (e.shiftKey && anchorRef.current) {
       const a = rowIndex(anchorRef.current)
@@ -1576,6 +1647,7 @@ export function OrderTable({
     onRowContextMenu,
     onCellClick,
     selectRow: (row, f) => {
+      if (snap.loading) return
       onActivate(row)
       toggleSelect(row, f.col)
       setFocus(f)
@@ -1622,6 +1694,7 @@ export function OrderTable({
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
         tools={tools}
         grid={grid}
+        clearSelection={() => setAll(false)}
         snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
         onShowOriginal={onShowOriginal}
         onOpenDetail={detailCollapsed ? onOpenDetail : undefined}
@@ -1652,7 +1725,10 @@ export function OrderTable({
         role="grid"
         data-loading={String(snap.loading)}
         aria-label={grid.serviceKind === "work" ? "작업 표" : grid.serviceKind === "inquiry" ? "문의 표" : product ? "상품 표 (Enter·F2로 고치기)" : grid.isOrderList ? "주문 표 (방향키로 칸 이동, Enter·F2로 고치기, Space로 선택, Ctrl+A로 전체 선택)" : "목록 표"}
-        aria-rowcount={rows.length}
+        aria-rowcount={rowCount}
+        aria-activedescendant={activeCell}
+        aria-multiselectable
+        aria-busy={snap.loading}
         aria-colcount={columns.length}
         onKeyDown={onGridKeyDown}
         // 옆으로 밀었을 때만 고정 열 경계선을 보인다(data-scrolled-x). 리액트가 다루지 않는 속성이라 직접 켠다.
@@ -1660,14 +1736,15 @@ export function OrderTable({
           if (el.clientHeight) offset.current = { top: el.scrollTop, left: el.scrollLeft }
           el.toggleAttribute("data-scrolled-x", el.scrollLeft > 0)
         }}
-        className="relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible"
+        className={cn("relative min-h-0 flex-1 overflow-auto outline-none [&>[data-slot=table-container]]:overflow-visible",
+          !activeCell && "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring")}
         onContextMenu={(e) => {
           // 행에서 시작한 우클릭만 메뉴를 연다(preventDefault하면 Radix가 열지 않는다).
           if (!rowContextRef.current) e.preventDefault()
           rowContextRef.current = false
         }}
       >
-        <Table className="table-fixed border-separate border-spacing-0 text-table" style={{ width: tableWidth }}
+        <Table role="presentation" className="table-fixed border-separate border-spacing-0 text-table" style={{ width: tableWidth }}
           onDragOver={e=>{
             if (!dragKey) return
             const next = targetAt(e.currentTarget,e.clientX)
@@ -1685,9 +1762,9 @@ export function OrderTable({
             setDragKey(null)
             setDropHint(null)
           }}>
-          <TableHeader className="[&_tr]:border-b-0">
+          <TableHeader role="rowgroup" className="[&_tr]:border-b-0">
             {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id} className="hover:bg-transparent">
+              <TableRow role="row" aria-rowindex={1} key={hg.id} className="hover:bg-transparent">
                 {hg.headers.map((h) => (
                   <HeaderCell key={h.id} header={h} ctx={headerCtx} />
                 ))}
@@ -1695,7 +1772,7 @@ export function OrderTable({
             ))}
           </TableHeader>
           <VirtualBody count={rows.length} heights={heights} offset={offset} virtualizerRef={virtualizerRef}
-            columns={bodyLayout} viewport={dragKey ? 0 : viewport} focus={focus} tail={barSpace} onHover={hoverRow}
+            columns={bodyLayout} viewport={dragKey ? 0 : viewport} focus={focus} focusIndex={focusIndex} tail={barSpace} onHover={hoverRow}
             onRendered={hasRows => {
               paintHover()
               if (!snap.loading && (hasRows || !snap.rows.length)) screenTiming.result(grid.gridEl, !hasRows)
@@ -1713,11 +1790,12 @@ export function OrderTable({
               const extra = hasLocal ? undefined : expanded.get(bundle)
               return (
                 <OrderRow key={erpRow.uid} api={rowApi} grid={grid} store={store} row={erpRow}
+                  loading={snap.loading} rowNumber={heights[index].row} activeCell={focusIndex === index ? activeCell : undefined}
                   version={version} storeVersion={storeVersion} cells={focus?.uid === erpRow.uid ? focusedCells : cells} colSpan={columns.length} dragKey={dragKey}
                   group={group} groupStart={group === index} groupEnd={groupOf[index + 1] !== group}
                   // 줄 사이에는 선을 긋지 않고, 묶음 사이를 띄우고 한 묶음씩 번갈아 옅은 면을 넣어 나눈다. 묶음이 없는 표는 줄마다 번갈아 넣는다.
                   striped={grid.isOrderList ? orderStripes[index] : products ? products.alternate.has(erpRow.uid) : index % 2 === 1}
-                  draggable={!!search?.isOnlineProductList}
+                  draggable={!snap.loading && !!search?.isOnlineProductList}
                   link={link} bundle={bundle} hasLocal={hasLocal} extra={extra}
                   opened={hasLocal ? !collapsedGroups.has(bundle) : !!extra}
                   partial={!contextOnly && !!mates && mates.some(r => r.isSelected) && !mates.every(r => r.isSelected)}
@@ -1725,10 +1803,10 @@ export function OrderTable({
                   // 지금 보고 있는 줄: 고른 칸이 있는 줄, 없으면 상세 패널에 띄운 줄.
                   selected={!contextOnly && erpRow.isSelected} current={(focus?.uid ?? activeUid) === erpRow.uid} active={erpRow.uid === activeUid}
                   target={erpRow.uid === revealOrder?.uid} stop={grid.isOrderList ? stopMark(erpRow.entity, stops) : undefined} focusCol={focus?.uid === erpRow.uid ? focus.col : null}
-                  editing={inlineEditing && focus?.uid === erpRow.uid}
+                  editing={inlineEditing && focus?.uid === erpRow.uid} editingOrders={focusIndex === index ? editingOrders : 0}
                   extraWidth={extra ? Math.min(tableWidth, viewport || 480) : 0}
                   product={product} productTable={!!products} productLinks={productLinks} productQuery={!!productQuery} inquiry={inquiry}
-                  editUnsupported={editUnsupported} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
+                  editUnsupported={blockedFor(erpRow)} cellDraft={cellDraft} settings={settings} match={match} sellers={showSellers ? sellers : null}
                 />
               )
             }} />
@@ -1741,17 +1819,17 @@ export function OrderTable({
             </div>
           ) : (
             <div className="absolute inset-x-0 top-24 flex justify-center text-center">
-              <EmptyState search={search} loading={false}
-                subject={grid.serviceKind === "work" ? "작업이" : grid.serviceKind === "inquiry" ? "문의가" : product ? "상품이" : grid.isOrderList ? "주문이" : "항목이"} />
+              {grid.failure ? <LoadFailed reload={grid.failure.reload}>{grid.failure.message}</LoadFailed> : <EmptyState search={search} loading={false}
+                subject={grid.serviceKind === "work" ? "작업이" : grid.serviceKind === "inquiry" ? "문의가" : product ? "상품이" : grid.isOrderList ? "주문이" : "항목이"} />}
             </div>
           ))}
       </div>
       </ContextMenuTrigger>
       <RowContextMenuContent
-        menu={menu}
+        menu={snap.loading ? null : menu}
         onAction={() => { menuActed.current = true }}
         onSelectOnly={() => {
-          if (!menu) return
+          if (snap.loading || !menu) return
           grid.selectOnly(menu.row)
           setMenu(buildMenu(menu.row))
         }}
@@ -1759,7 +1837,8 @@ export function OrderTable({
       />
       </ContextMenu>
 
-      {grid.isOrderList && !cellDraft && <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
+      {renderBar ? renderBar({ bottom: scrollbarH + 12, onSpace: setBarSpace }) : grid.isOrderList && !cellDraft &&
+        <EditBar grid={grid} sheet={scrollRef} store={store} currentEntities={currentEntities} bottom={scrollbarH + 12} onSpace={setBarSpace} />}
       </div>
 
       {notice && <CellBubble key={notice.key} anchor={noticeRef} text={notice.text} />}
@@ -1781,7 +1860,7 @@ export function OrderTable({
       )}
 
       {/* 아래: 페이지 */}
-      <TablePager page={snap.page} totalPages={snap.totalPages} pageSize={snap.pageSize} pageSizes={snap.pageSizes}
+      <TablePager disabled={snap.loading} page={snap.page} totalPages={snap.totalPages} pageSize={snap.pageSize} pageSizes={snap.pageSizes}
         onPage={(page) => grid.seek(page)} onPageSize={(size) => grid.setPageSize(size)}>
         {search && <div className="ml-auto shrink-0 @[630px]:absolute @[630px]:left-1/2 @[630px]:-translate-x-1/2">
           <RefreshButton at={grid.refreshedAt} search={search} loading={snap.loading} />

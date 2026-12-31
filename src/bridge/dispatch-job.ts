@@ -1,3 +1,5 @@
+import { ask, type Question } from "@/lib/ask"
+import { dispatchQuestion } from "@/lib/confirmation-questions"
 import { injector, workTabKey } from "./erp-shell"
 import { dispatchOrders, type DispatchGrid } from "./dispatch"
 import { targets, validateAction, verifyOrders, verifySend, type Entity, type JobOrder, type DispatchAction } from "@/lib/dispatch-job"
@@ -67,6 +69,13 @@ export async function runAction(account:string, grid:DispatchGrid, before:Entity
     checkSelection()
     return erp
   }
+  // 묻는 동안에도 표가 갱신될 수 있으므로 답을 받은 뒤 계정과 선택을 다시 확인한다.
+  async function confirmed(question: Question) {
+    if (!await ask({...question,signal})) { signal.throwIfAborted(); return false }
+    current(account,signal)
+    checkSelection()
+    return true
+  }
   switch (action) {
     case "주문보류":
     case "출고보류": {
@@ -83,8 +92,7 @@ export async function runAction(account:string, grid:DispatchGrid, before:Entity
     case "출고보류 해제": {
       const order = action === "주문보류 해제"
       const erp = await authorize(order ? "order" : "unstoring")
-      const hint = order ? "신규주문으로 변경됩니다." : "송장이 있으면 운송장출력, 없으면 출고대기로 변경됩니다."
-      if (!window.confirm("선택한 "+ids.length+"건의 "+action+"를 진행할까요?\n"+hint)) return "취소했습니다."
+      if (!await confirmed(dispatchQuestion(action, ids.length))) return "취소했습니다."
       return request(action,done=>erp.get("shipmentModel").orderUnhold({
         uniqList:ids,status:order ? "신규주문" : "출고대기",shopType:"domestic",
       },done))
@@ -107,7 +115,7 @@ export async function runAction(account:string, grid:DispatchGrid, before:Entity
       return "송장 매칭 결과를 확인한 후 접수하세요."
     case "출고완료": {
       const erp = await authorize("unstoring")
-      if (!window.confirm("선택한 "+ids.length+"건을 출고완료로 변경할까요?\n쇼핑몰 운송장 전송은 별도로 진행하세요.")) return "취소했습니다."
+      if (!await confirmed(dispatchQuestion(action, ids.length))) return "취소했습니다."
       return request(action,done=>erp.get("shipmentModel").orderFinish({
         bundle_codes:rows.map(r=>r.bundle_no), uniqList:ids, all:false,
         search:{...bundleQuery(orders.map(o => o.bundle)),page:"unstoring",status:["운송장출력"]},
@@ -119,7 +127,7 @@ export async function runAction(account:string, grid:DispatchGrid, before:Entity
       verifySend(ids,check?.data)
       const work = current(account,signal).get("workSVC")
       checkSelection()
-      if (!window.confirm("선택한 "+ids.length+"건의 운송장을 쇼핑몰에 전송할까요?\n전송 후에는 수정 전송할 수 없습니다.")) return "취소했습니다."
+      if (!await confirmed(dispatchQuestion(action, ids.length))) return "취소했습니다."
       markSubmitting(ids.map(String))
       const result = await work.addWorkSelect("SEND_INVOICE",{numbers:ids})
       if (result?.data?.result !== "success") throw Error("전송 접수 여부를 작업 관리에서 확인하세요.")

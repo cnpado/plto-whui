@@ -27,7 +27,7 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }: R
         week: "mt-1 flex",
         day: "relative size-8 p-0 text-center text-table",
         day_button:
-          "size-8 cursor-pointer rounded-md tabular-nums outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring-soft",
+          "size-8 cursor-pointer rounded-md tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
         today: "[&>button]:font-semibold [&>button]:underline [&>button]:underline-offset-4",
         selected: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover",
         range_start: "rounded-l-md bg-field",

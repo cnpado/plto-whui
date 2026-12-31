@@ -88,6 +88,7 @@ export function TableToolbar({
   tools,
   grid,
   snap,
+  clearSelection,
   onShowOriginal,
   onOpenDetail,
   filters,
@@ -97,6 +98,7 @@ export function TableToolbar({
   tools?: ReactNode
   grid: ErpGrid
   snap: ErpSnapshot
+  clearSelection: () => void
   onShowOriginal?: () => void
   /** 걸린 열 머리 필터 칩 */
   filters?: ReactNode
@@ -111,7 +113,10 @@ export function TableToolbar({
   const openLabel = grid.serviceKind === "work" ? "작업 결과 열기" : grid.serviceKind === "inquiry" ? "문의 상세 열기" : "주문 상세 열기"
   const view = grid.gridEl.closest<HTMLElement>('[ui-view^="main."]')
   const headerTools = shell && view && !dispatch ? readToolButtons(view) : []
-  const model = buildActionModel(headerTools, tb, gridNoun(grid).noun)
+  const { noun, unit } = gridNoun(grid)
+  const model = buildActionModel(headerTools, tb, noun)
+  // 합포장은 주문에만 있다. 상품 화면에도 플토가 0건으로 보낸다.
+  const bundle = model.noun === "상품" ? null : tb.bundle
   // ERP 머리말의 처리 버튼 중 선택 없이도 쓰는 것(출고지시·발주서 발송·중복의심 주문…)은 늘 보이게 오른쪽 묶음 맨 앞에 둔다.
   // 선택이 꼭 필요한 것은 선택 처리 메뉴에만 있다.
   const stageTools = headerTools.filter((t) => rowActionNeed(t.label) !== "required")
@@ -126,27 +131,26 @@ export function TableToolbar({
   const folded = collapsedMenus(menus, overflow)
   const hasRight = menus.length > 0 || overflow.length > 0
   const { rowRef, endRef, firstRef, collapsed } = useCollapseOnWrap(
-    [...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...overflow.map((m) => m.label)].join("|"))
+    [!!count, !!masters, !!snap.hiddenSelected, ...stageTools.map((t) => t.label), ...menus.map((m) => m.label + m.items.length), ...overflow.map((m) => m.label)].join("|"))
 
   return (
     <div ref={rowRef} className={cn("flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 py-1", !shell && "px-3")}>
-      <p ref={firstRef} className="mr-2 flex items-center gap-1 whitespace-nowrap text-table text-muted-foreground tabular-nums">
-        선택 <span><b className={cn("font-semibold", count > 0 ? "text-foreground" : "text-muted-foreground")}>{count.toLocaleString()}</b>{(masters > 0 || tb.bundle) && "건"}</span>
-        {masters > 0 ? (
-          <span>(마스터 {masters} · 쇼핑몰 {count - masters})</span>
-        ) : !tb.bundle && (
-          <>
-            <span className="text-subtle-foreground">/</span>
-            <span><b className="font-semibold text-foreground">{snap.totalItems.toLocaleString()}</b>건</span>
-          </>
+      <p ref={firstRef} className="mr-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap text-table text-muted-foreground tabular-nums">
+        <span>선택 <b className={cn("font-semibold", count > 0 && "text-foreground")}>{formatCount(count)}</b>
+          <span className="mx-1 text-subtle-foreground">/</span>
+          <b className="font-semibold text-foreground">{formatCount(snap.totalItems)}</b>{unit}
+        </span>
+        {masters > 0 && <span>마스터 {formatCount(masters)} · 쇼핑몰 {formatCount(count - masters)}</span>}
+        {bundle && <span>합포장 <b className={cn("font-semibold", bundle.selected !== "0" && "text-foreground")}>{formatCount(bundle.selected)}</b>건</span>}
+        {!!snap.hiddenSelected && <span className="text-warning-fg">
+          {dispatch ? "다른 페이지" : "숨긴 행"} {formatCount(snap.hiddenSelected)}{unit} 포함
+        </span>}
+        {masters > 0 && count > masters && (
+          <Button variant="ghost" size="xs" disabled={snap.loading} title="쇼핑몰 상품만 선택 상태로 남깁니다" onClick={() => grid.deselectMasters()}>마스터 제외</Button>
         )}
-        {!!snap.hiddenSelected && <span className="text-warning-fg">숨김 {snap.hiddenSelected}건 포함</span>}
-        {tb.bundle && (
-          <span className="ml-2 inline-flex items-center gap-1">
-            합포장 <span><b className={cn("font-semibold", tb.bundle.selected !== "0" ? "text-foreground" : "text-muted-foreground")}>{formatCount(tb.bundle.selected)}</b>건</span>
-          </span>
-        )}
-        {snap.loading && <Loader2 className="ml-1 size-4 animate-spin" aria-label="불러오는 중" />}
+        {count > 0 && <Button variant="ghost" size="xs" disabled={snap.loading} onClick={clearSelection}
+          title={`선택한 ${noun} ${formatCount(count)}${unit} 모두 해제`}>선택 해제</Button>}
+        {snap.loading && <Loader2 className="ml-1 size-4 motion-safe:animate-spin" aria-label="불러오는 중" />}
       </p>
       {filters}
       {dispatch && <DispatchToolbarActions.Consumer>{actions => actions}</DispatchToolbarActions.Consumer>}
@@ -158,7 +162,7 @@ export function TableToolbar({
         {stageTools.map((t) => (
           <Button key={t.label} variant="outline" size="sm" disabled={t.disabled} title={actionTitle(t.label)} onClick={() => t.el.click()}>
             {t.label}
-            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{t.badge}</span>}
+            {t.badge && t.badge !== "0" && <span className="rounded-full bg-warning-fill px-2 text-caption font-medium text-warning-fg tabular-nums">{t.badge}</span>}
           </Button>
         ))}
         {model.file.some(item => item.label === "통합 엑셀 다운") &&
@@ -166,9 +170,9 @@ export function TableToolbar({
         {!collapsed && menus.map((m) => <ActionMenuButton key={m.label} label={m.label} icon={m.icon} items={m.items} count={count} />)}
         {(collapsed ? folded : overflow).length > 0 && <MoreTools menus={collapsed ? folded : overflow} count={count} />}
         {/* 선택 처리는 접혀도 늘 보이게 결별 메뉴 다음(맨 오른쪽 끝 묶음 앞)에 둔다. */}
-        {!dispatch && model.noun === "상품" && <ProductSendButton model={model} count={count} />}
-        {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} />}
-        {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="ERP 원래 표로 보기">
+        {!dispatch && model.noun === "상품" && <ProductSendButton model={model} count={count} loading={snap.loading} />}
+        {!dispatch && <SelectionActionsButton grid={grid} model={model} count={count} loading={snap.loading} />}
+        {onShowOriginal && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onShowOriginal} title="플토 원래 표로 보기">
           <Undo2 /> 원래 표
         </Button>}
         <TableSettingsButton layoutSettings={layoutSettings} columnSetting={model.columnSetting} sortTools={model.view} />

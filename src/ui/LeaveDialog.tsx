@@ -1,25 +1,17 @@
-import { useLayoutEffect, useRef } from "react"
-import { Button } from "@/components/ui/button"
-import { confirmFocus } from "./confirm-focus"
+import { ConfirmDialog } from "./ConfirmDialog"
 
-/** 저장하지 않은 내용이 있을 때 창 바깥을 누르면 묻는다. */
-export function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const node = dialog.current!
-    node.showModal()
-    return () => node.close()
-  }, [])
-  // Esc가 뒤의 상세 창까지 닫지 않도록 키 입력을 여기서 멈춘다.
-  return <dialog ref={dialog} role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-body"
-    onCancel={event => { event.preventDefault(); onStay() }} onClick={event => event.stopPropagation()}
-    onKeyDown={event => event.stopPropagation()}
-    className="visible pointer-events-auto fixed inset-0 m-auto w-[480px] max-w-[calc(100vw-48px)] rounded-lg bg-background p-6 text-body text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay">
-    <h2 id="leave-title" className="text-title font-semibold">저장하지 않고 닫을까요?</h2>
-    <p id="leave-body" className="mt-2 text-muted-foreground">수정한 내용이 있습니다. 지금 닫으면 저장되지 않습니다.</p>
-    <div className="mt-5 flex justify-end gap-2">
-      <Button variant="outline" onClick={onStay}>계속 수정</Button>
-      <Button {...confirmFocus} variant="destructive" onClick={onLeave}>저장하지 않고 닫기</Button>
-    </div>
-  </dialog>
+/** 저장하지 않은 내용이 있을 때 창을 닫거나 다른 것을 열려고 하면 묻는다. */
+export function LeaveDialog({ closing = true, applying = false, onStay, onLeave }: {
+  /** 창은 두고 다른 것을 열 때는 false */
+  closing?: boolean
+  /** 표에 초안만 반영하는 칸 편집은 ‘적용’으로 안내한다. */
+  applying?: boolean
+  onStay: () => void
+  onLeave: () => void
+}) {
+  const verb = applying ? "적용" : "저장"
+  const leave = closing ? "닫" : "넘어가"
+  return <ConfirmDialog title={closing ? `${verb}하지 않고 닫을까요?` : `${verb}하지 않고 넘어갈까요?`}
+    body={`수정한 내용이 있습니다. 지금 ${closing ? "닫으면" : "넘어가면"} ${verb}되지 않습니다.`}
+    action={`${verb}하지 않고 ${leave}기`} cancel="계속 수정" destructive onAnswer={yes => yes ? onLeave() : onStay()}/>
 }

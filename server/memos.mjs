@@ -712,6 +712,229 @@ export function imageShelf(db, images, now = Date.now) {
   return Object.assign(handle, { any })
 }
 
+const LEASE = 180000, PRICE_RETRY = 600000, PRICE_TRIES = 5, DAY = 86400000
+/**
+ * 가격 조정 기록과 원복 예약. 플토에는 여기서 연결하지 않는다. 저장과 원복은 직원의 플토 탭이 하고 결과를 여기에 적는다.
+ * 플토에 저장하기 전에 원래 가격부터 남겨, 도중에 창이 닫혀도 무엇을 되돌릴지 알 수 있다.
+ * 한 번에 한 탭만 처리하도록 임대(lease)를 준다. 3분 동안 소식이 없으면 다른 탭이 이어받는다.
+ * 상품의 상태: waiting 저장 확인 전 · changed 조정됨 · failed 저장 안 됨 · restored 원복됨 · kept 다른 가격이라 그대로 둠 · gone 찾을 수 없음
+ */
+export function priceBook(db, now = Date.now) {
+  db.exec("CREATE TABLE IF NOT EXISTS price_runs (id TEXT PRIMARY KEY, body TEXT NOT NULL); " +
+    "CREATE TABLE IF NOT EXISTS price_items (run TEXT, id TEXT, state TEXT, body TEXT NOT NULL, PRIMARY KEY (run, id))")
+  const tally = db.prepare("SELECT state, COUNT(*) AS n FROM price_items WHERE run=? GROUP BY state")
+  const counts = id => Object.fromEntries(tally.all(id).map(r => [r.state, r.n]))
+  const left = id => { const n = counts(id); return (n.waiting ?? 0) + (n.changed ?? 0) }
+  const read = id => {
+    const row = typeof id === "string" && db.prepare("SELECT body FROM price_runs WHERE id=?").get(id)
+    check(row, "가격 조정 기록을 찾을 수 없습니다. 새로고침해 주세요.")
+    return JSON.parse(row.body)
+  }
+  const write = run => {
+    run.version++
+    db.prepare("INSERT INTO price_runs VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body").run(run.id, JSON.stringify(run))
+    return show(run)
+  }
+  const held = run => !!run.lease && run.lease.until > now()
+  const due = run => run.state !== "done" && run.due !== null && run.due <= now()
+  const ready = run => due(run) && !held(run) && run.tries < PRICE_TRIES && (run.retry ?? 0) <= now()
+  // 임대 번호는 처리하는 탭만 안다.
+  const show = ({ lease, ...run }) => ({ ...run, busy:held({ lease }), counts:counts(run.id) })
+  const rows = () => db.prepare("SELECT body FROM price_runs").all().map(r => JSON.parse(r.body))
+  const note = (run, kind, by, more = {}) => { run.log.push({ at:now(), kind, by, ...more }); if (run.log.length > 100) run.log.splice(1, 1) }
+  const date = value => {
+    check(value === null || (Number.isSafeInteger(value) && value > now() && value < now() + 366 * DAY), "원복일은 내일부터 1년 안으로 고르세요.")
+    return value
+  }
+  const owned = req => {
+    const run = read(req.id)
+    check(run.lease && run.lease.token === req.token, "다른 화면에서 이 가격 조정을 처리하고 있습니다.")
+    run.lease.until = now() + LEASE
+    return run
+  }
+  const whole = (value, min) => { check(Number.isSafeInteger(value) && value >= min); return value }
+  const whose = db.prepare("SELECT i.run, r.body FROM price_items i JOIN price_runs r ON r.id=i.run WHERE i.id=? AND i.state IN ('waiting','changed')")
+  function add(run, items) {
+    check(Array.isArray(items) && items.length > 0 && items.length <= 100)
+    const insert = db.prepare("INSERT INTO price_items VALUES (?,?,'waiting',?)")
+    for (const item of items) {
+      const id = field(item?.id, 20)
+      check(/^[1-9]\d*$/.test(id))
+      // 같은 상품이 두 기록에 들어가면 어느 가격으로 되돌릴지 정할 수 없다.
+      check(!whose.all(id).some(r => JSON.parse(r.body).state !== "done"), "이미 조정 중인 상품이 있습니다. 먼저 원복하거나 끝내 주세요.")
+      const body = { product:whole(item.product, 1), before:whole(item.before, 1), after:whole(item.after, 1) }
+      check(body.before !== body.after)
+      for (const [key, max] of [["title", 300], ["masterCode", 100], ["code", 100], ["shopCode", 20], ["shop", 60], ["account", 100]]) body[key] = field(item[key] ?? "", max)
+      insert.run(run.id, id, JSON.stringify(body))
+      run.title ??= body.title
+      if (!run.shops.includes(body.shop)) run.shops.push(body.shop)
+    }
+  }
+  const lease = run => { run.lease = { token:randomUUID(), until:now() + LEASE }; return run.lease.token }
+  /** 되돌릴 상품이 남지 않았으면 끝낸다. 원복한 것이 있으면 상품전송 확인을 기다린다. */
+  const settle = run => {
+    delete run.lease
+    if (left(run.id)) { run.state = "active"; return }
+    run.state = "done"
+    run.ended = now()
+    run.transfer = !!counts(run.id).restored
+  }
+  function apply(req, by) {
+    const { op } = req
+    if (op === "price.list") {
+      const all = rows(), done = all.filter(r => r.state === "done").sort((a, b) => b.ended - a.ended)
+      return { runs:[...all.filter(r => r.state !== "done").sort((a, b) => b.at - a.at), ...done.slice(0, 100)].map(show) }
+    }
+    if (op === "price.held") return { held:db.prepare("SELECT i.id, r.body FROM price_items i JOIN price_runs r ON r.id=i.run WHERE i.state IN ('waiting','changed')").all()
+      .map(r => ({ id:r.id, run:JSON.parse(r.body) })).filter(r => r.run.state !== "done").map(r => ({ id:r.id, run:r.run.id, due:r.run.due })) }
+    if (op === "price.items") return { run:show(read(req.id)), items:db.prepare("SELECT id, state, body FROM price_items WHERE run=? ORDER BY rowid").all(req.id)
+      .map(r => ({ id:r.id, state:r.state, ...JSON.parse(r.body) })) }
+    if (op === "price.create") {
+      check(["raise", "lower"].includes(req.direction) && Number.isInteger(req.rate) && req.rate > 0 && req.rate < 10000)
+      const run = { id:randomUUID(), version:0, at:now(), by, direction:req.direction, rate:req.rate, due:date(req.due), state:"applying", tries:0, shops:[], log:[] }
+      const token = lease(run)
+      note(run, "create", by, { due:run.due })
+      add(run, req.items)
+      return { run:write(run), token }
+    }
+    if (op === "price.claim") {
+      const run = read(req.id), auto = req.auto === true
+      check(run.state !== "done", "이미 끝난 가격 조정입니다.")
+      check(!held(run), "다른 화면에서 이 가격 조정을 처리하고 있습니다.")
+      check(!auto || ready(run), "아직 원복할 때가 아닙니다.")
+      const token = lease(run)
+      run.state = "restoring"
+      if (auto) run.tries++
+      return { run:write(run), token }
+    }
+    if (op === "price.add") { const run = owned(req); check(run.state === "applying"); add(run, req.items); return { run:write(run) } }
+    if (op === "price.renew") return { run:write(owned(req)) }
+    if (op === "price.report") {
+      const run = owned(req), allowed = run.state === "applying" ? ["changed", "failed"] : ["restored", "kept", "gone"]
+      check(Array.isArray(req.results) && req.results.length > 0 && req.results.length <= 200)
+      for (const { id, state, price } of req.results) {
+        check(allowed.includes(state))
+        const row = db.prepare("SELECT state, body FROM price_items WHERE run=? AND id=?").get(run.id, String(id))
+        check(row && ["waiting", "changed"].includes(row.state))
+        const body = { ...JSON.parse(row.body), ...(price === undefined ? {} : { last:whole(price, 0) }) }
+        db.prepare("UPDATE price_items SET state=?, body=? WHERE run=? AND id=?").run(state, JSON.stringify(body), run.id, String(id))
+      }
+      return { run:write(run) }
+    }
+    if (op === "price.finish") {
+      const run = owned(req), applying = run.state === "applying"
+      const error = req.error === undefined ? undefined : field(req.error, 300)
+      settle(run)
+      note(run, applying ? "apply" : "restore", by, { auto:req.auto === true || undefined, error, counts:counts(run.id) })
+      if (!applying && run.state === "active") { run.error = error || "원복하지 못한 상품이 있습니다."; run.retry = now() + PRICE_RETRY }
+      else delete run.error
+      return { run:write(run) }
+    }
+    const run = read(req.id)
+    check(run.version === req.version, "다른 직원이 먼저 변경했습니다. 새로고침 후 확인해 주세요.")
+    if (op === "price.sent") {
+      check(run.transfer)
+      run.transfer = false
+      note(run, "sent", by)
+    } else {
+      check(run.state !== "done" && !held(run), "처리 중이거나 이미 끝난 가격 조정입니다.")
+      if (op === "price.due") {
+        run.due = date(req.due)
+        run.tries = 0
+        delete run.retry
+        delete run.error
+        note(run, "due", by, { due:run.due })
+      } else {
+        check(op === "price.close")
+        delete run.lease
+        Object.assign(run, { state:"done", ended:now(), transfer:false })
+        delete run.error
+        note(run, "close", by)
+      }
+    }
+    return { run:write(run) }
+  }
+  function handle(req, by) {
+    db.exec("BEGIN IMMEDIATE")
+    try {
+      const result = apply(req, by)
+      db.exec("COMMIT")
+      return result
+    } catch (err) {
+      db.exec("ROLLBACK")
+      throw err
+    }
+  }
+  /** 메모 목록과 함께 보내는 요약. due는 지금 원복할 기록 번호, alert는 사람이 확인할 기록 수다. */
+  function summary() {
+    const all = rows(), open = all.filter(r => r.state !== "done")
+    return { active:open.length, due:open.filter(ready).map(r => r.id),
+      alert:open.filter(r => r.error || (r.state !== "active" && !held(r))).length + all.filter(r => r.transfer).length }
+  }
+  return Object.assign(handle, { summary })
+}
+
+const RELEASE = 30 * 60000, REPEAT_DAYS = 7, KST = 9 * 3600000
+export const LATER = ["쇼핑몰 답변을 기다림", "구매자에게 확인 중", "플토에 맞는 상태가 없음"]
+/**
+ * 주문재확인의 담당자와 처리 기록. 주문 내용은 두지 않고 플토 주문 식별자(uniq)와 상태, 직원, 시각만 남긴다.
+ * 먼저 맡은 직원 한 명만 담당이 된다. 30분 동안 진행이 없으면 담당이 풀린다.
+ */
+export function recheckBook(db, now = Date.now) {
+  db.exec("CREATE TABLE IF NOT EXISTS rechecks (id TEXT PRIMARY KEY, updated INTEGER, body TEXT NOT NULL)")
+  const read = id => JSON.parse(db.prepare("SELECT body FROM rechecks WHERE id=?").get(id)?.body ?? '{"log":[]}')
+  const held = r => !!r.owner && r.owner.at + RELEASE > now()
+  const waiting = r => !!r.later && r.later.until > now()
+  // 직원 PC의 시계가 달라도 되도록 시각 대신 지난 시간을 보낸다.
+  const show = (id, r) => ({
+    id,
+    owner:held(r) ? { by:r.owner.by, from:r.owner.from, minutes:Math.floor((now() - r.owner.at) / 60000) } : undefined,
+    released:!!r.owner && !held(r) || undefined,
+    later:waiting(r) ? { by:r.later.by, reason:r.later.reason } : undefined,
+    done:r.done ? now() - r.done : undefined,
+    log:r.log.slice(-5),
+  })
+  const list = () => db.prepare("SELECT id, body FROM rechecks ORDER BY updated DESC LIMIT 100").all().map(r => show(r.id, JSON.parse(r.body)))
+  const midnight = days => (Math.floor((now() + KST) / DAY) + days) * DAY - KST
+  function handle(req, by, staff) {
+    const { op } = req, id = field(req.id, 20)
+    check(/^[1-9]\d*$/.test(id))
+    const r = read(id)
+    const note = (kind, more = {}) => { r.log.push({ at:now(), kind, by, ...more }); r.log = r.log.slice(-50) }
+    const status = value => { const s = field(value, 20); check(/^[가-힣]+$/.test(s)); return s }
+    if (op === "recheck.take") {
+      // 다른 직원이 담당 중이면 바꾸지 않고 누가 맡았는지 돌려준다.
+      if (held(r) && r.owner.by !== by) return { rechecks:list() }
+      r.owner = { ...(held(r) ? r.owner : {}), by, at:now() }
+      delete r.later
+      delete r.done
+    } else {
+      check(held(r) && r.owner.by === by, "담당이 풀렸거나 다른 직원이 맡았습니다. 클레임 목록에서 다시 확인해 주세요.")
+      delete r.owner
+      if (op === "recheck.later") {
+        check(LATER.includes(req.reason))
+        r.later = { by, reason:req.reason, until:midnight(1) }
+        note("later", { reason:req.reason })
+      } else if (op === "recheck.repeat") {
+        const to = status(req.to)
+        r.later = { by, reason:"되돌아오는 반복 건", until:midnight(REPEAT_DAYS) }
+        note("repeat", { to })
+      } else if (op === "recheck.hand") {
+        check(staff.includes(req.to) && req.to !== by, "담당을 넘길 직원을 확인해 주세요.")
+        r.owner = { by:req.to, from:by, at:now() }
+        note("hand", { to:req.to })
+      } else {
+        check(op === "recheck.done")
+        r.done = now()
+        note("done", { from:status(req.from), to:status(req.to) })
+      }
+    }
+    db.prepare("INSERT OR REPLACE INTO rechecks VALUES (?,?,?)").run(id, now(), JSON.stringify(r))
+    return { rechecks:list() }
+  }
+  return Object.assign(handle, { list })
+}
+
 export function createStore(path, users = {}, releases, configuredCompany, runtime, sms=smsGateway(join(dirname(path),"beeper.token")),monitor,images=imageGateway(join(dirname(path),"r2.json"))) {
   const staff = Object.values(users).map(u => u.id)
   check(new Set(staff).size === staff.length &&
@@ -735,6 +958,8 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
   // 플레이오토 메모(주문·상품)의 중요 표시. 메모 자체는 플레이오토에 있고 여기에는 메모 번호와 대상만 둔다.
   db.exec("CREATE TABLE IF NOT EXISTS flags (memo TEXT PRIMARY KEY, body TEXT)")
   const shelf = imageShelf(db, images)
+  const prices = priceBook(db)
+  const rechecks = recheckBook(db)
   const flags = () => db.prepare("SELECT memo, body FROM flags").all().map(r => ({ memo:r.memo, ...JSON.parse(r.body) }))
   const role = db.prepare("SELECT login FROM admins WHERE account=?")
   function access(account) {
@@ -959,7 +1184,14 @@ export function createStore(path, users = {}, releases, configuredCompany, runti
       const result = shelf(req, by)
       return result instanceof Promise ? result.then(send) : send(result)
     }
-    if (op === "list") return { privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
+    if (typeof op === "string" && op.startsWith("price.")) {
+      const name = id => names[id] ?? ""
+      const send = run => ({ ...run, by:name(run.by), log:run.log.map(entry => ({ ...entry, by:name(entry.by) })) })
+      const result = prices(req, by)
+      return { ...result, ...(result.run ? { run:send(result.run) } : {}), ...(result.runs ? { runs:result.runs.map(send) } : {}) }
+    }
+    if (typeof op === "string" && op.startsWith("recheck.")) return rechecks(req, by, staff)
+    if (op === "list") return { prices:prices.summary(), rechecks:rechecks.list(), privateNotes:true, consultationNotes:true, consultation:true, deployment:!!releases?.signal, phoneAssigned:phones.status().lines.some(l=>l.enabled && l.accounts.includes(account)), completionActions:true, messageActions:true, importantActions:true, notices:true, erpFlags:true, holdFlags:true, me:by, staff, names, logins, notes:all().filter(n => !n.privateOwner || n.privateOwner === account), flags:flags(),
       beeperAlert:authorized?monitor?.status().alert:undefined, admin:token ? access(account).legacy : authorized, assignRoles:local }
     if (op === "flag") {
       check(req.reason === undefined || req.reason === "hold")
@@ -1137,11 +1369,14 @@ export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket
           state.received=Date.now()
           for(const finish of waiting) finish()
           releases.command("admin.check")
-          // GitHub 최신 파일 전파가 늦거나 기존 확인과 겹친 경우 한 번만 재시도한다.
-          clearTimeout(recheck)
-          recheck=setTimeout(()=>{
-            if(!closed && !releases.status?.available && newer(state.target,releases.version)) releases.command("admin.check")
-          },30000)
+          // 신호는 파일 공개 직후에 온다. GitHub의 최신 주소가 바뀌거나 다운로드가 될 때까지 5초마다, 최대 5분 동안 다시 확인한다.
+          clearInterval(recheck)
+          let left=60
+          recheck=setInterval(()=>{
+            // 알린 버전을 찾았으면 적용은 관리자 프로세스가 맡는다. 적용에 실패한 버전도 다시 받지 않는다.
+            if(!left-- || !newer(state.target,releases.version) || !newer(state.target,releases.status?.available)) return clearInterval(recheck)
+            releases.command("admin.check")
+          },5000)
         } catch { /* ignore invalid messages */ }
       }
     } catch { reconnect() }
@@ -1151,7 +1386,7 @@ export function releaseListener(releases,key,origin=relayOrigin,Socket=WebSocket
   return {state,wait,close(){
     closed=true
     clearTimeout(retry)
-    clearTimeout(recheck)
+    clearInterval(recheck)
     clearInterval(pulse)
     ws?.close()
     for(const finish of waiting) finish()

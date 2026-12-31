@@ -13,7 +13,7 @@ import { screenTiming } from "@/lib/diag"
 import { dialogOpen, isCollectKey, readQuick, runQuick } from "@/bridge/quick-actions"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { cn } from "@/lib/utils"
@@ -100,7 +100,7 @@ function WorkTab({ item, current, list, index, visit, move, hitTest, start, over
     over("")
   }
   return (
-    <button type="button" className="h-8 min-w-0 flex-1 cursor-pointer truncate text-left text-label tracking-tight rounded-md pl-2 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    <button type="button" className="h-8 min-w-0 flex-1 cursor-pointer truncate text-left text-label rounded-md pl-2 pr-1 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       aria-current={current ? "page" : undefined}
       title={item.label + (item.tabCount != null ? " · " + Number(item.tabCount).toLocaleString("ko-KR") + "건" : "") + " · 드래그 또는 Alt + 방향키로 이동"}
       onClick={e => { if (!e.detail || !suppressClick.current) visit(item) }}
@@ -286,7 +286,7 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
               id === shown && active, drag === id && "opacity-50", target === id && "ring-2 ring-ring")}>
             <WorkTab item={item} current={id === shown} list={list} index={i} visit={visit}
               move={move} hitTest={hitTest} start={start} over={over} />
-            {item.tabCount != null && <span className="work-tab-count grid h-7 w-9 shrink-0 place-items-center text-caption font-medium tabular-nums text-muted-foreground">
+            {item.tabCount != null && <span className="grid h-7 w-10 shrink-0 place-items-center text-caption font-medium whitespace-nowrap tabular-nums text-muted-foreground">
               {tabCountLabel(item.tabCount)}
             </span>}
             {!fixed && closeButton(id, true)}
@@ -329,8 +329,8 @@ export function WorkTabs({ tabs, menu, state, title, account }: { tabs: Tabs; me
       {panel === "add" && <Button variant="ghost" size="sm" className="h-auto justify-start gap-2 py-1 font-semibold" onClick={() => show("list")}>
         <ArrowLeft className="size-4" />업무 탭 관리
       </Button>}
-      {panel === "add" ? <Input autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
-        onChange={e => search(e.target.value)} className="shrink-0" /> :
+      {panel === "add" ? <SearchInput autoFocus placeholder="업무 메뉴 검색" aria-label="업무 메뉴 검색" value={query}
+        onValueChange={search} containerClassName="shrink-0" /> :
         <strong className="px-2 pt-1 font-semibold">고정한 업무 <span className="text-muted-foreground tabular-nums">{pins.length}</span></strong>}
       <div className="overflow-y-auto">
         {panel === "list" && !pins.length && <EmptyMessage>업무 탭 관리에서 자주 쓰는 업무를 고정하세요.</EmptyMessage>}

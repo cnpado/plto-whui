@@ -15,9 +15,10 @@ import { productSelection } from "./product-tree"
 import { businessRows } from "./grid-rows"
 import { pauseHiddenOrderRows } from "./hidden-grid-rows"
 import { memoMember } from "./memo-account"
+import { RequestError } from "@/lib/submission"
 import { relatedQuery, relatedRows, type RelatedKind } from "./related"
-import { saveProducts, type ProductContext, type ProductDrafts } from "./product-edits"
-import { priceSelection, type PriceIO } from "./price-products"
+import { checkSheetProducts, saveSheetProducts, type ProductContext, type ProductDrafts } from "./product-edits"
+import { priceSelection } from "./price-products"
 import { bundleMates, otherProducts } from "./bundle-products"
 import { awaitOrderQuery } from "./erp-search"
 import { countShops, type ShopAccount, type ShopCounts } from "./shop-counts"
@@ -109,7 +110,7 @@ export function loadErpLogs(service: Any, code: MemoCode, number: unknown, sol_n
 }
 
 export function memoTarget(uniq: unknown, memo_code: MemoCode) {
-  if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인해 주세요.")
+  if (memo_code !== "uniq" && !/^[1-9]\d*$/.test(String(uniq))) throw Error("상품 번호를 확인하세요.")
   return { uniq, memo_code, memo_type: memo_code === "uniq" ? "ord" : memo_code === "prod_no" ? "prod" : "ol_shop" }
 }
 export interface ErpMemo {
@@ -138,7 +139,7 @@ export function memoActions(m: ErpMemo, user?: {user_grade?:string; m_no?:unknow
 
 export function memoContent(text:string) {
   const content = text.trim().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>")
-  if (!content) throw Error("내용을 적어 주세요.")
+  if (!content) throw Error("내용을 적으세요.")
   return content
 }
 
@@ -182,18 +183,18 @@ export function loadErpMemos(services:Any, uniq:unknown, code:MemoCode): Promise
 export async function changeErpMemo(model:Any, original:ErpMemo, change:MemoChange,
   load:()=>Promise<ErpMemo[]>, permissions:(m:ErpMemo)=>ReturnType<typeof memoActions>, active:()=>boolean) {
   const method = change.type === "toggle" ? "end" : change.type
-  if (!active() || typeof model?.[method] !== "function") throw Error("메모 화면을 다시 확인해 주세요.")
+  if (!active() || typeof model?.[method] !== "function") throw Error("메모 화면을 다시 확인하세요.")
   const rows = await load()
   const m = rows.find(item=>item.no === original.no)
   if (!active() || !m || m.writer !== original.writer || m.status !== original.status ||
       m.content !== original.content || m.modified !== original.modified)
-    throw Error("메모가 변경되었습니다. 새로고침 후 다시 확인해 주세요.")
+    throw Error("메모가 변경되었습니다. 새로고침 후 다시 확인하세요.")
   if (!permissions(m)[change.type]) throw Error("이 메모를 변경할 권한이 없습니다.")
   const status = m.status === "완료" ? "등록" : "완료"
   const memo_no = m.no
   if (change.type === "delete") {
     await new Promise<void>((resolve,reject)=>{
-      const timer = setTimeout(()=>reject(Error("삭제 응답이 없습니다. 새로고침해 결과를 확인해 주세요.")),15000)
+      const timer = setTimeout(()=>reject(Error("삭제 응답이 없습니다. 새로고침해 결과를 확인하세요.")),15000)
       const fail = () => { clearTimeout(timer); reject(Error("메모 삭제 결과를 확인하지 못했습니다.")) }
       try {
         model.delete({memo_no:[memo_no]}, (_state:unknown,data:Any)=>{
@@ -207,7 +208,7 @@ export async function changeErpMemo(model:Any, original:ErpMemo, change:MemoChan
     const res = change.type === "edit"
       ? await model.edit({memo_no, content:memoContent(change.text)})
       : await model.end({memo_no:[memo_no], memo_status:status})
-    if (!res || res.data?.error || (res.status && res.status !== 200)) throw Error("메모 변경 결과를 확인해 주세요.")
+    if (!res || res.data?.error || (res.status && res.status !== 200)) throw Error("메모 변경 결과를 확인하세요.")
   }
   return {rows,m,status}
 }
@@ -257,6 +258,8 @@ export class ErpGrid {
    * - screenStatus: 이 화면의 기본 주문상태(신규주문 화면의 「신규주문」). 공동 메모 자동 접수가 신규주문 화면인지 가릴 때 쓴다.
    */
   isOrderList = false
+  /** 표에 보일 목록을 불러오지 못했을 때의 안내. 있으면 빈 목록 대신 보인다. */
+  failure?: { message: string; reload?: () => void }
   get serviceKind() {
     const state = this.wrapper.closest("[ui-view]")?.getAttribute("ui-view")
     return state === "main.work" ? "work" : state === "main.order_customer_inquiry_list" ? "inquiry" : null
@@ -774,6 +777,15 @@ export class ErpGrid {
     })
   }
 
+  /** 마스터상품만 선택에서 뺀다. 하위 쇼핑몰 상품의 선택은 그대로 둔다. */
+  deselectMasters() {
+    this.apply(() => {
+      for (const r of this.businessRows()) {
+        if (r.isSelected && r.entity.shop_cd === "Z000") this.grid.api.selection.toggleRowSelection(r.entity, null)
+      }
+    })
+  }
+
   /** 다른 선택을 풀고 이 행만 선택한다. 마스터상품이어도 하위 상품은 넣지 않는다. */
   selectOnly(row: ErpRow) {
     this.apply(() => {
@@ -996,7 +1008,7 @@ export class ErpGrid {
     return ctx ? JSON.stringify([ctx.account, ctx.tab, ctx.sku, ctx.single, ctx.global, ctx.prices]) : null
   }
 
-  async saveProductDrafts(drafts: ProductDrafts) {
+  private productDraftIO() {
     const scope = this.productEditScope()
     const current = () => {
       const ctx = this.productContext()
@@ -1008,15 +1020,23 @@ export class ErpGrid {
         throw new Error("현재 상품 목록과 권한을 확인할 수 없습니다.")
       return { rows, ctx }
     }
-    return saveProducts(drafts, {
+    return {
       current,
       reload: async () => {
         const before = current().rows
         await this.reloadAndWait()
         if (before === current().rows) throw new Error("새 상품 목록을 확인할 수 없습니다.")
       },
-      send: payload => this.sendProduct(payload, () => current().ctx),
-    })
+      send: (payload: Record<string, unknown>) => this.sendProduct(payload, () => current().ctx),
+    }
+  }
+
+  saveProductDrafts(drafts: ProductDrafts) {
+    return saveSheetProducts(drafts, this.productDraftIO())
+  }
+
+  checkProductDrafts(drafts: ProductDrafts, ids: ReadonlySet<string>) {
+    return checkSheetProducts(drafts, ids, this.productDraftIO())
   }
 
   private sendProduct(payload: Record<string, unknown>, context: () => ProductContext) {
@@ -1028,7 +1048,7 @@ export class ErpGrid {
           const done = (status: string, response: Any) => {
             window.clearTimeout(timer)
             if (status === "success" && (ctx.sku || response?.data?.results === "success")) resolve()
-            else reject(new Error("플레이오토에서 저장 성공을 확인하지 못했습니다."))
+            else reject(new Error("플토에서 저장 성공을 확인하지 못했습니다."))
           }
           if (ctx.sku) this.service("productModel").changeProdInfo(payload, done)
           else this.service("onlineProductModel").editBatch(payload, done)
@@ -1043,33 +1063,6 @@ export class ErpGrid {
   /** 가격 일괄 조정 대상으로 고른 행. 접히거나 숨은 행도 선택돼 있으면 포함한다. */
   priceSelection() {
     return priceSelection(this.businessRows().filter(r => r.isSelected).map(r => r.entity))
-  }
-
-  /** 표의 탭·검색과 관계없이 쇼핑몰 상품을 조회하고 판매가를 저장하는 통로. */
-  priceIO(): PriceIO {
-    const context = () => this.stillAttached() ? this.productContext() : null
-    return {
-      context,
-      wait: () => new Promise(resolve => window.setTimeout(resolve, 430)),
-      list: async query => {
-        const model = this.service("onlineProductModel")
-        if (!context() || !String(model?.onlineProductList).includes("/app/product/online/list")) throw new Error("상품 조회를 지원하지 않는 화면입니다.")
-        let timer: number | undefined
-        try {
-          const response = await Promise.race([model.onlineProductList(query), new Promise((_, reject) => {
-            timer = window.setTimeout(() => reject(new Error()), 30000)
-          })]).catch(() => { throw new Error("상품 조회에 실패했습니다. 다시 시도해 주세요.") })
-          return response?.data
-        } finally {
-          window.clearTimeout(timer)
-        }
-      },
-      send: payload => this.sendProduct(payload, () => {
-        const ctx = context()
-        if (!ctx) throw new Error("현재 계정과 가격 수정 권한을 확인할 수 없습니다.")
-        return ctx
-      }),
-    }
   }
 
   // ---- 주문 정보 저장·메모 쓰기 ------------------------------------------------
@@ -1095,7 +1088,7 @@ export class ErpGrid {
     const permission = info?.permission?.[kind === "order" ? "order" : "online"]
     if (!this.stillAttached() || !this.containsRow(row) || !info?.user?.sol_no ||
         permission?.use_yn !== true || (row.entity.sol_no && row.entity.sol_no !== info.user.sol_no))
-      throw new Error("조회 권한과 현재 계정을 확인해 주세요.")
+      throw new Error("조회 권한과 현재 계정을 확인하세요.")
     return info.user.sol_no + ":" + info.user.user_m_no
   }
 
@@ -1111,7 +1104,7 @@ export class ErpGrid {
     try {
       const response = await Promise.race([request, new Promise((_, reject) => {
         timer = window.setTimeout(() => reject(new Error()), 15000)
-      })]).catch(() => { throw new Error("조회에 실패했습니다. 다시 시도해 주세요.") })
+      })]).catch(() => { throw new Error("조회에 실패했습니다. 다시 시도하세요.") })
       const data = response?.data
       if (owner !== this.relatedAccess(row, kind) || !Array.isArray(data?.results))
         throw new Error("조회 결과를 확인할 수 없습니다.")
@@ -1160,13 +1153,13 @@ export class ErpGrid {
       return "주문 정보를 다시 확인할 수 없는 목록입니다."
     const info = this.service("userInfo")
     if (!info?.user?.sol_no || !info.user.user_m_no || info.permission?.order?.use_yn !== true ||
-        info.permission.order.roles?.editColumn !== true) return "주문 정보 수정 권한을 확인해 주세요."
+        info.permission.order.roles?.editColumn !== true) return "주문 정보 수정 권한을 확인하세요."
     const fn = this.service("shipmentModel")?.updateOrder
-    if (typeof fn !== "function") return "ERP 저장 함수(updateOrder)를 찾지 못했습니다."
+    if (typeof fn !== "function") return "플토 저장 함수(updateOrder)를 찾지 못했습니다."
     const src = String(fn)
     const need = ["/app/order/list-info", "editedList", "shop_sale_name", "shop_opt_name", "ship_msg", "to_name", "to_htel", "to_tel", "to_zipcd", "to_addr1", "to_addr2"]
     const miss = need.filter((k) => !src.includes(k))
-    if (miss.length) return `ERP 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
+    if (miss.length) return `플토 저장 함수 모양이 달라졌습니다(${miss.join(", ")}).`
     return null
   }
 
@@ -1181,7 +1174,7 @@ export class ErpGrid {
   saveOrderEdits(editedList: Record<string, unknown>[]): Promise<void> {
     const why = this.orderEditUnsupported()
     if (why) return Promise.reject(new Error(why))
-    if (this.isEditMode()) return Promise.reject(new Error("ERP 「주문 정보 수정」 중에는 저장하지 않습니다."))
+    if (this.isEditMode()) return Promise.reject(new Error("플토 「주문 정보 수정」 중에는 저장하지 않습니다."))
     const solution = this.service("userInfo")?.user?.sol_no
     const rows = this.editRows()
     if (!this.stillAttached() || this.gridEl.closest(".ng-hide, [hidden]") || this.grid.appScope.gridDataLoading ||
@@ -1191,13 +1184,14 @@ export class ErpGrid {
         })) return Promise.reject(new Error("현재 목록에서 같은 주문을 확인할 수 없습니다."))
     const model = this.service("shipmentModel")
     return new Promise((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("응답이 없습니다.")), 30000)
+      const timer = window.setTimeout(() => reject(new RequestError("주문 저장 응답이 없습니다.")), 30000)
       this.apply(() =>
         model.updateOrder({ editedList }, (state: unknown, data: Any) => {
           window.clearTimeout(timer)
           if (state === "success") return resolve()
           const msg = data?.data?.messages?.[0] ?? data?.messages?.[0] ?? data?.data?.error ?? data?.error
-          reject(new Error(typeof msg === "string" && msg ? msg : "주문 정보 수정에 실패했습니다."))
+          if (typeof msg === "string" && msg) reject(new RequestError(msg, "rejected"))
+          else reject(new RequestError("주문 저장 결과를 확인하지 못했습니다."))
         }),
       )
     })
@@ -1219,7 +1213,7 @@ export class ErpGrid {
    */
   reloadAndWait(timeoutMs = 20000): Promise<void> {
     const methods = this.grid.appScope.$parent?.grid?.methods
-    if (typeof methods?.reloadData !== "function") return Promise.reject(new Error("ERP 목록 다시 불러오기 함수를 찾지 못했습니다."))
+    if (typeof methods?.reloadData !== "function") return Promise.reject(new Error("플토 목록 다시 불러오기 함수를 찾지 못했습니다."))
     const before = this.grid.options.data
     const loading = () => !!this.grid.appScope.gridDataLoading
     return new Promise((resolve, reject) => {
@@ -1274,15 +1268,20 @@ export class ErpGrid {
   async addMemo(uniq: unknown, text: string, code: MemoCode = "uniq"): Promise<void> {
     const target = memoTarget(uniq, code)
     const model = this.service("memoModel")
-    if (typeof model?.add !== "function") throw new Error("ERP 메모 함수(memoModel.add)를 찾지 못했습니다.")
+    if (typeof model?.add !== "function") throw new RequestError("메모 등록을 시작하지 못했습니다. 화면을 새로고침하세요.", "rejected")
     const content = memoContent(text)
     let res: Any
     try {
       res = await model.add({ content, ...target })
     } catch (e: Any) {
-      throw new Error(e?.data?.error ?? e?.data?.messages?.[0] ?? "메모 등록에 실패했습니다.")
+      const message = e?.data?.error || e?.data?.messages?.[0]
+      if (e?.status >= 400 && e.status < 500 && e.status !== 408)
+        throw new RequestError(message || "메모를 등록하지 못했습니다. 입력 내용과 등록 권한을 확인하세요.", "rejected")
+      throw new RequestError("메모 등록 결과를 확인하지 못했습니다.")
     }
-    if (res && res.status && res.status !== 200) throw new Error("메모 등록에 실패했습니다.")
+    if (res?.data?.error && res.status === 200) throw new RequestError(String(res.data.error), "rejected")
+    if (!res || res.data?.error || (res.status && res.status !== 200))
+      throw new RequestError("메모 등록 결과를 확인하지 못했습니다.")
     const scope = this.grid.appScope
     this.apply(() => {
       try {

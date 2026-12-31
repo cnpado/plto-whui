@@ -17,7 +17,7 @@ export function DetailImageBar({ upload, disabled = false, pick = true }: {
   return <div className="grid gap-2 pb-2">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {pick && <Button variant="outline" disabled={disabled || busy} aria-busy={busy || undefined} onClick={() => input.current?.click()}>
-        {busy ? <Loader2 className="animate-spin"/> : <ImagePlus/>}이미지 넣기
+        {busy ? <Loader2 className="motion-safe:animate-spin"/> : <ImagePlus/>}이미지 넣기
       </Button>}
       <input ref={input} type="file" hidden multiple accept={IMAGE_TYPES.join()} aria-label="상세설명에 넣을 이미지"
         onChange={event => {
@@ -31,14 +31,14 @@ export function DetailImageBar({ upload, disabled = false, pick = true }: {
           disabled ? "읽기 전용이라 이미지를 넣을 수 없습니다." : "편집기에 끌어 놓거나 붙여넣어도 됩니다."}
       </span>
     </div>
-    {!busy && failed.length > 0 && <Alert variant="destructive">
+    {!busy && failed.length > 0 && <><Alert variant="destructive">
       <AlertTitle>{failed.length}장을 넣지 못했습니다</AlertTitle>
       <AlertDescription>
         <ul className="max-h-40 overflow-y-auto">
           {failed.map(({ file, message }, i) => <li key={i}>{file.name} · {message}</li>)}
         </ul>
-        <Button variant="outline" size="sm" className="mt-2" disabled={disabled} onClick={() => void upload.retry()}>다시 시도</Button>
       </AlertDescription>
-    </Alert>}
+    </Alert>
+    <Button variant="outline" size="sm" className="justify-self-start" disabled={disabled} onClick={() => void upload.retry()}>다시 시도</Button></>}
   </div>
 }

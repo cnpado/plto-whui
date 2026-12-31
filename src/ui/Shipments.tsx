@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { notify } from "@/lib/ask"
 import { createRoot } from "react-dom/client"
-import { X } from "@/components/icons"
+import { Loader2 } from "@/components/icons"
+import { formatCount } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
@@ -18,6 +20,9 @@ import { withoutBundles } from "@/lib/shipment-upload"
 import { assessRounds, fileTime, type Assessment } from "@/lib/logen"
 import { parcels, shipmentPlan, type MemoJob, type Parcel } from "@/lib/split-shipment"
 import { finishNotes, prepareNotes } from "@/bridge/split-shipment"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { DialogFooter } from "./DialogFooter"
+import { DialogTitle } from "./DialogTitle"
 
 type ReceiptStatus = "waiting" | "unknown" | "checking" | "failed" | number
 type Action = (skip:ReadonlySet<string>) => Promise<void>
@@ -260,7 +265,7 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
   const waiting = receipt==="waiting" || receipt==="checking"
   // 접수 버튼을 누르면 무엇이 빠지는지 한 줄로 알려 준다.
   const left = pending.length-review.reprint.length
-  const summary = !reviewing ? "" : undecided ? "묶음을 고르지 않은 송장이 "+undecided+"건 있습니다" : [
+  const summary = !reviewing ? "" : busy ? "주문 상태를 확인하는 중…" : undecided ? "묶음을 고르지 않은 송장이 "+undecided+"건 있습니다" : [
     review.selectedCount > packages.size && "묶음 "+review.selectedCount+"건에 등록",
     extras>0 && "추가 송장 "+extras+"개는 주문 메모에 기록",
     separate && "묶음 "+reprint.length+"건은 접수 후 새 송장 출력",
@@ -313,6 +318,20 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
     </>
   }
 
+  /** 접수하지 않고 창을 나가는 동작. 접수 버튼과 떨어뜨려 왼쪽 끝에 둔다. */
+  function leave() {
+    if (problem) return null
+    if (receipt!==undefined) return <>
+      <Button variant="outline" onClick={minimize}>최소화</Button>
+      {!waiting && <Button variant="ghost" onClick={finish}>작업 지우기</Button>}
+    </>
+    if (sent) return separate ? <Button variant="outline" disabled={busy} onClick={minimize}>나중에</Button> : null
+    return batch && <>
+      <Button variant="outline" disabled={busy} onClick={minimize}>나중에 등록</Button>
+      <Button variant="ghost" disabled={busy} onClick={finish}>작업 지우기</Button>
+    </>
+  }
+
   function actions() {
     if (problem) return <>
       <Button variant="ghost" disabled={busy} onClick={()=>setProblem(undefined)}>취소</Button>
@@ -320,37 +339,29 @@ export function ShipmentPanel({ initial, warning, source, minimize, finish, expe
         onClick={e=>{if(e.nativeEvent.isTrusted) resolve(choice)}}>{choice.label}</Button>).reverse()}
     </>
     if (receipt!==undefined) return <>
-      {!waiting && <Button variant="ghost" onClick={finish}>작업 지우기</Button>}
-      <Button variant="outline" onClick={minimize}>최소화</Button>
       {receipt!=="waiting" && <Button {...(!waiting && confirmFocus)} disabled={waiting} onClick={()=>void checkReceipt()}>송장 반영 조회</Button>}
     </>
     if (sent) return <>
       {!!notes.length && !busy && <Button variant={separate ? "outline" : "default"} onClick={()=>void retryNotes()}>메모 다시 기록</Button>}
       {separate ? <>
-        <Button variant="outline" disabled={busy} onClick={minimize}>나중에</Button>
         <Button disabled={busy} onClick={e=>{if(e.nativeEvent.isTrusted) downloadRemaining()}}>CJ 추가 출력용 엑셀 받기</Button>
       </> : <Button {...(!busy && !notes.length && confirmFocus)} disabled={busy} variant="outline" onClick={finish}>닫기</Button>}
     </>
     if (!batch) return <Button disabled={busy} variant="outline" onClick={finish}>닫기</Button>
     return <>
-      <Button variant="ghost" disabled={busy} onClick={finish}>작업 지우기</Button>
-      <Button variant="outline" disabled={busy} onClick={minimize}>나중에 등록</Button>
       {reviewing && <Button {...(!busy && !undecided && packages.size > 0 && confirmFocus)} disabled={busy || !!undecided || !packages.size}
-        onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>{busy ? "주문 상태 확인 중" : "송장 "+packages.size+"건 접수"}</Button>}
+        onClick={e=>{if(e.nativeEvent.isTrusted) void run(()=>send(batch,results,ids))}}>{busy && <Loader2 className="motion-safe:animate-spin"/>}송장 {formatCount(packages.size)}건 접수</Button>}
     </>
   }
 
-  return <div ref={panel} className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[960px]" : "w-[600px]"}`}>
-    <header className="flex items-center gap-3 py-3 pr-3 pl-5">
-      <h2 className="min-w-0 flex-1 truncate font-semibold">{batch ? batch.carrier+" 송장 등록" : "송장 등록"}</h2>
-      <Button size="icon-sm" variant="ghost" aria-label="닫기" disabled={busy && receipt===undefined} onClick={canFinish ? finish : minimize}><X /></Button>
-    </header>
-    {message && !problem && <p className="mx-5 mb-3 rounded-md bg-warning-bg px-3 py-2 text-warning-fg" role="alert">{message}</p>}
+  return <div ref={panel} className={`flex max-h-[88vh] max-w-[94vw] flex-col text-body text-foreground ${reviewing ? "w-[840px]" : "w-[600px]"}`}>
+    <DialogTitle title={batch ? batch.carrier+" 송장 등록" : "송장 등록"} disabled={busy && receipt===undefined} onClose={canFinish ? finish : minimize}/>
     <div className={reviewing ? "flex min-h-0 flex-col" : "min-h-0 overflow-auto px-5 pt-1 pb-6"}>{body()}</div>
-    <footer className="face-panel flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-b-lg bg-background px-5 py-3">
-      <p className={`mr-auto min-w-0 text-table ${undecided ? "text-warning-fg" : "text-muted-foreground"}`} aria-live="polite">{summary}</p>
+    <DialogFooter notice={message && !problem && <Alert variant="warning" role="alert"><AlertDescription>{message}</AlertDescription></Alert>}>
+      {leave()}
+      <p className="mr-auto min-w-0 text-table text-muted-foreground" aria-live="polite">{summary}</p>
       {actions()}
-    </footer>
+    </DialogFooter>
   </div>
 }
 
@@ -398,7 +409,7 @@ export function setupShipments(css: string) {
   installShipments((batch,warning,manual,source)=>{
     if (!manual || !batch) return show(batch,warning,undefined,source)
     // 통합 화면에서는 사용자가 송장 등록을 누를 때까지 파일만 보관한다.
-    if (warning) window.alert(warning)
+    if (warning) notify("송장 파일을 확인하세요",warning)
     downloads.unshift(batch)
     downloads.splice(8)
     for (const t of [...tasks]) {

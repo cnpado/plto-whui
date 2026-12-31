@@ -39,7 +39,7 @@ export function checkAccount(session:Session) {
 export async function lookup(session:Session,value:string,manual=false) {
   checkAccount(session)
   if(manual ? !value || /[\r\n]/.test(value) || value.length>128 : !/^0\d{8,10}$/.test(value))
-    throw Error(manual?"쇼핑몰 주문번호 하나를 입력하세요.":"발신번호가 없습니다. 주문번호로 찾아주세요.")
+    throw Error(manual?"쇼핑몰 주문번호 하나를 입력하세요.":"발신번호가 없습니다. 주문번호로 찾으세요.")
   const services=injector()
   if(services?.get("userInfo")?.permission?.order?.use_yn!==true) throw Error("주문 조회 권한을 확인하세요.")
   const date=(days:number)=>new Date(Date.now()+32400000-days*86400000).toISOString().slice(0,10)
@@ -53,7 +53,7 @@ export async function lookup(session:Session,value:string,manual=false) {
       multi_type:"shop_ord_no",multi_search_word:manual?value:""})
     checkAccount(session)
     if(!Array.isArray(data?.results) || data.error) throw Error("주문 조회에 실패했습니다.")
-    if(data.recordsTotalCount>100) throw Error("조회 결과가 많습니다. 쇼핑몰 주문번호로 찾아주세요.")
+    if(data.recordsTotalCount>100) throw Error("조회 결과가 많습니다. 쇼핑몰 주문번호로 찾으세요.")
     rows.push(...data.results)
   }
   return exactOrders(rows,session.account,value,manual)

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { openDrawer } from "@/ui/shell/Shell"
 
 export function Bar({ w, className }: { w?: number; className?: string }) {
-  return <span className={cn("block h-4 shrink-0 animate-pulse rounded bg-muted", className)} style={w ? { width: w } : undefined} />
+  return <span className={cn("block h-4 shrink-0 motion-safe:animate-pulse rounded bg-muted", className)} style={w ? { width: w } : undefined} />
 }
 
 /** 컨트롤 자리(버튼·입력칸, 32px). */
@@ -100,7 +100,7 @@ export const SkeletonRows = memo(function SkeletonRows({ count = 24 }: { count?:
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill={`url(#${id}-stripes)`} />
-        <rect width="100%" height="100%" className="animate-pulse" fill={`url(#${id}-bars)`} />
+        <rect width="100%" height="100%" className="motion-safe:animate-pulse" fill={`url(#${id}-bars)`} />
       </svg>
     </div>
   )

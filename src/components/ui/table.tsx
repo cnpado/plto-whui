@@ -9,7 +9,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-body", className)}
+        className={cn("w-full caption-bottom text-table", className)}
         {...props}
       />
     </div>
@@ -49,12 +49,15 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   )
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+function TableRow({ className, ...props }: React.ComponentProps<"tr"> & { "data-state"?: string }) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-row-hover has-aria-expanded:bg-row-hover data-[state=selected]:bg-muted",
+        "border-b border-table-line transition-colors",
+        props["data-state"] === "selected"
+          ? "face-picked data-[state=selected]:bg-row-selected hover:bg-row-selected"
+          : "hover:bg-row-hover has-aria-expanded:bg-row-hover",
         className
       )}
       {...props}
@@ -62,12 +65,15 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   )
 }
 
+/** 펼친 줄을 직접 그리는 표에서도 같은 머리칸을 쓴다. */
+export const tableHeadBase = "h-(--table-head-height) bg-table-head px-(--table-cell-x) text-label font-medium text-table-head-foreground"
+
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        tableHeadBase, "text-left align-middle whitespace-nowrap",
         className
       )}
       {...props}
@@ -80,7 +86,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "h-(--table-row-height) px-(--table-cell-x) py-(--table-cell-y) align-middle whitespace-nowrap",
         className
       )}
       {...props}

@@ -7,13 +7,14 @@ import { RotateCcw, SearchX } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { DATE_PRESETS, type ErpSearch } from "@/bridge/erp-search"
+import { Loading } from "@/components/ui/loading"
 
 const noop = () => () => {}
 const zero = () => 0
 
 export function EmptyState({ search, loading, subject = "주문이" }: { search: ErpSearch | null; loading: boolean; subject?: string }) {
   useSyncExternalStore(search?.subscribe ?? noop, search?.getVersion ?? zero)
-  if (loading) return <div className="text-muted-foreground">불러오는 중…</div>
+  if (loading) return <Loading>불러오는 중…</Loading>
 
   let expand = false
   const conditions: string[] = []

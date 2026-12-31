@@ -43,14 +43,14 @@ async function visibleSearch(state: string, timeoutMs: number) {
     }
     await new Promise(r => setTimeout(r, 200))
   }
-  throw Error("화면을 열지 못했습니다. 메뉴에서 직접 열어 주세요.")
+  throw Error("화면을 열지 못했습니다. 메뉴에서 직접 여세요.")
 }
 
 export async function openDestination(d: MemoDestination) {
   const q = destinationQuery(d)
   if (!q) throw Error("찾을 번호가 없습니다.")
   const link = openErpTab(q.state) ?? menuLinkFor(q.state)
-  if (!link) throw Error("이 화면을 여는 메뉴를 찾을 수 없습니다. 권한을 확인해 주세요.")
+  if (!link) throw Error("이 화면을 여는 메뉴를 찾을 수 없습니다. 권한을 확인하세요.")
   link.click()
   const search = await visibleSearch(q.state, 15000)
   try {

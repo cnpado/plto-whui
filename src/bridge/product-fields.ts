@@ -1,3 +1,4 @@
+import { needsPriceCheck } from "@/lib/price-adjust"
 import { bytesOf } from "./order-edit"
 
 export const fields = new Map([
@@ -28,5 +29,5 @@ export function formatProductField(key: string, text: string) {
   return textField(key) ? text.trim() : amount(text).toLocaleString("ko-KR")
 }
 export function priceWarning(key: string, original: string, value: string) {
-  return key === "sale_price" && (amount(value) === 0 || Math.abs(amount(value) - amount(original)) >= amount(original) / 2)
+  return key === "sale_price" && needsPriceCheck(amount(original), amount(value))
 }

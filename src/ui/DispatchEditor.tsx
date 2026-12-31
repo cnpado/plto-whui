@@ -12,10 +12,13 @@ import { SimpleSelect } from "@/components/ui/select"
 import { fields, operators, conditionsOf, valueOf, type Condition, type Field, classify, splitValues, type DispatchRow, type Template } from "@/lib/dispatch"
 import { knownCorps } from "@/lib/corp"
 import { cn } from "@/lib/utils"
-import { confirmFocus } from "./confirm-focus"
 import { DialogFrame } from "./DialogFrame"
 import { LeaveDialog } from "./LeaveDialog"
 import { OrderStatus } from "./StatusBadge"
+import { FieldError } from "@/components/ui/field-error"
+import { ConfirmDialog } from "./ConfirmDialog"
+import { DialogTitle } from "./DialogTitle"
+import { DialogFooter } from "./DialogFooter"
 
 type Entry = Condition & { key:string }
 const entry = (c: Condition): Entry => ({ ...c, key:crypto.randomUUID() })
@@ -43,14 +46,8 @@ export function DispatchEditor(props: Props) {
 }
 
 function RemoveTab({ tab, templates, save, close }: Props & { tab: Template }) {
-  return <DialogFrame label="출고 탭 삭제" onClose={close} className="w-[480px] p-6 text-body">
-    <h2 className="text-title font-semibold">‘{tab.name}’ 탭을 삭제할까요?</h2>
-    <p className="mt-2 text-muted-foreground">저장한 조건만 지워지고 주문은 바뀌지 않습니다.</p>
-    <div className="mt-5 flex justify-end gap-2">
-      <Button variant="outline" onClick={close}>취소</Button>
-      <Button {...confirmFocus} variant="destructive" onClick={() => save(templates.filter(t => t.id !== tab.id), "")}>삭제</Button>
-    </div>
-  </DialogFrame>
+  return <ConfirmDialog title={`‘${tab.name}’ 탭을 삭제할까요?`} body="저장한 조건만 지워지고 주문은 바뀌지 않습니다." action="삭제" destructive
+    onAnswer={yes => yes ? save(templates.filter(t => t.id !== tab.id), "") : close()}/>
 }
 
 function EditTab({ edit, templates, rows, pending, save, close }: Props) {
@@ -105,24 +102,21 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
     requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus())
   }
 
-  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} className="w-[720px]">
+  return <DialogFrame label={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave} className="w-[840px]">
     <form ref={form} noValidate className="flex max-h-[calc(100vh-64px)] flex-col" onSubmit={e => { e.preventDefault(); submit() }}>
-      <header className="flex shrink-0 items-center justify-between py-3 pr-3 pl-5">
-        <h2 className="text-title font-semibold">{t ? "출고 탭 수정" : "출고 탭 추가"}</h2>
-        <Button type="button" variant="ghost" size="icon" aria-label="닫기" onClick={leave}><X/></Button>
-      </header>
+      <DialogTitle title={t ? "출고 탭 수정" : "출고 탭 추가"} onClose={leave}/>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5">
         <label className="flex flex-col gap-1">
           <span className="text-label text-muted-foreground">탭 이름</span>
-          <Input autoFocus maxLength={48} value={name} placeholder="예) CJ KH" onChange={e => setName(e.target.value)}
+          <Input autoFocus maxLength={48} value={name} placeholder="예: CJ KH" onChange={e => setName(e.target.value)}
             aria-invalid={!!nameError && (tried || !!draft.name)}/>
-          {nameError && (tried || !!draft.name) && <span role="alert" className="text-label text-danger-fg">{nameError}</span>}
+          {nameError && (tried || !!draft.name) && <FieldError>{nameError}</FieldError>}
         </label>
 
         <section aria-label="조건" className="flex flex-col gap-2">
           {/* 안내를 줄마다 넣으면 값을 고를 때 아래 칸이 밀리므로 제목 옆에 늘 둔다. */}
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h3 className="text-body font-semibold">조건</h3>
+            <h3 className="panel-heading">조건</h3>
             <span className="text-label text-muted-foreground">모든 조건에 맞는 주문을 모읍니다. 한 조건에 값이 여러 개면 하나만 맞아도 포함하거나 제외합니다.</span>
           </div>
           {entries.map((e,i) => {
@@ -135,14 +129,14 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
               <div className="min-w-60 flex-1">
                 {!noInput(e.op) && <ValueField label={`조건 ${i+1} ${fields[e.field]} 값`} values={e.values} known={known.get(e.field) ?? []}
                   invalid={wrong} onChange={values => patch(e.key,{values})}
-                  placeholder={e.field === "product" ? "예) 로지텍, 펄사" : "값 입력"}/>}
-                {wrong && <p role="alert" className="mt-1 text-label text-danger-fg">값을 고르거나 입력하세요.</p>}
+                  placeholder={e.field === "product" ? "예: 로지텍, 펄사" : "값 입력"}/>}
+                {wrong && <FieldError className="mt-1">값을 고르거나 입력하세요.</FieldError>}
               </div>
               <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label={`조건 ${i+1} 삭제`} title="조건 삭제"
                 onClick={() => setEntries(prev => prev.filter(v => v.key !== e.key))}><X/></Button>
             </div>
           })}
-          {tried && !rest && !entries.length && <p role="alert" className="text-label text-danger-fg">조건을 하나 이상 추가하세요.</p>}
+          {tried && !rest && !entries.length && <FieldError>조건을 하나 이상 추가하세요.</FieldError>}
           <div><Button type="button" variant="outline" size="sm" onClick={add}><Plus/>조건 추가</Button></div>
           <Option checked={bundle} onChange={setBundle} label="조건이 포함된 합포장 주문도 포함"
             hint="같은 묶음에서 하나라도 조건에 맞으면 나머지 주문도 이 탭에 넣습니다."/>
@@ -152,12 +146,12 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
 
         <section aria-label="이 탭에 들어갈 주문" className="flex flex-col gap-2">
           <div role="status" className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-body font-semibold">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
+            <h3 className="panel-heading">이 탭에 들어갈 주문{!pending && !incomplete && <span className="tabular-nums"> {matched.length.toLocaleString()}건</span>}</h3>
             {!pending && !incomplete && <span className="text-label text-muted-foreground tabular-nums">조회한 {rows.length.toLocaleString()}건 중</span>}
             {!!overlap && <span className="text-label text-warning-fg tabular-nums">다른 탭과 {overlap.toLocaleString()}건 겹침</span>}
           </div>
           {/* 조건을 고치는 동안 창 높이가 흔들리지 않게 높이를 고정한다. */}
-          <div className="h-44 overflow-y-auto rounded-lg bg-panel p-2 text-table">
+          <div className="h-44 overflow-y-auto face-panel rounded-lg bg-background p-2 text-table">
             {pending || incomplete || !matched.length ? <p className="flex h-full items-center justify-center text-muted-foreground">
               {pending ? "주문을 불러온 뒤 확인할 수 있습니다." : incomplete ? "조건을 채우면 해당하는 주문이 보입니다." : "조건에 맞는 주문이 없습니다."}
             </p> : <ul>
@@ -176,10 +170,10 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
           </div>
         </section>
       </div>
-      <footer className="flex shrink-0 items-center justify-end gap-2 px-5 pt-2 pb-5">
+      <DialogFooter panels>
         <Button type="button" variant="outline" onClick={leave}>취소</Button>
         <Button type="submit">{t ? "저장" : "추가"}</Button>
-      </footer>
+      </DialogFooter>
     </form>
     {leaving && <LeaveDialog onStay={() => setLeaving(false)} onLeave={close}/>}
   </DialogFrame>
@@ -227,7 +221,7 @@ function ValueField({ label, values, known, placeholder, invalid, onChange }: {
     </span>)}
     <input ref={input} aria-label={label + " 입력"} aria-invalid={invalid} value={text}
       placeholder={known.length ? "직접 입력" : values.length ? "값 추가" : placeholder}
-      className="h-6 min-w-20 flex-1 bg-transparent px-2 text-body outline-none placeholder:text-subtle-foreground"
+      className="h-6 min-w-20 flex-1 bg-transparent px-2 text-body outline-none placeholder:text-muted-foreground"
       onKeyDown={keyDown} onBlur={() => commit(text)}
       onChange={e => { const v = e.target.value; if (v.includes(",")) commit(v); else setText(v) }}
       onPaste={e => {

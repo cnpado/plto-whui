@@ -24,17 +24,19 @@ import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon"
 import type { IconShapes } from "@/components/icons"
 import { categoryDialogCss } from "./category-dialog-css"
 import { nativeTableCss } from "./native-tables"
+import { productAddCss } from "./product-add-css"
+import { productToolsCss } from "./product-tools-css"
 import { productFormCss } from "./product-form-css"
 
 const FONT = `"Asta Sans Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif`
 
-const C = {
+const C = { panel: "#f7f7f8",
   background: "#fff",
   fg: "#18181b",
-  muted: "#71717a",
+  muted: "#61616a",
   subtle: "#a1a1aa",
   /** app.css --neutral-fg */
-  text: "#52525b",
+  text: "#4f4f58",
   border: "#e4e4e7",
   tableLine: "#efeff1",
   input: "#d4d4d8",
@@ -43,8 +45,8 @@ const C = {
   accent: "#f4f4f5",
   rowStripe: "#fafafa",
   rowSelected: "#dcdce0",
-  /** 포커스 바깥 테두리(app.css --ring-soft) */
-  ring: "rgb(24 24 27 / 0.2)",
+  ring: "#52525b",
+  ringSoft: "rgb(24 24 27 / 0.2)",
   /** app.css --primary-hover */
   primaryHover: "rgb(24 24 27 / 0.9)",
   overlay: "rgb(0 0 0 / 0.3)",
@@ -63,8 +65,11 @@ const C = {
 }
 export { C as nativeColors }
 
-/** 모서리: 창·상자, 입력칸·버튼, 태그 (app.css --radius-lg·md·sm) */
+/** 모서리: 창·상자, 입력칸·버튼, 태그 (rounded-lg·rounded-md·rounded) */
 const R = { surface: "12px", control: "8px", tag: "4px" }
+/** 버튼 포커스: 1px 띄운 2px 선(components/ui/button과 같은 모양) */
+const FOCUS = `0 0 0 1px ${C.background}, 0 0 0 3px ${C.ring}`
+const FIELD_FOCUS = `outline: 2px solid ${C.ring} !important; outline-offset: -2px !important; box-shadow: 0 0 0 3px ${C.ringSoft} !important;`
 
 /** Hugeicons 도형을 CSS mask로 쓴다(색은 background-color). 선 두께는 components/icons와 같은 2. */
 function icon(shapes: IconShapes, color = "black"): string {
@@ -101,7 +106,7 @@ const FIELD = `background-color: ${C.field} !important; border: 1px solid transp
   box-shadow: none !important; color: ${C.fg} !important; font: 14px/20px ${FONT} !important; letter-spacing: -0.01em !important;`
 
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh, FONT)}${productFormCss(sh, FONT)}${productAddCss(sh, FONT)}${productToolsCss(sh, FONT)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
@@ -127,14 +132,15 @@ ${button(":is(.btn-xs,.btn-xxs,.btn-xxxs,.grid-pagination-button)")} { font-size
 ${button(":is(.btn-danger,.a-btn-red,.btn-delete)")} { color: ${C.dangerFg} !important; background: ${C.dangerBg} !important; }
 ${primary()} { ${PRIMARY} }
 ${primary(":hover")} { background: ${C.primaryHover} !important; border-color: transparent !important; }
-${button(":focus-visible")} { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${button(":focus-visible")} { box-shadow: ${FOCUS} !important; }
 ${button(":is(:disabled,.disabled,[aria-disabled=true])")} { opacity: .5 !important; cursor: not-allowed; }
 ${field()} { ${FIELD} }
 ${field(":hover")} { background-color: ${C.fieldHover} !important; }
-${field(":is(:focus,:focus-visible)")} { outline: none !important; border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${field(":is(:focus,:focus-visible)")} { ${FIELD_FOCUS} }
 ${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true])")} { background: ${C.dangerBg} !important; border-color: ${C.danger} !important; }
+${field(":is(.ng-invalid.ng-dirty,[aria-invalid=true]):focus")} { outline-offset: 1px !important; box-shadow: none !important; }
 ${field(":disabled")} { opacity: .5 !important; }
-${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.subtle} !important; opacity: 1 !important; }
+${field("::placeholder")}, ${scope} .bootstrap-tagsinput > input::placeholder { color: ${C.muted} !important; opacity: 1 !important; }
 /* 필수 항목: 앞의 별표 대신 이름 뒤에 빨간 점을 둔다. 표시 여부(ng-show)는 원본 별표를 따른다. */
 ${scope} th > .ast, ${scope} :is(th,th div) > .fa-asterisk { display: none !important; }
 ${scope} :is(${required})::after {
@@ -143,10 +149,11 @@ ${scope} :is(${required})::after {
 }
 ${scope} input[type=radio] { accent-color: ${C.fg}; }
 ${scope} input[type=checkbox] { accent-color: ${C.fg}; }
-${tabs}:has(> a) { background: ${C.field} !important; border: 0 !important; padding: 2px !important; }
+${tabs}:has(> a) { background: transparent !important; border: 0 !important; padding: 0 !important; }
 ${tabs} > a { color: ${C.muted} !important; background: transparent !important; border: 0 !important;
-  border-radius: 6px !important; font: 500 13px/20px ${FONT} !important; padding: 4px 12px !important; }
-${tabs}.active > a { color: ${C.fg} !important; background: ${C.background} !important; font-weight: 600 !important; box-shadow: none !important; }
+  border-radius: 0 !important; font: 600 14px/20px ${FONT} !important; padding: 8px 12px !important; }
+${tabs} > a:hover { color: ${C.fg} !important; }
+${tabs}.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
 ${tabs} > a span { color: ${C.muted} !important; }
 `
 }
@@ -217,7 +224,7 @@ ${s} > p, ${s} .lead {
 }
 ${s} fieldset { margin: 0 !important; padding: 0 !important; border: 0 !important; }
 ${s} fieldset input { height: 32px !important; margin: 12px 0 0 !important; padding: 0 12px !important; ${FIELD} }
-${s} fieldset input:focus { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} fieldset input:focus { ${FIELD_FOCUS} }
 ${s} .sa-input-error { display: none !important; }
 ${s} .sa-error-container { margin: 0 !important; padding: 0 12px !important; background: ${C.dangerBg} !important; border-radius: ${R.control}; }
 ${s} .sa-error-container.show { margin-top: 8px !important; padding: 8px 12px !important; }
@@ -231,7 +238,7 @@ ${s} button.confirm, ${s} .divbutton { ${PRIMARY} }
 ${s} button.cancel { ${OUTLINE} }
 ${s} button.confirm:hover, ${s} .divbutton:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${s} button.cancel:hover { background: ${C.fieldHover} !important; }
-${s} button.confirm:focus, ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${s} button.confirm:focus, ${s} button:focus-visible, ${s} .divbutton:focus-visible { box-shadow: ${FOCUS} !important; }
 `
 }
 
@@ -264,7 +271,7 @@ ${p} .swal2-confirm { ${PRIMARY} }
 ${p} .swal2-cancel, ${p} .swal2-deny { ${OUTLINE} }
 ${p} .swal2-confirm:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${p} .swal2-cancel:hover, ${p} .swal2-deny:hover { background: ${C.fieldHover} !important; }
-${p} .swal2-confirm:focus, ${p} .swal2-actions button:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${p} .swal2-confirm:focus, ${p} .swal2-actions button:focus-visible { box-shadow: ${FOCUS} !important; }
 ${p} .swal2-close { color: ${C.muted} !important; box-shadow: none !important; }
 `
 }
@@ -307,8 +314,9 @@ export function labelWorkModals() {
 
 /** 원본 작업 창의 외곽. 본문 스크롤과 입력 양식의 배치는 ERP가 관리한다. */
 function modalCss(sh: string): string {
-  const work = `${sh} ${workModal} .modal-content`
-  const m = `${sh} .modal`
+  // 업무 탭에 그려진 등록 양식(data-whui-page)도 창과 같은 틀을 쓴다.
+  const work = `${sh} :is(${workModal}, [data-whui-page]) .modal-content`
+  const m = `${sh} :is(.modal, [data-whui-page])`
   const c = `${m} .modal-content`
   return `
 ${sh} .modal-backdrop { background-color: ${C.overlay} !important; }
@@ -334,7 +342,7 @@ ${work} .modal-header .close {
   width: 32px !important; height: 32px !important;
 }
 ${work} .modal-header .close::before { inset: 8px; }
-${work} .modal-header .close:focus-visible { outline: 2px solid ${C.info}; outline-offset: 2px; }
+${work} .modal-header .close:focus-visible { outline: 2px solid ${C.ring}; outline-offset: 2px; }
 ${work} > .modal-body:not(.no-padding):not([style*="padding"]) { padding: 20px !important; }
 /* 부분 수정 창은 안내와 전송 버튼이 한 행에 담겨 있다. */
 ${work} .modal-footer > .row:has(.work-EditProd, .work-EditProdAll) {
@@ -371,7 +379,7 @@ ${c} .modal-footer .btn-default { ${OUTLINE} }
 ${c} .modal-footer .btn-primary:hover, ${c} .modal-footer .btn-success:hover, ${c} .modal-footer .btn-info:hover { background: ${C.primaryHover} !important; border-color: transparent !important; }
 ${c} .modal-footer .btn-default:hover { background: ${C.fieldHover} !important; }
 ${c} .modal-footer .btn:disabled, ${c} .modal-footer .btn.disabled { opacity: 0.5 !important; }
-${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !important; }
+${c} .modal-footer .btn:focus-visible { box-shadow: ${FOCUS} !important; }
 `
 }
 
@@ -379,7 +387,7 @@ ${c} .modal-footer .btn:focus-visible { box-shadow: 0 0 0 3px ${C.ring} !importa
 function detailModalCss(sh: string): string {
   // 창에 붙인 표시(detail-dialog.tsx)로 고른다. 여기서 자손을 :has()로 찾으면 창 안의 어떤 변화에도 전체 스타일을 다시 계산해,
   // 옵션이 많은 상품에서 매번 0.1초 가까이 멈춘다.
-  const detail = `${sh} ${workModal} .modal-full > .modal-content > form > .modal-content.style_b[data-whui-form]`
+  const detail = `${sh} :is(${workModal} .modal-full > .modal-content > form, form[data-whui-rebuilt]) > .modal-content.style_b[data-whui-form]`
   const body = `${detail} > .modal-body`
   const tabs = `${body} > .nav-tabs-lg`
   const panel = `${body} > .box-content-tabon`
@@ -415,21 +423,18 @@ ${detail} { border: 0 !important; box-shadow: none !important; }
 ${detail} > .modal-header .modal-title { padding: 0 !important; overflow-wrap: anywhere; }
 ${detail} > .modal-footer { margin: 0 !important; }
 ${tabs} {
-  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px !important; margin: 0 !important;
-  border: 0 !important; border-radius: ${R.control}; background: ${C.field} !important;
+  display: flex; padding: 0 !important; margin: 0 !important; overflow-x: auto; scrollbar-width: none;
+  border: 0 !important; background: transparent !important;
 }
 ${tabs}::before, ${tabs}::after { display: none !important; }
 ${tabs} > li { margin: 0 !important; border: 0 !important; background: transparent !important; }
 ${tabs} > li > a {
-  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: ${R.control} !important;
-  background: transparent !important; color: ${C.text} !important; font: 500 14px/20px ${FONT} !important;
+  margin: 0 !important; padding: 8px 12px !important; border: 0 !important; border-radius: 0 !important; white-space: nowrap;
+  background: transparent !important; color: ${C.muted} !important; font: 600 14px/20px ${FONT} !important;
 }
-${tabs} > li:not(.disabled) > a:hover { background: ${C.accent} !important; }
-${tabs} > li.active > a {
-  background: ${C.background} !important; color: ${C.fg} !important; font-weight: 600 !important;
-  box-shadow: 0 0 0 1px ${C.border} !important;
-}
-${tabs} > li > a:focus-visible { outline: 2px solid ${C.info} !important; outline-offset: 0; }
+${tabs} > li:not(.disabled) > a:hover { color: ${C.fg} !important; }
+${tabs} > li.active > a { color: ${C.fg} !important; box-shadow: inset 0 -2px ${C.fg} !important; }
+${tabs} > li > a:focus-visible { outline: 2px solid ${C.ring} !important; outline-offset: 0; }
 ${panel} { margin: 16px 0 0 !important; border: 0 !important; box-shadow: none !important; }
 ${panel} > .detail-mode-edit { padding: 0 !important; color: ${C.fg}; }
 ${table} { border-color: ${C.border} !important; }
@@ -540,6 +545,8 @@ ${product} span.defalut-btn { box-sizing: border-box; height: 32px; padding: 4px
 ${product} .btn[style*="background: url"] { border-radius: ${R.control} !important; }
 ${product} .table-gmp .thumbnail { border-radius: ${R.control} !important; }
 ${product} .table-p td > .input-group ~ br:is(:last-child,:has(+ br:last-child)) { display: none; }
+/* 옵션명이 하나면 옵션값 칸을 넓혀 긴 값도 읽을 수 있게 한다. */
+${optionTable}[data-whui-names="230px"] > colgroup > col[ng-if="attr1"] { width: 360px; }
 /* 조합형 옵션 표를 옆으로 밀어도 체크 칸과 옵션명을 남긴다. 옵션명은 한 칸에 230px씩 붙는다. 고정 폭이 표 폭의 절반을 넘으면
    (두 개는 좁은 화면, 세 개부터는 항상) 대신 SKU코드를 고정한다. */
 ${optionTable} > * > tr > :is(th,td):first-child { position: sticky; z-index: 5; left: 1px; box-shadow: -1px 0 ${C.border}, 1px 0 ${C.border}; }
@@ -579,7 +586,7 @@ ${product} .bootstrap-tagsinput {
   background: ${C.field} !important; border: 1px solid transparent !important; border-radius: ${R.control} !important;
   padding: 3px 0 0 3px !important; min-height: 32px; box-shadow: none !important;
 }
-${product} .bootstrap-tagsinput:focus-within { border-color: ${C.info} !important; box-shadow: 0 0 0 3px ${C.ring} !important; }
+${product} .bootstrap-tagsinput:focus-within { ${FIELD_FOCUS} }
 ${product} .bootstrap-tagsinput > :is(.tag,input) {
   box-sizing: border-box; margin: 0 4px 3px 0 !important; padding: 2px 8px !important;
   font: 500 13px/20px ${FONT} !important; color: ${C.fg} !important;
@@ -605,7 +612,7 @@ ${product} input[type=checkbox]:checked:not(.cke *) { border-color: ${C.fg} !imp
 ${product} input[type=radio]:checked:not(.cke *) { border-color: ${C.fg} !important; background: radial-gradient(circle, ${C.fg} 4px, transparent 4.5px) !important; }
 ${product} input:is([type=checkbox], [type=radio]):disabled:not(.cke *) { opacity: .5; cursor: not-allowed; }
 ${product} input:is([type=checkbox], [type=radio]):focus-visible {
-  outline: 2px solid ${C.info}; outline-offset: 2px;
+  outline: 2px solid ${C.ring}; outline-offset: 2px;
 }
 ${product} :is(.radio-inline, .checkbox-inline) { line-height: 24px; }
 ${product} .row:has(> .default-imgbox) { margin-inline: 0 !important; }

@@ -30,7 +30,8 @@ export interface PriceProduct {
   price: number
   entity: Entity
 }
-export interface PriceReport { verified: Set<string>; issues: string[] }
+/** rejected: 플토가 저장을 거절해 전송을 멈추게 한 상품. 뒤의 상품은 보내지 않았다. */
+export interface PriceReport { verified: Set<string>; issues: string[]; rejected?: string }
 export interface PriceIO {
   /** 권한과 계정을 다시 확인한다. 쓸 수 없으면 null. */
   context: () => ProductContext | null
@@ -82,9 +83,9 @@ async function listAll(io: PriceIO, filter: Entity): Promise<Entity[]> {
     total = page.total
     for (const e of page.rows) if (isMaster(e)) masters.add(e.sale_no)
     rows.push(...page.rows)
-    if (start + PAGE >= total && masters.size !== total) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도해 주세요.")
+    if (start + PAGE >= total && masters.size !== total) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도하세요.")
   }
-  if (new Set(rows.map(e => e.ol_shop_no)).size !== rows.length) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도해 주세요.")
+  if (new Set(rows.map(e => e.ol_shop_no)).size !== rows.length) throw new Error("조회하는 동안 상품 목록이 바뀌었습니다. 다시 시도하세요.")
   return rows
 }
 
@@ -156,6 +157,7 @@ export async function savePriceProducts(
   const { account } = requireContext(io)
   let sent = 0
   let halted = false
+  let rejected: string | undefined
   for (const single of [true, false]) {
     if (halted || signal.aborted) break
     const ctx = () => contextFor(requireContext(io, account), single)
@@ -178,7 +180,10 @@ export async function savePriceProducts(
             if (sent) await io.wait()
             if (signal.aborted) throw new Error("저장을 멈췄습니다.")
             requireContext(io, account)
-            await io.send(payload)
+            try { await io.send(payload) } catch (error) {
+              rejected = String((payload.ol_product_list as Entity[])[0].ol_shop_no)
+              throw error
+            }
             onProgress(++sent)
           } catch (error) {
             halted = true
@@ -194,5 +199,5 @@ export async function savePriceProducts(
         (sent ? " 이미 보낸 상품이 있으니 현재 판매가를 확인하세요." : ""))
     }
   }
-  return { verified, issues }
+  return { verified, issues, rejected }
 }

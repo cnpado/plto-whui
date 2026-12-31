@@ -39,7 +39,7 @@ export function SumRow({
   const dirty = !!keys && keys.some((k) => edit!.ctx.store.changed(String(edit!.row.entity.uniq), k))
   const empty = value === "" || value == null
   if (empty && !keys) return null
-  const block = keys ? (edit!.ctx.unsupported ?? editBlockReason(edit!.row.entity)) : null
+  const block = keys ? (edit!.ctx.unsupported ?? edit!.ctx.store.pendingReason(edit!.row.entity) ?? editBlockReason(edit!.row.entity)) : null
   return (
     <div
       className={cn(
@@ -77,7 +77,7 @@ export function SumRow({
             <Button
               variant="ghost"
               size="icon-xs"
-              className="size-5 shrink-0 text-subtle-foreground opacity-0 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100"
+              className="shrink-0 text-muted-foreground opacity-0 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100"
               title="고치기 (더블클릭)"
               aria-label={`${EDIT_FIELDS[keys.find((k) => k !== "to_zipcd")!].label} 고치기`}
               onClick={(e) => edit!.ctx.open(edit!.row, edit!.colKey, e.currentTarget.closest(".group\\/field")!)}

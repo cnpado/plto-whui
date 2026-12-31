@@ -1,8 +1,9 @@
 import { useState } from "react"
+import { notify } from "@/lib/ask"
 import { ChevronDown, ExternalLink, Star, Store } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { EmptyMessage } from "@/components/ui/empty-message"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { openSeller, readSellers, type Seller } from "@/bridge/seller-center"
 import { CorpChip } from "./CorpChip"
@@ -56,9 +57,9 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
         <Store />판매자센터<ChevronDown />
       </Button>
     </PopoverTrigger>
-    <PopoverContent align="end" sideOffset={7} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
-      <Input aria-label="판매자센터 검색" placeholder="쇼핑몰, 계정 ID, 별칭 검색" value={query}
-        onChange={event => setQuery(event.target.value)} className="shrink-0" />
+    <PopoverContent aria-label="판매자센터" align="end" sideOffset={8} className="flex max-h-[min(70vh,560px)] w-96 flex-col gap-2">
+      <SearchInput aria-label="판매자센터 검색" placeholder="쇼핑몰, 계정 ID, 별칭 검색" value={query}
+        onValueChange={setQuery} containerClassName="shrink-0" />
       {notice && <p role="status" className="text-label text-warning-fg">{notice}</p>}
       <div className="min-h-0 overflow-y-auto">
         {!matches.length && <EmptyMessage className="p-4">{items.length ? "일치하는 계정이 없습니다." : "판매자센터에 연결할 계정이 없습니다."}</EmptyMessage>}
@@ -77,7 +78,7 @@ export function SellerCenter({ className, onOpen }: { className?: string; onOpen
                 <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-2 px-1 py-2 text-table"
                   title={label + " 판매자센터 열기"} onClick={() => {
                     if (openSeller(item)) setOpen(false)
-                    else setNotice("계정을 확인할 수 없습니다. 목록을 다시 열어 주세요.")
+                    else setNotice("계정을 확인할 수 없습니다. 목록을 다시 여세요.")
                   }}>
                   <img className="h-5 w-12 shrink-0 object-contain" src={item.logo} alt="" />
                   <span className="min-w-0 flex-1 text-left">
@@ -105,6 +106,6 @@ export function SellerLink({ item }: { item: Seller }) {
     onMouseDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onClick={e => {
       e.stopPropagation()
-      if (!openSeller(item)) window.alert("계정을 확인할 수 없습니다. 상단 판매자센터에서 계정을 선택해 주세요.")
+      if (!openSeller(item)) notify("판매자센터 계정을 찾지 못했습니다", "위쪽 ‘판매자센터’에서 계정을 고르세요.")
     }}><ExternalLink /></Button>
 }

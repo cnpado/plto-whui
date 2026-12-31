@@ -10,6 +10,7 @@ import { TemplateDialog, TemplateField } from "./DetailTemplate"
 import { DialogFrame } from "./DialogFrame"
 import { ImageDrawer } from "./ImageDrawer"
 import { ImageLibrary } from "./ImageLibrary"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 export function DetailImageDesk({ upload, shelve, source, body, context, template = null, drawer, initialLibrary = false }: {
   /** 올려서 본문에 바로 넣는다. 저장소가 연결되지 않으면 null */
@@ -20,7 +21,7 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   source: (LibrarySource & { open?(): void }) | null
   body: DetailBody
   context: LibraryContext
-  /** 상품의 머리말·꼬리말 템플릿. 마스터 상품처럼 쓰지 않는 자리에서는 null */
+  /** 상품의 머리말·꼬리말 템플릿. 「기타 상세설명」처럼 쓰지 않는 자리에서는 null */
   template?: {
     source: TemplateSource
     editor: TemplateEditorMount
@@ -51,7 +52,7 @@ export function DetailImageDesk({ upload, shelve, source, body, context, templat
   return <>
     {upload ? <DetailImageBar upload={upload} disabled={locked} pick={!source} />
       : <p className="pb-2 text-table text-muted-foreground">이미지 저장소가 연결되지 않아 새 이미지는 올릴 수 없습니다.</p>}
-    {error && <p role="alert" className="pb-2 text-table text-destructive">{error}</p>}
+    {error && <div className="pb-2"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>}
     {source && createPortal(<ImageDrawer source={source} upload={upload} body={body} context={context} onLibrary={() => { setError(""); setLibrary(main) }}
       top={template && <TemplateField source={template.source} locked={locked} onOpen={() => setEditing(true)} />} />, drawer)}
     {source && template && editing && createPortal(<TemplateDialog source={template.source} mount={template.editor} send={upload && template.send} library={source} context={context} body={body}

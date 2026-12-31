@@ -12,7 +12,7 @@
  */
 
 import { parseNick } from "@/lib/corp"
-import { categoryIds, categoryPath, pickedCategory, readCategories, type ProductCategory } from "@/lib/product-category"
+import { categoryIds, categoryPath, mergeCategories, pickedCategory, readCategories, type ProductCategory } from "@/lib/product-category"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any
@@ -148,6 +148,8 @@ export interface CategorySnapshot {
 const fullCategories = new WeakMap<object, { list: unknown; key: string; categories: ProductCategory[]; total: number }>()
 /** 분류를 건 동안 온 집계. 분류를 푼 뒤 새 결과가 오기 전에 전체 건수로 잘못 남기지 않는다. */
 const narrowedLists = new WeakSet<object>()
+/** 분류를 고친 뒤의 목록. 플토의 집계(list)는 다음 조회 전까지 고치기 전 그대로라 새 집계가 올 때까지 대신 쓴다. */
+const editedCategories = new WeakMap<object, { list: unknown; categories: ProductCategory[]; version: number }>()
 
 // 머리말과 표가 같은 ERP 검색바에 각각 붙으므로 검색바별로 한 번만 적용한다.
 const initializedPeriods = new WeakSet<object>()
@@ -561,7 +563,7 @@ export class ErpSearch {
     else if (list && !narrowedLists.has(list) && fullCategories.get(this.iso)?.list !== list)
       fullCategories.set(this.iso, { list, key: this.categoryScope(), categories: readCategories(list), total: Number(r.count) || 0 })
     return [ids.join(","), r?.count, list?.map((c: Any) => `${c.ol_cate_no}:${c.pa_ol_cate_no}:${c.ol_cate_name}:${c.accum_cnt}`).join(","),
-      ids.length ? this.categoryScope() : ""].join("/")
+      ids.length ? this.categoryScope() : "", editedCategories.get(this.iso)?.version].join("/")
   }
 
   /** 분류 폴더와 건수. 쇼핑몰 상품 관리가 아니면 null. */
@@ -570,7 +572,8 @@ export class ErpSearch {
     this.categoryKey()
     const list = this.categoryResult?.list
     if (!Array.isArray(list)) return { ready: false, categories: [], picked: null }
-    const now = readCategories(list)
+    const edited = editedCategories.get(this.iso)
+    const now = edited?.list === list ? mergeCategories(readCategories(list), edited.categories) : readCategories(list)
     const ids = this.categoryIds()
     const picked = pickedCategory(now, ids)
     const full = fullCategories.get(this.iso)
@@ -598,9 +601,24 @@ export class ErpSearch {
     this.search()
   }
 
-  /** ERP의 분류 관리 창을 여는 원래 버튼. 권한이 없어 그리지 않았으면 null. */
-  get categoryManageButton(): HTMLElement | null {
-    return this.lc.querySelector<HTMLElement>('[ng-click="setOnlineCategory()"]')
+  /** 고친 분류를 조회 없이 보인다. 건수와 걸어 둔 분류는 이어 쓴다. */
+  updateCategories(next: ProductCategory[]) {
+    const list = this.categoryResult?.list
+    const now = this.categories()
+    if (!Array.isArray(list) || !now?.ready) return
+    const full = fullCategories.get(this.iso)
+    if (full) full.categories = mergeCategories(full.categories, next)
+    editedCategories.set(this.iso, { list, categories: next, version: (editedCategories.get(this.iso)?.version ?? 0) + 1 })
+    this.apply(() => {
+      // 고른 분류에 하위를 더하거나 지웠으면 다음 조회부터 그 하위도 맞춘다.
+      if (now.picked != null && next.some((c) => c.id === now.picked)) this.iso.searchForm.ol_cate_no = categoryIds(next, now.picked)
+    })
+    this.emit()
+  }
+
+  /** 분류를 고칠 수 있는지. 권한이 없으면 ERP가 분류 관리 버튼을 그리지 않는다. */
+  get canEditCategories(): boolean {
+    return !!this.lc.querySelector('[ng-click="setOnlineCategory()"]')
   }
 
   // ---- 열 머리 필터 ----------------------------------------------------------

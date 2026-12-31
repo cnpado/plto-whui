@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { ErpGrid, memoActions, type ErpMemo } from "./erp-grid"
+import { RequestError } from "@/lib/submission"
 
 const memo: ErpMemo = {no:12,writer:"7",status:"등록",content:"내용",author:"직원",created:"",modified:""}
 
@@ -32,4 +33,22 @@ test("메모 변경 직전 원문과 권한을 검사하고 해당 메모 번호
   await grid.changeMemo("prod_no",2,memo,{type:"toggle"},active)
   await grid.changeMemo("ol_shop_no",3,memo,{type:"delete"},active)
   assert.deepEqual(calls,[{memo_no:12,content:"A<br>&lt;B&gt;"},{memo_no:[12],memo_status:"완료"},{memo_no:[12]},["ol_shop_no",3,true]])
+})
+
+test("등록 거절과 응답 유실을 구별하고 접수된 메모만 표시한다",async()=>{
+  let response:unknown
+  const model = {add:()=>typeof response==="function"?response():response}
+  let success=0
+  const scope = {$root:{$$phase:true},setMemoBtnActive:()=>success++}
+  const grid:ErpGrid = Reflect.construct(ErpGrid,[{}, {}, {appScope:scope}, {get:()=>model}])
+  const register=()=>grid.addMemo(1,"내용")
+  const result=()=>register().catch(e=>e instanceof RequestError ? e.result : "unexpected")
+  for(response of [undefined,()=>Promise.reject(),{status:503},()=>Promise.reject({status:408})])
+    assert.equal(await result(),"unknown")
+  for(response of [{status:200,data:{error:"권한 없음"}},()=>Promise.reject({status:403})])
+    assert.equal(await result(),"rejected")
+  assert.equal(success,0)
+  response={status:200}
+  await register()
+  assert.equal(success,1)
 })

@@ -124,7 +124,7 @@ export function productPayload(group: ProductGroup, rows: Entity[], ctx: Product
 type ProductIO = {
   reload: () => Promise<void>
   current: () => { rows: Entity[]; ctx: ProductContext }
-  send: (payload: Entity) => Promise<void>
+  send: (payload: Entity, id: string) => Promise<void>
 }
 
 export async function saveProducts(drafts: ProductDrafts, io: ProductIO): Promise<SaveReport> {
@@ -144,7 +144,7 @@ export async function saveProducts(drafts: ProductDrafts, io: ProductIO): Promis
       continue
     }
     try {
-      await io.send(payload)
+      await io.send(payload, group.id)
       sent.push(group)
     } catch (err) {
       issues.push(label + " · " + (err as Error).message + " 이후 전송을 중단했습니다.")
@@ -161,4 +161,51 @@ export async function saveProducts(drafts: ProductDrafts, io: ProductIO): Promis
     }
   }
   return { verified, issues }
+}
+
+export type SheetReport = SaveReport & { pending: Set<string> }
+const messageOf = (error: unknown) => error instanceof Error ? error.message : "상품 정보를 확인하지 못했습니다."
+
+/** 표에서 실제 요청이 시작된 행을 따로 남긴다. 통신이 끊겨도 전송 전의 행과 구분한다. */
+export async function saveSheetProducts(drafts: ProductDrafts, io: ProductIO): Promise<SheetReport> {
+  const pending = new Set<string>()
+  try {
+    const report = await saveProducts(drafts, {
+      ...io, send(payload, id) {
+        pending.add(id)
+        return io.send(payload, id)
+      },
+    })
+    for (const id of report.verified) pending.delete(id)
+    return { ...report, pending }
+  } catch (error) {
+    const reason = pending.size ? "저장 결과를 확인하지 못했습니다." : "저장 전에 중단했습니다."
+    return { pending, verified: new Set(), issues: [reason + " " + messageOf(error)] }
+  }
+}
+
+/** 저장 결과 확인은 조회만 한다. 다른 페이지·계정의 행으로 이전 요청을 확인하지 않는다. */
+export async function checkSheetProducts(drafts: ProductDrafts, ids: ReadonlySet<string>, io: Pick<ProductIO, "current" | "reload">): Promise<SheetReport> {
+  const pending = new Set(ids)
+  const verified = new Set<string>()
+  const issues: string[] = []
+  try {
+    await io.reload()
+    const { rows, ctx } = io.current()
+    for (const group of productGroups(drafts)) {
+      if (!ids.has(group.id)) continue
+      const row = match(group, rows, ctx)
+      const label = group.items[0].account + " (" + group.id + ")"
+      if (!row) {
+        issues.push(label + " · 해당 상품이 있는 목록에서 다시 확인하세요.")
+        continue
+      }
+      pending.delete(group.id)
+      if (group.items.every(item => productText(row, item.key) === item.value)) verified.add(group.id)
+      else issues.push(label + " · 현재 값과 입력한 값이 다릅니다. 초안을 검토하세요.")
+    }
+  } catch (error) {
+    issues.push("상품 목록을 다시 불러오지 못했습니다. " + messageOf(error))
+  }
+  return { pending, verified, issues }
 }

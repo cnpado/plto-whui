@@ -46,6 +46,19 @@ export function previewOffsets(columns:{id:string; width:number}[], source:strin
   return offsets
 }
 
+// 플토의 최소·최대 폭은 그대로 존중한다. 자동 맞춤은 잘리지 않도록 올린다.
+export function columnWidth(width: number, min: number, max: number, mode: "drag" | "fit") {
+  if (width <= min) return min
+  if (width >= max) return max
+  const units = mode === "fit" ? Math.ceil(width / 4) : Math.round(width / 4)
+  return Math.max(min, Math.min(max, units * 4))
+}
+
+export function widthByKey(width: number, min: number, max: number, direction: "ArrowLeft" | "ArrowRight", large: boolean) {
+  const delta = (direction === "ArrowLeft" ? -1 : 1) * (large ? 48 : 8)
+  return columnWidth(width + delta, min, max, "drag")
+}
+
 // 가상 스크롤 밖의 값은 글꼴로 재고, 실제 렌더링된 칸은 아이콘·배지·여백까지 잰다.
 export function contentWidth(header:HTMLTableCellElement, values:Iterable<string>, min:number, max:number) {
   const table = header.closest("table")!
@@ -72,6 +85,6 @@ export function contentWidth(header:HTMLTableCellElement, values:Iterable<string
         width = Math.max(width,ctx.measureText(value).width+20)
       }
     }
-    return Math.min(max,Math.max(min,Math.ceil(width)))
+    return columnWidth(width, min, max, "fit")
   } finally { probe.remove() }
 }

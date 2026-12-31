@@ -5,9 +5,9 @@ import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 /*
- * 하나를 고르는 묶음.
- * segmented: field 면 위에 고른 칸만 흰 면(기간 프리셋). 입력 계열.
- * line: 표의 맨 윗줄에 놓는 라인 탭(유형 탭). 고른 탭만 진한 글자 + 밑줄이고, 고를 때 폭이 바뀌지 않게 굵기는 같다. 좁으면 줄을 바꾸지 않고 옆으로 민다.
+ * 하나를 고르는 묶음. 뜻이 다르므로 variant를 반드시 적는다(docs/design-tokens.md 「탭과 고르기」).
+ * segmented: 값을 정하는 입력(기간, 인상/인하). field 면 위에 고른 칸만 흰 면. 화면을 바꾸거나 목록을 거르는 데 쓰지 않는다.
+ * line: 아래 내용을 바꾸는 탭(유형 탭, 창의 탭). 고른 탭만 진한 글자 + 밑줄이고, 고를 때 폭이 바뀌지 않게 굵기는 같다. 좁으면 줄을 바꾸지 않고 옆으로 민다.
  */
 const groupVariants = cva("inline-flex shrink-0 items-center", {
   variants: {
@@ -16,7 +16,6 @@ const groupVariants = cva("inline-flex shrink-0 items-center", {
       line: "flex h-9 w-full overflow-x-auto [scrollbar-width:none]",
     },
   },
-  defaultVariants: { variant: "segmented" },
 })
 
 // 선택 테두리(ring)와 겹치지 않고, 좁은 패널 안에서도 잘리지 않게 안쪽에 표시한다.
@@ -33,18 +32,19 @@ const itemVariants = cva(
           "h-full border-b-2 border-transparent px-3 text-body font-semibold text-muted-foreground hover:text-foreground data-[state=on]:border-foreground data-[state=on]:text-foreground",
       },
     },
-    defaultVariants: { variant: "segmented" },
   },
 )
 
-const VariantContext = React.createContext<VariantProps<typeof groupVariants>["variant"]>("segmented")
+type Variant = NonNullable<VariantProps<typeof groupVariants>["variant"]>
+
+const VariantContext = React.createContext<Variant>("segmented")
 
 function ToggleGroup({
   className,
   variant,
   children,
   ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Root> & VariantProps<typeof groupVariants>) {
+}: React.ComponentProps<typeof ToggleGroupPrimitive.Root> & { variant: Variant }) {
   return (
     <ToggleGroupPrimitive.Root data-slot="toggle-group" className={cn(groupVariants({ variant }), className)} {...props}>
       <VariantContext.Provider value={variant}>{children}</VariantContext.Provider>

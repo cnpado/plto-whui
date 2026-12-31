@@ -1,5 +1,6 @@
 import { injector, memoIdentity } from "./erp-shell"
 import { htmlToText } from "./template"
+import { erpTime } from "@/lib/date"
 import { changeErpMemo, loadErpMemos, memoActions, type ErpMemo, type MemoCode, type MemoChange } from "./erp-grid"
 import type { Note } from "./team-memos"
 
@@ -36,14 +37,13 @@ export function logMemo(row: RecordData): LogMemo {
     row.ord_shop_opt_name].map(text).filter(Boolean).join(" · ")
   const raw = htmlToText(text(row.content))
   const marker = raw.match(/^\[공동메모 ([0-9a-f-]{36})\]\s*/i)
-  const time = text(row.wdate).replace(" ","T")
   return {
     id: "erp-" + row.memo_no,
     source: marker ? undefined : logSource(row),
     by: text(row.wname),
     text: marker ? raw.slice(marker[0].length) : raw,
     receipt: marker?.[1],
-    time: Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(time) ? time : time + "+09:00") || 0,
+    time: erpTime(text(row.wdate)) || 0,
     kind: order ? "주문" : ["ol_shop","prod","depot_set"].includes(text(row.memo_type)) || product ? "상품" : "일반",
     modified: text(row.content_mdate || row.wdate),
     title: text(row.ord_order_name) || product || text(row.mend_req_name) || text(row.depot_name) || text(row.wname) || "메모",
@@ -182,7 +182,7 @@ export async function loadLog(account: string, start: number) {
   if (identity?.account !== account) throw Error("계정이 변경되었습니다.")
   const services = injector()
   const api = services?.get("settings")?.pa20ApiUrl
-  if (!api) throw Error("메모관리 서비스를 확인해 주세요.")
+  if (!api) throw Error("메모관리 서비스를 확인하세요.")
   const edate = new Date(Date.now()+9*3600000).toISOString().slice(0,10)
   const query = { start, length:100, orderby:"wdate desc", search_key:"all", search_word:"", search_type:"partial",
     date_type:"wdate", sdate:"2001-01-01", edate, memo_type:"total", multi_search_word:"", multi_type:"c_sale_cd" }

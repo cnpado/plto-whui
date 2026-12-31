@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react"
 import { PortalContainerContext } from "@/lib/portal"
 import { cn } from "@/lib/utils"
+import { cellPosition, type CellRect } from "./cell-position"
 
 const stop = (event: SyntheticEvent) => event.stopPropagation()
 
@@ -9,12 +10,14 @@ const stop = (event: SyntheticEvent) => event.stopPropagation()
  * 키 입력은 여기서 멈춘다. ERP 창 위에 떠 있을 때 Esc가 뒤 창까지 닫지 않게 한다.
  * 안에서 여는 팝오버는 창 안쪽 자리에 그린다. 밖에 그리면 창 뒤에 가린다.
  */
-export function DialogFrame({ label, onClose, outside, className, children }: {
+export function DialogFrame({ label, onClose, outside, anchor, className, children }: {
   label: string
   /** Esc. 처리 중이라 닫을 수 없으면 비워 둔다. */
   onClose?: () => void
   /** 창 바깥을 눌러도 닫는다. 보기 위주의 창에만 쓴다. */
   outside?: boolean
+  /** 표나 상세의 칸을 고칠 때만, 화면 중앙 대신 칸 옆에 둔다. */
+  anchor?: CellRect
   className?: string
   children: ReactNode
 }) {
@@ -26,6 +29,25 @@ export function DialogFrame({ label, onClose, outside, className, children }: {
     node.showModal()
     return () => node.close()
   }, [])
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!anchor || !node) return
+    const align = () => {
+      const { left, top } = cellPosition(anchor, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
+      node.style.left = left + "px"
+      node.style.top = top + "px"
+    }
+    align()
+    const observer = new ResizeObserver(align)
+    observer.observe(node)
+    window.addEventListener("resize", align)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", align)
+      node.style.removeProperty("left")
+      node.style.removeProperty("top")
+    }
+  }, [anchor])
   return (
     <dialog
       ref={ref}
@@ -52,7 +74,10 @@ export function DialogFrame({ label, onClose, outside, className, children }: {
         if (event.key === "Escape" && !onClose) event.preventDefault()
       }}
       className={cn(
-        "visible pointer-events-auto fixed inset-0 m-auto max-w-[calc(100vw-32px)] overflow-hidden rounded-lg bg-background p-0 text-table text-foreground shadow-elev-3 enter-dialog backdrop:bg-overlay",
+        "visible pointer-events-auto fixed rounded-lg bg-background p-0 text-table text-foreground",
+        anchor
+          ? "inset-auto m-0 max-h-[calc(100dvh-16px)] max-w-[calc(100vw-16px)] overflow-hidden shadow-elev-2 backdrop:bg-transparent"
+          : "inset-0 m-auto max-w-[calc(100vw-32px)] overflow-hidden shadow-elev-3 enter-dialog backdrop:bg-overlay",
         className,
       )}
     >

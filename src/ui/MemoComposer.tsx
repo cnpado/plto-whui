@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/input"
 import { ListButton } from "@/components/ui/list-button"
 import { EmptyMessage } from "@/components/ui/empty-message"
 import { PopoverContent } from "@/components/ui/popover"
+import { FieldError } from "@/components/ui/field-error"
 
 function matches(value: string, query: string) {
   if (value.toLowerCase().startsWith(query.toLowerCase())) return true
@@ -50,23 +51,24 @@ export function mentionText(text:string,feed:Feed,context?:"input"|Message) {
 
 const invalidMention = (text:string, personal:boolean) => personal && /(?:^|\s)@[가-힣\w.-]+/u.test(text)
 
-export function MemoSubmit({text,busy,save,personal=false,children}:{
-  text:string; busy:boolean; save:()=>void; personal?:boolean; children?:ReactNode
+export function MemoSubmit({text,busy,save,personal=false,children,submitLabel="메모 등록"}:{
+  text:string; busy:boolean; save:()=>void; personal?:boolean; children?:ReactNode; submitLabel?:string
 }) {
   return <div className="flex items-center gap-1">
     {children}
-    <Button className="ml-auto" disabled={busy || invalidMention(text,personal) || !text.trim()} onClick={save}>메모 등록</Button>
+    <Button className="ml-auto" loading={busy} disabled={invalidMention(text,personal) || !text.trim()} onClick={save}>{submitLabel}</Button>
   </div>
 }
 
-export function MemoComposer({feed,text,type,busy,save,personal=false,below,externalSubmit=false}:{
-  personal?:boolean; below?:ReactNode; externalSubmit?:boolean
+export function MemoComposer({feed,text,type,busy,save,personal=false,below,externalSubmit=false,submitLabel}:{
+  personal?:boolean; below?:ReactNode; externalSubmit?:boolean; submitLabel?:string
   feed:Feed; text:string; type:(next:string)=>void; busy:boolean; save:()=>void
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const mirror = useRef<HTMLDivElement>(null)
   const invalid = invalidMention(text,personal)
   const listId = useId()
+  const invalidId = useId()
   const active = useRef<HTMLButtonElement>(null)
   const dismissed = useRef(-1)
   const [cursor, setCursor] = useState(-1)
@@ -105,7 +107,8 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
       <Primitive.Anchor asChild>
         <Textarea ref={input} aria-label="메모 내용" className={below ? "block h-40 [scrollbar-width:none]" : "block [scrollbar-width:none]"} placeholder={personal ? "나만 볼 메모 작성" : "메모 작성 · @아이디로 확인 요청"}
           onScroll={e=>{if(mirror.current)mirror.current.scrollTop=e.currentTarget.scrollTop}} maxLength={1000}
-          aria-autocomplete="list" aria-controls={open ? listId : undefined}
+          aria-invalid={invalid} aria-describedby={invalid ? invalidId : undefined}
+          aria-autocomplete={personal ? undefined : "list"} aria-controls={open ? listId : undefined}
           aria-activedescendant={open && options.length ? listId+"-"+selected : undefined}
           disabled={busy} value={text} onChange={e=>{dismissed.current=-1;type(e.target.value);setCursor(e.target.selectionStart);select(0)}}
           onBlur={()=>setCursor(-1)}
@@ -132,8 +135,8 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
         aria-label="직원 추천" className="max-h-[min(12rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain p-1"
         onOpenAutoFocus={e=>e.preventDefault()} onCloseAutoFocus={e=>e.preventDefault()}
         onEscapeKeyDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()}>
-        {!options.length && <EmptyMessage className="text-label leading-relaxed break-keep">
-          {staff.length ? "일치하는 직원이 없습니다." : "멘션할 직원이 없습니다. 다른 직원이 확장 프로그램으로 플레이오토에 접속하면 여기에 표시됩니다."}
+        {!options.length && <EmptyMessage className="text-label break-keep">
+          {staff.length ? "일치하는 직원이 없습니다." : "멘션할 직원이 없습니다. 다른 직원이 확장 프로그램으로 플토에 접속하면 여기에 표시됩니다."}
         </EmptyMessage>}
         {options.map((id,i)=><ListButton key={id} ref={i===selected ? active : undefined}
           tabIndex={-1} role="option" aria-selected={i===selected} id={listId+"-"+i}
@@ -146,7 +149,7 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
     {!personal && <div aria-hidden ref={mirror} className="pointer-events-none absolute inset-0 overflow-hidden px-3 py-2 text-body whitespace-pre-wrap text-transparent [overflow-wrap:break-word]">{mentionText(text,feed,"input")}{"\u200b"}</div>}
     </div>
     {below}
-    {invalid && <p role="alert" className="text-label text-destructive">비공개 메모에서 @멘션을 지워 주세요.</p>}
-    {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save}/>}
+    {invalid && <FieldError id={invalidId}>비공개 메모에서 @멘션을 지우세요.</FieldError>}
+    {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save} submitLabel={submitLabel}/>}
   </div>
 }

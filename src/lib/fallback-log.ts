@@ -128,12 +128,17 @@ function snapshot(kind: FallbackEvent["kind"]): FallbackEvent {
   return { kind, screen, title: cleanLabel(title), actions: [...actions], screenMs: Date.now() - screenSince }
 }
 
+/** 이유와 의견은 사용자가 전송을 골랐을 때만 함께 기록한다. */
+export function fallbackFeedback(reason?: FallbackReason, note?: string): Pick<FallbackEvent, "reason" | "note"> {
+  if (!reason) return {}
+  if (reason === "skip") return { reason }
+  const text = cleanNote(note ?? "")
+  return text ? { reason, note: text } : { reason }
+}
+
 /** 원래 화면으로 바꿀 때. 이유는 물은 경우에만. */
 export function logFallback(kind: FallbackKind, reason?: FallbackReason, note?: string) {
-  const event = snapshot(kind)
-  if (reason) event.reason = reason
-  const text = note ? cleanNote(note) : ""
-  if (text) event.note = text
+  const event = { ...snapshot(kind), ...fallbackFeedback(reason, note) }
   if (kind !== "edit") {
     const open = read<Record<string, number>>(OPEN_KEY, {})
     write(OPEN_KEY, { ...open, [kind]: Date.now() })

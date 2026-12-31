@@ -9,19 +9,33 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const dirs = ["src/ui", "src/components", "src/styles", "src/content"]
 
 const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
+/** 「해 주세요」, 「골라 주세요」 */
+const polite = /[가-힣] ?주세요/g
+const nativeDialog = /\bwindow\.(?:confirm|alert|prompt)\(/
 const rules = [
   { re: new RegExp(`\\b(?:bg|text|border|ring|outline|fill|stroke|divide|from|via|to|shadow|decoration|caret|accent)-(?:${PALETTE})-\\d{2,3}\\b`, "g"), why: "팔레트 색 대신 역할 토큰" },
   { re: new RegExp(`--color-(?:${PALETTE})-\\d{2,3}\\b`, "g"), why: "팔레트 색 변수 대신 역할 토큰" },
   { re: /\b(?:bg|text|border|ring)-(?:white|black)\b/g, why: "white/black 대신 역할 토큰" },
   { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, why: "글자 단계(text-caption·label·table·body·title)" },
   { re: /\btext-\[\d+(?:\.\d+)?px\]/g, why: "임의 글자 크기 대신 글자 단계" },
-  { re: /\btracking-\[[^\]]+\]/g, why: "자간은 글자 단계에 포함" },
+  { re: /\btracking-(?:\[[^\]]+\]|tight(?:er)?\b)/g, why: "자간은 글자 단계에 포함" },
+  { re: /\bleading-(?:none|tight|snug|normal|relaxed|loose)\b/g, why: "배수 줄 높이 대신 글자 단계와 4px 단위" },
   { re: /(?<![-\w])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl))?(?![-\w[.]|\s*=)/g, why: "그림자는 면 단계 토큰(shadow-elev-2·elev-3)만" },
   { re: /(?<![-\w])shadow-\[(?!inset)[^\]]+\]/g, why: "임의 그림자 대신 면 단계 토큰(안쪽 선 inset만 허용)" },
   { re: /(?<![-\w])(?:bg|text|border|ring|outline|fill|stroke)-(?!current\/)[a-z][a-z-]*\/\d+/g, why: "투명도를 붙이는 대신 역할 토큰(-hover·-soft 등)" },
   { re: /(?<![-\w])z-\[\d+\]/g, why: "숫자 대신 겹침 순서 토큰 z-(--z-…)" },
   { re: /(?<![\w-])(?:(?:bg|text|border|ring|outline|fill|stroke)-brand\b|--(?:color-)?brand\b)[\w-]*/g, why: "brand는 없앴다. 선택은 face-selected·face-picked, 조작 중은 ring, 진행·알림은 info" },
+  { re: new RegExp(nativeDialog, "g"), why: "브라우저 기본 창 대신 lib/ask의 ask·notify(docs/design-tokens.md 「한 번 더 묻기」)" },
+  { re: /focus-visible:ring-ring-soft\b/g, only: /[\\/]input\.tsx$/, why: "옅은 링만으로는 포커스가 보이지 않는다. focus-visible:ring-2 focus-visible:ring-ring(docs/design-tokens.md 「대비」)" },
   { re: /(?<![-\w])dark:[\w[-]/g, why: "다크 모드는 쓰지 않음" },
+  { re: /(?<![-\w])border-b-2(?![-\w])/g, only: /(?:toggle-group|branch-line)\.tsx$/, why: "밑줄 탭을 직접 만들지 않고 ToggleGroup variant=\"line\"이나 PanelTabs(docs/design-tokens.md 「탭과 고르기」)" },
+  // 안내와 창은 공용 컴포넌트로만 그린다(docs/design-tokens.md 「상태를 알리는 자리」, 「창」). only는 검사하지 않을 파일이다.
+  { re: /(?<!<Alert\b[^>]*)\brole="alert"/g, only: /[\\/]components[\\/]/, why: "직접 만들지 않고 LoadFailed(불러오지 못함), Alert(저장 실패와 경고), FieldError(입력칸 오류)" },
+  { re: /\btext-destructive\b(?!-)/g, only: /[\\/]components[\\/]/, why: "글자는 text-danger-fg. 문장이면 LoadFailed·Alert·FieldError" },
+  { re: /<dialog\b/g, only: /[\\/](?:DialogFrame|ConfirmDialog)\.tsx$/, why: "작업 창은 DialogFrame, 한 번 더 묻는 창은 ConfirmDialog" },
+  { re: /불러오는 중입니다/g, why: "Loading과 「○○을 불러오는 중…」" },
+  { re: />다시 시도</g, only: /[\\/](?:DetailImageBar|ImageLibrary)\.tsx$/, why: "조회는 「다시 불러오기」(LoadFailed의 reload). 「다시 시도」는 저장, 전송, 올리기에만" },
+  { re: polite, why: "「하세요」로 맺는다(docs/design-tokens.md 「문구와 표기」)" },
 ]
 
 function* files(dir) {
@@ -38,7 +52,6 @@ const nativeButtons = new Map([
   ["src/components/ui/radio-item.tsx#RadioItem", 1],
   ["src/ui/HeaderFilter.tsx#FilterChip", 2],
   ["src/ui/DataTable.tsx#SortableHeader", 1],
-  ["src/ui/PanelHeader.tsx#PanelTabs", 1],
   ["src/ui/shell/Rail.tsx#RailButton", 1],
   ["src/ui/shell/WorkTabs.tsx#WorkTab", 1],
 ])
@@ -66,14 +79,25 @@ function checkButtons(file, source) {
 // 글자 크기·모서리·그림자·컨테이너 쿼리 기준 폭은 검사하지 않는다.
 const offGrid = (v) => Number(v) > 3 && Number(v) % 4 !== 0
 const SIZE = "p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|gap-x|gap-y|h|w|size|min-h|min-w|max-h|max-w|top|right|bottom|left|inset|leading"
-const halfStep = new RegExp(`(?<![\\w-])-?(?:${SIZE})-(?:0\\.5|1\\.5|2\\.5|3\\.5|4\\.5)(?![\\w.\\[/])`, "g")
+const halfStep = new RegExp(`(?<![\\w-])-?(?:${SIZE})-\\d+\\.5(?![\\w.\\[/])`, "g")
 const classPx = new RegExp(`(?<![\\w@-])-?(?:${SIZE})-\\[[^\\]\\s]*?\\]`, "g")
 const cssDecl = /(?<![-\w@[])(?:padding|margin|gap|row-gap|column-gap|width|height|min-width|min-height|max-width|max-height|top|right|bottom|left|inset|line-height)(?:-(?:top|right|bottom|left))?\s*:[^;{}"`]*/g
+
+// Radix의 간격, 그림 크기와 패널의 숫자 크기는 px이다. 패널 크기를 문자열로 주면 %일 수 있다.
+const jsxSize = /(?<![\w-])(?:sideOffset|alignOffset|collisionPadding|width|height|minWidth|maxWidth|minHeight|maxHeight|minSize|maxSize|defaultSize|size|iconSize|gap|padding|margin|top|left|right|bottom)\s*=\s*\{([^}]+)\}/g
+const numberOrChoice = /^\s*(?:[^?{}]+\?\s*(-?\d+(?:\.\d+)?)\s*:\s*)?(-?\d+(?:\.\d+)?)\s*$/
+const styleSize = /(?<![\w-])(?:width|height|minWidth|maxWidth|minHeight|maxHeight|gap|rowGap|columnGap|inset|top|right|bottom|left|(?:margin|padding)(?:Top|Right|Bottom|Left)?)\s*:\s*(-?\d+(?:\.\d+)?)\s*(?=[,}])/g
 
 function checkGrid(file, source) {
   source.split("\n").forEach((line, i) => {
     if (line.includes("grid4-ok:") || /^\s*(\/\/|\*|\/\*)/.test(line)) return
     const found = [...line.matchAll(halfStep)].map((m) => m[0]).filter((c) => c !== "w-0.5" && c !== "h-0.5")
+    for (const [text, value] of line.matchAll(jsxSize)) {
+      if (value.match(numberOrChoice)?.slice(1).some((n) => offGrid(Math.abs(n)))) found.push(text)
+    }
+    for (const [text, value] of line.matchAll(styleSize)) {
+      if (offGrid(Math.abs(value))) found.push(text)
+    }
     for (const re of [classPx, cssDecl]) {
       for (const [text] of line.matchAll(re)) {
         if ([...text.matchAll(/(?<![\d.])(\d+(?:\.\d+)?)px/g)].some((m) => offGrid(m[1]))) found.push(text.trim())
@@ -87,6 +111,21 @@ function checkGrid(file, source) {
 }
 
 let count = 0
+// 플토 연결 코드는 플토의 색 이름을 읽으므로 토큰은 보지 않고, 화면 밖 코드와 함께 브라우저 기본 창과 문구만 본다.
+for (const f of ["src/bridge", "src/lib"].flatMap((d) => [...files(join(root, d))])) {
+  // changelog는 이미 배포한 안내를 그대로 보존한다.
+  if (/\.test\.|changelog\.ts$/.test(f)) continue
+  readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+    if (!/^\s*(\/\/|\*|\/\*)/.test(line) && nativeDialog.test(line)) {
+      count++
+      console.log(`${relative(root, f)}:${i + 1}  브라우저 기본 창 대신 lib/ask의 ask·notify`)
+    }
+    if (!/^\s*(\/\/|\*|\/\*)/.test(line) && line.match(polite)) {
+      count++
+      console.log(`${relative(root, f)}:${i + 1}  「해 주세요」 대신 「하세요」(docs/design-tokens.md 「문구와 표기」)`)
+    }
+  })
+}
 for (const f of [join(root, "src/styles/app.css")]) checkGrid(f, readFileSync(f, "utf8"))
 for (const d of dirs) {
   for (const f of files(join(root, d))) {
@@ -94,6 +133,15 @@ for (const d of dirs) {
     if (!/\.test\./.test(f)) checkGrid(f, source)
     if (f.endsWith(".tsx") && /<\s*button\b/.test(source)) {
       checkButtons(relative(root, f).replaceAll("\\", "/"), source)
+    }
+    if (f.endsWith(".tsx")) {
+      // AlertDescription 같은 하위 슬롯을 포함해 줄을 나눠 쓴 버튼도 찾는다.
+      for (const box of source.matchAll(/<Alert\b[\s\S]*?<\/Alert>/g)) {
+        const button = box[0].search(/<(?:Button|button)\b/)
+        if (button < 0) continue
+        count++
+        console.log(`${relative(root, f)}:${source.slice(0, box.index + button).split("\n").length}  Alert 안의 버튼은 안내 아래에 분리`)
+      }
     }
     // 셀 편집기는 표의 높이·배경을 물려받는 전용 입력이다. 일반 폼 컨트롤은 공통 부품을 사용한다.
     if (d === "src/ui" && f.endsWith(".tsx")) {
@@ -110,7 +158,8 @@ for (const d of dirs) {
           count++
           console.log(`${relative(root, f)}:${i + 1}  직접 지정한 색 대신 역할 토큰`)
         }
-        for (const { re, why } of rules) {
+        for (const { re, why, only } of rules) {
+          if (only?.test(f)) continue
           for (const m of line.matchAll(re)) {
             count++
             console.log(`${relative(root, f)}:${i + 1}  ${m[0]}  → ${why}`)

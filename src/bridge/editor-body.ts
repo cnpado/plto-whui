@@ -57,7 +57,7 @@ export function editorBody(editor: Any, width: number, edited: () => void): Edit
   }
   function ready() {
     if (!editor.container?.$?.isConnected || editor.readOnly) throw Error("편집기가 닫혀 있거나 읽기 전용이라 본문을 바꾸지 못했습니다.")
-    if (!["wysiwyg", "source"].includes(editor.mode) || !editor.editable()) throw Error("편집기가 준비되지 않았습니다. 다시 시도해 주세요.")
+    if (!["wysiwyg", "source"].includes(editor.mode) || !editor.editable()) throw Error("편집기가 준비되지 않았습니다. 다시 시도하세요.")
   }
   /** 편집기의 실행 취소(Ctrl+Z)에도 한 번의 변경으로 남기고, 플토가 저장할 값을 갱신하게 한다. */
   function commit(run: () => void) {
@@ -81,7 +81,7 @@ export function editorBody(editor: Any, width: number, edited: () => void): Edit
   }
   function find(id: string) {
     const el = elements().find(el => ids.get(el) === id)
-    if (!el) throw Error("본문이 바뀌었습니다. 이미지를 다시 골라 주세요.")
+    if (!el) throw Error("본문이 바뀌었습니다. 이미지를 다시 고르세요.")
     return el
   }
   function reveal(el: Element) {
@@ -151,7 +151,7 @@ export function editorBody(editor: Any, width: number, edited: () => void): Edit
       if (!last || last.mode !== editor.mode || last.after !== snapshot()) {
         last = null
         refresh()
-        throw Error("그 사이 본문이 바뀌어 되돌리지 않았습니다. 편집기의 실행 취소를 써 주세요.")
+        throw Error("그 사이 본문이 바뀌어 되돌리지 않았습니다. 편집기의 실행 취소를 쓰세요.")
       }
       const { before } = last
       const win = root()?.ownerDocument.defaultView

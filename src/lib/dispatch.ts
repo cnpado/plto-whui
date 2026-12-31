@@ -1,3 +1,5 @@
+import { bundleKey } from "@/lib/order-bundle"
+
 export const fields = {
   corp:"법인", product:"쇼핑몰상품명", shop_opt_name:"옵션명", shop_add_opt_name:"추가옵션",
   shop_name:"쇼핑몰", shop_id:"쇼핑몰 계정", depot_name:"배송처", ord_status:"주문상태",
@@ -78,7 +80,8 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
   const rules = templates.map(t => ({ template:t, tests:conditionsOf(t).map(predicate) }))
   const bundles = new Map<string, number[]>()
   rows.forEach((row,i) => {
-    if (row.bundle) bundles.set(row.bundle, [...bundles.get(row.bundle) ?? [],i])
+    const id = bundleKey(row.bundle)
+    if (id) bundles.set(id, [...bundles.get(id) ?? [],i])
   })
   const found = rows.map(() => new Set<string>())
   const joined = rows.map(() => new Set<string>())
@@ -90,7 +93,7 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
         (mode === "normal" || (free[i] && row.product.trim())) ? [i] : [])
       for (const i of direct) found[i].add(t.id)
       if (t.bundle === false) continue
-      for (const i of direct) for (const mate of bundles.get(rows[i].bundle) ?? []) {
+      for (const i of direct) for (const mate of bundles.get(bundleKey(rows[i].bundle)) ?? []) {
         // 나머지 탭은 묶음이라도 다른 탭에 들어간 주문을 데려오지 않는다.
         if (found[mate].has(t.id) || (mode === "rest" && !free[mate])) continue
         found[mate].add(t.id)
@@ -105,6 +108,45 @@ export function classify<T extends DispatchRow>(rows: T[], templates: Template[]
   const mixed = new Set<string>()
   for (const [bundle, members] of bundles)
     if (new Set(members.map(i => placed[i].map(t => t.id).join("|"))).size > 1) mixed.add(bundle)
-  const items = rows.map((row,i) => ({ row, matches:placed[i], joined:joined[i], mixed:mixed.has(row.bundle) }))
+  const items = rows.map((row,i) => ({ row, matches:placed[i], joined:joined[i], mixed:mixed.has(bundleKey(row.bundle)) }))
   return { items, counts }
+}
+
+/** 같은 조회 안에서만 보관한다. 한 주문이 여러 탭에 걸쳐도 탭마다 별개로 선택한다. */
+export type DispatchPicks = ReadonlyMap<string, ReadonlySet<string>>
+
+/** 스크롤·페이지와 상관없이 현재 탭과 상태 조건에 들어오는 행만 작업 표에 넘긴다. */
+export function dispatchScope(picks: DispatchPicks, tab: string, rows: readonly { id: string }[]) {
+  const saved = picks.get(tab)
+  const selected = rows.filter(r => saved?.has(r.id)).map(r => r.id)
+  return { selected, excluded: (saved?.size ?? 0) - selected.length }
+}
+
+/** 방금까지 보던 조건의 체크만 교체한다. 다른 상태에서 한 선택은 그대로 둔다. */
+export function rememberDispatch(picks: DispatchPicks, tab: string, rows: readonly { id: string }[], checked: readonly string[]): DispatchPicks {
+  const next = new Map(picks)
+  const selected = new Set(picks.get(tab))
+  const found = new Set(checked)
+  for (const row of rows) {
+    if (found.has(row.id)) selected.add(row.id)
+    else selected.delete(row.id)
+  }
+  if (selected.size) next.set(tab, selected)
+  else next.delete(tab)
+  return next
+}
+
+/** 처리 결과·저장 결과에서 사라졌거나 묶음 또는 상태가 바뀐 주문은 모든 탭의 기억에서 제외한다. */
+export function validDispatchPicks(picks: DispatchPicks, before: DispatchRow[], after: DispatchRow[]): DispatchPicks {
+  const old = new Map(before.map(r => [r.id, r]))
+  const valid = new Set(after.filter(r => {
+    const prev = old.get(r.id)
+    return prev && prev.bundle === r.bundle && prev.entity?.ord_status === r.entity?.ord_status
+  }).map(r => r.id))
+  const next = new Map<string, Set<string>>()
+  for (const [tab, ids] of picks) {
+    const kept = new Set([...ids].filter(id => valid.has(id)))
+    if (kept.size) next.set(tab, kept)
+  }
+  return next
 }

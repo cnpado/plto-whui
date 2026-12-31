@@ -31,6 +31,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint:tokens
+      - run: npm test
       - run: node --test server/memos.test.mjs server/centrex.test.mjs server/deployment.test.mjs server/images.test.mjs
       - run: npm run release
         env:

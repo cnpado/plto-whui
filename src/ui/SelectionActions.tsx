@@ -67,17 +67,17 @@ function DropItem({ item: i, count }: { item: ActionItem; count: number }) {
   return (
     <DropdownMenuItem disabled={offOf(i, count)} title={hintOf(i, count)} onSelect={() => i.el && runAction(i.el)}>
       {i.label}
-      {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning px-2 text-caption text-primary-foreground tabular-nums">{i.badge}</span>}
+      {i.badge && i.badge !== "0" && <span className="ml-auto rounded-full bg-warning-fill px-2 text-caption font-medium text-warning-fg tabular-nums">{i.badge}</span>}
     </DropdownMenuItem>
   )
 }
 
-export function ProductSendButton({ model, count }: { model: ActionModel; count: number }) {
+export function ProductSendButton({ model, count, loading }: { model: ActionModel; count: number; loading?: boolean }) {
   const item = productSendAction(model)
   const el = item?.el
   if (!item || !el) return null
   return (
-    <Button variant="outline" size="sm" disabled={!count || offOf(item, count)} title={hintOf(item, count)} onClick={() => runAction(el)}>
+    <Button variant="outline" size="sm" disabled={loading || !count || offOf(item, count)} title={hintOf(item, count)} onClick={() => runAction(el)}>
       {item.label}
     </Button>
   )
@@ -114,14 +114,16 @@ export function SelectionMenuItems({ model, count }: { model: ActionModel; count
  * 도구 줄의 선택 처리 입구. 처리할 작업이 있는 화면에서는 늘 같은 자리에 둔다.
  * 선택 전에는 「선택한 행 처리」로 비활성(이유는 툴팁), 선택하면 「선택한 n건 처리 ▾」로 켜진다.
  */
-export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; model: ActionModel; count: number }) {
+export function SelectionActionsButton({ grid, model, count, loading }: { grid: ErpGrid; model: ActionModel; count: number; loading?: boolean }) {
   if (!hasSelectionActions(model)) return null
+  const label = count ? `선택한 ${count.toLocaleString()}${gridNoun(grid).unit} 처리` : "선택한 행 처리"
+  if (loading) return <Button size="sm" disabled>{label} <ChevronDown className="size-4" /></Button>
   if (!count)
     return (
       // 비활성 버튼은 마우스 이벤트를 받지 않으므로 툴팁은 감싼 칸에 둔다.
       <span className="inline-flex" title={NEED_SELECTION} tabIndex={0} aria-label={`선택한 행 처리: ${NEED_SELECTION}`}>
         <Button size="sm" disabled aria-hidden tabIndex={-1}>
-          선택한 행 처리 <ChevronDown className="size-4" />
+          {label} <ChevronDown className="size-4" />
         </Button>
       </span>
     )
@@ -129,7 +131,7 @@ export function SelectionActionsButton({ grid, model, count }: { grid: ErpGrid; 
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button size="sm">
-          선택한 {count.toLocaleString()}{gridNoun(grid).unit} 처리 <ChevronDown className="size-4" />
+          {label} <ChevronDown className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[min(560px,var(--radix-dropdown-menu-content-available-height))] min-w-56">

@@ -162,7 +162,7 @@ export function categoryDialogSource(scope: Any, services: Any, detailAt: (index
       await native(() => infoOpen(index, shops()[index]))
       await $timeout(() => {})
     } catch {
-      toast("쇼핑몰 카테고리 상세를 불러오지 못했습니다. 다시 펼쳐 주세요.")
+      toast("쇼핑몰 카테고리 상세를 불러오지 못했습니다. 다시 펼치세요.")
     } finally {
       opening = null
       notify()
@@ -212,7 +212,7 @@ export function categoryDialogSource(scope: Any, services: Any, detailAt: (index
           scope.cateLoadYn = false
           scope.sol_cate_no = undefined
         })
-        toast("카테고리 템플릿을 불러오지 못했습니다. 다시 선택해 주세요.")
+        toast("카테고리 템플릿을 불러오지 못했습니다. 다시 선택하세요.")
       }
     }),
     create: () => void work("template", async () => {
@@ -260,7 +260,7 @@ export function categoryDialogSource(scope: Any, services: Any, detailAt: (index
       try {
         await native(() => scope.ok())
       } catch {
-        toast("설정 결과를 확인하지 못했습니다. 상품의 카테고리를 확인한 뒤 다시 시도해 주세요.")
+        toast("설정 결과를 확인하지 못했습니다. 상품의 카테고리를 확인한 뒤 다시 시도하세요.")
       }
     }),
     close: () => native(() => scope.close()),

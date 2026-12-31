@@ -67,10 +67,15 @@ test("숨긴 전화번호는 기본 고정하고 다른 숨김 열은 직접 표
 test("좁은 화면의 고정 축소는 설정을 바꾸지 않는다", () => {
   const arranged = arrange(cols, defaults)
   assert.deepEqual(fitPinned(arranged, 400), [])
-  assert.deepEqual(fitPinned(arranged, 506), ["ord_status"])
-  assert.deepEqual(fitPinned(arranged, 505), [])
-  assert.deepEqual(fitPinned(arranged, 506, {ord_status:95}), [])
-  assert.deepEqual(fitPinned(arranged.slice(0, 2), 389), ["ord_status", "shop_name"])
+  // 앞의 92px과 스크롤 구간 320px을 제외하면 상태 열 한 칸을 고정할 수 있는 경계다.
+  const first = 92 + 320 + defaults.widths.ord_status
+  assert.deepEqual(fitPinned(arranged, first), ["ord_status"])
+  assert.deepEqual(fitPinned(arranged, first - 1), [])
+  assert.deepEqual(fitPinned(arranged, first, {ord_status:defaults.widths.ord_status + 1}), [])
+  assert.deepEqual(fitPinned(arranged.slice(0, 2), 92 + defaults.widths.ord_status + defaults.widths.shop_name), ["ord_status", "shop_name"])
+  // 이전에 94px을 저장한 사용자의 경계도 유지한다.
+  assert.deepEqual(fitPinned(arranged, 506, {ord_status:94}), ["ord_status"])
+  assert.deepEqual(fitPinned(arranged, 505, {ord_status:94}), [])
   assert.deepEqual(fitPinned(arranged, 2000), defaults.fixed)
   // 넓은 화면에서도 선택·합포장·메모(92px)를 더한 고정 영역은 절반을 넘지 않는다.
   assert.deepEqual(fitPinned(arranged, 1400), ["ord_status", "shop_name", "shop_ord_no", "order_name"])
@@ -92,4 +97,12 @@ test("상품 배치는 주문 배치와 분리하고 상품의 숨김 설정을 
   const hidden = { ...initial, visibility: { shop_cd: false } }
   assert.deepEqual(arrange(source, hidden, productDefaults).map(c => c.key), ["shop_sale_name", "sale_status"])
   assert.deepEqual(parseLayout(null), defaults)
+})
+
+test("기본 열 폭은 4px 단위로 두고 직접 조절해 둔 과거의 배치는 유지한다", () => {
+  for (const layout of [defaults, productDefaults, skuDefaults])
+    for (const width of Object.values(layout.widths)) assert.equal(width % 4, 0)
+  const saved = parseLayout(JSON.stringify({ ...defaults, widths: { ord_status: 94, shop_name: 203 } }))
+  assert.equal(saved.widths.ord_status, 94)
+  assert.equal(saved.widths.shop_name, 203)
 })

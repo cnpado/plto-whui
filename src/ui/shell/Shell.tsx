@@ -168,14 +168,14 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
       {manage && admin && <SystemSettings session={admin} close={()=>setManage(false)}/>}
       {tabs.notice && <TabNotice text={tabs.notice} />}
       {search && <ScreenSearch sections={menu} onClose={() => setSearch(false)} onPick={item => { setSearch(false); tabs.visit(item) }} />}
-      <nav aria-label="ERP 메뉴" className="on-dark fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
+      <nav aria-label="플토 메뉴" className="on-dark fixed top-0 bottom-0 left-0 z-(--z-rail) flex w-16 flex-col justify-between bg-sidebar px-2 py-3 select-none">
         <div className="flex min-h-0 flex-col items-center gap-6">
           <Button variant="ghost" size="icon-xs"
             title="홈으로"
             className="hover:bg-sidebar-panel"
             onClick={() => { setDispatchAccount(null); (document.querySelector('[test-id="navi-dropdown-main_home"]') as HTMLElement | null)?.click() }}
           >
-            <img src={logoUrl} width={20} height={20} alt="플레이오토" />
+            <img src={logoUrl} width={20} height={20} alt="플토" />
           </Button>
           <ul className="flex min-h-0 w-full flex-col gap-4 overflow-y-auto [scrollbar-width:none]">
             {top.map((s) => (
@@ -230,7 +230,7 @@ function AccountShell({ data, onTurnOff }: { data: ReturnType<typeof useErpMenu>
                 }}
                 className="mt-1 py-2 text-sidebar-muted-foreground has-[>svg]:px-3"
               >
-                <Undo2 className="size-4" /> 원래 ERP 화면으로 보기
+                <Undo2 className="size-4" /> 원래 플토 화면으로 보기
               </ListButton>
             </>}
           />
@@ -277,9 +277,9 @@ export function ShellOffButton({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <Button size="sm"
       onClick={onTurnOn}
-      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 py-2 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
+      className="fixed bottom-3 left-3 z-(--z-rail) rounded-full bg-sidebar px-3 text-label font-medium text-sidebar-active-foreground hover:bg-sidebar-active"
     >
-      <img src={logoUrl} width={14} height={14} alt="" /> 새 화면으로 보기
+      <img src={logoUrl} width={16} height={16} alt="" /> 새 화면으로 보기
     </Button>
   )
 }
@@ -334,7 +334,7 @@ function HelpMenu() {
                   <span>{it.label}</span>
                   {it.sub && <span className="text-caption text-muted-foreground tabular-nums select-text">{it.sub}</span>}
                 </span>
-                {it.badge && <span className="rounded-full bg-info px-2 text-caption text-primary-foreground tabular-nums">{it.badge}</span>}
+                {it.badge && <span className="rounded-full bg-info-fill px-2 text-caption font-medium text-info-fg tabular-nums">{it.badge}</span>}
               </DropdownMenuItem>
             )
           })}

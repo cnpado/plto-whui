@@ -39,7 +39,7 @@ function NativePane({ view, section }: { view: Element; section: Section }) {
       if (side && view.isConnected) sidebar(view, "tabAction(0)")?.click()
     }
   }, [view, section, name])
-  return <slot ref={slot} name={name}>{missing && <p className="p-4 text-muted-foreground">원래 표에서 상세 내용을 확인해 주세요.</p>}</slot>
+  return <slot ref={slot} name={name}>{missing && <p className="p-4 text-muted-foreground">원래 표에서 상세 내용을 확인하세요.</p>}</slot>
 }
 
 export function ServiceSheet({ grid, store, search, onShowOriginal }: {
@@ -64,10 +64,10 @@ export function ServiceSheet({ grid, store, search, onShowOriginal }: {
           onActivate={r => grid.showServiceRow(r)} />
       </ResizablePanel>
       <ResizableHandle />
-      <ResizablePanel panelRef={panel} groupResizeBehavior="preserve-pixel-size" collapsible defaultSize={410} minSize={320} maxSize={720}
+      <ResizablePanel panelRef={panel} groupResizeBehavior="preserve-pixel-size" collapsible defaultSize={412} minSize={320} maxSize={720}
         onResize={size => setCollapsed(size.inPixels < 1)}>
         <aside className="face-panel flex h-full min-h-0 flex-col rounded-lg bg-background" aria-label={title}>
-          <PanelHeader<Section> variant="underline" title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
+          <PanelHeader<Section> title={title} tabs={tabs.map(id => ({ id, label: id }))} value={current}
             onChange={setSection} onCollapse={() => panel.current?.collapse()} />
           {row ? <div className="face-card mx-2 mb-2 min-h-0 flex-1 overflow-auto rounded-lg bg-background">
             <NativePane view={view} section={current} />

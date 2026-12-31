@@ -30,13 +30,13 @@ export function soleImage(html: string) {
 export async function prepareImage(file: File, max: number): Promise<Prepared> {
   if (!IMAGE_TYPES.includes(file.type)) throw Error("JPG, PNG, WebP, GIF만 넣을 수 있습니다.")
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
-    .catch(() => { throw Error("이미지를 읽지 못했습니다. 파일이 손상되었는지 확인해 주세요.") })
+    .catch(() => { throw Error("이미지를 읽지 못했습니다. 파일이 손상되었는지 확인하세요.") })
   try {
     const { width, height } = fitWidth(bitmap.width, bitmap.height, max)
     let blob: Blob = file
     let type: Prepared["type"] = file.type === "image/gif" ? "image/gif" : "image/jpeg"
     if (type !== "image/gif" && !(file.type === "image/jpeg" && width === bitmap.width)) {
-      if (height > CANVAS_SIDE) throw Error("이미지가 너무 깁니다. 나눠서 넣어 주세요.")
+      if (height > CANVAS_SIDE) throw Error("이미지가 너무 깁니다. 나눠서 넣으세요.")
       const canvas = new OffscreenCanvas(width, height)
       const context = canvas.getContext("2d")!
       context.fillStyle = "#ffffff"

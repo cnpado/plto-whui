@@ -7,19 +7,27 @@
  * - 한글 조합 중의 Enter·방향키는 조합을 마치는 데 쓰이므로 받지 않는다.
  * - 바깥을 누르면 올바른 값은 적용하고, 아니면 취소한다.
  */
-import { useLayoutEffect, useRef, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 
-import { cn } from "@/lib/utils"
+import { createPortal } from "react-dom"
+import { cn, formatCount } from "@/lib/utils"
+import { usePortalContainer } from "@/lib/portal"
+import { FieldError } from "@/components/ui/field-error"
+import { cellPosition } from "./cell-position"
 import { useSheetEditor } from "./sheet-save"
 
 export type EditMove = { dr: number; dc: number } | null
 
 export function InlineEditor({
+  label,
+  orders = 0,
   initial,
   validate,
   onCommit,
   onCancel,
 }: {
+  label: string
+  orders?: number
   initial: string
   validate: (value: string) => string | null
   /** 값을 적용한다. move가 있으면 그 방향 칸으로 옮긴다. */
@@ -29,7 +37,9 @@ export function InlineEditor({
   const [value, setValue] = useState(initial)
   const ref = useRef<HTMLInputElement>(null)
   const done = useRef(false)
+  const description = useId()
   const error = validate(value)
+  const hint = orders > 1 ? `합포장 ${formatCount(orders)}건에 함께 적용됩니다.` : null
 
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true })
@@ -57,7 +67,9 @@ export function InlineEditor({
         ref={ref}
         value={value}
         spellCheck={false}
+        aria-label={label}
         aria-invalid={!!error}
+        aria-describedby={error || hint ? description : undefined}
         onChange={(e) => setValue(e.target.value)}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
@@ -98,31 +110,56 @@ export function InlineEditor({
           "outline-2 -outline-offset-2 outline-ring aria-invalid:outline-destructive",
         )}
       />
-      {error && <CellBubble anchor={ref} tone="danger" text={error} />}
+      {error ? <CellBubble anchor={ref} id={description} tone="danger" text={error} /> :
+        hint && <CellBubble anchor={ref} id={description} text={hint} />}
     </>
   )
 }
 
-/** 칸 바로 아래에 뜨는 짧은 말풍선(오류, 고칠 수 없는 이유). */
-export function CellBubble({ anchor, text, tone = "neutral" }: { anchor: React.RefObject<Element | null>; text: string; tone?: "neutral" | "danger" }) {
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+/** 가상 표 안의 안내. 칸이 화면 밖이면 감추고, 다시 돌아오면 같은 칸에 붙인다. */
+export function CellBubble({ anchor, id, text, tone = "neutral" }: {
+  anchor: React.RefObject<Element | null>
+  id?: string
+  text: string
+  tone?: "neutral" | "danger"
+}) {
+  const bubble = useRef<HTMLDivElement>(null)
+  const portal = usePortalContainer()
   useLayoutEffect(() => {
-    const r = anchor.current?.getBoundingClientRect()
-    if (!r) return
-    const below = r.bottom + 4
-    setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 296)), top: below + 32 > window.innerHeight ? r.top - 32 : below })
-  }, [anchor, text])
-  if (!pos) return null
-  return (
-    <div
-      role={tone === "danger" ? "alert" : "status"}
-      style={pos}
-      className={cn(
-        "pointer-events-none fixed z-(--z-modal) max-w-72 rounded-md border bg-background px-2 py-1 text-label shadow-elev-2",
-        tone === "danger" ? "border-danger-line text-danger-fg" : "text-muted-foreground",
-      )}
-    >
-      {text}
-    </div>
-  )
+    const node = bubble.current
+    const cell = anchor.current
+    if (!node || !cell) return
+    const root = cell.getRootNode()
+    const table = cell.closest('[role="grid"]')
+    const place = () => {
+      const rect = cell.getBoundingClientRect()
+      const viewport = table?.getBoundingClientRect()
+      const header = table?.querySelector("thead")?.getBoundingClientRect()
+      const outside = viewport && cell !== table && (rect.bottom <= (header?.bottom || viewport.top) ||
+        rect.top >= viewport.bottom || rect.right <= viewport.left || rect.left >= viewport.right)
+      node.hidden = !cell.isConnected || !!outside
+      if (node.hidden) return
+      const { left, top } = cellPosition(rect, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
+      node.style.left = left + "px"
+      node.style.top = top + "px"
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(cell)
+    observer.observe(node)
+    if (table) observer.observe(table)
+    root.addEventListener("scroll", place, true)
+    window.addEventListener("resize", place)
+    return () => {
+      observer.disconnect()
+      root.removeEventListener("scroll", place, true)
+      window.removeEventListener("resize", place)
+    }
+  }, [anchor, text, portal])
+  const content = <div ref={bubble}
+    className={cn("pointer-events-none fixed z-(--z-modal) max-w-[min(288px,100vw-16px)] rounded-md border bg-popover px-2 py-1 text-label whitespace-normal shadow-elev-2",
+      tone === "danger" ? "border-danger-line" : "text-popover-foreground")}>
+    {tone === "danger" ? <FieldError id={id}>{text}</FieldError> : <span id={id} role="status">{text}</span>}
+  </div>
+  return portal ? createPortal(content, portal) : content
 }
