@@ -82,6 +82,8 @@ export async function buildStates({root,css,globalCss,content}) {
     components:["shell/Shell","shell/WorkTabs","shell/PageHeader","shell/MenuDrawer","shell/ScreenSearch","SellerCenter","FallbackReason","PriceRestorer","RestoreNotice"],
   },states:[
     ["화면 이동","업무 탭과 표","home"],
+    ["목록 안내","매칭규칙 · 안내와 주의","rule-info"],
+    ["목록 안내","사은품규칙 · 도움말과 적용 조건","rule-gift"],
     ["화면 이동","쇼핑몰 상품 상세검색 · 조회 범위","detail-help"],
     ["화면 이동","상세검색 · 검색 가능한 선택 목록","detail-options"],
     ["화면 이동","고정한 탭 없음","no-pins"],

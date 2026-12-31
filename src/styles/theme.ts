@@ -14,7 +14,7 @@ export const nativeColors = {
   rowStripe: theme["row-stripe"], rowSelected: theme["row-selected"], ring: theme.ring, ringSoft: theme["ring-soft"],
   primaryHover: theme["primary-hover"], overlay: theme.overlay, elev2: theme["elev-2"], elev3: theme["elev-3"],
   success: theme.success, danger: theme.danger, dangerFg: theme["danger-fg"], dangerBg: theme["danger-bg"],
-  warning: theme.warning, info: theme.info, infoFg: theme["info-fg"], infoBg: theme["info-bg"], infoLine: theme["info-line"],
+  warning: theme.warning, warningBg: theme["warning-bg"], warningFg: theme["warning-fg"], info: theme.info, infoFg: theme["info-fg"], infoBg: theme["info-bg"], infoLine: theme["info-line"],
 } as const
 
 export const FONT = theme["font-sans"]

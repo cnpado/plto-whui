@@ -4,6 +4,8 @@ import {createTable} from "./tables-data"
 import {currentState,workTabKey} from "./shell-fixture"
 import {EditStore} from "@/bridge/order-edit"
 import {Shell,ShellOffButton} from "@/ui/shell/Shell"
+import {listNoticeCss} from "@/content/overlays"
+import {nativeBase} from "./product-form-kit"
 import {detailSearchCss} from "@/content/detail-search-css"
 import {PageHeader} from "@/ui/shell/PageHeader"
 import {AskHost} from "@/ui/AskHost"
@@ -119,7 +121,36 @@ function Example(){
     <PriceRestorer/>
   </>
 }
-renderPreview(<NoticeProvider><AskHost/><Example/></NoticeProvider>,760)
+// 플토가 주는 원본 구조만 대체한다. 안내의 표시와 접기 상태는 각 상자에서 독립적이다.
+function ruleExample(gift){
+  const style=document.createElement("style")
+  style.textContent=nativeBase+listNoticeCss('html[data-whui-shell="on"] [data-whui-view="on"]')
+  document.head.append(style)
+  const view=document.createElement("div")
+  view.dataset.whuiView="on"
+  const box=(kind,title,body)=>`<div class="alert ${kind}">
+    <div style="overflow:hidden"><label class="text-size-base no-margin">${title}</label>
+    ${gift?'<span class="label cursor-pointer" ng-click="help" style="color:white!important">도움말 보기</span>':""}
+    <button class="btn-xxs btn-default">⌃</button></div><div>${body}</div></div>`
+  view.innerHTML='<div class="a-content-nav-tabs-box">'+(gift?
+    box("a-content-hint","사은품규칙 안내","주문에 적용할 조건과 사은품을 확인하세요.")+
+    '<div class="a-content-hint alert-primary" style="display:flex;justify-content:space-between;align-items:center">적용 조건<div class="btn-group"><select style="height:30px"><option>예시 조건</option></select></div></div>':
+    box("a-content-hint","매칭규칙 안내",'<ul><li>쇼핑몰 상품과 연결할 SKU를 확인하세요.</li></ul>')+
+    box("a-content-warn",'<span style="font-weight:bold;color: #e40028">적용 전 확인</span>','<span style="font-size:13px">같은 조건의 규칙이 있는지 확인하세요.</span>'))+'</div>'
+  document.body.append(view)
+  for(const button of view.querySelectorAll("button")){
+    const body=button.parentElement.nextElementSibling
+    button.onclick=()=>{body.hidden=!body.hidden;button.textContent=body.hidden?"⌄":"⌃"}
+    if(button.offsetHeight!==28 || getComputedStyle(button).fontSize!=="12px")throw Error("규칙 안내 접기 버튼의 크기를 확인하세요.")
+  }
+  const action=view.querySelector(".cursor-pointer"),field=view.querySelector("select")
+  if(gift && (action.offsetHeight!==28 || field.offsetHeight!==32))throw Error("도움말과 조건 선택의 크기를 확인하세요.")
+  if(!gift && getComputedStyle(view.querySelector(".a-content-hint")).backgroundColor===getComputedStyle(view.querySelector(".a-content-warn")).backgroundColor)
+    throw Error("규칙 안내와 주의 문구의 바탕을 구분하세요.")
+  parent.postMessage({type:"preview-size",height:240},"*")
+}
+if(scenario.startsWith("rule-"))ruleExample(scenario==="rule-gift")
+else renderPreview(<NoticeProvider><AskHost/><Example/></NoticeProvider>,760)
 const find=s=>()=>shadow.querySelector(s)
 const more=[find('[title="업무 탭 더보기"]')]
 const open=["메뉴 열기"]

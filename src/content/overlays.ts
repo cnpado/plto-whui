@@ -66,8 +66,54 @@ const BTN = `${BUTTON_FACE} height: 32px !important; min-width: 0 !important; pa
 const PRIMARY = `background: ${C.fg} !important; color: ${C.background} !important; border: 1px solid ${C.fg} !important;`
 const OUTLINE = `background: ${C.field} !important; color: ${C.fg} !important; border: 1px solid transparent !important;`
 
+// 표 위의 접이식 안내와 조건 줄. 내부 .a-content-hint는 문장 일부이므로 상자 규칙에서 제외한다.
+export function listNoticeCss(view: string) {
+  const root = `${view} .a-content-nav-tabs-box`
+  const box = `${root} > .alert:is(.a-content-hint,.a-content-warn)`
+  const settings = `${root} > .a-content-hint.alert-primary:not(.alert):has(> .btn-group select)`
+  const toggle = `${box} > div:first-child > button.btn-xxs`
+  const action = `${box} span.cursor-pointer[ng-click]`
+  return `
+${box}, ${settings} {
+  color: ${C.fg} !important; font: 400 ${fonts.table} !important;
+  background: ${C.infoBg} !important; padding: 8px 12px !important; margin: 0 0 8px !important;
+  border: 0 !important; border-radius: ${R.control} !important;
+}
+${box}.a-content-warn { background: ${C.warningBg} !important; }
+${box} > div:first-child { display: flex; align-items: center; gap: 8px; }
+${box} > div:first-child::before {
+  content: ""; flex: none; width: 16px; height: 16px; background: ${C.muted}; ${mask(ICON.info)}
+}
+${box}.a-content-warn > div:first-child::before { background: ${C.warningFg}; ${mask(ICON.notice)} }
+${box} > div > label { font: 600 ${fonts.table} !important; margin: 0 !important; }
+${box} > div > span[style*="font-size"] { font: ${fonts.table} !important; }
+${box} span[style*="font-weight"], ${box} .text-warning, ${box}.a-content-warn span[style*="color:"] {
+  font-weight: 600 !important; color: ${C.fg} !important;
+}
+${box} ul { margin: 0; }
+${box} > div + div::after { content: ""; display: block; clear: both; }
+${toggle}, ${action} {
+  ${BUTTON_FACE} box-sizing: border-box; border: 0 !important; background: ${C.background} !important;
+  color: ${C.fg} !important; height: 28px; padding: 0 8px !important;
+  font: 500 ${fonts.label} !important; letter-spacing: normal !important;
+}
+${toggle} { flex: none; margin-left: auto !important; width: 28px; padding: 0 !important; }
+${action} { display: inline-flex; align-items: center; margin: 0 0 0 8px !important; }
+${action}.label { background: ${C.fg} !important; color: ${C.background} !important; }
+${toggle}:focus-visible { box-shadow: ${FOCUS} !important; }
+${toggle}:hover, ${action}:hover { background: ${C.fieldHover} !important; }
+${action}.label:hover { background: ${C.primaryHover} !important; }
+${settings} .text-size-base { font: ${fonts.table} !important; }
+${settings} select {
+  ${FIELD} background-color: ${C.background} !important; height: 32px !important;
+  margin-left: 8px !important; padding: 0 8px !important;
+}
+${settings} select:focus { ${FIELD_FOCUS} }
+`
+}
+
 export function overlayCss(sh: string): string {
-  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh)}${productFormCss(sh)}${productAddCss(sh)}${productToolsCss(sh)}`
+  return `${toastCss(sh)}${sweetCss(sh)}${swal2Css(sh)}${modalCss(sh)}${nativeControlsCss(sh)}${listNoticeCss(`${sh} [data-whui-view="on"]`)}${nativeTableCss(sh, FONT)}${detailModalCss(sh)}${categoryDialogCss(sh)}${productFormCss(sh)}${productAddCss(sh)}${productToolsCss(sh)}`
 }
 
 // React로 옮기지 않은 ERP 양식. 원본의 표시 여부·폭·위치·이벤트는 그대로 두고 창과 같은 규칙을 쓴다.
