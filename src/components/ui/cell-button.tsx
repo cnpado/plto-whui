@@ -1,5 +1,5 @@
-import type { ComponentProps, ReactNode } from "react"
-import { ChevronDown, StickyNote } from "@/components/icons"
+import type { ComponentProps } from "react"
+import { ChevronDown } from "@/components/icons"
 import { Button } from "./button"
 import { cn } from "@/lib/utils"
 
@@ -19,13 +19,6 @@ export function CellLink({ className, ...props }: Props) {
     "no-underline inline h-auto max-w-full shrink p-0 align-middle text-table text-inherit font-[weight:inherit] decoration-subtle-foreground decoration-dotted group-hover/row:underline hover:text-info-fg hover:underline hover:decoration-info-fg hover:decoration-solid focus-visible:underline",
     className,
   )} />
-}
-
-/** 표의 메모 칸. 메모가 있으면 상태 아이콘(mark)을, 없으면 마우스를 올렸을 때만 옅은 메모 아이콘을 보인다. */
-export function MemoButton({ mark, ...props }: Props & { mark?: ReactNode }) {
-  return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
-    {mark ?? <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
-  </CellIconButton>
 }
 
 export function ExpandButton({ expanded, ...props }: Props & { expanded: boolean }) {

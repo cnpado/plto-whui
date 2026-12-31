@@ -304,4 +304,8 @@ export const survey=[
     found:["같은 컨트롤에서 높이와 안쪽 간격을 각각 덮어썼습니다."],
     changed:["일반 32px, 작은 입력 28px, 셀 동작 24px로 맞췄습니다. 글줄 안에 끼는 아이콘만 20px입니다."],
     views:[["표 설정","tables.html","order-layout"],["템플릿","shop-template.html","picker"],["가격","price-adjust.html","picked"]]},
+  {title:"메모·클레임 바로가기와 표의 상태 표시",when:"업무 탭에서 새 메모와 클레임을 확인하거나 행의 상태를 읽을 때",status:"개선",at:"12-31 10:26",check:"메모와 클레임을 번갈아 열어 건수·새 표시와 펼침 상태를 비교합니다. 같은 주문의 상태 점은 표·상세·전화 상담에서 같아야 합니다.",
+    found:["두 버튼의 외곽이 같아도 따로 만들었고, 표의 공통 상태 표시가 주문용 계산을 직접 가져왔습니다."],
+    changed:["업무 버튼의 건수와 뒤쪽 표시 자리를 공유합니다. 상태 표시는 연결이 넘긴 문구와 색조를 씁니다."],
+    views:[["메모","claims.html","memo-tag"],["클레임","claims.html","urgent"],["상태","status-colors.html","order-all"]]},
 ]

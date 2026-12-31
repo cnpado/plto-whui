@@ -1,3 +1,5 @@
+import type { ComponentProps, ReactNode } from "react"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 /**
@@ -11,6 +13,16 @@ export function WorkCount({ count, urgent, fresh }: { count: number; urgent: boo
     fresh ? cn("text-primary-foreground", urgent ? "bg-danger-fg" : "bg-primary") : urgent ? "text-danger-fg" : "text-foreground")}>
     {count > 99 ? "99+" : count}
   </span>
+}
+
+/** 업무 탭 옆 바로가기. 항목마다 다른 덧붙임은 건수 뒤에 둔다. */
+export function WorkButton({ label, icon, count, urgent, fresh, children, ...props }: ComponentProps<"button"> & {
+  label: string; icon: ReactNode; count: number; urgent: boolean; fresh: boolean
+}) {
+  return <Button variant="ghost" size="sm" {...props}
+    className="h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
+    {icon}{label}<WorkCount {...{count, urgent, fresh}} />{children}
+  </Button>
 }
 
 /** 목록에서 새로 들어온 줄 */

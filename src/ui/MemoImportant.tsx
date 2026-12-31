@@ -1,13 +1,21 @@
-import { useState, type ReactElement, type ReactNode } from "react"
+import { useState, type ComponentProps, type ReactElement, type ReactNode } from "react"
 import { timeText } from "@/lib/date"
 import { AtSign, Check, Megaphone, Pin, StickyNote, type Icon } from "@/components/icons"
 import { Badge } from "@/components/ui/badge"
+import { CellIconButton } from "@/components/ui/cell-button"
 import { Button } from "@/components/ui/button"
 import { confirmFocus } from "./confirm-focus"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { MEMO_LEVEL_LABEL, type Mark, type MemoLevel } from "./memo-flags"
+
+/** 표의 메모 칸. 메모가 있으면 상태 아이콘(mark)을, 없으면 마우스를 올렸을 때만 옅은 메모 아이콘을 보인다. */
+export function MemoButton({ mark, ...props }: ComponentProps<"button"> & { mark?: ReactNode }) {
+  return <CellIconButton className="group/memo mx-auto flex" onKeyDown={e => e.stopPropagation()} {...props}>
+    {mark ?? <StickyNote className="size-4 opacity-0 group-hover/memo:opacity-100 group-focus-visible/memo:opacity-100" />}
+  </CellIconButton>
+}
 
 const date = timeText
 

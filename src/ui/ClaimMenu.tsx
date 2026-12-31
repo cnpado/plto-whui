@@ -14,7 +14,7 @@ import type { Recheck } from "@/lib/recheck"
 import { cn } from "@/lib/utils"
 import { RecheckRow } from "./Recheck"
 import { StatusBadge } from "./StatusBadge"
-import { FreshMark, WorkCount, workLabel } from "./WorkCount"
+import { FreshMark, WorkButton, workLabel } from "./WorkCount"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { LoadFailed } from "@/components/ui/load-failed"
 import { Loading } from "@/components/ui/loading"
@@ -50,13 +50,11 @@ export function ClaimMenu({ claims, seen, fresh, failed, open, onOpenChange, onP
   ]
   return <Popover open={open} onOpenChange={onOpenChange}>
     <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" aria-label={(claims ? workLabel("클레임", work) : "클레임") + (rechecks?.length ? `, 주문재확인 ${rechecks.length}건` : "") + (failed ? ", 조회 실패" : "")}
-        className="h-full rounded-none px-4 text-inherit hover:bg-field-hover hover:text-foreground focus-visible:ring-inset aria-expanded:bg-background aria-expanded:text-foreground has-[>svg]:px-4">
-        <PackageX className="size-4" />클레임
-        <WorkCount {...work} />
+      <WorkButton label="클레임" icon={<PackageX className="size-4" />} {...work}
+        aria-label={(claims ? workLabel("클레임", work) : "클레임") + (rechecks?.length ? `, 주문재확인 ${rechecks.length}건` : "") + (failed ? ", 조회 실패" : "")}>
         {!!rechecks?.length && <span aria-hidden className="text-label">재확인 <b className="font-semibold text-foreground tabular-nums">{rechecks.length}</b></span>}
         {failed && <TriangleAlert className="size-4 text-warning-fg" />}
-      </Button>
+      </WorkButton>
     </PopoverTrigger>
     <PopoverContent align="end" sideOffset={0} aria-label="처리할 클레임" className="flex max-h-[min(640px,calc(100vh-56px))] w-[360px] flex-col p-0 text-table">
       <p className="type-section shrink-0 px-4 pt-4 pb-2">처리할 클레임 <span className="tabular-nums">{claims && (count || !rechecks?.length) ? count : ""}</span></p>

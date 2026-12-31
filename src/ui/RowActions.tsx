@@ -2,9 +2,8 @@ import { bundleKey } from "@/lib/order-bundle"
 import { watchDetailOpen } from "@/bridge/detail-target"
 import { selectedMaster } from "@/bridge/product-tree"
 import { openReference, referenceBlocked } from "@/bridge/product-reference"
-import { MemoButton } from "@/components/ui/cell-button"
 import { MEMO_LEVEL_LABEL, targetLevel, useMemoFlags } from "./memo-flags"
-import { MemoIcon } from "./MemoImportant"
+import { MemoButton, MemoIcon } from "./MemoImportant"
 import type { ErpGrid, ErpRow, ErpSnapshot } from "@/bridge/erp-grid"
 
 export type RowAction = { label: string; disabled: boolean; click: (event: Event) => void }
