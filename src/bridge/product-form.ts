@@ -14,7 +14,7 @@ import { keepSku } from "./keep-sku"
 import { skuSource, type SkuSource } from "./sku-check"
 import { rememberSkuRow } from "./sku-search"
 import { saleStatus } from "./sale-status"
-import type { Tone } from "./template"
+import type { Tone } from "@/lib/display"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any

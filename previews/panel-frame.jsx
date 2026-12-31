@@ -1,3 +1,4 @@
+import { orderStatusValue } from "@/bridge/order-status"
 import {useState} from "react"
 import {createRoot} from "react-dom/client"
 import {CircleAlert,Loader2,RefreshCw,TriangleAlert,X} from "@/components/icons"
@@ -20,7 +21,7 @@ import {cn} from "@/lib/utils"
 import {CorpChip} from "@/ui/CorpChip"
 import {DialogFooter} from "@/ui/DialogFooter"
 import {DialogTitle} from "@/ui/DialogTitle"
-import {OrderStatus} from "@/ui/StatusBadge"
+import { StatusBadge } from "@/ui/StatusBadge"
 
 // docs/design-tokens.md 「작업 창의 패널과 조작 영역」을 설명하는 예시다. 실제 기능이 아니고 주문과 상품은 모두 지어낸 것이다.
 const state=location.hash.slice(1)
@@ -77,7 +78,7 @@ function Inspect({fail}){
       <aside aria-label="반품 정보" className="face-panel flex shrink-0 flex-col gap-4 bg-background p-5 sm:w-64 sm:overflow-y-auto">
         <strong className="flex items-start gap-2 text-body font-semibold">접이식 노트북 거치대 {mark("side")}</strong>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-1">
-          <Info label="플토 상태"><OrderStatus status="반품회수완료"/></Info>
+          <Info label="플토 상태"><StatusBadge {...orderStatusValue("반품회수완료")} /></Info>
           <Info label="쇼핑몰">예시몰</Info>
           <Info label="주문번호">DEMO-2041</Info>
           <Info label="반품 사유">단순 변심</Info>
@@ -115,7 +116,7 @@ function Before(){
     <Title>반품 상품 검수</Title>
     <div className="flex flex-col gap-3 px-5 pb-5">
       <p>접이식 노트북 거치대 · 예시몰 · DEMO-2041 · 단순 변심 · 1개</p>
-      <p className="flex items-center gap-2">플토 상태 <OrderStatus status="반품회수완료"/></p>
+      <p className="flex items-center gap-2">플토 상태 <StatusBadge {...orderStatusValue("반품회수완료")} /></p>
       <Alert><AlertTitle>검수 안내</AlertTitle><AlertDescription>검수를 저장하면 처리 기록이 남고 목록에서 자동으로 빠집니다. 나머지 건은 계속 표시됩니다.
         <Button variant="outline" size="sm" className="mt-2">나중에</Button></AlertDescription></Alert>
       {CHECKS.map(c=><label key={c} className="flex min-h-8 items-center gap-2"><Checkbox/>{c}</label>)}

@@ -1,3 +1,4 @@
+import { orderStatusValue } from "@/bridge/order-status"
 import {createRoot} from "react-dom/client"
 import {type} from "./preview-input"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
@@ -8,7 +9,7 @@ import {setMemoLauncher} from "@/ui/memo-launcher"
 import {MemoButton} from "@/components/ui/cell-button"
 import {MemoIcon} from "@/ui/MemoImportant"
 import {MEMO_LEVEL_LABEL} from "@/ui/memo-flags"
-import {OrderStatus} from "@/ui/StatusBadge"
+import { StatusBadge } from "@/ui/StatusBadge"
 import {grid,mode,nextOrderPage} from "./memo-fixture.js"
 
 const shadow=document.querySelector("main").attachShadow({mode:"open"})
@@ -24,7 +25,7 @@ function Cells() {
   return <ul className="bg-background text-table text-foreground">
     {rows.map(([level,status],i)=><li key={i} className={"flex h-9 items-center gap-2 px-4 "+(mode==="table-current"?"face-picked bg-row-selected-hover":"")}>
       <span className="w-7"><MemoButton aria-label="주문 메모 보기" mark={level && <MemoIcon level={level}/>}/></span>
-      <span className="w-24"><OrderStatus status={status}/></span>
+      <span className="w-24"><StatusBadge {...orderStatusValue(status)} /></span>
       <span className="text-muted-foreground">{level?MEMO_LEVEL_LABEL[level]:"메모 없음"}</span>
     </li>)}
   </ul>

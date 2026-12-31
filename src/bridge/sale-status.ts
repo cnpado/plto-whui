@@ -11,7 +11,7 @@
  * - 주의(warning): 곧 판매가 멈추는 상태. 기간을 확인한다.
  * - 경고(danger): 판매가 이미 멈췄거나(품절) 쇼핑몰이 거절해 고쳐서 다시 보내야 하는 상태.
  */
-import type { Tone } from "./template"
+import type { Tone } from "@/lib/display"
 
 export type SaleStatusLevel = "low" | "pending" | "progress" | "normal" | "caution" | "alert"
 
@@ -47,4 +47,8 @@ export const SALE_STATUS: Record<string, SaleStatusMeaning> = {
 /** 판매 상태 글자(띄어쓰기 무시)의 의미. 모르는 상태나 「전체」는 null. */
 export function saleStatus(label: string): SaleStatusMeaning | null {
   return SALE_STATUS[label.replace(/\s+/g, "")] ?? null
+}
+
+export function saleStatusValue(text: string) {
+  return { text: text || "-", tone: saleStatus(text)?.tone ?? null }
 }

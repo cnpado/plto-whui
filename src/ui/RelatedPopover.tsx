@@ -1,9 +1,10 @@
+import { orderStatusValue } from "@/bridge/order-status"
 import { CellIconButton, CellLink } from "@/components/ui/cell-button"
 import { useEffect, useState, type ReactNode } from "react"
 import { notify } from "@/lib/ask"
 import { ArrowUpRight, ExternalLink, Package, X } from "@/components/icons"
-import { OrderStatus, StatusBadge } from "./StatusBadge"
-import { saleStatus } from "@/bridge/sale-status"
+import { StatusBadge } from "./StatusBadge"
+import { saleStatusValue } from "@/bridge/sale-status"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverFooter, PopoverTrigger } from "@/components/ui/popover"
 import { ProductImage, ShopAccount } from "./DetailPanel"
@@ -25,7 +26,7 @@ function OrderInfo({ item }: { item: RecordData }) {
   const status = text(item.ord_status)
   return <section className="space-y-1 py-3 last:pb-0">
     <div className="flex items-center gap-2">
-      {status && <OrderStatus status={status} />}
+      {status && <StatusBadge {...orderStatusValue(status)} />}
       <span className="type-help tabular-nums">{text(item.ord_time)}</span>
     </div>
     <dl>
@@ -53,7 +54,7 @@ function ProductInfo({ item, grid, row }: { item: RecordData; grid: ErpGrid; row
     <div className="mb-2 flex items-center gap-3">
       <ProductImage src={/^https:\/\//i.test(src) ? src : ""} />
       <div className="min-w-0">
-        {status && <StatusBadge tone={saleStatus(status)?.tone ?? null}>{status}</StatusBadge>}
+        {status && <StatusBadge {...saleStatusValue(status)} />}
         <p className="type-section mt-1">{name}</p>
       </div>
     </div>

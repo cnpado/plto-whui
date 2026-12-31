@@ -1,3 +1,4 @@
+import { orderStatusValue } from "@/bridge/order-status"
 /*
  * 출고 탭 추가·수정·삭제 창. 조건마다 한 줄(항목 · 방식 · 값)이고, 아래에서 이 탭에 들어갈 주문을 바로 확인한다.
  * 값은 조회한 주문에 있는 것을 눌러 고르거나 직접 적는다. 저장할 수 없으면 이유를 그 자리에 보인다.
@@ -14,7 +15,7 @@ import { knownCorps } from "@/lib/corp"
 import { cn } from "@/lib/utils"
 import { DialogFrame } from "./DialogFrame"
 import { LeaveDialog } from "./LeaveDialog"
-import { OrderStatus } from "./StatusBadge"
+import { StatusBadge } from "./StatusBadge"
 import { FieldError } from "@/components/ui/field-error"
 import { ConfirmDialog } from "./ConfirmDialog"
 import { DialogTitle } from "./DialogTitle"
@@ -158,7 +159,7 @@ function EditTab({ edit, templates, rows, pending, save, close }: Props) {
               {matched.slice(0,SHOWN).map(({row,matches,joined}) => {
                 const others = matches.filter(m => m.id !== id).map(m => m.name).join(", ")
                 return <li key={row.id} className="flex h-8 items-center gap-3 px-2">
-                  <span className="w-24 shrink-0"><OrderStatus status={String(row.entity?.ord_status ?? "")}/></span>
+                  <span className="w-24 shrink-0"><StatusBadge {...orderStatusValue(String(row.entity?.ord_status ?? ""))} /></span>
                   <span className="w-20 shrink-0 truncate text-muted-foreground" title={row.corp}>{row.corp || "—"}</span>
                   <span className="min-w-0 flex-1 truncate" title={row.product}>{row.product}</span>
                   {joined.has(id) && <span className="shrink-0 type-help">합포장으로 포함</span>}

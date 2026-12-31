@@ -18,7 +18,7 @@ import { RadioGroup, RadioItem } from "@/components/ui/radio-item"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { PriceFound, PriceProduct, PriceReport, PriceSearch, PriceSelection } from "@/bridge/price-products"
 import type { PriceHooks, PricePlan } from "@/bridge/price-runs"
-import { saleStatus } from "@/bridge/sale-status"
+import { saleStatusValue } from "@/bridge/sale-status"
 import { adjustmentPlan, outsideAdjustments, needsPriceCheck, priceDraftChanged, adjustPrice, defaultRounding, parseRate, type PriceDirection, type PriceRounding } from "@/lib/price-adjust"
 import { refreshList, type Snapshot } from "@/lib/refresh"
 import { type PriceRun } from "@/lib/price-run"
@@ -425,7 +425,7 @@ export function PriceAdjustDialog({ selection, categories, category, load, find,
                         check: { label: [p.shop, p.account, p.name].join(" "), checked: on, disabled: saving || taken, onChange: v => pick([p], v) },
                         cells: [
                           <p className="truncate" title={p.name}>{p.shop} <span className="text-muted-foreground">{p.account} · {p.code}</span></p>,
-                          <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge>,
+                          <StatusBadge {...saleStatusValue(p.status)} />,
                           won(p.price),
                           taken ? <span className="type-help" title="진행 중인 조정에 들어 있습니다. 먼저 원복하거나 끝내면 다시 고를 수 있습니다.">{until == null ? "조정 중" : `${new Date(until).getMonth() + 1}/${new Date(until).getDate()} 원복 예정`}</span>
                             : !on || price == null ? <span className="text-subtle-foreground">-</span> : !price ? "0원 · 제외" : price === p.price ? "변동 없음"

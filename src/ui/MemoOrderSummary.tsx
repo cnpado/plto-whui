@@ -1,7 +1,8 @@
+import { orderStatusValue } from "@/bridge/order-status"
 import type { Order } from "@/bridge/team-memos"
 import { ChevronDown, ChevronUp } from "@/components/icons"
 import { erpTimeText } from "@/lib/date"
-import { OrderStatus } from "./StatusBadge"
+import { StatusBadge } from "./StatusBadge"
 
 const text = (value: unknown) => String(value ?? "").trim()
 
@@ -14,7 +15,7 @@ export function MemoOrderSummary({ order, expanded }: { order: Order; expanded?:
   return <span className="block space-y-1 break-words">
     <span className="flex items-center gap-2">
       <strong className="min-w-0 flex-1 font-semibold">{names.join(" → ") || "이름 없음"}</strong>
-      {text(order.ord_status) && <OrderStatus status={text(order.ord_status)} />}
+      {text(order.ord_status) && <StatusBadge {...orderStatusValue(text(order.ord_status))} />}
       {expanded !== undefined && (expanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />)}
     </span>
     <span className={expanded === false ? "line-clamp-2" : "block"} title={item}>{item}</span>

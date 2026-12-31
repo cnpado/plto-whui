@@ -1,4 +1,5 @@
-import { labelOf, toneOf, type TNode, type Tone } from "./template"
+import { labelOf, toneOf, type TNode } from "./template"
+import type { Tone } from "@/lib/display"
 
 /**
  * 공용 표가 그대로 옮길 수 있는 셀 템플릿인지. 입력칸, 플토 전용 부품, 조건부 표시, 바탕색으로 뜻을 나타내는 칸,

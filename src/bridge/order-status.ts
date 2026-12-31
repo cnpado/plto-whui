@@ -9,7 +9,7 @@
  * - 중단·지연(danger, 빨강): 보류로 멈췄거나 늦어진 상태. 새 주문과 헷갈리지 않게 보류는 노랑에 두지 않는다.
  * - 종료(muted, 회색): 취소·반품·교환이 끝나 더 할 일이 없다.
  */
-import type { Tone } from "./template"
+import type { Tone } from "@/lib/display"
 
 export type OrderStatusLevel = "danger" | "pending" | "progress" | "done" | "closed"
 
@@ -90,4 +90,8 @@ export const orderTone = (status: string): Exclude<Tone, null> => orderStatus(st
 export function orderStatusChip(label: string) {
   const status = orderStatus(label)
   return { tone: status?.tone, hint: status?.meaning, urgent: needsWork(status) }
+}
+
+export function orderStatusValue(text: string) {
+  return { text, tone: orderTone(text) }
 }

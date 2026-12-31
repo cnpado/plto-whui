@@ -6,14 +6,15 @@ import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { appliedContent, contentParts } from "@/bridge/product-content"
 import { ExternalLink } from "@/components/icons"
 
-import { OrderStatus, StatusBadge } from "./StatusBadge"
-import { orderTone } from "@/bridge/order-status"
+import { StatusBadge } from "./StatusBadge"
+import { orderTone, orderStatusValue } from "@/bridge/order-status"
 import { serviceStatus } from "@/bridge/service-status"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Hint } from "@/ui/Hint"
 import type { ErpColumn, ErpGrid, ErpRow } from "@/bridge/erp-grid"
-import { cleanText, labelOf, parseTemplate, textOf, toneOf, type TEl, type TNode, type Tone } from "@/bridge/template"
+import { cleanText, labelOf, parseTemplate, textOf, toneOf, type TEl, type TNode } from "@/bridge/template"
+import type { Tone } from "@/lib/display"
 import { saleStatus } from "@/bridge/sale-status"
 import { nickOf, parseNick } from "@/lib/corp"
 import { CorpChip } from "@/ui/CorpChip"
@@ -251,7 +252,7 @@ export function CellContent({ grid, row, col, match, badgeImgOn }: { match?: Reg
   if (/^(in|out|notsale_type)_cnt$/.test(col.key) && String(row.entity[col.key]) === "0")
     return <span className="text-subtle-foreground">0</span>
   if (col.key === "ord_status" && !tpl && row.entity.ord_status)
-    return <OrderStatus status={String(row.entity.ord_status)}/>
+    return <StatusBadge {...orderStatusValue(String(row.entity.ord_status))} />
   if (!grid.isOrderList && /^(state_name|stock_status|set_status)$/.test(col.key)) {
     // 플토는 이 상태들을 글자로만 그린다. 아는 상태면 다른 상태처럼 점을 붙인다.
     const text = cleanText(tpl === null ? grid.plainValue(row, col) : grid.interpolate(textOf(parseTemplate(tpl)), row)).trim()

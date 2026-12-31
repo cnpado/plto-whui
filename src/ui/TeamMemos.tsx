@@ -1,3 +1,4 @@
+import { orderStatusValue } from "@/bridge/order-status"
 import { MemoFooter, MemoHeader, MemoSheet } from "./MemoSheet"
 import { PhoneDesk } from "./PhoneDesk"
 import { PhoneLink,usePhoneSession } from "./ContactActions"
@@ -10,7 +11,7 @@ import { timeText } from "@/lib/date"
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Link2, LockKeyhole, LockKeyholeOpen, UserRound, Phone, Plus, RefreshCw, Settings2, X } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { OrderStatus } from "./StatusBadge"
+import { StatusBadge } from "./StatusBadge"
 import { MemoOrderSummary } from "./MemoOrderSummary"
 import { Input, SearchInput } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -628,7 +629,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               const kind = memoTab(entry)
               const status = kind==="주문"
                 ? n && !n.link ? <MemoBadge level="open">{n.pending ? "접수 확인 필요" : "연결 대기"}</MemoBadge>
-                  : <OrderStatus status={statusFor(log?.uniq || n?.link?.uniq)}/>
+                  : <StatusBadge {...orderStatusValue(statusFor(log?.uniq || n?.link?.uniq))} />
                 : kind==="전화상담" && n && (n.pending || n.auto)
                   ? <MemoBadge level="open">{n.pending?"접수 확인 필요":"자동 연결 대기"}</MemoBadge>
                   : n?.completed ? <MemoBadge level="done">완료됨</MemoBadge> : n?.notice && <MemoBadge level="done">공지</MemoBadge>
@@ -675,7 +676,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
           return <>
             <section aria-label={selectedLog.kind + " 정보"} className={cn("face-panel relative space-y-2 rounded-lg p-3", hasPin ? "memo-pinned bg-danger-bg" : "bg-background")}>
               <div className="flex min-h-6 flex-wrap items-center gap-2">
-                {selectedLog.kind === "주문" ? <OrderStatus status={statusFor(selectedLog.uniq)}/>
+                {selectedLog.kind === "주문" ? <StatusBadge {...orderStatusValue(statusFor(selectedLog.uniq))} />
                   : <strong className="text-label">상품 정보</strong>}
                 {hasPin && <MemoBadge level="pinned">진행 중</MemoBadge>}
                 {destination && <Button variant="ghost" size="xs" className="ml-auto text-muted-foreground after:absolute after:inset-0 after:rounded-lg hover:text-foreground"
@@ -747,7 +748,7 @@ function Panel({ identity, grid }: { identity: NonNullable<ReturnType<typeof mem
               {notePinned && <MemoBadge level="pinned">진행 중</MemoBadge>}
               {note.notice && <MemoBadge level={noteNotice ? "notice" : "done"}>공지</MemoBadge>}
               {note.completed ? <MemoBadge level="done">완료됨</MemoBadge>
-                : note.link ? <OrderStatus status={statusFor(note.link.uniq)}/>
+                : note.link ? <StatusBadge {...orderStatusValue(statusFor(note.link.uniq))} />
                 : note.pending ? <MemoBadge level="open">접수 확인 필요</MemoBadge>
                 : note.auto ? <MemoBadge level="open">자동 접수 대기</MemoBadge>
                 : !notePinned && !note.notice && <MemoBadge level="open">미완료</MemoBadge>}

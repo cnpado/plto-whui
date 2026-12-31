@@ -1,6 +1,6 @@
 import type { KeyboardEventHandler, MouseEvent, ReactNode } from "react"
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "@/components/icons"
-import type { Tone } from "@/bridge/template"
+import type { Tone } from "@/lib/display"
 import { Button } from "@/components/ui/button"
 import { CellLink } from "@/components/ui/cell-button"
 import { Checkbox } from "@/components/ui/checkbox"

@@ -12,7 +12,7 @@ import type { PriceProduct } from "@/bridge/price-products"
 import type { PriceHooks, RestoreReport } from "@/bridge/price-runs"
 import { daysLeft, logText, openOf, runStatus, runTitle, totalOf, type PriceItemState, type PriceRun, type PriceRunItem } from "@/lib/price-run"
 import { dayText, timeText } from "@/lib/date"
-import { saleStatus } from "@/bridge/sale-status"
+import { saleStatusValue } from "@/bridge/sale-status"
 import { cn } from "@/lib/utils"
 import { GroupTable } from "./GroupTable"
 import { RestoreDate } from "./RestoreDate"
@@ -212,7 +212,7 @@ function RunDetail({ book, run, stale, onRuns, onBusy }: { stale: boolean; book:
                 <p className="truncate" title={[i.shop, i.account, i.code].join(" · ")}>{i.shop} <span className="text-muted-foreground">{i.account} · {i.code}</span></p>,
                 won(i.before), won(i.after),
                 <span className={cn("font-semibold", moved(i) && "text-warning-fg")}>{p ? won(p.price) : now ? "없음" : "-"}</span>,
-                p ? <StatusBadge tone={saleStatus(p.status)?.tone ?? null}>{p.status || "-"}</StatusBadge> : "-",
+                p ? <StatusBadge {...saleStatusValue(p.status)} /> : "-",
                 <span className={bad ? "text-danger-fg" : "text-muted-foreground"}>{label}</span>,
               ] }
             }),

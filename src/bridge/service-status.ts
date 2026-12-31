@@ -2,7 +2,7 @@
  * 문의·작업·SKU 상품 상태의 뜻과 색조. 주문상태(order-status.ts)와 같은 시멘틱 컬러를 쓴다.
  * 이름은 2026-12-28 플토 코드에서 확인했다. 문서: docs/design-tokens.md 「문의·작업·SKU 상태의 의미와 색」.
  */
-import type { Tone } from "./template"
+import type { Tone } from "@/lib/display"
 
 export type ServiceStatus = { tone: Exclude<Tone, null>; meaning: string }
 

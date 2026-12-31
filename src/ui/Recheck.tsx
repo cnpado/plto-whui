@@ -1,3 +1,4 @@
+import { orderStatusValue } from "@/bridge/order-status"
 /*
  * 주문재확인 처리: 먼저 맡은 사람이 쇼핑몰에서 상태를 확인하고 플토를 같은 상태로 맞춘다.
  * 값과 동작만 받아 그린다. 플토와 메모 서버 연결은 shell/RecheckFlow가 맡는다.
@@ -16,7 +17,7 @@ import { isRepeat, LATER_REASONS, mine, returned, statusChoices, statusEffect, u
 import { confirmFocus } from "./confirm-focus"
 import { CopyButton } from "./CopyButton"
 import { DialogFrame } from "./DialogFrame"
-import { OrderStatus, StatusBadge } from "./StatusBadge"
+import { StatusBadge } from "./StatusBadge"
 import { DialogTitle } from "./DialogTitle"
 import { DialogFooter } from "./DialogFooter"
 
@@ -87,7 +88,7 @@ function OrderInfo({ item, status }: { item: Recheck; status: string }) {
   return <aside aria-label="주문 정보" className="face-panel flex shrink-0 flex-col gap-4 bg-background p-5 sm:w-64 sm:overflow-y-auto">
     <strong className="text-body font-semibold break-keep">{item.product}</strong>
     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-1">
-      <Info label="플토 상태"><OrderStatus status={status} /></Info>
+      <Info label="플토 상태"><StatusBadge {...orderStatusValue(status)} /></Info>
       <Info label="쇼핑몰 계정">{item.shop} · {item.account}</Info>
       <Info label="주문번호"><span className="inline-flex items-center gap-1 tabular-nums">{item.number}<CopyButton text={item.number} /></span></Info>
       {status === "주문재확인" && <Info label="주문재확인이 된 지">{daysLabel(item.days)}</Info>}
@@ -188,7 +189,7 @@ export function RecheckDialog({ item, staff, seller, apply, onSeller, onRepeat, 
 
           {view === "confirm" && <div className="flex flex-col gap-3">
             <p className="text-body">이 주문을 <b className="font-semibold">{status}</b> 상태로 바꿀까요?</p>
-            <p className="flex items-center gap-3"><OrderStatus status="주문재확인" /><span aria-hidden className="text-muted-foreground">→</span><OrderStatus status={status} /></p>
+            <p className="flex items-center gap-3"><StatusBadge {...orderStatusValue("주문재확인")} /><span aria-hidden className="text-muted-foreground">→</span><StatusBadge {...orderStatusValue(status)} /></p>
             <p className="text-muted-foreground">쇼핑몰에서 본 상태와 같은지 한 번 더 확인하세요. 바꾼 사람과 시간이 기록됩니다.</p>
           </div>}
 
