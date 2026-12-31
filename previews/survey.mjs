@@ -268,4 +268,8 @@ export const survey=[
     found:["다른 검색어를 입력해도 직전 검색 후보를 새로 찾은 결과처럼 고를 수 있었습니다."],
     changed:["검색어를 고치면 정한 카테고리만 남깁니다. 직전 검색의 후보는 ‘이전 후보 보기’에서 다시 조회하지 않고 복원합니다."],
     views:[["새 검색어","category-template.html","search-edited"],["검색어 지움","category-template.html","search-cleared"],["직전 결과","category-template.html","search"]]},
+  {title:"전화 상담에서 주문 찾기와 메모 대상 구분",when:"상담 내용을 작성하면서 다른 쇼핑몰 주문번호를 확인할 때",status:"개선",at:"12-31 08:59",check:"상담에서 메모 대상을 고른 뒤 다른 주문번호를 입력해 보세요. 직전 결과가 사라지고 메모 위 대상과 작성한 내용이 유지되는지, ‘이 주문으로 변경’을 눌렀을 때만 대상이 바뀌는지 확인하세요. 메모를 등록할 필요는 없습니다.",
+    found:["주문번호를 바꿔 입력하는 중에도 이전 결과를 선택할 수 있었습니다.","다른 주문을 조회하는 순간 직접 고른 메모 대상이 사라져 일반 상담으로 등록될 수 있었습니다."],
+    changed:["번호를 바꾸면 이전 결과를 치웁니다. 먼저 요청한 결과가 늦게 와도 덮어쓰지 않습니다.","메모 위에 대상 쇼핑몰과 주문번호를 표시합니다. 조회 결과 밖의 주문도 표시하고 직접 변경하거나 해제하기 전까지 대상과 작성 내용을 유지합니다."],
+    views:[["직접 찾기","memos.html","consult-entry"],["번호 변경","memos.html","consult-edited"],["조회 중","memos.html","consult-searching"],["결과 없음","memos.html","consult-empty"],["조회 실패","memos.html","consult-failed"],["기존 대상 유지","memos.html","consult-target"],["대상 변경","memos.html","consult-replaced"]]},
 ]

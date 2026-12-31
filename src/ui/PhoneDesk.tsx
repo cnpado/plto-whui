@@ -5,7 +5,7 @@ import { discardConsultation } from "@/lib/confirmation-questions"
 import {ChevronDown,ChevronUp,Phone,TriangleAlert,X} from "@/components/icons"
 import {Sms,Dialer} from "./ContactActions"
 import {Button} from "@/components/ui/button"
-import {Input} from "@/components/ui/input"
+import {Input,SearchInput} from "@/components/ui/input"
 import {Checkbox} from "@/components/ui/checkbox"
 import {ListButton} from "@/components/ui/list-button"
 import {Notice} from "@/components/ui/notice"
@@ -124,7 +124,8 @@ export function PhoneDesk({session,feed,open,setOpen,hideMemo,refresh}:Props) {
 function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Props,"session"|"feed"|"refresh">&{
   call:Incoming;initial?:Promise<Result>;close:()=>void;offline:boolean;dirty:{current:boolean}
 }) {
-  const [result,setResult]=useState<Result>()
+  // null은 주문번호를 입력하는 중, undefined는 조회 중이다.
+  const [result,setResult]=useState<Result|null>()
   const [expanded,expand]=useState<Order>()
   const [selected,choose]=useState<Order>()
   const [reply,setReply]=useState("")
@@ -159,9 +160,18 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
     const timer=window.setTimeout(close,saved?1000:10000)
     return ()=>clearTimeout(timer)
   },[ended,historical,safe,saved,offline])
+  // 조회 조건과 메모 대상은 별개다. 새 결과를 기다리는 동안에도 선택은 직접 바꿀 때까지 유지한다.
+  const isTarget=(o:Order)=>!!selected && value(o.uniq)===value(selected.uniq)
+    && o.shop_id===selected.shop_id && value(o.shop_ord_no)===value(selected.shop_ord_no)
+  const outside=!!selected && !result?.orders.some(isTarget)
+  function clearResults() {
+    seq.current++
+    setResult(null)
+    expand(undefined)
+  }
   async function load(job:Promise<Result>) {
     const id=++seq.current
-    setResult(undefined);expand(undefined);choose(undefined)
+    setResult(undefined);expand(undefined)
     const data=await job
     if(id!==seq.current) return
     setResult(data)
@@ -187,7 +197,7 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       if(reply && !target) throw Error("상담 상태가 변경됐습니다. 저장 대상을 다시 선택하세요.")
       if(selected) {
         const rows=await lookup(session,value(selected.shop_ord_no),true)
-        if(!rows.some(o=>String(o.uniq)===String(selected.uniq) && o.shop_id===selected.shop_id))
+        if(!rows.some(isTarget))
           throw Error("주문이 변경됐습니다. 다시 선택하세요.")
       }
       const note=await saveMessage(session,feed.me,target?"reply":"create",target?
@@ -233,16 +243,25 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
         <Button variant="ghost" size="xs" disabled={disabled} onClick={()=>{
           search(!manual)
           if(manual) void load(find(session,call.phone))
-        }}>{manual?"번호로 다시 조회":"주문 직접 찾기"}</Button>
+          else clearResults()
+        }}>{manual?"전화번호로 다시 조회":"주문 직접 찾기"}</Button>
       </div>
-      {manual && <form className="flex items-center gap-2" onSubmit={e=>{e.preventDefault();if(!disabled && query.trim())void load(find(session,query.trim(),true))}}>
-        <Input aria-label="쇼핑몰 주문번호" placeholder="쇼핑몰 주문번호" value={query} onChange={e=>change(e.target.value)}/>
-        <Button type="submit" size="sm" disabled={disabled || !query.trim()}>조회</Button>
+      {manual && <form className="flex items-center gap-2" onSubmit={e=>{
+        e.preventDefault()
+        if(!disabled && result!==undefined && query.trim()) void load(find(session,query.trim(),true))
+      }}>
+        <SearchInput autoFocus containerClassName="flex-1" aria-label="쇼핑몰 주문번호" placeholder="쇼핑몰 주문번호"
+          value={query} disabled={disabled} onValueChange={next=>{
+            change(next)
+            if(next.trim()!==query.trim()) clearResults()
+          }}/>
+        <Button type="submit" size="sm" disabled={disabled || !query.trim()} loading={result===undefined}>조회</Button>
       </form>}
-      {!result?<Loading>주문을 불러오는 중…</Loading>:result.problem?<p role="status">{result.problem}</p>:!result.orders.length &&
-        <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>}
-      {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", selected===o ? "face-picked bg-row-selected" : "bg-background")}>
-        <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", selected===o ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
+      {result===undefined ? !manual && <Loading>주문을 불러오는 중…</Loading>
+        : result && (result.problem ? <p role="status">{result.problem}</p> : !result.orders.length &&
+          <p className="text-table text-muted-foreground">{manual?"일치하는 주문이 없습니다.":"최근 90일에 일치하는 주문이 없습니다."}</p>)}
+      {result?.orders.map(o=><div key={value(o.uniq)} className={cn("face-panel rounded-lg", isTarget(o) ? "face-picked bg-row-selected" : "bg-background")}>
+        <ListButton className={cn("block w-full rounded-lg p-3 text-left whitespace-normal aria-expanded:bg-transparent", isTarget(o) ? "hover:bg-row-selected-hover" : "hover:bg-accent")} aria-expanded={expanded===o} onClick={()=>expand(expanded===o?undefined:o)}>
           <span className="flex items-center gap-2">
             <strong className="flex-1 truncate">{[...new Set([o.order_name,o.to_name].map(value).filter(Boolean))].join(" / ")}</strong>
             <OrderStatus status={value(o.ord_status)}/>
@@ -255,8 +274,8 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
           <p>{value(o.shop_opt_name)} · {value(o.invoice_no)||"송장 미등록"}</p>
           <p className="text-label text-muted-foreground">관리번호 {value(o.uniq)}</p>
           {logs.map((line,i)=><p key={i} className="line-clamp-2 text-muted-foreground">{line}</p>)}
-          <Button variant={selected===o?"outline":"default"} size="sm" disabled={disabled||!o.shop_ord_no}
-            onClick={()=>{choose(selected===o?undefined:o);setReply("");toggle(false)}}>{selected===o?"주문 연결 해제":"이 주문에 메모"}</Button>
+          <Button variant={isTarget(o)?"outline":"default"} size="sm" disabled={disabled||!o.shop_ord_no}
+            onClick={()=>{choose(isTarget(o)?undefined:o);setReply("");toggle(false)}}>{isTarget(o)?"주문 연결 해제":selected?"이 주문으로 변경":"이 주문에 메모"}</Button>
         </div>}
       </div>)}
       {!reply && !selected && !stored && <>
@@ -270,10 +289,13 @@ function Consult({session,call,feed,initial,close,refresh,offline,dirty}:Pick<Pr
       {problem && <Alert variant="destructive"><AlertDescription>{problem}</AlertDescription></Alert>}
       {saved?<p role="status">{selected?"주문 메모를 접수했습니다.":reply?"상담에 답글을 남겼습니다.":"메모를 저장했습니다."}</p>:!stored && <>
         <div className="flex items-center justify-between gap-2 text-table">
-          <span className="truncate">{selected?"주문 · "+value(selected.shop_ord_no):reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>
+          {selected ? <span className={cn("min-w-0 break-all font-medium", outside && "text-warning-fg")}>
+            메모 대상 · {value(selected.shop_name)||value(selected.shop_id)} · {value(selected.shop_ord_no)}{outside && " (현재 목록 밖)"}
+          </span> : <span>{reply?"기존 상담에 답글":auto?"주문 연결 예정":feed.consultationNotes?"전화상담":"일반 메모"}</span>}
           {(reply||selected) && <Button variant="ghost" size="xs" disabled={busy} onClick={()=>{choose(undefined);setReply("")}}>선택 해제</Button>}
         </div>
-        <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}/>
+        <MemoComposer feed={feed} text={text} type={type} busy={busy} save={()=>void save()}
+          submitLabel={selected ? outside ? "선택한 주문에 등록" : "주문 메모 등록" : reply ? "답글 등록" : undefined}/>
       </>}
       <Button variant="ghost" size="sm" disabled={busy} onClick={dismiss}>{stored||text?"닫기":"메모 없이 닫기"}</Button>
     </MemoFooter>

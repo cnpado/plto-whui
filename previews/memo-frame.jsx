@@ -1,4 +1,5 @@
 import {createRoot} from "react-dom/client"
+import {type} from "./preview-input"
 import {PortalContainerContext,bridgeShadowFocus} from "@/lib/portal"
 import {installScrollbars} from "@/lib/overlay-scrollbars"
 import {TeamMemos} from "@/ui/TeamMemos"
@@ -56,9 +57,7 @@ async function click(name) {
 }
 async function input(selector,value) {
   const el=await until(()=>shadow.querySelector(selector))
-  const proto=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype
-  Object.getOwnPropertyDescriptor(proto,"value").set.call(el,value)
-  el.dispatchEvent(new Event("input",{bubbles:true,composed:true}))
+  type(el,value)
 }
 async function open() {
   if(["table","table-current","general","notices","notices-read","signals","empty","loading","offline"].includes(mode))return
@@ -71,9 +70,25 @@ async function open() {
   }
   if(mode==="search")return input('input[aria-label="메모 검색"]',"일치하지 않는 예시")
   if(mode==="calls")return click("전화상담")
-  if(["history","consult","no-order"].includes(mode)) {
+  if(mode.startsWith("consult-")||["history","consult","no-order"].includes(mode)) {
     await click("최근 통화")
     if(mode!=="history")await click("010-0000-0000")
+    if(mode.startsWith("consult-")){
+      const field='input[aria-label="쇼핑몰 주문번호"]'
+      if(mode==="consult-target"||mode==="consult-replaced"){
+        await click("이 주문에 메모")
+        await input("textarea","제품 색상을 확인한 뒤 다시 연락하기")
+      }
+      await click("주문 직접 찾기")
+      if(mode==="consult-entry") return
+      await input(field,mode==="consult-empty"?"DEMO-9999":"DEMO-1001")
+      await click("조회")
+      if(mode==="consult-edited"){
+        await until(()=>[...shadow.querySelectorAll("button")].find(b=>b.textContent==="이 주문에 메모"))
+        await input(field,"DEMO-1002")
+      }
+      if(mode==="consult-replaced") await click("이 주문으로 변경")
+    }
     return
   }
   if(["new","mention","auto","private","private-mention","posting","post-failed","tagged","legacy","pin","pin-notice"].includes(mode)){

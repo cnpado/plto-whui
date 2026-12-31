@@ -15,7 +15,14 @@ export const grid={memoOrders:()=>orders,screenStatus:"배송관리"}
 export const memoIdentity=()=>identity, injector=()=>null, useAdminSession=()=>{}, useDeployment=()=>{}
 export const localNetworkPermission=async()=>"granted",findHoldMemo=()=>undefined,watchOrderHold=()=>()=>{},completeShippedHolds=async()=>[]
 export const samePhone=(o,p)=>o.order_htel===p.replace(/\D/g,""), automaticOrder=()=>null
-export const checkAccount=()=>{},lookup=async()=>mode==="no-order"?[]:orders.slice(0,1)
+export const checkAccount=()=>{}
+export async function lookup(_session,key,manual=false){
+  if(!manual) return mode==="no-order"?[]:orders.slice(0,1)
+  if(mode==="consult-searching"&&key==="DEMO-1001") return new Promise(()=>{})
+  if(mode==="consult-failed"&&key==="DEMO-1001") throw Error("주문 조회에 실패했습니다. 다시 조회하세요.")
+  await new Promise(done=>setTimeout(done,120))
+  return orders.filter(o=>o.shop_ord_no===key).map(o=>({...o}))
+}
 export const loadErpMemos=async()=>[],memoContent=()=>"",memoTarget=()=>null,memoActions=()=>({}),htmlToText=v=>String(v)
 export const destinationLabel=d=>d.kind==="order"?"주문 보기":"상품 보기"
 export const openDestination=async()=>{throw Error("미리보기에서는 실제 업무 화면으로 이동하지 않습니다.")}

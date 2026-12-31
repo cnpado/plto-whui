@@ -51,17 +51,17 @@ export function mentionText(text:string,feed:Feed,context?:"input"|Message) {
 
 const invalidMention = (text:string, personal:boolean) => personal && /(?:^|\s)@[가-힣\w.-]+/u.test(text)
 
-export function MemoSubmit({text,busy,save,personal=false,children}:{
-  text:string; busy:boolean; save:()=>void; personal?:boolean; children?:ReactNode
+export function MemoSubmit({text,busy,save,personal=false,children,submitLabel="메모 등록"}:{
+  text:string; busy:boolean; save:()=>void; personal?:boolean; children?:ReactNode; submitLabel?:string
 }) {
   return <div className="flex items-center gap-1">
     {children}
-    <Button className="ml-auto" loading={busy} disabled={invalidMention(text,personal) || !text.trim()} onClick={save}>메모 등록</Button>
+    <Button className="ml-auto" loading={busy} disabled={invalidMention(text,personal) || !text.trim()} onClick={save}>{submitLabel}</Button>
   </div>
 }
 
-export function MemoComposer({feed,text,type,busy,save,personal=false,below,externalSubmit=false}:{
-  personal?:boolean; below?:ReactNode; externalSubmit?:boolean
+export function MemoComposer({feed,text,type,busy,save,personal=false,below,externalSubmit=false,submitLabel}:{
+  personal?:boolean; below?:ReactNode; externalSubmit?:boolean; submitLabel?:string
   feed:Feed; text:string; type:(next:string)=>void; busy:boolean; save:()=>void
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
@@ -150,6 +150,6 @@ export function MemoComposer({feed,text,type,busy,save,personal=false,below,exte
     </div>
     {below}
     {invalid && <FieldError id={invalidId}>비공개 메모에서 @멘션을 지우세요.</FieldError>}
-    {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save}/>}
+    {!externalSubmit && <MemoSubmit text={text} personal={personal} busy={busy} save={save} submitLabel={submitLabel}/>}
   </div>
 }
