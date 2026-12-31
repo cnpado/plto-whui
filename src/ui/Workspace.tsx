@@ -1,4 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import { DispatchToolbarActions } from "./DispatchFlow"
 import type { ErpGrid, ErpRow } from "@/bridge/erp-grid"
 import type { ErpSearch } from "@/bridge/erp-search"
 import type { EditStore } from "@/bridge/order-edit"
@@ -26,6 +28,8 @@ export function Workspace({
   active,
   setActive,
   onShowOriginal,
+  leading,
+  tools,
 }: {
   grid: ErpGrid
   editStore: EditStore
@@ -34,12 +38,14 @@ export function Workspace({
   active: { uniq: string; row: ErpRow } | null
   setActive: (a: { uniq: string; row: ErpRow }) => void
   onShowOriginal?: () => void
+  leading?: ReactNode
+  tools?: (count: number) => ReactNode
 }) {
   const shell = useShellMode()
   const layout = useDefaultLayout({ id: "whui:workspace", storage: localStorage })
   const [section, setSection] = useState<"info" | "memo" | "log">("info")
   const search = useTableSearch(grid.gridEl, frameSearch)
-  const table = { grid, store: editStore, search, onShowOriginal }
+  const table = { grid, store: editStore, search, onShowOriginal, leading, tools }
   return workspaceFor(grid, {
     service: shell && framed && onShowOriginal ? () => <ServiceSheet {...table} onShowOriginal={onShowOriginal} /> : undefined,
     product: () => <ProductSheet {...table} />,
@@ -61,5 +67,28 @@ export function Workspace({
 export function DispatchWorkspace({ grid, search, editStore }: { grid: DispatchGrid; search: ErpSearch; editStore: EditStore }) {
   const [selection, select] = useState<{grid: DispatchGrid; uniq: string; row: ErpRow} | null>(null)
   return <Workspace grid={grid} editStore={editStore} framed frameSearch={search} active={selection?.grid === grid ? selection : null}
+    leading={<DispatchToolbarActions.Consumer>{actions => actions}</DispatchToolbarActions.Consumer>}
+    tools={count => <DispatchTools grid={grid} count={count} />}
     setActive={a => select({grid,...a})} />
+}
+
+function DispatchTools({grid,count}: {grid: DispatchGrid; count:number}) {
+  const [notice, notify] = useState("")
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(""), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  async function copy() {
+    const ids = grid.selectedIds()
+    if (!ids.length) return
+    try {
+      await navigator.clipboard.writeText(ids.join("\n"))
+      notify(ids.length + "건 복사 완료")
+    } catch { notify("클립보드 권한을 확인하세요.") }
+  }
+  return <>
+    {notice && <span role="status">{notice}</span>}
+    <Button size="sm" variant="outline" disabled={!count} onClick={copy}>관리번호 복사</Button>
+  </>
 }

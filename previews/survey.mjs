@@ -352,4 +352,8 @@ export const survey=[
     found:["문의와 주문은 접기·너비·빈 상태를 별도로 만들고, 원본 탭 이름과 DOM을 화면에서 직접 읽었습니다. 조건과 목록 여백도 달랐습니다."],
     changed:["목록과 상세의 자리, 접기와 너비 조절, 보조 패널을 공유합니다. 플토 연결에서 가능한 탭과 내용만 넘기고 답변 작성기를 원위치합니다."],
     views:[["주문","tables.html","detail"],["문의","tables.html","inquiry-summary"],["작업","tables.html","work-detail"],["분류","categories.html","closed"],["가격","price-adjust.html","picked"],["정보","image-library.html","picked"]]},
+  {title:"표에서 선택 처리와 행 우클릭",when:"선택한 행에 작업을 적용할 때",status:"개선",at:"12-31 11:20",check:"주문을 골라 선택 처리와 우클릭에서 건수·순서·비활성이 같은지, 상품전송은 한 번만 열리는지 봐 주세요.",
+    found:["도구 줄·우클릭·표 설정에서 원본 요소, 하위 메뉴, 실행 시점을 각각 다뤘습니다."],
+    changed:["연결이 작업 목록과 사용 가능 여부를 정하고 두 메뉴가 항목·하위 목록과 건수 표시를 함께 씁니다.","우클릭한 행만 처리, 선택이 없을 때 전체 처리, 상품전송과 원본 메뉴의 실행 시점은 유지합니다."],
+    views:[["선택 처리","tables.html","action-menu"],["같은 행 우클릭","tables.html","action-context"],["다른 페이지도 선택","tables.html","order-pages-menu"]]},
 ]

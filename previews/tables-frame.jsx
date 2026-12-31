@@ -51,6 +51,8 @@ const scenarios={
   "order-filter-search":[shopFilter,[find('[data-slot="popover-content"] section [role=checkbox]')],findShop("나래")],
   "order-filter-empty":[shopFilter,findShop("없는 계정")],
   selected:[select],
+  "action-menu":[select,[()=>[...shadow.querySelectorAll("button")].find(b=>/^선택한 .* 처리/.test(b.textContent)&&!b.disabled),key("ArrowDown")]],
+  "action-context":[select,context(1001)],
   "selection-cleared":[...order,select,["선택 해제"]],
   "order-pages-refresh":[select,[table,()=>{grid.loading=true;grid.schedule()}]],
   detail:[[cell(1001,"to_name")]],

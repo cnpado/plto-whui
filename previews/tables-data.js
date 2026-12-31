@@ -62,6 +62,7 @@ export function createTable(mode){
   }
   const grid=new ErpGrid({kind,service,columns:columns[service??kind],loading:mode==="loading"||mode==="order-pages-loading",
     rows:service?serviceRows:sku?stock:product?products:orders},el)
+  if(mode.startsWith("action-"))grid.gridEl.setAttribute("ui-view","main.order_list")
   if(mode.startsWith("order-pages"))grid.pageSize=20
   const rows=grid.rows
   grid.related=async row=>({rows:products.filter(p=>p.shop_sale_no===row.entity.shop_sale_no&&p.shop_cd===row.entity.shop_cd),partial:false})

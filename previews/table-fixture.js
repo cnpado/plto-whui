@@ -24,10 +24,12 @@ export const requested = () => false
 export const readSellers = empty
 export const sellerKey = (shop,id) => [shop,id].join("|")
 export const openSeller = noop
-export const readToolButtons = empty
+const actions = /^#action-(menu|context)$/.test(location.hash)
+const tool = (label, disabled=false, badge=null) => ({label,disabled,badge,el:{click:noop},items:null})
+export const readToolButtons = () => actions ? [tool("출고지시",false,"3"),tool("출고완료",true)] : []
 export const toolbarRow = () => null
 export const watchToolbar = subscribe
-export const readToolbar = () => ({left:[],right:[],bundle:null})
+export const readToolbar = () => ({left:actions?[tool("주문복사"),tool("SMS 발송"),tool("주문확인")]:[],right:[],bundle:null})
 export const PRODUCT_STATES = new Set(["main.online_product_list","main.prod_product_list"])
 export class ErpSearch { static attach(){return null} }
 export const DATE_PRESETS=[["TODAY","오늘"],["PREDAY","어제"],["WEEK","1주"],["1MONTH","1개월"],["3MONTH","3개월"],["1YEARS","1년"],["ALL","전체"]].map(([key,label])=>({key,label}))

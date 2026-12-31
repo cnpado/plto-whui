@@ -120,6 +120,8 @@ export async function buildStates({root,css,globalCss,content}) {
     ["주문","목록 조회 중","loading"],
     ["주문","페이지 이동 중 · 추가 이동과 행 수 변경 잠금","order-pages-loading"],
     ["주문","한 건 선택 후 갱신 중 · 이전 줄의 체크 잠금","order-pages-refresh"],
+    ["주문","선택 처리 · 작업 순서와 건수","action-menu"],
+    ["주문","같은 주문을 우클릭 · 작업 순서와 건수","action-context"],
     ["주문","두 페이지의 주문을 고른 뒤 우클릭","order-pages-menu"],
     ["주문","빈 목록","empty"],
     ["주문","조건 초기화","filtered"],

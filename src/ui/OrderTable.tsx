@@ -45,8 +45,8 @@ import { stopMark, type StopMark } from "@/lib/claims"
 import { MEMO_LEVEL_LABEL, targetImportant, targetLevel, useMemoFlags } from "./memo-flags"
 import { MemoButton, MemoIcon } from "./MemoImportant"
 import { memoRank, segments, sortGroups } from "@/bridge/memo-sort"
-import { RowContextMenuContent, type RowMenuState } from "./RowContextMenu"
-import { gridNoun, readActionModel } from "./action-model"
+import { RowContextMenuContent, type RowMenuContent } from "./RowContextMenu"
+import { gridNoun, readActionModel, toolbarSource, selectionSummary } from "@/bridge/action-model"
 import { COLUMN_EDITS, editBlockReason, editTargets, validate, type EditKey, type EditStore } from "@/bridge/order-edit"
 import { cleanText } from "@/bridge/template"
 import { fallbackPhone } from "@/lib/orderer-phone"
@@ -810,6 +810,8 @@ function VirtualBody({ count, heights, offset, virtualizerRef, columns, viewport
   )
 }
 
+type RowMenuState = RowMenuContent & { row: ErpRow }
+
 export function OrderTable({
   grid,
   cellDraft,
@@ -822,11 +824,13 @@ export function OrderTable({
   detailCollapsed = false,
   onOpenDetail,
   search = null,
+  leading,
   tools,
 }: {
   grid: ErpGrid
   /** 표 도구 줄 오른쪽에 더할 이 화면만의 버튼 */
-  tools?: ReactNode
+  tools?: ReactNode | ((count: number) => ReactNode)
+  leading?: ReactNode
   /** 이 화면의 ERP 검색바. 있으면 열 머리 필터를 단다. */
   search?: ErpSearch | null
   onShowOriginal?: () => void
@@ -853,6 +857,7 @@ export function OrderTable({
   const productQuery = grid.productQuery
   const inquiry = grid.serviceKind === "inquiry"
   const dispatch = grid instanceof DispatchGrid
+  const toolbar = useMemo(() => toolbarSource(grid, dispatch), [grid, dispatch])
   const productLinks = inquiry || grid.isOrderList
   const [sellers, setSellers] = useState(new Map<string, Seller>())
   const showSellers = grid.isOrderList || !!productQuery
@@ -1692,10 +1697,11 @@ export function OrderTable({
       {/* 위: 요약 · 도구 줄 */}
       <TableToolbar
         layoutSettings={(grid.isOrderList || product) && <OrderLayoutSettings model={layout} />}
-        tools={tools}
-        grid={grid}
+        tools={typeof tools === "function" ? tools(contextOnly ? 0 : snap.selectedCount) : tools}
+        leading={leading}
+        source={toolbar}
         clearSelection={() => setAll(false)}
-        snap={contextOnly ? { ...snap, selectedCount: 0, selectedMasters: 0, hiddenSelected: 0 } : snap}
+        summary={selectionSummary(grid, snap, dispatch, contextOnly)}
         onShowOriginal={onShowOriginal}
         onOpenDetail={detailCollapsed ? onOpenDetail : undefined}
         filters={

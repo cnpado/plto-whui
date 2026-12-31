@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { resetTableSettings, setTableSettings, useTableSettings } from "@/lib/table-settings"
 import { popoverStop } from "@/ui/HeaderFilter"
-import type { ToolEntry, ToolGroup } from "@/bridge/erp-toolbar"
+import type { ToolCommand } from "@/lib/menu"
 
 /** 강조된 값: danger 색조 칩(표 칸과 상세 패널이 같이 쓴다). */
 export function Emphasis({ children, className }: { children: ReactNode; className?: string }) {
@@ -31,17 +31,8 @@ export function Emphasis({ children, className }: { children: ReactNode; classNa
   )
 }
 
-/** ERP 펼침 목록 항목 중 누를 수 있는 것만 평평하게 */
-const flatItems = (items: ToolEntry[]): Extract<ToolEntry, { kind: "item" }>[] =>
-  items.flatMap((e) => (e.kind === "item" ? [e] : e.kind === "sub" ? flatItems(e.items) : []))
-
-/**
- * ERP 설정 버튼(노출항목설정·데이터 정렬. 펼침 목록이면 그 항목들)을 창 안에서 누르게 한다.
- * 누르면 표 설정 창을 닫고 ERP 원래 요소를 누른다. ERP가 버튼을 보이지 않으면 이 줄도 없다.
- */
-function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: Icon; groups: ToolGroup[]; onDone: () => void }) {
-  const rows = groups.flatMap((group) =>
-    group.items ? flatItems(group.items).map((e) => ({ label: e.label, el: e.el, disabled: e.disabled })) : [{ label: group.label, el: group.el, disabled: group.disabled }])
+/** 먼저 설정을 닫고 그다음 연결된 동작을 실행한다. */
+function ToolRows({ title, icon: I, rows, onDone }: { title: string; icon: Icon; rows: ToolCommand[]; onDone: () => void }) {
   return (
     <div className="flex flex-col gap-1">
       {(rows.length !== 1 || rows[0].label !== title) && <p className="type-label">{title}</p>}
@@ -52,7 +43,7 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
           disabled={r.disabled}
           onClick={() => {
             onDone()
-            r.el.click()
+            r.run()
           }}
           className="-mx-2 h-8 py-0 has-[>svg]:px-2"
         >
@@ -65,11 +56,11 @@ function ErpToolRows({ title, icon: I, groups, onDone }: { title: string; icon: 
   )
 }
 
-export function TableSettingsButton({ columnSetting, sortTools = [], layoutSettings }: {
+export function TableSettingsButton({ columnSetting, sortTools, layoutSettings }: {
   layoutSettings?: ReactNode
-  columnSetting?: ToolGroup | null
+  columnSetting?: ToolCommand[]
   /** ERP 「데이터 정렬」처럼 표를 보는 방식만 바꾸는 ERP 버튼. 도구 줄 대신 이 창 안에 둔다. */
-  sortTools?: ToolGroup[]
+  sortTools?: ToolCommand[]
 }) {
   const s = useTableSettings()
   const [draft, setDraft] = useState("")
@@ -100,10 +91,10 @@ export function TableSettingsButton({ columnSetting, sortTools = [], layoutSetti
           {layoutSettings}
           <div className="flex min-w-0 flex-col gap-4">
             {!layoutSettings && columnSetting && (
-              <ErpToolRows title="노출 항목" icon={Columns3} groups={[columnSetting]} onDone={() => setOpen(false)} />
+              <ToolRows title="노출 항목" icon={Columns3} rows={columnSetting} onDone={() => setOpen(false)} />
             )}
-            {sortTools.length > 0 && (
-              <ErpToolRows title="데이터 정렬" icon={ArrowUpDown} groups={sortTools} onDone={() => setOpen(false)} />
+            {sortTools && (
+              <ToolRows title="데이터 정렬" icon={ArrowUpDown} rows={sortTools} onDone={() => setOpen(false)} />
             )}
             <SupportPanel as="section" aria-label="강조 규칙" className="flex flex-col gap-related">
               <p className="flex items-center justify-between gap-2 font-semibold">강조 규칙 <Emphasis>빨간 칩</Emphasis></p>

@@ -216,11 +216,7 @@ export async function changeErpMemo(model:Any, original:ErpMemo, change:MemoChan
 export type AttachResult = { ok: true; grid: ErpGrid } | { ok: false; reason: string }
 
 /** ERP 우클릭 메뉴 항목(angular-bootstrap-contextmenu 형식)을 새 표용으로 옮긴 것. */
-export type ErpMenuEntry =
-  | { kind: "separator" }
-  | { kind: "label"; text: string }
-  | { kind: "item"; text: string; tooltip?: string; enabled: boolean; run: (event: Event) => void }
-  | { kind: "sub"; text: string; children: ErpMenuEntry[] }
+export type ErpMenuEntry = import("@/lib/menu").MenuEntry
 
 const REQUIRED_SCREEN_METHODS = ["reloadData", "selectedData", "setSelectedRow", "clearSelectedRows"]
 // ERP의 '주문수집일'은 초까지 포함하는 수집 시각이다.
