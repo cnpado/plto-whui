@@ -1,4 +1,4 @@
-// 클레임과 메모를 한 자리에 모은 「알림」 시안(2026-12-31). 네 단계의 위계로 나누고 빨강은 1단계에만 쓴다. 실제 부품과 색을 쓰되 아직 실제 화면에는 연결하지 않았다.
+// 클레임과 메모를 한 자리에 모은 「알림」 시안(2026-12-31). 클레임과 메모 탭마다 위쪽에 고정 영역을 두고, 붉은 면은 출고 전 취소에만 쓴다. 실제 부품과 색을 쓰되 아직 실제 화면에는 연결하지 않았다.
 import {useState} from "react"
 import BellShapes from "@hugeicons/core-free-icons/Notification01Icon"
 import {ChevronDown,ChevronRight,ChevronUp,OctagonAlert,PackageX,Phone,Plus,TriangleAlert,WifiOff,X} from "@/components/icons"
@@ -27,15 +27,14 @@ import {claims,freshClaims,memos,rechecks} from "./alerts-fixture"
 
 const Bell=props=><svg viewBox="0 0 24 24" fill="none" aria-hidden {...props}>{BellShapes.map(([Tag,{key,...a}])=><Tag key={key} {...a} strokeWidth={2}/>)}</svg>
 
-/** 1 지금 멈출 주문, 2 계속 확인할 것, 3 순서대로 처리, 4 회수를 기다리는 중 */
+/** 1 지금 멈출 주문, 2 고정, 3 순서대로 처리, 4 회수를 기다리는 중 */
 const stepOf=c=>c.stop?1:c.urgent?2:ORDER_STATUS[c.status]?.level==="progress"?4:3
 const claimsIn=step=>claims.filter(c=>stepOf(c)===step).sort((a,b)=>b.days-a.days)
 const memosIn=(step,list=memos)=>list.filter(m=>m.step===step)
 
-/** 클레임과 메모가 같은 줄을 쓴다: 아이콘, 무엇, 시각, 내용, 누구·어디. 끝내는 동작은 오른쪽 아래 한 자리에 둔다. */
-function Row({icon,title,detail,right,text,meta,fresh,quiet,action}){
-  return <div className="relative rounded-lg hover:bg-row-hover">
-    <ListButton className="w-full items-start gap-2 whitespace-normal hover:bg-transparent">
+/** 클레임과 메모가 같은 줄을 쓴다: 아이콘, 무엇, 시각, 내용, 누구·어디. */
+function Row({icon,title,detail,right,text,meta,fresh,quiet}){
+  return <ListButton className="w-full items-start gap-2 whitespace-normal hover:bg-row-hover">
       <span className="flex h-5 shrink-0 items-center">{icon}</span>
       <span className="min-w-0 flex-1 space-y-1">
         <span className="flex h-5 items-center gap-2">
@@ -45,11 +44,9 @@ function Row({icon,title,detail,right,text,meta,fresh,quiet,action}){
           <span className="ml-auto shrink-0 text-label text-muted-foreground tabular-nums">{right}</span>
         </span>
         {text && <span className={cn("text-table break-keep",quiet?"line-clamp-1 text-muted-foreground":"line-clamp-2")}>{text}</span>}
-        <span className={cn("flex min-h-6 items-center gap-2 type-help",action&&"pr-28")}>{meta}</span>
+        <span className="flex items-center gap-2 type-help">{meta}</span>
       </span>
     </ListButton>
-    {action && <div className="absolute right-2 bottom-2">{action}</div>}
-  </div>
 }
 
 /** 1단계. 붉은 면과 검은 버튼은 여기에만 쓴다. */
@@ -65,12 +62,46 @@ const StopCard=({c})=><section aria-label="지금 멈출 주문" className="spac
   <Button className="w-full">취소요청 확인</Button>
 </section>
 
-const Group=({title,note,count,strong,children})=><section aria-label={title}>
-  <p className={cn("flex items-baseline gap-2 px-2 pb-1",strong?"type-section":"text-label font-medium text-muted-foreground")}>{title}
+const Group=({title,note,count,children})=><section aria-label={title}>
+  <p className="flex items-baseline gap-2 px-2 pb-1 text-label font-medium">{title}
     <span className="text-muted-foreground tabular-nums">{count}</span>
     {note && <span className="ml-auto text-caption font-normal text-muted-foreground">{note}</span>}</p>
   {children}
 </section>
+
+/** 고정한 줄. 지금 메모 창처럼 왜 고정됐는지를 이름 앞에 둔다. 끝내는 동작은 둘째 줄 오른쪽에 둔다. */
+function PinRow({icon,why,title,detail,right,text,fresh,action}){
+  return <div className="relative rounded-md hover:bg-field-hover">
+    <ListButton className="block w-full space-y-1 whitespace-normal hover:bg-transparent">
+      <span className="flex h-5 items-center gap-2">
+        {icon}<span className="shrink-0 text-label font-semibold">{why}</span>
+        <strong className={cn("truncate font-semibold",detail&&"max-w-[45%] shrink-0")}>{title}</strong>
+        {fresh && <FreshMark urgent={false}/>}
+        {detail && <span className="min-w-0 flex-1 truncate type-help">{detail}</span>}
+        <span className="ml-auto shrink-0 text-label tabular-nums">{right}</span>
+      </span>
+      <span className={cn("block h-6 truncate pl-6 text-table leading-6 text-muted-foreground",action&&"pr-24")}>{text}</span>
+    </ListButton>
+    {action && <div className="absolute right-2 bottom-2">{action}</div>}
+  </div>
+}
+const PIN_ROWS=3
+/** 2단계. 두 탭에서 같은 자리(탭 바로 아래)에 두고 목록을 스크롤해도 남는다. 많으면 셋만 보이고 펼친다. */
+function Pins({label,items}){
+  const [all,show]=useState(false)
+  if(!items.length) return null
+  return <section aria-label={label+" "+items.length+"건"} className="face-panel max-h-80 shrink-0 overflow-y-auto overscroll-contain rounded-lg bg-background p-1">
+    <p className="flex items-baseline gap-2 px-2 py-1 text-label font-semibold">{label} <span className="text-muted-foreground tabular-nums">{items.length}</span></p>
+    {all?items:items.slice(0,PIN_ROWS)}
+    {items.length>PIN_ROWS && <ListButton className="w-full justify-center text-label text-muted-foreground hover:bg-field-hover" aria-expanded={all} onClick={()=>show(!all)}>
+      {all?"접기":`${items.length-PIN_ROWS}건 더 보기`}{all?<ChevronUp/>:<ChevronDown/>}</ListButton>}
+  </section>
+}
+const ClaimPin=({c})=><PinRow icon={<PackageX aria-hidden className="size-4 shrink-0"/>} why={/지연|보류/.test(c.status)?c.status.slice(-2):LATE_DAYS+"일 이상"}
+  title={c.product} right={daysLabel(c.days)} text={c.status+" · "+c.shop}/>
+const WHY={mention:"확인 요청",pinned:"진행 중",notice:"공지",open:"등록 확인"}
+const MemoPin=({m,onEnd})=><PinRow icon={<MemoIcon level={m.level} className="text-foreground"/>} why={WHY[m.level]} title={m.title} detail={m.detail} text={m.text} fresh={m.fresh}
+  action={onEnd && <Button size="xs" variant="outline" onClick={()=>onEnd(m.id)}>{m.end}</Button>}/>
 
 /** 4단계. 접어 두고 건수만 보인다. */
 function Later({title,count,forced,children}){
@@ -88,23 +119,24 @@ const ClaimRow=({c,quiet})=><Row quiet={quiet} icon={<PackageX className="size-4
   fresh={freshClaims.includes(c.id)}
   meta={<><StatusBadge {...orderStatusValue(c.status)}/><span className="truncate">{c.shop}</span></>}/>
 
-const MemoRow=({m,onEnd,quiet})=><Row quiet={quiet} icon={<MemoIcon level={m.level} className={quiet?"text-muted-foreground":"text-foreground"}/>}
+const MemoRow=({m,quiet})=><Row quiet={quiet} icon={<MemoIcon level={m.level} className={quiet?"text-muted-foreground":"text-foreground"}/>}
   title={m.title} detail={m.detail} right={timeText(m.at).replace(/^.*\) /,"")} text={m.text} fresh={m.fresh}
-  meta={<span className="truncate">{m.kind==="일반"?"":m.kind+" · "}{m.by}</span>}
-  action={onEnd && m.end && <Button size="xs" variant="outline" onClick={()=>onEnd(m.id)}>{m.end}</Button>}/>
+  meta={<span className="truncate">{m.kind==="일반"?"":m.kind+" · "}{m.by}</span>}/>
 
-const list="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2 py-3"
-function Claims({failed}){
+const list="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2 py-3", top="shrink-0 space-y-2 px-2 pt-2"
+function Claims({failed,calm,empty}){
   const [on,setOn]=useState(true)
   return <>
-    <div className={list}>
-      {failed && <div className="px-2"><Alert variant="warning"><AlertDescription>최근 상태를 확인하지 못해 이전 목록을 보여 줍니다.</AlertDescription></Alert></div>}
-      {claimsIn(1).map(c=><StopCard key={c.id} c={c}/>)}
-      <Group strong title="계속 확인할 클레임" count={claimsIn(2).length} note={`지연·보류, ${LATE_DAYS}일 이상`}>{claimsIn(2).map(c=><ClaimRow key={c.id} c={c}/>)}</Group>
-      <Group title="순서대로 처리" count={claimsIn(3).length}>{claimsIn(3).map(c=><ClaimRow key={c.id} c={c}/>)}</Group>
+    <div className={cn(top,"flex flex-col")}>
+      {failed && <Alert variant="warning"><AlertDescription>최근 상태를 확인하지 못해 이전 목록을 보여 줍니다.</AlertDescription></Alert>}
+      {!calm && !empty && claimsIn(1).map(c=><StopCard key={c.id} c={c}/>)}
+      {!empty && <Pins label="고정" items={claimsIn(2).map(c=><ClaimPin key={c.id} c={c}/>)}/>}
+    </div>
+    {empty ? <div className="flex-1 pt-6"><EmptyMessage>처리할 클레임이 없습니다.</EmptyMessage></div> : <div className={list}>
+      <Group title="처리할 클레임" count={claimsIn(3).length}>{claimsIn(3).map(c=><ClaimRow key={c.id} c={c}/>)}</Group>
       <Group title="주문재확인" count={rechecks.length} note="쇼핑몰 상태 확인 필요">{rechecks.map(r=><RecheckRow key={r.id} item={r} onPick={()=>{}}/>)}</Group>
       <Later title="회수를 기다리는 중" count={claimsIn(4).length}>{claimsIn(4).map(c=><ClaimRow key={c.id} c={c} quiet/>)}</Later>
-    </div>
+    </div>}
     <MemoFooter><div className="flex h-8 items-center justify-between">
       <label className="flex cursor-pointer items-center gap-2 text-label"><Switch checked={on} onCheckedChange={setOn} aria-label="새 클레임이 들어오면 알림"/>새 클레임 알림</label>
       <Button variant="outline" size="sm">클레임주문 관리<ChevronRight/></Button>
@@ -115,17 +147,19 @@ function Claims({failed}){
 const kinds=["전체","일반","전화상담","주문","상품"]
 function Memos({start="전체",offline,seen,end}){
   const [kind,pick]=useState(start),[query,search]=useState("")
-  const found=memos.filter(m=>!seen.includes(m.id)&&(kind==="전체"||m.kind===kind)&&[m.title,m.detail,m.text,m.by].join(" ").includes(query.trim()))
-  const [two,three,four]=[2,3,4].map(step=>memosIn(step,found))
+  // 고정은 거르기와 검색에 상관없이 늘 보인다.
+  const pins=memosIn(2).filter(m=>!seen.includes(m.id))
+  const found=memos.filter(m=>m.step>2&&(kind==="전체"||m.kind===kind)&&[m.title,m.detail,m.text,m.by].join(" ").includes(query.trim()))
+  const [three,four]=[3,4].map(step=>memosIn(step,found))
   return <>
+    <div className={cn(top,"flex flex-col")}><Pins label="고정" items={pins.map(m=><MemoPin key={m.id} m={m} onEnd={offline?undefined:end}/>)}/></div>
     <div className="shrink-0 space-y-2 px-4 pt-3">
       <SearchInput aria-label="메모 검색" placeholder="이름, 연락처, 주문번호, 내용" value={query} onValueChange={search}/>
       <div className="flex flex-wrap gap-1">{kinds.map(k=><FilterChip key={k} pressed={kind===k} onPressedChange={()=>pick(k)}>{k}</FilterChip>)}</div>
       {offline && <Alert variant="warning"><AlertDescription>사내 메모 서버에 연결하지 못해 이전 목록을 보여 줍니다.</AlertDescription></Alert>}
     </div>
     <div className={list}>
-      {two.length>0 && <Group strong title="계속 확인할 메모" count={two.length}>{two.map(m=><MemoRow key={m.id} m={m} onEnd={offline?undefined:end}/>)}</Group>}
-      {three.length>0 && <Group title="일반·전화 메모" count={three.length}>{three.map(m=><MemoRow key={m.id} m={m}/>)}</Group>}
+      {three.length>0 && <Group title="최근 메모" count={three.length}>{three.map(m=><MemoRow key={m.id} m={m}/>)}</Group>}
       <Later title="주문·상품을 조회할 때 볼 메모" count={four.length} forced={!!query.trim()||["주문","상품"].includes(kind)}>{four.map(m=><MemoRow key={m.id} m={m} quiet/>)}</Later>
       {!found.length && <EmptyMessage>일치하는 메모가 없습니다.</EmptyMessage>}
     </div>
@@ -135,19 +169,10 @@ function Memos({start="전체",offline,seen,end}){
   </>
 }
 
-function Todo({empty,calm,seen,end}){
-  const kept=claimsIn(2), notes=memosIn(2).filter(m=>!seen.includes(m.id))
-  if(empty) return <div className="flex-1 pt-6"><EmptyMessage>지금 확인할 것이 없습니다.</EmptyMessage></div>
-  return <div className={list}>
-    {!calm && claimsIn(1).map(c=><StopCard key={c.id} c={c}/>)}
-    <Group strong title="계속 확인할 것" count={kept.length+notes.length} note="끝날 때까지 남습니다">
-      {kept.map(c=><ClaimRow key={c.id} c={c}/>)}
-      {notes.map(m=><MemoRow key={m.id} m={m} onEnd={end}/>)}
-    </Group>
-  </div>
-}
-/** 버튼 숫자는 1·2단계만 센다. */
-const total=(seen,calm)=>(calm?0:claimsIn(1).length)+claimsIn(2).length+memosIn(2).filter(m=>!seen.includes(m.id)).length
+/** 탭 숫자는 고정 영역의 건수(클레임은 출고 전 취소 포함), 버튼 숫자는 두 탭의 합이다. */
+const claimTotal=calm=>(calm?0:claimsIn(1).length)+claimsIn(2).length
+const memoTotal=seen=>memosIn(2).filter(m=>!seen.includes(m.id)).length
+const total=(seen,calm)=>claimTotal(calm)+memoTotal(seen)
 
 /** 줄 끝 버튼 하나와 그 아래로 펼치는 패널 하나 */
 export function Alerts({state}){
@@ -156,7 +181,7 @@ export function Alerts({state}){
   const [open,show]=useState(!state.startsWith("button")&&!popup), [seen,setSeen]=useState([])
   const [shown,pop]=useState(popup)
   const end=id=>setSeen(old=>[...old,id])
-  const [tab,setTab]=useState(state.startsWith("memo")?"memo":state.startsWith("claim")?"claim":"todo")
+  const [tab,setTab]=useState(state.startsWith("memo")?"memo":"claim")
   const count=empty||state==="button-none"?0:total(seen,calm)
   const mark=on=>on&&<TriangleAlert className="size-4 text-warning-fg"/>
   return <>
@@ -175,13 +200,11 @@ export function Alerts({state}){
       </MemoHeader>
       <div className="flex h-9 shrink-0 px-4">
         <PanelTabs title="알림" value={tab} onChange={setTab} tabs={[
-          {id:"todo",label:"확인할 것",indicator:<WorkCount count={count} urgent={!calm} fresh={false}/>},
-          {id:"claim",label:"클레임",indicator:mark(failed)},
-          {id:"memo",label:"메모",indicator:mark(offline)},
+          {id:"claim",label:"클레임",indicator:<>{<WorkCount count={empty?0:claimTotal(calm)} urgent={!calm} fresh={false}/>}{mark(failed)}</>},
+          {id:"memo",label:"메모",indicator:<>{<WorkCount count={empty?0:memoTotal(seen)} urgent={false} fresh={false}/>}{mark(offline)}</>},
         ]}/>
       </div>
-      {tab==="todo"?<Todo empty={empty} calm={calm} seen={seen} end={end}/>
-        :tab==="claim"?<Claims failed={failed}/>
+      {tab==="claim"?<Claims failed={failed} calm={calm} empty={empty}/>
         :<Memos offline={offline} seen={seen} end={end} start={state==="memo-phone"?"전화상담":"전체"}/>}
     </MemoSheet>}
   </>
@@ -215,9 +238,9 @@ export function Compare(){
 }
 
 const levels=[
-  {n:1,title:"즉각 처리",about:"하던 일을 멈추고 확인합니다.",show:["확인할 때까지 남는 알림","버튼에 빨간 숫자","패널 맨 위 붉은 면"]},
-  {n:2,title:"계속 인지",about:"끝날 때까지 잊지 않아야 합니다.",show:["새 태그와 공지만 말풍선 한 번","버튼에 검은 숫자","‘확인할 것’에 끝날 때까지"]},
-  {n:3,title:"순서대로 처리",about:"급하지 않으니 시간이 날 때 처리합니다.",show:["새 클레임만 8초 알림","숫자에 세지 않음","클레임·메모 탭에만"]},
+  {n:1,title:"즉각 처리",about:"하던 일을 멈추고 확인합니다.",show:["확인할 때까지 남는 알림","버튼에 빨간 숫자","클레임 탭 맨 위 붉은 면"]},
+  {n:2,title:"고정",about:"끝날 때까지 잊지 않아야 합니다.",show:["새 태그와 공지만 말풍선 한 번","버튼에 검은 숫자","각 탭의 고정 영역에 끝날 때까지"]},
+  {n:3,title:"순서대로 처리",about:"급하지 않으니 시간이 날 때 처리합니다.",show:["새 클레임만 8초 알림","숫자에 세지 않음","고정 영역 아래 목록에"]},
   {n:4,title:"조회할 때 확인",about:"주문이나 상품을 열면 저절로 보입니다.",show:["알리지 않음","숫자에 세지 않음","탭 맨 아래에 접어 둠"]},
 ]
 const None=()=><p className="px-2 py-2 text-table text-muted-foreground">없음</p>
@@ -233,9 +256,9 @@ export function Levels(){
           <h3 className={cn(n<3?"type-section":"type-label",quiet&&"text-muted-foreground")}><span className={cn("mr-2 tabular-nums",n===1?"text-danger-fg":"text-muted-foreground")}>{n}</span>{title}</h3>
           <p className={cn("text-table break-keep",n>1&&"text-muted-foreground")}>{about}</p>
         </div>
-        <div>{shownClaims.map(c=><ClaimRow key={c.id} c={c} quiet={quiet}/>)}
+        <div>{shownClaims.map(c=>n===2?<ClaimPin key={c.id} c={c}/>:<ClaimRow key={c.id} c={c} quiet={quiet}/>)}
           {n===3 && rechecks.slice(0,1).map(r=><RecheckRow key={r.id} item={r} onPick={()=>{}}/>)}</div>
-        <div>{shownMemos.length?shownMemos.map(m=><MemoRow key={m.id} m={m} quiet={quiet} onEnd={n===2?()=>{}:undefined}/>):<None/>}</div>
+        <div>{shownMemos.length?shownMemos.map(m=>n===2?<MemoPin key={m.id} m={m} onEnd={()=>{}}/>:<MemoRow key={m.id} m={m} quiet={quiet}/>):<None/>}</div>
         <ul className={cn("space-y-1 text-table break-keep",quiet&&"text-muted-foreground")}>{show.map(s=><li key={s}>{s}</li>)}</ul>
       </section>
     })}

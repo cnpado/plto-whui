@@ -73,7 +73,7 @@ export const areas = [
     ["송장 파일 넣기·차수·직전 엑셀·최소화", "통합 엑셀·송장 등록", "고르기 실행 결과", "단계 패널", "Shipments ShipmentViews", "shipments#order shipments#rounds shipments#linked"],
     ["송장 비교·후보 찾기·포장 선택·분할", "송장 검토", "비교 찾기 고르기 검토", "단계 패널", "ShipmentReview", "shipments#review shipments#candidates shipments#pack shipments#split", "택배사마다 필수 값과 포장 단위가 다르다."],
     ["접수·미확인·반영 확인·메모 재기록", "송장 접수", "실행 결과", "단계 패널", "Shipments ShipmentViews", "shipments#waiting shipments#unknown shipments#done"],
-    ["클레임 목록·미처리와 전체·신규 알림", "업무 줄·오른쪽 아래", "거르기 읽기 이동 결과", "팝오버", "shell/ClaimCenter ClaimMenu", "claims#list claims#list-all claims#one claims#group claims#failed alerts-levels#levels alerts#todo alerts#claim alerts-bar#compare"],
+    ["클레임 목록·미처리와 전체·신규 알림", "업무 줄·오른쪽 아래", "거르기 읽기 이동 결과", "팝오버", "shell/ClaimCenter ClaimMenu", "claims#list claims#list-all claims#one claims#group claims#failed alerts-levels#levels alerts#claim alerts#claim-calm alerts-bar#compare"],
     ["취소·중단 경고와 주문 표시", "주문·출고·알림", "읽기 결과", "알림", "ClaimStop", "claims#alert-self claims#cancels"],
     ["재확인 목록·미룬 사유", "클레임 버튼·알림", "고르기 읽기", "팝오버", "shell/RecheckFlow Recheck", "recheck#menu-list recheck#menu-button"],
     ["주문재확인·판매처·배송·나중에", "재확인 처리", "비교 고르기 검토 실행 결과", "조건과 본문", "Recheck", "recheck#open recheck#pick recheck#confirm recheck#save-failed", "단계와 처리 이력을 함께 본다."],
