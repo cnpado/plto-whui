@@ -9,15 +9,15 @@ export type ServiceStatus = { tone: Exclude<Tone, null>; meaning: string }
 export const INQUIRY_STATUS: Record<string, ServiceStatus> = {
   신규문의: { tone: "warning", meaning: "답변을 기다리는 문의. 내용을 확인하고 답변 작성." },
   답변작성완료: { tone: "warning", meaning: "답변을 적었지만 아직 보내지 않음. 답변 전송." },
-  답변전송완료: { tone: "success", meaning: "쇼핑몰에 답변을 보냄." },
+  답변전송완료: { tone: "muted", meaning: "쇼핑몰에 답변을 보냄." },
   답변전송실패: { tone: "danger", meaning: "쇼핑몰에 답변을 보내지 못함. 확인하고 다시 전송." },
   확인완료: { tone: "muted", meaning: "답변 없이 확인 처리한 문의." },
 }
 
 export const WORK_STATUS: Record<string, ServiceStatus> = {
   대기: { tone: "warning", meaning: "작업이 시작되기를 기다림." },
-  진행중: { tone: "info", meaning: "작업을 처리하는 중." },
-  완료: { tone: "success", meaning: "작업이 모두 끝남." },
+  진행중: { tone: "success", meaning: "작업을 처리하는 중." },
+  완료: { tone: "muted", meaning: "작업이 모두 끝남." },
   부분실패: { tone: "warning", meaning: "일부만 처리됨. 실패한 항목을 확인." },
   실패: { tone: "danger", meaning: "작업이 실패함. 결과를 확인하고 다시 실행." },
   오류: { tone: "danger", meaning: "오류로 작업이 멈춤. 결과를 확인하고 다시 실행." },

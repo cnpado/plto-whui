@@ -24,7 +24,7 @@ test("원래 전화와 대체 번호를 구별하고 재고 이동 0과 주문 �
   assert.deepEqual(value("order_tel"), { kind: "phone", text: original.order_htel, fallback: true })
   assert.deepEqual(value("order_htel"), { kind: "phone", text: original.order_htel })
   assert.deepEqual(value("in_cnt"), { kind: "subtle", text: "0" })
-  assert.deepEqual(value("ord_status"), { kind: "status", tone: "success", children: { kind: "plain", text: "배송완료" } })
+  assert.deepEqual(value("ord_status"), { kind: "status", tone: "muted", children: { kind: "plain", text: "배송완료" } })
   assert.equal(original.order_tel, "0000")
   assert.equal(safeSrc("https://example.invalid/a.png"), true)
   assert.equal(safeSrc("{{source}}"), false)

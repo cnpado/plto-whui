@@ -80,7 +80,7 @@ function Radios({manual}) {
     <p role="status" className="mt-2 px-2 text-label text-muted-foreground">고른 값: {picked}</p></div>
 }
 function Badges() {
-  return <div className="flex flex-wrap gap-2">{[["완료","success"],["취소요청","danger"],["확인 필요","warning"],["진행 중","info"],["종료","muted"]].map(([name,tone])=><Badge key={name} tone={tone}>{name}</Badge>)}<Badge>마스터상품</Badge></div>
+  return <div className="flex flex-wrap gap-2">{[["정상","success"],["취소요청","danger"],["확인 필요","warning"],["진행 중","info"],["종료","muted"]].map(([name,tone])=><Badge key={name} tone={tone}>{name}</Badge>)}<Badge>마스터상품</Badge></div>
 }
 // 행을 우클릭한 메뉴. 열린 상태로 시작하고, 닫으면 다시 우클릭해 연다.
 function RowMenu({detail,selected:count=1,link=true,offscreen=0}) {

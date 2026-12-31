@@ -225,7 +225,7 @@ export function ShipmentReview({ rows, pending, byId, packs, candidates, availab
               <tr data-expanded={open || !!row.problem || undefined} className={open ? "face-panel bg-background" : ""}>
                 <td className="px-(--table-cell-x) py-2">
                   <p className="font-medium tabular-nums">{row.tracking || "번호 없음"}</p>
-                  {note && <StatusBadge tone={group && !different.length ? "success" : "warning"}>{note}</StatusBadge>}
+                  {note && <StatusBadge tone={group && !different.length ? "muted" : "warning"}>{note}</StatusBadge>}
                 </td>
                 <RecipientCells item={group && split ? {...group,product:row.product || group.product} : group ?? row}/>
                 <td className="px-(--table-cell-x) text-right">

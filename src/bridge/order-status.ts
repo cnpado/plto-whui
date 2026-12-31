@@ -4,14 +4,14 @@
  *
  * 색은 널리 통용되는 시멘틱 컬러를 따른다. 새로운 뜻을 만들지 않는다.
  * - 대기·주의(warning, 노랑): 처리를 기다린다. 새 주문, 클레임 요청.
- * - 진행 중(info, 파랑): 배송이나 회수가 움직이는 중.
- * - 완료(success, 초록): 문제없이 끝났다.
+ * - 정상 진행(success, 초록): 주문이 구매자에게 가는 중. 끝난 상태에는 쓰지 않는다.
+ * - 클레임 진행(info, 회색): 반품·교환이 움직이는 중. 정상 주문으로 보이지 않게 초록에 두지 않는다.
  * - 중단·지연(danger, 빨강): 보류로 멈췄거나 늦어진 상태. 새 주문과 헷갈리지 않게 보류는 노랑에 두지 않는다.
- * - 종료(muted, 회색): 취소·반품·교환이 끝나 더 할 일이 없다.
+ * - 종료(muted, 회색): 배송이나 클레임이 끝나 더 할 일이 없다.
  */
 import type { Tone } from "@/lib/display"
 
-export type OrderStatusLevel = "danger" | "pending" | "progress" | "done" | "closed"
+export type OrderStatusLevel = "danger" | "pending" | "moving" | "progress" | "done" | "closed"
 
 export type OrderStatusMeaning = {
   level: OrderStatusLevel
@@ -23,8 +23,9 @@ export type OrderStatusMeaning = {
 const LEVEL_TONE: Record<OrderStatusLevel, Exclude<Tone, null>> = {
   danger: "danger",
   pending: "warning",
+  moving: "success",
   progress: "info",
-  done: "success",
+  done: "muted",
   closed: "muted",
 }
 
@@ -35,12 +36,12 @@ export const ORDER_STATUS: Record<string, OrderStatusMeaning> = {
   결제완료: define("pending", "결제된 새 주문. 주문확인을 하면 신규주문이 됨."),
   신규주문: define("pending", "처리를 시작할 주문. 내용을 확인하고 출고지시."),
   출고대기: define("pending", "출고지시한 주문. 송장을 등록하거나 출력."),
-  운송장출력: define("progress", "송장이 준비된 주문. 포장해 보내고 출고완료."),
+  운송장출력: define("moving", "송장이 준비된 주문. 포장해 보내고 출고완료."),
   주문보류: define("danger", "출고지시 전에 멈춰 둔 주문. 사유가 풀리면 보류 해제."),
   출고보류: define("danger", "출고 전에 멈춰 둔 주문. 사유가 풀리면 보류 해제."),
   배송지연: define("danger", "발송이 늦어진 주문. 먼저 처리."),
-  출고완료: define("progress", "상품을 내보낸 주문. 택배사의 배송이 시작되기를 기다림."),
-  배송중: define("progress", "택배사가 배송하는 중."),
+  출고완료: define("moving", "상품을 내보낸 주문. 택배사의 배송이 시작되기를 기다림."),
+  배송중: define("moving", "택배사가 배송하는 중."),
   배송완료: define("done", "구매자가 상품을 받음."),
   구매결정: define("done", "구매자가 구매를 확정함."),
   판매완료: define("done", "판매가 문제없이 끝남."),

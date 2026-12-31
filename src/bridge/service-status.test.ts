@@ -4,9 +4,9 @@ import { serviceStatus } from "./service-status"
 
 test("문의·작업·SKU 상태도 시멘틱 컬러를 따른다", () => {
   const cases: [string, string, string][] = [
-    ["inq_status", "신규문의", "warning"], ["inq_status", "답변작성완료", "warning"], ["inq_status", "답변전송완료", "success"],
+    ["inq_status", "신규문의", "warning"], ["inq_status", "답변작성완료", "warning"], ["inq_status", "답변전송완료", "muted"],
     ["inq_status", "답변전송실패", "danger"], ["inq_status", "확인완료", "muted"],
-    ["state_name", "대기", "warning"], ["state_name", " 진행중 ", "info"], ["state_name", "완료", "success"],
+    ["state_name", "대기", "warning"], ["state_name", " 진행중 ", "success"], ["state_name", "완료", "muted"],
     ["state_name", "부분실패", "warning"], ["state_name", "실패", "danger"], ["state_name", "오류", "danger"],
     ["stock_status", "정상", "success"], ["stock_status", "재고 부족", "warning"], ["stock_status", "품절", "danger"],
     ["set_status", "사용불가", "muted"], ["stock_status", "판매불가", "danger"],
