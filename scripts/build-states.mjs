@@ -522,6 +522,14 @@ export async function buildStates({root,css,globalCss,content}) {
     ["버튼","메모 서버 연결 문제","button-problem"],
   ]})
   await buildGallery({root,css,globalCss,screen:{
+    name:"alerts-news",title:"새 소식 점 시안",about:"점은 새 소식이 있을 때만 보입니다. 알림 버튼을 눌러 열고 닫아 보세요. ‘새 소식 받기’를 누르면 처음 상태로 돌아갑니다.",
+    width:432,height:760,components:["WorkCount","MemoSheet","PanelHeader"],bindings:["memo-log"],
+  },states:[["새 소식","닫혀 있는 동안 새 소식이 옴","news-closed"],["새 소식","패널을 엶 · 메모 탭에도 새 소식","news-open"]]})
+  await buildGallery({root,css,globalCss,screen:{
+    name:"status-marks",title:"상태 배지 시안",about:"같은 주문을 지금의 점과 배지 두 안으로 비교합니다. 줄을 누르면 고른 줄 위에서 어떻게 보이는지 볼 수 있습니다. 아직 실제 화면에는 적용하지 않았습니다.",
+    width:1464,height:620,components:["StatusBadge","DataTable","CorpChip","MemoImportant","shell/StatusRow"],bindings:[],
+  },states:[["비교","여러 상태가 섞인 표","mixed"],["비교","처리할 주문만 조회한 표 · 대부분 노랑","waiting"]]})
+  await buildGallery({root,css,globalCss,screen:{
     name:"alerts-bar",title:"알림 버튼 시안 · 업무 탭 줄",about:"같은 폭에서 업무 탭이 얼마나 더 보이는지 비교합니다.",
     width:1216,height:200,components:["WorkCount","ClaimMenu","MemoTabButton"],bindings:["memo-log"],
   },states:[["비교","지금과 시안","compare"]]})

@@ -1,5 +1,5 @@
 // 클레임과 메모를 한 자리에 모은 「알림」 시안(2026-12-31). 클레임과 메모 탭마다 위쪽에 고정 영역을 두고, 붉은 면은 출고 전 취소에만 쓴다. 실제 부품과 색을 쓰되 아직 실제 화면에는 연결하지 않았다.
-import {useState} from "react"
+import {createContext,useContext,useState} from "react"
 import BellShapes from "@hugeicons/core-free-icons/Notification01Icon"
 import {ChevronDown,ChevronRight,ChevronUp,OctagonAlert,PackageX,Phone,Plus,TriangleAlert,WifiOff,X} from "@/components/icons"
 import {Alert,AlertDescription} from "@/components/ui/alert"
@@ -21,11 +21,14 @@ import {MemoIcon} from "@/ui/MemoImportant"
 import {MemoTabButton} from "@/ui/MemoTabButton"
 import {PanelTabs} from "@/ui/PanelHeader"
 import {RecheckRow} from "@/ui/Recheck"
-import {StatusBadge} from "@/ui/StatusBadge"
-import {FreshMark,WorkButton,WorkCount} from "@/ui/WorkCount"
+import {WorkButton,WorkCount} from "@/ui/WorkCount"
 import {claims,freshClaims,memos,rechecks} from "./alerts-fixture"
+import {MarkStyle,NewsDot,RowNews,StatusMark} from "./status-marks"
 
 const Bell=props=><svg viewBox="0 0 24 24" fill="none" aria-hidden {...props}>{BellShapes.map(([Tag,{key,...a}])=><Tag key={key} {...a} strokeWidth={2}/>)}</svg>
+
+/** 패널을 닫았다 다시 열면 이미 본 것으로 친다. */
+const Read=createContext(false)
 
 /** 1 지금 멈출 주문, 2 고정, 3 순서대로 처리, 4 회수를 기다리는 중 */
 const stepOf=c=>c.stop?1:c.urgent?2:ORDER_STATUS[c.status]?.level==="progress"?4:3
@@ -34,13 +37,14 @@ const memosIn=(step,list=memos)=>list.filter(m=>m.step===step)
 
 /** 클레임과 메모가 같은 줄을 쓴다: 아이콘, 무엇, 시각, 내용, 누구·어디. */
 function Row({icon,title,detail,right,text,meta,fresh,quiet}){
+  const read=useContext(Read)
   return <ListButton className="w-full items-start gap-2 whitespace-normal hover:bg-row-hover">
       <span className="flex h-5 shrink-0 items-center">{icon}</span>
       <span className="min-w-0 flex-1 space-y-1">
         <span className="flex h-5 items-center gap-2">
           <strong className={cn("truncate",quiet?"font-normal":"font-semibold")}>{title}</strong>
           {detail && <span className="min-w-0 flex-1 truncate text-table text-muted-foreground">{detail}</span>}
-          {fresh && <FreshMark urgent={false}/>}
+          {fresh && !read && <RowNews/>}
           <span className="ml-auto shrink-0 text-label text-muted-foreground tabular-nums">{right}</span>
         </span>
         {text && <span className={cn("text-table break-keep",quiet?"line-clamp-1 text-muted-foreground":"line-clamp-2")}>{text}</span>}
@@ -71,12 +75,13 @@ const Group=({title,note,count,children})=><section aria-label={title}>
 
 /** 고정한 줄. 지금 메모 창처럼 왜 고정됐는지를 이름 앞에 둔다. 끝내는 동작은 둘째 줄 오른쪽에 둔다. */
 function PinRow({icon,why,title,detail,right,text,fresh,action}){
+  const read=useContext(Read)
   return <div className="relative rounded-md hover:bg-field-hover">
     <ListButton className="block w-full space-y-1 whitespace-normal hover:bg-transparent">
       <span className="flex h-5 items-center gap-2">
         {icon}<span className="shrink-0 text-label font-semibold">{why}</span>
         <strong className={cn("truncate font-semibold",detail&&"max-w-[45%] shrink-0")}>{title}</strong>
-        {fresh && <FreshMark urgent={false}/>}
+        {fresh && !read && <RowNews/>}
         {detail && <span className="min-w-0 flex-1 truncate type-help">{detail}</span>}
         <span className="ml-auto shrink-0 text-label tabular-nums">{right}</span>
       </span>
@@ -117,7 +122,7 @@ function Later({title,count,forced,children}){
 const ClaimRow=({c,quiet})=><Row quiet={quiet} icon={<PackageX className="size-4 text-muted-foreground"/>}
   title={c.product} right={<span className={cn(!quiet&&c.days>=LATE_DAYS&&"font-semibold text-foreground")}>{daysLabel(c.days)}</span>}
   fresh={freshClaims.includes(c.id)}
-  meta={<><StatusBadge {...orderStatusValue(c.status)}/><span className="truncate">{c.shop}</span></>}/>
+  meta={<><StatusMark {...orderStatusValue(c.status)}/><span className="truncate">{c.shop}</span></>}/>
 
 const MemoRow=({m,quiet})=><Row quiet={quiet} icon={<MemoIcon level={m.level} className={quiet?"text-muted-foreground":"text-foreground"}/>}
   title={m.title} detail={m.detail} right={timeText(m.at).replace(/^.*\) /,"")} text={m.text} fresh={m.fresh}
@@ -178,15 +183,22 @@ const total=(seen,calm)=>claimTotal(calm)+memoTotal(seen)
 export function Alerts({state}){
   const empty=state==="empty", failed=state==="claim-failed", offline=state==="memo-offline"
   const calm=state.endsWith("calm")||state==="memo-callout"||state==="claim-notice", popup=["stop-notice","memo-callout","claim-notice"].includes(state)
-  const [open,show]=useState(!state.startsWith("button")&&!popup), [seen,setSeen]=useState([])
+  const [open,show]=useState(!state.startsWith("button")&&state!=="news-closed"&&!popup), [seen,setSeen]=useState([])
   const [shown,pop]=useState(popup)
   const end=id=>setSeen(old=>[...old,id])
   const [tab,setTab]=useState(state.startsWith("memo")?"memo":"claim")
+  // 점 시안: 버튼의 점은 패널을 열면, 탭의 점은 그 탭을 보면 사라진다. 줄의 점은 패널을 닫을 때까지 남는다.
+  const dots=useContext(MarkStyle)!=="now"
+  const [news,setNews]=useState(["claim","memo"]),[read,setRead]=useState(false)
+  const view=next=>{setTab(next);setNews(old=>old.filter(id=>id!==next&&id!==tab))}
+  const toggle=next=>{if(open&&!next){setRead(true);setNews([])}else if(next) setNews(old=>old.filter(id=>id!==tab));show(next)}
+  const dot=id=>dots&&tab!==id&&news.includes(id)&&<NewsDot/>
   const count=empty||state==="button-none"?0:total(seen,calm)
   const mark=on=>on&&<TriangleAlert className="size-4 text-warning-fg"/>
   return <>
     <nav aria-label="업무 탭" className="fixed top-0 right-0 left-0 flex h-12 items-center justify-end bg-sidebar text-table text-sidebar-foreground"><div className="relative h-full">
-      <WorkButton label="알림" icon={<Bell className="size-4"/>} count={count} urgent={!calm} fresh={!open&&(state==="button-new"||popup&&state!=="claim-notice")} aria-expanded={open} onClick={()=>show(!open)}>
+      <WorkButton label="알림" icon={<Bell className="size-4"/>} count={count} urgent={!calm} fresh={!dots&&!open&&(state==="button-new"||popup&&state!=="claim-notice")} aria-expanded={open} onClick={()=>toggle(!open)}>
+        {dots && !open && news.length>0 && <NewsDot/>}
         {state==="button-problem" && <WifiOff className="size-4 text-warning-fg"/>}
       </WorkButton>
       {state==="memo-callout" && shown && !open && <Callout onClick={()=>show(true)} onClose={()=>pop(false)}>나를 태그한 메모가 있습니다</Callout>}
@@ -196,16 +208,16 @@ export function Alerts({state}){
     {open && <MemoSheet aria-label="알림">
       <MemoHeader>
         <strong className="type-section flex-1">알림</strong>
-        <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={()=>show(false)}><X/></Button>
+        <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={()=>toggle(false)}><X/></Button>
       </MemoHeader>
       <div className="flex h-9 shrink-0 px-4">
-        <PanelTabs title="알림" value={tab} onChange={setTab} tabs={[
-          {id:"claim",label:"클레임",indicator:<>{<WorkCount count={empty?0:claimTotal(calm)} urgent={!calm} fresh={false}/>}{mark(failed)}</>},
-          {id:"memo",label:"메모",indicator:<>{<WorkCount count={empty?0:memoTotal(seen)} urgent={false} fresh={false}/>}{mark(offline)}</>},
+        <PanelTabs title="알림" value={tab} onChange={view} tabs={[
+          {id:"claim",label:"클레임",indicator:<>{<WorkCount count={empty?0:claimTotal(calm)} urgent={!calm} fresh={false}/>}{dot("claim")}{mark(failed)}</>},
+          {id:"memo",label:"메모",indicator:<>{<WorkCount count={empty?0:memoTotal(seen)} urgent={false} fresh={false}/>}{dot("memo")}{mark(offline)}</>},
         ]}/>
       </div>
-      {tab==="claim"?<Claims failed={failed} calm={calm} empty={empty}/>
-        :<Memos offline={offline} seen={seen} end={end} start={state==="memo-phone"?"전화상담":"전체"}/>}
+      <Read.Provider value={read}>{tab==="claim"?<Claims failed={failed} calm={calm} empty={empty}/>
+        :<Memos offline={offline} seen={seen} end={end} start={state==="memo-phone"?"전화상담":"전체"}/>}</Read.Provider>
     </MemoSheet>}
   </>
 }
